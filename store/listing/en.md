@@ -110,7 +110,7 @@ trademarks.
 ai,assistant,kanban,self-hosted,llm,chatbot,approvals,inbox,encrypted,p2p,remote,voice,open source
 ```
 
-## What's new in version 0.3.0
+## What’s new in version 0.8.0 (first Play release)
 
 First store version. Google Play shows it as release notes (500 characters per language). App Store Connect offers the field only from the second version on; reuse the text there for 0.3.1+ (limit 4000).
 
@@ -129,7 +129,7 @@ First release in the stores.
 | Support URL (Apple, required) / Play "Website" | https://maxgierlachowski.github.io/hermes-ui/support/ |
 | Privacy policy URL (both stores, required) | https://maxgierlachowski.github.io/hermes-ui/privacy/ |
 | Marketing URL (Apple, optional) | https://github.com/MaxGierlachowski/hermes-ui |
-| Contact e-mail (Play, required; Apple review contact) | {{CONTACT_EMAIL}} |
+| Contact e-mail (Play, required; Apple review contact) | play-store@alias.mxgi.io |
 
 ## Category suggestion
 

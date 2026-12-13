@@ -3,7 +3,7 @@
 Texts for the reviewers of both stores. The fenced blocks are meant to be pasted as they are.
 
 - **App Store Connect:** App → version → *App Review Information* → *Notes* (limit 4000 characters).
-  *Sign-in required*: **off** (there is no sign-in). Contact: {{PROVIDER_NAME}}, {{CONTACT_EMAIL}}.
+  *Sign-in required*: **off** (there is no sign-in). Contact: Maximilian Gierlachowski, play-store@alias.mxgi.io.
 - **Play Console:** *Policy → App content → App access* → "All or some functionality in my app is
   restricted" → *Add instructions* (see below).
 
@@ -70,8 +70,8 @@ The app therefore includes a built-in demo mode, reachable from the first screen
 We would like to ask for approval to use this demo mode in lieu of a demo account, as described in Guideline 2.1. The review notes of each submission explain the steps.
 
 Thank you,
-{{PROVIDER_NAME}}
-{{CONTACT_EMAIL}}
+Maximilian Gierlachowski
+play-store@alias.mxgi.io
 ```
 
 ## Google Play: App access

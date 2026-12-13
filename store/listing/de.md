@@ -110,7 +110,7 @@ Marken.
 ki,assistent,kanban,selbst gehostet,llm,chatbot,freigabe,inbox,verschlüsselt,p2p,sprachnachricht
 ```
 
-## Neu in Version 0.3.0
+## Neu in Version 0.8.0 (erster Play-Release)
 
 Erste Store-Version. Google Play zeigt den Text als Versionshinweise (500 Zeichen pro Sprache). App Store Connect bietet das Feld erst ab der zweiten Version an; dort für 0.3.1+ wiederverwenden (Grenze 4000).
 
@@ -129,7 +129,7 @@ Die erste Version in den Stores.
 | Support-URL (Apple, Pflicht) / Play „Website“ | https://maxgierlachowski.github.io/hermes-ui/support/de/ |
 | Datenschutz-URL (beide Stores, Pflicht) | https://maxgierlachowski.github.io/hermes-ui/privacy/de/ |
 | Marketing-URL (Apple, optional) | https://github.com/MaxGierlachowski/hermes-ui |
-| Kontakt-E-Mail (Play, Pflicht; Kontakt für die Prüfung bei Apple) | {{CONTACT_EMAIL}} |
+| Kontakt-E-Mail (Play, Pflicht; Kontakt für die Prüfung bei Apple) | play-store@alias.mxgi.io |
 
 Hinweis: Bei Google Play gelten Datenschutz-URL und Website für alle Sprachen gemeinsam (dort die
 englischen Seiten eintragen, sie verlinken die deutschen). Bei Apple sind Support- und Datenschutz-URL
