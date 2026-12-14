@@ -84,7 +84,7 @@ test('a model/provider pair the gateway rejects (invalid params) becomes a 400 w
 });
 
 test('GET /api/models answers 503 while the gateway is offline', async () => {
-  const srv = await startServer({ HERMES_UI_TOKEN: 'test-board-token-0123456789' });
+  const srv = await startServer({ AGENTBOX_UI_TOKEN: 'test-board-token-0123456789' });
   try {
     const res = await fetch(`${srv.base}/api/models`, { headers: { Authorization: 'Bearer test-board-token-0123456789' } });
     assert.equal(res.status, 503);
@@ -126,7 +126,7 @@ test('one model.options answer serves every picker for 45 s, concurrent calls sh
 });
 
 test('a draft keeps its model + provider pair and its card shows the model', async () => {
-  const srv = await startServer({ HERMES_UI_TOKEN: 'test-board-token-0123456789' });
+  const srv = await startServer({ AGENTBOX_UI_TOKEN: 'test-board-token-0123456789' });
   const auth = { Authorization: 'Bearer test-board-token-0123456789' };
   const post = (json) => fetch(`${srv.base}/api/sessions`, { method: 'POST', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(json) }).then((r) => r.json());
   try {

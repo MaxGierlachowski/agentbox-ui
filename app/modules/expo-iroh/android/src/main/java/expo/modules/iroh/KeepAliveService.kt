@@ -19,13 +19,13 @@ import androidx.core.app.NotificationCompat
  * opened again. The app starts it only from the foreground, while the user's agent works on a chat.
  *
  * Foreground service type: whatever the manifest declares (default dataSync, the app receives the
- * agent's replies from the user's own backend; HERMES_UI_FGS_TYPE in app.config.ts changes it).
+ * agent's replies from the user's own backend; AGENTBOX_UI_FGS_TYPE in app.config.ts changes it).
  */
 class KeepAliveService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    val n = build(this, intent?.getStringExtra(EXTRA_TITLE) ?: "Hermes UI", intent?.getStringExtra(EXTRA_TEXT) ?: "")
+    val n = build(this, intent?.getStringExtra(EXTRA_TITLE) ?: "Agentbox UI", intent?.getStringExtra(EXTRA_TEXT) ?: "")
     val type = declaredType(this)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type != 0) startForeground(ID, n, type) else startForeground(ID, n)
     running = true

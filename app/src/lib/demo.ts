@@ -1,5 +1,5 @@
 // Demo mode: the whole app without a backend. A stand-in for the iroh connection answers the same
-// API paths and sends the same live events as hermes-ui, from made-up sample data (English or German,
+// API paths and sends the same live events as agentbox-ui, from made-up sample data (English or German,
 // like the app). Sending a message plays a streamed reply. Nothing leaves the device.
 //
 // It exists so that anyone, app reviewers included, can try the app without running a backend.
@@ -184,7 +184,7 @@ function automationItems(T: number): InboxItem[] {
         '**Pipeline #482** on `main` passed.\n\n1. Lint – 18 s\n2. Unit tests – 1 min 40 s (212 passed)\n3. Build – 52 s\n4. Preview deploy – 22 s\n\nThe preview is up; nothing failed.',
         '**Pipeline #482** auf `main` erfolgreich.\n\n1. Lint – 18 s\n2. Unit-Tests – 1 min 40 s (212 bestanden)\n3. Build – 52 s\n4. Preview-Deploy – 22 s\n\nDie Preview steht; nichts ist fehlgeschlagen.'),
     }),
-    // notify "deploy": messages a deploy script sent (hermes-ui notify), one of them with level error and a link.
+    // notify "deploy": messages a deploy script sent (agentbox-ui notify), one of them with level error and a link.
     auto('notify:3f6c1e2a-demo-deploy-2', 'notify', 'deploy', T - 240, {
       status: 'error', level: 'error', read: false, link: 'https://example.com/deploys/1042',
       title: L('Deploy failed: health check timed out', 'Deploy fehlgeschlagen: Health-Check abgelaufen'),

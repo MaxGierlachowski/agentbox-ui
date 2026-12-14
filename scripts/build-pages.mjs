@@ -5,10 +5,10 @@
 //   /app/          the web app (app/dist-web, the app's web export, with the base path /<repo>/app)
 //   /sw.js         the app's service worker, kept at the root where installs from before the landing
 //                  page registered it, so they keep their registration and Web Push subscription; it
-//                  only handles the app's URLs (self.HERMES_UI_APP_PATH = 'app/')
+//                  only handles the app's URLs (self.AGENTBOX_UI_APP_PATH = 'app/')
 //   /privacy/ …    the other static pages of site/
 //
-// PAGES_BASE is the site's path on its host (GitHub Pages: /<repo>/, default /hermes-ui/).
+// PAGES_BASE is the site's path on its host (GitHub Pages: /<repo>/, default /agentbox-ui/).
 // Usage: node scripts/build-pages.mjs [--skip-build] [--out <dir>]
 
 import fs from 'node:fs'
@@ -20,7 +20,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const args = process.argv.slice(2)
 const out = path.resolve(root, args.includes('--out') ? args[args.indexOf('--out') + 1] : '_site')
 const dist = path.join(root, 'app', 'dist-web')
-const base = `/${(process.env.PAGES_BASE || '/hermes-ui/').replace(/^\/+|\/+$/g, '')}/`.replace(/^\/\/$/, '/')
+const base = `/${(process.env.PAGES_BASE || '/agentbox-ui/').replace(/^\/+|\/+$/g, '')}/`.replace(/^\/\/$/, '/')
 const run = (cmd, argv) => { const r = spawnSync(cmd, argv, { cwd: root, stdio: 'inherit' }); if (r.status !== 0) process.exit(r.status ?? 1) }
 
 if (!args.includes('--skip-build')) run('npm', ['--prefix', 'app', 'run', 'web:export'])
@@ -36,7 +36,7 @@ fs.rmSync(path.join(app, 'sw.js'), { force: true })
 fs.rmSync(path.join(app, 'metadata.json'), { force: true })
 run(process.execPath, [path.join(root, 'app', 'scripts', 'web-base.mjs'), app, `${base}app`])
 const indexFile = path.join(app, 'index.html')
-fs.writeFileSync(indexFile, fs.readFileSync(indexFile, 'utf8').replace(/<head>/i, '<head>\n    <meta name="hermes-ui-sw" content="../sw.js">'))
+fs.writeFileSync(indexFile, fs.readFileSync(indexFile, 'utf8').replace(/<head>/i, '<head>\n    <meta name="agentbox-ui-sw" content="../sw.js">'))
 
 // Installs from before the move have no manifest id, so Chrome identifies them by their start_url, the
 // site root. Giving the manifest that id makes Chrome treat it as the same app and move their start_url
@@ -46,7 +46,7 @@ fs.writeFileSync(manifestFile, `${JSON.stringify({ id: base, ...JSON.parse(fs.re
 
 // Root files: the worker (told where the app is) and the icons the landing page, notifications and
 // older installs use.
-fs.writeFileSync(path.join(out, 'sw.js'), `self.HERMES_UI_APP_PATH = 'app/'\n${fs.readFileSync(path.join(dist, 'sw.js'), 'utf8')}`)
+fs.writeFileSync(path.join(out, 'sw.js'), `self.AGENTBOX_UI_APP_PATH = 'app/'\n${fs.readFileSync(path.join(dist, 'sw.js'), 'utf8')}`)
 const generated = new Set(['app', 'sw.js', 'favicon.svg', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'])
 for (const f of [...generated].filter((f) => f !== 'app' && f !== 'sw.js')) fs.copyFileSync(path.join(dist, f), path.join(out, f))
 

@@ -1,5 +1,5 @@
 // Pairing links: <ui-url>/#iroh=<gateway endpoint id>&relay=<relay url>&pair=<one-time code>[&base=<path>]
-// (from `hermes-ui pair`, the remote dialog, or an agentbox's "Devices → Pair a device"). The native app
+// (from `agentbox-ui pair`, the remote dialog, or an agentbox's "Devices → Pair a device"). The native app
 // also accepts hermesui://pair?iroh=…&relay=…&pair=…[&base=…] and the bare fragment.
 //
 // `base` is the path prefix the backend lives under behind a reverse proxy, e.g. /hermes on an agentbox:

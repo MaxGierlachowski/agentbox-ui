@@ -6,7 +6,7 @@ From a fresh clone to a running setup on a new Mac. Related: [architecture.md](a
 ## One command
 
 ```bash
-git clone https://github.com/MaxGierlachowski/hermes-ui.git && cd hermes-ui
+git clone https://github.com/MaxGierlachowski/agentbox-ui.git && cd agentbox-ui
 scripts/bootstrap.sh                 # backend + web app: Node check, npm ci (root and app/), iroh-gateway, checks, tests, build
 scripts/bootstrap.sh --mobile        # + app toolchain and the native iroh library (Android, iOS)
 scripts/bootstrap.sh --mobile --yes  # install missing tools without asking (Homebrew, sdkmanager, rustup)
@@ -16,7 +16,7 @@ scripts/bootstrap.sh --start         # afterwards: the backend and the app's dev
 Or with make: `make setup`, `make setup-mobile`, `make start`, `make verify` (see `Makefile`).
 
 Moving from another machine? Restore the secrets and state first ([secrets-and-state.md](secrets-and-state.md)):
-`scripts/import-secrets.sh ~/hermes-ui-secrets-….tar.gz.age`. Then the backend keeps its iroh identity
+`scripts/import-secrets.sh ~/agentbox-ui-secrets-….tar.gz.age`. Then the backend keeps its iroh identity
 and every paired device keeps working.
 
 ## Versions
@@ -44,14 +44,14 @@ Pinned in the repo; `bootstrap.sh` checks or installs them.
 ## Layout
 
 ```
-server/       backend + CLI (Node, no build step); package "hermes-ui"
+server/       backend + CLI (Node, no build step); package "agentbox-ui"
 app/          the app for iOS, Android, web and desktop (Expo) + native iroh module (own lockfile,
               not an npm workspace); its web export app/dist-web is the web app the backend serves
 desktop-app/  Tauri 2 shell around the web export (macOS)
 shared/       TypeScript shared by backend and app (types, SSE parser, pairing links, texts)
 docs/         this manual            store/   listing texts, review notes, graphics, screenshots
 site/         GitHub Pages: landing page, privacy, support (the web app goes to /app/)
-scripts/      bootstrap, secrets backup, release tarball, Pages build    bin/   `node bin/hermes-ui.mjs` entry point
+scripts/      bootstrap, secrets backup, release tarball, Pages build    bin/   `node bin/agentbox-ui.mjs` entry point
 data/, .env   local state and secrets (git-ignored; docs/secrets-and-state.md)
 ```
 
@@ -66,7 +66,7 @@ npm start                 # build the web app (app/dist-web), start the backend 
 npm run dev               # the app in the browser (Expo web dev server on :8081; connect with URL + token)
 npm run verify            # backend syntax check + unit tests, app typecheck + unit tests, web build
 npm run test:ui           # web build + the app's Playwright tests (Chromium and WebKit)
-npm run release:tarball   # backend + web app → dist/hermes-ui-<version>.tgz (docs/agentbox.md)
+npm run release:tarball   # backend + web app → dist/agentbox-ui-<version>.tgz (docs/agentbox.md)
 node scripts/build-pages.mjs     # the GitHub Pages site in _site/ (site/LANDING.md)
 cd app && npx expo run:android   # dev client on an emulator / phone
 cd app && npm run web:export     # static web build → app/dist-web (placeholder base path)
@@ -78,7 +78,7 @@ node scripts/check-universal-web.mjs    # desktop-layout interaction check (dist
 Run a second backend next to one that is already running (e.g. your daily one on 8787):
 
 ```bash
-HERMES_UI_PORT=8797 HERMES_UI_DATA_DIR=/tmp/hermes-ui-dev HERMES_UI_REMOTE=iroh node bin/hermes-ui.mjs serve
+AGENTBOX_UI_PORT=8797 AGENTBOX_UI_DATA_DIR=/tmp/agentbox-ui-dev AGENTBOX_UI_REMOTE=iroh node bin/agentbox-ui.mjs serve
 ```
 
 It gets its own token, iroh identity and devices in that data dir.

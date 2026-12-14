@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Hermes UI",
-  "version": "0.8.0",
+  "productName": "Agentbox UI",
+  "version": "0.9.0",
   "identifier": "io.github.hermes-ui.desktop",
   "build": {
     "frontendDist": "../dist-web",
@@ -15,7 +15,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Hermes UI",
+        "title": "Agentbox UI",
         "width": 1440,
         "height": 900,
         "minWidth": 420,

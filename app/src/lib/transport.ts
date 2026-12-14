@@ -44,13 +44,13 @@ export async function openTransport(target: Target, timeoutMs: number): Promise<
   try { await b.dial(timeoutMs) } catch { /* reported by the first request */ }
   // One log line per connect (logcat tag ReactNativeJS): endpoint setup, dial, and the path it took.
   const path = b.connectionInfo()
-  console.log(`[hermes-ui] iroh endpoint ${t1 - t0} ms, dial ${Date.now() - t1} ms, path ${path?.kind ?? 'none'}${path?.paths.find((p) => p.selected) ? ` ${path.paths.find((p) => p.selected)!.rttMs.toFixed(1)} ms rtt` : ''}`)
+  console.log(`[agentbox-ui] iroh endpoint ${t1 - t0} ms, dial ${Date.now() - t1} ms, path ${path?.kind ?? 'none'}${path?.paths.find((p) => p.selected) ? ` ${path.paths.find((p) => p.selected)!.rttMs.toFixed(1)} ms rtt` : ''}`)
   return b
 }
 
 export const closeTransport = () => IrohBackend.close()
 export const isTransportError = (e: unknown) => e instanceof IrohError
-export const deviceName = () => `${Platform.OS === 'ios' ? 'iPhone' : 'Android'} · Hermes UI app`
+export const deviceName = () => `${Platform.OS === 'ios' ? 'iPhone' : 'Android'} · Agentbox UI app`
 export const libraryInfo = () => IrohBackend.libraryInfo()
 
 /** Desktop only (transport.web.ts); native apps have no built-in backend. */

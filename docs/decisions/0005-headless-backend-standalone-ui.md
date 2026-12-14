@@ -12,8 +12,8 @@ on one person's machine.
 
 ## Decision
 
-- **Backend** (`hermes-ui serve`): API and live stream on `127.0.0.1` only. Serving the UI is optional
-  (`HERMES_UI_SERVE_UI=off` makes it headless). Remote access starts as a child process. Every setting
+- **Backend** (`agentbox-ui serve`): API and live stream on `127.0.0.1` only. Serving the UI is optional
+  (`AGENTBOX_UI_SERVE_UI=off` makes it headless). Remote access starts as a child process. Every setting
   comes from flags, environment, `.env` or defaults; no fixed paths.
 - **UI** (`web/dist`): a static PWA built with relative asset paths, so it runs under any path and on
   any static host. It contains no data and no secrets.

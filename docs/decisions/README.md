@@ -1,6 +1,6 @@
 # Decision records
 
-Short records of decisions that shaped Hermes UI. Each one has the same parts: Context, Decision,
+Short records of decisions that shaped Agentbox UI. Each one has the same parts: Context, Decision,
 Consequences, Alternatives considered. A record is not edited when a decision changes; a new record
 supersedes it and says so.
 
@@ -26,7 +26,7 @@ supersedes it and says so.
 | [0018](0018-background-tasks-keep-agents-busy.md) | A Paseo agent with running background tasks counts as busy | Accepted |
 | [0019](0019-doing-until-nothing-is-pending.md) | A chat stays in Doing until nothing of its work is pending | Accepted |
 | [0020](0020-other-profiles-on-the-board.md) | Other Hermes profiles show on the card of the chat that started their work | Accepted |
-| [0021](0021-limit-blocks-until-work-goes-on.md) | A usage limit blocks a chat until its work goes on; Hermes UI continues it once | Accepted |
+| [0021](0021-limit-blocks-until-work-goes-on.md) | A usage limit blocks a chat until its work goes on; Agentbox UI continues it once | Accepted |
 | [0022](0022-chat-tab-apart-from-the-board.md) | The Chat tab: one session per message, apart from the board | Accepted |
 | [0023](0023-web-app-is-the-expo-export.md) | The web app is the Expo export; `web/` removed; development on `main` | Accepted |
 | [0024](0024-plugins-with-network-and-oauth.md) | Plugins with network and OAuth capabilities (`net:<host>`, `oauth`); Mails' own Gmail connection | Accepted |

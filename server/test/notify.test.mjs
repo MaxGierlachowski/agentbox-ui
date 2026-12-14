@@ -1,4 +1,4 @@
-// POST /api/notify and `hermes-ui notify`: free messages from scripts land in the inbox as automation
+// POST /api/notify and `agentbox-ui notify`: free messages from scripts land in the inbox as automation
 // entries (source notify). Validation, size limit, the board token and the notify-only token.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,12 +8,12 @@ import { fileURLToPath } from 'node:url';
 import { parseNotify, previewText } from '../src/notify.mjs';
 import { startServer } from './helpers/server.mjs';
 
-const BIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'hermes-ui.mjs');
+const BIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'agentbox-ui.mjs');
 const TOKEN = 'test-token-notify';
 const NOTIFY_TOKEN = 'test-token-notify-only';
 let srv;
 
-test.before(async () => { srv = await startServer({ HERMES_UI_TOKEN: TOKEN, HERMES_UI_NOTIFY_TOKEN: NOTIFY_TOKEN }, { sessions: [] }); });
+test.before(async () => { srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN, AGENTBOX_UI_NOTIFY_TOKEN: NOTIFY_TOKEN }, { sessions: [] }); });
 test.after(async () => { await srv?.stop(); });
 
 const post = (body, token = TOKEN) => fetch(`${srv.base}/api/notify`, {
@@ -107,12 +107,12 @@ test('the notify token may post to /api/notify, but nothing else', async () => {
   assert.equal((await inboxItems()).find((x) => x.id === id)?.status, 'error');
 });
 
-// ---- hermes-ui notify ----
+// ---- agentbox-ui notify ----
 
 function cli(args, { stdin = null, env = {} } = {}) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [BIN, 'notify', ...args], {
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, HERMES_UI_PORT: String(srv.port), HERMES_UI_ENV_FILE: '/nonexistent/.env', HERMES_UI_TOKEN: TOKEN, ...env },
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, AGENTBOX_UI_PORT: String(srv.port), AGENTBOX_UI_ENV_FILE: '/nonexistent/.env', AGENTBOX_UI_TOKEN: TOKEN, ...env },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let out = '';
@@ -137,7 +137,7 @@ test('cli: text from stdin, options as flags; prints the id', async () => {
 });
 
 test('cli: --text= form and the notify token (board token not needed)', async () => {
-  const r = await cli(['--title=daily-report', '--text=all good'], { env: { HERMES_UI_TOKEN: 'not-the-token', HERMES_UI_NOTIFY_TOKEN: NOTIFY_TOKEN } });
+  const r = await cli(['--title=daily-report', '--text=all good'], { env: { AGENTBOX_UI_TOKEN: 'not-the-token', AGENTBOX_UI_NOTIFY_TOKEN: NOTIFY_TOKEN } });
   assert.equal(r.code, 0, r.err);
   assert.equal((await inboxItems()).find((x) => x.id === r.out)?.group, 'notify');
 });

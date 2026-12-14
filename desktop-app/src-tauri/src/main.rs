@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    hermes_ui_desktop_lib::run()
+    agentbox_ui_desktop_lib::run()
 }

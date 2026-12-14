@@ -28,12 +28,14 @@ umask 077
 if [[ "$file" == *.age ]]; then
   age --decrypt --output "$stage/b.tgz" "$file"
 else
-  pass_args=(); [[ -n "${HERMES_UI_BACKUP_PASSPHRASE:-}" ]] && pass_args=(-pass env:HERMES_UI_BACKUP_PASSPHRASE)
+  AGENTBOX_UI_BACKUP_PASSPHRASE="${AGENTBOX_UI_BACKUP_PASSPHRASE:-${HERMES_UI_BACKUP_PASSPHRASE:-}}"  # older name still works
+  pass_args=(); [[ -n "$AGENTBOX_UI_BACKUP_PASSPHRASE" ]] && export AGENTBOX_UI_BACKUP_PASSPHRASE && pass_args=(-pass env:AGENTBOX_UI_BACKUP_PASSPHRASE)
   openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 "${pass_args[@]}" -in "$file" -out "$stage/b.tgz"
 fi
 tar -C "$stage" -xzf "$stage/b.tgz"
-src="$stage/hermes-ui"
-[[ -f "$src/BACKUP-INFO" ]] || { echo "not a hermes-ui secrets backup" >&2; exit 1; }
+src="$stage/agentbox-ui"
+[[ -d "$src" ]] || src="$stage/hermes-ui" # archives made before the rename to Agentbox UI (0.9.0)
+[[ -f "$src/BACKUP-INFO" ]] || { echo "not an agentbox-ui secrets backup" >&2; exit 1; }
 # Archives made before the rename of mobile-app/ to app/ (2026-11) hold mobile-app/.secrets and
 # mobile-app/.env: restore them into app/.
 if [[ -d "$src/mobile-app" ]]; then
@@ -44,8 +46,8 @@ fi
 sed 's/^/  /' "$src/BACKUP-INFO"
 if [[ $list == 1 ]]; then (cd "$src" && find . -type f ! -name BACKUP-INFO | sed 's|^\./|  |' | sort); exit 0; fi
 
-if pgrep -f "hermes-ui.mjs serve" >/dev/null 2>&1 && [[ "$root" == "$here" ]]; then
-  echo "  ! a hermes-ui backend is running; it may overwrite data/ again. Stop it first (launchctl unload …)." >&2
+if pgrep -f "(agentbox|hermes)-ui.mjs serve" >/dev/null 2>&1 && [[ "$root" == "$here" ]]; then
+  echo "  ! an agentbox-ui backend is running; it may overwrite data/ again. Stop it first (launchctl unload …)." >&2
 fi
 
 restore() { # restore <relative path>
@@ -80,9 +82,9 @@ if [[ -d "$src/external" ]]; then
     [[ -e "$dest" && $force == 0 ]] && { echo "  = $dest exists, kept"; continue; }
     cp -p "$f" "$dest"; echo "  + $dest (Firebase service account)"
     if [[ -f "$root/.env" && "$dest" != "$old" ]]; then
-      tmp="$(mktemp)"; grep -v '^HERMES_UI_FCM_SERVICE_ACCOUNT=' "$root/.env" > "$tmp" || true
-      echo "HERMES_UI_FCM_SERVICE_ACCOUNT=$dest" >> "$tmp"; cat "$tmp" > "$root/.env"; rm "$tmp"
-      echo "  ~ .env: HERMES_UI_FCM_SERVICE_ACCOUNT → $dest"
+      tmp="$(mktemp)"; grep -Ev '^(AGENTBOX|HERMES)_UI_FCM_SERVICE_ACCOUNT=' "$root/.env" > "$tmp" || true
+      echo "AGENTBOX_UI_FCM_SERVICE_ACCOUNT=$dest" >> "$tmp"; cat "$tmp" > "$root/.env"; rm "$tmp"
+      echo "  ~ .env: AGENTBOX_UI_FCM_SERVICE_ACCOUNT → $dest"
     fi
   done
 fi

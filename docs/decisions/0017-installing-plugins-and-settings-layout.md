@@ -51,7 +51,7 @@ was one long column of unevenly styled cards at full width.
 ## Consequences
 
 - Third-party code now runs in the backend process with the backend's rights. The import lint and the
-  capabilities limit what a plugin can do *through Hermes UI's API*; they are not a sandbox. The
+  capabilities limit what a plugin can do *through Agentbox UI's API*; they are not a sandbox. The
   confirmation dialog says so in plain words, and installing needs the same authentication as every other
   route (a paired device or the token). A child-process runner remains the next step before plugins from
   untrusted sources are reasonable.

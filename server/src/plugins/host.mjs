@@ -15,6 +15,7 @@ import { httpsHost } from './oauth.mjs';
 import { createJsonStore, readJsonFile, writeJsonFile } from './json-store.mjs';
 import { fetchPackage, readPackage } from './install.mjs';
 import { fmtBytes } from './zip.mjs';
+import { envValue } from '../env.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const BUNDLED_DIR = path.resolve(HERE, '..', '..', 'plugins');
@@ -92,7 +93,7 @@ export async function netFetch(fetchImpl, url, init, { allow, timeoutMs = 30_000
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 /** The page the browser shows after the provider's redirect (no app around it, no script). */
 function callbackPage(ok, message) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hermes UI</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agentbox UI</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:Canvas;color:CanvasText}main{max-width:28rem;padding:2rem}h1{font-size:1.1rem}</style></head>
 <body><main><h1>${ok ? 'Connected' : 'Not connected'}</h1><p>${esc(message)}</p></main></body></html>`;
 }
@@ -191,7 +192,9 @@ function packageHash(files) {
   return h.digest('hex').slice(0, 16);
 }
 
-const envKey = (id, key) => `HERMES_UI_PLUGIN_${id}_${key}`.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+// AGENTBOX_UI_PLUGIN_<ID>_<KEY>, or the older AGENTBOX_UI_PLUGIN_<ID>_<KEY> (src/env.mjs).
+const envKey = (id, key) => `AGENTBOX_UI_PLUGIN_${id}_${key}`.toUpperCase().replace(/[^A-Z0-9_]/g, '_');
+const envSecret = (id, key) => envValue(process.env, envKey(id, key));
 
 /**
  * @param {object} o
@@ -212,11 +215,11 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
   const off = {
     async http(req, res, { path: p, send }) {
       if (p === '/api/plugins' && req.method === 'GET') return send(res, 200, { plugins: [], viewVersion: 1, enabled: false });
-      return send(res, 404, { error: 'plugins are off (HERMES_UI_PLUGINS=off)' });
+      return send(res, 404, { error: 'plugins are off (AGENTBOX_UI_PLUGINS=off)' });
     },
     async handle(method, p) {
       if (p === '/api/plugins' && method === 'GET') return { status: 200, body: { plugins: [], viewVersion: 1, enabled: false } };
-      return { status: 404, body: { error: 'plugins are off (HERMES_UI_PLUGINS=off)' } };
+      return { status: 404, body: { error: 'plugins are off (AGENTBOX_UI_PLUGINS=off)' } };
     },
     async oauthCallback(req, res) {
       res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
@@ -290,8 +293,8 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
       dev: !!cfg.plugins.dev,
       config: { load: () => readJsonFile(configFile, { plugins: {} }), save: (c) => writeJsonFile(configFile, c) },
       secrets: {
-        get: (id, key) => process.env[envKey(id, key)] || secrets[id]?.[key] || null,
-        has: (id, key) => !!(process.env[envKey(id, key)] || secrets[id]?.[key]),
+        get: (id, key) => envSecret(id, key) || secrets[id]?.[key] || null,
+        has: (id, key) => !!(envSecret(id, key) || secrets[id]?.[key]),
         set: (id, key, value) => {
           secrets = { ...secrets, [id]: { ...(secrets[id] || {}) } };
           if (value == null) delete secrets[id][key];

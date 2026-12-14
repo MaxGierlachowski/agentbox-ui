@@ -23,7 +23,7 @@ both halves: `iroh-gateway` next to the backend, and `iroh-fetch` in the browser
 
 ## Decision
 
-Use iroh as the recommended remote mode (`HERMES_UI_REMOTE=iroh`):
+Use iroh as the recommended remote mode (`AGENTBOX_UI_REMOTE=iroh`):
 
 - The backend runs `iroh-gateway` as a child process. It downloads a pinned release once and checks
   its SHA-256.

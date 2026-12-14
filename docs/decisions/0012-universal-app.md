@@ -6,7 +6,7 @@
 
 ## Context
 
-Hermes UI has two clients today: the shadcn web UI (`web/`, Vite + React DOM) for the browser and the
+Agentbox UI has two clients today: the shadcn web UI (`web/`, Vite + React DOM) for the browser and the
 desktop, and the Expo app for iOS and Android. Every feature is built twice. The question for this spike:
 can the Expo app (`expo export -p web` through react-native-web) also be the web UI, and, wrapped in
 Tauri 2, a desktop app, while feeling like a good native app? Platform-native widgets are not the
@@ -44,7 +44,7 @@ goal; behaviour, speed and details are (Linear, Things, Raycast as the bar).
   system notifications, Keychain, and the backend as a **sidecar** (bundled Node + esbuild bundle of
   `server/`, own data dir, port 8799) or a connection to a running backend. See
   [desktop-app.md](../desktop-app.md).
-- **Backend:** a CORS allow-list (`tauri://localhost` and `HERMES_UI_CORS_ORIGINS`), Bearer token only.
+- **Backend:** a CORS allow-list (`tauri://localhost` and `AGENTBOX_UI_CORS_ORIGINS`), Bearer token only.
 
 ## Measurements
 
@@ -170,7 +170,7 @@ notarization in [releasing.md](../releasing.md#desktop-app-macos)).
 ## Consequences
 
 - New directory `desktop-app/` (Tauri 2, Rust). The app's web build is part of the release process.
-- The backend gains `HERMES_UI_CORS_ORIGINS`; the desktop origin is always allowed (token required).
+- The backend gains `AGENTBOX_UI_CORS_ORIGINS`; the desktop origin is always allowed (token required).
 - The desktop app stores the backend token in the Keychain. Any local process can still reach the
   loopback port (as before; see [security.md](../security.md)).
 
@@ -190,7 +190,7 @@ What changed since "Proposed":
 - **Parity gaps closed:** Web Push, a PWA served by the backend itself with a cookie sign-in (token on the
   pairing screen, or the proxy's sign-in), URL routes for notifications (`#/board/<id>`, `#/inbox/…`,
   `#/chat/<id>`), code highlighting (Prism), inbox filters, tooltips and dialog transitions. Still open:
-  a "Pair device" dialog in the UI (pairing is `hermes-ui pair` on the host) and the Paseo deep link.
+  a "Pair device" dialog in the UI (pairing is `agentbox-ui pair` on the host) and the Paseo deep link.
 - **Tests:** the app's own Playwright suite (`app/e2e/`, Chromium and WebKit, demo mode and a real
   backend) replaced `web/e2e/`.
 - **`web/` is deleted**, GitHub Pages serves the app's web export at `/app/` with the landing page at the

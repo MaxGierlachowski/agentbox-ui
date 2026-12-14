@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Hermes UI is a personal open-source project; issues and pull requests are welcome.
+Thanks for helping. Agentbox UI is a personal open-source project; issues and pull requests are welcome.
 
 - **Setup:** `scripts/bootstrap.sh` (add `--mobile` for the app), see [docs/development.md](docs/development.md).
 - **Before a PR:** `npm run verify` and `npm run test:ui` (the app's web build in Chromium and WebKit),

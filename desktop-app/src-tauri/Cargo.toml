@@ -1,13 +1,13 @@
 [package]
-name = "hermes-ui-desktop"
-version = "0.8.0"
-description = "Hermes UI desktop app (Tauri 2 shell around the universal app's web build)"
+name = "agentbox-ui-desktop"
+version = "0.9.0"
+description = "Agentbox UI desktop app (Tauri 2 shell around the universal app's web build)"
 license = "MIT"
 edition = "2021"
 rust-version = "1.85"
 
 [lib]
-name = "hermes_ui_desktop_lib"
+name = "agentbox_ui_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

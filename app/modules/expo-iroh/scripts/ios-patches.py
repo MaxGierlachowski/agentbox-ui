@@ -26,12 +26,12 @@ libc_key = next(k for k in src if k.startswith("libc@0.2."))
 libc = copy(libc_key)
 bsd = libc / "src/unix/bsd/mod.rs"
 s = bsd.read_text()
-s2 = re.sub(r'if #\[cfg\(not\(any\(\s*target_os = "ios",\s*target_os = "tvos",\s*target_os = "watchos",\s*target_os = "visionos",\s*\)\)\)\] \{\s*// net/route\.h', 'if #[cfg(all())] {\n        // net/route.h (hermes-ui: also on iOS)', s, count=1)
+s2 = re.sub(r'if #\[cfg\(not\(any\(\s*target_os = "ios",\s*target_os = "tvos",\s*target_os = "watchos",\s*target_os = "visionos",\s*\)\)\)\] \{\s*// net/route\.h', 'if #[cfg(all())] {\n        // net/route.h (agentbox-ui: also on iOS)', s, count=1)
 assert s2 != s, "libc bsd/mod.rs: net/route.h gate not found"
 bsd.write_text(s2)
 apple = libc / "src/unix/bsd/apple/mod.rs"
 s = apple.read_text()
-s2 = re.sub(r'if #\[cfg\(target_os = "macos"\)\] \{\s*// net/route\.h', 'if #[cfg(all())] {\n        // net/route.h (hermes-ui: also on iOS)', s, count=1)
+s2 = re.sub(r'if #\[cfg\(target_os = "macos"\)\] \{\s*// net/route\.h', 'if #[cfg(all())] {\n        // net/route.h (agentbox-ui: also on iOS)', s, count=1)
 for name in ("in6_addrlifetime", "in6_ifstat", "icmp6_ifstat", "in6_ifreq"):
     s2 = re.sub(r'#\[cfg\(target_os = "macos"\)\]\s*\n(\s*)pub struct ' + name + r'\b', r'\1pub struct ' + name, s2, count=1)
 s2 = re.sub(r'if #\[cfg\(target_os = "macos"\)\] \{(\s*s_no_extra_traits2! \{\s*#\[unsafe\(union_default_via_zeroed\)\]\s*pub union __c_anonymous_ifr_ifru6)', r'if #[cfg(all())] {\1', s2, count=1)

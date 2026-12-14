@@ -15,14 +15,14 @@ const put = (rel, body) => { const f = path.join(home, rel); fs.mkdirSync(path.d
 
 test.before(async () => {
   // The server's HOME is a temp dir it creates; files go into a second one passed as the file root.
-  home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-files-home-')));
+  home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-files-home-')));
   put('notes/plan.md', '# Plan\n\n- one\n');
   put('out/report.pdf', '%PDF-1.4\n');
   put('out/page.html', '<script>alert(1)</script>');
   put('out/other.md', 'not mentioned');
   put('project/.env', 'A=1');
   put('out/data.csv', 'a,b\n1,2\n');
-  srv = await startServer({ HERMES_UI_TOKEN: TOKEN, HERMES_UI_FILE_ROOTS: home }, {
+  srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN, AGENTBOX_UI_FILE_ROOTS: home }, {
     sessions: [
       {
         id: 'files-1',

@@ -48,7 +48,7 @@ export function MediaImage({ url, onOpen }: { url: string; onOpen: (uri: string,
         source={{ uri }}
         style={{ width: IMG_W, maxWidth: '100%', aspectRatio: ratio, borderRadius: 10 }}
         contentFit="cover"
-        onError={(e) => { console.warn(`[hermes-ui] image ${url}: ${e.error}`); setBroken(true) }}
+        onError={(e) => { console.warn(`[agentbox-ui] image ${url}: ${e.error}`); setBroken(true) }}
         onLoad={(e) => {
           if (!e.source.width) return
           const r = Math.max(0.5, Math.min(2, e.source.width / e.source.height))

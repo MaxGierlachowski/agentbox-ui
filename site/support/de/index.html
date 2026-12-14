@@ -3,7 +3,7 @@
 <head>
 <!-- Static, self-contained page: no external fonts, scripts, trackers or cookies. The app name appears
      only in <title> and in the header (marked APP NAME). -->
-<title>Support · Hermes UI</title>
+<title>Support · Agentbox UI</title>
 <meta name="description" content="Hilfe, FAQ und Kontakt für den inoffiziellen, quelloffenen mobilen Client für Hermes Agent.">
 <link rel="alternate" hreflang="en" href="../">
 <meta charset="utf-8">
@@ -49,7 +49,7 @@
 <main>
 <header>
   <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6366f1"/><path d="M10 9v14M22 9v14M10 16h12" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/></svg>
-  <span class="name"><!-- APP NAME -->Hermes UI</span>
+  <span class="name"><!-- APP NAME -->Agentbox UI</span>
   <nav><a href="../../privacy/de/">Datenschutz</a><a href="../" hreflang="en" lang="en">English</a></nav>
 </header>
 
@@ -59,8 +59,8 @@
 <div class="box">
   <strong>Hilfe bekommen</strong>
   <ul>
-    <li>Fehler und Fragen: <a href="https://github.com/MaxGierlachowski/hermes-ui/issues">GitHub Issues</a> (gern auf Deutsch)</li>
-    <li>Sicherheitslücken: <a href="https://github.com/MaxGierlachowski/hermes-ui/security/advisories/new">vertraulich melden</a> (nicht als öffentliches Issue)</li>
+    <li>Fehler und Fragen: <a href="https://github.com/MaxGierlachowski/agentbox-ui/issues">GitHub Issues</a> (gern auf Deutsch)</li>
+    <li>Sicherheitslücken: <a href="https://github.com/MaxGierlachowski/agentbox-ui/security/advisories/new">vertraulich melden</a> (nicht als öffentliches Issue)</li>
     <li>Alles andere: <a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a></li>
   </ul>
 </div>
@@ -69,14 +69,14 @@
 <ul>
   <li><strong>Hermes Agent</strong> auf deinem Rechner (die Desktop-App oder <code>hermes gateway run</code>).</li>
   <li><strong>Node.js 24</strong> oder neuer auf demselben Rechner.</li>
-  <li>Das <strong>hermes-ui-Backend</strong> aus dem <a href="https://github.com/MaxGierlachowski/hermes-ui">Projekt auf GitHub</a>, kostenlos und quelloffen.</li>
+  <li>Das <strong>agentbox-ui-Backend</strong> aus dem <a href="https://github.com/MaxGierlachowski/agentbox-ui">Projekt auf GitHub</a>, kostenlos und quelloffen.</li>
   <li>Die App auf deinem Handy. Ein Konto brauchst du nirgends.</li>
 </ul>
-<p>Schritt für Schritt: <a href="https://github.com/MaxGierlachowski/hermes-ui/blob/main/docs/self-hosting.md">Anleitung zum Selbst-Hosten</a> (Englisch). Kurzfassung:</p>
+<p>Schritt für Schritt: <a href="https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/self-hosting.md">Anleitung zum Selbst-Hosten</a> (Englisch). Kurzfassung:</p>
 <ol>
-  <li><code>git clone https://github.com/MaxGierlachowski/hermes-ui.git &amp;&amp; cd hermes-ui &amp;&amp; npm install</code></li>
-  <li><code>HERMES_UI_REMOTE=iroh npm start</code> startet das Backend mit Fernzugriff über iroh.</li>
-  <li><code>npx hermes-ui pair</code> zeigt einen QR-Code.</li>
+  <li><code>git clone https://github.com/MaxGierlachowski/agentbox-ui.git &amp;&amp; cd agentbox-ui &amp;&amp; npm install</code></li>
+  <li><code>AGENTBOX_UI_REMOTE=iroh npm start</code> startet das Backend mit Fernzugriff über iroh.</li>
+  <li><code>npx agentbox-ui pair</code> zeigt einen QR-Code.</li>
   <li>In der App: <em>QR-Code scannen</em>. Fertig.</li>
 </ol>
 
@@ -89,7 +89,7 @@
 
 <details id="koppeln">
   <summary>Wie funktioniert das Koppeln?</summary>
-  <p>Der QR-Code von <code>hermes-ui pair</code> (oder <em>Fernzugriff → Gerät koppeln</em> in der Weboberfläche auf deinem Rechner) enthält die Adresse deines Backends und einen Einmal-Code. Du kannst den Link auch ins Feld auf dem Kopplungsbildschirm einfügen oder ihn auf dem Handy öffnen. Der Code gilt nur ein paar Minuten und nur einmal; klappt das Koppeln nicht, erzeug einfach einen neuen.</p>
+  <p>Der QR-Code von <code>agentbox-ui pair</code> (oder <em>Fernzugriff → Gerät koppeln</em> in der Weboberfläche auf deinem Rechner) enthält die Adresse deines Backends und einen Einmal-Code. Du kannst den Link auch ins Feld auf dem Kopplungsbildschirm einfügen oder ihn auf dem Handy öffnen. Der Code gilt nur ein paar Minuten und nur einmal; klappt das Koppeln nicht, erzeug einfach einen neuen.</p>
   <p>Danach lässt dein Backend nur noch gekoppelte Geräte zu. Im Fernzugriff-Dialog auf deinem Rechner kannst du ein Gerät jederzeit wieder entfernen.</p>
 </details>
 
@@ -101,7 +101,7 @@
 <details id="nicht-verbunden">
   <summary>Die App zeigt „Nicht verbunden“ oder verbindet sich endlos</summary>
   <ul>
-    <li>Läuft das Backend mit Fernzugriff? <code>npx hermes-ui status</code> auf deinem Rechner zeigt Backend, Fernzugriff und Geräte.</li>
+    <li>Läuft das Backend mit Fernzugriff? <code>npx agentbox-ui status</code> auf deinem Rechner zeigt Backend, Fernzugriff und Geräte.</li>
     <li>Wurde das Gerät entfernt oder das Datenverzeichnis des Backends zurückgesetzt? Dann neu koppeln (Einstellungen → <em>Verbindung vergessen</em>, danach einen neuen Code scannen).</li>
     <li>Manche Netze (Firmen-WLAN, einige Mobilfunkanbieter) sperren UDP. Dann nimmt die App das Relay; ist auch das gesperrt, probier ein anderes Netz.</li>
     <li>Offline zeigt die App den letzten Stand aus dem Cache („Stand …“) und verbindet sich von selbst neu.</li>
@@ -119,7 +119,7 @@
     <li>Erlaube der App Mitteilungen in den Systemeinstellungen und prüf die Benachrichtigungsoptionen in den Einstellungen der App.</li>
     <li>Die App benachrichtigt, solange sie läuft. Android stoppt Apps im Hintergrund nach wenigen Sekunden: Schalte Einstellungen → <em>Im Hintergrund verbunden bleiben</em> ein („Während Hermes arbeitet“ oder „Immer“). Eine dezente Daueranzeige hält dann die Verbindung offen. Bleiben die Benachrichtigungen trotzdem aus, nimm die App von der Akku-Optimierung aus.</li>
     <li>Unter iOS kommen Benachrichtigungen, solange die App offen ist oder gerade benutzt wurde; iOS pausiert Apps im Hintergrund.</li>
-    <li>Push bei geschlossener App braucht ein eigenes Firebase-Projekt und eine selbst gebaute App; siehe <a href="https://github.com/MaxGierlachowski/hermes-ui/blob/main/docs/app.md#push-with-the-app-closed-fcm">README der mobilen App</a> (Englisch).</li>
+    <li>Push bei geschlossener App braucht ein eigenes Firebase-Projekt und eine selbst gebaute App; siehe <a href="https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/app.md#push-with-the-app-closed-fcm">README der mobilen App</a> (Englisch).</li>
   </ul>
 </details>
 
@@ -128,7 +128,7 @@
   <ul>
     <li>Erlaube Kamera, Mikrofon oder Fotos, wenn die App fragt (oder später in den Systemeinstellungen).</li>
     <li>Sprachnachrichten transkribiert Hermes Agent selbst; die Spracherkennung muss dort eingerichtet sein.</li>
-    <li>Bilder, auf die Agenten mit einem lokalen Pfad verweisen, zeigt das Backend nur aus freigegebenen Ordnern (<code>HERMES_UI_IMAGE_ROOTS</code>).</li>
+    <li>Bilder, auf die Agenten mit einem lokalen Pfad verweisen, zeigt das Backend nur aus freigegebenen Ordnern (<code>AGENTBOX_UI_IMAGE_ROOTS</code>).</li>
   </ul>
 </details>
 
@@ -148,17 +148,17 @@
 </details>
 
 <h2 id="melden">Ein Problem melden</h2>
-<p>Leg ein Issue auf <a href="https://github.com/MaxGierlachowski/hermes-ui/issues">GitHub</a> an und schreib dazu:</p>
+<p>Leg ein Issue auf <a href="https://github.com/MaxGierlachowski/agentbox-ui/issues">GitHub</a> an und schreib dazu:</p>
 <ul>
   <li>die App-Version (unten in den Einstellungen) und die Systemversion deines Handys,</li>
-  <li>die Backend-Version und was <code>npx hermes-ui status</code> anzeigt,</li>
+  <li>die Backend-Version und was <code>npx agentbox-ui status</code> anzeigt,</li>
   <li>was du gemacht hast, was du erwartet hast und was passiert ist; Screenshots helfen.</li>
 </ul>
 <p><strong>Niemals posten</strong>: Kopplungslinks, QR-Codes, Tokens oder den Inhalt von <code>.env</code> oder dem Datenverzeichnis des Backends – damit bekommt man Zugriff auf dein Backend.</p>
-<p><strong>Sicherheitslücken</strong> bitte vertraulich über die <a href="https://github.com/MaxGierlachowski/hermes-ui/security/advisories/new">private Schwachstellenmeldung von GitHub</a> melden.</p>
+<p><strong>Sicherheitslücken</strong> bitte vertraulich über die <a href="https://github.com/MaxGierlachowski/agentbox-ui/security/advisories/new">private Schwachstellenmeldung von GitHub</a> melden.</p>
 
 <footer>
-  <p><a href="../../privacy/de/">Datenschutzerklärung</a> · <a href="../" hreflang="en">Support in English</a> · <a href="https://github.com/MaxGierlachowski/hermes-ui">Quellcode (MIT)</a></p>
+  <p><a href="../../privacy/de/">Datenschutzerklärung</a> · <a href="../" hreflang="en">Support in English</a> · <a href="https://github.com/MaxGierlachowski/agentbox-ui">Quellcode (MIT)</a></p>
   <p>Anbieter: Maximilian Gierlachowski, <a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a></p>
   <p>Inoffizielle App. Keine Verbindung zu Nous Research und nicht von Nous Research unterstützt. „Hermes Agent“ wird nur genannt, um die Kompatibilität zu beschreiben.</p>
 </footer>

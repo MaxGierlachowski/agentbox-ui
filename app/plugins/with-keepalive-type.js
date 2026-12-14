@@ -1,6 +1,6 @@
 // Config plugin: the foreground service type of the keep-alive service (modules/expo-iroh).
 //
-// The module declares dataSync. HERMES_UI_FGS_TYPE=remoteMessaging | specialUse | dataSync overrides it
+// The module declares dataSync. AGENTBOX_UI_FGS_TYPE=remoteMessaging | specialUse | dataSync overrides it
 // in the app manifest, with the matching FOREGROUND_SERVICE_* permission (and, for specialUse, the
 // subtype text Google Play reviews). The service reads the type from the manifest at runtime.
 // Background: docs/releasing.md → "Foreground service".
@@ -11,7 +11,7 @@ const SERVICE = 'expo.modules.iroh.KeepAliveService'
 const SUBTYPE = 'Keeps the connection to the user\'s own self-hosted agent backend open while the agent works on a request the user sent, so its reply and approval requests arrive as notifications.'
 
 module.exports = function withKeepAliveType(config, { type = 'dataSync' } = {}) {
-  if (!PERMISSION[type]) throw new Error(`HERMES_UI_FGS_TYPE must be one of ${Object.keys(PERMISSION).join(', ')}`)
+  if (!PERMISSION[type]) throw new Error(`AGENTBOX_UI_FGS_TYPE must be one of ${Object.keys(PERMISSION).join(', ')}`)
   if (type === 'dataSync') return config
   return withAndroidManifest(config, (c) => {
     const m = c.modResults.manifest

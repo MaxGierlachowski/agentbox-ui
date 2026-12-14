@@ -1,4 +1,4 @@
-//! End-to-end check against a running hermes-ui backend in iroh mode (never runs by default).
+//! End-to-end check against a running agentbox-ui backend in iroh mode (never runs by default).
 //!
 //!   HERMES_IROH_ENDPOINT=<gateway endpoint id> [HERMES_IROH_RELAY=<relay url>] \
 //!   [HERMES_IROH_PAIR=<one-time code>] [HERMES_IROH_KEY_FILE=/tmp/key] \

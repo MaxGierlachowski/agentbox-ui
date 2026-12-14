@@ -617,7 +617,7 @@ export function createPluginCore({ plugins, deps }) {
   async function oauthCallback(id, query) {
     const q = { code: query?.get?.('code') || '', state: query?.get?.('state') || '', error: query?.get?.('error') || '' };
     const p = reg.get(id);
-    if (!p || !oauth || oauth.pluginOf(q.state) !== id) return { status: 400, ok: false, message: 'This link is not valid (any more). Start the connection again in Hermes UI.' };
+    if (!p || !oauth || oauth.pluginOf(q.state) !== id) return { status: 400, ok: false, message: 'This link is not valid (any more). Start the connection again in Agentbox UI.' };
     try {
       const r = await oauthFinish(p, q);
       return { status: 200, ok: true, message: `${p.manifest.name} is connected to ${p.manifest.oauth.provider}${r.account ? ` as ${r.account}` : ''}. You can close this tab.` };

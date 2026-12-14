@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { parseUserMessage, previewOf, titleOf } from '../src/user-markers.mjs';
 
 test('webhook delivery becomes an event with route and first heading as title', () => {
-  const p = parseUserMessage('[Webhook delivery: paseo-events]\n## ✅  Hermes-UI: **Fix** fertig\n\nDer Agent ist fertig.');
+  const p = parseUserMessage('[Webhook delivery: paseo-events]\n## ✅  Agentbox-UI: **Fix** fertig\n\nDer Agent ist fertig.');
   assert.equal(p.type, 'event');
-  assert.deepEqual(p.event, { source: 'webhook', route: 'paseo-events', title: '✅ Hermes-UI: Fix fertig' });
+  assert.deepEqual(p.event, { source: 'webhook', route: 'paseo-events', title: '✅ Agentbox-UI: Fix fertig' });
   assert.match(p.text, /^## ✅/);
 });
 
@@ -83,7 +83,13 @@ test('preview: events show their title, user text keeps file hints', () => {
   assert.equal(titleOf('\n\n**Fett** zuerst\n## Später'), 'Später');
 });
 
-test('the continuation Hermes UI sends after a usage limit is an event, not the user\'s words', () => {
+test('the continuation Agentbox UI sends after a usage limit is an event, not the user\'s words', () => {
+  const p = parseUserMessage('[Agentbox UI: usage limit over]\nThe usage limit that stopped your last turn is over. Continue where you left off.');
+  assert.equal(p.type, 'event');
+  assert.deepEqual(p.event, { source: 'limit', title: 'Agentbox UI: usage limit over' });
+});
+
+test('the same continuation from before the rename (Hermes UI) is still an event', () => {
   const p = parseUserMessage('[Hermes UI: usage limit over]\nThe usage limit that stopped your last turn is over. Continue where you left off.');
   assert.equal(p.type, 'event');
   assert.deepEqual(p.event, { source: 'limit', title: 'Hermes UI: usage limit over' });

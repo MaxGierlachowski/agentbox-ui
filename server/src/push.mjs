@@ -16,7 +16,7 @@ export const DEFAULT_SETTINGS = {
   paseo: true, // include Paseo agent events at all
   automations: true, // a cron or webhook run reported something
   automationErrors: true, // a cron or webhook run failed or was blocked; notify with level error
-  notify: true, // messages sent with POST /api/notify (hermes-ui notify)
+  notify: true, // messages sent with POST /api/notify (agentbox-ui notify)
   plugins: true, // plugins with the push capability (no content by default, docs/plugins.md)
   skipWhenVisible: true, // no push while this device has the app open and visible
   quiet: { enabled: false, from: '22:00', to: '07:00' }, // in the device's time zone
@@ -72,7 +72,7 @@ export class Push {
       log(`push: generated VAPID keys in ${keyFile}`);
     }
     // Apple rejects VAPID tokens whose subject is not a mailto: or https: URL.
-    this.subject = /^(mailto:|https:\/\/)/.test(subject || '') ? subject : 'mailto:hermes-ui@users.noreply.github.com';
+    this.subject = /^(mailto:|https:\/\/)/.test(subject || '') ? subject : 'mailto:agentbox-ui@users.noreply.github.com';
     try { this.subs = JSON.parse(fs.readFileSync(this.file, 'utf8')).subscriptions || []; } catch { this.subs = []; }
     this.presence = new Map(); // deviceKey -> { visible, at }
   }
@@ -121,7 +121,7 @@ export class Push {
    */
   subscribeNative(deviceKey, deviceName, { token, kind = 'fcm', platform = 'android' } = {}, settings) {
     if (kind !== 'fcm') throw Object.assign(new Error(`native push kind ${kind} is not supported`), { status: 400 });
-    if (!this.fcm) throw Object.assign(new Error('native push not configured (HERMES_UI_FCM_SERVICE_ACCOUNT)'), { status: 501 });
+    if (!this.fcm) throw Object.assign(new Error('native push not configured (AGENTBOX_UI_FCM_SERVICE_ACCOUNT)'), { status: 501 });
     if (typeof token !== 'string' || token.length < 20 || token.length > 4096) throw Object.assign(new Error('invalid push token'), { status: 400 });
     const endpoint = `fcm:${token}`;
     const prev = this.subs.find((s) => s.endpoint === endpoint);

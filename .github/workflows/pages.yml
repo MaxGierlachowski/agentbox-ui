@@ -1,5 +1,5 @@
 # Publishes the landing page (site/) at the root of GitHub Pages and the web app (the app's web export)
-# under /app/. The app holds no data or secrets; it connects to a hermes-ui backend over iroh after
+# under /app/. The app holds no data or secrets; it connects to an agentbox-ui backend over iroh after
 # pairing (see README). scripts/build-pages.mjs assembles the site; it keeps the app's service worker at
 # the root (see site/LANDING.md).
 name: Pages
@@ -40,12 +40,12 @@ jobs:
       - name: Check the site layout
         run: |
           test -f _site/index.html && test -f _site/app/index.html && test -f _site/app/manifest.webmanifest
-          grep -q "HERMES_UI_APP_PATH = 'app/'" _site/sw.js
+          grep -q "AGENTBOX_UI_APP_PATH = 'app/'" _site/sw.js
           test ! -e _site/app/sw.js
           grep -q "\"id\": \"$PAGES_BASE\"" _site/app/manifest.webmanifest
-          grep -q '<meta name="hermes-ui-sw" content="../sw.js">' _site/app/index.html
+          grep -q '<meta name="agentbox-ui-sw" content="../sw.js">' _site/app/index.html
           grep -q "src=\"${PAGES_BASE}app/_expo/static/js/web/entry-" _site/app/index.html
-          if grep -rq '__hermes_ui_base__' _site/app; then echo "placeholder base left in the build"; exit 1; fi
+          if grep -rq '__agentbox_ui_base__' _site/app; then echo "placeholder base left in the build"; exit 1; fi
           # The landing page never redirects (see site/LANDING.md).
           if grep -Eq 'location\.(replace|assign)|http-equiv="refresh"' _site/index.html; then echo "landing page redirects"; exit 1; fi
           test ! -e _site/404.html

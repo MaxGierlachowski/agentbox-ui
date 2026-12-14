@@ -58,7 +58,7 @@ function PaseoPermission({ item }: { item: Extract<OpenItem, { source: 'paseo' }
   const go = async (decision: 'allow' | 'deny') => {
     haptic()
     setBusy(true)
-    const ok = await respondPaseo(item.agent.id, p.id, decision, decision === 'deny' ? reason.trim() || t('Abgelehnt in Hermes UI') : undefined)
+    const ok = await respondPaseo(item.agent.id, p.id, decision, decision === 'deny' ? reason.trim() || t('Abgelehnt in Agentbox UI') : undefined)
     if (!ok) setBusy(false)
   }
   return (

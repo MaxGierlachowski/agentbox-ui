@@ -1,4 +1,4 @@
-# 0021 – A usage limit blocks a chat until its work goes on; Hermes UI continues it once
+# 0021 – A usage limit blocks a chat until its work goes on; Agentbox UI continues it once
 
 - Status: accepted (amends [0002](0002-paseo-integration-read-only.md): a second, narrow write path)
 - Date: 2026-12-02
@@ -54,18 +54,18 @@ What the other parts can do (checked in their code, 2026-12):
    - Hermes: an exhausted credential of the provider is due (`last_error_reset_at`, else
      `last_status_at` + 1 h), or the pool was reset after the hit (`status_cleared_at`). Without exhausted
      entries, the `resets_at` Hermes named counts.
-4. **Hermes UI's backend continues the work once per limit** when it is free again and the chat itself is
+4. **Agentbox UI's backend continues the work once per limit** when it is free again and the chat itself is
    not busy (a running turn, a pending wake):
    - a Paseo agent that is not archived gets `paseo_send_message` ("Your usage limit is over. Continue
      where you left off."). This goes through paseo-mcp on a short-lived client, like answering a
      permission. The agent keeps its context;
    - Hermes' own limit, an archived agent, or no paseo-mcp: the chat gets a marked turn
-     (`[Hermes UI: usage limit over] …`, shown as an event, not as the user's words). Hermes, the
+     (`[Agentbox UI: usage limit over] …`, shown as an event, not as the user's words). Hermes, the
      orchestrator, carries on: it continues or replaces the agent.
 
    Each continuation is recorded before it is sent, under the limit's key (source, agent or chat, time of
    the hit), in `<dataDir>/limits.json`. No limit is continued twice, also not after a restart.
-   `HERMES_UI_LIMIT_RESUME=off` keeps only the indicator.
+   `AGENTBOX_UI_LIMIT_RESUME=off` keeps only the indicator.
 5. **The card stays in Doing** while blocked and while being continued, with no time limit. If the
    continued work does not start within 10 minutes, the indicator goes and the normal column rules apply.
    The same happens when the user moved the card to Done, and when nothing can continue it (resume off,
@@ -96,9 +96,9 @@ Changed:
 Decision 4 above reads accordingly: point 3's "the pool's *active* account" and point 4's Hermes turn for an
 archived agent are replaced by this amendment.
 
-## Why in Hermes UI and not in hermes-paseo-bridge
+## Why in Agentbox UI and not in hermes-paseo-bridge
 
-Hermes UI's backend already has everything the decision needs:
+Agentbox UI's backend already has everything the decision needs:
 - the account pool, Hermes' credential pool, the reset times and the card's state (successor, running
   turn, pending wake);
 - a write path to Hermes (`prompt.submit`, the same one the user's messages take).
@@ -125,5 +125,5 @@ Anything that needs a decision (an archived agent, a successor) goes to Hermes a
   active one. Switching accounts stays the orchestrator's or the user's choice.
 - `auth.json` is read only while a card shows a Hermes limit. Only the status fields are kept. Tokens are
   never kept or logged.
-- `HERMES_UI_LIMIT_SWITCH_MINUTES` is gone. `HERMES_UI_LIMIT_GRACE_MINUTES` now means the time after a reset
+- `AGENTBOX_UI_LIMIT_SWITCH_MINUTES` is gone. `AGENTBOX_UI_LIMIT_GRACE_MINUTES` now means the time after a reset
   before the work counts as free (default 2).

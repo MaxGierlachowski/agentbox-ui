@@ -5,6 +5,27 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.9.0 – unreleased
+
+**Hermes UI is now Agentbox UI.** Only the name changes; nothing to change in Hermes, in `.env` or on paired
+devices. Install the desktop app as *Agentbox UI.app* and delete the old *Hermes UI.app* (same bundle id,
+so pairing and settings stay). Phone app 0.10.0 (build 13).
+
+- **Name everywhere:** desktop app and window, the app's name on iOS, Android and the home screen, the PWA
+  manifest and page title, all texts (de + en), notifications, docs, the landing page, privacy and support
+  pages, store texts.
+- **Repository and Pages:** `MaxGierlachowski/agentbox-ui`; the hosted web app moves to
+  <https://maxgierlachowski.github.io/agentbox-ui/app/> (GitHub Pages does not redirect the old path). The
+  app opens pairing links below `/agentbox-ui/`.
+- **CLI:** `agentbox-ui` (`node bin/agentbox-ui.mjs serve|pair|status|notify`); `bin/hermes-ui.mjs` and the
+  `hermes-ui` command stay as aliases.
+- **Environment:** the variables are called `AGENTBOX_UI_*`; every `HERMES_UI_*` name keeps working as a
+  fallback (`server/src/env.mjs`). New `.env` files get `AGENTBOX_UI_TOKEN`.
+- **Release assets:** `agentbox-ui-X.Y.Z.tgz` (unpacks to `agentbox-ui/`), `agentbox-ui-web-X.Y.Z.zip`,
+  `Agentbox-UI-vX.Y.Z-aarch64.dmg`; APKs/AAB `agentbox-ui-<version>-<build>…`.
+- **Kept:** bundle ids, URL scheme, storage keys, LaunchAgent label, agentbox paths:
+  [docs/legacy-identifiers.md](docs/legacy-identifiers.md).
+
 ## 0.8.0 – 2026-12-14
 
 **Backend changed** (deploy the backend). Nothing to change in Hermes. New state in `data/board.json`

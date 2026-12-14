@@ -6,12 +6,12 @@ is published next to it at `/app/`. `scripts/build-pages.mjs` assembles the site
 
 | File | Published at |
 |---|---|
-| `index.html`, `assets/` (landing page) | https://maxgierlachowski.github.io/hermes-ui/ |
-| – (`app/dist-web`) | https://maxgierlachowski.github.io/hermes-ui/app/ |
-| `privacy/index.html` | https://maxgierlachowski.github.io/hermes-ui/privacy/ |
-| `privacy/de/index.html` | https://maxgierlachowski.github.io/hermes-ui/privacy/de/ |
-| `support/index.html` | https://maxgierlachowski.github.io/hermes-ui/support/ |
-| `support/de/index.html` | https://maxgierlachowski.github.io/hermes-ui/support/de/ |
+| `index.html`, `assets/` (landing page) | https://maxgierlachowski.github.io/agentbox-ui/ |
+| – (`app/dist-web`) | https://maxgierlachowski.github.io/agentbox-ui/app/ |
+| `privacy/index.html` | https://maxgierlachowski.github.io/agentbox-ui/privacy/ |
+| `privacy/de/index.html` | https://maxgierlachowski.github.io/agentbox-ui/privacy/de/ |
+| `support/index.html` | https://maxgierlachowski.github.io/agentbox-ui/support/ |
+| `support/de/index.html` | https://maxgierlachowski.github.io/agentbox-ui/support/de/ |
 
 The landing page, why the app's service worker stays at the site root, how installs from before the move
 are taken over, and the rules for the page: [LANDING.md](LANDING.md).

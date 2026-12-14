@@ -20,13 +20,13 @@ orchestrator.
   (only read it). Only `created` and `steers` affect the column.
 - Read agent state from paseo-mcp (≥ 0.4.0) through a resource subscription, with the stdio client
   started as `PASEO_MCP_READONLY=1`. Fall back to a direct, read-only daemon connection
-  (`HERMES_UI_PASEO_SOURCE=auto|mcp|daemon`).
+  (`AGENTBOX_UI_PASEO_SOURCE=auto|mcp|daemon`).
 - Show transcripts read-only: no input field, no buttons that change an agent. A deep link opens the
   agent in the Paseo app.
 - **One exception:** answering a pending Paseo permission from the inbox. It goes through paseo-mcp's
   own `paseo_respond_permission` tool on a second, short-lived client, is logged, and can be turned
-  off with `HERMES_UI_PASEO_RESPOND=off`.
-- The integration is optional (`HERMES_UI_PASEO=off`). Without Paseo it stays silent.
+  off with `AGENTBOX_UI_PASEO_RESPOND=off`.
+- The integration is optional (`AGENTBOX_UI_PASEO=off`). Without Paseo it stays silent.
 
 ## Consequences
 

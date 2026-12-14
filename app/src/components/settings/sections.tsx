@@ -96,7 +96,7 @@ function BoardSection() {
 const AUTOMATION_SWITCHES: { key: keyof AutomationPush; label: string; hint: string }[] = [
   { key: 'automations', label: 'Automationen: Meldungen', hint: 'Cron- und Webhook-Läufe, die etwas melden' },
   { key: 'automationErrors', label: 'Automationen: Fehler', hint: 'Fehlgeschlagene oder blockierte Läufe, notify mit Level error' },
-  { key: 'notify', label: 'Nachrichten von Skripten (notify)', hint: 'POST /api/notify und hermes-ui notify' },
+  { key: 'notify', label: 'Nachrichten von Skripten (notify)', hint: 'POST /api/notify und agentbox-ui notify' },
   { key: 'plugins', label: 'Plugins', hint: 'Meldungen eingeschalteter Plugins (ohne Inhalt)' },
 ]
 
@@ -186,7 +186,7 @@ function ConnectionSection() {
         {!!b?.relayProblem() && <InfoRow label={t('Relay-Problem')} value={b.relayProblem()!} />}
       </SettingsGroup>
       {!!devices?.devices.length && (
-        <SettingsGroup title={t('Gekoppelte Geräte')} description={t('Neue Geräte koppelst du auf dem Rechner des Backends (hermes-ui pair).')} testID="settings-devices">
+        <SettingsGroup title={t('Gekoppelte Geräte')} description={t('Neue Geräte koppelst du auf dem Rechner des Backends (agentbox-ui pair).')} testID="settings-devices">
           {devices.devices.map((d) => (
             <SettingRow key={d.id} label={d.name} description={`${d.remote ? t('entfernt') : t('lokal')} · ${d.via} · ${t('zuletzt {when}', { when: relTime(d.lastSeen / 1000) || t('gerade') })}`}>
               {d.id === devices.current && <Text className="text-xs text-muted-foreground">{t('dieses Gerät')}</Text>}
@@ -223,7 +223,7 @@ const KEYS: [string, string][] = [
 function AboutSection() {
   return (
     <>
-      <SettingsGroup title="Hermes UI">
+      <SettingsGroup title="Agentbox UI">
         <InfoRow label={t('Version')} value={String(Constants.expoConfig?.version || '–')} />
         <InfoRow label={t('Lizenz')} value="MIT" />
         <InfoRow label={t('Laufzeit')} value={libraryInfo()} />

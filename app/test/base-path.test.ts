@@ -10,12 +10,12 @@ const ID = 'a'.repeat(64)
 test('pairing links: base is optional and cleaned', () => {
   assert.deepEqual(parsePairingLink(`https://ui.example/app/#iroh=${ID}&pair=ABCD2345&base=/hermes`), { endpointId: ID, relayUrl: undefined, code: 'ABCD2345', base: '/hermes' })
   assert.deepEqual(parsePairingLink(`hermesui://pair?iroh=${ID}&relay=https%3A%2F%2Frelay.example&pair=X&base=%2Fhermes%2F`), { endpointId: ID, relayUrl: 'https://relay.example', code: 'X', base: '/hermes' })
-  // Standalone links (hermes-ui pair) stay exactly as before: no base key at all.
+  // Standalone links (agentbox-ui pair) stay exactly as before: no base key at all.
   assert.deepEqual(parsePairingLink(`#iroh=${ID}&pair=X`), { endpointId: ID, relayUrl: undefined, code: 'X' })
   for (const bad of ['../etc', '//evil.example', '/a b', 'https://evil.example', '/a/../b']) {
     assert.equal(parsePairingLink(`#iroh=${ID}&base=${encodeURIComponent(bad)}`)?.base, undefined, bad)
   }
-  assert.equal(cleanBasePath('/apps/hermes-ui/'), '/apps/hermes-ui')
+  assert.equal(cleanBasePath('/apps/agentbox-ui/'), '/apps/agentbox-ui')
   assert.equal(parsePairingLink('#iroh=nothex&base=/hermes'), null)
 })
 

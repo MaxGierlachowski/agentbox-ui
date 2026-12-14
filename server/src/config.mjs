@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { envValue } from './env.mjs';
 
 // The backend package (server/). In a checkout of the repository, ROOT is the repository root: `.env`,
 // `data/` and the built UI (`app/dist-web`, the app's web export) live there, next to server/ and app/.
@@ -35,19 +36,7 @@ function parseFlags(argv) {
   return flags;
 }
 
-// Variables are named HERMES_UI_*; the older KANBAN_* names still work as aliases.
-const ALIASES = {
-  HERMES_UI_ENV_FILE: 'KANBAN_ENV_FILE',
-  HERMES_UI_TOKEN: 'KANBAN_TOKEN',
-  HERMES_UI_PORT: 'KANBAN_PORT',
-  HERMES_UI_DATA_DIR: 'KANBAN_DATA_DIR',
-  HERMES_UI_LANG: 'KANBAN_LANG',
-  HERMES_UI_SERVE_UI: 'KANBAN_UI',
-  HERMES_UI_DIR: 'KANBAN_UI_DIR',
-  HERMES_UI_URL: 'KANBAN_UI_URL',
-  HERMES_UI_REMOTE: 'KANBAN_REMOTE',
-  HERMES_UI_PASEO: 'KANBAN_PASEO',
-};
+// Variables are named AGENTBOX_UI_*; the older AGENTBOX_UI_* and KANBAN_* names still work (src/env.mjs).
 
 /** '/hermes/' → '/hermes', '/' or '' → ''. Only plain path characters, no '..'. */
 export function normalizeBasePath(raw) {
@@ -56,47 +45,46 @@ export function normalizeBasePath(raw) {
   if (!p.startsWith('/')) p = `/${p}`;
   p = p.replace(/\/+$/, '');
   if (!/^(\/[A-Za-z0-9._~-]+)+$/.test(p) || p.split('/').some((s) => s === '.' || s === '..')) {
-    throw new Error(`HERMES_UI_BASE_PATH must be a URL path like /hermes, not "${raw}"`);
+    throw new Error(`AGENTBOX_UI_BASE_PATH must be a URL path like /hermes, not "${raw}"`);
   }
   return p;
 }
 
 export function loadConfig(argv = []) {
   const flags = parseFlags(argv);
-  const fromEnv = (src, key) => src[key] ?? (ALIASES[key] ? src[ALIASES[key]] : undefined);
-  const envFile = expand(flags['env-file'] || fromEnv(process.env, 'HERMES_UI_ENV_FILE') || path.join(ROOT, '.env'));
+  const envFile = expand(flags['env-file'] || envValue(process.env, 'AGENTBOX_UI_ENV_FILE') || path.join(ROOT, '.env'));
   const fileEnv = readEnvFile(envFile);
-  const get = (key, flag, def) => flags[flag] ?? fromEnv(process.env, key) ?? fromEnv(fileEnv, key) ?? def;
+  const get = (key, flag, def) => flags[flag] ?? envValue(process.env, key) ?? envValue(fileEnv, key) ?? def;
 
   // Auth: "token" (standalone, the default: board token, device cookies, pairing) or "proxy" (behind a
   // reverse proxy such as agentbox's Caddy, which authenticates the user and adds X-Agentbox-User plus the
   // shared secret X-Agentbox-Proxy-Secret). See docs/configuration.md "Behind a reverse proxy".
-  const auth = get('HERMES_UI_AUTH', 'auth', 'token');
-  if (!['token', 'proxy'].includes(auth)) throw new Error(`HERMES_UI_AUTH must be token or proxy, not "${auth}"`);
+  const auth = get('AGENTBOX_UI_AUTH', 'auth', 'token');
+  if (!['token', 'proxy'].includes(auth)) throw new Error(`AGENTBOX_UI_AUTH must be token or proxy, not "${auth}"`);
   // The secret is read from the environment or the env file only, never from a command-line flag.
-  const proxySecret = fromEnv(process.env, 'HERMES_UI_PROXY_SECRET') ?? fromEnv(fileEnv, 'HERMES_UI_PROXY_SECRET') ?? '';
-  if (auth === 'proxy' && proxySecret.length < 16) throw new Error('HERMES_UI_AUTH=proxy needs HERMES_UI_PROXY_SECRET (at least 16 characters)');
+  const proxySecret = envValue(process.env, 'AGENTBOX_UI_PROXY_SECRET') ?? envValue(fileEnv, 'AGENTBOX_UI_PROXY_SECRET') ?? '';
+  if (auth === 'proxy' && proxySecret.length < 16) throw new Error('AGENTBOX_UI_AUTH=proxy needs AGENTBOX_UI_PROXY_SECRET (at least 16 characters)');
 
   // Unknown modes are reported by the remote itself (status "error"), as before.
-  let remote = get('HERMES_UI_REMOTE', 'remote', 'off');
+  let remote = get('AGENTBOX_UI_REMOTE', 'remote', 'off');
   if (auth === 'proxy' && remote !== 'off') {
     // Remote access belongs to the proxy in front of us; a built-in gateway or tunnel would bypass it.
-    console.warn(`HERMES_UI_AUTH=proxy: ignoring HERMES_UI_REMOTE=${remote}, built-in remote access stays off`);
+    console.warn(`AGENTBOX_UI_AUTH=proxy: ignoring AGENTBOX_UI_REMOTE=${remote}, built-in remote access stays off`);
     remote = 'off';
   }
 
-  const host = get('HERMES_UI_HOST', 'host', '127.0.0.1');
-  if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error(`HERMES_UI_HOST must be a loopback address (127.0.0.1, ::1 or localhost), not "${host}"`);
+  const host = get('AGENTBOX_UI_HOST', 'host', '127.0.0.1');
+  if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error(`AGENTBOX_UI_HOST must be a loopback address (127.0.0.1, ::1 or localhost), not "${host}"`);
 
   // In proxy mode there is no token login, so no token is generated (and nothing is written to the env file).
-  let token = auth === 'proxy' ? '' : get('HERMES_UI_TOKEN', 'token', '');
+  let token = auth === 'proxy' ? '' : get('AGENTBOX_UI_TOKEN', 'token', '');
   if (!token && auth !== 'proxy') {
     token = crypto.randomBytes(24).toString('base64url');
-    fs.appendFileSync(envFile, `HERMES_UI_TOKEN=${token}\n`, { mode: 0o600 });
-    console.log(`Generated HERMES_UI_TOKEN in ${envFile}`);
+    fs.appendFileSync(envFile, `AGENTBOX_UI_TOKEN=${token}\n`, { mode: 0o600 });
+    console.log(`Generated AGENTBOX_UI_TOKEN in ${envFile}`);
   }
 
-  const dataDir = expand(get('HERMES_UI_DATA_DIR', 'data-dir', path.join(ROOT, 'data')));
+  const dataDir = expand(get('AGENTBOX_UI_DATA_DIR', 'data-dir', path.join(ROOT, 'data')));
   const hermesHome = expand(get('HERMES_HOME', 'hermes-home', path.join(os.homedir(), '.hermes')));
   const paseoMcpConfig = expand(get('PASEO_MCP_CONFIG', 'paseo-mcp-config', path.join(os.homedir(), '.config', 'paseo-mcp', 'config.json')));
   let paseoUrl = get('PASEO_DAEMON_URL', 'paseo-url', '');
@@ -108,29 +96,29 @@ export function loadConfig(argv = []) {
     envFile,
     token,
     // Optional second token that may only call POST /api/notify (scripts, other Hermes profiles). Empty = off.
-    notifyToken: get('HERMES_UI_NOTIFY_TOKEN', 'notify-token', ''),
+    notifyToken: get('AGENTBOX_UI_NOTIFY_TOKEN', 'notify-token', ''),
     auth,
     proxySecret,
     // Loopback only: remote access goes through the iroh gateway, a tunnel or a reverse proxy, never an open port.
     host,
     // URL prefix the browser sees (e.g. /hermes behind a proxy that strips it); '' = served at the root.
-    basePath: normalizeBasePath(get('HERMES_UI_BASE_PATH', 'base-path', '')),
+    basePath: normalizeBasePath(get('AGENTBOX_UI_BASE_PATH', 'base-path', '')),
     // Proxy mode: where the "Pair device" button sends the user (the proxy's own device pairing page).
-    pairingUrl: get('HERMES_UI_PAIRING_URL', 'pairing-url', ''),
-    port: Number(get('HERMES_UI_PORT', 'port', 8787)),
+    pairingUrl: get('AGENTBOX_UI_PAIRING_URL', 'pairing-url', ''),
+    port: Number(get('AGENTBOX_UI_PORT', 'port', 8787)),
     dataDir,
     hermesHome,
-    lang: get('HERMES_UI_LANG', 'lang', 'en'),
+    lang: get('AGENTBOX_UI_LANG', 'lang', 'en'),
     // Extra directories whose images transcripts may show (path-delimiter separated, e.g. "~/Pictures:~/notes").
     // Always allowed: Hermes' image cache, the Paseo home and Paseo's attachment temp dirs.
-    imageRoots: (get('HERMES_UI_IMAGE_ROOTS', 'image-roots', '') || '').split(path.delimiter).map((x) => expand(x.trim())).filter(Boolean),
+    imageRoots: (get('AGENTBOX_UI_IMAGE_ROOTS', 'image-roots', '') || '').split(path.delimiter).map((x) => expand(x.trim())).filter(Boolean),
     // Files a chat mentions (file chips, preview, download): directories they may come from
     // (path-delimiter separated; default: the home directory, hidden directories excluded) and size limits.
     // See docs/security.md "Files in chats".
     files: {
-      roots: (get('HERMES_UI_FILE_ROOTS', 'file-roots', '') || '').split(path.delimiter).map((x) => expand(x.trim())).filter(Boolean),
-      maxPreviewMb: Number(get('HERMES_UI_FILE_PREVIEW_MB', 'file-preview-mb', 25)) || 25,
-      maxDownloadMb: Number(get('HERMES_UI_FILE_DOWNLOAD_MB', 'file-download-mb', 200)) || 200,
+      roots: (get('AGENTBOX_UI_FILE_ROOTS', 'file-roots', '') || '').split(path.delimiter).map((x) => expand(x.trim())).filter(Boolean),
+      maxPreviewMb: Number(get('AGENTBOX_UI_FILE_PREVIEW_MB', 'file-preview-mb', 25)) || 25,
+      maxDownloadMb: Number(get('AGENTBOX_UI_FILE_DOWNLOAD_MB', 'file-download-mb', 200)) || 200,
     },
     paseoHome: expand(get('PASEO_HOME', 'paseo-home', path.join(os.homedir(), '.paseo'))),
     // Usage-limit indicator (src/agent-limit.mjs, docs/features.md "Usage limits"). accountsCmd: the
@@ -138,18 +126,18 @@ export function loadConfig(argv = []) {
     // its .mjs works too; "off" = from the limit message alone). resume: continue blocked work once its
     // account is free again ("off": only the indicator). grace: minutes after a reset before that.
     limits: {
-      accountsCmd: expand(get('HERMES_UI_ACCOUNTS_CMD', 'accounts-cmd', '')),
-      resume: get('HERMES_UI_LIMIT_RESUME', 'limit-resume', 'on') !== 'off',
-      grace: Math.max(0, Number(get('HERMES_UI_LIMIT_GRACE_MINUTES', 'limit-grace-minutes', 2)) || 0) * 60,
+      accountsCmd: expand(get('AGENTBOX_UI_ACCOUNTS_CMD', 'accounts-cmd', '')),
+      resume: get('AGENTBOX_UI_LIMIT_RESUME', 'limit-resume', 'on') !== 'off',
+      grace: Math.max(0, Number(get('AGENTBOX_UI_LIMIT_GRACE_MINUTES', 'limit-grace-minutes', 2)) || 0) * 60,
     },
     // UI: serve the built UI from this backend ("on") or run headless ("off").
-    ui: get('HERMES_UI_SERVE_UI', 'ui', 'on') !== 'off',
-    uiDir: expand(get('HERMES_UI_DIR', 'ui-dir', path.join(ROOT, 'app', 'dist-web'))),
+    ui: get('AGENTBOX_UI_SERVE_UI', 'ui', 'on') !== 'off',
+    uiDir: expand(get('AGENTBOX_UI_DIR', 'ui-dir', path.join(ROOT, 'app', 'dist-web'))),
     // Public URL of the static UI (e.g. GitHub Pages) used in iroh pairing links. Empty = local UI only.
-    uiUrl: (get('HERMES_UI_URL', 'ui-url', '') || '').replace(/\/$/, ''),
+    uiUrl: (get('AGENTBOX_UI_URL', 'ui-url', '') || '').replace(/\/$/, ''),
     // Extra origins (comma separated) whose pages may call the API with the token, e.g. a dev server
     // of the universal app. The desktop app (tauri://localhost) is always allowed. Bearer only: no cookies.
-    corsOrigins: (get('HERMES_UI_CORS_ORIGINS', 'cors-origins', '') || '').split(',').map((x) => x.trim().replace(/\/$/, '')).filter(Boolean),
+    corsOrigins: (get('AGENTBOX_UI_CORS_ORIGINS', 'cors-origins', '') || '').split(',').map((x) => x.trim().replace(/\/$/, '')).filter(Boolean),
     remote, // off | iroh | tailscale-funnel | tailscale-serve | cloudflare (always off in proxy mode)
     iroh: {
       bin: expand(get('IROH_GATEWAY_BIN', 'iroh-gateway-bin', '')),
@@ -160,47 +148,47 @@ export function loadConfig(argv = []) {
     },
     // Web Push: VAPID subject (mailto: or https: URL; defaults to the UI URL). Push itself needs no config.
     push: {
-      enabled: get('HERMES_UI_PUSH', 'push', 'on') !== 'off',
-      subject: get('HERMES_UI_PUSH_SUBJECT', 'push-subject', ''),
+      enabled: get('AGENTBOX_UI_PUSH', 'push', 'on') !== 'off',
+      subject: get('AGENTBOX_UI_PUSH_SUBJECT', 'push-subject', ''),
       // Native app push (Android, FCM): path to the Firebase service-account JSON. Empty = off.
-      fcmServiceAccount: expand(get('HERMES_UI_FCM_SERVICE_ACCOUNT', 'fcm-service-account', '')),
+      fcmServiceAccount: expand(get('AGENTBOX_UI_FCM_SERVICE_ACCOUNT', 'fcm-service-account', '')),
     },
     inbox: {
-      maxDays: Number(get('HERMES_UI_INBOX_DAYS', 'inbox-days', 30)),
-      maxItems: Number(get('HERMES_UI_INBOX_MAX', 'inbox-max', 1000)),
+      maxDays: Number(get('AGENTBOX_UI_INBOX_DAYS', 'inbox-days', 30)),
+      maxItems: Number(get('AGENTBOX_UI_INBOX_MAX', 'inbox-max', 1000)),
     },
     // Cron and webhook runs that reported something, into the inbox (src/automations.mjs, ADR 0014).
     automations: {
-      enabled: get('HERMES_UI_AUTOMATIONS', 'automations', 'on') !== 'off',
+      enabled: get('AGENTBOX_UI_AUTOMATIONS', 'automations', 'on') !== 'off',
       // First start only: also pick up the runs of the last N hours (default 0 = from now on).
-      backfillHours: Math.max(0, Number(get('HERMES_UI_AUTOMATIONS_BACKFILL_HOURS', 'automations-backfill-hours', 0)) || 0),
+      backfillHours: Math.max(0, Number(get('AGENTBOX_UI_AUTOMATIONS_BACKFILL_HOURS', 'automations-backfill-hours', 0)) || 0),
       // Job names, job ids or webhook routes to leave out (comma separated, case-insensitive).
-      ignore: (get('HERMES_UI_AUTOMATIONS_IGNORE', 'automations-ignore', '') || '').split(',').map((x) => x.trim()).filter(Boolean),
-      intervalS: Math.max(5, Number(get('HERMES_UI_AUTOMATIONS_INTERVAL', 'automations-interval', 15)) || 15),
+      ignore: (get('AGENTBOX_UI_AUTOMATIONS_IGNORE', 'automations-ignore', '') || '').split(',').map((x) => x.trim()).filter(Boolean),
+      intervalS: Math.max(5, Number(get('AGENTBOX_UI_AUTOMATIONS_INTERVAL', 'automations-interval', 15)) || 15),
     },
     // Library tab: skills and MCP servers of Hermes and the agents Paseo starts (src/library/, ADR 0016).
     library: {
-      enabled: get('HERMES_UI_LIBRARY', 'library', 'on') !== 'off',
+      enabled: get('AGENTBOX_UI_LIBRARY', 'library', 'on') !== 'off',
       // How often outside changes (agents writing skills, hand edits) are looked for, in seconds.
-      intervalS: Math.max(2, Number(get('HERMES_UI_LIBRARY_INTERVAL', 'library-interval', 10)) || 10),
+      intervalS: Math.max(2, Number(get('AGENTBOX_UI_LIBRARY_INTERVAL', 'library-interval', 10)) || 10),
       // The hermes CLI ("Test connection" of Hermes servers, the skills registry); "off" = never call it.
-      hermesBin: (() => { const b = get('HERMES_UI_HERMES_BIN', 'hermes-bin', 'hermes'); return b === 'off' ? '' : expand(b); })(),
+      hermesBin: (() => { const b = get('AGENTBOX_UI_HERMES_BIN', 'hermes-bin', 'hermes'); return b === 'off' ? '' : expand(b); })(),
       env: {
-        HERMES_UI_LIBRARY_TARGETS: get('HERMES_UI_LIBRARY_TARGETS', 'library-targets', ''),
-        HERMES_UI_CLAUDE_DIR: get('HERMES_UI_CLAUDE_DIR', 'claude-dir', ''),
+        AGENTBOX_UI_LIBRARY_TARGETS: get('AGENTBOX_UI_LIBRARY_TARGETS', 'library-targets', ''),
+        AGENTBOX_UI_CLAUDE_DIR: get('AGENTBOX_UI_CLAUDE_DIR', 'claude-dir', ''),
         CODEX_HOME: get('CODEX_HOME', 'codex-home', ''),
       },
     },
     // Plugins (ADR 0015): bundled in server/plugins/<id>/, switched on and configured in Settings → Plugins.
     // off = no plugin is loaded and /api/plugins answers with an empty list. dev = also list dev plugins (example).
     plugins: {
-      enabled: get('HERMES_UI_PLUGINS', 'plugins', 'on') !== 'off',
-      dev: get('HERMES_UI_PLUGINS_DEV', 'plugins-dev', 'off') === 'on',
+      enabled: get('AGENTBOX_UI_PLUGINS', 'plugins', 'on') !== 'off',
+      dev: get('AGENTBOX_UI_PLUGINS_DEV', 'plugins-dev', 'off') === 'on',
     },
     tailscale: { authKey: get('TS_AUTHKEY', 'ts-authkey', ''), hostname: get('TS_HOSTNAME', 'ts-hostname', 'hermes-ui') },
     paseo: {
-      mode: get('HERMES_UI_PASEO', 'paseo', 'auto'), // auto | off
-      source: get('HERMES_UI_PASEO_SOURCE', 'paseo-source', 'auto'), // auto | mcp | daemon
+      mode: get('AGENTBOX_UI_PASEO', 'paseo', 'auto'), // auto | off
+      source: get('AGENTBOX_UI_PASEO_SOURCE', 'paseo-source', 'auto'), // auto | mcp | daemon
       mcp: {
         command: get('PASEO_MCP_COMMAND', 'paseo-mcp-command', ''),
         url: get('PASEO_MCP_URL', 'paseo-mcp-url', ''),
@@ -209,7 +197,7 @@ export function loadConfig(argv = []) {
         writeToken: get('PASEO_MCP_WRITE_TOKEN', 'paseo-mcp-write-token', ''),
       },
       // Answer Paseo permission requests from the inbox via paseo-mcp's paseo_respond_permission.
-      respond: get('HERMES_UI_PASEO_RESPOND', 'paseo-respond', 'on') !== 'off',
+      respond: get('AGENTBOX_UI_PASEO_RESPOND', 'paseo-respond', 'on') !== 'off',
       url: paseoUrl || 'ws://127.0.0.1:6767/ws',
       opsLoopFile: expand(get('PASEO_OPS_FILE', 'paseo-ops-file', path.join(hermesHome, 'ops-loop', 'paseo.json'))),
     },

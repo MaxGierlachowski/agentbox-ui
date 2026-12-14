@@ -87,7 +87,7 @@ test('classifyRun: script output is the report', () => {
 // ---------- the watcher over a rebuilt $HERMES_HOME ----------
 const settle = () => new Promise((r) => setTimeout(r, 400)); // Inbox.save() is debounced
 function fixture() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-automations-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-automations-'));
   const home = path.join(root, 'hermes');
   const data = path.join(root, 'data');
   fs.mkdirSync(path.join(home, 'cron', 'output'), { recursive: true });
@@ -234,7 +234,7 @@ test('watcher: webhook runs that replied, not the silent or empty ones', async (
 });
 
 test('watcher: no Hermes cron directory or state.db is not an error', async () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-automations-empty-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-automations-empty-'));
   const inbox = new Inbox(path.join(root, 'data'));
   const auto = new Automations({ hermesHome: path.join(root, 'nothing'), dataDir: path.join(root, 'data'), store: null, inbox });
   assert.equal(auto.scan(), 0);
@@ -244,7 +244,7 @@ test('watcher: no Hermes cron directory or state.db is not an error', async () =
 
 test('server: a cron run that reported something shows up in /api/inbox (backfill), Board stays without it', async () => {
   const { startServer, fakeHermesState } = await import('./helpers/server.mjs');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-automations-srv-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-automations-srv-'));
   const home = path.join(root, 'hermes');
   const dir = path.join(home, 'cron', 'output', 'j9');
   fs.mkdirSync(dir, { recursive: true });
@@ -254,7 +254,7 @@ test('server: a cron run that reported something shows up in /api/inbox (backfil
     { id: 'chat-1', title: 'A chat', messages: [{ role: 'user', content: 'hi' }] },
     { id: 'cron-1', source: 'cron', title: 'daily-report · Nov 25 09:00', messages: [{ role: 'user', content: 'run' }, { role: 'assistant', content: 'All green.' }] },
   ]);
-  const srv = await startServer({ HERMES_UI_TOKEN: 'tok-auto', HERMES_HOME: home, HERMES_UI_AUTOMATIONS_BACKFILL_HOURS: '1' });
+  const srv = await startServer({ AGENTBOX_UI_TOKEN: 'tok-auto', HERMES_HOME: home, AGENTBOX_UI_AUTOMATIONS_BACKFILL_HOURS: '1' });
   try {
     const get = async (p) => (await fetch(`${srv.base}${p}`, { headers: { authorization: 'Bearer tok-auto' } })).json();
     let items = [];

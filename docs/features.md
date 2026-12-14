@@ -30,7 +30,7 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
   - The live state comes from [paseo-mcp](https://github.com/MaxGierlachowski/paseo-mcp) events (≥ 0.4.0): a subscription to the `paseo://agents` resource, with no polling. A direct daemon connection is the fallback. When the daemon is reachable it also provides richer transcripts and the app deep link.
   - The "Paseo agents" tab lists them; a transcript view shows each one read-only, updating live while the agent runs.
   - A deep link (`paseo://h/<server>/agent/<id>`) opens the agent in the Paseo app.
-  - Images that agents reference by local path (`file:///…`, `/Users/…`) are served read-only by `/api/file`: image types only, only below the allowed roots (see `HERMES_UI_IMAGE_ROOTS`), checked on the real path. Missing files show a placeholder; a click opens a lightbox.
+  - Images that agents reference by local path (`file:///…`, `/Users/…`) are served read-only by `/api/file`: image types only, only below the allowed roots (see `AGENTBOX_UI_IMAGE_ROOTS`), checked on the real path. Missing files show a placeholder; a click opens a lightbox.
   - Files Hermes attaches to a reply with `MEDIA:<path>` (what Slack shows as attachments) appear under the message: images, audio players, other files by name. Only exactly those referenced files become readable, the tags never show up in the text, not even while streaming.
 - **Tabs:** Board, Inbox, [Skills & MCPs](#skills--mcps-the-library) (app: ⌘B / ⌘I / ⌘L) and the tabs of switched-on [plugins](#plugins), in the header on a desktop and as a bottom tab bar on a phone. The tab is part of the URL (`#/board`, `#/inbox`, `#/inbox/<session>`, `#/inbox/item/<entry>`), so a reload or a link keeps it. `g b` / `g i` switch.
 - **Inbox (across all chats):**
@@ -136,7 +136,7 @@ when the last background task is done, not when the turn before it ended.
 - paseo-mcp stops counting a task that showed no activity for 3 hours (`backgroundTasks.staleAfterHours`
   in its config, or `PASEO_MCP_BACKGROUND_STALE_HOURS`), e.g. a dev server left running, or a subagent
   whose end was never reported.
-- With an older paseo-mcp, or in the daemon source mode (`HERMES_UI_PASEO_SOURCE=daemon`), only background
+- With an older paseo-mcp, or in the daemon source mode (`AGENTBOX_UI_PASEO_SOURCE=daemon`), only background
   shells and monitors count (Paseo's `backgroundWork` on the agent); background subagents need paseo-mcp.
 - Details: [ADR 0018](decisions/0018-background-tasks-keep-agents-busy.md).
 
@@ -147,7 +147,7 @@ you. That can be one of its Paseo agents (on a Claude account) or Hermes itself 
 the chat). The card shows **one general indicator, "Limit reached"**, whichever of the two is blocked. It
 stays in **Doing** for as long as the block lasts, with no time limit. An open permission or question still
 wins: Waiting. The indicator goes away by itself as soon as the work goes on. Once the account is free
-again and nobody else has continued, Hermes UI continues the work itself, once
+again and nobody else has continued, Agentbox UI continues the work itself, once
 ([ADR 0021](decisions/0021-limit-blocks-until-work-goes-on.md)).
 
 | State | When | Card | Chat (above the composer) | Header |
@@ -209,15 +209,15 @@ No target account is ever named. Only the account the work actually continues on
   through paseo-mcp on a short-lived client and keeps its whole context. If the send fails, nothing else is
   tried for that limit.
 - **Hermes' own limit (or a Paseo agent when paseo-mcp is not available):** the chat gets a turn
-  `[Hermes UI: usage limit over] …`. The thread shows it as an event "Limit over", not as your words.
+  `[Agentbox UI: usage limit over] …`. The thread shows it as an event "Limit over", not as your words.
 - **An archived agent is never continued, and Hermes is not asked about it.** Archiving it was a
   decision. If the chat was active after the archiving, the agent blocks nothing at all. Otherwise the card
   shows the gap (Doing) until its account's reset, then the indicator just goes.
 - **One per limit, also across restarts.** Every continuation is recorded under its limit (source, agent
   or chat, time of the hit) in `<dataDir>/limits.json` before it is sent.
 
-Config: `HERMES_UI_ACCOUNTS_CMD` (default `paseo-claude-accounts` if on PATH; a path to its `.mjs` works,
-`off` = message only), `HERMES_UI_LIMIT_RESUME` (`on`; `off` = indicator only), `HERMES_UI_LIMIT_GRACE_MINUTES` (2).
+Config: `AGENTBOX_UI_ACCOUNTS_CMD` (default `paseo-claude-accounts` if on PATH; a path to its `.mjs` works,
+`off` = message only), `AGENTBOX_UI_LIMIT_RESUME` (`on`; `off` = indicator only), `AGENTBOX_UI_LIMIT_GRACE_MINUTES` (2).
 The inbox's "Paseo agent hit a usage limit" notification is unchanged. Demo: `/demo?limits=1`; UI test
 `app/e2e/limit-indicator.spec.ts`; screenshots (both engines, light/dark, desktop/phone): `docs/images/limits/`.
 
@@ -248,21 +248,21 @@ Decision and details: [ADR 0014](decisions/0014-automations-in-the-inbox.md).
 - **Scripts and other Hermes profiles:** `POST /api/notify` or the CLI:
 
   ```sh
-  df -h /data | hermes-ui notify --title "Disk almost full" --group disk-alert --level warn
-  hermes-ui notify --title "Deploy done" --group deploy --text "**v1.4.2** is live" --url https://example.com/releases/1.4.2
-  curl -sS -X POST http://127.0.0.1:8787/api/notify -H "Authorization: Bearer $HERMES_UI_NOTIFY_TOKEN" \
+  df -h /data | agentbox-ui notify --title "Disk almost full" --group disk-alert --level warn
+  agentbox-ui notify --title "Deploy done" --group deploy --text "**v1.4.2** is live" --url https://example.com/releases/1.4.2
+  curl -sS -X POST http://127.0.0.1:8787/api/notify -H "Authorization: Bearer $AGENTBOX_UI_NOTIFY_TOKEN" \
     -H 'Content-Type: application/json' -d '{"title":"Backup failed","group":"backup-check","level":"error","text":"exit 2"}'
   ```
 
   Fields: `title` (required, ≤ 200), `text` (Markdown, ≤ 8000), `group` (default `notify`), `level`
   (`info` | `warn` | `error`; error counts as a failure), `sessionId` (a chat to open), `url` (http/https
   link). Bodies over 64 KB are refused (413), no token 401. Auth: the board token or
-  `HERMES_UI_NOTIFY_TOKEN`, which may call nothing else.
+  `AGENTBOX_UI_NOTIFY_TOKEN`, which may call nothing else.
 - **Chat jump:** cron and webhook sessions can be continued; Hermes' gateway reopens them with the first
   new prompt. They still never appear as board cards.
-- **Start:** the first start begins at "now" (`HERMES_UI_AUTOMATIONS_BACKFILL_HOURS` reaches back);
+- **Start:** the first start begins at "now" (`AGENTBOX_UI_AUTOMATIONS_BACKFILL_HOURS` reaches back);
   restarts continue where the last scan stopped, without duplicates. Noisy jobs or routes:
-  `HERMES_UI_AUTOMATIONS_IGNORE`. All options: [configuration.md](configuration.md).
+  `AGENTBOX_UI_AUTOMATIONS_IGNORE`. All options: [configuration.md](configuration.md).
 - **Push:** *Automations: reports*, *Automations: errors* and *Script messages* per device (all on by
   default). Title = job / route / group, text = the entry's one-line title; a tap opens the chat, or the
   entry in the inbox.
@@ -275,7 +275,7 @@ connectors. Decision and details: [ADR 0016](decisions/0016-library-skills-and-m
 
 - **Targets** are found on their own: the Hermes home and every profile, `~/.claude` plus the Claude
   config dir of every Paseo provider that extends `claude` (multi-account setups; disabled providers
-  appear as optional targets), and Codex when `~/.codex` exists. More: `HERMES_UI_LIBRARY_TARGETS`
+  appear as optional targets), and Codex when `~/.codex` exists. More: `AGENTBOX_UI_LIBRARY_TARGETS`
   ([configuration.md](configuration.md#library-skills--mcps)).
 - **One card per skill or server** with the targets it is on (amber = a different version, struck
   through = off), a status dot when its copies disagree, and a switch for all of them. Segmented
@@ -300,7 +300,7 @@ connectors. Decision and details: [ADR 0016](decisions/0016-library-skills-and-m
   before anything is written. Changes made outside (an agent writing a skill, a hand edit) appear
   within ~10 s and are never overwritten silently.
 - **Undo:** every action ends in a toast with *Undo* (15 minutes): files come back from their `.bak`,
-  removed skill folders from Hermes UI's trash.
+  removed skill folders from Agentbox UI's trash.
 - **Applies to new chats:** MCP changes take effect in new Hermes chats and newly started agents.
 - **Demo:** `/demo?tab=library` (made-up targets, skills and servers; nothing leaves the device).
 
@@ -360,7 +360,7 @@ with the board's meaning; the finer status is a badge on the card:
   threads; cached threads are dropped after the retention time. A push says how many new threads there are,
   nothing more.
 
-**Connecting Google, step by step** (once; you use an OAuth client of your own, Hermes UI ships none):
+**Connecting Google, step by step** (once; you use an OAuth client of your own, Agentbox UI ships none):
 
 1. [Google Cloud console](https://console.cloud.google.com/): create a project (or pick one) and enable the
    **Gmail API** (APIs & Services → Library).
@@ -376,7 +376,7 @@ with the board's meaning; the finer status is a badge on the card:
 3. **Credentials → Create credentials → OAuth client ID**, type **Desktop app**. A desktop client accepts the
    redirect to the backend's loopback address (`http://127.0.0.1:<port>/api/plugins/mails/oauth/callback`)
    without registering it.
-4. Hermes UI → Settings → Plugins → **Mails**: *Mail provider* **Google (Gmail API)**, enter the **client ID** and
+4. Agentbox UI → Settings → Plugins → **Mails**: *Mail provider* **Google (Gmail API)**, enter the **client ID** and
    **client secret**, *Save*, then **Connect with Google** in the *Connection* block and allow access in the
    browser. The block shows *Connected as <your address>*.
    - On a phone (or any device that is not the backend's machine) the browser ends on an error page after

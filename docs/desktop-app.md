@@ -8,7 +8,7 @@ window, plus what a browser tab cannot do: a menu bar, a tray icon, a global sho
 Keychain, launch at login, and optionally the backend itself, so one app contains everything.
 
 ```
- Hermes UI.app
+ Agentbox UI.app
 ┌──────────────────────────────────────────────────────────────┐
 │ WKWebView: the app's web export                               │
 │   board · split chat · inbox · ⌘K       ── HTTP + token ──┐   │
@@ -20,9 +20,13 @@ Keychain, launch at login, and optionally the backend itself, so one app contain
 
 ## Install
 
-The DMG (`Hermes UI_<version>_aarch64.dmg`, attached to the `vX.Y.Z` releases) is ad-hoc signed, not
+The DMG (`Agentbox-UI-v<version>-aarch64.dmg`, attached to the `vX.Y.Z` releases) is ad-hoc signed, not
 notarized yet. macOS refuses to open it with a double click: **right-click the app → Open → Open**, once.
-(Or `xattr -dr com.apple.quarantine "/Applications/Hermes UI.app"`.)
+(Or `xattr -dr com.apple.quarantine "/Applications/Agentbox UI.app"`.)
+
+Coming from *Hermes UI.app* (up to 0.8.0): install *Agentbox UI.app* and delete the old app. Both have
+the same bundle id, so pairing, settings, data and permissions carry over
+([legacy-identifiers.md](legacy-identifiers.md)); quit the old app first, it uses the same port.
 
 ## Permissions (microphone, camera, notifications)
 
@@ -54,11 +58,11 @@ again:
 ```bash
 tccutil reset Microphone io.github.hermes-ui.desktop
 tccutil reset Camera io.github.hermes-ui.desktop
-# notifications: System Settings → Notifications → Hermes UI (remove or toggle)
+# notifications: System Settings → Notifications → Agentbox UI (remove or toggle)
 ```
 
 `/demo?selftest=microphone` (or `camera`) asks for the device right after start, e.g.
-`HERMES_UI_DESKTOP_ROUTE='/demo?selftest=microphone'`. WebKit asks only while the window is in front.
+`AGENTBOX_UI_DESKTOP_ROUTE='/demo?selftest=microphone'`. WebKit asks only while the window is in front.
 
 **Updating from the first build (`desktop-spike-1`).** That build was signed by code hash only; the Keychain entry it
 created (the pairing) belongs to that signature. The first start of a newer build shows a Keychain
@@ -72,8 +76,8 @@ On first start the app shows the pairing screen with four ways:
 | Way | What happens |
 |---|---|
 | **Start built-in backend** | Starts the bundled backend (sidecar) on `127.0.0.1:8799` with its own data folder (`~/Library/Application Support/io.github.hermes-ui.desktop/backend`). Hermes must run on this Mac. The choice is remembered; the backend starts with the app and stops when you quit it. |
-| **Backend on this machine** | URL + token of a backend that is already running (e.g. `http://127.0.0.1:8787` and `HERMES_UI_TOKEN` from its `.env`). Plain HTTP, no iroh. |
-| **Pairing link** | `#iroh=…&relay=…&pair=…` from `hermes-ui pair`: the backend on another machine, over iroh (WASM, through the relay). An agentbox's link (*Devices → Pair a device*) also carries `&base=/hermes`; see [agentbox.md](agentbox.md#pairing-the-apps-with-a-box). |
+| **Backend on this machine** | URL + token of a backend that is already running (e.g. `http://127.0.0.1:8787` and `AGENTBOX_UI_TOKEN` from its `.env`). Plain HTTP, no iroh. |
+| **Pairing link** | `#iroh=…&relay=…&pair=…` from `agentbox-ui pair`: the backend on another machine, over iroh (WASM, through the relay). An agentbox's link (*Devices → Pair a device*) also carries `&base=/hermes`; see [agentbox.md](agentbox.md#pairing-the-apps-with-a-box). |
 | **Demo** | Sample data, no backend. |
 
 The token and the pairing are kept in the macOS Keychain (service = the bundle identifier,
@@ -123,13 +127,13 @@ key also as an environment variable for development):
 
 | Key | Env | Default | |
 |---|---|---|---|
-| `mode` | `HERMES_UI_DESKTOP_MODE` | `off` | `sidecar`, `connect` or `off` (pairing screen decides) |
-| `port` | `HERMES_UI_DESKTOP_PORT` | `8799` | port of the built-in backend |
-| `connectUrl`, `connectToken` | `HERMES_UI_DESKTOP_URL`, `_TOKEN` | – | `connect` mode |
-| `sidecarArgs` | `HERMES_UI_DESKTOP_SIDECAR_ARGS` | `[]` | extra backend flags, e.g. `["--paseo", "off"]` |
-| `dataDir` | `HERMES_UI_DESKTOP_DATA_DIR` | app data dir `/backend` | the built-in backend's state |
-| `globalShortcut` | `HERMES_UI_DESKTOP_SHORTCUT` | `Alt+Shift+H` | empty = none |
-| – | `HERMES_UI_DESKTOP_ROUTE` | – | open a route at start (e.g. `/demo`), for screenshots |
+| `mode` | `AGENTBOX_UI_DESKTOP_MODE` | `off` | `sidecar`, `connect` or `off` (pairing screen decides) |
+| `port` | `AGENTBOX_UI_DESKTOP_PORT` | `8799` | port of the built-in backend |
+| `connectUrl`, `connectToken` | `AGENTBOX_UI_DESKTOP_URL`, `_TOKEN` | – | `connect` mode |
+| `sidecarArgs` | `AGENTBOX_UI_DESKTOP_SIDECAR_ARGS` | `[]` | extra backend flags, e.g. `["--paseo", "off"]` |
+| `dataDir` | `AGENTBOX_UI_DESKTOP_DATA_DIR` | app data dir `/backend` | the built-in backend's state |
+| `globalShortcut` | `AGENTBOX_UI_DESKTOP_SHORTCUT` | `Alt+Shift+H` | empty = none |
+| – | `AGENTBOX_UI_DESKTOP_ROUTE` | – | open a route at start (e.g. `/demo`), for screenshots |
 
 The built-in backend writes its log to `backend.log` in its data folder.
 
@@ -146,13 +150,13 @@ open "src-tauri/target/release/bundle/dmg/"
 
 - `npm run web` exports the app (`app` → `dist-web`) and sets its base path to `/`
   (`app/scripts/web-base.mjs`), `npm run sidecar` bundles `server/` with
-  esbuild into `src-tauri/resources/server/hermes-ui.mjs` and copies the running Node binary to
+  esbuild into `src-tauri/resources/server/agentbox-ui.mjs` and copies the running Node binary to
   `src-tauri/binaries/node-<target>`. Both are build output (git-ignored).
 - `npm run dev` runs the shell against the Expo web dev server (`npm --prefix ../app run web`, port 8081).
 - The Node binary needs the JIT entitlement under the hardened runtime (`src-tauri/Entitlements.plist`);
   without it the sidecar dies at start with "Failed to reserve virtual memory for CodeRange".
 - `scripts/sign-adhoc.sh` re-signs the bundle ad hoc with a stable identity and builds the DMG (see
-  [Permissions](#permissions-microphone-camera-notifications)); `HERMES_UI_DESKTOP_IDENTIFIER` for a build
+  [Permissions](#permissions-microphone-camera-notifications)); `AGENTBOX_UI_DESKTOP_IDENTIFIER` for a build
   with another identifier (`tauri build --config '{"identifier":"…"}'`).
 - The bundle is Apple silicon only for now (`aarch64`); a universal binary needs
   `rustup target add x86_64-apple-darwin` and an x86_64 Node.
@@ -167,7 +171,7 @@ The bundle version and the DMG's name come from `src-tauri/tauri.conf.json` (kee
   connections to `127.0.0.1`, HTTPS / WSS (iroh relays), and `blob:` / `data:` (reading back the app's own
   in-memory files; without them `fetch(blob:)` failed, which broke voice messages in the early builds)
   and nothing else.
-- The backend answers CORS only for `tauri://localhost` (and `HERMES_UI_CORS_ORIGINS`), and only with the
+- The backend answers CORS only for `tauri://localhost` (and `AGENTBOX_UI_CORS_ORIGINS`), and only with the
   Bearer token: no cookies across origins.
-- The built-in backend listens on 127.0.0.1 only, like any hermes-ui backend. Other local processes can
+- The built-in backend listens on 127.0.0.1 only, like any agentbox-ui backend. Other local processes can
   reach that port; the token is what protects it (see [security.md](security.md#known-limits)).

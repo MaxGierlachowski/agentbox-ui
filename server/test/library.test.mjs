@@ -24,7 +24,7 @@ const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: tr
 
 /** A home with Hermes (+ a profile), two Claude dirs (one via a Paseo provider), Codex and a linked skill. */
 function fixture() {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-lib-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-lib-'));
   const h = (...p) => path.join(home, ...p);
   write(h('.hermes', 'config.yaml'), `# Hermes config (comment kept)\nmodel: test-model # inline comment\n\nmcp_servers:\n  # the GitHub server\n  github:\n    command: npx\n    args: ["-y", "@modelcontextprotocol/server-github"]\n    env:\n      GITHUB_TOKEN: ${SECRET}\n    timeout: 30\n    tools:\n      include: [search_repositories]\nskills:\n  disabled: []\n`);
   write(h('.hermes', 'skills', 'creative', 'brainstorming', 'SKILL.md'), skillMd('brainstorming'));
@@ -48,7 +48,7 @@ const row = (inv, kind, name) => inv[kind === 'skill' ? 'skills' : 'mcps'].find(
 // ---------- discovery ----------
 test('discovery: Hermes home + profiles, Claude dirs from Paseo providers, Codex, extra targets', () => {
   const home = fixture();
-  const ts = discoverTargets({ home, env: { HERMES_UI_LIBRARY_TARGETS: `claude=${path.join(home, 'extra-claude')}=Lab` } });
+  const ts = discoverTargets({ home, env: { AGENTBOX_UI_LIBRARY_TARGETS: `claude=${path.join(home, 'extra-claude')}=Lab` } });
   const byId = Object.fromEntries(ts.map((t) => [t.id, t]));
   assert.deepEqual(ts.map((t) => t.id), ['hermes', 'hermes:work', 'claude', 'claude:claude-alt', 'codex', 'claude:lab']);
   assert.equal(byId.hermes.mcpFile, path.join(home, '.hermes', 'config.yaml'));
@@ -63,7 +63,7 @@ test('discovery: Hermes home + profiles, Claude dirs from Paseo providers, Codex
 });
 
 test('discovery: nothing installed → no targets; HERMES_HOME elsewhere is respected', () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-lib-empty-'));
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-lib-empty-'));
   assert.deepEqual(discoverTargets({ home, env: {} }), []);
   write(path.join(home, 'custom-hermes', 'config.yaml'), 'x: 1\n');
   assert.deepEqual(discoverTargets({ home, env: { HERMES_HOME: path.join(home, 'custom-hermes') } }).map((t) => t.root), [path.join(home, 'custom-hermes')]);
@@ -140,7 +140,7 @@ test('format translation: Hermes YAML ↔ Claude JSON ↔ Codex TOML keep the po
   assert.deepEqual(toClaude(http), { type: 'sse', url: 'https://mcp.example.com/sse', headers: { Authorization: HEADER_SECRET } });
   assert.deepEqual(toCodex(http), { url: 'https://mcp.example.com/sse', http_headers: { Authorization: HEADER_SECRET } });
 });
-const tmpFile = (text) => { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-fmt-')), 'f'); fs.writeFileSync(f, text); return f; };
+const tmpFile = (text) => { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-fmt-')), 'f'); fs.writeFileSync(f, text); return f; };
 
 test('paste: Claude mcpServers JSON, a bare map, a fragment, a single config, Hermes YAML, Codex TOML', () => {
   assert.deepEqual(parsePasted('{"mcpServers":{"time":{"command":"uvx","args":["mcp-server-time"]}}}').map((m) => [m.name, m.command]), [['time', 'uvx']]);
@@ -155,7 +155,7 @@ test('paste: Claude mcpServers JSON, a bare map, a fragment, a single config, He
 
 // ---------- writes ----------
 test('atomic writes keep a .bak, and undo restores from it', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-atomic-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-atomic-'));
   const f = path.join(dir, 'a.txt');
   fs.writeFileSync(f, 'one');
   fs.chmodSync(f, 0o600);
@@ -382,7 +382,7 @@ test('lineDiff: changed lines with context', () => {
 // ---------- API ----------
 test('API: behind auth, live inventory without secrets, add + test-free round trip', async () => {
   const TOKEN = 'library-test-token-0123456789';
-  const srv = await startServer({ HERMES_UI_TOKEN: TOKEN, HERMES_UI_LIBRARY_INTERVAL: '2' }, {
+  const srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN, AGENTBOX_UI_LIBRARY_INTERVAL: '2' }, {
     home: (dir) => {
       write(path.join(dir, 'hermes', 'config.yaml'), `mcp_servers:\n  github:\n    command: npx\n    env:\n      GITHUB_TOKEN: ${SECRET}\n`);
       write(path.join(dir, 'hermes', 'skills', 'pdf', 'SKILL.md'), skillMd('pdf'));

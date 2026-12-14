@@ -8,7 +8,7 @@ import path from 'node:path';
 import { attachmentHeader, createFileAccess, denied, inlineType } from '../src/file-access.mjs';
 
 // <base>/home is "home" (the default root), <base>/outside is not below it.
-const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-files-')));
+const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-files-')));
 const home = path.join(base, 'home');
 const outside = path.join(base, 'outside');
 const put = (rel, body = 'x') => { const f = path.join(base, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, body); return f; };

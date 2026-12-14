@@ -35,7 +35,7 @@ export default function DemoRoute() {
       const [section, plugin] = String(settings || '').split('/')
       if (isSettingsSection(section)) showSettings(section, plugin || undefined)
       // Permission check of a build: ask for the device at once, so the system dialog shows without
-      // clicking (desktop-app: HERMES_UI_DESKTOP_ROUTE='/demo?selftest=microphone').
+      // clicking (desktop-app: AGENTBOX_UI_DESKTOP_ROUTE='/demo?selftest=microphone').
       if (selftest === 'microphone' || selftest === 'camera') selfTest(selftest)
     })()
   }, [auth === 'unknown'])

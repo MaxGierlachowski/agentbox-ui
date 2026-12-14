@@ -59,7 +59,7 @@ export async function handshake(model, { vars = {}, timeoutMs = TIMEOUT_MS } = {
     const requestInit = { headers: resolved(model.headers) };
     transport = model.transport === 'sse' ? new SSEClientTransport(url, { requestInit }) : new StreamableHTTPClientTransport(url, { requestInit });
   }
-  const client = new Client({ name: 'hermes-ui-library', version: '1' });
+  const client = new Client({ name: 'agentbox-ui-library', version: '1' });
   try {
     await withTimeout(client.connect(transport), timeoutMs, 'connect');
     const { tools = [] } = await withTimeout(client.listTools(), timeoutMs, 'tools/list');

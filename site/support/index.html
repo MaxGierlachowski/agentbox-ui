@@ -3,7 +3,7 @@
 <head>
 <!-- Static, self-contained page: no external fonts, scripts, trackers or cookies. The app name appears
      only in <title> and in the header (marked APP NAME). -->
-<title>Support · Hermes UI</title>
+<title>Support · Agentbox UI</title>
 <meta name="description" content="Help, FAQ and contact for the unofficial, open-source mobile client for Hermes Agent.">
 <link rel="alternate" hreflang="de" href="de/">
 <meta charset="utf-8">
@@ -49,7 +49,7 @@
 <main>
 <header>
   <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6366f1"/><path d="M10 9v14M22 9v14M10 16h12" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/></svg>
-  <span class="name"><!-- APP NAME -->Hermes UI</span>
+  <span class="name"><!-- APP NAME -->Agentbox UI</span>
   <nav><a href="../privacy/">Privacy</a><a href="de/" hreflang="de" lang="de">Deutsch</a></nav>
 </header>
 
@@ -59,8 +59,8 @@
 <div class="box">
   <strong>Get help</strong>
   <ul>
-    <li>Bugs and questions: <a href="https://github.com/MaxGierlachowski/hermes-ui/issues">GitHub Issues</a></li>
-    <li>Security vulnerabilities: <a href="https://github.com/MaxGierlachowski/hermes-ui/security/advisories/new">report privately</a> (not as a public issue)</li>
+    <li>Bugs and questions: <a href="https://github.com/MaxGierlachowski/agentbox-ui/issues">GitHub Issues</a></li>
+    <li>Security vulnerabilities: <a href="https://github.com/MaxGierlachowski/agentbox-ui/security/advisories/new">report privately</a> (not as a public issue)</li>
     <li>Everything else: <a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a></li>
   </ul>
 </div>
@@ -69,14 +69,14 @@
 <ul>
   <li><strong>Hermes Agent</strong> running on your computer (the desktop app, or <code>hermes gateway run</code>).</li>
   <li><strong>Node.js 24</strong> or newer on the same computer.</li>
-  <li>The <strong>hermes-ui backend</strong> from the <a href="https://github.com/MaxGierlachowski/hermes-ui">project on GitHub</a>, free and open source.</li>
+  <li>The <strong>agentbox-ui backend</strong> from the <a href="https://github.com/MaxGierlachowski/agentbox-ui">project on GitHub</a>, free and open source.</li>
   <li>The app on your phone. No account anywhere.</li>
 </ul>
-<p>Step-by-step guide: <a href="https://github.com/MaxGierlachowski/hermes-ui/blob/main/docs/self-hosting.md">Self-hosting guide</a>. The short version:</p>
+<p>Step-by-step guide: <a href="https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/self-hosting.md">Self-hosting guide</a>. The short version:</p>
 <ol>
-  <li><code>git clone https://github.com/MaxGierlachowski/hermes-ui.git &amp;&amp; cd hermes-ui &amp;&amp; npm install</code></li>
-  <li><code>HERMES_UI_REMOTE=iroh npm start</code> starts the backend with remote access over iroh.</li>
-  <li><code>npx hermes-ui pair</code> prints a QR code.</li>
+  <li><code>git clone https://github.com/MaxGierlachowski/agentbox-ui.git &amp;&amp; cd agentbox-ui &amp;&amp; npm install</code></li>
+  <li><code>AGENTBOX_UI_REMOTE=iroh npm start</code> starts the backend with remote access over iroh.</li>
+  <li><code>npx agentbox-ui pair</code> prints a QR code.</li>
   <li>In the app: <em>Scan QR code</em>. Done.</li>
 </ol>
 
@@ -89,7 +89,7 @@
 
 <details id="pairing">
   <summary>How does pairing work?</summary>
-  <p>The QR code of <code>hermes-ui pair</code> (or <em>Remote access → Pair device</em> in the web interface on your computer) contains your backend's address and a one-time code. You can also paste the link into the field on the pairing screen, or open it on the phone. The code is valid for a few minutes and only once; if pairing fails, create a new one.</p>
+  <p>The QR code of <code>agentbox-ui pair</code> (or <em>Remote access → Pair device</em> in the web interface on your computer) contains your backend's address and a one-time code. You can also paste the link into the field on the pairing screen, or open it on the phone. The code is valid for a few minutes and only once; if pairing fails, create a new one.</p>
   <p>After pairing, your backend admits only your paired devices. You can revoke a device in the remote-access dialog on your computer.</p>
 </details>
 
@@ -101,7 +101,7 @@
 <details id="not-connected">
   <summary>The app says “Not connected” or keeps connecting</summary>
   <ul>
-    <li>Is the backend running with remote access? <code>npx hermes-ui status</code> on your computer shows the backend, remote and device state.</li>
+    <li>Is the backend running with remote access? <code>npx agentbox-ui status</code> on your computer shows the backend, remote and device state.</li>
     <li>Was the device revoked, or the backend's data directory reset? Then pair again (Settings → <em>Forget connection</em>, then scan a new code).</li>
     <li>Some networks (company Wi-Fi, some mobile carriers) block UDP. The app then uses the relay; if that is blocked too, try another network.</li>
     <li>The app shows the last state from its cache while offline (“as of …”) and reconnects by itself.</li>
@@ -119,7 +119,7 @@
     <li>Allow notifications for the app in the system settings, and check the notification options in the app's Settings.</li>
     <li>The app notifies while it is running. Android stops apps in the background within seconds: turn on Settings → <em>Stay connected in the background</em> (“While Hermes works” or “Always”). A quiet ongoing notification then keeps the connection open. If notifications still stop, exempt the app from battery optimisation.</li>
     <li>On iOS, notifications arrive while the app is open or was just used; iOS suspends apps in the background.</li>
-    <li>Push with the app closed needs your own Firebase project and a self-built app; see the <a href="https://github.com/MaxGierlachowski/hermes-ui/blob/main/docs/app.md#push-with-the-app-closed-fcm">app README</a>.</li>
+    <li>Push with the app closed needs your own Firebase project and a self-built app; see the <a href="https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/app.md#push-with-the-app-closed-fcm">app README</a>.</li>
   </ul>
 </details>
 
@@ -128,7 +128,7 @@
   <ul>
     <li>Allow camera, microphone or photos when the app asks (or later in the system settings).</li>
     <li>Voice messages are transcribed by Hermes Agent itself; speech-to-text must be set up there.</li>
-    <li>Images that agents reference by a local path are only shown from allowed folders (<code>HERMES_UI_IMAGE_ROOTS</code> on the backend).</li>
+    <li>Images that agents reference by a local path are only shown from allowed folders (<code>AGENTBOX_UI_IMAGE_ROOTS</code> on the backend).</li>
   </ul>
 </details>
 
@@ -148,17 +148,17 @@
 </details>
 
 <h2 id="report">Reporting a problem</h2>
-<p>Open an issue on <a href="https://github.com/MaxGierlachowski/hermes-ui/issues">GitHub</a> and include:</p>
+<p>Open an issue on <a href="https://github.com/MaxGierlachowski/agentbox-ui/issues">GitHub</a> and include:</p>
 <ul>
   <li>the app version (bottom of Settings) and your phone's system version,</li>
-  <li>the backend version and what <code>npx hermes-ui status</code> reports,</li>
+  <li>the backend version and what <code>npx agentbox-ui status</code> reports,</li>
   <li>what you did, what you expected and what happened; screenshots help.</li>
 </ul>
 <p><strong>Never post</strong> pairing links, QR codes, tokens or the contents of <code>.env</code> or the backend's data directory: they grant access to your backend.</p>
-<p><strong>Security issues</strong> please report privately through <a href="https://github.com/MaxGierlachowski/hermes-ui/security/advisories/new">GitHub's private vulnerability reporting</a>.</p>
+<p><strong>Security issues</strong> please report privately through <a href="https://github.com/MaxGierlachowski/agentbox-ui/security/advisories/new">GitHub's private vulnerability reporting</a>.</p>
 
 <footer>
-  <p><a href="../privacy/">Privacy policy</a> · <a href="de/" hreflang="de">Support auf Deutsch</a> · <a href="https://github.com/MaxGierlachowski/hermes-ui">Source code (MIT)</a></p>
+  <p><a href="../privacy/">Privacy policy</a> · <a href="de/" hreflang="de">Support auf Deutsch</a> · <a href="https://github.com/MaxGierlachowski/agentbox-ui">Source code (MIT)</a></p>
   <p>Provider: Maximilian Gierlachowski, <a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a></p>
   <p>Unofficial app. Not affiliated with or endorsed by Nous Research. “Hermes Agent” is used only to describe compatibility.</p>
 </footer>

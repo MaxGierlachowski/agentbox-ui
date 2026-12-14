@@ -9,7 +9,7 @@ the user impact if the task is deferred or interrupted, and link a video.
 | Item | Value |
 |---|---|
 | Permission | `android.permission.FOREGROUND_SERVICE_DATA_SYNC` (plus `FOREGROUND_SERVICE`, `POST_NOTIFICATIONS`) |
-| Service | `expo.modules.iroh.KeepAliveService`, `android:foregroundServiceType="dataSync"` (`app/modules/expo-iroh/android/src/main/AndroidManifest.xml`; `HERMES_UI_FGS_TYPE` overrides it at build time, see below) |
+| Service | `expo.modules.iroh.KeepAliveService`, `android:foregroundServiceType="dataSync"` (`app/modules/expo-iroh/android/src/main/AndroidManifest.xml`; `AGENTBOX_UI_FGS_TYPE` overrides it at build time, see below) |
 | Time limit | Android 15+ allows `dataSync` 6 h per 24 h: at the limit the system calls `onTimeout()`, the service stops itself, and the app starts it again the next time it is in the foreground |
 | Started | only from the foreground (the app checks `AppState === 'active'` before it starts the service), never at boot, never from a background broadcast |
 | Stopped | 30 seconds after the agent's last turn finished (mode "While Hermes works"), immediately when the user switches the setting to "Off", and when the connection ends (e.g. "Forget connection" or exiting the demo) |
@@ -66,7 +66,7 @@ Preparation: fresh install (or "Clear storage"), notifications allowed when aske
 | 5 | 0:40–0:50 | Go back to the board. Open the chat **"Summarise the week for the team"** (column Waiting). | Thread with messages. |
 | 6 | 0:50–1:00 | Type "Please add the open tasks." and tap **Send**. | Message appears; the chat starts working ("Thinking …"). |
 | 7 | 1:00–1:05 | **Immediately** press Home (the simulated reply takes about 3 seconds). | Launcher; the ongoing notification icon appears in the status bar. |
-| 8 | 1:05–1:20 | Pull down the notification shade. | Ongoing notification "Hermes UI" – "Hermes is working on 1 chat(s) – replies arrive as notifications". |
+| 8 | 1:05–1:20 | Pull down the notification shade. | Ongoing notification "Agentbox UI" – "Hermes is working on 1 chat(s) – replies arrive as notifications". |
 | 9 | 1:20–1:35 | Wait in the shade. | A new notification "Done · Summarise the week for the team" with the text "Reply ready" appears while the app is in the background. |
 | 10 | 1:35–1:50 | Wait about 30 seconds (cut the wait with a visible jump cut or keep it), then show the shade again. | The ongoing notification is gone: the service stopped by itself. |
 | 11 | 1:50–2:00 | Tap the "Reply ready" notification. | The app opens on the thread with the finished reply. |
@@ -85,7 +85,7 @@ Tips:
 `dataSync` is the default because Play documents it for "transfer data between a device and the
 network" and it needs no special justification. Its Android 15+ limit (6 h per 24 h) matters only for
 "Always"; "While Hermes works" stops 30 seconds after each turn. Alternatives, selected with
-`HERMES_UI_FGS_TYPE` in `app/.env` (config plugin `plugins/with-keepalive-type.js`; the service
+`AGENTBOX_UI_FGS_TYPE` in `app/.env` (config plugin `plugins/with-keepalive-type.js`; the service
 reads its type from the manifest, so no code changes):
 
 1. **`remoteMessaging`** (`FOREGROUND_SERVICE_REMOTE_MESSAGING`): no time limit. Google describes it as
@@ -97,7 +97,7 @@ reads its type from the manifest, so no code changes):
    justification more strictly.
 3. **No foreground service (FCM only):** set "Off" as default and remove the setting from a store build;
    the app then notifies only while it is open, unless the user builds it with their own Firebase project
-   (`GOOGLE_SERVICES_JSON` + `HERMES_UI_FCM_SERVICE_ACCOUNT`, see `docs/app.md`). Simplest for
+   (`GOOGLE_SERVICES_JSON` + `AGENTBOX_UI_FCM_SERVICE_ACCOUNT`, see `docs/app.md`). Simplest for
    review, weakest for users.
 
 If Google rejects the declaration: appeal with more context first (self-hosted peer-to-peer, no

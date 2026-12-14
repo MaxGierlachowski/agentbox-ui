@@ -14,7 +14,7 @@ export const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.pl
 
 export async function invoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T | null> {
   if (!isDesktop) return null
-  try { return await tauriInvoke<T>(cmd, args) } catch (e) { console.warn(`[hermes-ui] ${cmd}:`, e); return null }
+  try { return await tauriInvoke<T>(cmd, args) } catch (e) { console.warn(`[agentbox-ui] ${cmd}:`, e); return null }
 }
 
 /**

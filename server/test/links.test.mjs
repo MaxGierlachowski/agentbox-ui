@@ -15,7 +15,7 @@ test('the app\'s own pages and relative links stay inside', () => {
 });
 
 test('http(s) and mailto: open outside', () => {
-  assert.equal(classifyLink('https://github.com/MaxGierlachowski/hermes-ui/pull/12', APP), 'external');
+  assert.equal(classifyLink('https://github.com/MaxGierlachowski/agentbox-ui/pull/12', APP), 'external');
   assert.equal(classifyLink('http://example.com/a?b=1', APP), 'external');
   assert.equal(classifyLink('mailto:someone@example.com', APP), 'external');
   // In a browser tab the backend's own origin is internal, any other one external.

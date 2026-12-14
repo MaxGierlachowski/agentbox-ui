@@ -16,5 +16,5 @@ http.createServer((req, res) => {
   const rel = path.relative(root, file).split(path.sep).join('/')
   if (!needsBasePath(rel)) return fs.createReadStream(file).pipe(res)
   const text = fs.readFileSync(file, 'utf8')
-  res.end(rel === 'index.html' ? renderIndex(text).replace(/\s*<meta name="hermes-ui-config"[^>]*>/, '') : withBasePath(text))
+  res.end(rel === 'index.html' ? renderIndex(text).replace(/\s*<meta name="agentbox-ui-config"[^>]*>/, '') : withBasePath(text))
 }).listen(port, '127.0.0.1')

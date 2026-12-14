@@ -52,7 +52,7 @@ export async function startBackend(server, testDir) {
     const rel = path.relative(DIST, file).split(path.sep).join('/')
     if (!needsBasePath(rel)) return fs.createReadStream(file).pipe(res)
     const text = fs.readFileSync(file, 'utf8')
-    res.end(rel === 'index.html' ? renderIndex(text).replace(/\s*<meta name="hermes-ui-config"[^>]*>/, '') : withBasePath(text))
+    res.end(rel === 'index.html' ? renderIndex(text).replace(/\s*<meta name="agentbox-ui-config"[^>]*>/, '') : withBasePath(text))
   })
   await new Promise((r) => backend.listen(0, '127.0.0.1', () => r(null)))
   return {

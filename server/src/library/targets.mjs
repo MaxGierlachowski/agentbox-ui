@@ -2,18 +2,19 @@
 //
 //   hermes  a Hermes home (HERMES_HOME, default ~/.hermes) and each profile under <home>/profiles/<name>/:
 //           skills in <home>/skills/[<category>/]<name>/SKILL.md, MCP servers in <home>/config.yaml.
-//   claude  a Claude Code config dir: the default one (HERMES_UI_CLAUDE_DIR or ~/.claude, user MCPs in
+//   claude  a Claude Code config dir: the default one (AGENTBOX_UI_CLAUDE_DIR or ~/.claude, user MCPs in
 //           ~/.claude.json, or <dir>/.claude.json for a dir set here) and one per Paseo provider that extends "claude" with its own
 //           env.CLAUDE_CONFIG_DIR (user MCPs in <dir>/.claude.json).
 //   codex   CODEX_HOME or ~/.codex when it exists: MCPs in config.toml [mcp_servers.*], skills in skills/.
 //
 // The backend's own CLAUDE_CONFIG_DIR is not used: Paseo starts its "claude" provider without one.
-// Extra targets: HERMES_UI_LIBRARY_TARGETS="kind=path[=label]" entries separated by the path delimiter.
+// Extra targets: AGENTBOX_UI_LIBRARY_TARGETS="kind=path[=label]" entries separated by the path delimiter.
 // Nothing here knows a machine: every path comes from the environment, a config file or a default under $HOME.
 
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { envValue } from '../env.mjs';
 
 const exists = (p) => { try { fs.accessSync(p); return true; } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
@@ -64,7 +65,7 @@ function codexTarget(dir, { id = 'codex', label = 'Codex', provider = null, enab
  * @param {string} [o.home]        the user's home directory
  * @param {string} [o.hermesHome]  HERMES_HOME
  * @param {string} [o.paseoHome]   PASEO_HOME (its config.json lists the agent providers)
- * @param {object} [o.env]         environment (HERMES_UI_CLAUDE_DIR, CODEX_HOME, HERMES_UI_LIBRARY_TARGETS)
+ * @param {object} [o.env]         environment (AGENTBOX_UI_CLAUDE_DIR, CODEX_HOME, AGENTBOX_UI_LIBRARY_TARGETS)
  * @returns {Array<object>} targets with id, kind, label, root, skillsDir, mcpFile, mcpFormat, enabled, writable
  */
 export function discoverTargets({ home = os.homedir(), hermesHome, paseoHome, env = process.env } = {}) {
@@ -94,8 +95,8 @@ export function discoverTargets({ home = os.homedir(), hermesHome, paseoHome, en
   // ---- Claude Code: the default config dir + one per Paseo provider with its own CLAUDE_CONFIG_DIR ----
   const providers = readJson(path.join(paseoHome, 'config.json'))?.agents?.providers || {};
   const provEnabled = (id) => providers[id]?.enabled !== false;
-  const defaultClaude = expand(env.HERMES_UI_CLAUDE_DIR) || path.join(home, '.claude');
-  const defaultMcp = env.HERMES_UI_CLAUDE_DIR ? path.join(defaultClaude, '.claude.json') : path.join(home, '.claude.json');
+  const defaultClaude = expand(envValue(env, 'AGENTBOX_UI_CLAUDE_DIR')) || path.join(home, '.claude');
+  const defaultMcp = envValue(env, 'AGENTBOX_UI_CLAUDE_DIR') ? path.join(defaultClaude, '.claude.json') : path.join(home, '.claude.json');
   if (isDir(defaultClaude) || exists(defaultMcp)) {
     add(claudeTarget(defaultClaude, { id: 'claude', label: 'Claude Code', provider: providers.claude ? 'claude' : null, enabled: provEnabled('claude'), mcpFile: defaultMcp }));
   }
@@ -111,15 +112,15 @@ export function discoverTargets({ home = os.homedir(), hermesHome, paseoHome, en
   if (isDir(codexHome)) add(codexTarget(codexHome, { provider: providers.codex ? 'codex' : null, enabled: provEnabled('codex') }));
 
   // ---- extra targets from the environment: kind=path[=label] ----
-  for (const raw of String(env.HERMES_UI_LIBRARY_TARGETS || '').split(path.delimiter).map((x) => x.trim()).filter(Boolean)) {
+  for (const raw of String(envValue(env, 'AGENTBOX_UI_LIBRARY_TARGETS') || '').split(path.delimiter).map((x) => x.trim()).filter(Boolean)) {
     const [kind, p, label] = raw.split('=');
     const dir = expand(p);
-    if (!dir || !path.isAbsolute(dir)) { console.warn(`HERMES_UI_LIBRARY_TARGETS: ignoring "${raw}" (needs kind=/absolute/path)`); continue; }
+    if (!dir || !path.isAbsolute(dir)) { console.warn(`AGENTBOX_UI_LIBRARY_TARGETS: ignoring "${raw}" (needs kind=/absolute/path)`); continue; }
     const id = `${kind}:${slug(label || path.basename(dir))}`;
     if (kind === 'hermes') add(hermesTarget(dir, { id, label: label || `Hermes · ${path.basename(dir)}` }));
     else if (kind === 'claude') add(claudeTarget(dir, { id, label: label || `Claude · ${path.basename(dir)}` }));
     else if (kind === 'codex') add(codexTarget(dir, { id, label: label || `Codex · ${path.basename(dir)}` }));
-    else console.warn(`HERMES_UI_LIBRARY_TARGETS: unknown kind "${kind}" (hermes, claude or codex)`);
+    else console.warn(`AGENTBOX_UI_LIBRARY_TARGETS: unknown kind "${kind}" (hermes, claude or codex)`);
   }
 
   // Unique ids (two providers whose names slug the same).

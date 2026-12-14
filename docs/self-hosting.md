@@ -1,6 +1,6 @@
 # Self-hosting
 
-Hermes UI runs on the same machine as Hermes Agent. You run the backend there. It serves the web app
+Agentbox UI runs on the same machine as Hermes Agent. You run the backend there. It serves the web app
 itself; a static copy of the web app can also live on any other host. See also [architecture.md](architecture.md) and [security.md](security.md).
 
 ## Requirements
@@ -18,18 +18,18 @@ The backend must run as the same user as Hermes: the gateway socket checks the U
 ## Install and start
 
 ```bash
-git clone <repository-url> hermes-ui && cd hermes-ui
+git clone <repository-url> agentbox-ui && cd agentbox-ui
 npm install                  # backend and shared code (npm workspaces)
 npm --prefix app ci          # the app (its own lockfile); needed to build the web app
 npm start                    # builds app/dist-web, then starts the backend on http://127.0.0.1:8787
 ```
 
-On the first start the backend writes `HERMES_UI_TOKEN` to `.env`. Open <http://127.0.0.1:8787/> and
+On the first start the backend writes `AGENTBOX_UI_TOKEN` to `.env`. Open <http://127.0.0.1:8787/> and
 sign in with it once on the pairing screen; a device cookie keeps you signed in. "Forget connection" in
 Settings signs this browser out. The page can be installed as an app (Settings → General → Install app)
 and sends Web Push notifications once you switch them on (Settings → Notifications).
 
-`npm start` always rebuilds the web app first (`npm run build`, the app's web export). To start without a build, run `node bin/hermes-ui.mjs serve`.
+`npm start` always rebuilds the web app first (`npm run build`, the app's web export). To start without a build, run `node bin/agentbox-ui.mjs serve`.
 The CLI also has `pair`, `install-gateway` and `status` (gateway connection, remote state, paired
 devices). The iroh gateway logs to `data/iroh/gateway.log`.
 
@@ -41,14 +41,14 @@ Settings come from CLI flags, then environment variables, then `.env`, then defa
 
 | Variable | Why |
 |---|---|
-| `HERMES_UI_REMOTE` | `iroh` to reach the backend from a phone or tablet. |
-| `HERMES_UI_URL` | Public URL of the web app (a static copy, or the backend's own address behind a proxy); pairing links point there. |
-| `HERMES_UI_DATA_DIR` | Where state lives (default `./data`). |
+| `AGENTBOX_UI_REMOTE` | `iroh` to reach the backend from a phone or tablet. |
+| `AGENTBOX_UI_URL` | Public URL of the web app (a static copy, or the backend's own address behind a proxy); pairing links point there. |
+| `AGENTBOX_UI_DATA_DIR` | Where state lives (default `./data`). |
 | `HERMES_HOME` | If Hermes does not live in `~/.hermes`. |
-| `HERMES_UI_SERVE_UI` | `off` for a headless backend (API only). |
-| `HERMES_UI_LANG` | `de` for German server texts (card activity lines); the app follows the browser or the system. |
-| `HERMES_UI_PASEO` | `off` if you do not use Paseo. |
-| `HERMES_UI_IMAGE_ROOTS` | Extra directories whose images transcripts may show. Keep this narrow. |
+| `AGENTBOX_UI_SERVE_UI` | `off` for a headless backend (API only). |
+| `AGENTBOX_UI_LANG` | `de` for German server texts (card activity lines); the app follows the browser or the system. |
+| `AGENTBOX_UI_PASEO` | `off` if you do not use Paseo. |
+| `AGENTBOX_UI_IMAGE_ROOTS` | Extra directories whose images transcripts may show. Keep this narrow. |
 
 ## Remote access
 
@@ -69,25 +69,25 @@ Why iroh is the default: [ADR 0001](decisions/0001-iroh-instead-of-tunnels.md).
 2. Start the backend:
 
    ```bash
-   HERMES_UI_REMOTE=iroh HERMES_UI_URL=https://<user>.github.io/hermes-ui/app/ npm start
+   AGENTBOX_UI_REMOTE=iroh AGENTBOX_UI_URL=https://<user>.github.io/agentbox-ui/app/ npm start
    ```
 
    The first start downloads `iroh-gateway` from the iroh-bridge releases and verifies its SHA-256
-   (or run `node bin/hermes-ui.mjs install-gateway` beforehand). The gateway key is created in
+   (or run `node bin/agentbox-ui.mjs install-gateway` beforehand). The gateway key is created in
    `data/iroh/`; it keeps your endpoint id stable across restarts.
-3. Pair a device: run `node bin/hermes-ui.mjs pair` on the host and scan the QR code with the phone's
+3. Pair a device: run `node bin/agentbox-ui.mjs pair` on the host and scan the QR code with the phone's
    camera; it opens the web app with the pairing link. The code is valid for 10 minutes and works once.
 4. For the native app, scan the same QR code from the app's pairing screen. In the desktop app, paste
    the link.
 
-Without `HERMES_UI_URL` the pairing link points at `http://127.0.0.1:8787`, which only works on the
+Without `AGENTBOX_UI_URL` the pairing link points at `http://127.0.0.1:8787`, which only works on the
 host itself.
 
 ### Tailscale
 
-Set `HERMES_UI_REMOTE=tailscale-funnel` (or `tailscale-serve`). The backend runs its own userspace
+Set `AGENTBOX_UI_REMOTE=tailscale-funnel` (or `tailscale-serve`). The backend runs its own userspace
 `tailscaled` with state in `data/tailscale/`. Log in once through the URL it prints, or provide
-`TS_AUTHKEY`. `TS_HOSTNAME` sets the machine name (default `hermes-ui`). Pair devices from the host as
+`TS_AUTHKEY`. `TS_HOSTNAME` sets the machine name (default `agentbox-ui`). Pair devices from the host as
 above; they get a device cookie.
 
 ## Own iroh relay
@@ -110,13 +110,13 @@ The web app holds no data and no secrets. One build runs at any path: it is buil
 base path, which the backend replaces while serving and `app/scripts/web-base.mjs` replaces in a static
 copy ([ADR 0023](decisions/0023-web-app-is-the-expo-export.md)).
 
-- **Served by the backend** (the default, `HERMES_UI_SERVE_UI=on`): `app/dist-web` at `/`, or below
-  `HERMES_UI_BASE_PATH` behind a reverse proxy ([agentbox.md](agentbox.md)). Nothing to host.
-- **Any static host:** take `hermes-ui-web-<version>.zip` from a release (built for `/`), or build it:
+- **Served by the backend** (the default, `AGENTBOX_UI_SERVE_UI=on`): `app/dist-web` at `/`, or below
+  `AGENTBOX_UI_BASE_PATH` behind a reverse proxy ([agentbox.md](agentbox.md)). Nothing to host.
+- **Any static host:** take `agentbox-ui-web-<version>.zip` from a release (built for `/`), or build it:
 
   ```bash
-  npm run build && cp -R app/dist-web /tmp/hermes-ui-web
-  node app/scripts/web-base.mjs /tmp/hermes-ui-web /hermes-ui   # the path it will live under ('' for /)
+  npm run build && cp -R app/dist-web /tmp/agentbox-ui-web
+  node app/scripts/web-base.mjs /tmp/agentbox-ui-web /agentbox-ui   # the path it will live under ('' for /)
   ```
 
   Upload the directory and serve it over HTTPS: service workers, Web Push and installation as a PWA
@@ -127,7 +127,7 @@ copy ([ADR 0023](decisions/0023-web-app-is-the-expo-export.md)).
   every push to `main` that touches `app/`, `shared/` or `site/`: the landing page at the root, the web
   app at `https://<user>.github.io/<repo>/app/` ([site/README.md](../site/README.md)).
 
-Set `HERMES_UI_URL` to the web app's URL. Building and testing the app itself: [development.md](development.md).
+Set `AGENTBOX_UI_URL` to the web app's URL. Building and testing the app itself: [development.md](development.md).
 
 ## Autostart
 
@@ -139,17 +139,17 @@ node server/scripts/launchd-plist.mjs --remote iroh > ~/Library/LaunchAgents/io.
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.hermes-ui.plist
 ```
 
-The script prints a plist with this machine's paths and passes extra arguments to `hermes-ui serve`:
+The script prints a plist with this machine's paths and passes extra arguments to `agentbox-ui serve`:
 the **absolute path of the `node` that runs it** (with nvm, run it with the Node 24 you want; launchd
 does not load nvm), the repository root as `WorkingDirectory` (so `.env` and `data/` are found), and the
 current `PATH`. It starts at login (`RunAtLoad`), restarts the backend whenever it exits (`KeepAlive`)
-and logs to `~/Library/Logs/hermes-ui.log`. `server/examples/io.github.hermes-ui.plist` shows the shape.
+and logs to `~/Library/Logs/agentbox-ui.log`. `server/examples/io.github.hermes-ui.plist` shows the shape.
 
 - **One backend per port.** Stop a backend you started by hand first (it also stops its
   `iroh-gateway` child), otherwise the LaunchAgent's copy cannot bind the port and launchd restarts it
   in a loop: `lsof -iTCP:8787 -sTCP:LISTEN` must show nothing before `bootstrap`.
 - **Check:** `launchctl print gui/$(id -u)/io.github.hermes-ui | grep -E 'state|pid'`, then
-  `node bin/hermes-ui.mjs status` (remote online, same endpoint id as before, since it lives in `data/`).
+  `node bin/agentbox-ui.mjs status` (remote online, same endpoint id as before, since it lives in `data/`).
 - **Restart test / after an update:** `launchctl kickstart -k gui/$(id -u)/io.github.hermes-ui` stops
   and starts it; a crash or `kill` brings it back the same way (after at most `ThrottleInterval`, 10 s
   by default).
@@ -160,16 +160,16 @@ instead of failing silently.
 
 ### Linux (systemd user unit)
 
-`~/.config/systemd/user/hermes-ui.service`:
+`~/.config/systemd/user/agentbox-ui.service`:
 
 ```ini
 [Unit]
-Description=Hermes UI backend
+Description=Agentbox UI backend
 After=network-online.target
 
 [Service]
-WorkingDirectory=%h/hermes-ui
-ExecStart=/usr/bin/env node bin/hermes-ui.mjs serve --remote iroh
+WorkingDirectory=%h/agentbox-ui
+ExecStart=/usr/bin/env node bin/agentbox-ui.mjs serve --remote iroh
 Restart=on-failure
 RestartSec=5
 
@@ -180,9 +180,9 @@ WantedBy=default.target
 ```bash
 npm run build                                  # once, and after every update
 systemctl --user daemon-reload
-systemctl --user enable --now hermes-ui
+systemctl --user enable --now agentbox-ui
 loginctl enable-linger "$USER"                 # optional: keep running without a login session
-journalctl --user -u hermes-ui -f              # logs
+journalctl --user -u agentbox-ui -f              # logs
 ```
 
 Make sure `node` on the unit's `PATH` is version 24 or newer; otherwise put its absolute path in
@@ -194,7 +194,7 @@ Make sure `node` on the unit's `PATH` is version 24 or newer; otherwise put its 
 git pull
 npm install && npm --prefix app ci
 npm run build
-# then restart: launchctl kickstart -k gui/$(id -u)/io.github.hermes-ui   or   systemctl --user restart hermes-ui
+# then restart: launchctl kickstart -k gui/$(id -u)/io.github.hermes-ui   or   systemctl --user restart agentbox-ui
 ```
 
 `data/` and `.env` stay as they are, so the iroh endpoint id and all paired devices survive an

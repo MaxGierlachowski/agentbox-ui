@@ -36,7 +36,7 @@ pub struct Ivars {
 
 define_class!(
   #[unsafe(super(NSObject))]
-  #[name = "HermesUINotificationDelegate"]
+  #[name = "AgentboxUINotificationDelegate"]
   #[ivars = Ivars]
   struct Delegate;
 

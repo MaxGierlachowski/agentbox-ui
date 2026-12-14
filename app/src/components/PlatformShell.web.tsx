@@ -90,6 +90,6 @@ export function PlatformShell({ children }: { children: ReactNode }) {
     return () => { el.remove(); stopTips(); stopLinks() }
   }, [])
   useEffect(() => { setBadge(badge) }, [badge])
-  useEffect(() => { document.title = badge ? `(${badge}) Hermes UI` : 'Hermes UI' }, [badge])
+  useEffect(() => { document.title = badge ? `(${badge}) Agentbox UI` : 'Agentbox UI' }, [badge])
   return <>{children}</>
 }

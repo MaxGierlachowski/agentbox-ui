@@ -1,16 +1,16 @@
 // Optional adapter: read-only view of the coding agents of a Paseo daemon (https://paseo.sh), which an
-// orchestrator such as Hermes starts via paseo-mcp. Disable with HERMES_UI_PASEO=off.
+// orchestrator such as Hermes starts via paseo-mcp. Disable with AGENTBOX_UI_PASEO=off.
 //
-// Sources (HERMES_UI_PASEO_SOURCE = auto | mcp | daemon):
+// Sources (AGENTBOX_UI_PASEO_SOURCE = auto | mcp | daemon):
 //   mcp     paseo-mcp >= 0.4.0 events (resource subscription on paseo://agents), see paseo-mcp-source.mjs.
 //   daemon  a direct @getpaseo/client connection: list + agent_update stream.
 // auto = mcp when PASEO_MCP_COMMAND / PASEO_MCP_URL is configured (or `paseo-mcp` is on PATH) and works,
 // otherwise daemon. Even in mcp mode a reachable daemon is used for richer transcripts and the app deep link.
 // Nothing here archives or changes an agent. Two write paths, both through paseo-mcp's own tools on a
 // short-lived client: respondPermission() when the user answers a permission in the inbox
-// (paseo_respond_permission, HERMES_UI_PASEO_RESPOND=off disables it), and continueAgent() when an agent
+// (paseo_respond_permission, AGENTBOX_UI_PASEO_RESPOND=off disables it), and continueAgent() when an agent
 // stopped on a usage limit and its account is free again (paseo_send_message, once per limit;
-// HERMES_UI_LIMIT_RESUME=off disables it; docs/decisions/0021-limit-blocks-until-work-goes-on.md).
+// AGENTBOX_UI_LIMIT_RESUME=off disables it; docs/decisions/0021-limit-blocks-until-work-goes-on.md).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -244,7 +244,7 @@ export class Paseo extends EventEmitter {
    * client that is not read-only; the event subscription stays read-only).
    */
   async respondPermission(agentId, requestId, decision, message) {
-    if (!this.canRespond) throw new Error('Answering Paseo permissions is disabled (needs paseo-mcp, HERMES_UI_PASEO_RESPOND=on)');
+    if (!this.canRespond) throw new Error('Answering Paseo permissions is disabled (needs paseo-mcp, AGENTBOX_UI_PASEO_RESPOND=on)');
     const mcp = new McpSource({ ...this.mcpConfig, readOnly: false });
     try {
       await mcp.open();

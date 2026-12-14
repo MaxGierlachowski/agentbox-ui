@@ -14,10 +14,10 @@ test('page config: present only when a backend served the page', () => {
 })
 
 test('start link: pairing fragment, notification route, compose', () => {
-  const pair = parseStartLink(`https://user.github.io/hermes-ui/app/#iroh=${ID}&relay=https%3A%2F%2Fr.example&pair=ABC&base=/hermes`)
+  const pair = parseStartLink(`https://user.github.io/agentbox-ui/app/#iroh=${ID}&relay=https%3A%2F%2Fr.example&pair=ABC&base=/hermes`)
   assert.equal(pair.pairLink, `#iroh=${ID}&relay=https%3A%2F%2Fr.example&pair=ABC&base=/hermes`)
   assert.equal(pair.route, null)
-  assert.equal(pair.clean, '/hermes-ui/app/')
+  assert.equal(pair.clean, '/agentbox-ui/app/')
 
   const route = parseStartLink('http://127.0.0.1:8787/hermes/#/inbox/item/abc')
   assert.deepEqual(route, { pairLink: null, route: '#/inbox/item/abc', compose: null, clean: '/hermes/' })

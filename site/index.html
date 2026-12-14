@@ -3,25 +3,25 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Hermes UI: every Hermes agent on one board, approvals from anywhere</title>
-  <meta name="description" content="Hermes UI turns your Hermes Agent sessions into a live Kanban board and puts approvals on your phone, end-to-end encrypted and peer-to-peer over iroh. Self-hosted, no cloud account, no open ports. Open source.">
+  <title>Agentbox UI: every Hermes agent on one board, approvals from anywhere</title>
+  <meta name="description" content="Agentbox UI turns your Hermes Agent sessions into a live Kanban board and puts approvals on your phone, end-to-end encrypted and peer-to-peer over iroh. Self-hosted, no cloud account, no open ports. Open source.">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">
-  <link rel="canonical" href="https://maxgierlachowski.github.io/hermes-ui/">
+  <link rel="canonical" href="https://maxgierlachowski.github.io/agentbox-ui/">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Hermes UI">
-  <meta property="og:title" content="Hermes UI: your agents on one board, approvals from anywhere">
+  <meta property="og:site_name" content="Agentbox UI">
+  <meta property="og:title" content="Agentbox UI: your agents on one board, approvals from anywhere">
   <meta property="og:description" content="A live Kanban board for Hermes Agent sessions. Approve from your phone, peer-to-peer and end-to-end encrypted. Self-hosted and open source.">
-  <meta property="og:url" content="https://maxgierlachowski.github.io/hermes-ui/">
-  <meta property="og:image" content="https://maxgierlachowski.github.io/hermes-ui/assets/og.png">
+  <meta property="og:url" content="https://maxgierlachowski.github.io/agentbox-ui/">
+  <meta property="og:image" content="https://maxgierlachowski.github.io/agentbox-ui/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Hermes UI: a board with Doing, Waiting and Done columns next to a phone showing an approval">
+  <meta property="og:image:alt" content="Agentbox UI: a board with Doing, Waiting and Done columns next to a phone showing an approval">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Hermes UI: your agents on one board, approvals from anywhere">
+  <meta name="twitter:title" content="Agentbox UI: your agents on one board, approvals from anywhere">
   <meta name="twitter:description" content="A live Kanban board for Hermes Agent sessions. Approve from your phone, peer-to-peer and end-to-end encrypted.">
-  <meta name="twitter:image" content="https://maxgierlachowski.github.io/hermes-ui/assets/og.png">
+  <meta name="twitter:image" content="https://maxgierlachowski.github.io/agentbox-ui/assets/og.png">
   <!-- The web app's manifest (id = the root, scope = /app/). Installs from before the move are known to
        Chrome by the root; seeing this manifest here, Chrome moves their start_url and scope to /app/. -->
   <link rel="manifest" href="app/manifest.webmanifest">
@@ -446,11 +446,11 @@
   <script>document.body.classList.replace('no-js', 'js')</script>
   <a class="skip" href="#main">Skip to content</a>
   <div class="resume" id="resume" hidden>
-    <div class="wrap"><span id="resume-text">This browser is paired with your Hermes UI backend.</span> <a class="btn primary small" id="resume-link" href="app/">Open your board →</a></div>
+    <div class="wrap"><span id="resume-text">This browser is paired with your Agentbox UI backend.</span> <a class="btn primary small" id="resume-link" href="app/">Open your board →</a></div>
   </div>
   <script>
     // This page never forwards by itself. When the visit looks like it was meant for the web app, a bar
-    // offers the way there, one click: a pairing link from a backend whose HERMES_UI_URL is still the root
+    // offers the way there, one click: a pairing link from a backend whose AGENTBOX_UI_URL is still the root
     // (#iroh=…&pair=…), an installed app from before the move (its start_url is still the root), an app
     // route from history or a bookmark (#/board, #/inbox/…), or a browser that already holds a pairing
     // (the app keeps it in localStorage under hermes-ui.target, the old web UI under hk_remote; same origin).
@@ -460,8 +460,8 @@
       var pairing = /(^#|&)iroh=/.test(h), route = /^#\//.test(h)
       var installed = navigator.standalone === true || mm('(display-mode: standalone)') || mm('(display-mode: fullscreen)') || mm('(display-mode: minimal-ui)') || mm('(display-mode: window-controls-overlay)')
       var text = pairing ? 'You opened a pairing link. Pairing happens in the web app.'
-        : installed ? 'The Hermes UI web app moved to /app/.'
-        : paired ? 'This browser is paired with your Hermes UI backend.'
+        : installed ? 'The Agentbox UI web app moved to /app/.'
+        : paired ? 'This browser is paired with your Agentbox UI backend.'
         : route ? 'Looking for the web app? It moved to /app/.' : ''
       if (!text) return
       document.getElementById('resume-text').textContent = text
@@ -474,14 +474,14 @@
 
   <nav class="top" aria-label="Main">
     <div class="wrap">
-      <a class="brand" href="./" aria-label="Hermes UI home"><img src="favicon.svg" alt="" width="28" height="28">Hermes UI</a>
+      <a class="brand" href="./" aria-label="Agentbox UI home"><img src="favicon.svg" alt="" width="28" height="28">Agentbox UI</a>
       <div class="links">
         <a href="#how">How it works</a>
         <a href="#features">Features</a>
         <a href="#architecture">Architecture</a>
         <a href="#start">Self-host</a>
         <a href="#faq">FAQ</a>
-        <a class="gh" href="https://github.com/MaxGierlachowski/hermes-ui" aria-label="Hermes UI on GitHub">GitHub</a>
+        <a class="gh" href="https://github.com/MaxGierlachowski/agentbox-ui" aria-label="Agentbox UI on GitHub">GitHub</a>
         <a class="btn primary small" href="app/">Open the app</a>
       </div>
     </div>
@@ -494,13 +494,13 @@
           <div class="hero-text">
             <span class="eyebrow"><span class="dot doing pulse"></span>Open source · self-hosted · for Hermes Agent</span>
             <h1>Every agent on one board. <span class="soft">Approve from anywhere.</span></h1>
-            <p class="lead">Hermes UI turns your <strong>Hermes Agent</strong> sessions into a live Kanban board: what's running, what's <strong>waiting for you</strong>, what's done. When an agent needs a yes, your phone gets it, peer-to-peer and end-to-end encrypted. <strong>No cloud account, no open ports.</strong></p>
+            <p class="lead">Agentbox UI turns your <strong>Hermes Agent</strong> sessions into a live Kanban board: what's running, what's <strong>waiting for you</strong>, what's done. When an agent needs a yes, your phone gets it, peer-to-peer and end-to-end encrypted. <strong>No cloud account, no open ports.</strong></p>
             <div class="actions">
               <a class="btn primary" href="app/">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg>
                 Open the web app
               </a>
-              <a class="btn" href="https://github.com/MaxGierlachowski/hermes-ui">
+              <a class="btn" href="https://github.com/MaxGierlachowski/agentbox-ui">
                 <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.69 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
                 Star on GitHub
               </a>
@@ -561,7 +561,7 @@
         </div>
         <div class="answer reveal">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          <span><b>Hermes UI</b> shows every session on one live board and brings the moments that need you to whatever device is in your hand.</span>
+          <span><b>Agentbox UI</b> shows every session on one live board and brings the moments that need you to whatever device is in your hand.</span>
         </div>
       </div>
     </section>
@@ -575,7 +575,7 @@
         </div>
         <div class="how">
           <ol class="steps" id="steps">
-            <li data-step="1"><span class="n">1</span><h3>Your agents run on your Mac</h3><p>The Hermes UI backend sits next to Hermes Agent and turns every session into a card. Doing means an agent is working.</p></li>
+            <li data-step="1"><span class="n">1</span><h3>Your agents run on your Mac</h3><p>The Agentbox UI backend sits next to Hermes Agent and turns every session into a card. Doing means an agent is working.</p></li>
             <li data-step="2"><span class="n">2</span><h3>The board tells you when it needs you</h3><p>An approval or a question moves the card to Waiting, and your phone gets a push. Peer-to-peer over iroh, end-to-end encrypted.</p></li>
             <li data-step="3"><span class="n">3</span><h3>Answer from anywhere</h3><p>Allow, deny or reply from wherever you are. Hermes carries on, and you close the card when it's done.</p></li>
           </ol>
@@ -584,7 +584,7 @@
             <div class="mac">
               <div class="mac-bar">
                 <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="t"><img src="favicon.svg" alt="">Hermes UI · Board</span>
+                <span class="t"><img src="favicon.svg" alt="">Agentbox UI · Board</span>
                 <span class="live"><span class="dot done"></span>Live</span>
               </div>
               <div class="board">
@@ -625,7 +625,7 @@
                   <div class="kcard ghost"><div class="ti"><span class="dot waiting"></span><span>x</span></div><div class="act">x</div></div>
                 </div>
                 <div class="banner" id="banner">
-                  <div class="bh"><img src="favicon.svg" alt="">HERMES UI · now</div>
+                  <div class="bh"><img src="favicon.svg" alt="">AGENTBOX UI · now</div>
                   <b>Approval needed</b>
                   Fix the flaky checkout test
                 </div>
@@ -671,7 +671,7 @@
           </div>
           <div class="shot">
             <div class="browser">
-              <div class="bar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">maxgierlachowski.github.io/hermes-ui/app/</span></div>
+              <div class="bar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">maxgierlachowski.github.io/agentbox-ui/app/</span></div>
               <picture>
                 <source srcset="assets/shots/board-dark.webp" media="(prefers-color-scheme: dark)">
                 <img src="assets/shots/board-light.webp" alt="The board in the browser: four columns with cards for running, waiting and finished agent chats" width="1440" height="900" loading="lazy" decoding="async">
@@ -699,7 +699,7 @@
           </div>
           <div class="shot">
             <div class="browser">
-              <div class="bar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">maxgierlachowski.github.io/hermes-ui/app/</span></div>
+              <div class="bar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">maxgierlachowski.github.io/agentbox-ui/app/</span></div>
               <picture>
                 <source srcset="assets/shots/thread-approval-dark.webp" media="(prefers-color-scheme: dark)">
                 <img src="assets/shots/thread-approval-light.webp" alt="A chat open next to the board with an approval block: Allow once, For this session, Always allow, Deny" width="1440" height="900" loading="lazy" decoding="async">
@@ -754,7 +754,7 @@
           </div>
           <div class="shot">
             <div class="browser">
-              <div class="bar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">maxgierlachowski.github.io/hermes-ui/app/</span></div>
+              <div class="bar"><span class="lights" aria-hidden="true"><i></i><i></i><i></i></span><span class="url">maxgierlachowski.github.io/agentbox-ui/app/</span></div>
               <picture>
                 <source srcset="assets/shots/agents-dark.webp" media="(prefers-color-scheme: dark)">
                 <img src="assets/shots/agents-light.webp" alt="A chat with the transcripts of the agents it started" width="1440" height="900" loading="lazy" decoding="async">
@@ -783,11 +783,11 @@
           <h2>Your Mac stays the server. Nothing in between can read along.</h2>
           <p class="sub">A small backend runs next to Hermes and binds to 127.0.0.1 only. Your devices reach it through iroh: a direct, end-to-end encrypted QUIC connection, with a relay only as a fallback for the handshake or when no direct path exists.</p>
         </div>
-        <div class="arch reveal" role="img" aria-label="Your Mac runs Hermes Agent, the Hermes UI backend and optionally Paseo; an encrypted iroh link connects it to the web app, the phone apps and the desktop app.">
+        <div class="arch reveal" role="img" aria-label="Your Mac runs Hermes Agent, the Agentbox UI backend and optionally Paseo; an encrypted iroh link connects it to the web app, the phone apps and the desktop app.">
           <div class="zone">
             <span class="zl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Your Mac</span>
-            <div class="node"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M12 12 3 7M12 12l9-5M12 12v10"/></svg></div><div><b>Hermes Agent</b><span>Gateway and <code>state.db</code>. Read-only for Hermes UI, writes go through the gateway like the desktop app's.</span></div></div>
-            <div class="node key"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg></div><div><b>Hermes UI backend</b><span>Board, inbox, push. <code>127.0.0.1:8787</code>, no open port.</span></div></div>
+            <div class="node"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M12 12 3 7M12 12l9-5M12 12v10"/></svg></div><div><b>Hermes Agent</b><span>Gateway and <code>state.db</code>. Read-only for Agentbox UI, writes go through the gateway like the desktop app's.</span></div></div>
+            <div class="node key"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg></div><div><b>Agentbox UI backend</b><span>Board, inbox, push. <code>127.0.0.1:8787</code>, no open port.</span></div></div>
             <div class="node"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11V7a5 5 0 0 1 10 0v4"/><rect x="4" y="11" width="16" height="10" rx="2"/></svg></div><div><b>iroh gateway</b><span>Admits paired devices only, checked at connection time.</span></div></div>
             <div class="node"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 9-3 3 3 3M16 9l3 3-3 3M13.5 6l-3 12"/></svg></div><div><b>Paseo <span class="opt">optional</span></b><span>Coding agents your chats start, live via paseo-mcp.</span></div></div>
           </div>
@@ -830,21 +830,21 @@
             <span class="status beta"><span class="dot doing"></span>Beta</span>
             <h3>Android</h3>
             <p>Native app with a demo mode. Signed beta APKs on GitHub; Google Play is coming.</p>
-            <a class="more" href="https://github.com/MaxGierlachowski/hermes-ui/releases">Get the beta →</a>
+            <a class="more" href="https://github.com/MaxGierlachowski/agentbox-ui/releases">Get the beta →</a>
           </div>
           <div class="plat reveal">
             <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></div>
             <span class="status"><span class="dot"></span>Coming soon</span>
             <h3>iPhone and iPad</h3>
             <p>The same native app, in testing. Until it's in the App Store, the web app covers iOS.</p>
-            <a class="more" href="https://github.com/MaxGierlachowski/hermes-ui">Follow on GitHub →</a>
+            <a class="more" href="https://github.com/MaxGierlachowski/agentbox-ui">Follow on GitHub →</a>
           </div>
           <div class="plat reveal">
             <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
             <span class="status beta"><span class="dot doing"></span>Preview</span>
             <h3>macOS</h3>
             <p>Desktop app with the backend built in. Early, unsigned preview builds for Apple Silicon.</p>
-            <a class="more" href="https://github.com/MaxGierlachowski/hermes-ui/releases">Try the preview →</a>
+            <a class="more" href="https://github.com/MaxGierlachowski/agentbox-ui/releases">Try the preview →</a>
           </div>
         </div>
       </div>
@@ -861,16 +861,16 @@
           <div>
             <div class="block reveal">
               <h3><span class="n">1</span>Start the backend</h3>
-<pre><code><span class="p">$ </span>git clone https://github.com/MaxGierlachowski/hermes-ui.git &amp;&amp; cd hermes-ui
+<pre><code><span class="p">$ </span>git clone https://github.com/MaxGierlachowski/agentbox-ui.git &amp;&amp; cd agentbox-ui
 <span class="p">$ </span>npm install
 <span class="p">$ </span>npm start      <span class="c"># UI on http://127.0.0.1:8787, token in .env</span></code><button class="copybtn" type="button">Copy</button></pre>
             </div>
             <div class="block reveal">
               <h3><span class="n">2</span>Turn on remote access and pair</h3>
-<pre><code><span class="p">$ </span>HERMES_UI_REMOTE=iroh \
-  HERMES_UI_URL=https://maxgierlachowski.github.io/hermes-ui/app npm start
-<span class="p">$ </span>npx hermes-ui pair   <span class="c"># scan the QR code with your phone</span></code><button class="copybtn" type="button">Copy</button></pre>
-              <p>The link opens the web app (or the native app) and pairs it. From then on only paired devices get in. Prefer your own host? The web app (<code>hermes-ui-web-*.zip</code> of a release) works from any static path.</p>
+<pre><code><span class="p">$ </span>AGENTBOX_UI_REMOTE=iroh \
+  AGENTBOX_UI_URL=https://maxgierlachowski.github.io/agentbox-ui/app npm start
+<span class="p">$ </span>npx agentbox-ui pair   <span class="c"># scan the QR code with your phone</span></code><button class="copybtn" type="button">Copy</button></pre>
+              <p>The link opens the web app (or the native app) and pairs it. From then on only paired devices get in. Prefer your own host? The web app (<code>agentbox-ui-web-*.zip</code> of a release) works from any static path.</p>
             </div>
           </div>
           <div class="card reveal">
@@ -881,7 +881,7 @@
               <li><span>macOS or Linux; the backend binds to <code>127.0.0.1</code></span></li>
               <li><span><b>Paseo</b> and paseo-mcp, if you want to follow coding agents (optional)</span></li>
             </ul>
-            <p style="color:var(--muted);font-size:15px;margin:18px 0 0">Everything else, from autostart to every setting: <a href="https://github.com/MaxGierlachowski/hermes-ui#readme">the README</a>.</p>
+            <p style="color:var(--muted);font-size:15px;margin:18px 0 0">Everything else, from autostart to every setting: <a href="https://github.com/MaxGierlachowski/agentbox-ui#readme">the README</a>.</p>
           </div>
         </div>
       </div>
@@ -912,12 +912,12 @@
           <h2>Questions, answered.</h2>
         </div>
         <div class="faq reveal">
-          <details><summary>What is Hermes Agent, and is this made by Nous Research?</summary><p><a href="https://hermes-agent.nousresearch.com">Hermes Agent</a> is an open-source AI agent by Nous Research that runs on your computer. Hermes UI is an independent, unofficial client for it, not affiliated with Nous Research.</p></details>
+          <details><summary>What is Hermes Agent, and is this made by Nous Research?</summary><p><a href="https://hermes-agent.nousresearch.com">Hermes Agent</a> is an open-source AI agent by Nous Research that runs on your computer. Agentbox UI is an independent, unofficial client for it, not affiliated with Nous Research.</p></details>
           <details><summary>Do I need a server or a cloud account?</summary><p>No. The backend runs on the computer where Hermes runs. Phones and browsers connect to it directly over iroh; the web app itself is a static page without data or secrets.</p></details>
           <details><summary>What happens when my Mac is asleep?</summary><p>Then there's nothing to reach, and your agents aren't running either. The apps show the last known state and reconnect when the Mac is back.</p></details>
-          <details><summary>Do I need Paseo?</summary><p>No. Paseo is optional. If you use it, Hermes UI shows the coding agents your chats start, live and read-only, and lets you answer their permission requests from the inbox.</p></details>
+          <details><summary>Do I need Paseo?</summary><p>No. Paseo is optional. If you use it, Agentbox UI shows the coding agents your chats start, live and read-only, and lets you answer their permission requests from the inbox.</p></details>
           <details><summary>Does it work on iPhone today?</summary><p>Yes, as a web app. Add it to the Home Screen from Safari to get push notifications (iOS 16.4 or later). The native iOS app is in testing.</p></details>
-          <details><summary>What does it cost?</summary><p>Nothing. Hermes UI is open source under the MIT license. You pay only for the models Hermes uses, as before.</p></details>
+          <details><summary>What does it cost?</summary><p>Nothing. Agentbox UI is open source under the MIT license. You pay only for the models Hermes uses, as before.</p></details>
           <details><summary>I installed the web app before this page existed. What changes?</summary><p>The web app moved from the site root to <a href="app/">/app/</a>. Your pairing and push settings carry over, and notifications open /app/. Pairing links, installed copies and old bookmarks that still point at the root show this page with a bar that takes you on with one click; installed copies in Chrome switch to /app/ by themselves after one visit.</p></details>
         </div>
       </div>
@@ -931,7 +931,7 @@
           <p>Open the web app to try it, or start the backend on your Mac and pair your phone.</p>
           <div class="actions">
             <a class="btn primary" href="app/">Open the web app</a>
-            <a class="btn" href="https://github.com/MaxGierlachowski/hermes-ui">View on GitHub</a>
+            <a class="btn" href="https://github.com/MaxGierlachowski/agentbox-ui">View on GitHub</a>
           </div>
         </div>
       </div>
@@ -940,12 +940,12 @@
 
   <footer>
     <div class="wrap">
-      <span>Hermes UI · MIT license · Unofficial client, not affiliated with Nous Research.</span>
+      <span>Agentbox UI · MIT license · Unofficial client, not affiliated with Nous Research.</span>
       <nav aria-label="Footer">
         <a href="app/">Web app</a>
-        <a href="https://github.com/MaxGierlachowski/hermes-ui">GitHub</a>
-        <a href="https://github.com/MaxGierlachowski/hermes-ui/releases">Releases</a>
-        <a href="https://github.com/MaxGierlachowski/hermes-ui/issues">Issues</a>
+        <a href="https://github.com/MaxGierlachowski/agentbox-ui">GitHub</a>
+        <a href="https://github.com/MaxGierlachowski/agentbox-ui/releases">Releases</a>
+        <a href="https://github.com/MaxGierlachowski/agentbox-ui/issues">Issues</a>
       </nav>
     </div>
   </footer>

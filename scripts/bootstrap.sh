@@ -69,7 +69,7 @@ npm ci --prefix app --no-audit --no-fund
 ok "dependencies installed"
 
 step "iroh-gateway"
-if node bin/hermes-ui.mjs install-gateway; then ok "iroh-gateway ready (verified SHA-256)"
+if node bin/agentbox-ui.mjs install-gateway; then ok "iroh-gateway ready (verified SHA-256)"
 else warn "could not download iroh-gateway now; the backend retries on its first start with --remote iroh"; fi
 
 if [[ $TESTS == 1 ]]; then
@@ -150,7 +150,7 @@ fi
 
 step "done"
 cat <<EOF
-   Backend:   npm start            (http://127.0.0.1:\${HERMES_UI_PORT:-8787}; token is written to .env)
+   Backend:   npm start            (http://127.0.0.1:\${AGENTBOX_UI_PORT:-8787}; token is written to .env)
    Web dev:   npm run dev          (Expo web dev server on :8081; connect with the backend URL + token)
    App:       cd app && npx expo run:android | npx expo run:ios   (dev client), then npm start
    Release:   npm run app:release:android   (docs/releasing.md)
@@ -161,7 +161,7 @@ if [[ $START == 1 ]]; then
   step "starting the backend and the app's dev server (Ctrl-C stops all)"
   pids=()
   trap 'kill "${pids[@]}" 2>/dev/null || true' EXIT INT TERM
-  node bin/hermes-ui.mjs serve & pids+=($!)
+  node bin/agentbox-ui.mjs serve & pids+=($!)
   if [[ $MOBILE == 1 ]]; then (cd app && npx expo start --dev-client) & pids+=($!); else npm run dev & pids+=($!); fi
   wait
 fi

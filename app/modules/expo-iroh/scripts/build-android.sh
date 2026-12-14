@@ -4,7 +4,7 @@
 #
 # Needs: rustup targets (aarch64-linux-android x86_64-linux-android armv7-linux-androideabi),
 # cargo-ndk, and an NDK (ANDROID_NDK_HOME, or the newest one under $ANDROID_HOME/ndk).
-# ABIS="arm64-v8a" limits the build. Default: the app's ABIs (app.config.ts, HERMES_UI_ABIS);
+# ABIS="arm64-v8a" limits the build. Default: the app's ABIs (app.config.ts, AGENTBOX_UI_ABIS);
 # add armeabi-v7a there and here for old 32-bit phones.
 set -euo pipefail
 cd "$(dirname "$0")/.."

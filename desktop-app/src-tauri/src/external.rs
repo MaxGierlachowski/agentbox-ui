@@ -43,7 +43,7 @@ pub fn classify(url: &Url) -> LinkKind {
 fn open<R: Runtime>(app: &AppHandle<R>, url: &Url) -> bool {
     match app.opener().open_url(url.as_str(), None::<&str>) {
         Ok(()) => true,
-        Err(e) => { eprintln!("[hermes-ui] open {url}: {e}"); false }
+        Err(e) => { eprintln!("[agentbox-ui] open {url}: {e}"); false }
     }
 }
 
@@ -90,7 +90,7 @@ mod tests {
 
     #[test]
     fn web_and_mail_open_outside() {
-        assert_eq!(kind("https://github.com/MaxGierlachowski/hermes-ui/pull/12"), LinkKind::External);
+        assert_eq!(kind("https://github.com/MaxGierlachowski/agentbox-ui/pull/12"), LinkKind::External);
         assert_eq!(kind("http://example.com"), LinkKind::External);
         assert_eq!(kind("http://127.0.0.1:8787/api/file?path=x"), LinkKind::External);
         assert_eq!(kind("mailto:someone@example.com"), LinkKind::External);

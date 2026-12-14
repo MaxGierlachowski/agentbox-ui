@@ -1,4 +1,4 @@
-// Hermes UI service worker (the web build of app/, served by the backend or from a static host such as
+// Agentbox UI service worker (the web build of app/, served by the backend or from a static host such as
 // GitHub Pages). It lives at the same path as the old web UI's sw.js, so an installed old PWA updates in
 // place: the browser finds a changed sw.js, this worker takes over at once (skipWaiting + claim) and
 // drops every cache it does not own. Three jobs:
@@ -10,12 +10,12 @@
 //   3. Notification click: focuses an open window and tells it where to go, or opens the app there.
 // GitHub Pages keeps this worker at the site root (scope /<repo>/, where installs from before the landing
 // page registered it) and serves the app from app/ (scripts/build-pages.mjs prepends
-// self.HERMES_UI_APP_PATH = 'app/'): then only the app's URLs are handled, never the landing page.
-const SHELL = 'hermes-ui-shell-v1'
-const ASSETS = 'hermes-ui-assets-v1'
+// self.AGENTBOX_UI_APP_PATH = 'app/'): then only the app's URLs are handled, never the landing page.
+const SHELL = 'agentbox-ui-shell-v1'
+const ASSETS = 'agentbox-ui-assets-v1'
 const MAX_ASSETS = 80
 /** The app's URL: the scope, or app/ below it on GitHub Pages. */
-const scope = () => self.registration.scope + (self.HERMES_UI_APP_PATH || '')
+const scope = () => self.registration.scope + (self.AGENTBOX_UI_APP_PATH || '')
 
 self.addEventListener('install', (event) => {
   self.skipWaiting()
@@ -91,7 +91,7 @@ self.addEventListener('push', (event) => {
     if (typeof data.badge === 'number' && self.navigator && self.navigator.setAppBadge) {
       try { await (data.badge ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge()) } catch { /* unsupported */ }
     }
-    await self.registration.showNotification(data.title || 'Hermes UI', {
+    await self.registration.showNotification(data.title || 'Agentbox UI', {
       body: data.body || '',
       tag: data.tag || undefined,
       renotify: !!data.tag,
@@ -117,7 +117,7 @@ self.addEventListener('notificationclick', (event) => {
     const win = windows.find((w) => w.url.startsWith(scope()))
     if (win) {
       await win.focus()
-      win.postMessage({ type: 'hermes-ui:navigate', hash })
+      win.postMessage({ type: 'agentbox-ui:navigate', hash })
       return
     }
     await self.clients.openWindow(scope() + hash)
