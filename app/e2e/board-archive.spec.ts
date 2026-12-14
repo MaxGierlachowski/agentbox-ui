@@ -157,7 +157,8 @@ test('phone: long press → Archivieren; Done\'s "Alle archivieren"; the header 
   await filter(page).tap()
   await expect(card(page, INVOICES)).toBeVisible()
   await page.getByTestId('restore-demo-invoices').filter({ visible: true }).tap()
-  await expect(page.getByTestId('card-archived').filter({ visible: true })).toHaveCount(2)
+  // That card only (the pager's other pages may count as visible in WebKit).
+  await expect(page.getByTestId('restore-demo-invoices')).toHaveCount(0)
   await expect(filter(page)).toHaveText(/3/)
   await ctx.close()
 })
