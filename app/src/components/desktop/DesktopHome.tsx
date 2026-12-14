@@ -107,7 +107,7 @@ function NewChatDialog() {
   return (
     // The web UI's dialog: popover surface, hairline ring, 16 px padding, title 16 px medium.
     <View {...anim('dialog')} className={cn(DIALOG, 'w-[576px] max-w-full')} style={shadow('lg')}>
-      <DialogHeader title={t('Neuer Chat')} subtitle={t('Hermes startet eine neue Session. Text, Bilder oder eine Sprachnachricht.')} onClose={() => setOverlay(null)} />
+      <DialogHeader title={t('Neuer Chat')} subtitle={t('Hermes startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')} onClose={() => setOverlay(null)} />
       <View className="px-4 pt-3">
         <Input value={title} onChangeText={setTitle} placeholder={t('Titel (optional)')} className="min-h-9" />
       </View>

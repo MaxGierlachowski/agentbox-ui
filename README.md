@@ -46,6 +46,14 @@ Only files the chat itself mentions, below `HERMES_UI_FILE_ROOTS` (default: your
 directories excluded), never keys, `.env` files, credentials or app databases:
 [security.md › Files in chats](docs/security.md#files-in-chats).
 
+**Sending files:** the composer attaches files of any type (PDF, Office, text, CSV, archives …), up to
+25 MB each and 10 per message: the paperclip opens a file dialog on the desktop (paste and drag & drop
+work too), on phones it offers photo or file (the system's document picker). Images go Hermes' image
+way; every other file is stored in the backend's media directory under its own name
+(`<HERMES_UI_DATA_DIR>/media/<chat>/files/…`) and announced to Hermes with the same note its Slack or
+Telegram gateway writes (`[The user sent a document: 'x.pdf'. It is saved at: /path. …]`), so the agent
+reads it with its tools; the thread shows it as a file card that opens the preview.
+
 ## Documentation
 
 | | |

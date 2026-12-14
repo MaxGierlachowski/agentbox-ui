@@ -31,6 +31,10 @@ const FILE_MARKERS = [
   [/\n*\[User sent audio: ([^\]\n]+)\]/g, (m) => ({ kind: 'audio', path: m[1] })],
   // [The user sent an audio file attachment: 'x.ogg'. It is saved at: /path. …]
   [/\n*\[The user sent an audio file attachment: '([^'\n]*)'\. It is saved at: (\S+?)\.?(?:\s[^\]]*)?\]/g, (m) => ({ kind: 'audio', name: m[1], path: m[2] })],
+  // [The user sent a document: 'x.pdf'. It is saved at: /path. Its text is not inlined here …]
+  // The path may hold spaces (the desktop app's data dir is in "Application Support", file names keep
+  // theirs): it ends before Hermes' next sentence. Other wordings: the older form below (no spaces).
+  [/\n*\[The user sent a document: '([^'\n]*)'\. It is saved at: ([^\]\n]+?)\.\s(?:Its|To read)\b[^\]]*\]/g, (m) => ({ kind: 'file', name: m[1], path: m[2] })],
   // [The user sent a document: 'x.pdf'. It is saved at: /path. …]
   [/\n*\[The user sent a document: '([^'\n]*)'\. It is saved at: (\S+?)\.?(?:\s[^\]]*)?\]/g, (m) => ({ kind: 'file', name: m[1], path: m[2] })],
   // [voice message could not be transcribed automatically; the audio is available at: /path]

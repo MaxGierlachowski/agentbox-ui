@@ -16,6 +16,7 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
   - Full transcript with tool calls (collapsible) and images, live streaming, stop button.
   - Long chats load page by page: a thread opens with its latest 60 messages at the newest one, and scrolling to the top loads the next older page in place (the visible message stays put). A search hit further back opens the thread at that message, marked. `GET /api/sessions/:id` returns these latest 60 plus `hasMore` (`?around=<message id>` widens the window back to a search hit); `GET /api/sessions/:id/messages?before=<id>[&limit=1..200]` returns older pages.
   - Composer with text, images (paste or drag & drop) and voice messages. Voice is recorded with MediaRecorder and transcribed by Hermes' own STT.
+  - Files of any type (PDF, Office, text, CSV, archives …; 25 MB each, 10 per message) by the paperclip (desktop: a file dialog; phones: *Photo or image* / *File* with the system document picker), paste or drag & drop: a chip per file in the composer. The backend stores them in its media dir under their own name and adds Hermes' document note (`server/src/documents.mjs`), so the agent reads them with its tools; the thread shows a file card that opens the preview. Tests: `server/test/documents.test.mjs` (fake gateway, end to end), `app/e2e/file-attachments.spec.ts`; screenshots: `docs/images/file-attachments/`.
   - **Summary pill:** a small floating "Summary" pill sits right above the composer. A click sends one fixed prompt as an ordinary message into that chat (the composer's own send path, no special route): Hermes summarizes the chat, explains what was decided or done and why, and lists every open task with what, who and what blocks it, answering in the chat's language and without starting new work. The pill is hidden while the chat is empty, while Hermes works on a turn or waits for an approval / answer, and for drafts; after a click it shows "Requesting summary …" and then "Summary requested", and a second click in that time sends nothing. The prompt text lives in one place, `shared/summary.ts`.
   - While a voice message is transcribed and sent, the composer shows "Transcribing voice message …" with an indeterminate bar, the recording's length and the seconds waited (Hermes' STT reports no progress). A recording that could not be sent stays in the composer with *send again* / *discard*; a failed transcription is reported (the message then goes out as an audio file). Nothing about a voice message fails silently.
 - **Approvals and questions:** shown on the card and inline in the thread.
@@ -65,7 +66,7 @@ For a question that needs one answer, not a card ([ADR 0022](decisions/0022-chat
   error, questions) open the thread in the Chat tab; search finds them too.
 - **Profile:** the toolbar shows the Hermes profile the backend runs in ("Default" for the main home).
 - API: `GET /api/quick?limit=&before=` (newest first, keyset cursor; `profile`, `items` with `message`,
-  `replies`, `lastReplyAt`, `participants`), `POST /api/quick` (text, images, audio like a chat message),
+  `replies`, `lastReplyAt`, `participants`), `POST /api/quick` (text, images, files, audio like a chat message),
   SSE event `quick`. Marks live in `<data-dir>/quick-chat.json`.
 
 ## Linking agents to chats
