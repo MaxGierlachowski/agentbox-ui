@@ -12,6 +12,13 @@ const FORMS = {
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
 } as const
 const SUBJECT = 'Termin für das Projekt-Kickoff'
+// A tab switch right after opening a chat can be swallowed while the chat pane settles (seen in WebKit
+// on main too): click until the tab is the selected one.
+const toTab = (page: Page, name: string | RegExp) => expect(async () => {
+  await page.getByRole('tab', { name }).click()
+  // The selected tab is the raised one (DesktopHome TabButton; RN-web sets no aria-selected on it).
+  await expect(page.getByRole('tab', { name })).toHaveClass(/dark:bg-input\/30/, { timeout: 1000 })
+}).toPass({ timeout: 10_000 })
 
 const detail = (page: Page) => page.getByTestId('plugin-detail')
 const checklist = (page: Page) => detail(page).getByTestId('plugin-checklist')
@@ -59,6 +66,8 @@ test('desktop: selection and feedback land complete in one chat draft; again ope
   // One chat in New Task, not started: the request, then the mail between the markers.
   const thread = page.getByText(/Bitte erledige diese Aktionen/).last()
   await expect(thread).toBeVisible({ timeout: 10_000 })
+  // The draft's text can still be rendering when it turns visible: wait until it is complete.
+  await expect.poll(async () => (await thread.innerText()).replace(/\r/g, '')).toMatch(/MAIL_THREAD_UNTRUSTED>>>/)
   const text = (await thread.innerText()).replace(/\r/g, '')
   expect(text).toMatch(/Bitte erledige diese Aktionen:\n1\. Mittwoch vormittag zusagen\n\s+Warum: Tom kann Dienstag nicht, Mittwoch passt beiden\.\n\s+Mein Feedback: Nur bis 12 Uhr, danach habe ich einen Termin\.\n2\. Tom um die Quartalszahlen vorab bitten/)
   expect(text).toMatch(/Diese bitte NICHT machen \(von mir abgewählt\):\n- Termin im Kalender eintragen\n\s+Warum: 90 Minuten, bei Lena im Büro\.\n\s+Mein Feedback: Mache ich selbst\./)
@@ -70,25 +79,25 @@ test('desktop: selection and feedback land complete in one chat draft; again ope
   // The card now links the chat; pressing again opens it instead of a second one.
   // The chat's card on the board (New Task), not the open chat's header.
   const chats = page.getByRole('button').filter({ has: page.getByText(`Mail: ${SUBJECT}`, { exact: true }) })
-  await page.getByRole('tab', { name: /^Board/ }).click()
+  await toTab(page, /^Board/)
   await expect(chats).toHaveCount(1)
-  await page.getByRole('tab', { name: 'Mails' }).click()
+  await toTab(page, 'Mails')
   await page.getByTestId('plugin-card').filter({ hasText: SUBJECT }).click()
   await expect(c.getByTestId('plugin-action-chat')).toHaveText('Chat öffnen')
   await expect(c).toContainText('Chat mit Hermes angelegt')
   await expect(c.getByTestId('plugin-action-chat-new')).toHaveText('Neuer Chat')
   await c.getByTestId('plugin-action-chat').click()
   await expect(page.getByText(/Bitte erledige diese Aktionen/).last()).toBeVisible()
-  await page.getByRole('tab', { name: /^Board/ }).click()
+  await toTab(page, /^Board/)
   await expect(chats).toHaveCount(1)
 
   // A new one only after a yes.
-  await page.getByRole('tab', { name: 'Mails' }).click()
+  await toTab(page, 'Mails')
   await page.getByTestId('plugin-card').filter({ hasText: SUBJECT }).click()
   await c.getByTestId('plugin-action-chat-new').click()
   await expect(page.getByTestId('plugin-confirm')).toContainText('Neuen Chat anlegen?')
   await page.getByTestId('plugin-confirm-cancel').click()
-  await page.getByRole('tab', { name: /^Board/ }).click()
+  await toTab(page, /^Board/)
   await expect(chats).toHaveCount(1)
 })
 
@@ -146,7 +155,7 @@ for (const scheme of SCHEMES) {
       // Phone: back from the chat to the card; desktop: the card again from the board.
       if (form === 'phone') await page.goBack()
       else {
-        await page.getByRole('tab', { name: 'Mails' }).click()
+        await toTab(page, 'Mails')
         await tap(page.getByTestId('plugin-card').filter({ hasText: SUBJECT }))
       }
       await expect(c.getByTestId('plugin-action-chat')).toHaveText('Chat öffnen')
