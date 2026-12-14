@@ -103,8 +103,9 @@ setInterval(syncIrohAccess, 30000);
 const board = new Board(cfg.dataDir);
 // The Chat tab's sessions (ADR 0022): marked when created, never board cards.
 const quick = new QuickChats(cfg.dataDir);
-// Snoozed board cards (ADR 0026): hidden on the board until their time or new activity; in board.json.
-const snoozes = new Snoozes(board);
+// Snoozed board cards (ADR 0026) and Chat-tab entries (ADR 0027): hidden until their time or new activity.
+// A card's snooze is kept in board.json, a feed entry's in quick-chat.json; one timer for both.
+const snoozes = new Snoozes([board, quick], { storeOf: (id) => (quick.has(id) ? quick : board) });
 // Skills and MCP servers of every target; changes reach the clients as `library` events (they refetch).
 const library = cfg.library.enabled
   ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, paseoHome: cfg.paseoHome, env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS })
@@ -1113,7 +1114,11 @@ function quickItem(card) {
 }
 
 function quickFeed({ limit, before }) {
-  const { ids, nextCursor } = quick.page({ limit, before });
+  const page = quick.page({ limit, before });
+  const { nextCursor } = page;
+  // Snoozed and returned entries come with the first page, whatever their age: the filter counts them and
+  // one that came back shows at the feed's newest end (ADR 0027).
+  const ids = before ? page.ids : [...new Set([...page.ids, ...snoozes.ids(quick)])];
   const rows = new Map(store.sessionsByIds(ids).map((r) => [r.id, r]));
   const items = ids.map((id) => rows.get(id)).filter(Boolean).map((row) => quickItem(toCard(row)));
   return { items, nextCursor };
@@ -1241,15 +1246,16 @@ function notifyAutomation(item, { repeat = false } = {}) {
   });
 }
 
-// Snooze over (ADR 0026): the card is back on the board, marked, and at its time an inbox entry and a
-// push say so (under "done"). Back through new activity: that activity has its own entry already.
+// Snooze over (ADR 0026): the card is back on the board (a Chat-tab entry back in the feed, ADR 0027),
+// marked, and at its time an inbox entry and a push say so (under "done"); a feed entry's open its thread in
+// the Chat tab. Back through new activity: that activity has its own entry already.
 snoozes.on('wake', ({ id, until, reason }) => {
   pushCard(id, true);
   if (reason !== 'time') return;
   const card = cardById(id);
   if (!card) return;
-  inbox.add({ id: `snooze:${id}:${until}`, kind: 'snooze', source: 'hermes', sessionId: id, title: card.title, text: t('snoozeOver') });
-  notify({ category: 'done', source: 'hermes', title: card.title, body: t('nSnoozeOver'), tag: `snooze:${id}`, url: `#/board/${encodeURIComponent(id)}`, ttl: 86400 });
+  inbox.add({ id: `snooze:${id}:${until}`, kind: 'snooze', source: 'hermes', sessionId: id, title: card.title, text: t(card.quick ? 'snoozeOverChat' : 'snoozeOver') });
+  notify({ category: 'done', source: 'hermes', title: card.title, body: t('nSnoozeOver'), tag: `snooze:${id}`, url: `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(id)}`, ttl: 86400 });
 });
 
 // Cron and webhook runs that reported something (read-only on Hermes' files, src/automations.mjs).
@@ -1737,7 +1743,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/sessions' && req.method === 'GET') {
       // Snoozed and returned cards come with the first page too: the board's filter counts them (ADR 0026).
-      const pinnedIds = [...new Set([...Object.keys(board.data.created), ...Object.keys(board.data.overrides), ...snoozes.ids().filter((id) => !id.startsWith('draft:'))])];
+      const pinnedIds = [...new Set([...Object.keys(board.data.created), ...Object.keys(board.data.overrides), ...snoozes.ids(board).filter((id) => !id.startsWith('draft:'))])];
       const drafts = Object.values(board.data.drafts).map(draftCard);
       let page;
       // Chat-tab sessions are never board cards (ADR 0022): left out in SQL, before the LIMIT.
@@ -1755,11 +1761,12 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ...quickFeed({ limit, before }), profile: profileView(), gateway: gateway.connected });
     }
     // Archive a feed entry (ADR 0026): PUT archives, DELETE restores. The Hermes session stays as it is.
+    // Archiving ends a snooze and drops the "back" mark (ADR 0027).
     if ((m = p.match(/^\/api\/quick\/([^/]+)\/archive$/)) && (req.method === 'PUT' || req.method === 'DELETE')) {
       const id = decodeURIComponent(m[1]);
       const row = quick.has(id) && store.getSession(id);
       if (!row) return send(res, 404, { error: 'not found' });
-      if (req.method === 'PUT') quick.archive(id, { msgId: row.last_msg_id ?? 0 });
+      if (req.method === 'PUT') { snoozes.clear(id); quick.archive(id, { msgId: row.last_msg_id ?? 0 }); }
       else quick.unarchive(id);
       const item = quickItem(toCard(row));
       broadcast('quick', item);
@@ -1872,20 +1879,23 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { session: cardById(e.sessionId), ...threadMessagesPage(e.sessionId) });
     }
 
-    // ---- Snooze a board card (ADR 0026): PUT { until } (unix seconds), DELETE ends it / clears "back" ----
-    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/snooze$/)) && (req.method === 'PUT' || req.method === 'DELETE')) {
-      const id = decodeURIComponent(m[1]);
+    // ---- Snooze a board card (ADR 0026) or a Chat-tab entry (ADR 0027): PUT { until } (unix seconds), ----
+    // DELETE ends it / clears "back". /api/quick/:id/snooze takes feed entries only; /api/sessions both.
+    // Snoozing an archived entry restores it (it comes back at its time, not into the archive).
+    if ((m = p.match(/^\/api\/(sessions|quick)\/([^/]+)\/snooze$/)) && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const id = decodeURIComponent(m[2]);
       const row = id.startsWith('draft:') ? null : store.getSession(id);
       if (id.startsWith('draft:') ? !board.data.drafts[id] : !row) return send(res, 404, { error: 'not found' });
-      if (quick.has(id)) return send(res, 409, { error: 'a Chat-tab session is archived, not snoozed' });
+      if (m[1] === 'quick' && !quick.has(id)) return send(res, 404, { error: 'not in the feed' });
       if (req.method === 'PUT') {
         let until;
         try { until = parseUntil((await readJson(req)).until); } catch (err) { return send(res, err.status || 400, { error: err.message }); }
+        quick.unarchive(id);
         snoozes.snooze(id, until, { msgId: row?.last_msg_id ?? 0 });
       } else snoozes.clear(id);
       const card = cardById(id);
       emitCard(card);
-      return send(res, 200, { session: card });
+      return send(res, 200, { session: card, ...(card.quick ? { item: quickItem(card) } : {}) });
     }
 
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/column$/)) && req.method === 'POST') {

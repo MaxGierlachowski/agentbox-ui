@@ -37,6 +37,8 @@ type State = {
   showSnoozed: boolean
   /** Chat-tab filter (ADR 0026): show archived feed entries (dimmed). Per device, off by default. */
   showArchived: boolean
+  /** Chat-tab filter (ADR 0027): show snoozed feed entries (with their wake-up time). Per device, off by default. */
+  showQuickSnoozed: boolean
   /** Where the next older page starts; null = everything is loaded. */
   nextCursor: string | null
   loadingMore: boolean
@@ -90,6 +92,7 @@ let state: State = {
   system: false,
   showSnoozed: false,
   showArchived: false,
+  showQuickSnoozed: false,
   nextCursor: null,
   loadingMore: false,
   tab: 'board',
@@ -186,8 +189,8 @@ export async function bootstrap() {
   clearTimeout(retryTimer)
   if (!prefsLoaded) {
     // `window` replaced `days` (0.5.1): the old default of 3 days must not stick as a filter.
-    const { window, system, column, showSnoozed, showArchived } = JSON.parse((await AsyncStorage.getItem('hk_prefs')) || '{}') as { window?: number; system?: boolean; column?: Column; showSnoozed?: boolean; showArchived?: boolean }
-    const prefs = { ...(window != null && { days: window }), ...(system != null && { system }), ...(column && { column }), showSnoozed: !!showSnoozed, showArchived: !!showArchived }
+    const { window, system, column, showSnoozed, showArchived, showQuickSnoozed } = JSON.parse((await AsyncStorage.getItem('hk_prefs')) || '{}') as { window?: number; system?: boolean; column?: Column; showSnoozed?: boolean; showArchived?: boolean; showQuickSnoozed?: boolean }
+    const prefs = { ...(window != null && { days: window }), ...(system != null && { system }), ...(column && { column }), showSnoozed: !!showSnoozed, showArchived: !!showArchived, showQuickSnoozed: !!showQuickSnoozed }
     set(prefs)
     columnChosen = !!prefs.column
     prefsLoaded = true
@@ -370,10 +373,10 @@ function pickColumn(sessions: Session[]) {
 }
 
 let columnChosen = false
-export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'column' | 'showSnoozed' | 'showArchived'>>) {
+export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'column' | 'showSnoozed' | 'showArchived' | 'showQuickSnoozed'>>) {
   if (patch.column) columnChosen = true
   set(patch)
-  await AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived }))
+  await AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived, showQuickSnoozed: state.showQuickSnoozed }))
   if ('days' in patch || 'system' in patch) { set({ sessions: {}, nextCursor: null, loadingMore: false }); loadSessions(false, true) }
 }
 export const setTab = (tab: Tab) => { set({ tab }); if (tab === 'inbox') loadInbox(); if (tab === 'chat') loadQuick(true) }
@@ -647,34 +650,49 @@ export async function setColumn(id: string, column: Column | 'auto') {
   } catch (err) { handle(err); loadSessions(false, false, true) }
 }
 
-// ---------- snooze (board) and archive (Chat tab), ADR 0026 ----------
-/** Snoozes a card until `until` (a Date in the device's time zone; sent as unix seconds). Undo in the toast. */
+// ---------- snooze (board, Chat tab) and archive (Chat tab), ADR 0026 / 0027 ----------
+const snoozePath = (id: string) => `/api/${isQuick(id) ? 'quick' : 'sessions'}/${encodeURIComponent(id)}/snooze`
+/**
+ * Snoozes a card or feed entry until `until` (a Date in the device's time zone; sent as unix seconds). An
+ * archived feed entry is restored by it (ADR 0027). Undo in the toast puts back what was before.
+ */
 export async function snooze(id: string, until: Date, { undo = true } = {}) {
   const prev = sessionOf(state, id)?.snoozedUntil
+  const wasArchived = !!state.quick.items[id]?.archivedAt
   try {
-    const res = await api<{ session: Session }>(`/api/sessions/${encodeURIComponent(id)}/snooze`, { method: 'PUT', json: { until: Math.round(until.getTime() / 1000) } })
-    if (res.session) upsert(res.session)
-    if (undo) toastAction(t('Gesnoozt bis {when}', { when: atTime(until.getTime() / 1000) }), 'success', { label: t('Rückgängig'), run: () => (prev ? snooze(id, new Date(prev * 1000), { undo: false }) : unsnooze(id, { quiet: true })) })
+    const res = await api<{ session: Session; item?: QuickChat }>(snoozePath(id), { method: 'PUT', json: { until: Math.round(until.getTime() / 1000) } })
+    if (res.item) putQuick(res.item)
+    else if (res.session) upsert(res.session)
+    if (undo) toastAction(t('Gesnoozt bis {when}', { when: atTime(until.getTime() / 1000) }), 'success', { label: t('Rückgängig'), run: () => {
+      if (wasArchived) archiveQuick(id, true, { undo: false })
+      else if (prev) snooze(id, new Date(prev * 1000), { undo: false })
+      else unsnooze(id, { quiet: true })
+    } })
     return true
   } catch (err) { handle(err); return false }
 }
-/** Ends a snooze by hand; also drops the "back" mark (quiet: when a card that came back is opened). */
+/** Ends a snooze by hand; also drops the "back" mark (quiet: when a card or feed entry that came back is opened). */
 export async function unsnooze(id: string, { quiet = false } = {}) {
+  const quick = isQuick(id)
   try {
-    const res = await api<{ session: Session }>(`/api/sessions/${encodeURIComponent(id)}/snooze`, { method: 'DELETE' })
-    if (res.session) upsert(res.session)
-    if (!quiet) toast(t('Wieder auf dem Board'), 'success')
+    const res = await api<{ session: Session; item?: QuickChat }>(snoozePath(id), { method: 'DELETE' })
+    if (res.item) putQuick(res.item)
+    else if (res.session) upsert(res.session)
+    if (!quiet) toast(quick ? t('Wieder im Chat') : t('Wieder auf dem Board'), 'success')
   } catch (err) { handle(err, quiet) }
 }
-/** Archives (or restores) a Chat-tab entry; the toast offers the way back. */
+/** Archives (or restores) a Chat-tab entry; the toast offers the way back. Archiving ends a snooze (ADR 0027). */
 export async function archiveQuick(id: string, archived = true, { undo = true } = {}) {
   // At once in the feed; the backend's entry replaces it.
   const before = state.quick.items[id]
-  if (before) set((st) => ({ quick: { ...st.quick, items: { ...st.quick.items, [id]: { ...before, archivedAt: archived ? Date.now() / 1000 : undefined } } } }))
+  const until = before?.snoozedUntil
+  if (before) set((st) => ({ quick: { ...st.quick, items: { ...st.quick.items, [id]: { ...before, archivedAt: archived ? Date.now() / 1000 : undefined, ...(archived && { snoozedUntil: undefined, returnedAt: undefined }) } } } }))
   try {
     const { item } = await api<{ item: QuickChat }>(`/api/quick/${encodeURIComponent(id)}/archive`, { method: archived ? 'PUT' : 'DELETE' })
     putQuick(item)
-    if (undo) toastAction(archived ? t('Archiviert') : t('Wiederhergestellt'), 'success', { label: t('Rückgängig'), run: () => { archiveQuick(id, !archived, { undo: false }) } })
+    // Undoing the archive of a snoozed entry snoozes it again (while its time is still ahead).
+    const resnooze = archived && until && until * 1000 > Date.now() + 60_000
+    if (undo) toastAction(archived ? t('Archiviert') : t('Wiederhergestellt'), 'success', { label: t('Rückgängig'), run: () => { if (resnooze) snooze(id, new Date(until * 1000), { undo: false }); else archiveQuick(id, !archived, { undo: false }) } })
   } catch (err) {
     if (before) set((st) => ({ quick: { ...st.quick, items: { ...st.quick.items, [id]: before } } }))
     handle(err)

@@ -73,6 +73,15 @@ For a question that needs one answer, not a card ([ADR 0022](decisions/0022-chat
   *Archived (N)* (per device, off by default) shows them dimmed with *Restore*. A new reply or a question in
   the thread brings an entry back. The session itself stays. `PUT` / `DELETE /api/quick/:id/archive`, marks in
   `quick-chat.json` ([ADR 0026](decisions/0026-snooze-and-archive.md)).
+- **Snooze** an entry with the board's picks ([ADR 0027](decisions/0027-snooze-in-the-chat-tab.md)): *Snooze* on
+  hover (desktop, a menu), *Snooze until …* in the long-press sheet (phone), or the clock in the thread's header.
+  It leaves the feed; the filter *Snoozed (N)* next to *Archived* (per device, off by default) shows it dimmed
+  with "until Tue 09:00", *Unsnooze* and *Reschedule*. At its time (or earlier on a new reply, a question or a
+  permission) it comes back at the feed's newest end, marked *Back* until opened, with an inbox entry and a push
+  that open the thread in the Chat tab, never on the board. Snoozing an archived entry restores it; archiving a
+  snoozed one ends the snooze. `PUT` / `DELETE /api/quick/:id/snooze { until }`; feed entries carry
+  `snoozedUntil` / `returnedAt`; marks in `quick-chat.json` (`snoozed`, `returned`). Tests:
+  `server/test/snooze.test.mjs`, `app/e2e/snooze-archive.spec.ts`; screenshots: `docs/images/chat-snooze/`.
 
 ## Snooze (board)
 

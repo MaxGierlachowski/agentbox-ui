@@ -1,4 +1,4 @@
-// Snooze a board card (ADR 0026), like Gmail: quick picks (later today, tomorrow, later this week, next week)
+// Snooze a board card (ADR 0026) or a Chat-tab entry (ADR 0027), like Gmail: quick picks (later today, tomorrow, later this week, next week)
 // or a date and time of your own, in the device's time zone. Wide layout: the picks are a menu (right click
 // on a card, the clock in the thread header; a native menu in the desktop app), "Pick date & time" opens a
 // small dialog. Phone: one bottom sheet with the picks and the platform's own date picker.
@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { Sheet } from '@/components/Sheet'
 import { DIALOG, DialogHeader, OVERLAY } from '@/components/ui/dialog'
 import { DateTimeField } from './DateTimeField'
-import { setPrefs, snooze, unsnooze, useStore } from '@/lib/store'
+import { isQuick, setPrefs, snooze, unsnooze, useStore } from '@/lib/store'
 import { openMenu, type MenuItem } from '@/lib/menu'
 import { isWide, useLayer } from '@/lib/nav'
 import { useKeydown, isWebDesktop as D } from '@/lib/web-input'
@@ -26,14 +26,14 @@ const PICK_LABEL: Record<SnoozePickId, string> = { later: 'Später heute', tomor
 export const pickLabel = (id: SnoozePickId) => t(PICK_LABEL[id])
 
 // ---------- the open picker (one at a time, mounted once in the root layout) ----------
-type Open = { id: string; snoozedUntil?: number; custom: boolean } | null
+type Open = { id: string; snoozedUntil?: number; custom: boolean; quick: boolean } | null
 let open: Open = null
 const listeners = new Set<() => void>()
 const setOpen = (o: Open) => { open = o; listeners.forEach((l) => l()) }
 const useOpen = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => open)
 
 /** Phone: the sheet with every option. Wide: straight to the date & time dialog (`custom`). */
-export const openSnooze = (s: Pick<Session, 'id' | 'snoozedUntil'>, custom = false) => setOpen({ id: s.id, snoozedUntil: s.snoozedUntil, custom })
+export const openSnooze = (s: Pick<Session, 'id' | 'snoozedUntil'>, custom = false) => setOpen({ id: s.id, snoozedUntil: s.snoozedUntil, custom, quick: isQuick(s.id) })
 
 /** The menu items for a card (context menu, the thread header's clock): a heading, the picks, own time, end. */
 export function snoozeItems(s: Pick<Session, 'snoozedUntil'>, now = new Date()): MenuItem[] {
@@ -67,7 +67,7 @@ export function snoozeFrom(s: Pick<Session, 'id' | 'snoozedUntil'>, at?: { x: nu
 // ---------- the panel ----------
 const defaultCustom = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 9, 0)
 
-function CustomPicker({ onPick, onCancel }: { onPick: (d: Date) => void; onCancel: () => void }) {
+function CustomPicker({ quick, onPick, onCancel }: { quick: boolean; onPick: (d: Date) => void; onCancel: () => void }) {
   const [min] = useState(() => new Date())
   const [value, setValue] = useState(() => defaultCustom(min))
   const ok = value.getTime() > Date.now() + 60_000
@@ -75,7 +75,7 @@ function CustomPicker({ onPick, onCancel }: { onPick: (d: Date) => void; onCance
     <View className="gap-3">
       <DateTimeField value={value} onChange={setValue} min={min} />
       <Text className={cn('text-xs', ok ? 'text-muted-foreground' : 'text-destructive')} testID="snooze-custom-when">
-        {ok ? t('Zurück aufs Board: {when}', { when: atTime(value.getTime() / 1000) }) : t('Der Zeitpunkt liegt in der Vergangenheit.')}
+        {ok ? t(quick ? 'Zurück im Chat: {when}' : 'Zurück aufs Board: {when}', { when: atTime(value.getTime() / 1000) }) : t('Der Zeitpunkt liegt in der Vergangenheit.')}
       </Text>
       <View className="flex-row justify-end gap-2">
         <Button variant="ghost" onPress={onCancel}><Text>{t('Abbrechen')}</Text></Button>
@@ -100,7 +100,7 @@ function SnoozePanel({ target, onClose }: { target: NonNullable<Open>; onClose: 
   const [custom, setCustom] = useState(target.custom)
   const [now] = useState(() => new Date())
   const done = (d: Date) => { onClose(); snooze(target.id, d) }
-  if (custom) return <CustomPicker onPick={done} onCancel={() => (target.custom ? onClose() : setCustom(false))} />
+  if (custom) return <CustomPicker quick={target.quick} onPick={done} onCancel={() => (target.custom ? onClose() : setCustom(false))} />
   return (
     <View className="gap-0.5">
       {snoozePicks(now).map((p) => <Row key={p.id} icon={AlarmClock} label={pickLabel(p.id)} hint={pickTime(p.at.getTime() / 1000)} onPress={() => done(p.at)} testID={`snooze-pick-${p.id}`} />)}
@@ -134,39 +134,41 @@ export function SnoozeHost() {
     <View className="absolute inset-0 z-50 items-center justify-center" testID="snooze-dialog">
       <Pressable {...({ dataSet: { hkAnim: 'overlay' } } as object)} className={OVERLAY} onPress={close} accessibilityRole="none" />
       <View {...({ dataSet: { hkAnim: 'dialog' } } as object)} className={cn(DIALOG, 'w-[340px] max-w-full')} style={shadow('lg')}>
-        <DialogHeader title={t('Datum & Uhrzeit wählen')} subtitle={t('Die Karte verschwindet bis dahin vom Board.')} onClose={close} />
+        <DialogHeader title={t('Datum & Uhrzeit wählen')} subtitle={target.quick ? t('Die Nachricht verschwindet bis dahin aus dem Chat.') : t('Die Karte verschwindet bis dahin vom Board.')} onClose={close} />
         <View className="p-4 pt-3"><SnoozePanel key={key} target={target} onClose={close} /></View>
       </View>
     </View>
   )
 }
 
-/** On a card: until when it sleeps (filter on), or that it is back. */
-export function SnoozeBadge({ s }: { s: Pick<Session, 'snoozedUntil' | 'returnedAt'> }) {
+/** On a card or feed entry: until when it sleeps (filter on), or that it is back. */
+export function SnoozeBadge({ s, testID }: { s: Pick<Session, 'snoozedUntil' | 'returnedAt'>; testID?: string }) {
   if (!s.snoozedUntil && !s.returnedAt) return null
   const back = !s.snoozedUntil
   return (
-    <Badge variant={back ? 'info' : 'muted'} size="sm" className="self-start" testID={back ? 'card-returned' : 'card-snoozed'}>
+    <Badge variant={back ? 'info' : 'muted'} size="sm" className="self-start" testID={testID ?? (back ? 'card-returned' : 'card-snoozed')}>
       <Icon as={AlarmClock} size={D ? 12 : 13} tone={back ? 'info-foreground' : 'muted-foreground'} />
       <Text>{back ? t('Wieder da') : t('bis {when}', { when: atTime(s.snoozedUntil!) })}</Text>
     </Badge>
   )
 }
 
-/** The board's filter (ADR 0026): snoozed cards shown or not, per device; off by default. */
-export function SnoozedFilter({ count, compact }: { count: number; compact?: boolean }) {
-  const on = useStore((s) => s.showSnoozed)
+/** The board's filter (ADR 0026), or the Chat tab's (`chat`, ADR 0027): snoozed ones shown or not, per device; off by default. */
+export function SnoozedFilter({ count, compact, chat }: { count: number; compact?: boolean; chat?: boolean }) {
+  const pref = chat ? 'showQuickSnoozed' : 'showSnoozed'
+  const on = useStore((s) => s[pref])
+  const [show, hide] = chat ? [t('Geplante zeigen'), t('Geplante ausblenden')] : [t('Geplante Karten zeigen'), t('Geplante Karten ausblenden')]
   return (
     <Button
       variant={on ? 'secondary' : 'ghost'}
       size="sm"
-      onPress={() => setPrefs({ showSnoozed: !on })}
+      onPress={() => setPrefs({ [pref]: !on })}
       accessibilityRole="switch"
       accessibilityState={{ checked: on }}
       aria-checked={on}
-      accessibilityLabel={t('Geplante Karten zeigen')}
-      testID="board-snoozed-filter"
-      {...(D ? ({ dataSet: { tip: on ? t('Geplante Karten ausblenden') : t('Geplante Karten zeigen') } } as object) : {})}
+      accessibilityLabel={show}
+      testID={chat ? 'quick-snoozed-filter' : 'board-snoozed-filter'}
+      {...(D ? ({ dataSet: { tip: on ? hide : show } } as object) : {})}
     >
       <Icon as={on ? AlarmClock : AlarmClockOff} size={D ? 14 : 18} tone={on ? 'foreground' : 'muted-foreground'} />
       {!compact && <Text className={cn(!on && 'text-muted-foreground')}>{t('Geplant')}</Text>}

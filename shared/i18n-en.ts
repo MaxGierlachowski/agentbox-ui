@@ -849,4 +849,14 @@ export const EN: Record<string, string> = {
   'Archivierte zeigen': 'Show archived',
   'Alles archiviert': 'Everything archived',
   'Archivierte Nachrichten zeigt der Filter „Archiviert“ oben.': 'The "Archived" filter above shows archived messages.',
+  // Snooze in the Chat tab (ADR 0027)
+  'Wieder im Chat': 'Back in the chat',
+  'Zurück im Chat: {when}': 'Back in the chat: {when}',
+  'Die Nachricht verschwindet bis dahin aus dem Chat.': 'The message leaves the chat until then.',
+  'Geplante zeigen': 'Show snoozed',
+  'Geplante ausblenden': 'Hide snoozed',
+  'Aufwecken': 'Unsnooze',
+  'Neu planen': 'Reschedule',
+  'Alles geplant': 'Everything snoozed',
+  'Geplante Nachrichten zeigt der Filter „Geplant“ oben.': 'The "Snoozed" filter above shows snoozed messages.',
 }
