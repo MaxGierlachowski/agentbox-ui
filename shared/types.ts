@@ -104,9 +104,9 @@ export type Session = {
   quick?: boolean
   /** Drafts only: the model the chat will start with (none = the gateway's default). */
   model?: string
-  /** Snoozed (ADR 0026): off the board until this time (unix s) or new activity; the board's filter shows it. */
+  /** Snoozed (ADR 0026; Chat-tab entries ADR 0027): off the board / out of the feed until this time (unix s) or new activity; the filter shows it. */
   snoozedUntil?: number
-  /** Back from a snooze (its time, or new activity) at this time; marked until the card is opened. */
+  /** Back from a snooze (its time, or new activity) at this time; marked until the card / thread is opened. */
   returnedAt?: number
 }
 

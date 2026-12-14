@@ -146,7 +146,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
     })
   }
 
-  // Snooze (ADR 0026): the picks as a menu under the clock (wide), the sheet on a phone.
+  // Snooze (ADR 0026; Chat-tab threads too, ADR 0027): the picks as a menu under the clock (wide), the sheet on a phone.
   const snoozeMenu = () => {
     if (!session) return
     if (!embedded) { snoozeFrom(session); return }
@@ -213,7 +213,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
             <Icon as={archived ? ArchiveRestore : Archive} size={embedded ? 16 : 20} />
           </Button>
         )}
-        {!quick && session && (
+        {session && !session.id.startsWith('local:') && (
           <View ref={snoozeButton} collapsable={false}>
             <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={snoozeMenu} accessibilityLabel={t('Snoozen')} testID="thread-snooze" {...({ dataSet: { tip: session.snoozedUntil ? t('Gesnoozt bis {when}', { when: atTime(session.snoozedUntil) }) : t('Snoozen') } } as object)}>
               <Icon as={AlarmClock} size={embedded ? 16 : 20} tone={session.snoozedUntil ? 'primary' : 'foreground'} />

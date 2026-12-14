@@ -1,6 +1,7 @@
-// Snooze on the board and archive in the Chat tab (ADR 0026). Unit tests of src/snooze.mjs (clock and
-// timers injected), then the real server: a snooze that fell due while it was down, PUT/DELETE, new
-// activity bringing a card / feed entry back, the archive filter's field.
+// Snooze on the board and archive in the Chat tab (ADR 0026), snooze in the Chat tab (ADR 0027). Unit tests
+// of src/snooze.mjs (clock and timers injected), then the real server: a snooze that fell due while it was
+// down, PUT/DELETE, new activity bringing a card / feed entry back, the archive filter's field, archive and
+// snooze of one feed entry, board and feed kept apart.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -129,6 +130,39 @@ test('Snoozes: long waits re-arm the timer in steps; old back marks are dropped 
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('Snoozes over board and Chat tab: one timer, each snooze in its own file, both wake after a restart', () => {
+  const dir = tmpDir();
+  try {
+    const clock = fakeTime();
+    const quick = new QuickChats(dir);
+    quick.add('q1', { createdAt: 1 });
+    const route = { storeOf: (id) => (quick.has(id) ? quick : board) };
+    let board = new Board(dir);
+    const s = new Snoozes([board, quick], { ...route, ...clock });
+    s.snooze('card', clock.now() + 7200, { msgId: 3 });
+    s.snooze('q1', clock.now() + 3600, { msgId: 4 });
+    assert.equal(clock.pending(), 1, 'one timer for both');
+    assert.ok(new Board(dir).data.snoozed.card && !new Board(dir).data.snoozed.q1, 'the card in board.json');
+    assert.ok(new QuickChats(dir).data.snoozed.q1 && !new QuickChats(dir).data.snoozed.card, 'the feed entry in quick-chat.json');
+    assert.deepEqual(s.ids(quick), ['q1']);
+    assert.deepEqual(s.ids(board), ['card']);
+    s.stop();
+    clock.advance(10_000); // down past both times
+    board = new Board(dir);
+    const q2 = new QuickChats(dir);
+    const after = new Snoozes([board, q2], { storeOf: (id) => (q2.has(id) ? q2 : board), ...clock });
+    const woke = [];
+    after.on('wake', (e) => woke.push(e.id));
+    assert.deepEqual(after.start().sort(), ['card', 'q1']);
+    assert.deepEqual(woke.sort(), ['card', 'q1']);
+    assert.equal(new QuickChats(dir).data.returned.q1.reason, 'time', 'back mark in quick-chat.json');
+    assert.equal(after.returned('q1').reason, 'time');
+    // Removing the feed entry takes its marks along.
+    q2.remove('q1');
+    assert.equal(new QuickChats(dir).data.returned.q1, undefined);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('QuickChats: archive marks persist and go with the session', () => {
   const dir = tmpDir();
   try {
@@ -158,11 +192,18 @@ test.before(async () => {
       { id: 'card-later', title: 'Release planen', messages: [{ role: 'user', content: 'Plane das Release' }, { role: 'assistant', content: 'Mache ich.' }] },
       { id: 'card-open', title: 'Logs lesen', messages: [{ role: 'user', content: 'Lies die Logs' }, { role: 'assistant', content: 'Sieht gut aus.' }] },
       { id: 'quick-a', title: 'Zeit in Tokio', messages: [{ role: 'user', content: 'Wie spät ist es in Tokio?' }, { role: 'assistant', content: '21:04.' }] },
+      { id: 'quick-b', title: 'PLZ-Regex', messages: [{ role: 'user', content: 'Regex für eine PLZ?' }, { role: 'assistant', content: '^\\d{5}$' }] },
+      { id: 'quick-due', title: 'Geschenk für Anna', messages: [{ role: 'user', content: 'Was wünscht sich Anna?' }, { role: 'assistant', content: 'Ein Kaffeeset.' }] },
+      { id: 'quick-old', title: 'Alte Frage', messages: [{ role: 'user', content: 'Alte Frage' }, { role: 'assistant', content: 'Alte Antwort.' }] },
     ],
     data: {
       // card-due fell due while the backend was down; card-later waits for tomorrow.
       'board.json': { snoozed: { 'card-due': { until: Math.round(now - 120), at: Math.round(now - 7200), msgId: 0 }, 'card-later': { until: Math.round(now + 86400), at: Math.round(now - 60), msgId: 999 } } },
-      'quick-chat.json': { sessions: { 'quick-a': { createdAt: now - 30, text: 'Wie spät ist es in Tokio?' } } },
+      // quick-due fell due while the backend was down; quick-old is the oldest entry, snoozed until tomorrow.
+      'quick-chat.json': {
+        sessions: { 'quick-a': { createdAt: now - 30, text: 'Wie spät ist es in Tokio?' }, 'quick-b': { createdAt: now - 20, text: 'Regex für eine PLZ?' }, 'quick-due': { createdAt: now - 3 * 86400, text: 'Was wünscht sich Anna?' }, 'quick-old': { createdAt: now - 9 * 86400, text: 'Alte Frage' } },
+        snoozed: { 'quick-due': { until: Math.round(now - 60), at: Math.round(now - 7200), msgId: 0 }, 'quick-old': { until: Math.round(now + 86400), at: Math.round(now - 60), msgId: 999 } },
+      },
     },
   });
 });
@@ -183,10 +224,38 @@ test('restart: a snooze that fell due while the backend was down is over, with a
   assert.equal(entry.title, 'Rechnung prüfen');
 });
 
-test('PUT / DELETE /snooze: validates the time, sets snoozedUntil, ends it; Chat-tab sessions are refused', async () => {
+test('restart: a feed entry whose snooze fell due is back in the feed, with an inbox entry for the Chat tab', async () => {
+  const feed = await (await get('/api/quick')).json();
+  const item = feed.items.find((x) => x.id === 'quick-due');
+  assert.equal(item.snoozedUntil, undefined);
+  assert.equal(typeof item.returnedAt, 'number', 'marked as back');
+  const inbox = await (await get('/api/inbox')).json();
+  const entry = inbox.items.find((x) => x.kind === 'snooze' && x.sessionId === 'quick-due');
+  assert.ok(entry, 'inbox entry');
+  assert.match(entry.text, /Chat/, 'says it is back in the Chat tab, not on the board');
+  const q = JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'quick-chat.json'), 'utf8'));
+  assert.equal(q.returned['quick-due'].reason, 'time');
+  const board = JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'board.json'), 'utf8'));
+  assert.equal(board.returned['quick-due'], undefined, 'not in board.json');
+});
+
+test('feed and board stay apart: snoozed and returned feed entries are never board cards', async () => {
+  const c = await cards();
+  for (const id of ['quick-a', 'quick-b', 'quick-due', 'quick-old']) assert.equal(c[id], undefined, `${id} not on the board`);
+  // The oldest entry is snoozed: it comes with the first page however small, so the filter counts it.
+  const first = await (await get('/api/quick?limit=1')).json();
+  const ids = first.items.map((x) => x.id);
+  assert.ok(ids.includes('quick-old'), 'snoozed entry on the first page');
+  assert.ok(ids.includes('quick-due'), 'returned entry on the first page');
+  assert.equal(typeof first.items.find((x) => x.id === 'quick-old').snoozedUntil, 'number');
+  const feed = await (await get('/api/quick')).json();
+  for (const id of ['card-due', 'card-later', 'card-open']) assert.ok(!feed.items.some((x) => x.id === id), `${id} not in the feed`);
+});
+
+test('PUT / DELETE /snooze: validates the time, sets snoozedUntil, ends it', async () => {
   assert.equal((await call('PUT', '/api/sessions/card-open/snooze', { until: now - 10 })).status, 400);
   assert.equal((await call('PUT', '/api/sessions/nope/snooze', { until: now + 3600 })).status, 404);
-  assert.equal((await call('PUT', '/api/sessions/quick-a/snooze', { until: now + 3600 })).status, 409);
+  assert.equal((await call('PUT', '/api/quick/card-open/snooze', { until: now + 3600 })).status, 404, 'a board chat is not in the feed');
   const until = Math.round(now + 3 * 3600);
   const put = await (await call('PUT', '/api/sessions/card-open/snooze', { until })).json();
   assert.equal(put.session.snoozedUntil, until);
@@ -211,12 +280,38 @@ test('archive: PUT marks the feed entry, DELETE restores it; only feed entries',
   await call('PUT', '/api/quick/quick-a/archive');
 });
 
+test('Chat-tab snooze: PUT / DELETE on /api/quick and /api/sessions, archive and snooze exclude each other', async () => {
+  const until = Math.round(now + 5 * 3600);
+  const put = await (await call('PUT', '/api/quick/quick-b/snooze', { until })).json();
+  assert.equal(put.item.snoozedUntil, until, 'the feed entry carries the time');
+  assert.equal(put.session.snoozedUntil, until);
+  assert.equal((await (await get('/api/quick')).json()).items.find((x) => x.id === 'quick-b').snoozedUntil, until);
+  assert.equal((await cards())['quick-b'], undefined, 'still not a board card');
+  // Archiving ends the snooze.
+  const arch = await (await call('PUT', '/api/quick/quick-b/archive')).json();
+  assert.equal(typeof arch.item.archivedAt, 'number');
+  assert.equal(arch.item.snoozedUntil, undefined, 'archive ends the snooze');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'quick-chat.json'), 'utf8')).snoozed['quick-b'], undefined);
+  // Snoozing an archived entry restores it (the same through /api/sessions).
+  const again = await (await call('PUT', '/api/sessions/quick-b/snooze', { until })).json();
+  assert.equal(again.item.archivedAt, undefined, 'snooze restores the archived entry');
+  assert.equal(again.item.snoozedUntil, until);
+  // DELETE wakes it (and drops a "back" mark: opening the thread).
+  const del = await (await call('DELETE', '/api/quick/quick-b/snooze')).json();
+  assert.equal(del.item.snoozedUntil, undefined);
+  assert.equal(del.item.returnedAt, undefined, 'woken by hand: not "back"');
+  const opened = await (await call('DELETE', '/api/quick/quick-due/snooze')).json();
+  assert.equal(opened.item.returnedAt, undefined, 'opened: the mark is gone');
+  // Snoozed again for the activity test below.
+  await call('PUT', '/api/quick/quick-b/snooze', { until: Math.round(now + 86400) });
+});
+
 test('new activity brings a snoozed card and an archived feed entry back early', async () => {
   await call('PUT', '/api/sessions/card-open/snooze', { until: Math.round(now + 86400) });
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(path.join(srv.home, 'hermes', 'state.db'));
   const ts = Date.now() / 1000;
-  for (const id of ['card-open', 'quick-a']) {
+  for (const id of ['card-open', 'quick-a', 'quick-b']) {
     db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run(id, 'assistant', 'Neue Antwort.', ts);
     db.prepare('UPDATE sessions SET last_activity_at = ?, message_count = message_count + 1 WHERE id = ?').run(ts, id);
   }
@@ -224,12 +319,19 @@ test('new activity brings a snoozed card and an archived feed entry back early',
   const deadline = Date.now() + 8000;
   let card;
   let item;
+  let snoozed;
   while (Date.now() < deadline) {
     card = (await cards())['card-open'];
-    item = (await (await get('/api/quick')).json()).items.find((x) => x.id === 'quick-a');
-    if (card.snoozedUntil === undefined && item.archivedAt === undefined) break;
+    const items = (await (await get('/api/quick')).json()).items;
+    item = items.find((x) => x.id === 'quick-a');
+    snoozed = items.find((x) => x.id === 'quick-b');
+    if (card.snoozedUntil === undefined && item.archivedAt === undefined && snoozed.snoozedUntil === undefined) break;
     await new Promise((r) => setTimeout(r, 200));
   }
+  assert.equal(snoozed.snoozedUntil, undefined, 'snoozed feed entry woken by the new reply');
+  assert.equal(typeof snoozed.returnedAt, 'number', 'and marked as back');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'quick-chat.json'), 'utf8')).returned['quick-b'].reason, 'activity');
+  assert.equal((await cards())['quick-b'], undefined, 'back in the feed, not on the board');
   assert.equal(card.snoozedUntil, undefined, 'snooze ended by the new reply');
   assert.equal(typeof card.returnedAt, 'number', 'and marked as back');
   assert.equal(item.archivedAt, undefined, 'archived entry back in the feed');
@@ -237,4 +339,5 @@ test('new activity brings a snoozed card and an archived feed entry back early',
   assert.equal(board.returned['card-open'].reason, 'activity');
   // The later card's snooze stored msgId 999: older messages never wake it.
   assert.equal(typeof (await cards())['card-later'].snoozedUntil, 'number');
+  assert.equal(typeof (await (await get('/api/quick')).json()).items.find((x) => x.id === 'quick-old').snoozedUntil, 'number');
 });

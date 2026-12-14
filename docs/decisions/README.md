@@ -31,7 +31,8 @@ supersedes it and says so.
 | [0023](0023-web-app-is-the-expo-export.md) | The web app is the Expo export; `web/` removed; development on `main` | Accepted |
 | [0024](0024-plugins-with-network-and-oauth.md) | Plugins with network and OAuth capabilities (`net:<host>`, `oauth`); Mails' own Gmail connection | Accepted |
 | [0025](0025-mails-provider-only.md) | Mails only through its own mail providers, no MCP / companion; AI through `hermes.llm` (`llm.oneshot`) | Accepted |
-| [0026](0026-snooze-and-archive.md) | Snooze board cards until a time (back early on new activity); archive Chat-tab entries; both filtered per device | Accepted |
+| [0026](0026-snooze-and-archive.md) | Snooze board cards until a time (back early on new activity); archive Chat-tab entries; both filtered per device | Accepted (no snooze in the Chat tab: superseded by 0027) |
+| [0027](0027-snooze-in-the-chat-tab.md) | Snooze Chat-tab entries too: same picks and timer, marks in quick-chat.json, back at the feed's newest end; archive and snooze exclude each other | Accepted |
 
 ## Adding a record
 

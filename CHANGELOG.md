@@ -5,7 +5,28 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## 0.9.0 – unreleased
+## 0.9.1 – unreleased
+
+**Backend changed** (deploy the backend). Nothing to change in Hermes. New state in `data/quick-chat.json`
+(`snoozed`, `returned`); older backends ignore it.
+
+### Snooze in the Chat tab (ADR 0027)
+- **Snooze a message and its thread** like a card on the board, with the same picks (*Later today*,
+  *Tomorrow* 09:00, *Later this week*, *Next week*, a date and time of your own): *Snooze* next to *Archive* on
+  hover on the desktop, *Snooze until …* in the long-press sheet on a phone, or the clock in the thread's header.
+- **Out of the feed** until then; the filter *Snoozed (N)* next to *Archived (N)* shows them with their time,
+  *Unsnooze* and *Reschedule*. Per device, off by default.
+- **Back** at its time (also right after a restart) or earlier on new activity, at the feed's newest end and
+  marked *Back* until opened, with an inbox entry and a push that open the thread in the Chat tab (never the board).
+- **Archive and snooze:** snoozing an archived entry restores it; archiving a snoozed entry ends the snooze.
+- API: `PUT /api/quick/:id/snooze { until }`, `DELETE`; `PUT /api/sessions/:id/snooze` no longer refuses
+  Chat-tab sessions (409); feed entries carry `snoozedUntil` / `returnedAt`. One snooze timer for board and feed.
+
+## App 0.10.1 (build 14)
+
+- Snooze in the Chat tab (see 0.9.1).
+
+## 0.9.0 – 2026-12-14
 
 **Hermes UI is now Agentbox UI.** Only the name changes; nothing to change in Hermes, in `.env` or on paired
 devices. Install the desktop app as *Agentbox UI.app* and delete the old *Hermes UI.app* (same bundle id,

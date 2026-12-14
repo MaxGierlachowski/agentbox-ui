@@ -20,6 +20,8 @@ export class QuickChats {
     }
     this.data.sessions ||= {}; // sessionId -> { createdAt, text }: text = what was sent, until the transcript has it
     this.data.archived ||= {}; // sessionId -> { at, msgId }: archived in the feed (ADR 0026), the session stays
+    this.data.snoozed ||= {}; // sessionId -> { until, at, msgId }: snoozed (ADR 0027), kept by snooze.mjs
+    this.data.returned ||= {}; // sessionId -> { at, until, reason }: back from a snooze until opened
   }
 
   save() {
@@ -41,6 +43,8 @@ export class QuickChats {
     if (!this.has(id)) return;
     delete this.data.sessions[id];
     delete this.data.archived[id];
+    delete this.data.snoozed[id];
+    delete this.data.returned[id];
     this.save();
   }
 

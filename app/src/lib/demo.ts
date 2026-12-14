@@ -262,7 +262,10 @@ function addQuick(d: Data) {
   ], { column: 'doing', autoColumn: 'doing', running: true, activity: L('Reading the release notes …', 'Liest die Release Notes …') })
 }
 
-/** Snooze and archive (ADR 0026, /demo?snooze=1): two cards snoozed (tomorrow 09:00, next Monday 09:00), one back, one feed entry archived. */
+/**
+ * Snooze and archive (ADR 0026, 0027, /demo?snooze=1): two cards snoozed (tomorrow 09:00, next Monday 09:00),
+ * one back; in the feed one entry archived, one snoozed (tomorrow 09:00) and one from three days ago back.
+ */
 function addSnoozes(d: Data) {
   const T = now()
   const today = new Date()
@@ -275,7 +278,22 @@ function addSnoozes(d: Data) {
   if (weekly) d.sessions.set('demo-weekly', { ...weekly, returnedAt: T - 30 })
   const tokio = d.sessions.get('demo-q-tokio')
   if (tokio) d.sessions.set('demo-q-tokio', { ...tokio, archivedAt: T - 3600 } as Session)
+  // Feed entries (ADR 0027): one snoozed until tomorrow 09:00, one from three days ago back from its snooze.
+  const feedEntry = (id: string, title: string, ts: number, q: string, a: string, p: Partial<Session>) => {
+    d.sessions.set(id, { ...base, id, source: 'chat', title, column: 'waiting', autoColumn: 'waiting', quick: true, activity: '', initialPrompt: q, createdAt: ts, updatedAt: ts + 30, messageCount: 2, ...p })
+    d.messages.set(id, [{ id: 9100, role: 'user', ts, attachments: [], text: q }, { id: 9101, role: 'assistant', ts: ts + 30, attachments: [], text: a }])
+  }
+  const day = (back: number, h: number, m: number) => Math.floor(new Date(today.getFullYear(), today.getMonth(), today.getDate() - back, h, m).getTime() / 1000)
+  feedEntry('demo-q-trip', L('Packing list for the weekend', 'Packliste fürs Wochenende'), Math.min(day(0, 7, 55), T - 9000),
+    L('Make me a packing list for two days of hiking in the Harz.', 'Mach mir eine Packliste für zwei Tage Wandern im Harz.'),
+    L('**Clothes:** rain jacket, a warm layer, two shirts. **Gear:** boots, a 20 l pack, headlamp, water bottle. **Other:** map, snacks, plasters.', '**Kleidung:** Regenjacke, warme Schicht, zwei Shirts. **Ausrüstung:** Wanderschuhe, 20-l-Rucksack, Stirnlampe, Trinkflasche. **Sonst:** Karte, Snacks, Pflaster.'),
+    { snoozedUntil: at(1) })
+  feedEntry('demo-q-gift', L('Birthday present for Anna', 'Geburtstagsgeschenk für Anna'), day(3, 16, 20),
+    L('Remind me what Anna wished for her birthday and find two shops that have it.', 'Erinner mich, was sich Anna zum Geburtstag gewünscht hat, und such zwei Läden, die es haben.'),
+    L('A **pour-over coffee set**. Both the roastery in the old town and the department store have it in stock.', 'Ein **Pour-over-Kaffeeset**. Die Rösterei in der Altstadt und das Kaufhaus haben es vorrätig.'),
+    { returnedAt: T - 90 })
   d.items.unshift({ id: 'demo-i-snooze', kind: 'snooze', source: 'hermes', sessionId: 'demo-weekly', title: weekly?.title ?? null, text: L('Snooze over: the card is back on the board.', 'Snooze vorbei: Die Karte ist wieder auf dem Board.'), at: T - 600, read: false })
+  d.items.unshift({ id: 'demo-i-snooze-q', kind: 'snooze', source: 'hermes', sessionId: 'demo-q-gift', title: L('Birthday present for Anna', 'Geburtstagsgeschenk für Anna'), text: L('Snooze over: the message is back in the Chat tab.', 'Snooze vorbei: Die Nachricht ist wieder im Chat-Tab.'), at: T - 90, read: false })
 }
 
 const quickItem = (s: Session, messages: ThreadMessage[]): QuickChat => {
@@ -567,20 +585,21 @@ export class DemoBackend implements Backend {
       return reply(200, { session: d.sessions.get(id) })
     }
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/interrupt$/))) { this.finish(decodeURIComponent(m[1]), true); return reply(200, {}) }
-    // Snooze a board card, archive a Chat-tab entry (ADR 0026); the demo keeps the marks in memory.
-    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/snooze$/))) {
-      const id = decodeURIComponent(m[1])
+    // Snooze a card or feed entry (ADR 0026, 0027), archive a feed entry; the demo keeps the marks in memory.
+    // Snoozing restores an archived entry, archiving ends a snooze (like the backend).
+    if ((m = p.match(/^\/api\/(sessions|quick)\/([^/]+)\/snooze$/))) {
+      const id = decodeURIComponent(m[2])
       const s = d.sessions.get(id)
-      if (!s) return reply(404, { error: 'not found' })
-      if (s.quick) return reply(409, { error: 'a Chat-tab session is archived, not snoozed' })
+      if (!s || (m[1] === 'quick' && !s.quick)) return reply(404, { error: 'not found' })
       const until = Number(body.until)
       if (method === 'PUT' && !(until > now())) return reply(400, { error: 'until lies in the past' })
-      return reply(200, { session: this.update(id, method === 'PUT' ? { snoozedUntil: Math.round(until), returnedAt: undefined } : { snoozedUntil: undefined, returnedAt: undefined }, false) })
+      const next = this.update(id, method === 'PUT' ? { snoozedUntil: Math.round(until), returnedAt: undefined, ...(s.quick && { archivedAt: undefined }) } as Partial<QuickChat> : { snoozedUntil: undefined, returnedAt: undefined }, false)!
+      return reply(200, { session: next, ...(next.quick && { item: quickItem(next, d.messages.get(id) ?? []) }) })
     }
     if ((m = p.match(/^\/api\/quick\/([^/]+)\/archive$/))) {
       const id = decodeURIComponent(m[1])
       if (!d.sessions.get(id)?.quick) return reply(404, { error: 'not found' })
-      const s = this.update(id, { archivedAt: method === 'PUT' ? now() : undefined } as Partial<Session>, false)!
+      const s = this.update(id, (method === 'PUT' ? { archivedAt: now(), snoozedUntil: undefined, returnedAt: undefined } : { archivedAt: undefined }) as Partial<QuickChat>, false)!
       return reply(200, { item: quickItem(s, d.messages.get(id) ?? []) })
     }
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/column$/))) {

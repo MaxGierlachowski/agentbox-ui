@@ -3,9 +3,11 @@
 // the phone), which is the regular thread pane. These chats never become board cards. An entry can be
 // archived (ADR 0026: hover action on the desktop, long press on a phone, the thread's header): it leaves the
 // feed, the filter in the toolbar shows archived ones again (dimmed, with "Restore"); the session stays.
-import { memo, useCallback, useMemo, useState } from 'react'
+// It can be snoozed too (ADR 0027, the board's picks): out of the feed until its time or new activity, the
+// filter "Snoozed" shows it with its time; back, it sits at the feed's newest end, marked until opened.
+import { memo, useCallback, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { KeyboardAvoidingView, Pressable, View } from 'react-native'
-import { Archive, ArchiveRestore, MessagesSquare, User } from 'lucide-react-native'
+import { AlarmClock, AlarmClockOff, Archive, ArchiveRestore, MessagesSquare, User } from 'lucide-react-native'
 import type { QuickChat as Item } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
@@ -18,16 +20,20 @@ import { Composer } from '@/components/Composer'
 import { Attachments } from '@/components/MessageView'
 import { Lightbox } from '@/components/Lightbox'
 import { ThreadList } from '@/components/thread/ThreadList'
-import { archiveQuick, loadMoreQuick, sendQuick, setPrefs, useStore } from '@/lib/store'
+import { archiveQuick, loadMoreQuick, sendQuick, setPrefs, unsnooze, useStore } from '@/lib/store'
+import { SnoozeBadge, SnoozedFilter, openSnooze, snoozeFrom } from '@/components/snooze/Snooze'
 import { Sheet } from '@/components/Sheet'
 import { haptic } from '@/lib/haptics'
 import { showThread } from '@/lib/nav'
 import { cn } from '@/lib/utils'
 import { shadow } from '@/lib/shadow'
-import { dayLabel, hm, relTime, t } from '@/lib/i18n'
+import { atTime, dayLabel, hm, relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 
 type Row = { key: string; kind: 'msg'; item: Item } | { key: string; kind: 'day'; ts: number }
+
+/** Where an entry sits in the feed: the time it came back from a snooze (Gmail: on top again), else its message's. */
+const feedTs = (x: Item) => x.returnedAt || x.message.ts || x.createdAt
 
 /** Hermes' tile (the app's "H") or the user's; `size` in px. */
 export function ChatAvatar({ who, size }: { who: 'hermes' | 'user'; size: number }) {
@@ -69,6 +75,11 @@ function ThreadLine({ item }: { item: Item }) {
 const FeedRow = memo(function FeedRow({ item, open, onImage, onActions }: { item: Item; open: boolean; onImage: (uri: string, source: string) => void; onActions: (item: Item) => void }) {
   const local = item.id.startsWith('local:')
   const archived = !!item.archivedAt
+  const snoozed = !!item.snoozedUntil
+  const snoozeButton = useRef<ComponentRef<typeof View>>(null)
+  // Desktop: the board's picks as a menu under the clock (ADR 0027).
+  const snoozeMenu = () => snoozeButton.current?.measureInWindow((x, y, w, h) => snoozeFrom(item, { x: x + w, y: y + h, align: 'right' }))
+  const ts = item.message.ts || item.createdAt
   return (
     <Pressable
       testID={`quick-${item.id}`}
@@ -78,11 +89,23 @@ const FeedRow = memo(function FeedRow({ item, open, onImage, onActions }: { item
       accessibilityRole="button"
       accessibilityLabel={t('Thread öffnen')}
       {...({ dataSet: { hkRow: '' } } as object)}
-      className={cn('w-full flex-row gap-3 rounded-lg border border-transparent px-2 py-2 web:transition-colors', open ? 'border-border bg-muted' : 'web:hover:bg-muted/50 active:bg-muted', local && 'opacity-70', archived && !open && 'opacity-60')}
+      className={cn('w-full flex-row gap-3 rounded-lg border border-transparent px-2 py-2 web:transition-colors', open ? 'border-border bg-muted' : 'web:hover:bg-muted/50 active:bg-muted', local && 'opacity-70', (archived || snoozed) && !open && 'opacity-60')}
     >
-      {/* Desktop: the row's action on hover or focus (CSS in PlatformShell.web.tsx; always while archived: the way back). */}
+      {/* Desktop: the row's actions on hover or focus (CSS in PlatformShell.web.tsx; always while archived or snoozed: the way back). */}
       {D && !local && (
-        <View {...({ dataSet: { hkRowAction: archived ? 'on' : '' } } as object)} className="absolute right-2 top-1.5 z-10 flex-row rounded-md border border-border bg-popover" style={shadow('sm')}>
+        <View {...({ dataSet: { hkRowAction: archived || snoozed ? 'on' : '' } } as object)} className="absolute right-2 top-1.5 z-10 flex-row rounded-md border border-border bg-popover" style={shadow('sm')}>
+          {snoozed && (
+            <Button variant="ghost" size="sm" onPress={() => unsnooze(item.id)} testID={`unsnooze-${item.id}`} accessibilityLabel={t('Aufwecken')}>
+              <Icon as={AlarmClockOff} size={14} tone="muted-foreground" />
+              <Text>{t('Aufwecken')}</Text>
+            </Button>
+          )}
+          <View ref={snoozeButton} collapsable={false}>
+            <Button variant="ghost" size="sm" onPress={snoozeMenu} testID={`snooze-${item.id}`} accessibilityLabel={snoozed ? t('Neu planen') : t('Snoozen')}>
+              <Icon as={AlarmClock} size={14} tone="muted-foreground" />
+              <Text>{snoozed ? t('Neu planen') : t('Snoozen')}</Text>
+            </Button>
+          </View>
           <Button variant="ghost" size="sm" onPress={() => archiveQuick(item.id, !archived)} testID={archived ? `restore-${item.id}` : `archive-${item.id}`} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')}>
             <Icon as={archived ? ArchiveRestore : Archive} size={14} tone="muted-foreground" />
             <Text>{archived ? t('Wiederherstellen') : t('Archivieren')}</Text>
@@ -93,12 +116,19 @@ const FeedRow = memo(function FeedRow({ item, open, onImage, onActions }: { item
       <View className="min-w-0 flex-1 gap-1" style={{ maxWidth: MEASURE }}>
         <View className="flex-row items-baseline gap-2">
           <Text className="text-sm font-semibold">{t('Du')}</Text>
-          <Text className="text-meta tabular-nums text-muted-foreground">{hm(item.message.ts || item.createdAt)}</Text>
+          {/* Back from a snooze it sits under another day: then with its own day. */}
+          <Text className="text-meta tabular-nums text-muted-foreground">{item.returnedAt && dayOf(item.returnedAt) !== dayOf(ts) ? `${dayLabel(ts)}, ${hm(ts)}` : hm(ts)}</Text>
+          <SnoozeBadge s={item} testID={snoozed ? `snoozed-${item.id}` : `returned-${item.id}`} />
           {archived && <Badge variant="muted" size="sm" testID={`archived-${item.id}`}><Icon as={Archive} size={11} tone="muted-foreground" /><Text>{t('Archiviert')}</Text></Badge>}
           {/* Phone: the way back right on the dimmed row (the desktop has it on the right edge). */}
           {archived && !D && (
             <Button variant="ghost" size="sm" className="-my-3 ml-auto" onPress={() => archiveQuick(item.id, false)} testID={`restore-${item.id}`}>
               <Icon as={ArchiveRestore} size={16} tone="muted-foreground" /><Text className="text-dense">{t('Wiederherstellen')}</Text>
+            </Button>
+          )}
+          {snoozed && !D && (
+            <Button variant="ghost" size="sm" className="-my-3 ml-auto" onPress={() => unsnooze(item.id)} testID={`unsnooze-${item.id}`}>
+              <Icon as={AlarmClockOff} size={16} tone="muted-foreground" /><Text className="text-dense">{t('Aufwecken')}</Text>
             </Button>
           )}
         </View>
@@ -137,11 +167,24 @@ function ArchivedFilter({ count }: { count: number }) {
 /** Phone: the long press on an entry. */
 function FeedActions({ item, onClose }: { item: Item | null; onClose: () => void }) {
   const archived = !!item?.archivedAt
+  const snoozed = !!item?.snoozedUntil
   return (
     <Sheet open={!!item} onClose={onClose}>
       {item && (
         <>
           <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground" numberOfLines={1}>{item.title || item.message.text}</Text>
+          {/* The snooze sheet with the board's picks, after this one has closed (one sheet at a time). */}
+          <Pressable onPress={() => { onClose(); setTimeout(() => openSnooze(item), 300) }} testID="quick-action-snooze" className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
+            <Icon as={AlarmClock} size={18} tone="muted-foreground" />
+            <Text className="flex-1 text-touch">{snoozed ? t('Neu planen') : t('Snoozen bis …')}</Text>
+            {snoozed && <Text className="text-dense tabular-nums text-muted-foreground">{atTime(item.snoozedUntil!)}</Text>}
+          </Pressable>
+          {snoozed && (
+            <Pressable onPress={() => { onClose(); unsnooze(item.id) }} testID="quick-action-unsnooze" className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
+              <Icon as={AlarmClockOff} size={18} tone="muted-foreground" />
+              <Text className="flex-1 text-touch">{t('Aufwecken')}</Text>
+            </Pressable>
+          )}
           <Pressable onPress={() => { onClose(); archiveQuick(item.id, !archived) }} testID="quick-action-archive" className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
             <Icon as={archived ? ArchiveRestore : Archive} size={18} tone="muted-foreground" />
             <Text className="flex-1 text-touch">{archived ? t('Wiederherstellen') : t('Archivieren')}</Text>
@@ -155,8 +198,10 @@ function FeedActions({ item, onClose }: { item: Item | null; onClose: () => void
 export function QuickChat() {
   const quick = useStore((s) => s.quick)
   const showArchived = useStore((s) => s.showArchived)
+  const showSnoozed = useStore((s) => s.showQuickSnoozed)
   const [actions, setActions] = useState<Item | null>(null)
   const archivedCount = useMemo(() => Object.values(quick.items).filter((x) => x.archivedAt).length, [quick.items])
+  const snoozedCount = useMemo(() => Object.values(quick.items).filter((x) => x.snoozedUntil).length, [quick.items])
   const openId = useStore((s) => s.openId)
   const { pad, size } = usePage()
   const [lightbox, setLightbox] = useState<{ uri: string; source: string } | null>(null)
@@ -164,16 +209,16 @@ export function QuickChat() {
 
   // Oldest at the top like a channel; ThreadList wants the newest row first (it sits right above the composer).
   const rows = useMemo<Row[]>(() => {
-    const list = Object.values(quick.items).filter((x) => showArchived || !x.archivedAt).sort((a, b) => (a.message.ts || a.createdAt) - (b.message.ts || b.createdAt))
+    const list = Object.values(quick.items).filter((x) => (showArchived || !x.archivedAt) && (showSnoozed || !x.snoozedUntil)).sort((a, b) => feedTs(a) - feedTs(b))
     const out: Row[] = []
     let day = ''
     for (const item of list) {
-      const ts = item.message.ts || item.createdAt
+      const ts = feedTs(item)
       if (dayOf(ts) !== day) { day = dayOf(ts); out.push({ key: `day:${day}`, kind: 'day', ts }) }
       out.push({ key: item.id, kind: 'msg', item })
     }
     return out.reverse()
-  }, [quick.items, showArchived])
+  }, [quick.items, showArchived, showSnoozed])
 
   const older = quick.nextCursor
     ? <View className="items-center py-2"><Button variant="ghost" size="sm" disabled={quick.loadingMore} onPress={loadMoreQuick} testID="quick-older">{quick.loadingMore ? <Spinner /> : null}<Text>{t('Ältere Nachrichten laden')}</Text></Button></View>
@@ -187,11 +232,14 @@ export function QuickChat() {
         {quick.profile && <Badge variant="muted" size="sm" testID="quick-profile" {...(D ? ({ dataSet: { tip: t('Hermes-Profil dieses Backends') } } as object) : {})}><Text>{quick.profile.label}</Text></Badge>}
         {size !== 'compact' && <Text className="ml-1 shrink text-xs text-muted-foreground" numberOfLines={1}>{t('Jede Nachricht startet eine eigene Session mit eigenem Thread. Nicht auf dem Board.')}</Text>}
         <View className="flex-1" />
+        {(size !== 'compact' || snoozedCount > 0 || showSnoozed) && <SnoozedFilter chat count={snoozedCount} compact={size === 'compact'} />}
         {(size !== 'compact' || archivedCount > 0 || showArchived) && <ArchivedFilter count={archivedCount} />}
       </TabBar>
       <KeyboardAvoidingView behavior="padding" className="flex-1" enabled={!D}>
         <View className="min-h-0 flex-1">
-          {quick.loaded && !rows.length && archivedCount > 0 ? (
+          {quick.loaded && !rows.length && snoozedCount > 0 && !showSnoozed ? (
+            <EmptyState icon={AlarmClock} title={t('Alles geplant')} text={t('Geplante Nachrichten zeigt der Filter „Geplant“ oben.')} testID="quick-all-snoozed" />
+          ) : quick.loaded && !rows.length && archivedCount > 0 ? (
             <EmptyState icon={Archive} title={t('Alles archiviert')} text={t('Archivierte Nachrichten zeigt der Filter „Archiviert“ oben.')} testID="quick-all-archived" />
           ) : quick.loaded && !rows.length ? (
             <EmptyState icon={MessagesSquare} title={t('Noch keine Nachrichten')} text={t('Eine kurze Frage an Hermes, ohne Karte: Jede Nachricht startet eine eigene Session, die Antwort kommt im Thread darunter.')} testID="quick-empty" />

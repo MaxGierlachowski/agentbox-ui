@@ -1,6 +1,6 @@
 # 0026 – Snooze on the board, archive in the Chat tab
 
-- Status: accepted
+- Status: accepted; the exclusion of snooze in the Chat tab is superseded by [0027](0027-snooze-in-the-chat-tab.md)
 - Date: 2026-12-14
 
 ## Context
@@ -44,8 +44,9 @@ pile up in the feed, but the sessions must stay (they are Hermes' history, and a
 - The feed's toolbar has a filter "Archived (N)", per device and off by default. With it on, archived
   entries show dimmed with "Restore".
 - New activity in the thread (same rule as for snooze) brings an archived entry back into the feed.
-- Snoozing Chat-tab entries is not done (the API answers 409): the feed has no columns to come back to,
-  and an answered question is archived, not postponed.
+- ~~Snoozing Chat-tab entries is not done (the API answers 409): the feed has no columns to come back to,
+  and an answered question is archived, not postponed.~~ Superseded by [ADR 0027](0027-snooze-in-the-chat-tab.md):
+  Chat-tab entries can be snoozed too.
 
 ## Consequences
 
