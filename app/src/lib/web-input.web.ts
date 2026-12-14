@@ -4,23 +4,15 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Upload } from '@shared/types'
 import { blobToBase64 } from './upload.web'
+import { fromBrowserFiles, type Attached } from './attachments'
 
 export type DroppedImage = { uri: string; upload: Upload }
 export const isWebDesktop = typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches
 
 const el = (ref: RefObject<unknown>) => ref.current as HTMLElement | null
 
-async function toImages(files: FileList | File[]) {
-  const out: DroppedImage[] = []
-  for (const f of Array.from(files)) {
-    if (!f.type.startsWith('image/')) continue
-    out.push({ uri: URL.createObjectURL(f), upload: { name: f.name || 'image.png', type: f.type, data: await blobToBase64(f) } })
-  }
-  return out
-}
-
-/** Enter sends, Shift+Enter is a new line, ⌘/Ctrl+Enter also sends; images by paste or drop. */
-export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => void; onImages: (images: DroppedImage[]) => void }) {
+/** Enter sends, Shift+Enter is a new line, ⌘/Ctrl+Enter also sends; files (images and documents) by paste or drop. */
+export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => void; onAttach: (a: Attached) => void }) {
   const latest = useRef(opts)
   latest.current = opts
   useEffect(() => {
@@ -36,7 +28,7 @@ export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => v
       const files = e.clipboardData?.files
       if (!files?.length) return
       e.preventDefault()
-      latest.current.onImages(await toImages(files))
+      latest.current.onAttach(await fromBrowserFiles(Array.from(files), blobToBase64))
     }
     const onDragOver = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); node.dataset.drop = '1' } }
     const onDragLeave = () => { delete node.dataset.drop }
@@ -44,7 +36,7 @@ export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => v
       delete node.dataset.drop
       if (!e.dataTransfer?.files.length) return
       e.preventDefault()
-      latest.current.onImages(await toImages(e.dataTransfer.files))
+      latest.current.onAttach(await fromBrowserFiles(Array.from(e.dataTransfer.files), blobToBase64))
     }
     node.addEventListener('keydown', onKey)
     node.addEventListener('paste', onPaste)

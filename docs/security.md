@@ -170,7 +170,11 @@ cards that open an in-app preview with a download. Detection: `shared/file-refs.
 2. **Allowed location.** The real path (`realpath`: symlinks and `..` resolved) is a regular file
    below a root in `HERMES_UI_FILE_ROOTS` (default: the home directory), and **no directory or file
    on the way below the root is hidden** (`~/.config/…`, `~/project/.git/…` are refused). Files
-   attached with `MEDIA:<path>` (or attached by the user) may live outside the roots.
+   attached with `MEDIA:<path>` (or attached by the user) may live outside the roots. Files sent from
+   the composer are written to `<HERMES_UI_DATA_DIR>/media/<chat>/files/<upload>/<name>` (name without
+   path separators, quotes or brackets; at most 25 MB each, 10 per message, request bodies up to
+   200 MB) and are named in the transcript by Hermes' document note, which makes them "attached by
+   the user" (`server/src/documents.mjs`).
 3. **Not on the denylist** (applies inside roots and to MEDIA files, checked on the real path and the
    path as written): `.ssh/`, `.gnupg/`, `.aws/`, `.azure/`, `.kube/`, `.docker/`, `.password-store/`,
    `Library/Keychains/`; `.env`, `.env.*`, `*.env`, `.envrc`; `*.pem`, `*.key`, `*.p12`, `*.pfx`,

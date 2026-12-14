@@ -39,7 +39,7 @@ export default function NewChat() {
         <Text className="flex-1 text-[17px] font-semibold">{t('Neuer Chat')}</Text>
       </View>
       <View className="flex-1 justify-end gap-3 p-4">
-        <Text className="text-sm text-muted-foreground">{t('Hermes startet eine neue Session. Text, Bilder oder eine Sprachnachricht.')}</Text>
+        <Text className="text-sm text-muted-foreground">{t('Hermes startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')}</Text>
         {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
       </View>
       <View style={{ paddingBottom: insets.bottom }}>

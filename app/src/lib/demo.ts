@@ -4,12 +4,12 @@
 //
 // It exists so that anyone, app reviewers included, can try the app without running a backend.
 import { File } from 'expo-file-system'
-import type { InboxItem, ModelOptions, OpenItem, PaseoAgent, PaseoChip, PaseoItem, PendingPrompt, QuickChat, Session, ThreadMessage } from '@shared/types'
+import type { InboxItem, ModelOptions, OpenItem, PaseoAgent, PaseoChip, PaseoItem, PendingPrompt, QuickChat, Session, ThreadMessage, Upload } from '@shared/types'
 import { threadSummary } from '@shared/quick-chat'
 import type { Backend } from './connection'
 import { lang } from './i18n'
 import { DEMO_IMAGE_URI } from './demo-image'
-import { DEMO_FILES_SESSION, demoFileBytes, demoFileMessages, demoFileText, demoFileUrl } from './demo-files'
+import { DEMO_FILES_SESSION, demoFileBytes, demoFileMessages, demoFileText, demoFileUrl, demoUpload } from './demo-files'
 import { DemoLibrary } from './demo-library'
 import { createDemoPlugins, type DemoPlugins } from './demo-plugins'
 import { pageOf } from './thread-window'
@@ -480,6 +480,7 @@ export class DemoBackend implements Backend {
     const d = this.data
     probe().requests.push(`${method} ${path}`)
     let m: RegExpMatchArray | null
+    const uploads = (id: string) => ((body.files as Upload[] | undefined) || []).map((u) => demoUpload(id, u, now()))
 
     const lib = this.library.handle(p, method, body, params)
     if (lib) return reply(lib.status, lib.body)
@@ -497,13 +498,13 @@ export class DemoBackend implements Backend {
     }
     if (p === '/api/quick' && method === 'POST') {
       const id = `demo-q-${this.nextId++}`
-      const text = String(body.text || '') || L('(voice message)', '(Sprachnachricht)')
+      const text = String(body.text || '') || (Array.isArray(body.files) && body.files.length ? '' : L('(voice message)', '(Sprachnachricht)'))
       const session: Session = {
-        id, title: text.slice(0, 60), source: 'chat', system: false, column: 'doing', autoColumn: 'doing', override: false, running: true, activity: '',
+        id, title: (text || (body.files as Upload[] | undefined)?.[0]?.name || '').slice(0, 60), source: 'chat', system: false, column: 'doing', autoColumn: 'doing', override: false, running: true, activity: '',
         initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, test: false, pending: [], paseo: [], paseoNote: '', quick: true,
       }
       d.sessions.set(id, session)
-      d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: [] }])
+      d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: uploads(id) }])
       this.play(id)
       return reply(200, { item: quickItem(d.sessions.get(id)!, d.messages.get(id)!) })
     }
@@ -514,17 +515,17 @@ export class DemoBackend implements Backend {
     }
     if (p === '/api/sessions' && method === 'POST') {
       const id = `demo-new-${this.nextId++}`
-      const text = String(body.text || '') || L('(voice message)', '(Sprachnachricht)')
+      const text = String(body.text || '') || (Array.isArray(body.files) && body.files.length ? '' : L('(voice message)', '(Sprachnachricht)'))
       const draft = !!body.draft
       // A draft keeps its model + provider pair (both or neither, like the backend) and its card shows the model.
       const model = draft && typeof body.model === 'string' && body.model && typeof body.provider === 'string' && body.provider ? body.model : undefined
       const session: Session = {
-        ...[...d.sessions.values()][0], id, title: String(body.title || '') || text.slice(0, 60), source: 'kanban', column: draft ? 'new' : 'doing', autoColumn: draft ? 'new' : 'doing',
+        ...[...d.sessions.values()][0], id, title: String(body.title || '') || (text || (body.files as Upload[] | undefined)?.[0]?.name || '').slice(0, 60), source: 'kanban', column: draft ? 'new' : 'doing', autoColumn: draft ? 'new' : 'doing',
         running: !draft, draft, activity: '', initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, pending: [], paseo: [], override: false,
         ...(model ? { model } : {}),
       }
       d.sessions.set(id, session)
-      d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text }])
+      d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: uploads(id) }])
       if (!draft) this.play(id)
       return reply(200, { session })
     }
@@ -546,7 +547,9 @@ export class DemoBackend implements Backend {
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/messages$/))) {
       const id = decodeURIComponent(m[1])
       const list = d.messages.get(id) ?? []
-      list.push({ id: this.nextId++, role: 'user', ts: now(), text: String(body.text || '') || L('(voice message)', '(Sprachnachricht)') })
+      // Documents only: no "(voice message)" stand-in, the files are the message.
+      const files = uploads(id)
+      list.push({ id: this.nextId++, role: 'user', ts: now(), text: String(body.text || '') || (files.length ? '' : L('(voice message)', '(Sprachnachricht)')), attachments: files })
       d.messages.set(id, list)
       this.play(id)
       return reply(200, { session: d.sessions.get(id), ...pageOf(list) })

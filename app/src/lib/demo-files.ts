@@ -1,7 +1,9 @@
 // Demo mode: a chat that mentions local files of several types (file chips, a MEDIA attachment card, a
 // tool call's files) and the stand-in answers for them: text as JSON, media and downloads as data URLs
-// (web) or bytes (native). Everything is made up and built in memory.
-import type { FileInfo, ThreadMessage } from '@shared/types'
+// (web) or bytes (native). Everything is made up and built in memory. Files sent from the composer
+// (OutgoingMessage.files) are kept here too, like the backend's media dir, and preview the same way.
+import type { Attachment, FileInfo, ThreadMessage, Upload } from '@shared/types'
+import { previewKind } from '@shared/file-refs'
 import { DEMO_IMAGE_URI } from './demo-image'
 
 export const DEMO_FILES_SESSION = 'demo-files'
@@ -86,7 +88,7 @@ function demoPdf(): string {
   return out
 }
 
-type DemoFile = { key: string; mime: string; text?: string; body?: () => string; dataUrl?: string }
+type DemoFile = { key: string; mime: string; text?: string; body?: () => string; dataUrl?: string; session?: string }
 const FILES: DemoFile[] = [
   { key: '~/Projects/site/README.md', mime: 'text/markdown', text: README },
   { key: '~/Projects/site/scripts/build-report.ts', mime: 'text/plain', text: SCRIPT },
@@ -105,12 +107,23 @@ const bytesOf = (f: DemoFile): Uint8Array => {
 }
 const base64 = (bytes: Uint8Array) => { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s) }
 
-const url = (key: string) => `/api/sessions/${DEMO_FILES_SESSION}/file?path=${encodeURIComponent(key)}`
+const url = (key: string, session = DEMO_FILES_SESSION) => `/api/sessions/${encodeURIComponent(session)}/file?path=${encodeURIComponent(key)}`
+const PREVIEW = new Set(['image', 'audio', 'video', 'pdf', 'text', 'markdown', 'csv'])
 const info = (f: DemoFile, mtime: number): FileInfo => {
   const name = f.key.slice(f.key.lastIndexOf('/') + 1)
-  return { key: f.key, path: HOME + f.key.slice(1), name, size: bytesOf(f).length, mtime, mime: f.mime, url: url(f.key), preview: !f.key.endsWith('.zip') }
+  return { key: f.key, path: HOME + f.key.slice(1), name, size: bytesOf(f).length, mtime, mime: f.mime, url: url(f.key, f.session), preview: PREVIEW.has(previewKind(name)) }
 }
-const byKey = (k: string) => FILES.find((f) => f.key === k)
+const UPLOADS: DemoFile[] = []
+const byKey = (k: string) => FILES.find((f) => f.key === k) || UPLOADS.find((f) => f.key === k)
+
+/** A file sent from the composer: kept in memory, shown as the backend shows it (a card that previews). */
+export function demoUpload(session: string, u: Upload, ts: number): Attachment {
+  const name = u.name || 'file'
+  const key = `~/Library/Hermes UI/media/${session}/files/${UPLOADS.length + 1}/${name}`
+  const f: DemoFile = { key, mime: u.type || 'application/octet-stream', dataUrl: `data:${u.type || 'application/octet-stream'};base64,${u.data}`, session }
+  UPLOADS.push(f)
+  return { kind: 'file', name, file: info(f, ts) }
+}
 
 /** The chat's messages; `L` picks English or German. */
 export function demoFileMessages(T: number, L: (en: string, de: string) => string): ThreadMessage[] {
@@ -131,14 +144,16 @@ export function demoFileMessages(T: number, L: (en: string, de: string) => strin
 }
 
 const keyOf = (path: string) => new URLSearchParams(path.split('?')[1] || '').get('path') || ''
-const isFileUrl = (path: string) => path.startsWith(`/api/sessions/${DEMO_FILES_SESSION}/file`)
+const isFileUrl = (path: string) => /^\/api\/sessions\/[^/]+\/file[/?]/.test(path)
 
 /** /api/sessions/demo-files/file/text → the JSON the backend sends, or null for other paths. */
 export function demoFileText(path: string): { status: number; body: unknown } | null {
-  if (!path.startsWith(`/api/sessions/${DEMO_FILES_SESSION}/file/text`)) return null
+  if (!/^\/api\/sessions\/[^/]+\/file\/text/.test(path)) return null
   const f = byKey(keyOf(path))
-  if (!f || f.text === undefined) return { status: 404, body: { error: 'not found' } }
-  return { status: 200, body: { text: f.text, truncated: false, size: utf8(f.text).length } }
+  if (!f) return { status: 404, body: { error: 'not found' } }
+  const text = f.text ?? (f.dataUrl && f.session ? new TextDecoder().decode(bytesOf(f)) : undefined)
+  if (text === undefined) return { status: 404, body: { error: 'not found' } }
+  return { status: 200, body: { text, truncated: false, size: utf8(text).length } }
 }
 
 /** Web: a data URL for a preview or download URL of the demo files, or null for other paths. */

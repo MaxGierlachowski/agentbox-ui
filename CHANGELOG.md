@@ -30,6 +30,23 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   activity in the thread brings an entry back.
 - API: `PUT /api/quick/:id/archive`, `DELETE`; feed entries carry `archivedAt`.
 
+### Files of any type in chats
+- **Attach PDFs, Office documents, text, CSV, archives …** to a new chat, a message in a chat, the Chat
+  tab and a New Task draft, not only images: up to 25 MB per file, 10 per message (a larger file is
+  refused with a toast naming it). The desktop's paperclip opens a file dialog for any file (images among
+  them still become thumbnails); paste and drag & drop take every file now, not only images. Phones:
+  the paperclip offers *Photo or image* or *File* (the system document picker, `expo-document-picker`).
+- **Composer:** a chip per file (type icon, name, size, remove) next to the image thumbnails.
+- **Hermes reads them:** the backend stores each file under its own name in its media directory
+  (`<HERMES_UI_DATA_DIR>/media/<chat>/files/…`) and adds Hermes' own document note to the message
+  (`[The user sent a document: 'x.pdf'. It is saved at: /path. …]`, as its Slack or Telegram gateway
+  writes it), so the agent opens the file with its tools. Images keep Hermes' image upload.
+- **Thread:** the sent file is a file card that opens the preview (PDF, text, CSV …) and the download;
+  the note itself is not shown. Notes with spaces in the path (the desktop app's "Application Support")
+  are recognised too.
+- `OutgoingMessage.files` (optional; older clients send none). Request bodies up to 200 MB.
+- Screenshots: [docs/images/file-attachments](docs/images/file-attachments/).
+
 ## App 0.9.0 (build 12) – 2026-12-14
 
 Phone app (Android/iOS) build from `main` after Hermes UI 0.8.0:
@@ -38,8 +55,11 @@ Phone app (Android/iOS) build from `main` after Hermes UI 0.8.0:
   *Snoozed* in the header.
 - **Archive** in the Chat tab (long press on an entry, the button in the thread's header), the filter
   *Archived*, *Restore* on archived entries.
-- Needs backend 0.8.0 or later for both; with an older backend the actions answer with an error and nothing
-  is hidden.
+- **Files in chats:** attach any file (PDF, documents, text, archives …) through *Attach → File*
+  (new native module `expo-document-picker`, so a new build is needed); chips in the composer, file cards
+  with preview in the thread.
+- Needs backend 0.8.0 or later for snooze, archive and sending files; with an older backend snooze and
+  archive answer with an error and nothing is hidden, files are ignored (text and images still go).
 
 ## 0.7.0 – 2026-12-11
 

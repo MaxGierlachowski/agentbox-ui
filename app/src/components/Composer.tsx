@@ -4,9 +4,14 @@ import { Image } from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
 import { fileUpload } from '@/lib/upload'
 import { useVoiceRecorder } from '@/lib/recorder'
-import { ArrowUp, AudioLines, Camera, ImagePlus, Mic, RotateCcw, Square, X } from 'lucide-react-native'
+import { ArrowUp, AudioLines, Camera, FileUp, ImagePlus, Mic, Paperclip, RotateCcw, Square, X } from 'lucide-react-native'
 import { useColorScheme } from 'nativewind'
-import type { OutgoingMessage, Upload } from '@shared/types'
+import { MAX_FILE_BYTES, MAX_FILES, type OutgoingMessage, type Upload } from '@shared/types'
+import { formatBytes } from '@shared/file-refs'
+import { pickFiles } from '@/lib/attach'
+import type { Attached, PickedFile } from '@/lib/attachments'
+import { fileIcon } from './files/FileChip'
+import { Sheet } from './Sheet'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { THEME } from '@/lib/theme'
@@ -41,8 +46,9 @@ const BTN = isWebDesktop ? 'h-7 w-7' : 'h-12 w-12'
 const WEB_ROWS = Platform.OS === 'web' ? ({ rows: 1 } as object) : {}
 
 /**
- * Text, images (gallery / camera), voice message, send — or stop while Hermes works and the field is
- * empty. Sits above the keyboard (the screen uses KeyboardAvoidingView); touch targets are 48 dp.
+ * Text, images (gallery / camera), files (PDF, Office, text …), voice message, send — or stop while
+ * Hermes works and the field is empty. Sits above the keyboard (the screen uses KeyboardAvoidingView);
+ * touch targets are 48 dp.
  */
 export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey }: {
   onSend: (msg: OutgoingMessage) => Promise<unknown>
@@ -62,6 +68,9 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const [blocked, setBlocked] = useState<PermissionKind | null>(null)
   const [camera, setCamera] = useState(false)
   const [images, setImages] = useState<Picked[]>(initial?.images || [])
+  const [files, setFiles] = useState<PickedFile[]>([])
+  // Phones: "attach" asks photo or file (a sheet); the desktop opens one file dialog for both.
+  const [attachSheet, setAttachSheet] = useState(false)
   const [busy, setBusy] = useState(false)
   const rec = useVoiceRecorder()
   // A voice message on its way: transcribed by Hermes and sent (one request; the backend transcribes
@@ -73,21 +82,22 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // What a reload would lose: a new UI build does not reload by itself while this holds anything else
   // than keyed text, and asks first (lib/unsent).
   const [unsentId] = useState(composerId)
-  useEffect(() => { reportComposer(unsentId, { text, keyed: !!draftKey, other: images.length > 0 || !!voice || rec.recording }) }, [unsentId, text, draftKey, images.length, voice, rec.recording])
+  useEffect(() => { reportComposer(unsentId, { text, keyed: !!draftKey, other: images.length > 0 || files.length > 0 || !!voice || rec.recording }) }, [unsentId, text, draftKey, images.length, files.length, voice, rec.recording])
   useEffect(() => () => dropComposer(unsentId), [unsentId])
 
   const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
   // onSend resolves to false when the message was not delivered (the caller already said why).
   const send = async (audio: Upload | null = null, secs = 0) => {
-    if (busy || (!text.trim() && !images.length && !audio)) return
+    if (busy || (!text.trim() && !images.length && !files.length && !audio)) return
     haptic('success')
     setBusy(true)
     if (audio) setVoice({ phase: 'sending', upload: audio, secs, since: Date.now() })
     try {
-      const ok = (await onSend({ text: text.trim(), images: images.map((i) => i.upload), audio })) !== false
+      const ok = (await onSend({ text: text.trim(), images: images.map((i) => i.upload), audio, ...(files.length ? { files: files.map((f) => f.upload) } : {}) })) !== false
       if (!ok) { if (audio) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now() }); return }
       setText('')
       setImages([])
+      setFiles([])
       setVoice(null)
     } catch (e) {
       toast(`${t('Nachricht nicht zugestellt')}: ${errText(e)}`, 'error')
@@ -116,19 +126,46 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     haptic('warning')
   }
 
-  // Desktop: Enter sends (Shift+Enter: new line), images by paste or drop onto the composer.
-  useComposerKeys(box, { onSend: () => send(), onImages: (p) => { if (p.length) setImages((x) => [...x, ...p].slice(0, 6)) } })
+  // Picked, pasted or dropped: images as thumbnails, other files as chips; too large ones are named.
+  const addAttached = (a: Attached) => {
+    if (a.images.length) setImages((x) => [...x, ...a.images].slice(0, 6))
+    if (a.files.length) {
+      if (files.length + a.files.length > MAX_FILES) toast(t('Höchstens {n} Dateien pro Nachricht', { n: MAX_FILES }), 'error')
+      setFiles((x) => [...x, ...a.files].slice(0, MAX_FILES))
+    }
+    if (a.refused.length) toast(t('{name} ist größer als {max} und wurde nicht angehängt', { name: a.refused.join(', '), max: formatBytes(MAX_FILE_BYTES) }), 'error')
+  }
+  const attachFiles = async () => {
+    try { addAttached(await pickFiles()) } catch (e) { toast(`${t('Datei nicht verfügbar')}: ${errText(e)}`, 'error') }
+  }
+  const attachPhotos = async () => { const p = await pickImage('library'); if (p.length) setImages((x) => [...x, ...p].slice(0, 6)) }
 
-  const canSend = !!text.trim() || images.length > 0
+  // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
+  useComposerKeys(box, { onSend: () => send(), onAttach: addAttached })
+
+  const canSend = !!text.trim() || images.length > 0 || files.length > 0
   const secs = Math.floor(rec.millis / 1000)
   const round = cn('items-center justify-center rounded-full', BTN)
   const ghost = 'active:bg-accent web:transition-colors web:hover:bg-muted'
   const iconSize = isWebDesktop ? 16 : 20
 
   const attach = (
-    <Pressable disabled={rec.recording} onPress={async () => { const p = await pickImage('library'); if (p.length) setImages((x) => [...x, ...p].slice(0, 6)) }} className={cn(round, ghost)} accessibilityLabel={t('Bild anhängen')}>
-      <Icon as={ImagePlus} size={iconSize} tone="muted-foreground" />
+    <Pressable disabled={rec.recording} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
+      <Icon as={Paperclip} size={iconSize} tone="muted-foreground" />
     </Pressable>
+  )
+  const sheetRow = (icon: typeof Paperclip, label: string, onPress: () => void) => (
+    <Pressable onPress={() => { setAttachSheet(false); onPress() }} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent" accessibilityRole="button">
+      <Icon as={icon} size={20} tone="muted-foreground" />
+      <Text className="flex-1 text-touch">{label}</Text>
+    </Pressable>
+  )
+  const attachChoice = !isWebDesktop && (
+    <Sheet open={attachSheet} onClose={() => setAttachSheet(false)}>
+      <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Anhängen')}</Text>
+      {sheetRow(ImagePlus, t('Foto oder Bild'), attachPhotos)}
+      {sheetRow(FileUp, t('Datei (PDF, Dokument …)'), attachFiles)}
+    </Sheet>
   )
   const camera_ = (
     <Pressable
@@ -168,14 +205,30 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       )}
     </>
   )
-  const thumbs = images.length > 0 && (
+  const remove = (label: string, onPress: () => void) => (
+    <Pressable onPress={onPress} accessibilityLabel={label} className={cn('absolute -right-2 -top-2 items-center justify-center rounded-full bg-foreground', isWebDesktop ? 'h-5 w-5' : 'h-7 w-7')}>
+      <Icon as={X} size={isWebDesktop ? 12 : 14} color={c.background} />
+    </Pressable>
+  )
+  const thumbs = (images.length > 0 || files.length > 0) && (
     <ScrollView horizontal contentContainerClassName="gap-2 pt-2 pr-2">
       {images.map((img, i) => (
         <View key={img.uri}>
           <Image source={{ uri: img.uri }} style={{ width: 64, height: 64, borderRadius: 8 }} contentFit="cover" />
-          <Pressable onPress={() => setImages((x) => x.filter((_, j) => j !== i))} accessibilityLabel={t('Bild entfernen')} className={cn('absolute -right-2 -top-2 items-center justify-center rounded-full bg-foreground', isWebDesktop ? 'h-5 w-5' : 'h-7 w-7')}>
-            <Icon as={X} size={isWebDesktop ? 12 : 14} color={c.background} />
-          </Pressable>
+          {remove(t('Bild entfernen'), () => setImages((x) => x.filter((_, j) => j !== i)))}
+        </View>
+      ))}
+      {files.map((f) => (
+        // A document: type icon, name, size; as high as an image thumbnail.
+        <View key={f.key} {...({ dataSet: { testid: 'composer-file' } } as object)}>
+          <View className="h-16 w-56 flex-row items-center gap-2.5 rounded-lg border border-border bg-muted/40 px-2.5">
+            <View className="h-9 w-9 items-center justify-center rounded-md border border-border/60 bg-card"><Icon as={fileIcon(f.upload.name || '')} size={18} tone="muted-foreground" /></View>
+            <View className="min-w-0 flex-1">
+              <Text className="text-sm font-medium" numberOfLines={1}>{f.upload.name}</Text>
+              <Text className="text-xs text-muted-foreground" numberOfLines={1}>{formatBytes(f.size)}</Text>
+            </View>
+          </View>
+          {remove(t('Datei {name} entfernen', { name: f.upload.name || '' }), () => setFiles((x) => x.filter((y) => y.key !== f.key)))}
         </View>
       ))}
     </ScrollView>
@@ -217,7 +270,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             {actions}
           </View>
         </View>
-        <Text className="px-1 text-meta text-muted-foreground">{t('↵ senden · ⇧↵ neue Zeile · Bilder per Einfügen oder Drag & Drop')}</Text>
+        <Text className="px-1 text-meta text-muted-foreground">{t('↵ senden · ⇧↵ neue Zeile · Dateien und Bilder per Einfügen oder Drag & Drop')}</Text>
       </View>
     )
   }
@@ -226,6 +279,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     <View ref={box} className="gap-2 border-t border-border bg-background px-3 pb-2 pt-2">
       {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
       <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={(p) => setImages((x) => [...x, p].slice(0, 6))} onDenied={() => setBlocked('camera')} />
+      {attachChoice}
       {thumbs}
       {voiceRow}
       {rec.recording ? (

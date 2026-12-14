@@ -31,6 +31,7 @@ import { parseNotify, readNotifyBody } from './src/notify.mjs';
 import { cachedModelOptions, modelChoice, pickerOptions } from './src/models.mjs';
 import { Automations } from './src/automations.mjs';
 import { parseUserMessage, previewOf } from './src/user-markers.mjs';
+import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
 import { Outbox, queuedRow } from './src/outbox.mjs';
 import { PASEO_ACTIONS, callsOf, paseoItem, paseoTool } from './src/paseo-calls.mjs';
 import { linkRel, mergeLink, outputIds, paseoTerminal, REL_RANK } from './src/paseo-cli.mjs';
@@ -889,7 +890,9 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
   const entries = outbox.forSession(id);
   for (const e of entries) {
     if (e.rowId && rows.some((r) => r.id === e.rowId)) continue;
-    out.push({ role: 'user', text: e.text, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error } });
+    // Document notes (src/documents.mjs) are in the text sent; the entry shows them as its file cards.
+    const text = (e.attachments || []).some((a) => a.kind === 'file') ? parseUserMessage(e.text).text : e.text;
+    out.push({ role: 'user', text, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error } });
   }
   // Waiting in Hermes' FIFO from another client (Slack, desktop app): shown, not editable here.
   const mine = new Set(entries.map((e) => e.admissionId).filter(Boolean));
@@ -959,7 +962,7 @@ function fileInfo(sessionId, key, { explicit = false } = {}) {
 const fileInfos = (sessionId, keys) => keys.map((k) => fileInfo(sessionId, k)).filter(Boolean);
 
 // ---------- sending ----------
-async function sendPrompt(id, { text = '', images = [], audio = null }) {
+async function sendPrompt(id, { text = '', images = [], audio = null, files = [] }) {
   const row = store.getSession(id);
   const afterMsgId = row?.last_msg_id || 0;
   const attachments = [];
@@ -968,7 +971,10 @@ async function sendPrompt(id, { text = '', images = [], audio = null }) {
     media.push({ afterMsgId, kind: 'image', url: board.saveMedia(id, img) });
     attachments.push(await gateway.uploadImage(img));
   }
-  let body = text;
+  // Documents: stored where Hermes reads them, announced with its own note (src/documents.mjs). The
+  // transcript names them, so the thread shows them from there; until then the outbox entry does.
+  const docs = attachDocuments(board.mediaDir, id, text, files);
+  let body = docs.text;
   let voice = null; // what happened to the voice message, reported back to the client
   if (audio) {
     const url = board.saveMedia(id, { ...audio, name: 'voice' });
@@ -1004,7 +1010,7 @@ async function sendPrompt(id, { text = '', images = [], audio = null }) {
   const sent = body || t('seeAttachment');
   // Kept until Hermes writes the message to the transcript (mid-turn messages land there late, or never).
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
-  const entry = outbox.add(id, { text: sent, afterMsgId, afterSeq, attachments: media.filter((x) => x.afterMsgId === afterMsgId) });
+  const entry = outbox.add(id, { text: sent, afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
   let admission;
   try {
     admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio });
@@ -1047,9 +1053,9 @@ setInterval(() => {
 // concurrent requests share one gateway call (models.mjs).
 const modelOptionsCached = cachedModelOptions(async () => pickerOptions(await gateway.modelOptions()));
 
-async function startSession({ title, text, images = [], audio = null, test = false, model, provider }) {
+async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider }) {
   const stamp = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  const base = clip(String(title || text || t('voiceTitle')).replace(/^TEST\b\s*[·:]?\s*/i, ''), 40);
+  const base = clip(String(title || text || files?.[0]?.name || t('voiceTitle')).replace(/^TEST\b\s*[·:]?\s*/i, ''), 40);
   const finalTitle = test ? `TEST · ${base} · ${stamp}` : title || undefined;
   const { id } = await gateway.createSession({ title: finalTitle, ...modelChoice({ model, provider }) });
   board.data.created[id] = Date.now();
@@ -1057,7 +1063,7 @@ async function startSession({ title, text, images = [], audio = null, test = fal
   board.save();
   pushCard(id, true); // shows up in "New Task" first
   // Submit right after so the card visibly travels New Task -> Doing.
-  setTimeout(() => sendPrompt(id, { text, images, audio }).catch((err) => {
+  setTimeout(() => sendPrompt(id, { text, images, audio, files }).catch((err) => {
     getLive(id).activity = `⚠️ ${err.message}`;
     getLive(id).running = false;
     pushCard(id, true);
@@ -1067,10 +1073,16 @@ async function startSession({ title, text, images = [], audio = null, test = fal
 
 // A chat that is only created (New Task): it starts when the user sends it. Also what plugins get
 // (ctx.hermes.chat), so text built from outside content reaches an agent only after the user saw it.
-function createDraft({ title = '', text = '', test = false, images = [], audio = null, model, provider }) {
+function createDraft({ title = '', text = '', test = false, images = [], audio = null, files = [], model, provider }) {
   const id = `draft:${crypto.randomUUID()}`;
-  const d = { id, title, text, test, ...modelChoice({ model, provider }), createdAt: Date.now() / 1000, images: [], audio: null };
+  const d = { id, title, text, test, ...modelChoice({ model, provider }), createdAt: Date.now() / 1000, images: [], audio: null, files: [] };
   for (const img of images) d.images.push({ type: img.type, name: img.name, url: board.saveMedia(id, img) });
+  // Stored now under the draft's name; the note goes into the text when the draft is started.
+  // `rel`: below the media dir, so a moved data dir keeps its drafts.
+  for (const f of files || []) {
+    const file = saveDocument(board.mediaDir, id, f);
+    d.files.push({ type: f.type, name: path.basename(file), rel: path.relative(board.mediaDir, file) });
+  }
   if (audio) d.audio = { type: audio.type, name: 'voice', url: board.saveMedia(id, { ...audio, name: 'voice' }) };
   board.data.drafts[id] = d;
   board.save();
@@ -1108,10 +1120,10 @@ function quickFeed({ limit, before }) {
 }
 
 // One message = one session: marked before its first turn, so no poll ever shows it as a board card.
-async function startQuick({ text = '', images = [], audio = null, model, provider }) {
+async function startQuick({ text = '', images = [], audio = null, files = [], model, provider }) {
   const { id } = await gateway.createSession(modelChoice({ model, provider }));
   quick.add(id, { text: String(text || '').slice(0, 4000) });
-  try { await sendPrompt(id, { text, images, audio }); } catch (err) {
+  try { await sendPrompt(id, { text, images, audio, files }); } catch (err) {
     // Stays in the feed with the message marked as failed ("send again" in the thread).
     console.warn(`quick ${id}: ${err.message}`);
   }
@@ -1122,7 +1134,8 @@ async function startDraft(draftId) {
   const d = board.data.drafts[draftId];
   if (!d) throw new Error('draft not found');
   const loadMedia = (m) => m && { type: m.type, name: m.name, data: fs.readFileSync(board.mediaPath(...m.url.split('/').slice(-2).map(decodeURIComponent))).toString('base64') };
-  const id = await startSession({ title: d.title, text: d.text, test: d.test, ...modelChoice(d), images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio) });
+  const files = (d.files || []).map((f) => ({ name: f.name, type: f.type, path: path.join(board.mediaDir, f.rel) }));
+  const id = await startSession({ title: d.title, text: d.text, test: d.test, ...modelChoice(d), images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio), files });
   delete board.data.drafts[draftId];
   snoozes.clear(draftId);
   // Remembered so a plugin that opened the draft finds its chat again (ctx.hermes.findChat); the newest 500.
@@ -1441,12 +1454,14 @@ function fail(req) {
   if (!f || Date.now() - f.since > 600000) failures.set(k, { count: 1, since: Date.now() });
   else f.count++;
 }
+// Up to MAX_FILES files of MAX_FILE_BYTES each as base64, plus images: room for a full message.
+const MAX_BODY = 200 * 1024 * 1024;
 async function readJson(req) {
   const chunks = [];
   let size = 0;
   for await (const c of req) {
     size += c.length;
-    if (size > 60 * 1024 * 1024) throw Object.assign(new Error('payload too large'), { status: 413 });
+    if (size > MAX_BODY) throw Object.assign(new Error('payload too large'), { status: 413 });
     chunks.push(c);
   }
   return chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
@@ -1752,7 +1767,9 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/quick' && req.method === 'POST') {
       const body = await readJson(req);
-      if (!String(body.text || '').trim() && !body.images?.length && !body.audio) return send(res, 400, { error: 'empty message' });
+      if (!String(body.text || '').trim() && !body.images?.length && !body.audio && !body.files?.length) return send(res, 400, { error: 'empty message' });
+      const bad = checkFiles(body.files);
+      if (bad) return send(res, bad.status, { error: bad.message });
       const id = await startQuick(body);
       const card = cardById(id);
       if (!card) return send(res, 502, { error: 'Hermes did not create the session' });
@@ -1769,7 +1786,9 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/sessions' && req.method === 'POST') {
       const body = await readJson(req);
-      if (body.draft) return send(res, 200, { session: createDraft({ title: body.title || '', text: body.text || '', test: !!body.test, images: body.images || [], audio: body.audio || null, ...modelChoice(body) }) });
+      const bad = checkFiles(body.files);
+      if (bad) return send(res, bad.status, { error: bad.message });
+      if (body.draft) return send(res, 200, { session: createDraft({ title: body.title || '', text: body.text || '', test: !!body.test, images: body.images || [], audio: body.audio || null, files: body.files || [], ...modelChoice(body) }) });
       const id = await startSession(body);
       return send(res, 200, { session: cardById(id) });
     }
@@ -1779,7 +1798,7 @@ const server = http.createServer(async (req, res) => {
       if (id.startsWith('draft:')) {
         const d = board.data.drafts[id];
         if (!d) return send(res, 404, { error: 'not found' });
-        const attachments = [...d.images.map((i) => ({ kind: 'image', url: i.url })), ...(d.audio ? [{ kind: 'audio', url: d.audio.url }] : [])];
+        const attachments = [...d.images.map((i) => ({ kind: 'image', url: i.url })), ...(d.audio ? [{ kind: 'audio', url: d.audio.url }] : []), ...(d.files || []).map((f) => ({ kind: 'file', name: f.name }))];
         return send(res, 200, { session: draftCard(d), messages: [{ role: 'user', text: d.text, ts: d.createdAt, attachments }] });
       }
       const card = cardById(id);
@@ -1811,9 +1830,15 @@ const server = http.createServer(async (req, res) => {
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/messages$/)) && req.method === 'POST') {
       const id = decodeURIComponent(m[1]);
       const body = await readJson(req);
+      const bad = checkFiles(body.files);
+      if (bad) return send(res, bad.status, { error: bad.message });
       if (id.startsWith('draft:')) {
         const d = board.data.drafts[id];
         if (body.text) d.text = [d.text, body.text].filter(Boolean).join('\n\n');
+        for (const f of body.files || []) {
+          const file = saveDocument(board.mediaDir, id, f);
+          (d.files ||= []).push({ type: f.type, name: path.basename(file), rel: path.relative(board.mediaDir, file) });
+        }
         const newId = await startDraft(id);
         return send(res, 200, { session: cardById(newId) });
       }

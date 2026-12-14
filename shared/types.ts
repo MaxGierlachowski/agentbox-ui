@@ -182,8 +182,16 @@ export type RemoteState = {
 export type Device = { id: string; name: string; via: string; remote: boolean; irohId?: string | null; createdAt: number; lastSeen: number; expiresAt: number }
 
 export type Upload = { name?: string; type: string; data: string }
-/** `model` + `provider` (both or neither) pin a NEW chat's model; omitted, the gateway's default applies. */
-export type OutgoingMessage = { text: string; title?: string; test?: boolean; draft?: boolean; model?: string; provider?: string; images: Upload[]; audio: Upload | null }
+/**
+ * `model` + `provider` (both or neither) pin a NEW chat's model; omitted, the gateway's default applies.
+ * `files`: documents of any type (PDF, Office, text, archives …), up to MAX_FILE_BYTES each; the backend
+ * stores them where Hermes can read them and adds Hermes' document marker to the text (server/src/documents.mjs).
+ */
+export type OutgoingMessage = { text: string; title?: string; test?: boolean; draft?: boolean; model?: string; provider?: string; images: Upload[]; audio: Upload | null; files?: Upload[] }
+/** Largest file the composer attaches (decoded size; the backend refuses larger ones too). */
+export const MAX_FILE_BYTES = 25 * 1024 * 1024
+/** Files per message. */
+export const MAX_FILES = 10
 
 /** GET /api/models: what the "new chat" picker offers (Hermes' `model.options` of this backend's profile, usable providers only). */
 export type ModelChoice = { model: string; provider: string }

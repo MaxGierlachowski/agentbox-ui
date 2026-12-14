@@ -1,0 +1,139 @@
+// A fake Hermes gateway for tests through the real server (helpers/server.mjs): the control socket
+// (<HERMES_HOME>/gateway.sock: identify, session-ticket), the JSON-RPC WebSocket (/api/ws) and the image
+// upload. Like Hermes it writes what it is given into state.db: session.create adds a session,
+// prompt.submit the user's turn with the text exactly as submitted. Every call is recorded in `calls`.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
+import path from 'node:path';
+
+/** One WebSocket text frame from the server (unmasked). */
+function frame(text) {
+  const body = Buffer.from(text);
+  const n = body.length;
+  const head = n < 126 ? Buffer.from([0x81, n]) : n < 65536 ? Buffer.from([0x81, 126, n >> 8, n & 255]) : Buffer.concat([Buffer.from([0x81, 127]), (() => { const b = Buffer.alloc(8); b.writeBigUInt64BE(BigInt(n)); return b; })()]);
+  return Buffer.concat([head, body]);
+}
+
+/** Complete client frames in `buf` (masked, as clients send them) → [{ op, text }], and what is left. */
+function readFrames(buf) {
+  const out = [];
+  for (;;) {
+    if (buf.length < 2) break;
+    let len = buf[1] & 127;
+    let off = 2;
+    if (len === 126) { if (buf.length < 4) break; len = buf.readUInt16BE(2); off = 4; } else if (len === 127) { if (buf.length < 10) break; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+    const masked = buf[1] & 128;
+    const need = off + (masked ? 4 : 0) + len;
+    if (buf.length < need) break;
+    const mask = masked ? buf.subarray(off, off + 4) : null;
+    const data = Buffer.from(buf.subarray(off + (masked ? 4 : 0), need));
+    if (mask) for (let i = 0; i < data.length; i++) data[i] ^= mask[i % 4];
+    out.push({ op: buf[0] & 15, text: data.toString('utf8') });
+    buf = buf.subarray(need);
+  }
+  return { frames: out, rest: buf };
+}
+
+/**
+ * @param {string} hermesHome the server's HERMES_HOME (state.db is read and written there)
+ * @returns {Promise<{ calls: { method: string, params: any }[], uploads: any[], submitted: () => any[], close: () => Promise<void> }>}
+ */
+export async function fakeGateway(hermesHome) {
+  const { DatabaseSync } = await import('node:sqlite');
+  const calls = [];
+  const uploads = [];
+  const sockets = new Set();
+  let n = 0;
+  const dbFile = path.join(hermesHome, 'state.db');
+
+  const rpc = (method, params) => {
+    calls.push({ method, params });
+    if (method === 'session.create') {
+      const id = `fake-${++n}-${crypto.randomUUID().slice(0, 8)}`;
+      const db = new DatabaseSync(dbFile);
+      const now = Date.now() / 1000;
+      db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, 0)').run(id, 'gui', params.title || null, now, now);
+      db.close();
+      return { session_id: id };
+    }
+    if (method === 'prompt.submit') {
+      // Hermes writes the turn as submitted: the text with its notes, the image uploads' paths as markers.
+      const images = (params.attachments || []).map((a) => `\n\n[Image attached at: ${a.path}]`).join('');
+      const db = new DatabaseSync(dbFile);
+      db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run(params.session_id, 'user', `${params.text}${images}`, Date.now() / 1000);
+      db.prepare('UPDATE sessions SET message_count = message_count + 1, last_activity_at = ? WHERE id = ?').run(Date.now() / 1000, params.session_id);
+      db.close();
+      return { status: 'streaming' };
+    }
+    return {};
+  };
+
+  const server = http.createServer(async (req, res) => {
+    let body = '';
+    for await (const c of req) body += c;
+    if (req.url === '/api/chat/image-upload') {
+      const j = JSON.parse(body);
+      uploads.push(j);
+      const file = path.join(hermesHome, 'cache', 'images', j.filename || 'image.png');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, Buffer.from(j.data_url.slice(j.data_url.indexOf(',') + 1), 'base64'));
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ path: file, mime_type: j.data_url.slice(5, j.data_url.indexOf(';')) }));
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  server.on('upgrade', (req, socket) => {
+    const accept = crypto.createHash('sha1').update(`${req.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
+    socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\nSec-WebSocket-Protocol: hermes-gateway-v1\r\n\r\n`);
+    sockets.add(socket);
+    let buf = Buffer.alloc(0);
+    socket.on('data', (d) => {
+      const r = readFrames(Buffer.concat([buf, d]));
+      buf = r.rest;
+      for (const f of r.frames) {
+        if (f.op === 8) { socket.end(); return; }
+        if (f.op !== 1) continue;
+        const msg = JSON.parse(f.text);
+        let reply;
+        try { reply = { jsonrpc: '2.0', id: msg.id, result: rpc(msg.method, msg.params || {}) }; } catch (err) { reply = { jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: err.message } }; }
+        socket.write(frame(JSON.stringify(reply)));
+      }
+    });
+    socket.on('close', () => sockets.delete(socket));
+    socket.on('error', () => {});
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+
+  fs.mkdirSync(hermesHome, { recursive: true });
+  const sockPath = path.join(hermesHome, 'gateway.sock');
+  const control = net.createServer((c) => {
+    let buf = '';
+    c.on('data', (d) => {
+      buf += d;
+      const nl = buf.indexOf('\n');
+      if (nl < 0) return;
+      const req = JSON.parse(buf.slice(0, nl));
+      const result = req.verb === 'identify'
+        ? { api_origin: origin, instance_id: 'fake', served_profiles: [{ profile_id: hermesHome }] }
+        : { ticket: crypto.randomUUID() };
+      c.end(`${JSON.stringify({ id: req.id, result })}\n`);
+    });
+    c.on('error', () => {});
+  });
+  await new Promise((r) => control.listen(sockPath, r));
+
+  return {
+    calls,
+    uploads,
+    submitted: () => calls.filter((c) => c.method === 'prompt.submit').map((c) => c.params),
+    close: async () => {
+      for (const s of sockets) s.destroy();
+      await new Promise((r) => server.close(r));
+      await new Promise((r) => control.close(r));
+    },
+  };
+}
