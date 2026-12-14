@@ -306,7 +306,7 @@ async function start() {
   // The Chat tab's feed with the board: a push or link to one of its chats must know it is one (ADR 0022).
   await Promise.all([loadSessions(true), loadQuick(true)])
   mark('sessions')
-  console.log(`[hermes-ui] board loaded in ${Date.now() - t0} ms (${Object.keys(state.sessions).length} sessions)`)
+  console.log(`[agentbox-ui] board loaded in ${Date.now() - t0} ms (${Object.keys(state.sessions).length} sessions)`)
   set({ auth: 'ok' })
   connectEvents()
   loadInbox()

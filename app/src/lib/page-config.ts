@@ -1,7 +1,7 @@
 // What the web build learns from the page it was loaded from. Pure functions (no platform imports), so
 // node --test runs them as they are (app/test/page-config.test.ts).
 //
-//   - The page config: a backend that serves the build injects <meta name="hermes-ui-config"> with its
+//   - The page config: a backend that serves the build injects <meta name="agentbox-ui-config"> with its
 //     base path, auth mode and (proxy mode) where devices get paired (server/src/page.mjs). Its presence
 //     means "served by a backend": the app then talks to that backend on its own origin (cookie auth).
 //     A static copy (GitHub Pages, the desktop app) has none and pairs over iroh or local HTTP.

@@ -274,7 +274,7 @@ function Danger({ row, targets }: { row: SkillRow | McpRow; targets: LibraryTarg
     <Section title={t('Gefahrenzone')}>
       {!asking ? (
         <Card className="flex-row items-center gap-3 p-3">
-          <Text className={cn('flex-1 text-muted-foreground', D ? 'text-xs' : 'text-sm')}>{row.kind === 'skill' ? t('Entfernt den Skill aus den gewählten Zielen (in den Papierkorb von Hermes UI).') : t('Entfernt den Server aus der Konfiguration der gewählten Ziele.')}</Text>
+          <Text className={cn('flex-1 text-muted-foreground', D ? 'text-xs' : 'text-sm')}>{row.kind === 'skill' ? t('Entfernt den Skill aus den gewählten Zielen (in den Papierkorb von Agentbox UI).') : t('Entfernt den Server aus der Konfiguration der gewählten Ziele.')}</Text>
           <Button size="sm" variant="destructive" testID="delete" onPress={() => { setPick(present.map((tg) => tg.id)); setAsking(true) }}><Icon as={Trash2} size={13} tone="destructive" /><Text>{t('Entfernen …')}</Text></Button>
         </Card>
       ) : (

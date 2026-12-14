@@ -4,18 +4,20 @@ import version from './version.json'
 // Everything that identifies a published build comes from the environment (.env, see .env.example),
 // so a fork or a store release sets its own ids without editing this file. The defaults build a
 // working app for local use.
-const env = (name: string, fallback = '') => process.env[name]?.trim() || fallback
+// AGENTBOX_UI_* names; the older HERMES_UI_* names still work (server/src/env.mjs).
+const raw = (name: string) => process.env[name] ?? process.env[name.replace(/^AGENTBOX_UI_/, 'HERMES_UI_')]
+const env = (name: string, fallback = '') => raw(name)?.trim() || fallback
 
-const appId = env('HERMES_UI_APP_ID', 'app.hermesui.mobile')
-const androidPackage = env('HERMES_UI_ANDROID_PACKAGE', appId)
-const iosBundleId = env('HERMES_UI_IOS_BUNDLE_ID', appId)
-const name = env('HERMES_UI_APP_NAME', 'Hermes UI')
-const scheme = env('HERMES_UI_SCHEME', 'hermesui')
+const appId = env('AGENTBOX_UI_APP_ID', 'app.hermesui.mobile')
+const androidPackage = env('AGENTBOX_UI_ANDROID_PACKAGE', appId)
+const iosBundleId = env('AGENTBOX_UI_IOS_BUNDLE_ID', appId)
+const name = env('AGENTBOX_UI_APP_NAME', 'Agentbox UI')
+const scheme = env('AGENTBOX_UI_SCHEME', 'hermesui')
 // Pairing links are https://<static UI>/#iroh=…; the app offers to open them. Default: the hosted UI
 // of this repository. A verified host (App Links / Universal Links) needs a domain you control.
-const linkHost = env('HERMES_UI_LINK_HOST', 'maxgierlachowski.github.io')
-const linkPath = process.env.HERMES_UI_LINK_PATH ?? '/hermes-ui'
-const verifiedHost = env('HERMES_UI_VERIFIED_LINK_HOST')
+const linkHost = env('AGENTBOX_UI_LINK_HOST', 'maxgierlachowski.github.io')
+const linkPath = raw('AGENTBOX_UI_LINK_PATH') ?? '/agentbox-ui'
+const verifiedHost = env('AGENTBOX_UI_VERIFIED_LINK_HOST')
 const googleServices = env('GOOGLE_SERVICES_JSON') // FCM; without it push stays local-only
 const googleServicesPlist = env('GOOGLE_SERVICES_PLIST')
 const easProjectId = env('EAS_PROJECT_ID')
@@ -37,7 +39,7 @@ const config: ExpoConfig = {
     bundleIdentifier: iosBundleId,
     buildNumber: String(version.build),
     supportsTablet: true,
-    ...(env('HERMES_UI_APPLE_TEAM_ID') ? { appleTeamId: env('HERMES_UI_APPLE_TEAM_ID') } : {}),
+    ...(env('AGENTBOX_UI_APPLE_TEAM_ID') ? { appleTeamId: env('AGENTBOX_UI_APPLE_TEAM_ID') } : {}),
     ...(googleServicesPlist ? { googleServicesFile: googleServicesPlist } : {}),
     ...(verifiedHost ? { associatedDomains: [`applinks:${verifiedHost}`] } : {}),
     infoPlist: {
@@ -45,9 +47,9 @@ const config: ExpoConfig = {
       NSMicrophoneUsageDescription: MICROPHONE,
       NSPhotoLibraryUsageDescription: PHOTOS,
       // iroh connects directly (UDP) when the backend is on the same network; iOS asks once.
-      NSLocalNetworkUsageDescription: 'Connect directly to your own Hermes UI backend when it is on the same network.',
+      NSLocalNetworkUsageDescription: 'Connect directly to your own Agentbox UI backend when it is on the same network.',
       // The iroh client brings its own TLS/QUIC (standard algorithms, not Apple's). See docs/releasing.md.
-      ITSAppUsesNonExemptEncryption: env('HERMES_UI_IOS_NON_EXEMPT_ENCRYPTION', 'true') === 'true',
+      ITSAppUsesNonExemptEncryption: env('AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION', 'true') === 'true',
     },
     // Required-reason APIs used by React Native, Expo modules and the Rust library (std: file metadata,
     // monotonic clock). Collected data: none – chats go only to the user's own backend.
@@ -108,13 +110,13 @@ const config: ExpoConfig = {
     // targetSdk 36 = Google Play's requirement for new apps and updates since 31 Aug 2026.
     ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 36 }, ios: { deploymentTarget: '16.4' } }],
     // Release signing from app/.secrets (never committed) and the ABIs the iroh library is built for.
-    ['./plugins/with-android-release', { abis: env('HERMES_UI_ABIS', 'arm64-v8a,x86_64').split(',') }],
+    ['./plugins/with-android-release', { abis: env('AGENTBOX_UI_ABIS', 'arm64-v8a,x86_64').split(',') }],
     // Foreground service type of "Stay connected in the background" (dataSync unless overridden).
-    ['./plugins/with-keepalive-type', { type: env('HERMES_UI_FGS_TYPE', 'dataSync') }],
+    ['./plugins/with-keepalive-type', { type: env('AGENTBOX_UI_FGS_TYPE', 'dataSync') }],
   ],
   // Web: the router's base path. web:export builds with a placeholder that the backend (and scripts/web-base.mjs
   // for static copies) replaces with the real prefix, so one build works at / and below any base path.
-  experiments: { typedRoutes: true, ...(env('HERMES_UI_WEB_BASE') ? { baseUrl: env('HERMES_UI_WEB_BASE') } : {}) },
+  experiments: { typedRoutes: true, ...(env('AGENTBOX_UI_WEB_BASE') ? { baseUrl: env('AGENTBOX_UI_WEB_BASE') } : {}) },
   extra: {
     ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
   },

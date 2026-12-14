@@ -125,7 +125,7 @@ export type PluginManifest = {
   oauth?: OAuthDef
   /** Companion plugins this one needs in Hermes (informational; the plugin reports its own setup state). */
   requires?: { hermesPlugins?: string[] }
-  /** Shown only with HERMES_UI_PLUGINS_DEV=on (the example plugin). */
+  /** Shown only with AGENTBOX_UI_PLUGINS_DEV=on (the example plugin). */
   dev?: boolean
 }
 

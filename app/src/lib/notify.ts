@@ -59,7 +59,7 @@ export async function notifyInboxItem(item: InboxItem, label: string, title: str
 
 /** Test notification from Settings (local path). */
 export const testNotification = () => Notifications.scheduleNotificationAsync({
-  content: { title: 'Hermes UI', body: 'Lokale Benachrichtigung funktioniert.', data: {}, ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {}) },
+  content: { title: 'Agentbox UI', body: 'Lokale Benachrichtigung funktioniert.', data: {}, ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {}) },
   trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 2 },
 })
 

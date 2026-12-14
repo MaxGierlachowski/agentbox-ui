@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createImageResolver, real } from '../src/local-files.mjs';
 
 // Layout: <base>/cache (a root), <base>/Documents/{shots,other} outside every root.
-const base = real(fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-test-')));
+const base = real(fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-test-')));
 const cache = path.join(base, 'cache');
 const shots = path.join(base, 'Documents', 'Shared outputs', 'shots');
 const other = path.join(base, 'Documents', 'other');

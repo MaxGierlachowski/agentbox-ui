@@ -47,7 +47,7 @@ export default function ScanScreen() {
         </Button>
         <View className="items-center gap-2 pb-8">
           <View className="h-64 w-64 rounded-3xl border-2 border-white/80" />
-          <Text className="mt-4 text-center text-white">{hint || t('QR-Code von „hermes-ui pair“ in den Rahmen halten')}</Text>
+          <Text className="mt-4 text-center text-white">{hint || t('QR-Code von „agentbox-ui pair“ in den Rahmen halten')}</Text>
         </View>
       </SafeAreaView>
     </View>

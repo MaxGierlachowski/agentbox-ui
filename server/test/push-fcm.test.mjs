@@ -64,8 +64,8 @@ test('Push: native tokens need FCM config; with it they get notifications and ar
   const push = new Push(dir, { fcmServiceAccount: keyFile, log: quiet });
   const { fn, calls } = fakeFetch();
   push.fcm.fetch = fn;
-  push.subscribeNative('dev-1', 'Android · Hermes UI app', { token: 'a'.repeat(40) });
-  push.subscribeNative('dev-1', 'Android · Hermes UI app', { token: 'b'.repeat(40) }); // reinstall: replaces the old token
+  push.subscribeNative('dev-1', 'Android · Agentbox UI app', { token: 'a'.repeat(40) });
+  push.subscribeNative('dev-1', 'Android · Agentbox UI app', { token: 'b'.repeat(40) }); // reinstall: replaces the old token
   assert.equal(push.subs.filter((s) => s.kind === 'fcm').length, 1);
   assert.equal(await push.notify({ category: 'done', source: 'hermes', title: 'Fertig', body: 'ok', tag: 't', url: '#/board' }), 1);
   assert.ok(calls.some((c) => c.url.includes('messages:send') && c.init.body.includes('b'.repeat(40))));

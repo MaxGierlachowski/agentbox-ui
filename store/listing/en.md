@@ -6,18 +6,18 @@ has the snippet that counts them.
 
 ## Names (the only place the store-visible name is set)
 
-The working name is **Hermes UI**. It appears **only** in the two title fields below; every other
+The working name is **Agentbox UI**. It appears **only** in the two title fields below; every other
 text says "the app" (and "Hermes" always means Hermes Agent), so a rename means editing this section
 only.
 
 <!-- field: apple.name max=30 -->
 ```text
-Hermes UI for Hermes Agent
+Agentbox UI for Hermes Agent
 ```
 
 <!-- field: play.title max=30 -->
 ```text
-Hermes UI for Hermes Agent
+Agentbox UI for Hermes Agent
 ```
 
 Pattern for other names: `<Name> for Hermes Agent` (the suffix is 17 characters, so the name itself can
@@ -126,9 +126,9 @@ First release in the stores.
 
 | Field | URL |
 |---|---|
-| Support URL (Apple, required) / Play "Website" | https://maxgierlachowski.github.io/hermes-ui/support/ |
-| Privacy policy URL (both stores, required) | https://maxgierlachowski.github.io/hermes-ui/privacy/ |
-| Marketing URL (Apple, optional) | https://github.com/MaxGierlachowski/hermes-ui |
+| Support URL (Apple, required) / Play "Website" | https://maxgierlachowski.github.io/agentbox-ui/support/ |
+| Privacy policy URL (both stores, required) | https://maxgierlachowski.github.io/agentbox-ui/privacy/ |
+| Marketing URL (Apple, optional) | https://github.com/MaxGierlachowski/agentbox-ui |
 | Contact e-mail (Play, required; Apple review contact) | play-store@alias.mxgi.io |
 
 ## Category suggestion

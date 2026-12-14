@@ -20,7 +20,7 @@ pile up in the feed, but the sessions must stay (they are Hermes' history, and a
   seconds, at most a year ahead); `DELETE` ends it. Where: the card's context menu (right click), the clock
   in the thread header, a long press on a card on the phone. The desktop picks date and time in its own
   small calendar (WKWebView has no `datetime-local`), phones use the platform's picker.
-- Stored in `data/board.json` (`snoozed: { id: { until, at, msgId } }`), hermes-ui state like a manual
+- Stored in `data/board.json` (`snoozed: { id: { until, at, msgId } }`), agentbox-ui state like a manual
   column; Hermes is not told. Cards carry `snoozedUntil`. Snoozed cards come with the first page of
   `GET /api/sessions` (like pinned cards), so the board can count them.
 - **Hidden by default.** The board's toolbar has a filter "Snoozed (N)" (on a phone in the header once
@@ -49,7 +49,7 @@ pile up in the feed, but the sessions must stay (they are Hermes' history, and a
 
 ## Consequences
 
-- Both are UI state of this hermes-ui: other clients of Hermes (Slack, the desktop app) still show these
+- Both are UI state of this agentbox-ui: other clients of Hermes (Slack, the desktop app) still show these
   sessions. Losing `board.json` / `quick-chat.json` brings every snoozed card and archived entry back.
 - The board counts only snoozed cards it has loaded; that is all of them, since they come with the first page.
 - The timer is in the backend, so a card comes back on time even when no device is open; with push on, the

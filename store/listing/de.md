@@ -6,18 +6,18 @@ enthält das Skript, das sie zählt.
 
 ## Namen (die einzige Stelle, an der der sichtbare Name steht)
 
-Der Arbeitsname ist **Hermes UI**. Er steht **nur** in den beiden Titelfeldern unten; alle anderen
+Der Arbeitsname ist **Agentbox UI**. Er steht **nur** in den beiden Titelfeldern unten; alle anderen
 Texte sagen „die App“ (und „Hermes“ meint immer Hermes Agent). Für eine Umbenennung reicht es, diesen
 Abschnitt zu ändern.
 
 <!-- field: apple.name max=30 -->
 ```text
-Hermes UI für Hermes Agent
+Agentbox UI für Hermes Agent
 ```
 
 <!-- field: play.title max=30 -->
 ```text
-Hermes UI für Hermes Agent
+Agentbox UI für Hermes Agent
 ```
 
 Muster für andere Namen: `<Name> für Hermes Agent` (der Zusatz hat 17 Zeichen, der Name selbst also
@@ -126,9 +126,9 @@ Die erste Version in den Stores.
 
 | Feld | URL |
 |---|---|
-| Support-URL (Apple, Pflicht) / Play „Website“ | https://maxgierlachowski.github.io/hermes-ui/support/de/ |
-| Datenschutz-URL (beide Stores, Pflicht) | https://maxgierlachowski.github.io/hermes-ui/privacy/de/ |
-| Marketing-URL (Apple, optional) | https://github.com/MaxGierlachowski/hermes-ui |
+| Support-URL (Apple, Pflicht) / Play „Website“ | https://maxgierlachowski.github.io/agentbox-ui/support/de/ |
+| Datenschutz-URL (beide Stores, Pflicht) | https://maxgierlachowski.github.io/agentbox-ui/privacy/de/ |
+| Marketing-URL (Apple, optional) | https://github.com/MaxGierlachowski/agentbox-ui |
 | Kontakt-E-Mail (Play, Pflicht; Kontakt für die Prüfung bei Apple) | play-store@alias.mxgi.io |
 
 Hinweis: Bei Google Play gelten Datenschutz-URL und Website für alle Sprachen gemeinsam (dort die

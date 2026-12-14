@@ -7,7 +7,7 @@ struct RequestOptions: Record {
   @Field var method: String = "GET"
   @Field var path: String = "/"
   @Field var headers: [[String]] = []
-  /// UTF-8 request body (the hermes-ui API is JSON only; images and audio travel base64 inside it).
+  /// UTF-8 request body (the agentbox-ui API is JSON only; images and audio travel base64 inside it).
   @Field var body: String? = nil
   @Field var timeoutMs: Double = 30_000
 }

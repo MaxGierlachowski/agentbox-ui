@@ -33,9 +33,9 @@ exactly will happen (the backend's summary) and runs it only after the confirmat
 once, for 5 minutes, and only for that state of the item; if the item or the text changed, the app asks
 again. Every external action leaves an entry in the inbox.
 
-Plugins can be switched off for the whole backend with `HERMES_UI_PLUGINS=off`
+Plugins can be switched off for the whole backend with `AGENTBOX_UI_PLUGINS=off`
 ([configuration.md](configuration.md)). The example plugin is a developer fixture: it is listed only with
-`HERMES_UI_PLUGINS_DEV=on` (and in the demo).
+`AGENTBOX_UI_PLUGINS_DEV=on` (and in the demo).
 
 Plugin tabs render the same on every platform: the phone apps, the web app and the desktop app.
 
@@ -115,7 +115,7 @@ marked as untrusted; Hermes never gets tools or credentials for it ([ADR 0025](d
   // only with the oauth capability (ADR 0024), see "Network and OAuth" below
   "oauth": { "provider": "Example", "authorizeUrl": "https://login.example.com/authorize", "tokenUrl": "https://auth.example.com/token", "scopes": ["read"], "pkce": true, "clientIdSetting": "clientId", "clientSecretSetting": "clientSecret" },
   "requires": { "hermesPlugins": [] },   // informational: companion plugins in Hermes (only with hermes.rpc)
-  "dev": false                            // true = listed only with HERMES_UI_PLUGINS_DEV=on
+  "dev": false                            // true = listed only with AGENTBOX_UI_PLUGINS_DEV=on
 }
 ```
 

@@ -3,7 +3,7 @@
 Everything needed to fill in App Store Connect and the Play Console for the mobile app
 (`app/`), except screenshots. Nothing here is uploaded automatically; copy the texts in by hand.
 
-The working name is **Hermes UI** (store title pattern `<Name> for Hermes Agent` / `<Name> für Hermes
+The working name is **Agentbox UI** (store title pattern `<Name> for Hermes Agent` / `<Name> für Hermes
 Agent`). Each file sets the store-visible name in one place (marked there); the other texts say "the
 app". Every listing carries the disclaimer that the app is unofficial and not affiliated with or
 endorsed by Nous Research.
@@ -137,7 +137,8 @@ It exits with status 1 if any field is over its limit.
   (`sips -g hasAlpha store/graphics/*.png` → `no`).
 - `feature-graphic.png`: 1024×500, RGB, the icon, the name, the tagline "Your Hermes Agent, in your
   pocket." and an abstract board in zinc tones, Geist font. It contains the name: re-render it after a
-  rename.
+  rename with `node store/graphics/src/render.mjs` (sources in `graphics/src/`; also renders the landing
+  page's `site/assets/og.png`).
 - Screenshots are not included yet: take them in demo mode (light and dark), so no real chats appear.
 
 ## Before submitting
@@ -147,4 +148,4 @@ It exits with status 1 if any field is over its limit.
   App access text link to it.
 - Publish `../site/` (merge to `main`; the Pages workflow copies it) and open both URLs once.
 - Store build without Firebase (`GOOGLE_SERVICES_JSON` / `GOOGLE_SERVICES_PLIST` unset): the privacy
-  answers assume it. `HERMES_UI_IOS_NON_EXEMPT_ENCRYPTION` stays `true`.
+  answers assume it. `AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION` stays `true`.

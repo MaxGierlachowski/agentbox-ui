@@ -1,5 +1,5 @@
 // The plugin host (src/plugins/, ADR 0015) end to end against the real server with the bundled example
-// plugin (HERMES_UI_PLUGINS_DEV=on): auth, catalog, consent, settings without secrets in responses,
+// plugin (AGENTBOX_UI_PLUGINS_DEV=on): auth, catalog, consent, settings without secrets in responses,
 // capabilities, views, moves, actions, the approval flow of external actions, SSE and error isolation.
 // The core alone (expiry, dev visibility, re-consent) is tested with in-memory adapters below.
 import { test, before, after, describe } from 'node:test';
@@ -18,7 +18,7 @@ const CAPS = ['storage', 'inbox', 'hermes.chat'];
 
 describe('plugin host over HTTP', () => {
   let srv;
-  before(async () => { srv = await startServer({ HERMES_UI_TOKEN: TOKEN, HERMES_UI_PLUGINS_DEV: 'on' }); });
+  before(async () => { srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN, AGENTBOX_UI_PLUGINS_DEV: 'on' }); });
   after(() => srv?.stop());
 
   const req = async (method, p, body, headers = auth) => {
@@ -268,7 +268,7 @@ describe('plugin host over HTTP', () => {
 
 describe('plugin host: config from earlier runs', () => {
   test('a plugin asking for more than was granted waits for consent again', async () => {
-    const srv = await startServer({ HERMES_UI_TOKEN: TOKEN, HERMES_UI_PLUGINS_DEV: 'on' }, {
+    const srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN, AGENTBOX_UI_PLUGINS_DEV: 'on' }, {
       data: { 'plugins/config.json': { version: 1, plugins: { example: { enabled: true, granted: ['storage'], settings: {} } } } },
     });
     try {
@@ -283,15 +283,15 @@ describe('plugin host: config from earlier runs', () => {
     } finally { await srv.stop(); }
   });
 
-  test('dev plugins are hidden without HERMES_UI_PLUGINS_DEV; HERMES_UI_PLUGINS=off lists nothing', async () => {
-    const a = await startServer({ HERMES_UI_TOKEN: TOKEN });
+  test('dev plugins are hidden without AGENTBOX_UI_PLUGINS_DEV; AGENTBOX_UI_PLUGINS=off lists nothing', async () => {
+    const a = await startServer({ AGENTBOX_UI_TOKEN: TOKEN });
     try {
       const list = await (await fetch(`${a.base}/api/plugins`, { headers: auth })).json();
       assert.equal(list.enabled, true);
       assert.ok(!list.plugins.some((x) => x.id === 'example'));
       assert.equal((await fetch(`${a.base}/api/plugins/example`, { method: 'PUT', headers: auth, body: '{"enabled":true}' })).status, 404);
     } finally { await a.stop(); }
-    const b = await startServer({ HERMES_UI_TOKEN: TOKEN, HERMES_UI_PLUGINS: 'off' });
+    const b = await startServer({ AGENTBOX_UI_TOKEN: TOKEN, AGENTBOX_UI_PLUGINS: 'off' });
     try {
       const list = await (await fetch(`${b.base}/api/plugins`, { headers: auth })).json();
       assert.deepEqual(list, { plugins: [], viewVersion: 1, enabled: false });

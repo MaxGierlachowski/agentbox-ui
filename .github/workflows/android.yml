@@ -9,7 +9,7 @@
 #   ANDROID_KEY_PASSWORD        key password
 #   PLAY_SERVICE_ACCOUNT_JSON   (optional) Play Console service account JSON → upload to "internal"
 #   GOOGLE_SERVICES_JSON        (optional) google-services.json content → push with the app closed (FCM)
-# Repository variables (optional): HERMES_UI_APP_ID, HERMES_UI_APP_NAME, HERMES_UI_LINK_HOST, HERMES_UI_LINK_PATH.
+# Repository variables (optional): AGENTBOX_UI_APP_ID, AGENTBOX_UI_APP_NAME, AGENTBOX_UI_LINK_HOST, AGENTBOX_UI_LINK_PATH.
 name: Android release
 
 on:
@@ -24,10 +24,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      HERMES_UI_APP_ID: ${{ vars.HERMES_UI_APP_ID }}
-      HERMES_UI_APP_NAME: ${{ vars.HERMES_UI_APP_NAME }}
-      HERMES_UI_LINK_HOST: ${{ vars.HERMES_UI_LINK_HOST }}
-      HERMES_UI_LINK_PATH: ${{ vars.HERMES_UI_LINK_PATH }}
+      AGENTBOX_UI_APP_ID: ${{ vars.AGENTBOX_UI_APP_ID }}
+      AGENTBOX_UI_APP_NAME: ${{ vars.AGENTBOX_UI_APP_NAME }}
+      AGENTBOX_UI_LINK_HOST: ${{ vars.AGENTBOX_UI_LINK_HOST }}
+      AGENTBOX_UI_LINK_PATH: ${{ vars.AGENTBOX_UI_LINK_PATH }}
       # secrets cannot be used in `if:` directly
       HAS_UPLOAD_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
@@ -96,7 +96,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: ${{ vars.HERMES_UI_APP_ID || 'app.hermesui.mobile' }}
+          packageName: ${{ vars.AGENTBOX_UI_APP_ID || 'app.hermesui.mobile' }}
           releaseFiles: app/dist/*.aab
           track: internal
           status: draft

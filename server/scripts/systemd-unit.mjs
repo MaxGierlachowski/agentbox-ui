@@ -1,24 +1,24 @@
 #!/usr/bin/env node
 // Prints a systemd system unit for the backend (Linux). Nothing is installed:
-//   node server/scripts/systemd-unit.mjs --user hermes --environment-file /etc/hermes-ui.env | sudo tee /etc/systemd/system/hermes-ui.service
-//   sudo systemctl daemon-reload && sudo systemctl enable --now hermes-ui
+//   node server/scripts/systemd-unit.mjs --user hermes --environment-file /etc/agentbox-ui.env | sudo tee /etc/systemd/system/agentbox-ui.service
+//   sudo systemctl daemon-reload && sudo systemctl enable --now agentbox-ui
 //
 // Options:
 //   --user <name>              account the service runs as (default: the current user)
 //   --group <name>             group (default: the user's primary group)
-//   --environment-file <file>  EnvironmentFile= with the HERMES_UI_* settings; put secrets
-//                              (HERMES_UI_PROXY_SECRET, PASEO_MCP_TOKEN, …) here, never on the command line
+//   --environment-file <file>  EnvironmentFile= with the AGENTBOX_UI_* settings; put secrets
+//                              (AGENTBOX_UI_PROXY_SECRET, PASEO_MCP_TOKEN, …) here, never on the command line
 //   --working-dir <dir>        WorkingDirectory= (default: this checkout / unpacked release)
 //   --node <path>              node binary (default: the node running this script)
-//   --name <name>              service description suffix (default: hermes-ui)
+//   --name <name>              service description suffix (default: agentbox-ui)
 //   --set KEY=VALUE            extra Environment= line (repeatable; not for secrets)
-// Anything after `--` is passed to `hermes-ui serve`, e.g. `-- --port 8787`.
+// Anything after `--` is passed to `agentbox-ui serve`, e.g. `-- --port 8787`.
 
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The repository root (or an unpacked release): `node bin/hermes-ui.mjs serve` there runs the backend.
+// The repository root (or an unpacked release): `node bin/agentbox-ui.mjs serve` there runs the backend.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export function parseArgs(argv) {
@@ -53,10 +53,10 @@ export function renderUnit(opts = {}) {
   const user = opts.user || os.userInfo().username;
   const workdir = absolute(opts['working-dir'] || root, '--working-dir');
   const node = absolute(opts.node || process.execPath, '--node');
-  const exec = [node, path.join(workdir, 'bin', 'hermes-ui.mjs'), 'serve', ...(opts.serve || [])].map(word).join(' ');
+  const exec = [node, path.join(workdir, 'bin', 'agentbox-ui.mjs'), 'serve', ...(opts.serve || [])].map(word).join(' ');
   const lines = [
     '[Unit]',
-    `Description=Hermes UI (${opts.name || 'hermes-ui'})`,
+    `Description=Agentbox UI (${opts.name || 'agentbox-ui'})`,
     'After=network.target',
     '',
     '[Service]',

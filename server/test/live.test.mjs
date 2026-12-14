@@ -85,7 +85,7 @@ test('a closed client is dropped, and every process gets its own boot id', async
 });
 
 test('buildReader follows version.json of the served UI and survives a missing file', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-live-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-live-'));
   const read = buildReader(dir);
   assert.equal(read(), null);
   fs.writeFileSync(path.join(dir, 'version.json'), JSON.stringify({ build: 'one' }));

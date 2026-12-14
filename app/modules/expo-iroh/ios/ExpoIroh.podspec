@@ -5,8 +5,8 @@ Pod::Spec.new do |s|
   s.version        = '0.1.0'
   s.summary        = 'iroh-fetch for React Native: HTTP over iroh to an iroh-bridge gateway, native Rust client (UniFFI)'
   s.license        = 'MIT'
-  s.author         = 'hermes-ui'
-  s.homepage       = 'https://github.com/MaxGierlachowski/hermes-ui'
+  s.author         = 'agentbox-ui'
+  s.homepage       = 'https://github.com/MaxGierlachowski/agentbox-ui'
   s.platforms      = { :ios => '16.4' }
   s.swift_version  = '5.9'
   s.source         = { git: '' }

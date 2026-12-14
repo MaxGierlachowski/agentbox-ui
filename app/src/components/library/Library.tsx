@@ -206,7 +206,7 @@ export function Library() {
   } else if (!inv) {
     body = <Empty title={t('Bibliothek nicht erreichbar')} text={error || ''} action={{ label: t('Erneut versuchen'), onPress: () => loadLibrary() }} />
   } else if (!targets.length) {
-    body = <Empty title={t('Keine Ziele gefunden')} text={t('Hermes UI sucht in ~/.hermes (mit Profilen), ~/.claude, den Claude-Konten aus Paseos Providern und ~/.codex. Weitere Ziele: HERMES_UI_LIBRARY_TARGETS.')} />
+    body = <Empty title={t('Keine Ziele gefunden')} text={t('Agentbox UI sucht in ~/.hermes (mit Profilen), ~/.claude, den Claude-Konten aus Paseos Providern und ~/.codex. Weitere Ziele: AGENTBOX_UI_LIBRARY_TARGETS.')} />
   } else if (!rows.length) {
     body = filtered
       ? <Empty title={t('Nichts gefunden')} text={t('Kein Eintrag passt zu Suche und Filtern.')} action={{ label: t('Filter zurücksetzen'), onPress: () => setLibrary({ q: '', target: null, drift: false, enabled: 'all' }) }} />

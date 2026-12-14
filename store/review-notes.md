@@ -7,14 +7,14 @@ Texts for the reviewers of both stores. The fenced blocks are meant to be pasted
 - **Play Console:** *Policy → App content → App access* → "All or some functionality in my app is
   restricted" → *Add instructions* (see below).
 
-The app's name appears in these texts as "Hermes UI"; replace it there if the name changes.
+The app's name appears in these texts as "Agentbox UI"; replace it there if the name changes.
 
 ## App Store: App Review notes
 
 <!-- field: apple.review-notes max=4000 -->
 ```text
 WHAT THE APP IS
-Hermes UI is an unofficial, open-source (MIT) mobile client for Hermes Agent, an AI agent that people run on their own computer. It is not affiliated with Nous Research, the makers of Hermes Agent. The app has no accounts and the developer runs no server: each user runs the open-source hermes-ui backend on their own computer next to Hermes Agent. The app pairs with that backend once by scanning a QR code and then connects end-to-end encrypted over iroh (peer-to-peer QUIC, directly or through a relay that only forwards encrypted traffic).
+Agentbox UI is an unofficial, open-source (MIT) mobile client for Hermes Agent, an AI agent that people run on their own computer. It is not affiliated with Nous Research, the makers of Hermes Agent. The app has no accounts and the developer runs no server: each user runs the open-source agentbox-ui backend on their own computer next to Hermes Agent. The app pairs with that backend once by scanning a QR code and then connects end-to-end encrypted over iroh (peer-to-peer QUIC, directly or through a relay that only forwards encrypted traffic).
 
 HOW TO REVIEW: USE THE BUILT-IN DEMO (no login, no backend)
 1. Open the app. The first screen is the pairing screen ("Not connected", with "Scan QR code" and a field for a pairing link).
@@ -33,7 +33,7 @@ What the demo shows:
 The demo follows the device language (English or German).
 
 A REAL SETUP (for reference)
-Install the hermes-ui backend on the computer that runs Hermes Agent, start it with remote access over iroh and run "hermes-ui pair". The app scans the QR code; from then on the backend admits only this paired device. Guide: https://github.com/MaxGierlachowski/hermes-ui/blob/main/docs/self-hosting.md
+Install the agentbox-ui backend on the computer that runs Hermes Agent, start it with remote access over iroh and run "agentbox-ui pair". The app scans the QR code; from then on the backend admits only this paired device. Guide: https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/self-hosting.md
 
 PERMISSIONS, ALL ASKED ONLY WHEN THE FEATURE IS USED
 - Camera: scan the pairing QR code; take a photo to attach to a chat.
@@ -63,7 +63,7 @@ Subject: Approval of a built-in demo mode instead of a demo account (Guideline 2
 
 Hello App Review team,
 
-our app Hermes UI (bundle ID {{IOS_BUNDLE_ID}}) is an open-source client for a self-hosted AI agent. Every user runs the backend on their own computer and pairs the app with it by QR code; there are no user accounts and no central server, so we cannot provide a demo account or a reachable test backend without exposing a private computer.
+our app Agentbox UI (bundle ID {{IOS_BUNDLE_ID}}) is an open-source client for a self-hosted AI agent. Every user runs the backend on their own computer and pairs the app with it by QR code; there are no user accounts and no central server, so we cannot provide a demo account or a reachable test backend without exposing a private computer.
 
 The app therefore includes a built-in demo mode, reachable from the first screen via "Try the demo", without login or network access. It shows every screen and feature of the app (board, threads with streamed replies, approvals, questions, inbox, search, settings) on sample data generated on the device.
 
@@ -88,7 +88,7 @@ Play Console → *App content → App access* → **All or some functionality in
 
 <!-- field: play.app-access max=500 -->
 ```text
-No account exists. Users pair the app by QR code with a backend on their own computer. To review without a backend, tap "Try the demo" on the first screen: board, chats with streamed replies, approvals, questions, inbox and settings run on sample data on the device. "Demo · exit" in the header returns to pairing. Self-hosting guide: https://github.com/MaxGierlachowski/hermes-ui/blob/main/docs/self-hosting.md
+No account exists. Users pair the app by QR code with a backend on their own computer. To review without a backend, tap "Try the demo" on the first screen: board, chats with streamed replies, approvals, questions, inbox and settings run on sample data on the device. "Demo · exit" in the header returns to pairing. Self-hosting guide: https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/self-hosting.md
 ```
 
 The Play field's limit is not documented in one place; the text is kept under 500 characters to be safe.

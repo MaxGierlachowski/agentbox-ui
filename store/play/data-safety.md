@@ -76,7 +76,7 @@ Drafts, in case Google's definitions or the build change:
 |---|---|
 | Is all of the user data collected by your app encrypted in transit? | **Yes.** All traffic to the backend is QUIC with TLS 1.3 (rustls, inside iroh); relays only forward encrypted packets. |
 | Which of the following methods of account creation does your app support? | **My app does not allow users to create an account.** Pairing is not an account: there is no username, password or server-side profile. |
-| Do you provide a way for users to request that their data is deleted? | **Yes.** All data is on the user's devices: Settings → "Forget connection" deletes the pairing and the cache; uninstalling deletes everything; the backend's data stays under the user's control on their own computer. The developer holds no data to delete. Link for the "delete data" URL, if asked: https://maxgierlachowski.github.io/hermes-ui/privacy/#deletion |
+| Do you provide a way for users to request that their data is deleted? | **Yes.** All data is on the user's devices: Settings → "Forget connection" deletes the pairing and the cache; uninstalling deletes everything; the backend's data stays under the user's control on their own computer. The developer holds no data to delete. Link for the "delete data" URL, if asked: https://maxgierlachowski.github.io/agentbox-ui/privacy/#deletion |
 
 ## Section 2: Data types (only with "Yes")
 
@@ -130,7 +130,7 @@ and the data stays in their own project; nothing changes for the store listing.
 
 | Item | Draft |
 |---|---|
-| Privacy policy | https://maxgierlachowski.github.io/hermes-ui/privacy/ |
+| Privacy policy | https://maxgierlachowski.github.io/agentbox-ui/privacy/ |
 | Ads | No, the app contains no ads |
 | App access | see [../review-notes.md](../review-notes.md#google-play-app-access) |
 | Content rating (IARC) | Category "All other app types". Violence, sexuality, language, controlled substances, gambling: no. Users can interact or exchange content with other users: **No** (the app connects to the user's own agent only). Shares the user's location: No. Digital purchases: No. Unrestricted internet access (web browser / search engine): No – but see the AI note in [../apple/app-privacy.md](../apple/app-privacy.md#age-rating-questionnaire-draft) |

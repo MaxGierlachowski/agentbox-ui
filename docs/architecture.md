@@ -1,11 +1,11 @@
 # Architecture
 
-Hermes UI shows every [Hermes Agent](https://hermes-agent.nousresearch.com) session as a card on a
+Agentbox UI shows every [Hermes Agent](https://hermes-agent.nousresearch.com) session as a card on a
 Kanban board. It has one backend and one app that runs everywhere:
 
 - **Backend** (`server/`): a headless Node 24 process on `127.0.0.1:8787`. It reads Hermes, writes
   through the Hermes gateway, and serves an HTTP API plus a live event stream. It also serves the web
-  app (`app/dist-web`) at `/` or below `HERMES_UI_BASE_PATH`.
+  app (`app/dist-web`) at `/` or below `AGENTBOX_UI_BASE_PATH`.
 - **App** (`app/`): a React Native (Expo) app. On iOS and Android it has native screens and a native iroh
   client. Its web export (react-native-web) is the web app: an installable PWA, served by the backend or
   any static host (GitHub Pages: `/app/`).
@@ -25,7 +25,7 @@ flowchart LR
     statedb[("~/.hermes/state.db<br/>read-only")]
     hgw["Hermes gateway<br/>gateway.sock + WS /api/ws"]
     paseo["Paseo<br/>paseo-mcp / daemon<br/>(optional)"]
-    backend["hermes-ui backend<br/>127.0.0.1:8787<br/>API + SSE"]
+    backend["agentbox-ui backend<br/>127.0.0.1:8787<br/>API + SSE"]
     data[("data/<br/>board, devices, inbox,<br/>push, iroh key")]
     igw["iroh-gateway<br/>(child process)<br/>allow-list"]
     statedb --> backend
@@ -146,11 +146,11 @@ started or steers. It is read-only, with one exception ([ADR 0002](decisions/000
 - **Fallback:** a direct, read-only connection to the Paseo daemon (`@getpaseo/client`). When the
   daemon is reachable it also supplies richer transcripts and the deep link into the Paseo app.
 - **The one write:** answering a Paseo permission from the inbox opens a second, short-lived
-  paseo-mcp client that calls `paseo_respond_permission`. `HERMES_UI_PASEO_RESPOND=off` disables it.
+  paseo-mcp client that calls `paseo_respond_permission`. `AGENTBOX_UI_PASEO_RESPOND=off` disables it.
 
 ## Remote access and iroh
 
-With `HERMES_UI_REMOTE=iroh`, `server/src/iroh.mjs` runs
+With `AGENTBOX_UI_REMOTE=iroh`, `server/src/iroh.mjs` runs
 [iroh-gateway](https://github.com/irohkit/iroh-bridge) (MIT) as a child process:
 
 - On first start it downloads the release binary for the platform and checks its published SHA-256.
@@ -164,7 +164,7 @@ With `HERMES_UI_REMOTE=iroh`, `server/src/iroh.mjs` runs
 
 **Web app.** Paired over iroh, the web app loads `iroh-fetch` (WASM, loaded only for an iroh
 connection). It routes requests, the event stream and uploads for the virtual origin
-`https://hermes-ui.iroh` over iroh; media become object URLs. Browsers cannot send UDP, so this path
+`https://agentbox-ui.iroh` over iroh; media become object URLs. Browsers cannot send UDP, so this path
 always goes through a relay. The service worker (`app/public/sw.js`) caches the app shell and handles
 Web Push; it never touches `api/` or event streams.
 
@@ -178,9 +178,9 @@ How the web app finds its backend (`app/src/lib/transport.web.ts`, `pwa.web.ts`)
    over once),
 5. otherwise the pairing screen: paste a link, or, on a backend's own page, sign in with the token.
 
-**Base path.** The web export is built with the placeholder base `/__hermes_ui_base__`, because Expo
+**Base path.** The web export is built with the placeholder base `/__agentbox_ui_base__`, because Expo
 Router writes its base URL into the bundle at build time. The backend replaces the placeholder with
-`HERMES_UI_BASE_PATH` (empty at `/`) in `index.html` and the JS bundles while it serves them
+`AGENTBOX_UI_BASE_PATH` (empty at `/`) in `index.html` and the JS bundles while it serves them
 (`server/src/page.mjs`, cached per file), and puts `<base href>` and a page-config meta tag (base path,
 auth mode, pairing URL) into `index.html`. Static copies get the same replacement from
 `app/scripts/web-base.mjs`. [ADR 0023](decisions/0023-web-app-is-the-expo-export.md).
@@ -220,7 +220,7 @@ transcript is refetched every 3 s while the agent runs.
 | `/api/file?path=…` | Local images that transcripts reference by path (image types only, only below the allowed roots, checked on the real path), plus exactly the files assistant replies attached with `MEDIA:<path>` (images and audio). At most 25 MB. |
 
 Allowed roots are Hermes' image cache, `PASEO_HOME`, Paseo's `paseo-attachments-*` temp directories
-and anything in `HERMES_UI_IMAGE_ROOTS`. Details in [security.md](security.md#files-and-media).
+and anything in `AGENTBOX_UI_IMAGE_ROOTS`. Details in [security.md](security.md#files-and-media).
 
 ## Inbox and notifications
 
@@ -246,7 +246,7 @@ Bundled plugins (`server/plugins/<id>/`: `plugin.json`, `server.mjs`, `demo.mjs`
 ```mermaid
 flowchart LR
   client["App (phone, desktop, web build)<br/>GenericBoard, PluginDetail"] -->|"/api/plugins/* (auth gate)"| host
-  subgraph backend["hermes-ui backend"]
+  subgraph backend["agentbox-ui backend"]
     host["plugins/host.mjs<br/>load, import check, files"] --> core["plugins/core.mjs<br/>registry, capabilities,<br/>settings, approvals, routes"]
     core -->|ctx| plugin["server/plugins/&lt;id&gt;/server.mjs"]
     core --> files[("data/plugins/<br/>config, secrets, storage")]
@@ -281,6 +281,6 @@ flowchart LR
 | `docs/` | This documentation and the [decision records](decisions/README.md). |
 | `store/` | App store listing texts and form drafts. |
 | `site/` | The GitHub Pages site around the web app: landing page, privacy policy, support ([site/README.md](../site/README.md)). |
-| `bin/` | Root wrapper for the `hermes-ui` CLI. |
+| `bin/` | Root wrapper for the `agentbox-ui` CLI. |
 | `scripts/` | Setup helpers for a fresh machine, the release tarball, the Pages build, screenshot scripts. |
 | `data/` | Runtime state, created on first start, never committed ([secrets-and-state.md](secrets-and-state.md)). |

@@ -121,7 +121,7 @@ export function PluginsSection() {
   return (
     <View className="gap-6" testID="plugins-section">
       <View className={cn('gap-3', D && 'flex-row items-center')}>
-        <Text className="flex-1 text-sm text-muted-foreground">{t('Plugins erweitern Hermes UI um eigene Tabs. Sie laufen auf dem Backend, mit dessen Rechten; die App zeigt nur ihre Ansichten.')}</Text>
+        <Text className="flex-1 text-sm text-muted-foreground">{t('Plugins erweitern Agentbox UI um eigene Tabs. Sie laufen auf dem Backend, mit dessen Rechten; die App zeigt nur ihre Ansichten.')}</Text>
         <Button onPress={() => setInstall(true)} testID="plugin-install-open" size={D ? 'sm' : 'default'}>
           <Icon as={Download} size={14} tone="primary-foreground" /><Text>{t('Plugin installieren')}</Text>
         </Button>

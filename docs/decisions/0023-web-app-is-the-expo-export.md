@@ -20,7 +20,7 @@ Two constraints shaped the details:
 - **Installed copies of the old PWA** must keep working: their service worker, their Web Push
   subscription and their pairing. Nobody should have to reinstall or pair again.
 - **Base path.** One build has to run at `/` (a local backend, the desktop app), below any prefix a
-  reverse proxy puts in front (`HERMES_UI_BASE_PATH`, e.g. `/hermes` on an agentbox) and below
+  reverse proxy puts in front (`AGENTBOX_UI_BASE_PATH`, e.g. `/hermes` on an agentbox) and below
   `/<repo>/app/` on GitHub Pages. The old UI used relative asset paths. Expo Router cannot: it inlines
   `EXPO_BASE_URL` (`experiments.baseUrl`) into the bundle at build time, for asset and chunk URLs and for
   the router's own base.
@@ -31,9 +31,9 @@ Two constraints shaped the details:
   around the same web export) run the same code. `web/` is deleted, with its e2e suite, its screenshots,
   `scripts/measure-ui.mjs`, `scripts/ui-compare.mjs`, the `web` workspace and its CI job.
   `npm run build` at the root builds `app/dist-web` (`npm --prefix app run web:export`), the backend's
-  default `HERMES_UI_DIR`.
-- **One build, placeholder base.** `web:export` builds with the base `/__hermes_ui_base__`. The backend
-  replaces it with `HERMES_UI_BASE_PATH` (empty at `/`) in `index.html` and the JS bundles while it
+  default `AGENTBOX_UI_DIR`.
+- **One build, placeholder base.** `web:export` builds with the base `/__agentbox_ui_base__`. The backend
+  replaces it with `AGENTBOX_UI_BASE_PATH` (empty at `/`) in `index.html` and the JS bundles while it
   serves them (`server/src/page.mjs`, cached per file mtime), and adds `<base href>` plus a page-config
   meta tag (base path, auth mode, pairing URL). Static copies (desktop app, GitHub Pages, the release's
   web zip, the UI tests) get the same replacement once, in the files, from `app/scripts/web-base.mjs`.
@@ -41,7 +41,7 @@ Two constraints shaped the details:
   script's name.
 - **Served by a backend = same origin.** The page-config meta tag tells the app a backend served it. The
   app then talks to that backend on its own origin with the HttpOnly device cookie (target kind `origin`,
-  `app/src/lib/transport.web.ts`): in token mode after a sign-in with `HERMES_UI_TOKEN` on the pairing
+  `app/src/lib/transport.web.ts`): in token mode after a sign-in with `AGENTBOX_UI_TOKEN` on the pairing
   screen (`POST /api/login`), in proxy mode through the proxy's own sign-in (the app shows a notice).
   "Forget connection" signs out. Pairing with another backend over iroh from such a page still works.
 - **PWA from `app/public/`:** an `index.html` template (theme colours, apple-touch-icon, manifest link),
@@ -59,7 +59,7 @@ Two constraints shaped the details:
     cookie is unchanged: still signed in.
   - GitHub Pages: the landing page sits at the site root, the app at `/app/` (`scripts/build-pages.mjs`).
     The worker stays at the root, where old installs registered it, and handles only the app's URLs
-    (`self.HERMES_UI_APP_PATH = 'app/'`); the page registers `../sw.js`. The Pages manifest gets
+    (`self.AGENTBOX_UI_APP_PATH = 'app/'`); the page registers `../sw.js`. The Pages manifest gets
     `id` = the site root, the identity Chrome gave the old install (it had no id and started at the
     root), so Chrome moves that install's `start_url` and scope to `/app/`.
   - Pairing: the old UI kept its iroh pairing in `localStorage` under `hk_remote`. The app takes it over
@@ -84,7 +84,7 @@ Two constraints shaped the details:
 | Pairing and device identity stored in | Keychain / Keystore | `localStorage` (the iroh key is iroh-fetch's own entry) | macOS Keychain |
 | Cache | JSON files | IndexedDB | IndexedDB |
 | Notifications with the app closed | FCM (Android, optional); keep-alive foreground service while the agent works (Android) | Web Push (VAPID). On iOS only for an app installed to the home screen. No keep-alive: a tab receives live events only while it is open | system notifications while the app runs (it stays in the tray) |
-| Share sheet "Share → Hermes UI" | Android | no share target; `?compose=<text>` instead | – |
+| Share sheet "Share → Agentbox UI" | Android | no share target; `?compose=<text>` instead | – |
 | Camera, microphone | expo-camera, expo-audio | `getUserMedia` and `MediaRecorder` (WebM/Opus in Chromium, MP4/AAC in WebKit); the browser asks per site | the same APIs in WKWebView; macOS asks once per app |
 | Haptics | yes | no | no |
 | Files from chats | share sheet | download through the browser | Downloads folder, Open in default app |
@@ -103,7 +103,7 @@ Two constraints shaped the details:
   touch sizing rules ([ADR 0011](0011-touch-sizing-desktop-unchanged.md)) stay in its base components.
 - Initial JS is larger than the old UI's (ADR 0012: about 680 KB vs. 360 KB gzip); the shell cache of
   the service worker makes the second start independent of it.
-- Still missing compared with the old UI: a "Pair device" dialog in the UI (pair with `hermes-ui pair`
+- Still missing compared with the old UI: a "Pair device" dialog in the UI (pair with `agentbox-ui pair`
   on the host) and the Paseo deep link.
 - The landing page and its screenshots live in `site/` ([site/README.md](../../site/README.md)).
 
@@ -112,7 +112,7 @@ Two constraints shaped the details:
 - **Keep `web/` as the browser UI:** every feature twice, and it was already behind the app.
 - **Relative asset paths like the old build:** Expo Router writes absolute URLs and its base at build
   time; rewriting them relative would mean patching the router.
-- **One build per base path:** a release could not serve an arbitrary `HERMES_UI_BASE_PATH`, and the
+- **One build per base path:** a release could not serve an arbitrary `AGENTBOX_UI_BASE_PATH`, and the
   backend would need a build step at start.
 - **Base path at runtime only (`<base href>`):** covers `index.html`'s relative URLs, not the bundle's
   chunk URLs or the router's base; the placeholder covers both with one string replacement.

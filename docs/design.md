@@ -1,6 +1,6 @@
 # Design
 
-Hermes UI is a tool you glance at many times a day: which chats need me, what is running, what just
+Agentbox UI is a tool you glance at many times a day: which chats need me, what is running, what just
 finished. The design keeps that calm and fast. This page describes the direction, the tokens as they
 are in the code, and the rules that came out of real use. Phone-specific standards are in
 [mobile-audit.md](mobile-audit.md).
@@ -197,11 +197,11 @@ The accent stays the same in both themes.
 
 English is the default; German is built in. German strings are the source keys and the English texts
 live in `shared/i18n-en.ts`. The app follows the device's (in a browser: the browser's) language. Texts
-the backend generates (card activity lines, notification labels) follow `HERMES_UI_LANG`.
+the backend generates (card activity lines, notification labels) follow `AGENTBOX_UI_LANG`.
 
 ## Naming
 
-The product is called **Hermes UI** everywhere a user sees a name: page title, PWA manifest,
+The product is called **Agentbox UI** everywhere a user sees a name: page title, PWA manifest,
 Home Screen title, app name, icons. "Kanban" describes the layout, not the product.
 
 ## Checking a design change

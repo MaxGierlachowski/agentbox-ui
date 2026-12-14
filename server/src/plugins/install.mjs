@@ -45,7 +45,7 @@ export async function download(fetchImpl, url, { max, timeoutMs, accept = '*/*',
   try {
     let res;
     try {
-      res = await fetchImpl(url, { redirect: 'follow', signal: ac.signal, headers: { Accept: accept, 'User-Agent': 'hermes-ui' } });
+      res = await fetchImpl(url, { redirect: 'follow', signal: ac.signal, headers: { Accept: accept, 'User-Agent': 'agentbox-ui' } });
     } catch (err) { throw fail(`download failed: ${why(err)}`, 502); }
     const final = res.url || url;
     if (!/^https:\/\//i.test(final)) throw fail('download failed: redirected to a URL that is not https', 502);

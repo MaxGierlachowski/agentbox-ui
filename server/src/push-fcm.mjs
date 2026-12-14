@@ -1,5 +1,5 @@
 // Native push for the Android app through Firebase Cloud Messaging (HTTP v1 API), next to Web Push.
-// Off unless HERMES_UI_FCM_SERVICE_ACCOUNT points to a Firebase service-account JSON (from the
+// Off unless AGENTBOX_UI_FCM_SERVICE_ACCOUNT points to a Firebase service-account JSON (from the
 // Firebase project the app was built with: its google-services.json and this key belong together).
 // No dependency: the OAuth2 token comes from a self-signed JWT (RS256, node:crypto).
 
@@ -60,7 +60,7 @@ export class FcmSender {
     const message = {
       token,
       data,
-      notification: { title: payload.title || 'Hermes UI', body: payload.body || '' },
+      notification: { title: payload.title || 'Agentbox UI', body: payload.body || '' },
       android: {
         priority: urgent ? 'HIGH' : 'NORMAL',
         ttl: `${ttl}s`,

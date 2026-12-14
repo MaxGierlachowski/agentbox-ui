@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// hermes-ui CLI: `serve` runs the headless backend (API + live stream on 127.0.0.1, optional UI and
+// agentbox-ui CLI: `serve` runs the headless backend (API + live stream on 127.0.0.1, optional UI and
 // remote access); `pair` prints a one-time pairing link + QR for a phone/tablet; `status` shows state;
 // `notify` puts a message from a script into the inbox (POST /api/notify).
 
@@ -8,41 +8,41 @@ import { loadConfig } from '../src/config.mjs';
 
 const [cmd = 'serve', ...rest] = process.argv.slice(2);
 
-const HELP = `hermes-ui – Kanban board for Hermes Agent sessions
+const HELP = `agentbox-ui – Kanban board for Hermes Agent sessions
 
 Usage:
-  hermes-ui serve [options]   start the backend (default)
-  hermes-ui pair              print a pairing link + QR code for a remote device
-  hermes-ui status            show backend, Hermes, Paseo and remote status
-  hermes-ui install-gateway   download + verify the iroh-gateway binary now (otherwise on the first iroh start)
-  hermes-ui notify --title <t> [--group <g>] [--level info|warn|error] [--session <id>] [--url <url>] [--text <md>]
+  agentbox-ui serve [options]   start the backend (default)
+  agentbox-ui pair              print a pairing link + QR code for a remote device
+  agentbox-ui status            show backend, Hermes, Paseo and remote status
+  agentbox-ui install-gateway   download + verify the iroh-gateway binary now (otherwise on the first iroh start)
+  agentbox-ui notify --title <t> [--group <g>] [--level info|warn|error] [--session <id>] [--url <url>] [--text <md>]
                               put a message into the inbox (text from --text or stdin, Markdown); uses
-                              HERMES_UI_NOTIFY_TOKEN if set, else HERMES_UI_TOKEN
-  hermes-ui help
+                              AGENTBOX_UI_NOTIFY_TOKEN if set, else AGENTBOX_UI_TOKEN
+  agentbox-ui help
 
 Options (each also as env var, see README):
-  --port <n>            HERMES_UI_PORT         local port (default 8787)
-  --host <addr>         HERMES_UI_HOST         loopback address to bind (127.0.0.1, ::1 or localhost)
-  --remote <mode>       HERMES_UI_REMOTE       off | iroh | tailscale-funnel | tailscale-serve | cloudflare
-  --auth token|proxy    HERMES_UI_AUTH         token (standalone, default) or proxy (behind a reverse proxy
-                                               such as agentbox; needs HERMES_UI_PROXY_SECRET in the environment)
-  --base-path <path>    HERMES_UI_BASE_PATH    URL prefix the browser sees, e.g. /hermes
-  --pairing-url <url>   HERMES_UI_PAIRING_URL  proxy mode: the proxy's device pairing page
-  --ui on|off           HERMES_UI_SERVE_UI     serve the bundled UI or run headless
-  --ui-url <url>        HERMES_UI_URL          public URL of the static UI used in iroh pairing links
+  --port <n>            AGENTBOX_UI_PORT         local port (default 8787)
+  --host <addr>         AGENTBOX_UI_HOST         loopback address to bind (127.0.0.1, ::1 or localhost)
+  --remote <mode>       AGENTBOX_UI_REMOTE       off | iroh | tailscale-funnel | tailscale-serve | cloudflare
+  --auth token|proxy    AGENTBOX_UI_AUTH         token (standalone, default) or proxy (behind a reverse proxy
+                                               such as agentbox; needs AGENTBOX_UI_PROXY_SECRET in the environment)
+  --base-path <path>    AGENTBOX_UI_BASE_PATH    URL prefix the browser sees, e.g. /hermes
+  --pairing-url <url>   AGENTBOX_UI_PAIRING_URL  proxy mode: the proxy's device pairing page
+  --ui on|off           AGENTBOX_UI_SERVE_UI     serve the bundled UI or run headless
+  --ui-url <url>        AGENTBOX_UI_URL          public URL of the static UI used in iroh pairing links
   --hermes-home <dir>   HERMES_HOME            Hermes data dir (default ~/.hermes)
-  --paseo auto|off      HERMES_UI_PASEO        Paseo agent integration
+  --paseo auto|off      AGENTBOX_UI_PASEO        Paseo agent integration
   --paseo-url <ws-url>  PASEO_DAEMON_URL       Paseo daemon (default from paseo-mcp config or ws://127.0.0.1:6767/ws)
   --iroh-relay <url>    IROH_RELAY_URL         own iroh relay instead of the public n0 relays
-  --data-dir <dir>      HERMES_UI_DATA_DIR     board, inbox, automations, media, devices, push keys
-  --env-file <file>     HERMES_UI_ENV_FILE     .env file to read (default ./.env)
+  --data-dir <dir>      AGENTBOX_UI_DATA_DIR     board, inbox, automations, media, devices, push keys
+  --env-file <file>     AGENTBOX_UI_ENV_FILE     .env file to read (default ./.env)
 `;
 
 async function api(path, init = {}, { notify = false } = {}) {
   const cfg = loadConfig(rest);
-  // Proxy mode has no board token: only notify (with HERMES_UI_NOTIFY_TOKEN) and health work from here.
+  // Proxy mode has no board token: only notify (with AGENTBOX_UI_NOTIFY_TOKEN) and health work from here.
   if (cfg.auth === 'proxy' && !(notify && cfg.notifyToken) && path !== '/api/health') {
-    throw new Error(notify ? 'HERMES_UI_AUTH=proxy: set HERMES_UI_NOTIFY_TOKEN to notify from scripts' : 'not available with HERMES_UI_AUTH=proxy (devices are paired by the proxy)');
+    throw new Error(notify ? 'AGENTBOX_UI_AUTH=proxy: set AGENTBOX_UI_NOTIFY_TOKEN to notify from scripts' : 'not available with AGENTBOX_UI_AUTH=proxy (devices are paired by the proxy)');
   }
   const token = (notify && cfg.notifyToken) || cfg.token;
   const host = cfg.host.includes(':') ? `[${cfg.host}]` : cfg.host;

@@ -30,7 +30,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
   static getDerivedStateFromProps(props: { resetKey?: string }, state: { error: Error | null; key?: string }) {
     return props.resetKey !== state.key ? { error: null, key: props.resetKey } : null
   }
-  componentDidCatch(error: Error) { console.error('[hermes-ui] render error', error) }
+  componentDidCatch(error: Error) { console.error('[agentbox-ui] render error', error) }
   render() {
     if (this.state.error) return <ErrorView error={this.state.error} onRetry={() => this.setState({ error: null })} onClose={this.props.onClose} />
     return this.props.children

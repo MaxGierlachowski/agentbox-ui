@@ -1,6 +1,6 @@
 // Example plugin: a three-column board kept in its own storage, no external I/O. It uses every detail
 // section and the approval flow of an external action, and is the plugin host's test fixture
-// (server/test/plugins.test.mjs). Shown only with HERMES_UI_PLUGINS_DEV=on and in the app's demo.
+// (server/test/plugins.test.mjs). Shown only with AGENTBOX_UI_PLUGINS_DEV=on and in the app's demo.
 import { definePlugin, boardView, detailView, PluginError } from '../../src/plugins/api.mjs';
 
 const TEXT = {

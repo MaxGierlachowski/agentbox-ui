@@ -2,6 +2,7 @@
 .env
 data/
 .secrets/
+agentbox-ui-secrets-*
 hermes-ui-secrets-*
 *.age
 

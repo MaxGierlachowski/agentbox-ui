@@ -1,6 +1,6 @@
 // Prepares the backend sidecar for `tauri build` / `tauri dev`:
 //   1. bundles the backend (server/, ESM + its npm dependencies) into one file with esbuild,
-//      src-tauri/resources/server/hermes-ui.mjs (a Tauri resource),
+//      src-tauri/resources/server/agentbox-ui.mjs (a Tauri resource),
 //   2. copies the Node.js binary running this script to src-tauri/binaries/node-<target triple>
 //      (a Tauri "externalBin" sidecar), so the app runs the backend without a Node install.
 // The Node version is the repo's pin (.nvmrc). Both outputs are git-ignored build artefacts.
@@ -13,9 +13,9 @@ const here = path.dirname(new URL(import.meta.url).pathname)
 const tauri = path.resolve(here, '..', 'src-tauri')
 const repo = path.resolve(here, '..', '..')
 
-const out = path.join(tauri, 'resources', 'server', 'hermes-ui.mjs')
+const out = path.join(tauri, 'resources', 'server', 'agentbox-ui.mjs')
 await esbuild.build({
-  entryPoints: [path.join(repo, 'server', 'bin', 'hermes-ui.mjs')],
+  entryPoints: [path.join(repo, 'server', 'bin', 'agentbox-ui.mjs')],
   outfile: out,
   bundle: true,
   platform: 'node',

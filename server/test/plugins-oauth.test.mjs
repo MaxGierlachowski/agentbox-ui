@@ -412,7 +412,7 @@ describe('host: token file and the callback page', () => {
   });
 
   test('the callback route answers without auth (400 for a bad state), every other oauth route needs auth', async () => {
-    const srv = await startServer({ HERMES_UI_TOKEN: 'test-board-token-0123456789' });
+    const srv = await startServer({ AGENTBOX_UI_TOKEN: 'test-board-token-0123456789' });
     try {
       const cb = await fetch(`${srv.base}/api/plugins/mails/oauth/callback?code=x&state=forged`);
       assert.equal(cb.status, 400);

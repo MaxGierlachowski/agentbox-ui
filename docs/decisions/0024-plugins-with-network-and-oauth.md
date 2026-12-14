@@ -34,7 +34,7 @@ of their own, so a plugin could not hold a connection to an API itself.
    `scopes`, `pkce: true`, `clientIdSetting`, `clientSecretSetting?`, `extraParams?`, `when?`). Every host the
    backend itself calls (token, revoke, account) must also be a `net:` capability, so the consent dialog lists
    all of them. The client id and secret are the plugin's own settings (the user's OAuth client), never
-   shipped with Hermes UI.
+   shipped with Agentbox UI.
    - **Flow:** authorization code with PKCE (S256) and a random one-time `state` (10 minutes). The redirect
      goes to the backend's own loopback address, `http://127.0.0.1:<port><base>/api/plugins/<id>/oauth/callback`
      (a desktop-app OAuth client accepts any loopback port). This route is the only plugin route outside the

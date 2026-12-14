@@ -70,12 +70,12 @@ function fakeCaddy(backendPort: number, authenticated: boolean): Promise<{ base:
   })
 }
 
-const env = { HERMES_UI_DIR: DIST, HERMES_UI_LANG: 'en', HERMES_UI_AUTOMATIONS: 'off' }
+const env = { AGENTBOX_UI_DIR: DIST, AGENTBOX_UI_LANG: 'en', AGENTBOX_UI_AUTOMATIONS: 'off' }
 let plain: Server, proxy: Server, caddy: Awaited<ReturnType<typeof fakeCaddy>>, caddyNoAuth: Awaited<ReturnType<typeof fakeCaddy>>
 test.beforeAll(async () => {
   test.skip(!fs.existsSync(path.join(DIST, 'index.html')), 'no web export (npm run web:export)')
-  plain = await startServer({ ...env, HERMES_UI_TOKEN: TOKEN }, { stateDb: sampleState })
-  proxy = await startServer({ ...env, HERMES_UI_AUTH: 'proxy', HERMES_UI_PROXY_SECRET: SECRET, HERMES_UI_BASE_PATH: '/hermes', HERMES_UI_PAIRING_URL: '/devices/?pair=1' }, { stateDb: sampleState })
+  plain = await startServer({ ...env, AGENTBOX_UI_TOKEN: TOKEN }, { stateDb: sampleState })
+  proxy = await startServer({ ...env, AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: SECRET, AGENTBOX_UI_BASE_PATH: '/hermes', AGENTBOX_UI_PAIRING_URL: '/devices/?pair=1' }, { stateDb: sampleState })
   caddy = await fakeCaddy(proxy.port, true)
   caddyNoAuth = await fakeCaddy(proxy.port, false)
 })
@@ -85,14 +85,14 @@ test.afterAll(async () => {
 })
 
 const signIn = async (page: Page) => {
-  await page.getByPlaceholder(/HERMES_UI_TOKEN/).fill(TOKEN)
+  await page.getByPlaceholder(/AGENTBOX_UI_TOKEN/).fill(TOKEN)
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
 test('standalone: token sign-in, the device cookie keeps it, ?compose= prefills a new chat', async ({ page }) => {
   await page.goto(`${plain.base}/?compose=Summarise%20the%20release`)
   await expect(page.getByTestId('sign-in-token')).toBeVisible()
-  await page.getByPlaceholder(/HERMES_UI_TOKEN/).fill('wrong-token')
+  await page.getByPlaceholder(/AGENTBOX_UI_TOKEN/).fill('wrong-token')
   await page.getByRole('button', { name: 'Sign in' }).click()
   await expect(page.getByText('Wrong token')).toBeVisible()
   await signIn(page)
@@ -155,7 +155,7 @@ test('PWA: manifest and service worker below the base path', async ({ page }) =>
     return { url: url.pathname, body: await (await fetch(url)).json() }
   })
   expect(manifest.url).toBe('/hermes/manifest.webmanifest')
-  expect(manifest.body).toMatchObject({ start_url: './', scope: './', display: 'standalone', name: 'Hermes UI' })
+  expect(manifest.body).toMatchObject({ start_url: './', scope: './', display: 'standalone', name: 'Agentbox UI' })
   expect(manifest.body.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']))
   expect(await page.evaluate(() => document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href'))).toBe('apple-touch-icon.png')
   const reg = await page.evaluate(async () => {
@@ -167,11 +167,11 @@ test('PWA: manifest and service worker below the base path', async ({ page }) =>
 
 test('PWA: an install of the old web UI (its sw.js at the same path) is taken over in place', async ({ page }) => {
   // A copy of the build whose sw.js is first the old web UI's worker (no fetch handler, its own cache).
-  const ui = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-e2e-ui-'))
+  const ui = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-e2e-ui-'))
   fs.cpSync(DIST, ui, { recursive: true })
   const swNew = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8')
   fs.writeFileSync(path.join(ui, 'sw.js'), `// old web UI worker\nself.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open('old-web-ui').then((c) => c.put('marker', new Response('old')))) })\nself.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()))\nself.addEventListener('push', () => {})\n`)
-  const srv = await startServer({ ...env, HERMES_UI_DIR: ui, HERMES_UI_TOKEN: TOKEN }, { stateDb: sampleState })
+  const srv = await startServer({ ...env, AGENTBOX_UI_DIR: ui, AGENTBOX_UI_TOKEN: TOKEN }, { stateDb: sampleState })
   try {
     await page.goto(`${srv.base}/`)
     await signIn(page)
@@ -182,7 +182,7 @@ test('PWA: an install of the old web UI (its sw.js at the same path) is taken ov
     await page.reload()
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration())?.update() })
     await expect.poll(() => page.evaluate(() => caches.keys()), { timeout: 15_000 }).not.toContain('old-web-ui')
-    await expect.poll(() => page.evaluate(() => caches.keys())).toContain('hermes-ui-shell-v1')
+    await expect.poll(() => page.evaluate(() => caches.keys())).toContain('agentbox-ui-shell-v1')
     expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(1)
     // Still signed in, same app.
     await page.reload()

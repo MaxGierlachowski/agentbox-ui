@@ -13,7 +13,7 @@ const messages = Array.from({ length: 150 }, (_, i) => ({ role: i % 2 ? 'assista
 const media = [{ afterMsgId: 10, kind: 'image', url: '/api/media/s/early.png' }, { afterMsgId: 140, kind: 'image', url: '/api/media/s/late.png' }];
 let srv;
 
-before(async () => { srv = await startServer({ HERMES_UI_TOKEN: TOKEN }, { sessions: [{ id: 's', messages }], data: { 'board.json': { media: { s: media } } } }); });
+before(async () => { srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN }, { sessions: [{ id: 's', messages }], data: { 'board.json': { media: { s: media } } } }); });
 after(() => srv?.stop());
 
 const get = async (p) => {

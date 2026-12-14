@@ -7,15 +7,15 @@
   <key>ProgramArguments</key>
   <array>
     <string>/usr/local/bin/node</string>
-    <string>/path/to/hermes-ui/bin/hermes-ui.mjs</string>
+    <string>/path/to/agentbox-ui/bin/agentbox-ui.mjs</string>
     <string>serve</string>
     <string>--remote</string>
     <string>iroh</string>
   </array>
-  <key>WorkingDirectory</key><string>/path/to/hermes-ui</string>
+  <key>WorkingDirectory</key><string>/path/to/agentbox-ui</string>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>/tmp/hermes-ui.log</string>
-  <key>StandardErrorPath</key><string>/tmp/hermes-ui.log</string>
+  <key>StandardOutPath</key><string>/tmp/agentbox-ui.log</string>
+  <key>StandardErrorPath</key><string>/tmp/agentbox-ui.log</string>
 </dict>
 </plist>

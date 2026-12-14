@@ -128,7 +128,7 @@ mod tests {
 
     #[test]
     fn never_overwrites() {
-        let dir = std::env::temp_dir().join(format!("hermes-ui-files-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("agentbox-ui-files-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("r.pdf"), "x").unwrap();
         fs::write(dir.join("r (1).pdf"), "x").unwrap();

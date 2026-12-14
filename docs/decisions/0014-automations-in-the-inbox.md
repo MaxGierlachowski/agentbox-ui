@@ -6,7 +6,7 @@
 ## Context
 
 Hermes cron jobs, webhook runs and small scripts usually report to a chat channel. That channel should
-go away: everything that reports something should arrive in the Hermes UI inbox instead, with push to
+go away: everything that reports something should arrive in the Agentbox UI inbox instead, with push to
 the phone, grouped by job, and with a jump into the run's chat when there is one.
 
 Cron and webhook sessions are deliberately hidden from the board (`systemSources` in `store.mjs`,
@@ -56,15 +56,15 @@ Hermes keeps several records of a cron run (`$HERMES_HOME/cron/`), checked again
    answer; else the one that ended within 5 minutes. No-agent scripts have no chat.
 5. **Idempotent across restarts:** entry ids come from the run (`cron:<job>:<archive>`,
    `webhook:<session>`); a cursor in `<data-dir>/automations.json` remembers how far the scan got. The
-   first start begins at "now" (`HERMES_UI_AUTOMATIONS_BACKFILL_HOURS` reaches back N hours), so old runs
+   first start begins at "now" (`AGENTBOX_UI_AUTOMATIONS_BACKFILL_HOURS` reaches back N hours), so old runs
    never flood the inbox. Archives become visible by rename after they were written, so the scan looks
    10 minutes behind the cursor and remembers what it saw there.
 6. **The same error again** (same source, group, title and text) is folded into the newest entry of its
    group: a repeat counter, the newer time, unread again, one push. A job that fails every 5 minutes is
    one entry, not hundreds.
-7. **`POST /api/notify`** (and `hermes-ui notify`) is the way for scripts and other Hermes profiles on the
+7. **`POST /api/notify`** (and `agentbox-ui notify`) is the way for scripts and other Hermes profiles on the
    same machine: `{title, text?, group?, level?, sessionId?, url?}`, at most 64 KB, the board token or a
-   notify-only token (`HERMES_UI_NOTIFY_TOKEN`) that can call nothing else. Source `notify`, level
+   notify-only token (`AGENTBOX_UI_NOTIFY_TOKEN`) that can call nothing else. Source `notify`, level
    `error` counts as a failure.
 8. **Continuing in a cron or webhook chat works:** Hermes' gateway (`tui_gateway`, `session.resume` +
    `prompt.submit`) does not check a session's source or end reason; the first prompt reopens it. So
@@ -83,15 +83,15 @@ Hermes keeps several records of a cron run (`$HERMES_HOME/cron/`), checked again
 - Depends on the archive format (`cron/scheduler.py`, `cron/scheduler_prompt.py`); a format change
   shows up as unexpected errors ("Run archive unreadable") rather than silently lost reports, and is
   covered by fixture tests (`server/test/automations.test.mjs`).
-- Webhook reports are as frequent as Hermes' webhook replies; `HERMES_UI_AUTOMATIONS_IGNORE` leaves out
-  noisy jobs or routes. Retention is the inbox's (`HERMES_UI_INBOX_DAYS`, `HERMES_UI_INBOX_MAX`); with
-  many automations a larger `HERMES_UI_INBOX_MAX` keeps more chat history.
+- Webhook reports are as frequent as Hermes' webhook replies; `AGENTBOX_UI_AUTOMATIONS_IGNORE` leaves out
+  noisy jobs or routes. Retention is the inbox's (`AGENTBOX_UI_INBOX_DAYS`, `AGENTBOX_UI_INBOX_MAX`); with
+  many automations a larger `AGENTBOX_UI_INBOX_MAX` keeps more chat history.
 
 ## Alternatives considered
 
 - **`deliveries.db` / `executions.db`:** empty content, pruned, `suppressed` ambiguous (see Context).
-- **A delivery target in Hermes that posts to Hermes UI:** would need changes to Hermes' configuration
-  per job and misses `deliver: local`; Hermes UI does not write Hermes' configuration.
+- **A delivery target in Hermes that posts to Agentbox UI:** would need changes to Hermes' configuration
+  per job and misses `deliver: local`; Agentbox UI does not write Hermes' configuration.
 - **All cron / webhook sessions as inbox entries:** thousands a week, almost all silent.
 - **Text heuristics ("nothing to report", "no changes"):** language-dependent and unreliable; only
   Hermes' documented silence marker counts.

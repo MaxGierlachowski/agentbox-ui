@@ -30,7 +30,7 @@ class RequestOptions : Record {
   @Field val method: String = "GET"
   @Field val path: String = "/"
   @Field val headers: List<List<String>> = emptyList()
-  /** UTF-8 request body (the hermes-ui API is JSON only; images and audio travel base64 inside it). */
+  /** UTF-8 request body (the agentbox-ui API is JSON only; images and audio travel base64 inside it). */
   @Field val body: String? = null
   @Field val timeoutMs: Double = 30_000.0
 }

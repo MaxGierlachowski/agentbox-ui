@@ -8,7 +8,7 @@
 //   - demo mode:     a stand-in that answers from sample data (demo.ts).
 //
 // Everything above this file (store, screens) only sees paths like /api/sessions. Behind a reverse proxy
-// (an agentbox serves Hermes UI below /hermes) an iroh target carries `base`, and every path is sent as
+// (an agentbox serves Agentbox UI below /hermes) an iroh target carries `base`, and every path is sent as
 // {base}/api/… (withBase below); the pairing call too, which the agentbox answers itself.
 import { cleanBasePath } from '@shared/pairing'
 import { withBase } from './base-path'

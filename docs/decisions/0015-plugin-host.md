@@ -5,7 +5,7 @@
 
 ## Context
 
-Hermes UI should get additions that anyone can switch on and configure, like the plugin systems of
+Agentbox UI should get additions that anyone can switch on and configure, like the plugin systems of
 Paseo and Hermes. The first one is a "Mails" tab next to Board and Inbox: one card per mail thread in
 columns, a summary of the whole thread, proposed actions and a reply draft per thread, approve as a
 draft or send, feedback and regenerate. It has to work with any mail connector, on every client
@@ -39,7 +39,7 @@ What others do (research before this record):
    move third-party plugins into a child process without changing the API.
 4. **Anyone can switch plugins on and configure them** in Settings → Plugins. State lives on the backend
    in `<data>/plugins/config.json` (0600); secrets (settings of type `secret`) in
-   `<data>/plugins/secrets.json` (0600) or `HERMES_UI_PLUGIN_<ID>_<KEY>`, write-only: no API response
+   `<data>/plugins/secrets.json` (0600) or `AGENTBOX_UI_PLUGIN_<ID>_<KEY>`, write-only: no API response
    contains them. Switching on shows the requested capabilities and needs consent; a newer version that
    asks for more waits for consent again (state `consent`). No install from a URL in v1.
 5. **Capabilities, default deny:** `storage`, `inbox`, `push`, `hermes.chat` (create a prefilled chat in
@@ -51,14 +51,14 @@ What others do (research before this record):
    client's confirmation showing the backend's summary, and a server-issued approval: a one-time token,
    valid 5 minutes, bound to the item revision and a hash of the exact content. A changed or stale draft
    cannot be sent with an old approval. Every external action leaves an inbox entry (who, what, when).
-7. **AI work and connector access stay in Hermes.** Hermes UI holds no mail credentials and no LLM keys.
+7. **AI work and connector access stay in Hermes.** Agentbox UI holds no mail credentials and no LLM keys.
    The companion Hermes plugin uses `ctx.call_mcp` (Hermes' own default-deny `mcp_allowlist`) for
    mailbox I/O and `ctx.llm.complete_structured` (schema-validated, **no tools**) for summaries,
    proposals and drafts; mail content is marked as untrusted data. A prompt injection in a mail cannot
    make an agent with tools act.
    *Later:* Mails now reaches the mailbox through its own provider connection and does the AI work through
    `hermes.llm` (the gateway's tool-less `llm.oneshot`); the companion is gone ([ADR 0024](0024-plugins-with-network-and-oauth.md),
-   [ADR 0025](0025-mails-provider-only.md)). Hermes UI still holds no LLM keys.
+   [ADR 0025](0025-mails-provider-only.md)). Agentbox UI still holds no LLM keys.
 8. **Mobile and compatibility.** Plugin tabs are additive: Board and Inbox look and behave exactly the
    same when no plugin is on (checked with screenshots before/after). Clients send their `viewVersion`
    and the language with each view request; the backend answers 426 to clients that are too old.
@@ -96,8 +96,8 @@ What others do (research before this record):
   device (App Store 2.5.2, XSS reaches the bearer token). Not for v1.
 - **WebView/iframe views (MCP Apps style):** expressive, but not native, fragile in WKWebView and under
   App Store 4.7 duties. A possible later escape hatch.
-- **Mail access in the Hermes UI backend (IMAP/SMTP, OAuth):** would put credentials and an LLM key into
-  Hermes UI and duplicate what Hermes already has (MCP servers, model access). Rejected.
+- **Mail access in the Agentbox UI backend (IMAP/SMTP, OAuth):** would put credentials and an LLM key into
+  Agentbox UI and duplicate what Hermes already has (MCP servers, model access). Rejected.
 - **A full agent run per mail (tools on):** a prompt injection in a mail could make it act. The companion
   uses tool-less structured completions instead; anything that needs tools goes into a visible chat.
 - **Device scopes for send:** sending is gated by setting + confirmation + approval hash in v1; per-device

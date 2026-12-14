@@ -152,7 +152,7 @@ let srv;
 const now = Date.now() / 1000;
 
 test.before(async () => {
-  srv = await startServer({ HERMES_UI_TOKEN: TOKEN }, {
+  srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN }, {
     sessions: [
       { id: 'card-due', title: 'Rechnung prüfen', messages: [{ role: 'user', content: 'Prüfe die Rechnung' }, { role: 'assistant', content: 'Erledigt.' }] },
       { id: 'card-later', title: 'Release planen', messages: [{ role: 'user', content: 'Plane das Release' }, { role: 'assistant', content: 'Mache ich.' }] },

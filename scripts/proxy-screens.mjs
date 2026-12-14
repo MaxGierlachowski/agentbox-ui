@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Screenshots of the real backend + the web app (app/dist-web) in both auth modes, in Chromium and WebKit, desktop
 // (1440×900) and phone (390×844):
-//   - standalone (HERMES_UI_AUTH=token) at /, signed in with the board token,
+//   - standalone (AGENTBOX_UI_AUTH=token) at /, signed in with the board token,
 //   - proxy mode below /hermes/ behind a stand-in for agentbox's Caddy (strips the prefix like
 //     handle_path, sets X-Agentbox-User and the proxy secret), plus the 401 page without the headers.
 // Sample data: a generic state.db (chats, cron runs) and inbox entries from POST /api/notify.
@@ -81,9 +81,9 @@ const NOTES = [
   { title: 'Deploy failed', group: 'Deploys', level: 'error', text: 'Staging deploy stopped at the migration step. See the log.' },
 ];
 
-const env = { HERMES_UI_DIR: WEB_DIST, HERMES_UI_LANG: 'en', HERMES_UI_AUTOMATIONS: 'off' };
-const plain = await startServer({ ...env, HERMES_UI_TOKEN: TOKEN }, { stateDb: sampleState });
-const proxy = await startServer({ ...env, HERMES_UI_AUTH: 'proxy', HERMES_UI_PROXY_SECRET: SECRET, HERMES_UI_BASE_PATH: '/hermes', HERMES_UI_PAIRING_URL: '/devices/?pair=1', HERMES_UI_NOTIFY_TOKEN: 'screens-notify-token-0123456789' }, { stateDb: sampleState });
+const env = { AGENTBOX_UI_DIR: WEB_DIST, AGENTBOX_UI_LANG: 'en', AGENTBOX_UI_AUTOMATIONS: 'off' };
+const plain = await startServer({ ...env, AGENTBOX_UI_TOKEN: TOKEN }, { stateDb: sampleState });
+const proxy = await startServer({ ...env, AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: SECRET, AGENTBOX_UI_BASE_PATH: '/hermes', AGENTBOX_UI_PAIRING_URL: '/devices/?pair=1', AGENTBOX_UI_NOTIFY_TOKEN: 'screens-notify-token-0123456789' }, { stateDb: sampleState });
 for (const n of NOTES) {
   await notify(plain.base, { Authorization: `Bearer ${TOKEN}` }, n);
   // Proxy mode: a script on the box, loopback + notify token.
@@ -110,7 +110,7 @@ try {
           const ctx = await browser.newContext({ ...vp, locale: 'en-GB', colorScheme: 'light', serviceWorkers: 'block' });
           const page = await ctx.newPage();
           await page.goto(`${plain.base}/`);
-          await page.getByPlaceholder(/HERMES_UI_TOKEN/).fill(TOKEN);
+          await page.getByPlaceholder(/AGENTBOX_UI_TOKEN/).fill(TOKEN);
           await page.keyboard.press('Enter');
           await page.getByText('Release notes for 2.4').first().waitFor();
           await shoot(page, 'standalone-board');

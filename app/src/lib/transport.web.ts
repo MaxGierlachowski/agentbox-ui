@@ -22,7 +22,7 @@ export type Target = { kind?: 'iroh'; endpointId: string; relayUrl?: string; bas
 
 /** Set when a backend served this page (server/src/page.mjs); null for static copies and in the desktop app. */
 export const pageConfig: PageConfig | null = typeof document === 'undefined' || isDesktop ? null
-  : parsePageConfig(document.querySelector('meta[name="hermes-ui-config"]')?.getAttribute('content'))
+  : parsePageConfig(document.querySelector('meta[name="agentbox-ui-config"]')?.getAttribute('content'))
 /** The backend's URL as this page sees it: origin + base path (the <base href> it injected). */
 const originBase = () => new URL('.', document.baseURI).href.replace(/\/$/, '')
 
@@ -177,7 +177,7 @@ const loadIrohFetch = () => (irohModule ??= new Promise((resolve, reject) => {
   s.onerror = () => { irohModule = null; reject(new TransportError('iroh-fetch could not be loaded')) }
   document.head.appendChild(s)
 }))
-const IROH_ORIGIN = 'https://hermes-ui.iroh'
+const IROH_ORIGIN = 'https://agentbox-ui.iroh'
 let iroh: Awaited<ReturnType<IrohFetchModule['createIrohFetch']>> | null = null
 
 export async function openTransport(target: Target, timeoutMs: number): Promise<Backend> {
@@ -207,5 +207,5 @@ export async function closeTransport() {
 }
 
 export const isTransportError = (e: unknown) => e instanceof TransportError
-export const deviceName = () => `${isDesktop ? 'Desktop app' : 'Browser'} · Hermes UI`
-export const libraryInfo = () => (isDesktop ? 'Hermes UI desktop (Tauri 2) · web transport' : 'Hermes UI web (react-native-web) · fetch / iroh-fetch WASM')
+export const deviceName = () => `${isDesktop ? 'Desktop app' : 'Browser'} · Agentbox UI`
+export const libraryInfo = () => (isDesktop ? 'Agentbox UI desktop (Tauri 2) · web transport' : 'Agentbox UI web (react-native-web) · fetch / iroh-fetch WASM')

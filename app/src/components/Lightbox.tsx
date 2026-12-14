@@ -80,7 +80,7 @@ export function Lightbox({ uri: openUri, source, onClose }: { uri: string | null
                       contentFit="contain"
                       accessibilityLabel={t('Bild')}
                       onLoad={(e) => { setStatus('ok'); if (e.source.width) setNatural({ width: e.source.width, height: e.source.height }) }}
-                      onError={(e) => { console.warn(`[hermes-ui] lightbox ${uri}: ${e.error}`); setStatus('error') }}
+                      onError={(e) => { console.warn(`[agentbox-ui] lightbox ${uri}: ${e.error}`); setStatus('error') }}
                     />
                   )}
                 </Animated.View>

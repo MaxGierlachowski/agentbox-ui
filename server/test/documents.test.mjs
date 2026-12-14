@@ -42,9 +42,9 @@ test('checkFiles: size and count limits, stored draft files pass', () => {
 });
 
 test('the note is the one Hermes writes, and user-markers reads it back (paths with spaces too)', () => {
-  const file = '/Users/me/Library/Application Support/Hermes UI/media/s1/files/1-ab/Rechnung Nr. 5.pdf';
+  const file = '/Users/me/Library/Application Support/Agentbox UI/media/s1/files/1-ab/Rechnung Nr. 5.pdf';
   const note = documentNote('Rechnung Nr. 5.pdf', file, 'application/pdf');
-  assert.equal(note, "[The user sent a document: 'Rechnung Nr. 5.pdf'. It is saved at: /Users/me/Library/Application Support/Hermes UI/media/s1/files/1-ab/Rechnung Nr. 5.pdf. Its text is not inlined here (it's a binary format such as PDF or DOCX). To read it, extract the document's text yourself — for example with the terminal tool or the ocr-and-documents skill — before answering, instead of asking the user to paste the contents.]");
+  assert.equal(note, "[The user sent a document: 'Rechnung Nr. 5.pdf'. It is saved at: /Users/me/Library/Application Support/Agentbox UI/media/s1/files/1-ab/Rechnung Nr. 5.pdf. Its text is not inlined here (it's a binary format such as PDF or DOCX). To read it, extract the document's text yourself — for example with the terminal tool or the ocr-and-documents skill — before answering, instead of asking the user to paste the contents.]");
   const p = parseUserMessage(`Bitte prüfen\n\n${note}\n\n${documentNote('notes.md', '/tmp/x/notes.md', 'text/markdown')}`);
   assert.equal(p.text, 'Bitte prüfen');
   assert.deepEqual(p.files, [
@@ -54,7 +54,7 @@ test('the note is the one Hermes writes, and user-markers reads it back (paths w
 });
 
 test('attachDocuments stores each file in its own directory under its name and appends one note per file', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-docs-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-docs-'));
   try {
     const r = attachDocuments(dir, 'sess:1', 'Lies das', [
       { name: 'Q3 report.pdf', type: 'application/pdf', data: b64(PDF) },
@@ -84,7 +84,7 @@ let gw;
 
 test.before(async () => {
   let started;
-  srv = await startServer({ HERMES_UI_TOKEN: TOKEN }, {
+  srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN }, {
     sessions: [],
     home: (dir) => { started = fakeGateway(path.join(dir, 'hermes')); },
   });

@@ -82,7 +82,7 @@ export async function gitSource(url, { subdir } = {}) {
   let u;
   try { u = new URL(String(url)); } catch { throw bad('not a URL'); }
   if (u.protocol !== 'https:' || u.username || u.password) throw bad('only public https git URLs');
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-skill-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-skill-'));
   try {
     await run('git', ['clone', '--depth', '1', '--quiet', '--no-tags', '--', u.toString(), path.join(tmp, 'repo')]);
     const repo = path.join(tmp, 'repo');
@@ -123,7 +123,7 @@ export function hermesRegistry(bin) {
     /** Installs into a scratch HERMES_HOME (Hermes' own download and scan; never --force), then reads the tree. */
     async fetch(id) {
       if (!/^[A-Za-z0-9@:/._~+-]{1,300}$/.test(String(id))) throw bad('invalid registry id');
-      const home = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-registry-'));
+      const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-registry-'));
       try {
         await run(bin, ['skills', 'install', String(id), '--yes'], { env: { HERMES_HOME: home }, timeout: 120_000 });
         const [skill] = scanSkillDirs(path.join(home, 'skills'));

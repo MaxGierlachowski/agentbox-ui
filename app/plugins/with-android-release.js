@@ -2,7 +2,7 @@
 //
 // Signing: android/app/build.gradle gets a `release` signing config read from
 // app/.secrets/keystore.properties (storeFile, storePassword, keyAlias, keyPassword), or from the
-// file named by HERMES_UI_KEYSTORE_PROPERTIES. Without that file, release builds stay debug-signed
+// file named by AGENTBOX_UI_KEYSTORE_PROPERTIES. Without that file, release builds stay debug-signed
 // (Expo's default), so a fresh clone still builds.
 //
 // ABIs: React Native's libraries (reactNativeArchitectures) and the APK splits (one APK per ABI plus a
@@ -13,7 +13,7 @@ const { withAppBuildGradle, withGradleProperties } = require('expo/config-plugin
 const SIGNING = `
     // with-android-release: local keystore, never committed (app/.secrets/).
     def hermesKeystoreProps = new Properties()
-    def hermesKeystoreFile = file(System.getenv('HERMES_UI_KEYSTORE_PROPERTIES') ?: "\${rootDir}/../.secrets/keystore.properties")
+    def hermesKeystoreFile = file(System.getenv('AGENTBOX_UI_KEYSTORE_PROPERTIES') ?: System.getenv('HERMES_UI_KEYSTORE_PROPERTIES') ?: "\${rootDir}/../.secrets/keystore.properties")
     if (hermesKeystoreFile.exists()) { hermesKeystoreFile.withInputStream { hermesKeystoreProps.load(it) } }
 `
 

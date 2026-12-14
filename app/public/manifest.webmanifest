@@ -1,6 +1,6 @@
 {
-  "name": "Hermes UI",
-  "short_name": "Hermes UI",
+  "name": "Agentbox UI",
+  "short_name": "Agentbox UI",
   "description": "Board and chat for Hermes Agent sessions",
   "start_url": "./",
   "scope": "./",

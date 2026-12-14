@@ -48,7 +48,7 @@ function Header() {
           ? <Text className="text-title font-semibold" numberOfLines={1}>{tab === 'inbox' ? 'Inbox' : tabs.find((x) => x.id === tab)?.label || 'Plugin'}</Text>
           : <>
             <View className="h-7 w-7 items-center justify-center rounded-lg bg-primary"><Text className="text-dense font-bold text-primary-foreground">H</Text></View>
-            <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Hermes UI</Text>
+            <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Agentbox UI</Text>
           </>}
         <View className={cn('h-2 w-2 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (
@@ -176,7 +176,7 @@ function Offline() {
       <Text className="text-center text-lg font-semibold">{auth === 'refused' ? t('Gerät nicht gekoppelt') : t('Backend nicht erreichbar')}</Text>
       <Text className="text-center text-sm text-muted-foreground">
         {auth === 'refused'
-          ? t('Dieses Gerät ist nicht (mehr) für das Backend freigegeben. Erzeuge auf dem Rechner einen neuen Kopplungscode (Fernzugriff → Gerät koppeln oder `hermes-ui pair`) und scanne ihn.')
+          ? t('Dieses Gerät ist nicht (mehr) für das Backend freigegeben. Erzeuge auf dem Rechner einen neuen Kopplungscode (Fernzugriff → Gerät koppeln oder `agentbox-ui pair`) und scanne ihn.')
           : error || ''}
       </Text>
       <Button onPress={() => bootstrap()}><Text>{t('Erneut verbinden')}</Text></Button>

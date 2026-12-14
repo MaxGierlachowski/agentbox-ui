@@ -1,4 +1,4 @@
-// Built-in remote access, started together with the server (HERMES_UI_REMOTE):
+// Built-in remote access, started together with the server (AGENTBOX_UI_REMOTE):
 //   off              local only (127.0.0.1)
 //   iroh             see iroh.mjs (recommended)
 //   cloudflare       Cloudflare quick tunnel (`cloudflared tunnel --url`), no account; URL changes on every start.
@@ -45,7 +45,7 @@ export class Remote extends EventEmitter {
     if (this.mode === 'off') return;
     if (this.mode === 'cloudflare') this.#cloudflare();
     else if (this.mode === 'tailscale-funnel' || this.mode === 'tailscale-serve') this.#tailscale().catch((err) => this.set({ status: 'error', error: err.message }));
-    else this.set({ status: 'error', error: `unknown HERMES_UI_REMOTE=${this.mode}` });
+    else this.set({ status: 'error', error: `unknown AGENTBOX_UI_REMOTE=${this.mode}` });
   }
 
   stop() {

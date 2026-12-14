@@ -1,4 +1,4 @@
-// Snoozed board cards and archived Chat-tab entries (ADR 0026). Both are hermes-ui state, never Hermes':
+// Snoozed board cards and archived Chat-tab entries (ADR 0026). Both are agentbox-ui state, never Hermes':
 // a snooze lives in data/board.json (`snoozed`, `returned`), an archive mark in data/quick-chat.json
 // (`archived`). Hermes' sessions are neither changed nor deleted.
 //

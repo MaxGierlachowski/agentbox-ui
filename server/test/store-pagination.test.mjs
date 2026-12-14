@@ -8,7 +8,7 @@ import { Store } from '../src/store.mjs';
 
 // A minimal state.db: just the messages columns Store.messages()/messagesPage() read.
 function fixture(rows) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-store-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-store-'));
   const file = path.join(dir, 'state.db');
   const setup = new DatabaseSync(file);
   setup.exec(`PRAGMA journal_mode = WAL;
@@ -51,7 +51,7 @@ test('messagesPage returns everything with hasMore: false when the window alread
 });
 
 test('messagesPage only sees the live transcript, same filter as messages()', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-store-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-store-'));
   const file = path.join(dir, 'state.db');
   const setup = new DatabaseSync(file);
   setup.exec(`CREATE TABLE messages (
@@ -76,7 +76,7 @@ test('messagesAround: a few rows before the hit and everything after it, hasMore
 });
 
 test('lastUserIdBefore and toolCallsFor look behind a page boundary', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-store-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-store-'));
   const file = path.join(dir, 'state.db');
   const setup = new DatabaseSync(file);
   setup.exec(`CREATE TABLE messages (

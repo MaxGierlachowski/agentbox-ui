@@ -3,8 +3,8 @@
 The app in [`app/`](../app). Related: [releasing.md](releasing.md) ·
 [development.md](development.md) · [architecture.md](architecture.md) · [security.md](security.md).
 
-A React Native app (Expo SDK 58, New Architecture, Expo Router) for the hermes-ui backend, and the only
-UI of Hermes UI: the same code runs on iOS and Android, in the browser (its web export is the web app
+A React Native app (Expo SDK 58, New Architecture, Expo Router) for the agentbox-ui backend, and the only
+UI of Agentbox UI: the same code runs on iOS and Android, in the browser (its web export is the web app
 the backend serves) and in the desktop app. On phones it is not a WebView wrapper: the screens are
 native, and the connection to the backend is a **native iroh client** (`modules/expo-iroh`, Rust through
 UniFFI) that speaks the same protocol as the browser's `iroh-fetch`. The backend and its `iroh-gateway`
@@ -13,7 +13,7 @@ stay unchanged.
 ```
  Phone (Android / iOS)                                     your machine
 ┌─────────────────────────────────────────────┐          ┌───────────────────────────────────────┐
-│ React Native screens (NativeWind)           │          │ iroh-gateway ──HTTP──▶ hermes-ui       │
+│ React Native screens (NativeWind)           │          │ iroh-gateway ──HTTP──▶ agentbox-ui       │
 │  board · thread · composer · inbox · …      │          │  (allow-list of        backend         │
 │        │ fetch-like API, SSE, downloads     │  QUIC    │   paired devices)      127.0.0.1:8787  │
 │ expo-iroh (Kotlin / Swift)                  │◀────────▶│                                       │
@@ -27,7 +27,7 @@ stay unchanged.
   path to the gateway and uses the relay only until then (measured on a LAN: 3–4 ms RTT direct).
 - **Stable identity.** The device's iroh secret key lives in the platform keystore (`expo-secure-store`:
   Android Keystore / iOS Keychain), so the gateway's allow-list keeps recognising the device.
-- **Same pairing links** on every platform: scan the QR code of `hermes-ui pair`, open
+- **Same pairing links** on every platform: scan the QR code of `agentbox-ui pair`, open
   `hermesui://pair?iroh=…&relay=…&pair=…`, open the `https://<ui>/#iroh=…` link, or paste it.
 - **Shared code.** Types, the SSE parser, pairing links, media-tag rules and the English texts come
   from [`shared/`](../shared), which the backend uses too.
@@ -42,7 +42,7 @@ stay unchanged.
 | Composer: text, gallery / camera images, voice messages, send / stop, above the keyboard | ✅ |
 | Inbox: open approvals and clarify questions (answer in place), Paseo permissions, history | ✅ |
 | New chat, search, Paseo agents + read-only transcripts, settings (path, theme, board, notifications) | ✅ |
-| Share sheet "Share → Hermes UI" (text, image) starts a new chat | ✅ (Android) |
+| Share sheet "Share → Agentbox UI" (text, image) starts a new chat | ✅ (Android) |
 | Hardware back (closes lightbox / sheets first), haptics, edge-to-edge system bars in theme colours | ✅ |
 | Cache: board, inbox, newest messages per chat, Paseo transcripts and images on the device; shown at once, refreshed in the background (progress bar), last state offline | ✅ |
 | Notifications while the app runs; in the background via a keep-alive foreground service (Android) | ✅ |
@@ -76,16 +76,16 @@ is git-ignored). It is the Play **upload key** ([releasing.md](releasing.md)). C
 
 ```bash
 mkdir -p .secrets && keytool -genkeypair -storetype PKCS12 -keystore .secrets/release.keystore \
-  -alias hermes-ui -keyalg RSA -keysize 4096 -validity 10000
+  -alias agentbox-ui -keyalg RSA -keysize 4096 -validity 10000
 cat > .secrets/keystore.properties <<EOF
 storeFile=/absolute/path/to/app/.secrets/release.keystore
 storePassword=…
-keyAlias=hermes-ui
+keyAlias=agentbox-ui
 keyPassword=…
 EOF
 ```
 
-Or point `HERMES_UI_KEYSTORE_PROPERTIES` at a properties file elsewhere. Without one the release build
+Or point `AGENTBOX_UI_KEYSTORE_PROPERTIES` at a properties file elsewhere. Without one the release build
 is debug-signed (fine for trying it out, refused by Play). **Back it up**
 ([secrets-and-state.md](secrets-and-state.md)): an update installs over the existing app only with the
 same key.
@@ -124,8 +124,8 @@ four columns, chat in a split pane). The web export uses one bundle (`asyncRoute
 
 ### The web app (PWA)
 
-`npm run web:export` builds `app/dist-web` with a placeholder base path (`/__hermes_ui_base__`); the
-backend serves it at `/` or below `HERMES_UI_BASE_PATH` and replaces the placeholder, static copies get
+`npm run web:export` builds `app/dist-web` with a placeholder base path (`/__agentbox_ui_base__`); the
+backend serves it at `/` or below `AGENTBOX_UI_BASE_PATH` and replaces the placeholder, static copies get
 it from `scripts/web-base.mjs` ([ADR 0023](decisions/0023-web-app-is-the-expo-export.md)). The files of
 `public/` become the PWA:
 
@@ -139,7 +139,7 @@ it from `scripts/web-base.mjs` ([ADR 0023](decisions/0023-web-app-is-the-expo-ex
 
 In the browser:
 
-- **Sign-in.** On a backend's own page, the pairing screen asks for `HERMES_UI_TOKEN` once (token mode)
+- **Sign-in.** On a backend's own page, the pairing screen asks for `AGENTBOX_UI_TOKEN` once (token mode)
   and the backend sets the device cookie; behind a proxy the proxy signs you in. A pairing link
   (`#iroh=…`) connects to any other backend over iroh-fetch, always through a relay.
 - **Install:** Settings → General → *Install app* (Chrome's prompt, or Safari's Add to Home Screen hint).
@@ -182,12 +182,12 @@ then. Two ways around it:
    works on a chat (default) or always, a quiet ongoing notification keeps the app running; finished
    turns and new approvals arrive as notifications. It is a foreground service of type `dataSync`
    (Android 15+ allows 6 h per 24 h; the service then stops and starts again with the next app start);
-   `HERMES_UI_FGS_TYPE` selects `remoteMessaging` or `specialUse` instead
+   `AGENTBOX_UI_FGS_TYPE` selects `remoteMessaging` or `specialUse` instead
    ([releasing.md](releasing.md#foreground-service-android)).
 2. **FCM (closed app, no ongoing notification):** create a Firebase project with an Android app for the
    package name, then
    - build the app with `GOOGLE_SERVICES_JSON=/path/to/google-services.json` (in `app/.env`),
-   - start the backend with `HERMES_UI_FCM_SERVICE_ACCOUNT=/path/to/service-account.json` (Firebase →
+   - start the backend with `AGENTBOX_UI_FCM_SERVICE_ACCOUNT=/path/to/service-account.json` (Firebase →
      Project settings → Service accounts → Generate new private key),
    - in the app: Settings → "Enable push (FCM)". The backend then sends to FCM (HTTP v1) everything it
      sends as Web Push, with the same per-device settings.

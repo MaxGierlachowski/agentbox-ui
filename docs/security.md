@@ -1,6 +1,6 @@
 # Security
 
-Hermes UI gives remote control over an agent that can run commands on your machine. Treat a paired
+Agentbox UI gives remote control over an agent that can run commands on your machine. Treat a paired
 device like a logged-in terminal. This page describes what protects the backend, what crosses the
 network, and what is stored where. Architecture details: [architecture.md](architecture.md).
 
@@ -30,7 +30,7 @@ none of `X-Forwarded-For`, `X-Forwarded-Host`, `Cf-Connecting-Ip`, `Tailscale-Us
 
 ### Local browsers: token and device cookie
 
-- On first start the backend generates `HERMES_UI_TOKEN` (24 random bytes) and appends it to `.env`
+- On first start the backend generates `AGENTBOX_UI_TOKEN` (24 random bytes) and appends it to `.env`
   with file mode `0600`.
 - `POST /api/login` with the token issues a device cookie `hk_device`: `HttpOnly`, `SameSite=Strict`,
   `Path=/`, `Secure` for remote requests, valid for 90 days. The web app the backend serves signs in
@@ -41,7 +41,7 @@ none of `X-Forwarded-For`, `X-Forwarded-Host`, `Cf-Connecting-Ip`, `Tailscale-Us
   stored (`data/devices.json`). Comparisons are constant-time.
 - Scripts may send the token as `Authorization: Bearer …`. The backend also accepts `?token=` in the
   URL for older clients; avoid it, because URLs end up in logs and history.
-- `HERMES_UI_NOTIFY_TOKEN` (optional) is a second bearer token that may call `POST /api/notify` and
+- `AGENTBOX_UI_NOTIFY_TOKEN` (optional) is a second bearer token that may call `POST /api/notify` and
   nothing else: give it to scripts and other Hermes profiles that only report into the inbox. Notify
   bodies are limited to 64 KB; links must be `http`/`https`.
 
@@ -143,7 +143,7 @@ The UI shows images from transcripts. The backend serves local files only under 
 (`server/src/local-files.mjs`):
 
 - **Allowed roots:** Hermes' image cache (`$HERMES_HOME/cache`), `PASEO_HOME`, directories named
-  `paseo-attachments-*` directly in the temp directory, and the directories in `HERMES_UI_IMAGE_ROOTS`.
+  `paseo-attachments-*` directly in the temp directory, and the directories in `AGENTBOX_UI_IMAGE_ROOTS`.
   From these, only image types (png, jpg, gif, webp, avif).
 - **Real-path check:** the path is resolved with `realpath` (symlinks and `..`) before the root check.
   Relative paths and NUL bytes are refused.
@@ -152,7 +152,7 @@ The UI shows images from transcripts. The backend serves local files only under 
 - Files over 25 MB, directories and unknown types return 404.
 - `/api/media/…` serves only the board's own copies under `data/media/`.
 
-Keep `HERMES_UI_IMAGE_ROOTS` narrow: every image below those directories becomes readable by paired
+Keep `AGENTBOX_UI_IMAGE_ROOTS` narrow: every image below those directories becomes readable by paired
 devices.
 
 ## Files in chats
@@ -168,10 +168,10 @@ cards that open an in-app preview with a download. Detection: `shared/file-refs.
    typed into the URL, return 404. Detection skips fenced code blocks, routes like `/api/…`, URLs,
    relative paths and inline code that looks like a command.
 2. **Allowed location.** The real path (`realpath`: symlinks and `..` resolved) is a regular file
-   below a root in `HERMES_UI_FILE_ROOTS` (default: the home directory), and **no directory or file
+   below a root in `AGENTBOX_UI_FILE_ROOTS` (default: the home directory), and **no directory or file
    on the way below the root is hidden** (`~/.config/…`, `~/project/.git/…` are refused). Files
    attached with `MEDIA:<path>` (or attached by the user) may live outside the roots. Files sent from
-   the composer are written to `<HERMES_UI_DATA_DIR>/media/<chat>/files/<upload>/<name>` (name without
+   the composer are written to `<AGENTBOX_UI_DATA_DIR>/media/<chat>/files/<upload>/<name>` (name without
    path separators, quotes or brackets; at most 25 MB each, 10 per message, request bodies up to
    200 MB) and are named in the transcript by Hermes' document note, which makes them "attached by
    the user" (`server/src/documents.mjs`).
@@ -183,8 +183,8 @@ cards that open an in-app preview with a download. Detection: `shared/file-refs.
    `private-key`; SQLite and other app databases (`*.db`, `*.sqlite*`, …) below `Library/`,
    `AppData/` or a hidden directory. The list is deliberately conservative (a `tokenizer.py` is
    refused too).
-4. **Size limits.** Inline previews (images, audio, PDF) up to `HERMES_UI_FILE_PREVIEW_MB` (25),
-   video and downloads up to `HERMES_UI_FILE_DOWNLOAD_MB` (200). Text previews read at most the
+4. **Size limits.** Inline previews (images, audio, PDF) up to `AGENTBOX_UI_FILE_PREVIEW_MB` (25),
+   video and downloads up to `AGENTBOX_UI_FILE_DOWNLOAD_MB` (200). Text previews read at most the
    first 1 MB and say so.
 
 Responses never render active content: inline only for images (not SVG), audio, video and PDF;
@@ -204,7 +204,7 @@ the Downloads folder (never overwriting) and **Open in default app**, offered on
 runs on the same machine. It refuses directories, executables (any `x` bit) and programs, scripts,
 installers and link files by extension.
 
-Keep `HERMES_UI_FILE_ROOTS` as narrow as your use allows: any non-hidden, non-denylisted file below
+Keep `AGENTBOX_UI_FILE_ROOTS` as narrow as your use allows: any non-hidden, non-denylisted file below
 it that a chat mentions becomes readable by paired devices.
 
 ## Plugins
@@ -220,9 +220,9 @@ actions come from a backend module. What protects what:
 | A plugin doing more than it said | Capabilities, default deny (`storage`, `inbox`, `push`, `hermes.chat`, `hermes.llm`, `hermes.rpc:<companion>`, `net:<host>`, `oauth`), granted by the user when switching it on; a version that asks for more is stopped until the user consents again. No raw network, file or environment access in the API. |
 | A plugin talking to the internet ([ADR 0024](decisions/0024-plugins-with-network-and-oauth.md)) | Only `ctx.http.fetch`, only https, only hosts declared as `net:<host>` (one per host, no wildcards) and granted; the consent dialog names each host. Redirects are followed by hand and only to declared hosts (Authorization dropped on a host change); timeout, answer size (25 MB) and request size bounded; no `Host`, `Cookie` or proxy headers. |
 | Account tokens (OAuth) | The host runs the flow: PKCE (S256), a random one-time `state` that expires after 10 minutes, the redirect to the backend's own loopback address. The callback is the only plugin route outside the auth gate and accepts nothing but a valid, unused state of that plugin (400 otherwise; a static page with CSP `default-src 'none'`). Tokens live in `data/plugins/oauth.json` (`0600`), never in an API answer, `config.json` or logs; plugins get the access token only through `ctx.oauth.token()` / `ctx.http.fetch(…, { oauth: true })`. `invalid_grant` drops them and asks to reconnect; disconnect revokes at the provider. The user's own OAuth client (id and secret as plugin settings, the secret write-only). Mails asks for exactly `gmail.modify` (read, labels, drafts, send; no permanent delete). |
-| Secrets in responses, files or logs | Settings of type `secret` are write-only: stored in `data/plugins/secrets.json` (0600) or `HERMES_UI_PLUGIN_<ID>_<KEY>`, never part of an API response (the UI shows "set"), never in `config.json`. |
+| Secrets in responses, files or logs | Settings of type `secret` are write-only: stored in `data/plugins/secrets.json` (0600) or `AGENTBOX_UI_PLUGIN_<ID>_<KEY>`, never part of an API response (the UI shows "set"), never in `config.json`. |
 | An irreversible action from a stolen session, a stale draft or a prompt injection | Actions declare an effect. `external` ones need the plugin's own setting (default off), a confirmation that shows the backend's summary of exactly what will happen, and a one-time approval token (5 minutes) bound to the item's revision and a hash of the content; a change in between makes the backend refuse it. Every external action leaves an inbox entry with the device or user that approved it. |
-| Mail content steering an agent | The Mails plugin reads and writes the mailbox only through its own provider connection (today the Gmail API with the OAuth tokens above); Hermes never touches the mailbox and has no tool, MCP server or plugin for it ([ADR 0025](decisions/0025-mails-provider-only.md)). The AI work is one completion without tools (`ctx.hermes.complete` → the gateway's `llm.oneshot`, capability `hermes.llm`) on the thread the plugin hands over, between markers and declared as untrusted data; the answer is parsed as JSON data and nothing in it is run. Hermes UI holds no model keys. The Google provider never calls delete, trash, spam or "mark as read". Mailbox changes without approval are only reversible ones (`effect: internal`): archive / unarchive (remove or add `INBOX`) and adding or removing the user's own labels (never system labels). Labels come only from the mailbox's own list (model output outside it is dropped), and the plugin removes only labels it set itself. Drafts to addresses outside the thread are flagged; sending needs the setting and an approval of the exact text. |
+| Mail content steering an agent | The Mails plugin reads and writes the mailbox only through its own provider connection (today the Gmail API with the OAuth tokens above); Hermes never touches the mailbox and has no tool, MCP server or plugin for it ([ADR 0025](decisions/0025-mails-provider-only.md)). The AI work is one completion without tools (`ctx.hermes.complete` → the gateway's `llm.oneshot`, capability `hermes.llm`) on the thread the plugin hands over, between markers and declared as untrusted data; the answer is parsed as JSON data and nothing in it is run. Agentbox UI holds no model keys. The Google provider never calls delete, trash, spam or "mark as read". Mailbox changes without approval are only reversible ones (`effect: internal`): archive / unarchive (remove or add `INBOX`) and adding or removing the user's own labels (never system labels). Labels come only from the mailbox's own list (model output outside it is dropped), and the plugin removes only labels it set itself. Drafts to addresses outside the thread are flagged; sending needs the setting and an approval of the exact text. |
 | Bypassing authentication | All plugin routes sit behind the same gate as the rest of `/api` (token, device cookie, iroh allow-list, or the proxy in proxy mode). Plugins cannot add routes of their own. |
 | A crashing plugin | Hook errors are caught (502, logged), hooks time out (30 s, actions 180 s), timers go through `ctx.every` / `ctx.after`, which catch. The rest of the backend keeps running. |
 
@@ -234,7 +234,7 @@ permissions; packages are not signed (the user decides by source).
 
 | Location | Contents | Protection |
 |---|---|---|
-| `.env` | `HERMES_UI_TOKEN` and settings | File mode `0600`; git-ignored |
+| `.env` | `AGENTBOX_UI_TOKEN` and settings | File mode `0600`; git-ignored |
 | `data/devices.json` | Paired devices: name, iroh endpoint id, hash of the cookie secret, timestamps | `0600` |
 | `data/iroh/` | Gateway key, gateway access config, gateway log, downloaded binary | Directory `0700`, config `0600` |
 | `data/vapid.json`, `data/push.json` | Web Push key pair; push subscriptions and FCM tokens per device | `0600` |

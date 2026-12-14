@@ -1,4 +1,4 @@
 #!/usr/bin/env node
-// The CLI lives in server/bin/. This entry point stays so that `node bin/hermes-ui.mjs serve` in the
-// repository root (LaunchAgents, systemd units, scripts) keeps working.
-import '../server/bin/hermes-ui.mjs';
+// Alias from before the rename to Agentbox UI (0.9.0): LaunchAgents, systemd units and scripts that run
+// `node bin/hermes-ui.mjs serve` keep working. New setups use bin/agentbox-ui.mjs.
+import './agentbox-ui.mjs';

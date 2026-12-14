@@ -15,7 +15,7 @@ import { makeZip } from './helpers/zip.mjs';
 import { startServer } from './helpers/server.mjs';
 
 const tmpDirs = [];
-const tmpData = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'hermes-ui-pkg-')); tmpDirs.push(d); return d; };
+const tmpData = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-pkg-')); tmpDirs.push(d); return d; };
 after(() => { for (const d of tmpDirs) fs.rmSync(d, { recursive: true, force: true }); });
 
 const hosts = [];
@@ -470,7 +470,7 @@ describe('install over HTTP', () => {
   const auth = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
 
   test('the install route takes bodies above 1 MB and answers 400 for a non-ZIP; plugins off answers 404', async () => {
-    const srv = await startServer({ HERMES_UI_TOKEN: TOKEN });
+    const srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN });
     try {
       const data = Buffer.alloc(2 * 1024 * 1024, 7).toString('base64');
       const r = await fetch(`${srv.base}/api/plugins/install`, { method: 'POST', headers: auth, body: JSON.stringify({ file: { name: 'x.zip', data } }) });
@@ -479,7 +479,7 @@ describe('install over HTTP', () => {
       assert.equal((await fetch(`${srv.base}/api/plugins/install`, { method: 'POST', body: '{}' })).status, 401);
       assert.equal((await fetch(`${srv.base}/api/plugins/example`, { method: 'DELETE', headers: auth })).status, 409);
     } finally { await srv.stop(); }
-    const off = await startServer({ HERMES_UI_TOKEN: TOKEN, HERMES_UI_PLUGINS: 'off' });
+    const off = await startServer({ AGENTBOX_UI_TOKEN: TOKEN, AGENTBOX_UI_PLUGINS: 'off' });
     try {
       assert.equal((await fetch(`${off.base}/api/plugins/install`, { method: 'POST', headers: auth, body: '{"url":"https://example.com/x.zip"}' })).status, 404);
       assert.equal((await fetch(`${off.base}/api/plugins/hello`, { method: 'DELETE', headers: auth })).status, 404);

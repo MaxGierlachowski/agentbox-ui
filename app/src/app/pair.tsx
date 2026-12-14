@@ -16,7 +16,7 @@ import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 
 /**
- * Pairing: scan the QR code of `hermes-ui pair` (or Remote access → Pair device), open the link,
+ * Pairing: scan the QR code of `agentbox-ui pair` (or Remote access → Pair device), open the link,
  * or paste it. Deep links hermesui://pair?iroh=…&relay=…&pair=… and https://<ui>/#iroh=… land here.
  */
 export default function PairScreen() {
@@ -56,13 +56,13 @@ export default function PairScreen() {
           <View className="flex-row items-center gap-3">
             <View className="h-12 w-12 items-center justify-center rounded-xl bg-primary"><Text className="text-xl font-bold text-primary-foreground">H</Text></View>
             <View>
-              <Text className="text-xl font-semibold">Hermes UI</Text>
+              <Text className="text-xl font-semibold">Agentbox UI</Text>
               <Text className="text-sm text-muted-foreground">{busy ? t('Gerät wird gekoppelt …') : pageConfig ? t('Anmelden') : t('Nicht verbunden')}</Text>
             </View>
           </View>
           {pageConfig && <SignInHere busy={busy} setBusy={setBusy} />}
           <Text className="text-touch leading-6 text-muted-foreground">
-            {pageConfig ? t('Oder dieses Gerät mit einem anderen Hermes-UI-Backend über iroh koppeln: den Kopplungslink (#iroh=…) hier einfügen.') : t('Diese Oberfläche enthält keine Daten. Sie verbindet sich per iroh mit deinem Hermes-UI-Backend. Starte dort {cmd} (oder Fernzugriff → Gerät koppeln) und scanne den QR-Code – oder füge den Link hier ein.', { cmd: 'hermes-ui pair' })}
+            {pageConfig ? t('Oder dieses Gerät mit einem anderen Agentbox-UI-Backend über iroh koppeln: den Kopplungslink (#iroh=…) hier einfügen.') : t('Diese Oberfläche enthält keine Daten. Sie verbindet sich per iroh mit deinem Agentbox-UI-Backend. Starte dort {cmd} (oder Fernzugriff → Gerät koppeln) und scanne den QR-Code – oder füge den Link hier ein.', { cmd: 'agentbox-ui pair' })}
           </Text>
           {Platform.OS !== 'web' && (
             <Button size="lg" onPress={() => router.push('/scan')} disabled={busy}>
@@ -98,7 +98,7 @@ export default function PairScreen() {
 }
 
 /**
- * Web, served by the backend: sign in to that backend. Token mode: the board token (HERMES_UI_TOKEN),
+ * Web, served by the backend: sign in to that backend. Token mode: the board token (AGENTBOX_UI_TOKEN),
  * once per browser (device cookie). Proxy mode (an agentbox): the proxy signs users in, nothing to enter.
  */
 function SignInHere({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) => void }) {
@@ -107,7 +107,7 @@ function SignInHere({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) =>
   if (pageConfig?.auth === 'proxy') {
     return (
       <View className="gap-3 border-b border-border pb-5" testID="sign-in-proxy">
-        <Text className="text-sm text-muted-foreground">{t('Diese Hermes UI läuft hinter einem Proxy, der die Anmeldung übernimmt. Melde dich dort an und öffne sie erneut.')}</Text>
+        <Text className="text-sm text-muted-foreground">{t('Diese Agentbox UI läuft hinter einem Proxy, der die Anmeldung übernimmt. Melde dich dort an und öffne sie erneut.')}</Text>
         <Button disabled={busy} onPress={() => bootstrap()}><Text>{t('Erneut versuchen')}</Text></Button>
       </View>
     )
@@ -119,7 +119,7 @@ function SignInHere({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) =>
   }
   return (
     <View className="gap-2 border-b border-border pb-5" testID="sign-in-token">
-      <Input value={token} onChangeText={setToken} placeholder={t('Token (HERMES_UI_TOKEN aus .env)')} secureTextEntry autoCapitalize="none" autoCorrect={false} autoFocus editable={!busy} onSubmitEditing={() => token.trim() && submit()} />
+      <Input value={token} onChangeText={setToken} placeholder={t('Token (AGENTBOX_UI_TOKEN aus .env)')} secureTextEntry autoCapitalize="none" autoCorrect={false} autoFocus editable={!busy} onSubmitEditing={() => token.trim() && submit()} />
       <Button disabled={busy || !token.trim()} onPress={submit}><Icon as={LogIn} size={16} tone="primary-foreground" /><Text>{t('Anmelden')}</Text></Button>
       {!!error && <Text className="text-sm text-destructive">{error}</Text>}
       <Text className="text-xs text-muted-foreground">{t('Am Handy einfacher: am Rechner unter Fernzugriff „Gerät koppeln“ und den QR-Code scannen.')}</Text>
@@ -127,7 +127,7 @@ function SignInHere({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) =>
   )
 }
 
-/** Web / desktop: a backend on this machine, over plain HTTP with its token (HERMES_UI_TOKEN in .env). */
+/** Web / desktop: a backend on this machine, over plain HTTP with its token (AGENTBOX_UI_TOKEN in .env). */
 function LocalBackend({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) => void }) {
   const [url, setUrl] = useState('http://127.0.0.1:8787')
   const [token, setToken] = useState('')
@@ -155,10 +155,10 @@ function LocalBackend({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
         <Text className="text-sm font-medium">{t('Backend auf diesem Rechner')}</Text>
       </View>
       <Input value={url} onChangeText={setUrl} placeholder="http://127.0.0.1:8787" autoCapitalize="none" autoCorrect={false} editable={!busy} />
-      <Input value={token} onChangeText={setToken} placeholder="HERMES_UI_TOKEN" secureTextEntry autoCapitalize="none" autoCorrect={false} editable={!busy} onSubmitEditing={submit} />
+      <Input value={token} onChangeText={setToken} placeholder="AGENTBOX_UI_TOKEN" secureTextEntry autoCapitalize="none" autoCorrect={false} editable={!busy} onSubmitEditing={submit} />
       <Button variant="secondary" disabled={busy || !url.trim() || !token.trim()} onPress={submit}><Text>{t('Lokal verbinden')}</Text></Button>
       {!!error && <Text className="text-sm text-destructive">{error}</Text>}
-      <Text className="text-xs text-muted-foreground">{t('Direkt über HTTP, ohne iroh. Das Backend muss diese Oberfläche per HERMES_UI_CORS_ORIGINS zulassen; die Desktop-App ist immer zugelassen.')}</Text>
+      <Text className="text-xs text-muted-foreground">{t('Direkt über HTTP, ohne iroh. Das Backend muss diese Oberfläche per AGENTBOX_UI_CORS_ORIGINS zulassen; die Desktop-App ist immer zugelassen.')}</Text>
     </View>
   )
 }

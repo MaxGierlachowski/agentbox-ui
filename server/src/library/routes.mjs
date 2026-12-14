@@ -40,7 +40,7 @@ const list = (v) => String(v || '').split(',').map((x) => x.trim()).filter(Boole
 /** Handles a /api/library request; returns false when the path is not one of ours. */
 export async function handleLibrary(lib, { req, res, p, url, send, readJson, actor }) {
   if (p !== '/api/library' && !p.startsWith('/api/library/')) return false;
-  if (!lib) return send(res, 404, { error: 'library disabled (HERMES_UI_LIBRARY=off)' }), true;
+  if (!lib) return send(res, 404, { error: 'library disabled (AGENTBOX_UI_LIBRARY=off)' }), true;
   const M = req.method;
   const log = (what) => console.log(`library: ${what} by ${actor}`);
   let m;

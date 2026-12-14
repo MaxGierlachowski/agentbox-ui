@@ -55,7 +55,7 @@ The app ships its own cryptography: the iroh library (Rust) brings QUIC with **T
 frameworks. That is "non-exempt" in Apple's wording, so the build declares it:
 
 - `Info.plist`: `ITSAppUsesNonExemptEncryption = YES`, set in `app.config.ts` from
-  **`HERMES_UI_IOS_NON_EXEMPT_ENCRYPTION=true`** (the default). Keep it `true` for store builds.
+  **`AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION=true`** (the default). Keep it `true` for store builds.
 - With the key in the Info.plist, App Store Connect asks the questions once per app (not per build).
 
 Draft answers to App Store Connect's questions (wording varies slightly between versions of the form):
@@ -138,7 +138,7 @@ product): then also answer "Yes, I have the necessary rights" – the content be
 
 | Item | Value |
 |---|---|
-| Privacy Policy URL | https://maxgierlachowski.github.io/hermes-ui/privacy/ (de: …/privacy/de/) |
+| Privacy Policy URL | https://maxgierlachowski.github.io/agentbox-ui/privacy/ (de: …/privacy/de/) |
 | User Privacy Choices URL (optional) | leave empty – there are no choices to make, nothing is collected |
 | Sign-in required | No |
 | Account deletion (5.1.1(v)) | not applicable – no accounts |

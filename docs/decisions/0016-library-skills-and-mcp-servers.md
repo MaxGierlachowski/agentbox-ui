@@ -28,7 +28,7 @@ for the profile the running gateway serves; Claude and Codex have no API at all.
 1. **Targets are discovered, never configured per machine.** `server/src/library/targets.mjs` finds the
    Hermes home and its profiles, the default Claude dir and every Claude dir of a Paseo provider
    (enabled ones as normal targets, disabled ones listed as optional), and Codex when `~/.codex` exists.
-   Extra targets come from `HERMES_UI_LIBRARY_TARGETS` (`kind=path[=label]`). One target per real
+   Extra targets come from `AGENTBOX_UI_LIBRARY_TARGETS` (`kind=path[=label]`). One target per real
    directory.
 2. **One file-based path for every target**, also for Hermes, instead of the gateway: the same code for
    all profiles and kinds, testable on a throwaway home, and it works while the gateway is down. MCP

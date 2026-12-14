@@ -15,9 +15,9 @@ cannot be recreated.
 | `data/board.json` | manual column choices ("Done"), drafts, snoozed cards | Cards fall back to automatic columns. |
 | `data/inbox.json` | inbox history (30 days) | History is empty; open requests come back from Hermes. |
 | `data/media/` | uploaded images and voice messages | Old messages show placeholders. |
-| `.env` | `HERMES_UI_TOKEN` (local login) and your settings | A new token is generated; browsers sign in again. |
+| `.env` | `AGENTBOX_UI_TOKEN` (local login) and your settings | A new token is generated; browsers sign in again. |
 | `app/.env` | app identity (id, name, hosts, team id, EAS id) | Rebuild from `.env.example`; the app id must stay the same. |
-| Firebase service account (path in `HERMES_UI_FCM_SERVICE_ACCOUNT`) | lets the backend send FCM push | Generate a new key in Firebase. |
+| Firebase service account (path in `AGENTBOX_UI_FCM_SERVICE_ACCOUNT`) | lets the backend send FCM push | Generate a new key in Firebase. |
 | `app/.secrets/google-services.json` | Firebase app config for the build | Download again from Firebase. |
 | `app/.secrets/play-service-account.json`, `AuthKey_*.p8` | Play / App Store Connect API access | Create new keys in the consoles. |
 
@@ -30,18 +30,18 @@ chats; push payloads and logs never contain them.
 ## Backup and restore
 
 ```bash
-scripts/export-secrets.sh                     # → ~/hermes-ui-secrets-<date>.tar.gz.age (asks for a passphrase)
-scripts/export-secrets.sh -o /Volumes/USB/hermes-ui-secrets.tar.gz.age
-scripts/import-secrets.sh ~/hermes-ui-secrets-<date>.tar.gz.age --list     # show contents
-scripts/import-secrets.sh ~/hermes-ui-secrets-<date>.tar.gz.age            # restore (keeps existing files)
+scripts/export-secrets.sh                     # → ~/agentbox-ui-secrets-<date>.tar.gz.age (asks for a passphrase)
+scripts/export-secrets.sh -o /Volumes/USB/agentbox-ui-secrets.tar.gz.age
+scripts/import-secrets.sh ~/agentbox-ui-secrets-<date>.tar.gz.age --list     # show contents
+scripts/import-secrets.sh ~/agentbox-ui-secrets-<date>.tar.gz.age            # restore (keeps existing files)
 scripts/import-secrets.sh <file> --force                                    # replace, old files → *.bak
 ```
 
 - Encryption: [age](https://age-encryption.org) with a passphrase (`brew install age`); without age,
   `openssl enc` (AES-256-CBC, PBKDF2-SHA256, 600 000 iterations, file ending `.enc`). Both ask for the
-  passphrase interactively; `HERMES_UI_BACKUP_PASSPHRASE` works for openssl in scripts.
+  passphrase interactively; `AGENTBOX_UI_BACKUP_PASSPHRASE` works for openssl in scripts.
 - The archive is written **outside the repo** by default. Inside the repo only under the git-ignored
-  name `hermes-ui-secrets-*`.
+  name `agentbox-ui-secrets-*`.
 - Import rewrites `storeFile` in `keystore.properties` to the new checkout and puts the Firebase
   service account back to its old path (or next to the repo, updating `.env`).
 - Stop the backend before restoring `data/` (`launchctl unload …` for a LaunchAgent): it rewrites its
@@ -58,7 +58,7 @@ Git moves the tracked files; the ignored ones (keystore, `.env`, build output) s
 `mobile-app/`. Once, in the checkout that holds the real keystore, after pulling the rename:
 
 ```bash
-cd hermes-ui                                    # the checkout with the keystore
+cd agentbox-ui                                    # the checkout with the keystore
 ls -A mobile-app                                # only ignored files are left: .secrets, .env, node_modules, android, ios, …
 mkdir -p app && mv mobile-app/.secrets app/.secrets
 [ -f mobile-app/.env ] && mv mobile-app/.env app/.env
@@ -86,7 +86,7 @@ yet. Release tags are `app-vX.Y.Z` from now on; the earlier pre-releases are `mo
 
 ## Moving to a new Mac
 
-1. `git clone https://github.com/MaxGierlachowski/hermes-ui.git && cd hermes-ui`
+1. `git clone https://github.com/MaxGierlachowski/agentbox-ui.git && cd agentbox-ui`
 2. Copy the backup over, then `scripts/import-secrets.sh <backup>`.
 3. `scripts/bootstrap.sh --mobile` ([development.md](development.md)).
 4. Start the backend (`npm start`, or a LaunchAgent: `node server/scripts/launchd-plist.mjs --remote iroh`).
@@ -97,7 +97,7 @@ yet. Release tags are `app-vX.Y.Z` from now on; the earlier pre-releases are `mo
 
 | Where | What |
 |---|---|
-| GitHub repo `MaxGierlachowski/hermes-ui` | all code, docs, store texts and graphics, CI |
+| GitHub repo `MaxGierlachowski/agentbox-ui` | all code, docs, store texts and graphics, CI |
 | GitHub Releases | `vX.Y.Z` releases (backend tarball, web app zip, desktop DMG); `app-v*` pre-releases with signed APKs / AAB and SHA-256 lists |
 | GitHub Pages | the landing page, the web app at `/app/`, `privacy/` and `support/` (built from `main`) |
 | Your encrypted backup | everything in the table above |

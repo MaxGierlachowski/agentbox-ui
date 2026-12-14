@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Hermes UI: local web UI for Hermes sessions. Binds to 127.0.0.1 only.
+// Agentbox UI: local web UI for Hermes sessions. Binds to 127.0.0.1 only.
 //   reads   ~/.hermes/state.db (read-only) for the board and transcripts,
 //   writes  through the gateway WebSocket the Hermes desktop app uses (session.create / prompt.submit),
 //   pushes  live updates to the browser via Server-Sent Events.
@@ -72,7 +72,7 @@ const WEB_DIST = cfg.uiDir;
 const store = new Store(path.join(HERMES_HOME, 'state.db'));
 // Hermes' own child agents (delegate_task, terminal `hermes chat`), shown like Paseo agents.
 const hermesAgents = new HermesAgents({ store, hermesHome: HERMES_HOME });
-// Paseo is optional: HERMES_UI_PASEO=off, or simply no daemon running (it then stays disconnected quietly).
+// Paseo is optional: AGENTBOX_UI_PASEO=off, or simply no daemon running (it then stays disconnected quietly).
 const paseo = new Paseo({ url: cfg.paseo.url, opsLoopFile: cfg.paseo.opsLoopFile, source: cfg.paseo.source, mcp: cfg.paseo.mcp, respond: cfg.paseo.respond });
 const PASEO_ON = cfg.paseo.mode !== 'off';
 // The account pool for the usage-limit indicator (src/accounts.mjs); read only while a card shows a limit.
@@ -80,7 +80,7 @@ const accounts = new Accounts({ command: PASEO_ON ? cfg.limits.accountsCmd : 'of
 const devices = new Devices(cfg.dataDir);
 const inbox = new Inbox(cfg.dataDir, cfg.inbox);
 const push = cfg.push.enabled ? new Push(cfg.dataDir, { subject: cfg.push.subject || (/^https:/.test(cfg.uiUrl) ? cfg.uiUrl : ''), fcmServiceAccount: cfg.push.fcmServiceAccount }) : null;
-// Remote access (HERMES_UI_REMOTE). In proxy mode (HERMES_UI_AUTH=proxy) it is always off: the proxy in
+// Remote access (AGENTBOX_UI_REMOTE). In proxy mode (AGENTBOX_UI_AUTH=proxy) it is always off: the proxy in
 // front of us (agentbox) owns remote access and device pairing.
 const remote = cfg.auth === 'proxy'
   ? Object.assign(new EventEmitter(), { state: { mode: 'off', status: 'off', url: null, error: null }, start() {}, stop() {} })
@@ -420,8 +420,8 @@ function limitTextOf(a) {
 // (src/user-markers.mjs shows it as an event, not as the user's words).
 const AGENT_CONTINUE = 'Your usage limit is over. Continue where you left off.';
 function hermesContinue(block) {
-  if (block.source === 'hermes') return '[Hermes UI: usage limit over]\nThe usage limit that stopped your last turn is over. Continue where you left off.';
-  return `[Hermes UI: usage limit over]\nPaseo agent "${block.agentTitle}" (${block.agentId}) stopped on a usage limit; its account is free again. Continue it with paseo_send_message (agent_id ${block.agentId}).`;
+  if (block.source === 'hermes') return '[Agentbox UI: usage limit over]\nThe usage limit that stopped your last turn is over. Continue where you left off.';
+  return `[Agentbox UI: usage limit over]\nPaseo agent "${block.agentTitle}" (${block.agentId}) stopped on a usage limit; its account is free again. Continue it with paseo_send_message (agent_id ${block.agentId}).`;
 }
 const continuing = new Set();
 /**
@@ -1092,7 +1092,7 @@ function createDraft({ title = '', text = '', test = false, images = [], audio =
 }
 
 // ---------- Chat tab (ADR 0022) ----------
-// The profile the feed belongs to: this backend's HERMES_HOME (ADR 0020: one profile per hermes-ui).
+// The profile the feed belongs to: this backend's HERMES_HOME (ADR 0020: one profile per agentbox-ui).
 const PROFILE = profileOf(HERMES_HOME);
 const profileView = () => ({ id: PROFILE, label: PROFILE === 'default' ? 'Default' : PROFILE });
 
@@ -1366,7 +1366,7 @@ function observeAgent(id) {
 }
 
 // ---------- http ----------
-// CORS for the desktop app (its pages come from tauri://localhost) and HERMES_UI_CORS_ORIGINS. Only the
+// CORS for the desktop app (its pages come from tauri://localhost) and AGENTBOX_UI_CORS_ORIGINS. Only the
 // Bearer token works across origins: no credentials (the device cookie is SameSite=Strict anyway).
 const CORS_ORIGINS = new Set(['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost', ...cfg.corsOrigins]);
 function cors(req, res) {
@@ -1406,7 +1406,7 @@ function cookies(req) {
 // the gateway). It is trusted only on loopback connections, i.e. coming from our own gateway child.
 const irohId = (req) => (cfg.remote === 'iroh' && ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
   ? String(req.headers['x-iroh-remote-id'] || '') : '');
-// Proxy mode (HERMES_UI_AUTH=proxy): a reverse proxy in front of us (agentbox's Caddy) authenticated the
+// Proxy mode (AGENTBOX_UI_AUTH=proxy): a reverse proxy in front of us (agentbox's Caddy) authenticated the
 // user. A request counts only with the shared secret (compared in constant time) and a non-empty user
 // header; nothing else (token, device cookie, iroh id) is accepted then.
 const sha256 = (s) => crypto.createHash('sha256').update(String(s)).digest();
@@ -1487,7 +1487,7 @@ function builtFile(rel) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   let p = url.pathname;
-  // Behind a proxy that strips HERMES_UI_BASE_PATH (Caddy handle_path) requests arrive without it;
+  // Behind a proxy that strips AGENTBOX_UI_BASE_PATH (Caddy handle_path) requests arrive without it;
   // direct requests (or a proxy that keeps the prefix) carry it, so it is stripped here as well.
   if (cfg.basePath) {
     if (p === cfg.basePath) {
@@ -1499,7 +1499,7 @@ const server = http.createServer(async (req, res) => {
   let m0;
   try {
     if (!p.startsWith('/api/')) {
-      if (!cfg.ui) return send(res, 404, { error: 'headless: UI disabled (HERMES_UI_SERVE_UI=off)' });
+      if (!cfg.ui) return send(res, 404, { error: 'headless: UI disabled (AGENTBOX_UI_SERVE_UI=off)' });
       // The web build (app/dist-web); unknown paths fall back to index.html (client-side routes like /pair).
       let file = path.join(WEB_DIST, decodeURIComponent(p));
       if (!file.startsWith(WEB_DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
@@ -1522,7 +1522,7 @@ const server = http.createServer(async (req, res) => {
     // ---- proxy mode: sign-in and pairing belong to the proxy; health answers on direct loopback ----
     if (cfg.auth === 'proxy') {
       if (p === '/api/health' && isLocal(req)) return send(res, 200, { ok: true, gateway: gateway.connected });
-      if (p === '/api/login' || p === '/api/pair/redeem') return send(res, 403, { error: 'Sign-in and pairing are handled by the proxy (HERMES_UI_AUTH=proxy)' });
+      if (p === '/api/login' || p === '/api/pair/redeem') return send(res, 403, { error: 'Sign-in and pairing are handled by the proxy (AGENTBOX_UI_AUTH=proxy)' });
     }
 
     // ---- unauthenticated: login with the board token, or redeem a pairing code ----
@@ -1545,7 +1545,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- notify: a message from a script or another Hermes profile, into the inbox ----
-    // The board token works, and so does HERMES_UI_NOTIFY_TOKEN, which may call nothing else.
+    // The board token works, and so does AGENTBOX_UI_NOTIFY_TOKEN, which may call nothing else.
     // Proxy mode: scripts on the same machine call us directly on loopback with the notify token (there is
     // no board token); through the proxy only its own authentication counts.
     if (p === '/api/notify' && req.method === 'POST') {
@@ -1644,7 +1644,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- web push ----
     if (p.startsWith('/api/push')) {
-      if (!push) return send(res, 404, { error: 'push disabled (HERMES_UI_PUSH=off)' });
+      if (!push) return send(res, 404, { error: 'push disabled (AGENTBOX_UI_PUSH=off)' });
       const deviceKey = auth.device?.id || (auth.user ? `proxy:${auth.user}` : auth.via);
       const deviceName = auth.device?.name || auth.user || 'Browser';
       if (p === '/api/push' && req.method === 'GET') return send(res, 200, { publicKey: push.publicKey, subscriptions: push.forDevice(deviceKey) });
@@ -1661,7 +1661,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/push/unsubscribe' && req.method === 'POST') { push.unsubscribe(deviceKey, body.endpoint); return send(res, 200, { ok: true }); }
       if (p === '/api/push/test' && req.method === 'POST') {
         if (!push.forDevice(deviceKey).some((x) => x.endpoint === body.endpoint)) return send(res, 404, { error: 'subscription not found' });
-        const sent = await push.notify({ category: 'done', source: 'hermes', title: 'Hermes UI', body: t('nTestBody'), tag: 'test', url: '#/inbox', badge: badgeCount(), ttl: 120 }, { only: body.endpoint });
+        const sent = await push.notify({ category: 'done', source: 'hermes', title: 'Agentbox UI', body: t('nTestBody'), tag: 'test', url: '#/inbox', badge: badgeCount(), ttl: 120 }, { only: body.endpoint });
         return send(res, sent ? 200 : 502, sent ? { ok: true } : { error: 'push service refused the message' });
       }
       if (p === '/api/push/presence' && req.method === 'POST') { push.setPresence(deviceKey, body.visible); return send(res, 200, { ok: true }); }
@@ -1708,7 +1708,7 @@ const server = http.createServer(async (req, res) => {
       }
       const safe = { 'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' };
       if (url.searchParams.get('download') === '1') {
-        if (f.size > maxDownloadBytes) return send(res, 413, { error: `larger than ${cfg.files.maxDownloadMb} MB (HERMES_UI_FILE_DOWNLOAD_MB)` });
+        if (f.size > maxDownloadBytes) return send(res, 413, { error: `larger than ${cfg.files.maxDownloadMb} MB (AGENTBOX_UI_FILE_DOWNLOAD_MB)` });
         return sendFile(req, res, { file: f.file, type: 'application/octet-stream', size: f.size, mtimeMs: f.mtimeMs }, { ...safe, 'Content-Disposition': attachmentHeader(f.name), 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Frame-Options': 'DENY' });
       }
       // Inline: images (no SVG), audio, video, PDF. HTML, SVG and the rest are never rendered from here.
@@ -2008,8 +2008,8 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   const where = `http://${HOST.includes(':') ? `[${HOST}]` : HOST}:${PORT}${cfg.basePath}`;
-  const authInfo = cfg.auth === 'proxy' ? 'auth: proxy (X-Agentbox-User + X-Agentbox-Proxy-Secret)' : `token: HERMES_UI_TOKEN in ${cfg.envFile}`;
-  console.log(`Hermes UI API on ${where}/api${cfg.ui ? ` · UI on ${where}/` : ' (headless)'} · ${authInfo}`);
+  const authInfo = cfg.auth === 'proxy' ? 'auth: proxy (X-Agentbox-User + X-Agentbox-Proxy-Secret)' : `token: AGENTBOX_UI_TOKEN in ${cfg.envFile}`;
+  console.log(`Agentbox UI API on ${where}/api${cfg.ui ? ` · UI on ${where}/` : ' (headless)'} · ${authInfo}`);
   gateway.connect();
   syncIrohAccess();
   remote.start();

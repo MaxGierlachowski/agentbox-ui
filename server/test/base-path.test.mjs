@@ -1,4 +1,4 @@
-// HERMES_UI_BASE_PATH=/hermes: agentbox's Caddy strips the prefix (handle_path /hermes/*), but everything
+// AGENTBOX_UI_BASE_PATH=/hermes: agentbox's Caddy strips the prefix (handle_path /hermes/*), but everything
 // the browser loads or calls must stay below /hermes/. The web build (app/dist-web) carries a placeholder
 // base that the server replaces in index.html and the bundles, and index.html gets <base href="/hermes/">
 // and the page config, so the same build works at / and below any prefix.
@@ -16,11 +16,11 @@ const auth = { 'X-Agentbox-User': 'owner', 'X-Agentbox-Proxy-Secret': SECRET };
 let srv;
 
 before(async () => {
-  srv = await startServer({ HERMES_UI_AUTH: 'proxy', HERMES_UI_PROXY_SECRET: SECRET, HERMES_UI_BASE_PATH: '/hermes/', HERMES_UI_PAIRING_URL: '/devices?pair=1' });
+  srv = await startServer({ AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: SECRET, AGENTBOX_UI_BASE_PATH: '/hermes/', AGENTBOX_UI_PAIRING_URL: '/devices?pair=1' });
 });
 after(() => srv?.stop());
 
-const pageConfig = (html) => JSON.parse(html.match(/<meta name="hermes-ui-config" content="([^"]*)">/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+const pageConfig = (html) => JSON.parse(html.match(/<meta name="agentbox-ui-config" content="([^"]*)">/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
 
 test('normalizeBasePath', () => {
   assert.equal(normalizeBasePath(''), '');
@@ -28,8 +28,8 @@ test('normalizeBasePath', () => {
   assert.equal(normalizeBasePath('/hermes'), '/hermes');
   assert.equal(normalizeBasePath('/hermes/'), '/hermes');
   assert.equal(normalizeBasePath('hermes'), '/hermes');
-  assert.equal(normalizeBasePath('/apps/hermes-ui'), '/apps/hermes-ui');
-  for (const bad of ['/../etc', '/a b', '/a?b', '//evil.example', '/a/./b', '/"><script>']) assert.throws(() => normalizeBasePath(bad), /HERMES_UI_BASE_PATH/, bad);
+  assert.equal(normalizeBasePath('/apps/agentbox-ui'), '/apps/agentbox-ui');
+  for (const bad of ['/../etc', '/a b', '/a?b', '//evil.example', '/a/./b', '/"><script>']) assert.throws(() => normalizeBasePath(bad), /AGENTBOX_UI_BASE_PATH/, bad);
 });
 
 test('renderIndex injects <base> and the page config once, escaped', () => {
@@ -51,7 +51,7 @@ test('renderIndex / withBasePath replace the build placeholder', () => {
   assert.equal(out.match(/<base /g).length, 1);
   assert.match(out, /src="\/hermes\/_expo\/static\/js\/web\/entry-x.js"/);
   assert.match(renderIndex(html, { basePath: '' }), /src="\/_expo\/static\/js\/web\/entry-x.js"/);
-  assert.doesNotMatch(out, /__hermes_ui_base__/);
+  assert.doesNotMatch(out, /__agentbox_ui_base__/);
   assert.equal(withBasePath(`function b(t,n="${BASE_PLACEHOLDER}"){}`, ''), 'function b(t,n=""){}');
   assert.equal(withBasePath(`{uri:"${BASE_PLACEHOLDER}/assets/a.png"}`, '/x/y'), '{uri:"/x/y/assets/a.png"}');
 });
@@ -65,7 +65,7 @@ test('index.html: same document with the prefix stripped (Caddy handle_path) and
     assert.deepEqual(pageConfig(html), { base: '/hermes', auth: 'proxy', pairingUrl: '/devices?pair=1' }, p);
     // Every absolute URL of the build carries the prefix; relative ones resolve below it through <base>.
     assert.doesNotMatch(html, /(src|href)="\/(?!hermes\/)/, p);
-    assert.doesNotMatch(html, /__hermes_ui_base__/, p);
+    assert.doesNotMatch(html, /__agentbox_ui_base__/, p);
     assert.match(html, /src="\/hermes\/_expo\/static\/js\/web\/entry-test.js"/, p);
   }
 });
@@ -120,7 +120,7 @@ test('API and event stream answer below the prefix', async () => {
 });
 
 test('standalone (no base path): served at / with <base href="/">', async () => {
-  const plain = await startServer({ HERMES_UI_TOKEN: 'test-board-token-0123456789' });
+  const plain = await startServer({ AGENTBOX_UI_TOKEN: 'test-board-token-0123456789' });
   try {
     const html = await (await fetch(`${plain.base}/`)).text();
     assert.match(html, /<base href="\/">/);

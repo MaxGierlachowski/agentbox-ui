@@ -166,7 +166,7 @@ function MediaBody({ f, kind, onDownload }: { f: FileInfo; kind: 'image' | 'vide
   if (error) return <Failed text={t('Datei konnte nicht geladen werden')} />
   if (pdfFailed) return <InfoCard f={f} reason={t('Die PDF-Vorschau ist fehlgeschlagen.')} onDownload={onDownload} />
   if (!uri) return <Centered><ActivityIndicator /></Centered>
-  if (kind === 'pdf') return <PdfView uri={uri} title={f.name} onError={(e) => { console.warn('[hermes-ui] pdf preview', e); setPdfFailed(true) }} />
+  if (kind === 'pdf') return <PdfView uri={uri} title={f.name} onError={(e) => { console.warn('[agentbox-ui] pdf preview', e); setPdfFailed(true) }} />
   if (kind === 'video') return <View className="flex-1 bg-black"><VideoView uri={uri} /></View>
   return <View className="flex-1 p-4"><Image source={{ uri }} style={{ flex: 1 }} contentFit="contain" accessibilityLabel={f.name} /></View>
 }

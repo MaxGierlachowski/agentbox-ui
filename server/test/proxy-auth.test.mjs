@@ -1,5 +1,5 @@
-// HERMES_UI_AUTH=proxy: behind agentbox's Caddy. A request is authorized iff X-Agentbox-Proxy-Secret
-// equals HERMES_UI_PROXY_SECRET and X-Agentbox-User is non-empty; token, device cookie, pairing and
+// AGENTBOX_UI_AUTH=proxy: behind agentbox's Caddy. A request is authorized iff X-Agentbox-Proxy-Secret
+// equals AGENTBOX_UI_PROXY_SECRET and X-Agentbox-User is non-empty; token, device cookie, pairing and
 // the built-in iroh gateway are off.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,11 +12,11 @@ let srv;
 
 before(async () => {
   srv = await startServer({
-    HERMES_UI_AUTH: 'proxy',
-    HERMES_UI_PROXY_SECRET: SECRET,
-    HERMES_UI_TOKEN: TOKEN,
-    HERMES_UI_PAIRING_URL: '/devices?pair=1',
-    HERMES_UI_REMOTE: 'iroh', // must be ignored in proxy mode
+    AGENTBOX_UI_AUTH: 'proxy',
+    AGENTBOX_UI_PROXY_SECRET: SECRET,
+    AGENTBOX_UI_TOKEN: TOKEN,
+    AGENTBOX_UI_PAIRING_URL: '/devices?pair=1',
+    AGENTBOX_UI_REMOTE: 'iroh', // must be ignored in proxy mode
   });
 });
 after(() => srv?.stop());
@@ -70,7 +70,7 @@ test('login, pairing and device management are disabled', async () => {
   assert.equal((await get('/api/devices/abc', ok, { method: 'DELETE' })).status, 403);
 });
 
-test('remote state: built-in gateway off, pairing delegated to HERMES_UI_PAIRING_URL', async () => {
+test('remote state: built-in gateway off, pairing delegated to AGENTBOX_UI_PAIRING_URL', async () => {
   const r = await (await get('/api/remote', ok)).json();
   assert.equal(r.remote.mode, 'off');
   assert.equal(r.remote.auth, 'proxy');
@@ -88,14 +88,14 @@ test('health: open on direct loopback, behind the proxy only with its headers', 
 });
 
 test('proxy mode refuses to start without a secret', async () => {
-  const out = await startupError({ HERMES_UI_AUTH: 'proxy' });
-  assert.match(out, /HERMES_UI_PROXY_SECRET/);
-  const short = await startupError({ HERMES_UI_AUTH: 'proxy', HERMES_UI_PROXY_SECRET: 'short' });
-  assert.match(short, /HERMES_UI_PROXY_SECRET/);
+  const out = await startupError({ AGENTBOX_UI_AUTH: 'proxy' });
+  assert.match(out, /AGENTBOX_UI_PROXY_SECRET/);
+  const short = await startupError({ AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: 'short' });
+  assert.match(short, /AGENTBOX_UI_PROXY_SECRET/);
 });
 
 test('token mode is unchanged and ignores proxy headers', async () => {
-  const tok = await startServer({ HERMES_UI_TOKEN: TOKEN, HERMES_UI_PROXY_SECRET: SECRET });
+  const tok = await startServer({ AGENTBOX_UI_TOKEN: TOKEN, AGENTBOX_UI_PROXY_SECRET: SECRET });
   try {
     assert.equal((await fetch(`${tok.base}/api/sessions`, { headers: ok })).status, 401);
     assert.equal((await fetch(`${tok.base}/api/sessions`, { headers: { Authorization: `Bearer ${TOKEN}` } })).status, 200);
@@ -107,22 +107,22 @@ test('token mode is unchanged and ignores proxy headers', async () => {
 
 test('proxy mode keeps every remote mode off (iroh and tunnels)', async () => {
   for (const mode of ['iroh', 'tailscale-funnel', 'cloudflare']) {
-    const s = await startServer({ HERMES_UI_AUTH: 'proxy', HERMES_UI_PROXY_SECRET: SECRET, HERMES_UI_REMOTE: mode });
+    const s = await startServer({ AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: SECRET, AGENTBOX_UI_REMOTE: mode });
     try {
       assert.equal((await (await fetch(`${s.base}/api/remote`, { headers: ok })).json()).remote.mode, 'off', mode);
-      assert.match(s.log(), new RegExp(`ignoring HERMES_UI_REMOTE=${mode}`));
+      assert.match(s.log(), new RegExp(`ignoring AGENTBOX_UI_REMOTE=${mode}`));
     } finally { await s.stop(); }
   }
 });
 
 test('proxy mode writes no board token into the env file', async () => {
-  const s = await startServer({ HERMES_UI_AUTH: 'proxy', HERMES_UI_PROXY_SECRET: SECRET });
-  try { assert.doesNotMatch(s.log(), /Generated HERMES_UI_TOKEN/); } finally { await s.stop(); }
+  const s = await startServer({ AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: SECRET });
+  try { assert.doesNotMatch(s.log(), /Generated AGENTBOX_UI_TOKEN/); } finally { await s.stop(); }
 });
 
 test('notify: the notify token works on direct loopback, never through the proxy', async () => {
   const NOTIFY = 'test-notify-token-0123456789';
-  const s = await startServer({ HERMES_UI_AUTH: 'proxy', HERMES_UI_PROXY_SECRET: SECRET, HERMES_UI_NOTIFY_TOKEN: NOTIFY, HERMES_UI_BASE_PATH: '/hermes' });
+  const s = await startServer({ AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: SECRET, AGENTBOX_UI_NOTIFY_TOKEN: NOTIFY, AGENTBOX_UI_BASE_PATH: '/hermes' });
   try {
     const body = JSON.stringify({ title: 'Backup done', text: 'ok' });
     const post = (p, headers) => fetch(s.base + p, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body });
@@ -143,7 +143,7 @@ test('notify: the notify token works on direct loopback, never through the proxy
 });
 
 test('proxy mode starts before Hermes created state.db, and serves an empty board', async () => {
-  const s = await startServer({ HERMES_UI_AUTH: 'proxy', HERMES_UI_PROXY_SECRET: SECRET });
+  const s = await startServer({ AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: SECRET });
   try {
     const r = await (await fetch(`${s.base}/api/sessions?limit=50`, { headers: ok })).json();
     assert.deepEqual(r.sessions, []);

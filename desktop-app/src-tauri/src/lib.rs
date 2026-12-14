@@ -1,10 +1,10 @@
-//! Hermes UI desktop shell (Tauri 2).
+//! Agentbox UI desktop shell (Tauri 2).
 //!
 //! The window shows the universal app's web build (app → `expo export -p web`). This file adds
 //! what a web page cannot do on its own:
 //!
 //! - **Backend**: either the bundled backend as a sidecar ("everything in one app": the Node binary
-//!   and `resources/server/hermes-ui.mjs`, own data dir, port 8799 by default) or a backend that is
+//!   and `resources/server/agentbox-ui.mjs`, own data dir, port 8799 by default) or a backend that is
 //!   already running (URL + token). The page asks `local_backend` and talks to it over plain HTTP.
 //! - **Keychain**: `secret_get/set/delete` keep the pairing (and with it the token) in the macOS
 //!   Keychain instead of localStorage (service = the bundle identifier).
@@ -15,7 +15,7 @@
 //! - **Files from chats**: downloads into the Downloads folder, "Open in system" (files.rs).
 //!
 //! Configuration: `desktop.json` in the app's config dir; for development the same keys as env vars
-//! (HERMES_UI_DESKTOP_MODE / _PORT / _URL / _TOKEN / _DATA_DIR / _SIDECAR_ARGS / _SHORTCUT).
+//! (AGENTBOX_UI_DESKTOP_MODE / _PORT / _URL / _TOKEN / _DATA_DIR / _SIDECAR_ARGS / _SHORTCUT).
 use std::{
     fs,
     io::Write,
@@ -98,16 +98,21 @@ fn config_path(app: &AppHandle) -> PathBuf {
     app.path().app_config_dir().unwrap_or_else(|_| PathBuf::from(".")).join("desktop.json")
 }
 
+/// An AGENTBOX_UI_* variable, or its older HERMES_UI_* name (server/src/env.mjs has the same rule).
+fn env_var(name: &str) -> Option<String> {
+    std::env::var(name).ok().or_else(|| std::env::var(name.replacen("AGENTBOX_UI_", "HERMES_UI_", 1)).ok())
+}
+
 fn load_config(app: &AppHandle) -> Config {
     let mut c: Config = fs::read_to_string(config_path(app)).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-    let env = |k: &str| std::env::var(format!("HERMES_UI_DESKTOP_{k}")).ok().filter(|v| !v.is_empty());
+    let env = |k: &str| env_var(&format!("AGENTBOX_UI_DESKTOP_{k}")).filter(|v| !v.is_empty());
     if let Some(v) = env("MODE") { c.mode = v }
     if let Some(v) = env("PORT").and_then(|v| v.parse().ok()) { c.port = v }
     if let Some(v) = env("URL") { c.connect_url = Some(v); if env("MODE").is_none() { c.mode = "connect".into() } }
     if let Some(v) = env("TOKEN") { c.connect_token = Some(v) }
     if let Some(v) = env("DATA_DIR") { c.data_dir = Some(PathBuf::from(v)) }
     if let Some(v) = env("SIDECAR_ARGS") { c.sidecar_args = v.split_whitespace().map(String::from).collect() }
-    if let Some(v) = std::env::var("HERMES_UI_DESKTOP_SHORTCUT").ok() { c.global_shortcut = v }
+    if let Some(v) = env_var("AGENTBOX_UI_DESKTOP_SHORTCUT") { c.global_shortcut = v }
     c
 }
 
@@ -117,10 +122,11 @@ fn save_config(app: &AppHandle, c: &Config) {
     let _ = fs::write(p, serde_json::to_string_pretty(c).unwrap_or_default());
 }
 
-/// HERMES_UI_TOKEN from the sidecar's env file, created (0600) with a random token on first use.
+/// AGENTBOX_UI_TOKEN (or HERMES_UI_TOKEN, written by builds before 0.9.0) from the sidecar's env file,
+/// created (0600) with a random token on first use.
 fn sidecar_token(env_file: &PathBuf) -> std::io::Result<String> {
     if let Ok(s) = fs::read_to_string(env_file) {
-        if let Some(t) = s.lines().find_map(|l| l.strip_prefix("HERMES_UI_TOKEN=")) {
+        if let Some(t) = s.lines().find_map(|l| l.strip_prefix("AGENTBOX_UI_TOKEN=").or_else(|| l.strip_prefix("HERMES_UI_TOKEN="))) {
             if !t.trim().is_empty() { return Ok(t.trim().to_string()) }
         }
     }
@@ -133,7 +139,7 @@ fn sidecar_token(env_file: &PathBuf) -> std::io::Result<String> {
         use std::os::unix::fs::PermissionsExt;
         let _ = fs::set_permissions(env_file, fs::Permissions::from_mode(0o600));
     }
-    writeln!(f, "HERMES_UI_TOKEN={token}")?;
+    writeln!(f, "AGENTBOX_UI_TOKEN={token}")?;
     Ok(token)
 }
 
@@ -152,7 +158,7 @@ fn start_sidecar(app: &AppHandle) {
     let app2 = app.clone();
     tauri::async_runtime::spawn(async move {
         let state = app2.state::<Backend>();
-        let fail = |msg: String| { eprintln!("[hermes-ui] sidecar: {msg}"); *state.status.lock().unwrap() = Status::Failed(msg) };
+        let fail = |msg: String| { eprintln!("[agentbox-ui] sidecar: {msg}"); *state.status.lock().unwrap() = Status::Failed(msg) };
         if port_open(cfg.port) {
             return fail(format!("port {} is already in use (another backend?). Choose another port in desktop.json or connect to that backend.", cfg.port));
         }
@@ -160,14 +166,14 @@ fn start_sidecar(app: &AppHandle) {
         if let Err(e) = fs::create_dir_all(&data_dir) { return fail(format!("data dir: {e}")) }
         let env_file = data_dir.join(".env");
         let token = match sidecar_token(&env_file) { Ok(t) => t, Err(e) => return fail(format!("token: {e}")) };
-        let script = match app2.path().resolve("resources/server/hermes-ui.mjs", BaseDirectory::Resource) { Ok(p) => p, Err(e) => return fail(format!("backend bundle: {e}")) };
+        let script = match app2.path().resolve("resources/server/agentbox-ui.mjs", BaseDirectory::Resource) { Ok(p) => p, Err(e) => return fail(format!("backend bundle: {e}")) };
         let mut args: Vec<String> = vec![
             script.to_string_lossy().into(), "serve".into(), "--port".into(), cfg.port.to_string(),
             "--data-dir".into(), data_dir.to_string_lossy().into(), "--ui".into(), "off".into(),
         ];
         args.extend(cfg.sidecar_args.iter().cloned());
         let cmd = match app2.shell().sidecar("node") { Ok(c) => c, Err(e) => return fail(format!("node sidecar: {e}")) };
-        let (mut rx, child) = match cmd.args(args).env("HERMES_UI_ENV_FILE", env_file.to_string_lossy().to_string()).spawn() {
+        let (mut rx, child) = match cmd.args(args).env("AGENTBOX_UI_ENV_FILE", env_file.to_string_lossy().to_string()).spawn() {
             Ok(x) => x,
             Err(e) => return fail(format!("spawn: {e}")),
         };
@@ -189,7 +195,7 @@ fn start_sidecar(app: &AppHandle) {
         while t0.elapsed() < Duration::from_secs(20) {
             if port_open(cfg.port) {
                 *state.status.lock().unwrap() = Status::Ready(LocalBackend { base_url: format!("http://127.0.0.1:{}", cfg.port), token, managed: true });
-                eprintln!("[hermes-ui] sidecar ready on {} in {} ms", cfg.port, t0.elapsed().as_millis());
+                eprintln!("[agentbox-ui] sidecar ready on {} in {} ms", cfg.port, t0.elapsed().as_millis());
                 return;
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
@@ -338,8 +344,8 @@ fn action(app: &AppHandle, id: &str) {
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, accel: &str| MenuItemBuilder::with_id(id, text).accelerator(accel).build(app);
-    let app_menu = SubmenuBuilder::new(app, "Hermes UI")
-        .item(&PredefinedMenuItem::about(app, Some("About Hermes UI"), None)?)
+    let app_menu = SubmenuBuilder::new(app, "Agentbox UI")
+        .item(&PredefinedMenuItem::about(app, Some("About Agentbox UI"), None)?)
         .separator()
         .item(&item("settings", "Settings…", "CmdOrCtrl+,")?)
         .separator()
@@ -347,7 +353,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .item(&PredefinedMenuItem::hide_others(app, None)?)
         .item(&PredefinedMenuItem::show_all(app, None)?)
         .separator()
-        .item(&MenuItemBuilder::with_id("quit", "Quit Hermes UI").accelerator("CmdOrCtrl+Q").build(app)?)
+        .item(&MenuItemBuilder::with_id("quit", "Quit Agentbox UI").accelerator("CmdOrCtrl+Q").build(app)?)
         .build()?;
     let file = SubmenuBuilder::new(app, "File")
         .item(&item("new-chat", "New Chat", "CmdOrCtrl+N")?)
@@ -382,7 +388,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .checked(app.autolaunch().is_enabled().unwrap_or(false))
         .build(app)?;
     let menu = MenuBuilder::new(app)
-        .item(&MenuItemBuilder::with_id("show", "Show Hermes UI").build(app)?)
+        .item(&MenuItemBuilder::with_id("show", "Show Agentbox UI").build(app)?)
         .item(&MenuItemBuilder::with_id("new-chat", "New Chat").build(app)?)
         .item(&MenuItemBuilder::with_id("search", "Search…").build(app)?)
         .separator()
@@ -394,7 +400,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id("main")
         .icon(icon)
         .icon_as_template(true)
-        .tooltip("Hermes UI")
+        .tooltip("Agentbox UI")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(move |app, ev| match ev.id().as_ref() {
@@ -458,16 +464,16 @@ pub fn run() {
             build_tray(&handle)?;
             #[cfg(target_os = "macos")]
             macos_notify::install(&handle);
-            // Development / screenshots: open a route at start, e.g. HERMES_UI_DESKTOP_ROUTE=/demo.
-            if let Ok(route) = std::env::var("HERMES_UI_DESKTOP_ROUTE") {
+            // Development / screenshots: open a route at start, e.g. AGENTBOX_UI_DESKTOP_ROUTE=/demo.
+            if let Some(route) = env_var("AGENTBOX_UI_DESKTOP_ROUTE") {
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.eval(&format!("if (location.pathname !== {route:?}) {{ history.replaceState(null, '', {route:?}); location.reload() }}"));
                 }
             }
             if !shortcut.is_empty() {
                 match shortcut.parse::<Shortcut>() {
-                    Ok(s) => { if let Err(e) = app.global_shortcut().register(s) { eprintln!("[hermes-ui] global shortcut {shortcut}: {e}") } }
-                    Err(e) => eprintln!("[hermes-ui] global shortcut {shortcut}: {e}"),
+                    Ok(s) => { if let Err(e) = app.global_shortcut().register(s) { eprintln!("[agentbox-ui] global shortcut {shortcut}: {e}") } }
+                    Err(e) => eprintln!("[agentbox-ui] global shortcut {shortcut}: {e}"),
                 }
             }
             Ok(())
@@ -480,7 +486,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while building the Hermes UI desktop app");
+        .expect("error while building the Agentbox UI desktop app");
 
     app.run(|app, event| match event {
         // Dock icon clicked while the window is hidden.

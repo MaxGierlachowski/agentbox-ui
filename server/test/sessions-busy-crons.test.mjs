@@ -1,4 +1,4 @@
-// hermes-ui #32: with heavy cron usage (thousands of cron and webhook sessions within days) the board must
+// agentbox-ui #32: with heavy cron usage (thousands of cron and webhook sessions within days) the board must
 // still list every real chat. Filtering happens in SQL before the LIMIT (src/store.mjs listSessions), so
 // system rows never use up a page. End to end over HTTP, in token and in proxy mode, on a state.db with
 // 8 000 system sessions that are all newer than the 340 chats.
@@ -43,8 +43,8 @@ async function busyState(file) {
 
 const servers = {};
 before(async () => {
-  servers.token = await startServer({ HERMES_UI_TOKEN: TOKEN }, { stateDb: busyState });
-  servers.proxy = await startServer({ HERMES_UI_AUTH: 'proxy', HERMES_UI_PROXY_SECRET: SECRET, HERMES_UI_BASE_PATH: '/hermes' }, { stateDb: busyState });
+  servers.token = await startServer({ AGENTBOX_UI_TOKEN: TOKEN }, { stateDb: busyState });
+  servers.proxy = await startServer({ AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: SECRET, AGENTBOX_UI_BASE_PATH: '/hermes' }, { stateDb: busyState });
 });
 after(async () => { await servers.token?.stop(); await servers.proxy?.stop(); });
 

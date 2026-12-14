@@ -17,9 +17,9 @@ import { parseStartLink, type StartLink } from './page-config'
 
 const supported = () => !isDesktop && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !__DEV__
 // Next to index.html; GitHub Pages keeps it one level up, at the site root (scripts/build-pages.mjs sets
-// <meta name="hermes-ui-sw" content="../sw.js">), so installs from before the landing page keep their
+// <meta name="agentbox-ui-sw" content="../sw.js">), so installs from before the landing page keep their
 // registration and with it their Web Push subscription.
-const swUrl = () => new URL(document.querySelector('meta[name="hermes-ui-sw"]')?.getAttribute('content') || 'sw.js', document.baseURI).pathname
+const swUrl = () => new URL(document.querySelector('meta[name="agentbox-ui-sw"]')?.getAttribute('content') || 'sw.js', document.baseURI).pathname
 
 let registering: Promise<ServiceWorkerRegistration | null> | null = null
 /** Registers sw.js once (idempotent); null where there is none (desktop app, dev server, private mode). */
@@ -43,7 +43,7 @@ export function takeStartLink(): StartLink {
 /** A notification click while the app is open, and pairing links opened into an open tab. */
 export function onNavigateRequest(fn: (route: string) => void, onPairLink: (link: string) => void) {
   if (typeof window === 'undefined') return () => {}
-  const onMessage = (e: MessageEvent) => { if (e.data?.type === 'hermes-ui:navigate' && typeof e.data.hash === 'string') fn(e.data.hash) }
+  const onMessage = (e: MessageEvent) => { if (e.data?.type === 'agentbox-ui:navigate' && typeof e.data.hash === 'string') fn(e.data.hash) }
   const onHash = () => {
     const l = parseStartLink(location.href)
     if (!l.pairLink && !l.route) return

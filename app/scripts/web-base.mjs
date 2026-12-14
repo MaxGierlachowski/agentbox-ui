@@ -18,7 +18,7 @@ const walk = (d) => {
     if (!needsBasePath(rel)) continue
     const text = fs.readFileSync(p, 'utf8')
     // index.html: <base href> and an empty page config, as the backend would render it without a backend.
-    fs.writeFileSync(p, rel === 'index.html' ? renderIndex(text, { basePath: base }).replace(/\s*<meta name="hermes-ui-config"[^>]*>/, '') : withBasePath(text, base))
+    fs.writeFileSync(p, rel === 'index.html' ? renderIndex(text, { basePath: base }).replace(/\s*<meta name="agentbox-ui-config"[^>]*>/, '') : withBasePath(text, base))
     n++
   }
 }

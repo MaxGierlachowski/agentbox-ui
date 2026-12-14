@@ -27,11 +27,11 @@ const GROUPS = ['all', 'kind:hermes', 'kind:claude', 'kind:codex'];
 export class Library extends EventEmitter {
   /**
    * @param {object} o
-   * @param {string} o.dataDir     Hermes UI's data dir (library.json, library/ for parked and deleted items)
+   * @param {string} o.dataDir     Agentbox UI's data dir (library.json, library/ for parked and deleted items)
    * @param {string} [o.home]      the user's home
    * @param {string} [o.hermesHome]
    * @param {string} [o.paseoHome]
-   * @param {object} [o.env]       HERMES_UI_CLAUDE_DIR, CODEX_HOME, HERMES_UI_LIBRARY_TARGETS
+   * @param {object} [o.env]       AGENTBOX_UI_CLAUDE_DIR, CODEX_HOME, AGENTBOX_UI_LIBRARY_TARGETS
    * @param {string} [o.hermesBin] the hermes CLI ('' = never call it)
    * @param {number} [o.intervalS] polling interval for outside changes
    */
@@ -465,7 +465,7 @@ export class Library extends EventEmitter {
     this.fileCache.delete(t.id);
   }
 
-  /** On/off per target. Hermes: skills.disabled in config.yaml; Claude/Codex: parked in Hermes UI's data dir. */
+  /** On/off per target. Hermes: skills.disabled in config.yaml; Claude/Codex: parked in Agentbox UI's data dir. */
   setSkillEnabled(name, { target, enabled }) {
     const t = this.#writable(this.target(target));
     const c = this.#skillCopy(t, name);

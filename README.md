@@ -1,14 +1,19 @@
-# Hermes UI
+# Agentbox UI
 
 A Kanban board for [Hermes Agent](https://hermes-agent.nousresearch.com) sessions: every chat (desktop,
 Slack, cron, CLI, or one started from the board) is a card that moves through **New Task → Doing →
 Waiting → Done** live. Start and continue chats with text, images and voice, answer approvals and
-questions from one inbox (where cron runs, webhook runs and `hermes-ui notify` messages land too), follow the [Paseo](https://paseo.sh) coding agents a chat started, and get
+questions from one inbox (where cron runs, webhook runs and `agentbox-ui notify` messages land too), follow the [Paseo](https://paseo.sh) coding agents a chat started, and get
 notified when something needs you, in the browser or in the native app for Android and iOS.
 
 Self-hosted: a headless backend runs next to Hermes on your machine (bound to `127.0.0.1`); browsers
 and phones reach it end-to-end encrypted over [iroh](https://www.iroh.computer), with no open port and
 no account. *Unofficial client, not affiliated with Nous Research.*
+
+Formerly **Hermes UI** (renamed in 0.9.0; old settings, pairings and `HERMES_UI_*` variables keep working,
+[docs/legacy-identifiers.md](docs/legacy-identifiers.md)). On an [agentbox](https://github.com/MaxGierlachowski/agentbox)
+there are two surfaces: **Agentbox Setup** sets the box up, extends it and shows its overview;
+**Agentbox UI** (this repository) is where you work every day and pair your phone.
 
 | Web (desktop) | App: board | App: thread | App: inbox |
 |---|---|---|---|
@@ -19,22 +24,22 @@ All screenshots show made-up demo data.
 ## Quick start
 
 ```bash
-git clone https://github.com/MaxGierlachowski/hermes-ui.git && cd hermes-ui
+git clone https://github.com/MaxGierlachowski/agentbox-ui.git && cd agentbox-ui
 scripts/bootstrap.sh     # Node 24 check, npm ci, iroh-gateway, tests, web app build
 npm start                # backend + web app on http://127.0.0.1:8787 (sign in with the token from .env)
 ```
 
 Needs Node.js 24 and a running Hermes gateway (the desktop app starts one, or `hermes gateway run`).
-For phones: start with `HERMES_UI_REMOTE=iroh`, open the hosted web app
-(<https://maxgierlachowski.github.io/hermes-ui/app/>) or the native app, and pair with `npx hermes-ui pair`
-(or `node bin/hermes-ui.mjs pair`) → scan the QR code. Details: [docs/self-hosting.md](docs/self-hosting.md).
+For phones: start with `AGENTBOX_UI_REMOTE=iroh`, open the hosted web app
+(<https://maxgierlachowski.github.io/agentbox-ui/app/>) or the native app, and pair with `npx agentbox-ui pair`
+(or `node bin/agentbox-ui.mjs pair`) → scan the QR code. Details: [docs/self-hosting.md](docs/self-hosting.md).
 
 **One app** ([`app/`](app), Expo / React Native) runs everywhere: on iOS and Android with a native Rust
 iroh client, in the browser as an installable PWA with Web Push (the backend serves it, or any static
 host), and as a **desktop app for macOS** ([`desktop-app/`](desktop-app), Tauri 2, with the backend built
 in). Try it without a backend: "Try the demo" on its first screen, or `/demo` in the browser. Builds and
 releases: [docs/app.md](docs/app.md), [docs/desktop-app.md](docs/desktop-app.md),
-[Releases](https://github.com/MaxGierlachowski/hermes-ui/releases). Why one codebase:
+[Releases](https://github.com/MaxGierlachowski/agentbox-ui/releases). Why one codebase:
 [ADR 0012](docs/decisions/0012-universal-app.md), [ADR 0023](docs/decisions/0023-web-app-is-the-expo-export.md).
 
 ## Files in chats
@@ -42,7 +47,7 @@ releases: [docs/app.md](docs/app.md), [docs/desktop-app.md](docs/desktop-app.md)
 Paths and `file://` links in replies and tool output, and `MEDIA:` attachments of any type, open in an
 in-app preview (images, audio, video, PDF, rendered Markdown, highlighted code, CSV tables; a file card
 otherwise) with Download and, in the desktop app, Open in default app. It works over iroh like images.
-Only files the chat itself mentions, below `HERMES_UI_FILE_ROOTS` (default: your home, hidden
+Only files the chat itself mentions, below `AGENTBOX_UI_FILE_ROOTS` (default: your home, hidden
 directories excluded), never keys, `.env` files, credentials or app databases:
 [security.md › Files in chats](docs/security.md#files-in-chats).
 
@@ -50,7 +55,7 @@ directories excluded), never keys, `.env` files, credentials or app databases:
 25 MB each and 10 per message: the paperclip opens a file dialog on the desktop (paste and drag & drop
 work too), on phones it offers photo or file (the system's document picker). Images go Hermes' image
 way; every other file is stored in the backend's media directory under its own name
-(`<HERMES_UI_DATA_DIR>/media/<chat>/files/…`) and announced to Hermes with the same note its Slack or
+(`<AGENTBOX_UI_DATA_DIR>/media/<chat>/files/…`) and announced to Hermes with the same note its Slack or
 Telegram gateway writes (`[The user sent a document: 'x.pdf'. It is saved at: /path. …]`), so the agent
 reads it with its tools; the thread shows it as a file card that opens the preview.
 
@@ -58,7 +63,7 @@ reads it with its tools; the thread shows it as a file card that opens the previ
 
 | | |
 |---|---|
-| [Features](docs/features.md) | board, thread, inbox, search, Paseo, push in detail; [linking agents to chats](docs/features.md#linking-agents-to-chats) (label contract); [automations in the inbox](docs/features.md#automations-in-the-inbox) (cron, webhooks, `hermes-ui notify`) |
+| [Features](docs/features.md) | board, thread, inbox, search, Paseo, push in detail; [linking agents to chats](docs/features.md#linking-agents-to-chats) (label contract); [automations in the inbox](docs/features.md#automations-in-the-inbox) (cron, webhooks, `agentbox-ui notify`) |
 | [Self-hosting](docs/self-hosting.md) · [Configuration](docs/configuration.md) | install, remote modes, every setting, autostart |
 | [Behind an agentbox](docs/agentbox.md) | proxy mode, base path, pairing the apps with a box, release tarball, systemd |
 | [Architecture](docs/architecture.md) · [Decisions](docs/decisions/README.md) | how the pieces fit, and why |
@@ -73,7 +78,7 @@ Repository: `server/` backend + CLI · `app/` the app (phone, web, desktop) · `
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Hermes UI is released under the
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Agentbox UI is released under the
 **MIT** license ([LICENSE](LICENSE)); third-party components and their licenses:
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
