@@ -263,8 +263,9 @@ function addQuick(d: Data) {
 }
 
 /**
- * Snooze and archive (ADR 0026, 0027, /demo?snooze=1): two cards snoozed (tomorrow 09:00, next Monday 09:00),
- * one back; in the feed one entry archived, one snoozed (tomorrow 09:00) and one from three days ago back.
+ * Snooze and archive (ADR 0026, 0027, 0028, /demo?snooze=1): two cards snoozed (tomorrow 09:00, next Monday 09:00),
+ * one back, one archived (with an inbox entry); in the feed one entry archived, one snoozed (tomorrow 09:00) and
+ * one from three days ago back.
  */
 function addSnoozes(d: Data) {
   const T = now()
@@ -278,6 +279,9 @@ function addSnoozes(d: Data) {
   if (weekly) d.sessions.set('demo-weekly', { ...weekly, returnedAt: T - 30 })
   const tokio = d.sessions.get('demo-q-tokio')
   if (tokio) d.sessions.set('demo-q-tokio', { ...tokio, archivedAt: T - 3600 } as Session)
+  // An archived card (ADR 0028), done last week, with an inbox entry that still opens it.
+  d.sessions.set('demo-arch-domain', { ...base, id: 'demo-arch-domain', title: L('Renew the domain', 'Domain verlängern'), column: 'done', autoColumn: 'done', updatedAt: T - 6 * 86400, activity: L('💬 Renewed for two years.', '💬 Für zwei Jahre verlängert.'), archivedAt: T - 7200 })
+  d.items.push({ id: 'demo-i-arch', kind: 'done', source: 'hermes', sessionId: 'demo-arch-domain', title: L('Renew the domain', 'Domain verlängern'), text: L('Reply ready', 'Antwort ist da'), at: T - 6 * 86400, read: true })
   // Feed entries (ADR 0027): one snoozed until tomorrow 09:00, one from three days ago back from its snooze.
   const feedEntry = (id: string, title: string, ts: number, q: string, a: string, p: Partial<Session>) => {
     d.sessions.set(id, { ...base, id, source: 'chat', title, column: 'waiting', autoColumn: 'waiting', quick: true, activity: '', initialPrompt: q, createdAt: ts, updatedAt: ts + 30, messageCount: 2, ...p })
@@ -508,7 +512,19 @@ export class DemoBackend implements Backend {
     }
     const fileText = demoFileText(path)
     if (fileText) return reply(fileText.status, fileText.body)
-    if (p === '/api/sessions' && method === 'GET') return reply(200, { sessions: [...d.sessions.values()].filter((s) => !s.quick), gateway: true })
+    // Archived cards (ADR 0028) only in the archive's list; the board gets their count.
+    if (p === '/api/sessions' && method === 'GET') return reply(200, { sessions: [...d.sessions.values()].filter((s) => !s.quick && !s.archivedAt), archivedCount: this.archivedCount(), gateway: true })
+    if (p === '/api/board/archive' && method === 'GET') {
+      const sessions = [...d.sessions.values()].filter((s) => !s.quick && s.archivedAt).sort((a, b) => b.archivedAt! - a.archivedAt!)
+      return reply(200, { sessions, nextCursor: null, archivedCount: sessions.length })
+    }
+    if ((p === '/api/board/archive' || p === '/api/board/restore') && method === 'POST') {
+      const archive = p === '/api/board/archive'
+      const ids = ((body.ids as string[]) || []).filter((id) => { const s = d.sessions.get(id); return s && !s.quick && !s.draft && !!s.archivedAt !== archive })
+      const sessions = ids.map((id) => this.update(id, archive ? { archivedAt: now(), snoozedUntil: undefined, returnedAt: undefined } : { archivedAt: undefined }, false)!)
+      this.emitArchive()
+      return reply(200, { ids, sessions, archivedCount: this.archivedCount() })
+    }
     // The Chat tab's feed: only its own sessions (ADR 0022).
     if (p === '/api/quick' && method === 'GET') {
       const items = [...d.sessions.values()].filter((s) => s.quick).map((s) => quickItem(s, d.messages.get(s.id) ?? [])).sort((a, b) => b.createdAt - a.createdAt)
@@ -585,22 +601,26 @@ export class DemoBackend implements Backend {
       return reply(200, { session: d.sessions.get(id) })
     }
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/interrupt$/))) { this.finish(decodeURIComponent(m[1]), true); return reply(200, {}) }
-    // Snooze a card or feed entry (ADR 0026, 0027), archive a feed entry; the demo keeps the marks in memory.
-    // Snoozing restores an archived entry, archiving ends a snooze (like the backend).
+    // Snooze a card or feed entry (ADR 0026, 0027), archive a feed entry or a card (ADR 0028); the demo keeps the
+    // marks in memory. Snoozing restores an archived entry or card, archiving ends a snooze (like the backend).
     if ((m = p.match(/^\/api\/(sessions|quick)\/([^/]+)\/snooze$/))) {
       const id = decodeURIComponent(m[2])
       const s = d.sessions.get(id)
       if (!s || (m[1] === 'quick' && !s.quick)) return reply(404, { error: 'not found' })
       const until = Number(body.until)
       if (method === 'PUT' && !(until > now())) return reply(400, { error: 'until lies in the past' })
-      const next = this.update(id, method === 'PUT' ? { snoozedUntil: Math.round(until), returnedAt: undefined, ...(s.quick && { archivedAt: undefined }) } as Partial<QuickChat> : { snoozedUntil: undefined, returnedAt: undefined }, false)!
+      const next = this.update(id, method === 'PUT' ? { snoozedUntil: Math.round(until), returnedAt: undefined, archivedAt: undefined } : { snoozedUntil: undefined, returnedAt: undefined }, false)!
+      if (method === 'PUT' && s.archivedAt && !s.quick) this.emitArchive()
       return reply(200, { session: next, ...(next.quick && { item: quickItem(next, d.messages.get(id) ?? []) }) })
     }
-    if ((m = p.match(/^\/api\/quick\/([^/]+)\/archive$/))) {
-      const id = decodeURIComponent(m[1])
-      if (!d.sessions.get(id)?.quick) return reply(404, { error: 'not found' })
-      const s = this.update(id, (method === 'PUT' ? { archivedAt: now(), snoozedUntil: undefined, returnedAt: undefined } : { archivedAt: undefined }) as Partial<QuickChat>, false)!
-      return reply(200, { item: quickItem(s, d.messages.get(id) ?? []) })
+    if ((m = p.match(/^\/api\/(quick|sessions)\/([^/]+)\/archive$/))) {
+      const id = decodeURIComponent(m[2])
+      const prev = d.sessions.get(id)
+      if (!prev || (m[1] === 'quick' && !prev.quick)) return reply(404, { error: 'not found' })
+      if (prev.draft) return reply(400, { error: 'drafts are deleted, not archived' })
+      const s = this.update(id, method === 'PUT' ? { archivedAt: now(), snoozedUntil: undefined, returnedAt: undefined } : { archivedAt: undefined }, false)!
+      if (!s.quick) this.emitArchive()
+      return reply(200, { session: s, ...(s.quick && { item: quickItem(s, d.messages.get(id) ?? []) }) })
     }
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/column$/))) {
       const id = decodeURIComponent(m[1])
@@ -655,6 +675,8 @@ export class DemoBackend implements Backend {
   }
   private unread() { return this.data.items.filter((x) => !x.read).length }
   private emitInbox() { this.emit('inbox', { open: this.data.open, unread: this.unread() }) }
+  private archivedCount() { return [...this.data.sessions.values()].filter((s) => !s.quick && s.archivedAt).length }
+  private emitArchive() { this.emit('board-archive', { count: this.archivedCount() }) }
   /** `touch`: counts as activity (updatedAt); a snooze or archive mark does not. */
   private update(id: string, patch: Partial<Session>, touch = true) {
     const s = this.data.sessions.get(id)
@@ -698,7 +720,10 @@ export class DemoBackend implements Backend {
   private finish(id: string, stopped: boolean) {
     if (!this.playing.delete(id)) return
     this.emit('reload', { id, final: true })
-    const s = this.update(id, { running: false, column: 'waiting', autoColumn: 'waiting', activity: stopped ? L('Stopped', 'Gestoppt') : L('💬 Done', '💬 Fertig') })
+    // A new reply brings an archived card or feed entry back (ADR 0026, 0028), once the turn is over.
+    const wasArchived = !!this.data.sessions.get(id)?.archivedAt
+    const s = this.update(id, { running: false, column: 'waiting', autoColumn: 'waiting', activity: stopped ? L('Stopped', 'Gestoppt') : L('💬 Done', '💬 Fertig'), archivedAt: undefined })
+    if (wasArchived && !s?.quick) this.emitArchive()
     const item: InboxItem = { id: `demo-done-${this.nextId++}`, kind: 'done', source: 'hermes', sessionId: id, title: s?.title ?? null, text: stopped ? L('Stopped', 'Gestoppt') : L('Reply ready', 'Antwort ist da'), at: now(), read: false, ...(s?.quick ? { quick: true } : {}) }
     this.data.items.unshift(item)
     this.emit('inbox-item', item)

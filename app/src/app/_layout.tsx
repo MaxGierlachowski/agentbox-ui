@@ -21,6 +21,7 @@ import { applyTheme } from '@/lib/theme-mode'
 import { NewVersionHint } from '@/components/NewVersionHint'
 import { Toast } from '@/components/Toast'
 import { SnoozeHost } from '@/components/snooze/Snooze'
+import { ItemActionsHost } from '@/components/archive/Archive'
 import { ErrorView } from '@/components/ErrorBoundary'
 
 SplashScreen.preventAutoHideAsync()
@@ -105,6 +106,7 @@ export default function RootLayout() {
                 <Stack.Screen name="demo" options={{ animation: 'none' }} />
               </Stack>
               <SnoozeHost />
+              <ItemActionsHost />
               <Toast />
               <NewVersionHint />
             </View>

@@ -131,15 +131,17 @@ test('Chat tab: archive from the open thread; the thread header restores it', as
   await page.getByTestId('thread-archive').click()
   await expect(page.getByTestId('quick-demo-q-branch')).toHaveCount(0)
   await expect(page.getByTestId('thread-archive')).toHaveAccessibleName('Wiederherstellen')
+  await expect(page.getByRole('button', { name: 'Rückgängig' })).toBeVisible()
   await page.getByTestId('thread-archive').click()
   await expect(page.getByTestId('quick-demo-q-branch')).toBeVisible()
 })
 
-test('phone: long press on a card opens the sheet; Morgen snoozes; the header filter shows it', async ({ browser }, info) => {
+test('phone: long press on a card → Snoozen bis … opens the snooze sheet; Morgen snoozes; the header filter shows it', async ({ browser }, info) => {
   const { ctx, page } = await context(browser, info.project.use.baseURL, 'light', 'phone')
   await open(page)
   await page.getByRole('tab', { name: /Doing/ }).tap()
   await longPress(page, card(page, LOGS))
+  await page.getByTestId('card-action-snooze').tap()
   await expect(page.getByTestId('snooze-pick-tomorrow')).toBeVisible()
   await expect(page.getByTestId('snooze-pick-later')).toContainText('18:00')
   await page.getByTestId('snooze-pick-tomorrow').tap()
@@ -325,6 +327,7 @@ for (const scheme of SCHEMES) {
         await page.getByRole('tab', { name: /Waiting/ }).tap()
         await shot('board-filter-off')
         await longPress(page, card(page, WEEKLY))
+        await page.getByTestId('card-action-snooze').tap()
         await expect(page.getByTestId('snooze-pick-tomorrow')).toBeVisible()
         await shot('snooze-menu')
         await page.getByTestId('snooze-custom').tap()

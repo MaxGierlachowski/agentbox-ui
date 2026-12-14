@@ -27,7 +27,7 @@ import { COLUMN_COLOR, StatusDot, agentBusy, sourceIcon } from '@/components/sta
 import { ThreadList, type OlderPages, type Row } from './ThreadList'
 import { LimitBanner, LimitHeaderChip } from '@/components/LimitIndicator'
 import { SUMMARY_PILL_SPACE, SummaryPill, useSummaryPill } from './SummaryPill'
-import { archiveQuick, clearHighlight, getState, interrupt, isQuick, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, useStore } from '@/lib/store'
+import { archiveCard, clearHighlight, getState, interrupt, isQuick, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, useStore } from '@/lib/store'
 import { snoozeFrom } from '@/components/snooze/Snooze'
 import { closeThread, showPaseo, showThread } from '@/lib/nav'
 import { openMenu } from '@/lib/menu'
@@ -99,7 +99,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
   const [sheet, setSheet] = useState(false)
   const columnButton = useRef<ComponentRef<typeof View>>(null)
   const snoozeButton = useRef<ComponentRef<typeof View>>(null)
-  const archived = useStore((s) => !!s.quick.items[sessionId]?.archivedAt)
+  const archived = useStore((s) => !!sessionOf(s, sessionId)?.archivedAt)
   const ready = useTransitionDone(embedded)
   const chips = session?.paseo?.length ? session.paseo : NO_CHIPS
 
@@ -208,8 +208,9 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
             {agentsRunning > 0 && <View className="h-1.5 w-1.5 rounded-full bg-info web:animate-pulse" />}
           </Button>
         )}
-        {quick && session && !session.id.startsWith('local:') && (
-          <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={() => archiveQuick(sessionId, !archived)} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')} testID="thread-archive" {...({ dataSet: { tip: archived ? t('Wiederherstellen') : t('Archivieren') } } as object)}>
+        {/* Archive (Chat tab ADR 0026, board ADR 0028); drafts are deleted, not archived. */}
+        {session && !session.id.startsWith('local:') && !session.draft && (
+          <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={() => archiveCard(sessionId, !archived)} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')} testID="thread-archive" {...({ dataSet: { tip: archived ? t('Wiederherstellen') : t('Archivieren') } } as object)}>
             <Icon as={archived ? ArchiveRestore : Archive} size={embedded ? 16 : 20} />
           </Button>
         )}

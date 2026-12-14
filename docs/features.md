@@ -46,7 +46,7 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
   (Settings → General → *Install app*).
 - **Phones and tablets:** every control is at least 44 × 44 px to hit (Apple HIG, [ADR 0011](decisions/0011-touch-sizing-desktop-unchanged.md)), fields use 16 px text so iOS does not zoom in, and nothing changes for a mouse.
   - The thread opens full screen. The composer is one row (attach · text · one round button that is the mic, send, or stop) and stays above the keyboard.
-  - Board: column tabs, swipe sideways to switch columns, long-press a card to snooze it ([Snooze](#snooze-board)); search is full screen.
+  - Board: column tabs, swipe sideways to switch columns, long-press a card to snooze or archive it ([Snooze](#snooze-board), [Archive](#archive-board)); search is full screen.
   - Images (thread, attachments, Paseo transcripts) open full screen: pinch or double-tap to zoom the image only (the app itself never zooms), drag to pan, swipe down to close.
 - **Image viewer in the app (phone, web, desktop):** the image is shown at its own size (at most the window) on a dark backdrop, with a spinner while it loads; pinch or double-tap zooms, the X, Esc / back or a click beside the image closes it. An image that does not load shows "The image could not be loaded" with its file path (never the access token) and, for plain web URLs, a link to open it.
 
@@ -100,6 +100,26 @@ Like Gmail's snooze, for cards you want to take up later ([ADR 0026](decisions/0
 - The backend keeps the time (`board.json` `snoozed`) and checks it with a timer, also right after a restart.
   API: `PUT /api/sessions/:id/snooze { until }` (unix seconds), `DELETE` ends it; cards carry `snoozedUntil`
   and, once back, `returnedAt`.
+
+## Archive (board)
+
+For cards that are done with: off the board, the chat stays in Hermes ([ADR 0028](decisions/0028-archive-on-the-board.md)).
+
+- **One card:** *Archive* on hover or keyboard focus (desktop, like a Chat-tab entry), right click → *Archive*,
+  the archive button in the thread's header, or a long press on a phone (the sheet also has *Snooze until …*).
+  Drafts are not archived (they are deleted).
+- **All of Done:** *Archive all N* in Done's header (on a phone at the top of the Done tab) archives every card
+  shown there in one call. No confirmation: the toast "N archived" has *Undo*, which restores them all in one call.
+- **Archived (N):** the filter in the board's toolbar (on a phone in the header once there are any), per device
+  and off by default, shows archived cards dimmed at the end of their column with *Restore*.
+- **Back** on new activity in the chat, the snooze rule: a new reply once Hermes is done, an approval, a question
+  or an agent's permission. An inbox entry or a search hit still opens an archived card's chat. Archiving a
+  snoozed card ends the snooze; snoozing an archived card restores it.
+- The backend keeps the marks in `board.json` (`archived`); archived cards are left out of the board's pages and
+  come with `GET /api/board/archive` (latest archived first). API: `PUT` / `DELETE /api/sessions/:id/archive`,
+  `POST /api/board/archive { ids }`, `POST /api/board/restore { ids }`; `GET /api/sessions` carries
+  `archivedCount`, cards `archivedAt`, the SSE event `board-archive` the new count. Tests:
+  `server/test/board-archive.test.mjs`, `app/e2e/board-archive.spec.ts`; screenshots: `docs/images/board-archive/`.
 
 ## Linking agents to chats
 

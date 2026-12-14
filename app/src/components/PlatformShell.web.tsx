@@ -29,12 +29,13 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 :focus-visible { outline: 3px solid hsl(var(--ring) / 0.5); outline-offset: 0; }
 /* Board cards sit at the edge of a clipping scroll area: their rings go inside the card. */
 [data-hk-card] :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
-[data-hk-card="selected"] > * { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
-html:not(.dark) [data-hk-card] > *:hover { box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1); }
-[data-hk-card="open"] > * { border-color: hsl(var(--primary) / 0.7) !important; box-shadow: 0 0 0 2px hsl(var(--primary) / 0.15) inset; }
-/* A row's action that shows on hover or keyboard focus (the Chat tab's "Archive"); always when marked "on". */
-[data-hk-row-action] { opacity: 0; transition: opacity 120ms; }
-[data-hk-row]:hover [data-hk-row-action], [data-hk-row]:focus-within [data-hk-row-action], [data-hk-row-action="on"] { opacity: 1; }
+[data-hk-card="selected"] > :first-child { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+html:not(.dark) [data-hk-card] > :first-child:hover { box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px -1px rgba(0, 0, 0, 0.1); }
+[data-hk-card="open"] > :first-child { border-color: hsl(var(--primary) / 0.7) !important; box-shadow: 0 0 0 2px hsl(var(--primary) / 0.15) inset; }
+/* A row's or card's action that shows on hover or keyboard focus ("Archive"); always when marked "on". */
+/* Hidden, it lets clicks through to the row or card under it. */
+[data-hk-row-action] { opacity: 0; pointer-events: none; transition: opacity 120ms; }
+[data-hk-row]:hover [data-hk-row-action], [data-hk-row]:focus-within [data-hk-row-action], [data-hk-row-action="on"] { opacity: 1; pointer-events: auto; }
 /* Text fields: the ring is the field's own border + shadow, on every focus (like the web UI's inputs). */
 textarea:focus-visible, input:focus-visible { outline: none; }
 textarea { field-sizing: content; }

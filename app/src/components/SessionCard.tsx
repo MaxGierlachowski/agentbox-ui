@@ -12,6 +12,7 @@ import { isWebDesktop as D } from '@/lib/web-input'
 import { agentIcon } from '@/lib/agents'
 import { LimitBadge } from './LimitIndicator'
 import { SnoozeBadge } from './snooze/Snooze'
+import { ArchivedBadge } from './archive/Archive'
 
 // Desktop: the web UI's card density (13 px title, 12 px text, 11 px meta); phones: a size up for touch.
 const ICON = D ? 12 : 13
@@ -34,7 +35,7 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
   const active = s.paseo?.filter((a) => !a.archived && a.rel !== 'watches') ?? []
   const SourceIcon = sourceIcon(s.source)
   return (
-    <CardShell onPress={onPress} onLongPress={onLongPress} className={cn('gap-2', pending && (D ? 'border-l-2 border-l-warning' : 'border-l-[3px] border-l-warning'))}>
+    <CardShell onPress={onPress} onLongPress={onLongPress} className={cn('gap-2', pending && (D ? 'border-l-2 border-l-warning' : 'border-l-[3px] border-l-warning'), s.archivedAt && 'opacity-60')}>
       <View className={cn('flex-row items-start', D ? 'gap-2' : 'gap-2.5')}>
         <StatusDot column={s.column} running={s.running} pending={!!pending} className={D ? 'mt-[5px]' : 'mt-1.5'} />
         <Text className={cn('flex-1 font-medium', D ? 'text-dense leading-[18px]' : 'text-touch leading-snug')} numberOfLines={2}>{s.title || t('Ohne Titel')}</Text>
@@ -62,6 +63,8 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
         <Text className={cn('text-muted-foreground/70', D ? 'text-[11.5px]' : 'text-xs')} numberOfLines={1}>„{s.initialPrompt}“</Text>
       )}
       <SnoozeBadge s={s} />
+      {/* Archived (ADR 0028, the board's filter on): dimmed, marked, and on a phone "Restore" right here. */}
+      <ArchivedBadge s={s} />
       {/* A draft pinned to a model (new-chat picker): the model it will start with, on its own line (cards are narrow). */}
       {s.draft && !!s.model && (
         <View className="flex-row items-center gap-1" accessibilityLabel={`${t('Modell')}: ${s.model}`}>

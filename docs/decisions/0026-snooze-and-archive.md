@@ -1,6 +1,7 @@
 # 0026 – Snooze on the board, archive in the Chat tab
 
-- Status: accepted; the exclusion of snooze in the Chat tab is superseded by [0027](0027-snooze-in-the-chat-tab.md)
+- Status: accepted; the exclusion of snooze in the Chat tab is superseded by [0027](0027-snooze-in-the-chat-tab.md);
+  archive on the board: [0028](0028-archive-on-the-board.md)
 - Date: 2026-12-14
 
 ## Context

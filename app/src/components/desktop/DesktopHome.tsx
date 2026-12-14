@@ -182,7 +182,9 @@ export function DesktopHome() {
   const settings = useNav((n) => n.settings)
   const { width } = useWindowDimensions()
   const showSnoozed = useStore((s) => s.showSnoozed)
-  const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed), [sessions, showSnoozed])
+  const archive = useStore((s) => s.boardArchive)
+  const showArchived = useStore((s) => s.showBoardArchived)
+  const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null), [sessions, showSnoozed, showArchived, archive.items])
   const [sel, setSel] = useState<{ col: number; idx: number } | null>(null)
   const [inboxSeen, setInboxSeen] = useState(tab === 'inbox')
   const [librarySeen, setLibrarySeen] = useState(tab === 'library')
@@ -258,7 +260,7 @@ export function DesktopHome() {
         <TabArea>
           {/* The inbox stays mounted after its first visit: switching back is instant and keeps its scroll position.
               Every tab lays itself out for the width the tab area has (the chat pane takes some). */}
-          <TabPage hidden={tab !== 'board'}><BoardBar snoozed={snoozed} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
+          <TabPage hidden={tab !== 'board'}><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
           {chatSeen && <TabPage hidden={tab !== 'chat'}><QuickChat /></TabPage>}
           {inboxSeen && <TabPage hidden={tab !== 'inbox'}><Inbox /></TabPage>}
           {librarySeen && <TabPage hidden={tab !== 'library'}><Library /></TabPage>}

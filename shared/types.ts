@@ -108,6 +108,11 @@ export type Session = {
   snoozedUntil?: number
   /** Back from a snooze (its time, or new activity) at this time; marked until the card / thread is opened. */
   returnedAt?: number
+  /**
+   * Archived at this time: a board card (ADR 0028) is off the board (GET /api/board/archive lists it), a feed
+   * entry (ADR 0026) hidden in the feed; the filter "Archived" shows them dimmed. New activity clears it.
+   */
+  archivedAt?: number
 }
 
 /**
@@ -121,8 +126,6 @@ export type QuickChat = Session & {
   lastReplyAt: number | null
   /** Who wrote in the thread, the latest first (the avatars of the thread line). */
   participants: ('hermes' | 'user')[]
-  /** Archived in the feed (ADR 0026) at this time: hidden unless the feed's filter shows archived entries. */
-  archivedAt?: number
 }
 /** The Hermes profile the feed belongs to (this backend's HERMES_HOME): "default" → label "Default". */
 export type QuickProfile = { id: string; label: string }

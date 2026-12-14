@@ -20,8 +20,9 @@ import { badgeCount, bootstrap, exitDemo, loadSessions, prefetchThread, setPrefs
 import { useTabs, type TabDef } from '@/lib/tabs'
 import { PluginTab } from '@/components/plugins/PluginTab'
 import { QuickChat } from '@/components/chat/QuickChat'
-import { groupSessions, snoozedCount } from '@/lib/board'
-import { SnoozedFilter, openSnooze } from '@/components/snooze/Snooze'
+import { archivable, groupSessions, snoozedCount } from '@/lib/board'
+import { SnoozedFilter } from '@/components/snooze/Snooze'
+import { ArchiveAllButton, ArchivedFilter, openItemActions } from '@/components/archive/Archive'
 import { layoutFor, showNewChat, showSearch, showSettings, showThread } from '@/lib/nav'
 import { DesktopHome } from '@/components/desktop/DesktopHome'
 import { BoardBar, BoardColumns } from '@/components/desktop/BoardColumns'
@@ -40,6 +41,8 @@ function Header() {
   const insets = useSafeAreaInsets()
   const snoozed = useStore((s) => snoozedCount(s.sessions))
   const showSnoozed = useStore((s) => s.showSnoozed)
+  const archived = useStore((s) => s.boardArchive.count)
+  const showArchived = useStore((s) => s.showBoardArchived)
   return (
     <View className="flex-row items-center gap-1 border-b border-border bg-background px-2 pb-1" style={{ paddingTop: insets.top + 4 }}>
       <View className="min-w-0 flex-1 flex-row items-center gap-2 overflow-hidden pl-2">
@@ -60,6 +63,8 @@ function Header() {
       </View>
       {/* The board's filter for snoozed cards (ADR 0026), once there are any (or it is on). */}
       {tab === 'board' && (snoozed > 0 || showSnoozed) && <SnoozedFilter count={snoozed} compact />}
+      {/* …and for archived cards (ADR 0028), the same way. */}
+      {tab === 'board' && (archived > 0 || showArchived) && <ArchivedFilter count={archived} compact />}
       <Button variant="ghost" size="icon" onPress={showSearch} accessibilityLabel={t('Suche')}><Icon as={Search} /></Button>
       <Button variant="ghost" size="icon" onPress={() => showSettings()} accessibilityLabel={t('Einstellungen')} testID="header-settings"><Icon as={Settings} /></Button>
     </View>
@@ -68,8 +73,8 @@ function Header() {
 
 const BOARD_TABS = COLUMNS.map((c) => ({ id: c.id, label: c.label, dot: COLUMN_COLOR[c.id] }))
 
-/** One column: its own list, own scroll position and pull to refresh. */
-const ColumnPage = memo(function ColumnPage({ list }: { list: Session[] }) {
+/** One column: its own list, own scroll position and pull to refresh. Done starts with "Archive all" (ADR 0028). */
+const ColumnPage = memo(function ColumnPage({ list, done }: { list: Session[]; done?: boolean }) {
   const [refreshing, setRefreshing] = useState(false)
   const open = useCallback((s: Session) => showThread(s.id), [])
   return (
@@ -78,7 +83,8 @@ const ColumnPage = memo(function ColumnPage({ list }: { list: Session[] }) {
       keyExtractor={(s) => s.id}
       contentContainerStyle={{ paddingTop: 12, paddingBottom: 144 }}
       ItemSeparatorComponent={Gap}
-      renderItem={({ item }) => <View className="px-4"><SessionCard s={item} onPress={() => open(item)} onLongPress={() => { prefetchThread(item.id); openSnooze(item) }} /></View>}
+      renderItem={({ item }) => <View className="px-4"><SessionCard s={item} onPress={() => open(item)} onLongPress={() => { prefetchThread(item.id); openItemActions(item) }} /></View>}
+      ListHeaderComponent={done ? <DoneHeader list={list} /> : undefined}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadSessions(); setRefreshing(false) }} />}
       onScroll={onColumnScroll}
       scrollEventThrottle={100}
@@ -88,14 +94,21 @@ const ColumnPage = memo(function ColumnPage({ list }: { list: Session[] }) {
   )
 })
 const Gap = () => <View className="h-2.5" />
+function DoneHeader({ list }: { list: Session[] }) {
+  const cards = archivable(list)
+  if (!cards.length) return null
+  return <View className="-mt-1 mb-1 flex-row justify-end px-2"><ArchiveAllButton cards={cards} /></View>
+}
 
 /** Tablet / narrow window: two columns side by side, the others a snap-scroll away. */
 function TwoColumnBoard() {
   const sessions = useStore((s) => s.sessions)
   const openId = useStore((s) => s.openId)
   const showSnoozed = useStore((s) => s.showSnoozed)
-  const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed), [sessions, showSnoozed])
-  return <><BoardBar snoozed={snoozed} /><BoardColumns lists={lists} visible={2} selection={null} openId={openId} /></>
+  const archive = useStore((s) => s.boardArchive)
+  const showArchived = useStore((s) => s.showBoardArchived)
+  const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null), [sessions, showSnoozed, showArchived, archive.items])
+  return <><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={2} selection={null} openId={openId} /></>
 }
 
 /** The board on a phone: the four columns as a horizontal pager (swipe with snap), tabs in sync. */
@@ -111,7 +124,9 @@ function Board() {
   const progress = useMemo(() => Animated.add(position, offset), [])
 
   const showSnoozed = useStore((s) => s.showSnoozed)
-  const { lists, counts, pending } = useMemo(() => groupSessions(sessions, showSnoozed), [sessions, showSnoozed])
+  const archive = useStore((s) => s.boardArchive.items)
+  const showArchived = useStore((s) => s.showBoardArchived)
+  const { lists, counts, pending } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive : null), [sessions, showSnoozed, showArchived, archive])
 
   // Column changed elsewhere (first load picks the first non-empty one): follow without animation.
   useEffect(() => {
@@ -137,7 +152,7 @@ function Board() {
           setPrefs({ column: COLUMNS[i].id })
         }}
       >
-        {COLUMNS.map((c) => <View key={c.id} collapsable={false} className="flex-1"><ColumnPage list={lists[c.id]} /></View>)}
+        {COLUMNS.map((c) => <View key={c.id} collapsable={false} className="flex-1"><ColumnPage list={lists[c.id]} done={c.id === 'done'} /></View>)}
       </Pager>
     </View>
   )

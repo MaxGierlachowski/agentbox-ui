@@ -1,5 +1,6 @@
 // The board's own state (never Hermes'): manual column overrides, test markers, drafts that
-// have not been started yet, and copies of media sent from the board. Lives in data/board.json.
+// have not been started yet, copies of media sent from the board, snoozes and archived cards. Lives in
+// data/board.json.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,6 +24,7 @@ export class Board {
     this.data.created ||= {}; // sessionId -> createdAt (sessions started from the board)
     this.data.attached ||= {}; // sessionId -> { agentId: { at } }: agents attached by hand (src/agent-links.mjs)
     this.data.detached ||= {}; // sessionId -> { agentId: { at } }: agents taken off a card by hand
+    this.data.archived ||= {}; // sessionId -> { at, msgId }: archived cards (ADR 0028), kept by archive.mjs
   }
 
   save() {
