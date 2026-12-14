@@ -5,7 +5,34 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## 0.9.1 – unreleased
+## 0.9.2 – unreleased
+
+**Backend changed** (deploy the backend). Nothing to change in Hermes. New state in `data/board.json`
+(`archived`); older backends ignore it, and an older backend's board simply has no archive.
+
+### Archive on the board (ADR 0028)
+- **Archive a card** like a Chat-tab entry: *Archive* on hover on the desktop, right click → *Archive*, the
+  archive button in the thread's header, or a long press on a phone (the sheet now offers *Snooze until …* and
+  *Archive*). The card leaves the board; the Hermes session stays as it is. Drafts are deleted, not archived.
+- **Archive all of Done:** *Archive all N* in Done's header (on a phone at the top of the Done tab), one call for
+  every card shown there, no confirmation: the toast "N archived" has *Undo*.
+- **Filter *Archived (N)*** in the board's toolbar (phone: header) shows archived cards dimmed at the end of their
+  column with *Restore*. Per device, off by default.
+- **Back** on new activity (a new reply once Hermes is done, an approval, a question, an agent's permission). Inbox
+  entries, pushes and search still open an archived card's chat. Archiving a snoozed card ends the snooze,
+  snoozing an archived card restores it.
+- API: `PUT` / `DELETE /api/sessions/:id/archive`, `POST /api/board/archive { ids }`, `POST /api/board/restore
+  { ids }`, `GET /api/board/archive`; archived cards are left out of `GET /api/sessions` (which carries
+  `archivedCount`), cards carry `archivedAt`, SSE `board-archive { count }`. The archive of board and Chat tab is one
+  store (`server/src/archive.mjs`).
+- Fixed: a quick second click on *Archive* / *Restore* in a thread's header (Chat tab too) could archive again
+  when a refresh from before the first click answered late.
+
+## App 0.10.2 (build 15)
+
+- Archive on the board (see 0.9.2).
+
+## 0.9.1 – 2026-12-14
 
 **Backend changed** (deploy the backend). Nothing to change in Hermes. New state in `data/quick-chat.json`
 (`snoozed`, `returned`); older backends ignore it.

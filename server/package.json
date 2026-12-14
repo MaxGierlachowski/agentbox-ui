@@ -1,6 +1,6 @@
 {
   "name": "agentbox-ui",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "Headless backend and CLI of Agentbox UI, a Kanban board for Hermes Agent sessions with remote access over iroh.",
   "type": "module",
   "license": "MIT",

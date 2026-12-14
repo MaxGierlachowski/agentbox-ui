@@ -859,4 +859,11 @@ export const EN: Record<string, string> = {
   'Neu planen': 'Reschedule',
   'Alles geplant': 'Everything snoozed',
   'Geplante Nachrichten zeigt der Filter „Geplant“ oben.': 'The "Snoozed" filter above shows snoozed messages.',
+  // Archive on the board (ADR 0028; components/archive)
+  'Archivierte ausblenden': 'Hide archived',
+  'Archivierte Karten zeigen': 'Show archived cards',
+  'Archivierte Karten ausblenden': 'Hide archived cards',
+  'Alle archivieren': 'Archive all',
+  'Alle {n} Karten in Done archivieren': 'Archive all {n} cards in Done',
+  '{n} wiederhergestellt': '{n} restored',
 }

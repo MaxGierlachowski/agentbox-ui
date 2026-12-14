@@ -10,6 +10,7 @@ import path from 'node:path';
 import { Board } from '../src/board.mjs';
 import { QuickChats } from '../src/quick-chat.mjs';
 import { MAX_SNOOZE_S, RETURNED_TTL_S, Snoozes, parseUntil, wakesOn } from '../src/snooze.mjs';
+import { Archives } from '../src/archive.mjs';
 import { startServer } from './helpers/server.mjs';
 
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hk-snooze-'));
@@ -163,17 +164,22 @@ test('Snoozes over board and Chat tab: one timer, each snooze in its own file, b
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('QuickChats: archive marks persist and go with the session', () => {
+test('Archives over board and Chat tab: marks persist in their own file and go with the feed entry', () => {
   const dir = tmpDir();
   try {
     const q = new QuickChats(dir);
+    const b = new Board(dir);
     q.add('x', { createdAt: 1 });
-    assert.equal(q.archive('nope'), null, 'only feed entries');
-    q.archive('x', { msgId: 7, at: 100 });
-    assert.deepEqual(new QuickChats(dir).archived('x'), { at: 100, msgId: 7 });
-    assert.equal(q.unarchive('x'), true);
-    assert.equal(q.archived('x'), null);
-    q.archive('x', { msgId: 7 });
+    const a = new Archives([b, q], { storeOf: (id) => (q.has(id) ? q : b) });
+    a.archive('x', { msgId: 7, at: 100 });
+    a.archive('card', { msgId: 3, at: 200 });
+    assert.deepEqual(new QuickChats(dir).data.archived.x, { at: 100, msgId: 7 });
+    assert.deepEqual(new Board(dir).data.archived.card, { at: 200, msgId: 3 }, 'a card in board.json');
+    assert.equal(new QuickChats(dir).data.archived.card, undefined);
+    assert.equal(a.unarchive('x'), true);
+    assert.equal(a.get('x'), null);
+    assert.equal(a.unarchive('x'), false);
+    a.archive('x', { msgId: 7 });
     q.remove('x');
     assert.equal(new QuickChats(dir).data.archived.x, undefined);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }

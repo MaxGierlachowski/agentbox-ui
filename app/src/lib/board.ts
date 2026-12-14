@@ -1,12 +1,14 @@
 // Cards per column, the same order everywhere: waiting-for-you first, then most recently active (a card back
 // from a snooze counts from its return, so it shows on top, like Gmail). Snoozed cards (ADR 0026) only with the
-// board's filter on.
+// board's filter on; archived cards (ADR 0028, kept apart in the store) only with the filter "Archived" on, at
+// the end of their column, the latest archived first.
 import { COLUMNS, type Column, type Session } from '@shared/types'
 
 const recent = (s: Session) => Math.max(s.updatedAt, s.returnedAt || 0)
 export const sortCards = (a: Session, b: Session) => (b.pending?.length || 0) - (a.pending?.length || 0) || recent(b) - recent(a)
 
-export function groupSessions(sessions: Record<string, Session>, showSnoozed = false) {
+/** `archived`: the archive's cards to show (filter on), or none. `counts` and `pending` count the board's own cards. */
+export function groupSessions(sessions: Record<string, Session>, showSnoozed = false, archived?: Record<string, Session> | null) {
   const lists = { new: [], doing: [], waiting: [], done: [] } as Record<Column, Session[]>
   const pending = { new: false, doing: false, waiting: false, done: false } as Record<Column, boolean>
   let snoozed = 0
@@ -17,7 +19,14 @@ export function groupSessions(sessions: Record<string, Session>, showSnoozed = f
   }
   for (const c of COLUMNS) lists[c.id].sort(sortCards)
   const counts = Object.fromEntries(COLUMNS.map((c) => [c.id, lists[c.id].length])) as Record<Column, number>
+  if (archived) {
+    const arch = Object.values(archived).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0))
+    for (const s of arch) lists[s.column].push(s)
+  }
   return { lists, counts, pending, snoozed }
 }
 
 export const snoozedCount = (sessions: Record<string, Session>) => { let n = 0; for (const id in sessions) if (sessions[id].snoozedUntil) n++; return n }
+
+/** What "Archive all" in Done's header takes: the cards shown there that are not archived yet. */
+export const archivable = (list: Session[]) => list.filter((s) => !s.archivedAt && !s.draft)

@@ -1,6 +1,7 @@
 // The board as columns side by side: all four on the desktop (scrolling sideways when the tab is too narrow
 // for them), two at a time (with snap scrolling) on a tablet. Cards can be dragged between columns and have
-// a right-click menu (web / desktop); the keyboard selection is drawn as a ring.
+// a right-click menu (web / desktop); the keyboard selection is drawn as a ring. On hover a card offers
+// "Archive" (ADR 0028), Done's header "Archive all"; the toolbar has the filters for snoozed and archived cards.
 import { memo, useRef, type ComponentRef } from 'react'
 import { FlatList, ScrollView, View } from 'react-native'
 import { COLUMNS, type Column, type Session } from '@shared/types'
@@ -10,17 +11,21 @@ import { CARD_RADIUS } from '@/components/ui/card'
 import { EmptyBox } from '@/components/ui/empty'
 import { PAGE_GAP, TabBar, boardColumnWidth, usePage } from '@/components/ui/page'
 import { Icon } from '@/components/ui/icon'
-import { LayoutGrid } from 'lucide-react-native'
+import { Archive, ArchiveRestore, LayoutGrid } from 'lucide-react-native'
+import { Button } from '@/components/ui/button'
 import { LoadMoreFooter, onColumnScroll } from '@/components/LoadMore'
 import { COLUMN_COLOR } from '@/components/status'
-import { setColumn, prefetchThread } from '@/lib/store'
+import { archiveCard, setColumn, prefetchThread } from '@/lib/store'
 import { useCardDrag, useColumnDrop } from '@/lib/web-input'
 import { openMenu } from '@/lib/menu'
 import { showThread } from '@/lib/nav'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { copyText } from '@/lib/clipboard'
-import { SnoozedFilter, onSnoozeItem, openSnooze, snoozeItems } from '@/components/snooze/Snooze'
+import { SnoozedFilter, onSnoozeItem, snoozeItems } from '@/components/snooze/Snooze'
+import { ArchiveAllButton, ArchivedFilter, openItemActions } from '@/components/archive/Archive'
+import { archivable } from '@/lib/board'
+import { shadow } from '@/lib/shadow'
 import { isWebDesktop as D } from '@/lib/web-input'
 
 export function cardMenu(s: Session, at: { x: number; y: number }) {
@@ -32,12 +37,14 @@ export function cardMenu(s: Session, at: { x: number; y: number }) {
     '-',
     ...snoozeItems(s),
     '-',
+    ...(s.draft ? [] : [{ id: 'archive', text: s.archivedAt ? t('Wiederherstellen') : t('Archivieren') }, '-' as const]),
     { id: 'copy-title', text: t('Titel kopieren') },
     { id: 'copy-id', text: t('Session-ID kopieren') },
   ], at, (id) => {
     if (onSnoozeItem(s, id)) return
     if (id === 'open') showThread(s.id)
     else if (id.startsWith('col:')) setColumn(s.id, id.slice(4) as Column | 'auto')
+    else if (id === 'archive') archiveCard(s.id, !s.archivedAt)
     else if (id === 'copy-title') copyText(s.title || '')
     else if (id === 'copy-id') copyText(s.id)
   })
@@ -50,16 +57,34 @@ const Card = memo(function Card({ s, selected, open }: { s: Session; selected: b
     // Selected / open / focus rings are outlines drawn inside the card itself (CSS for data-hk-card in
     // PlatformShell.web.tsx): the column's scroll area clips anything outside, which cut off the top
     // card's ring; on this wrapper they would sit under the card's background.
-    <View ref={ref} {...({ dataSet: { hkCard: selected ? 'selected' : open ? 'open' : '' } } as object)} className={CARD_RADIUS}>
-      <SessionCard s={s} onPress={() => showThread(s.id)} onLongPress={() => (D ? prefetchThread(s.id) : openSnooze(s))} />
+    <View ref={ref} {...({ dataSet: { hkCard: selected ? 'selected' : open ? 'open' : '', hkRow: '' } } as object)} className={CARD_RADIUS}>
+      <SessionCard s={s} onPress={() => showThread(s.id)} onLongPress={() => (D ? prefetchThread(s.id) : openItemActions(s))} />
+      {D && !s.draft && <CardAction s={s} />}
     </View>
   )
 })
+
+/**
+ * Desktop: "Archive" on hover or focus, like a Chat-tab row (CSS in PlatformShell.web.tsx); "Restore" always while
+ * archived. Over the card's meta line, bottom right, so the title stays clickable.
+ */
+function CardAction({ s }: { s: Session }) {
+  const archived = !!s.archivedAt
+  return (
+    <View {...({ dataSet: { hkRowAction: archived ? 'on' : '' } } as object)} className="absolute bottom-1.5 right-1.5 z-10 flex-row rounded-md border border-border bg-popover" style={shadow('sm')}>
+      <Button variant="ghost" size="sm" onPress={() => archiveCard(s.id, !archived)} testID={archived ? `restore-${s.id}` : `archive-${s.id}`} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')}>
+        <Icon as={archived ? ArchiveRestore : Archive} size={14} tone="muted-foreground" />
+        <Text>{archived ? t('Wiederherstellen') : t('Archivieren')}</Text>
+      </Button>
+    </View>
+  )
+}
 
 const BoardColumn = memo(function BoardColumn({ col, list, width, selected, openId }: { col: Column; list: Session[]; width: number | undefined; selected: number; openId: string | null }) {
   const ref = useRef<ComponentRef<typeof View>>(null)
   const over = useColumnDrop(ref, (id) => setColumn(id, col))
   const meta = COLUMNS.find((c) => c.id === col)!
+  const shown = col === 'done' ? archivable(list) : null
   return (
     // Fixed width when the columns scroll sideways (tablet); flex-1 would shrink them to nothing there.
     // The web board's column: a quiet tray (muted/40, hairline border), header text 12.5 px.
@@ -67,7 +92,8 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
       <View className={cn('flex-row items-center gap-2 px-3', D ? 'h-9 pt-0.5' : 'h-10')}>
         <View className={cn('h-2 w-2 rounded-full', COLUMN_COLOR[col])} />
         <Text className={cn('font-medium text-foreground/90', D ? 'text-label' : 'text-dense')}>{meta.label}</Text>
-        <Text className={cn('font-medium tabular-nums text-muted-foreground', D ? 'text-label' : 'text-dense')}>{list.length}</Text>
+        <Text className={cn('font-medium tabular-nums text-muted-foreground', D ? 'text-label' : 'text-dense')}>{shown ? shown.length : list.filter((s) => !s.archivedAt).length}</Text>
+        {shown && <ArchiveAllButton cards={shown} className="-mr-1.5 ml-auto" />}
       </View>
       <FlatList
         data={list}
@@ -84,14 +110,15 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
   )
 })
 
-/** The board's toolbar (desktop, tablet): the filter for snoozed cards (ADR 0026). */
-export function BoardBar({ snoozed }: { snoozed: number }) {
+/** The board's toolbar (desktop, tablet): the filters for snoozed (ADR 0026) and archived cards (ADR 0028). */
+export function BoardBar({ snoozed, archived }: { snoozed: number; archived: number }) {
   return (
     <TabBar className="flex-row items-center">
       <Icon as={LayoutGrid} size={16} tone="muted-foreground" />
       <Text className="text-dense font-semibold">{t('Board')}</Text>
       <View className="flex-1" />
       <SnoozedFilter count={snoozed} />
+      <ArchivedFilter count={archived} />
     </TabBar>
   )
 }

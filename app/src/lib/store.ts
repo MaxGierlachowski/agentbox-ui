@@ -39,6 +39,10 @@ type State = {
   showArchived: boolean
   /** Chat-tab filter (ADR 0027): show snoozed feed entries (with their wake-up time). Per device, off by default. */
   showQuickSnoozed: boolean
+  /** Board filter (ADR 0028): show archived cards (dimmed, with "Restore"). Per device, off by default. */
+  showBoardArchived: boolean
+  /** The board's archive (ADR 0028), kept apart from `sessions` so its cards are never on the board. */
+  boardArchive: BoardArchive
   /** Where the next older page starts; null = everything is loaded. */
   nextCursor: string | null
   loadingMore: boolean
@@ -81,6 +85,9 @@ type State = {
 }
 type QuickState = { items: Record<string, QuickChat>; cards: Record<string, Session>; nextCursor: string | null; loaded: boolean; loadingMore: boolean; profile: QuickProfile | null }
 const NO_QUICK: QuickState = { items: {}, cards: {}, nextCursor: null, loaded: false, loadingMore: false, profile: null }
+/** `items`: the archived cards loaded (GET /api/board/archive, while the filter is on); `count`: all of them, from the backend. */
+type BoardArchive = { items: Record<string, Session>; count: number; loaded: boolean }
+const NO_ARCHIVE: BoardArchive = { items: {}, count: 0, loaded: false }
 
 let state: State = {
   auth: 'unknown',
@@ -93,6 +100,8 @@ let state: State = {
   showSnoozed: false,
   showArchived: false,
   showQuickSnoozed: false,
+  showBoardArchived: false,
+  boardArchive: NO_ARCHIVE,
   nextCursor: null,
   loadingMore: false,
   tab: 'board',
@@ -189,8 +198,8 @@ export async function bootstrap() {
   clearTimeout(retryTimer)
   if (!prefsLoaded) {
     // `window` replaced `days` (0.5.1): the old default of 3 days must not stick as a filter.
-    const { window, system, column, showSnoozed, showArchived, showQuickSnoozed } = JSON.parse((await AsyncStorage.getItem('hk_prefs')) || '{}') as { window?: number; system?: boolean; column?: Column; showSnoozed?: boolean; showArchived?: boolean; showQuickSnoozed?: boolean }
-    const prefs = { ...(window != null && { days: window }), ...(system != null && { system }), ...(column && { column }), showSnoozed: !!showSnoozed, showArchived: !!showArchived, showQuickSnoozed: !!showQuickSnoozed }
+    const { window, system, column, showSnoozed, showArchived, showQuickSnoozed, showBoardArchived } = JSON.parse((await AsyncStorage.getItem('hk_prefs')) || '{}') as { window?: number; system?: boolean; column?: Column; showSnoozed?: boolean; showArchived?: boolean; showQuickSnoozed?: boolean; showBoardArchived?: boolean }
+    const prefs = { ...(window != null && { days: window }), ...(system != null && { system }), ...(column && { column }), showSnoozed: !!showSnoozed, showArchived: !!showArchived, showQuickSnoozed: !!showQuickSnoozed, showBoardArchived: !!showBoardArchived }
     set(prefs)
     columnChosen = !!prefs.column
     prefsLoaded = true
@@ -279,7 +288,7 @@ export async function startDemo(opts: { longThread?: number; board?: number; lim
   clearCache()
   setDemoBackend(new DemoBackend(opts))
   emitLibraryEvent({ rev: -1, reason: 'reset' })
-  set({ demo: true, auth: 'connecting', error: null, sessions: {}, openId: null, messages: [], hydrated: false, boardAt: null, plugins: [], tab: 'board', quick: NO_QUICK })
+  set({ demo: true, auth: 'connecting', error: null, sessions: {}, openId: null, messages: [], hydrated: false, boardAt: null, plugins: [], tab: 'board', quick: NO_QUICK, boardArchive: NO_ARCHIVE })
   await start()
 }
 
@@ -289,7 +298,7 @@ export async function exitDemo() {
   emitLibraryEvent({ rev: -1, reason: 'reset' })
   clearCache()
   clearMedia()
-  set({ demo: false, auth: 'unpaired', sessions: {}, openId: null, messages: [], streaming: null, hydrated: false, boardAt: null, inbox: { ...state.inbox, open: [], items: [], unread: 0, loaded: false }, plugins: [], tab: 'board', quick: NO_QUICK })
+  set({ demo: false, auth: 'unpaired', sessions: {}, openId: null, messages: [], streaming: null, hydrated: false, boardAt: null, inbox: { ...state.inbox, open: [], items: [], unread: 0, loaded: false }, plugins: [], tab: 'board', quick: NO_QUICK, boardArchive: NO_ARCHIVE })
 }
 
 export async function unpair() {
@@ -301,13 +310,14 @@ export async function unpair() {
   emitLibraryEvent({ rev: -1, reason: 'reset' })
   clearCache()
   clearMedia()
-  set({ auth: 'unpaired', sessions: {}, openId: null, messages: [], hydrated: false, boardAt: null, inbox: { ...state.inbox, open: [], items: [], unread: 0, loaded: false }, plugins: [], tab: 'board', quick: NO_QUICK })
+  set({ auth: 'unpaired', sessions: {}, openId: null, messages: [], hydrated: false, boardAt: null, inbox: { ...state.inbox, open: [], items: [], unread: 0, loaded: false }, plugins: [], tab: 'board', quick: NO_QUICK, boardArchive: NO_ARCHIVE })
 }
 
 async function start() {
   const t0 = Date.now()
   // The Chat tab's feed with the board: a push or link to one of its chats must know it is one (ADR 0022).
   await Promise.all([loadSessions(true), loadQuick(true)])
+  if (state.showBoardArchived) loadBoardArchive(true)
   mark('sessions')
   console.log(`[agentbox-ui] board loaded in ${Date.now() - t0} ms (${Object.keys(state.sessions).length} sessions)`)
   set({ auth: 'ok' })
@@ -321,7 +331,7 @@ async function start() {
 // The board loads in pages (newest activity first). A reload fetches the first page again; once older
 // pages were scrolled in, it merges by id and keeps everything loaded (and the cursor), so live
 // refreshes never drop them and no row between the pages goes missing. A filter change starts over.
-type Page = { sessions: Session[]; nextCursor?: string | null; gateway: boolean }
+type Page = { sessions: Session[]; nextCursor?: string | null; gateway: boolean; archivedCount?: number }
 const PAGE = 50
 const sessionsUrl = (before?: string) => `/api/sessions?limit=${PAGE}&system=${state.system ? 1 : 0}${state.days ? `&days=${state.days}` : ''}${before ? `&before=${encodeURIComponent(before)}` : ''}`
 let paged = false // a later page was loaded since the last reset
@@ -338,6 +348,7 @@ export async function loadSessions(throwing = false, reset = false, quiet = fals
     set((st) => paged
       ? { gateway: page.gateway, sessions: { ...st.sessions, ...first }, boardAt: Date.now() }
       : { gateway: page.gateway, sessions: first, nextCursor: page.nextCursor ?? null, boardAt: Date.now() })
+    if (page.archivedCount != null) setArchiveCount(page.archivedCount)
     persistBoard()
     pickColumn(page.sessions)
     return true
@@ -373,10 +384,11 @@ function pickColumn(sessions: Session[]) {
 }
 
 let columnChosen = false
-export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'column' | 'showSnoozed' | 'showArchived' | 'showQuickSnoozed'>>) {
+export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'column' | 'showSnoozed' | 'showArchived' | 'showQuickSnoozed' | 'showBoardArchived'>>) {
   if (patch.column) columnChosen = true
   set(patch)
-  await AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived, showQuickSnoozed: state.showQuickSnoozed }))
+  if (patch.showBoardArchived) loadBoardArchive()
+  await AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived, showQuickSnoozed: state.showQuickSnoozed, showBoardArchived: state.showBoardArchived }))
   if ('days' in patch || 'system' in patch) { set({ sessions: {}, nextCursor: null, loadingMore: false }); loadSessions(false, true) }
 }
 export const setTab = (tab: Tab) => { set({ tab }); if (tab === 'inbox') loadInbox(); if (tab === 'chat') loadQuick(true) }
@@ -403,10 +415,23 @@ const bumpPlugin = (id: string) => set((st) => ({ pluginRev: { ...st.pluginRev, 
 /** Opens the inbox at one entry (expanded, scrolled to); the inbox clears the focus once it is shown. */
 export const focusInboxItem = (id: string | null) => { set({ inboxFocus: id }); if (id) setTab('inbox') }
 
+// Archive / restore requests in flight (id -> the archivedAt asked for): a card from an answer sent before them
+// (a thread refresh, a live event) must not undo the move on screen; the request's own answer settles it.
+const archiving = new Map<string, number | undefined>()
+const withArchiving = <T extends Session>(s: T): T => (archiving.has(s.id) ? { ...s, archivedAt: archiving.get(s.id) } : s)
+
 // A Chat-tab session never lands in `sessions` (the board): its card goes to the feed entry, or to `quick.cards`.
-function upsert(s: Session) {
-  if (s.quick) { putQuick(s); return }
-  set((st) => ({ sessions: { ...st.sessions, [s.id]: s } }))
+// An archived card (ADR 0028) goes to the board's archive; restored or back through new activity, it moves over.
+function upsert(card: Session) {
+  if (card.quick) { putQuick(card); return }
+  const s = withArchiving(card)
+  set((st) => {
+    if (!s.archivedAt && !st.boardArchive.items[s.id]) return { sessions: { ...st.sessions, [s.id]: s } }
+    const sessions = { ...st.sessions }
+    const items = { ...st.boardArchive.items }
+    if (s.archivedAt) { delete sessions[s.id]; items[s.id] = s } else { delete items[s.id]; sessions[s.id] = s }
+    return { sessions, boardArchive: { ...st.boardArchive, items } }
+  })
   persistBoard()
 }
 function remove(id: string) {
@@ -415,7 +440,9 @@ function remove(id: string) {
     delete sessions[id]
     const items = { ...st.quick.items }
     delete items[id]
-    return { sessions, quick: { ...st.quick, items } }
+    const archived = { ...st.boardArchive.items }
+    delete archived[id]
+    return { sessions, quick: { ...st.quick, items }, boardArchive: { ...st.boardArchive, items: archived } }
   })
   persistBoard()
 }
@@ -426,10 +453,11 @@ const quickIds = new Set<string>()
 export const markQuick = (id: string | null | undefined) => { if (id) quickIds.add(id) }
 export const isQuick = (id: string | null | undefined) => !!id && (quickIds.has(id) || !!state.quick.items[id] || !!state.quick.cards[id])
 /** The card of a chat, board or Chat tab (the thread pane shows both). */
-export const sessionOf = (st: State, id: string): Session | undefined => st.sessions[id] ?? st.quick.items[id] ?? st.quick.cards[id]
+export const sessionOf = (st: State, id: string): Session | undefined => st.sessions[id] ?? st.boardArchive.items[id] ?? st.quick.items[id] ?? st.quick.cards[id]
 
 /** A full feed entry replaces its own; a bare card (thread refresh, answer) updates the entry or `cards`. */
-function putQuick(s: Session | QuickChat) {
+function putQuick(entry: Session | QuickChat) {
+  const s = withArchiving(entry)
   markQuick(s.id)
   set((st) => {
     const prev = st.quick.items[s.id]
@@ -658,13 +686,13 @@ const snoozePath = (id: string) => `/api/${isQuick(id) ? 'quick' : 'sessions'}/$
  */
 export async function snooze(id: string, until: Date, { undo = true } = {}) {
   const prev = sessionOf(state, id)?.snoozedUntil
-  const wasArchived = !!state.quick.items[id]?.archivedAt
+  const wasArchived = !!sessionOf(state, id)?.archivedAt
   try {
     const res = await api<{ session: Session; item?: QuickChat }>(snoozePath(id), { method: 'PUT', json: { until: Math.round(until.getTime() / 1000) } })
     if (res.item) putQuick(res.item)
     else if (res.session) upsert(res.session)
     if (undo) toastAction(t('Gesnoozt bis {when}', { when: atTime(until.getTime() / 1000) }), 'success', { label: t('Rückgängig'), run: () => {
-      if (wasArchived) archiveQuick(id, true, { undo: false })
+      if (wasArchived) archiveCard(id, true, { undo: false })
       else if (prev) snooze(id, new Date(prev * 1000), { undo: false })
       else unsnooze(id, { quiet: true })
     } })
@@ -686,15 +714,85 @@ export async function archiveQuick(id: string, archived = true, { undo = true } 
   // At once in the feed; the backend's entry replaces it.
   const before = state.quick.items[id]
   const until = before?.snoozedUntil
-  if (before) set((st) => ({ quick: { ...st.quick, items: { ...st.quick.items, [id]: { ...before, archivedAt: archived ? Date.now() / 1000 : undefined, ...(archived && { snoozedUntil: undefined, returnedAt: undefined }) } } } }))
+  const at = archived ? Date.now() / 1000 : undefined
+  archiving.set(id, at)
+  if (before) set((st) => ({ quick: { ...st.quick, items: { ...st.quick.items, [id]: { ...before, archivedAt: at, ...(archived && { snoozedUntil: undefined, returnedAt: undefined }) } } } }))
   try {
-    const { item } = await api<{ item: QuickChat }>(`/api/quick/${encodeURIComponent(id)}/archive`, { method: archived ? 'PUT' : 'DELETE' })
+    const { item } = await api<{ item: QuickChat }>(`/api/quick/${encodeURIComponent(id)}/archive`, { method: archived ? 'PUT' : 'DELETE' }).finally(() => archiving.delete(id))
     putQuick(item)
     // Undoing the archive of a snoozed entry snoozes it again (while its time is still ahead).
     const resnooze = archived && until && until * 1000 > Date.now() + 60_000
     if (undo) toastAction(archived ? t('Archiviert') : t('Wiederhergestellt'), 'success', { label: t('Rückgängig'), run: () => { if (resnooze) snooze(id, new Date(until * 1000), { undo: false }); else archiveQuick(id, !archived, { undo: false }) } })
   } catch (err) {
     if (before) set((st) => ({ quick: { ...st.quick, items: { ...st.quick.items, [id]: before } } }))
+    handle(err)
+  }
+}
+
+// ---------- the board's archive (ADR 0028) ----------
+const ARCHIVE_PAGE = 200
+const setArchiveCount = (count: number) => set((st) => (st.boardArchive.count === count ? {} : { boardArchive: { ...st.boardArchive, count } }))
+const bumpArchiveCount = (d: number) => set((st) => ({ boardArchive: { ...st.boardArchive, count: Math.max(0, st.boardArchive.count + d) } }))
+
+/** The archived cards (the newest ARCHIVE_PAGE), for the board's filter. An older backend: 404, no archive. */
+export async function loadBoardArchive(quiet = false) {
+  try {
+    const r = await track(api<{ sessions: Session[]; archivedCount: number }>(`/api/board/archive?limit=${ARCHIVE_PAGE}`), quiet)
+    // A card new activity brought back while the list was read comes without the mark: on the board.
+    const back = r.sessions.filter((s) => !s.archivedAt)
+    set((st) => ({ boardArchive: { items: Object.fromEntries(r.sessions.filter((s) => s.archivedAt).map((s) => [s.id, s])), count: r.archivedCount, loaded: true } }))
+    back.forEach(upsert)
+  } catch (err) {
+    set((st) => ({ boardArchive: { ...st.boardArchive, loaded: true } }))
+    if (!(err instanceof ApiError && err.status === 404)) handle(err, true)
+  }
+}
+
+/** A card as archived (or not) right away; the backend's card replaces it. */
+const markArchived = (s: Session, archived: boolean, at = Date.now() / 1000) =>
+  upsert({ ...s, archivedAt: archived ? at : undefined, ...(archived && { snoozedUntil: undefined, returnedAt: undefined }) })
+
+/**
+ * Archives (or restores) a card; a Chat-tab entry goes through archiveQuick. The toast offers the way back;
+ * archiving ends a snooze, and undoing that snoozes the card again (while its time is still ahead).
+ */
+export async function archiveCard(id: string, archived = true, { undo = true } = {}) {
+  if (isQuick(id)) return archiveQuick(id, archived, { undo })
+  const before = sessionOf(state, id)
+  const until = before?.snoozedUntil
+  const changes = !!before && !!before.archivedAt !== archived
+  const at = Date.now() / 1000
+  archiving.set(id, archived ? at : undefined)
+  if (before) markArchived(before, archived, at)
+  if (changes) bumpArchiveCount(archived ? 1 : -1)
+  try {
+    const { session } = await api<{ session: Session }>(`/api/sessions/${encodeURIComponent(id)}/archive`, { method: archived ? 'PUT' : 'DELETE' }).finally(() => archiving.delete(id))
+    upsert(session)
+    const resnooze = archived && until && until * 1000 > Date.now() + 60_000
+    if (undo) toastAction(archived ? t('Archiviert') : t('Wiederhergestellt'), 'success', { label: t('Rückgängig'), run: () => { if (resnooze) snooze(id, new Date(until * 1000), { undo: false }); else archiveCard(id, !archived, { undo: false }) } })
+  } catch (err) {
+    if (before) upsert(before)
+    if (changes) bumpArchiveCount(archived ? -1 : 1)
+    handle(err)
+  }
+}
+
+/** "Archive all" in Done's header: these cards in one call (POST /api/board/archive); the toast undoes it, also in one. */
+export async function archiveCards(ids: string[], archived = true, { undo = true } = {}) {
+  const before = ids.map((id) => state.sessions[id] ?? state.boardArchive.items[id]).filter((s): s is Session => !!s)
+  if (!ids.length) return
+  const at = Date.now() / 1000
+  ids.forEach((id) => archiving.set(id, archived ? at : undefined))
+  before.forEach((s) => markArchived(s, archived, at))
+  try {
+    const r = await api<{ ids: string[]; sessions: Session[]; archivedCount: number }>(`/api/board/${archived ? 'archive' : 'restore'}`, { method: 'POST', json: { ids } })
+      .finally(() => ids.forEach((id) => archiving.delete(id)))
+    r.sessions.forEach(upsert)
+    setArchiveCount(r.archivedCount)
+    const n = r.ids.length
+    if (undo && n) toastAction(archived ? t('{n} archiviert', { n }) : t('{n} wiederhergestellt', { n }), 'success', { label: t('Rückgängig'), run: () => archiveCards(r.ids, !archived, { undo: false }) })
+  } catch (err) {
+    before.forEach(upsert)
     handle(err)
   }
 }
@@ -814,6 +912,8 @@ export function connectEvents() {
         upsert(d)
         break
       case 'removed': remove(d.id); break
+      // The board's archive changed (ADR 0028): its count for the filter; the cards come as `session`.
+      case 'board-archive': if (typeof d?.count === 'number') setArchiveCount(d.count); break
       // A Chat-tab session changed (ADR 0022): its feed entry, never a board card.
       case 'quick': putQuick(d as QuickChat); break
       case 'gateway': set({ gateway: d.connected }); break
@@ -886,7 +986,7 @@ export function resync(): Promise<void> {
       resyncAgain = false
       const id = state.openId
       for (const p of state.plugins) bumpPlugin(p.id)
-      await Promise.all([loadSessions(false, false, true), loadInbox(true), loadQuick(true), loadPlugins(), id ? refreshThread(id, true) : null])
+      await Promise.all([loadSessions(false, false, true), loadInbox(true), loadQuick(true), loadPlugins(), id ? refreshThread(id, true) : null, state.showBoardArchived ? loadBoardArchive(true) : null])
     } while (resyncAgain && state.auth === 'ok')
   })().finally(() => { resyncing = null })
   return resyncing

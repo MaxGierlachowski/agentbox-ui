@@ -1,6 +1,6 @@
 {
   "name": "agentbox-ui-desktop",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "private": true,
   "description": "Agentbox UI desktop app: the universal app's web build in a Tauri 2 shell, optionally with the backend as a sidecar.",
   "type": "module",

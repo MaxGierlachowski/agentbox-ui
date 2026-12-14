@@ -47,6 +47,7 @@ import { handleLibrary } from './src/library/routes.mjs';
 import { createPluginHost } from './src/plugins/host.mjs';
 import { QuickChats, parseFeedCursor, profileOf, threadSummary } from './src/quick-chat.mjs';
 import { Snoozes, parseUntil, wakesOn } from './src/snooze.mjs';
+import { Archives, parseArchiveCursor } from './src/archive.mjs';
 import { LiveStream, buildReader } from './src/live.mjs';
 import QRCode from 'qrcode';
 
@@ -106,6 +107,8 @@ const quick = new QuickChats(cfg.dataDir);
 // Snoozed board cards (ADR 0026) and Chat-tab entries (ADR 0027): hidden until their time or new activity.
 // A card's snooze is kept in board.json, a feed entry's in quick-chat.json; one timer for both.
 const snoozes = new Snoozes([board, quick], { storeOf: (id) => (quick.has(id) ? quick : board) });
+// Archived board cards (ADR 0028) and Chat-tab entries (ADR 0026), the same split: board.json / quick-chat.json.
+const archives = new Archives([board, quick], { storeOf: (id) => (quick.has(id) ? quick : board) });
 // Skills and MCP servers of every target; changes reach the clients as `library` events (they refetch).
 const library = cfg.library.enabled
   ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, paseoHome: cfg.paseoHome, env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS })
@@ -534,10 +537,10 @@ function toCard(row) {
   else if (row.last_activity_description) activity = row.last_activity_description;
   const prompt = cleanPrompt(row.first_prompt);
   const running = autoColumn === 'doing' || ((!!paseoNote || wake || !!limit) && column === 'doing');
-  // Snoozed or archived (ADR 0026): new activity brings the card / feed entry back before its time.
+  // Snoozed or archived (ADR 0026, 0028): new activity brings the card / feed entry back before its time.
   const latest = { lastMsgId: row.last_msg_id ?? 0, running, needsYou: pending.length > 0 || agents.some((a) => a.pendingPermissions?.length) };
   if (wakesOn(snoozes.get(row.id), latest)) snoozes.wake(row.id, 'activity');
-  if (wakesOn(quick.archived(row.id), latest)) quick.unarchive(row.id);
+  if (wakesOn(archives.get(row.id), latest)) archives.unarchive(row.id);
   return {
     id: row.id,
     title: row.title || clip(prompt, 70) || t('newSession'),
@@ -558,6 +561,7 @@ function toCard(row) {
     test: !!board.data.test[row.id] || /^TEST\b/.test(row.title || ''),
     pending,
     ...snoozeFields(row.id),
+    ...(archives.get(row.id) ? { archivedAt: archives.get(row.id).at } : {}),
     ...(quick.has(row.id) ? { quick: true } : {}),
   };
 }
@@ -1109,7 +1113,6 @@ function quickItem(card) {
     replies: s.replies,
     lastReplyAt: s.lastReplyAt,
     participants: s.participants,
-    ...(quick.archived(card.id) ? { archivedAt: quick.archived(card.id).at } : {}),
   };
 }
 
@@ -1257,6 +1260,9 @@ snoozes.on('wake', ({ id, until, reason }) => {
   inbox.add({ id: `snooze:${id}:${until}`, kind: 'snooze', source: 'hermes', sessionId: id, title: card.title, text: t(card.quick ? 'snoozeOverChat' : 'snoozeOver') });
   notify({ category: 'done', source: 'hermes', title: card.title, body: t('nSnoozeOver'), tag: `snooze:${id}`, url: `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(id)}`, ttl: 86400 });
 });
+
+// The board's archive changed (archived, restored, back through new activity; ADR 0028): its count for the filter.
+archives.on('change', () => broadcast('board-archive', { count: archives.count(board) }));
 
 // Cron and webhook runs that reported something (read-only on Hermes' files, src/automations.mjs).
 const automations = cfg.automations.enabled
@@ -1746,10 +1752,12 @@ const server = http.createServer(async (req, res) => {
       const pinnedIds = [...new Set([...Object.keys(board.data.created), ...Object.keys(board.data.overrides), ...snoozes.ids(board).filter((id) => !id.startsWith('draft:'))])];
       const drafts = Object.values(board.data.drafts).map(draftCard);
       let page;
-      // Chat-tab sessions are never board cards (ADR 0022): left out in SQL, before the LIMIT.
-      try { page = sessionPage(url.searchParams, { store, systemSources: SYSTEM_SOURCES, pinnedIds, excludeIds: quick.ids(), drafts, toCard, isEmptyShell }); }
+      // Chat-tab sessions are never board cards (ADR 0022), archived cards come with GET /api/board/archive
+      // (ADR 0028): both left out in SQL, before the LIMIT. `archivedCount` for the board's filter.
+      const excludeIds = [...quick.ids(), ...archives.ids(board)];
+      try { page = sessionPage(url.searchParams, { store, systemSources: SYSTEM_SOURCES, pinnedIds, excludeIds, drafts, toCard, isEmptyShell }); }
       catch (err) { if (err.status === 400) return send(res, 400, { error: err.message }); throw err; }
-      return send(res, 200, { ...page, gateway: gateway.connected });
+      return send(res, 200, { ...page, archivedCount: archives.count(board), gateway: gateway.connected });
     }
 
     // ---- Chat tab: the feed of one-message sessions (ADR 0022) ----
@@ -1766,11 +1774,53 @@ const server = http.createServer(async (req, res) => {
       const id = decodeURIComponent(m[1]);
       const row = quick.has(id) && store.getSession(id);
       if (!row) return send(res, 404, { error: 'not found' });
-      if (req.method === 'PUT') { snoozes.clear(id); quick.archive(id, { msgId: row.last_msg_id ?? 0 }); }
-      else quick.unarchive(id);
+      if (req.method === 'PUT') { snoozes.clear(id); archives.archive(id, { msgId: row.last_msg_id ?? 0 }); }
+      else archives.unarchive(id);
       const item = quickItem(toCard(row));
       broadcast('quick', item);
       return send(res, 200, { item });
+    }
+    // ---- Archive board cards (ADR 0028): one card, many at once (Done's "Archive all"), the archive's list ----
+    // The Hermes session stays as it is. Archiving ends a snooze; new activity brings a card back (toCard).
+    // Chat-tab entries archive through /api/quick/:id/archive; here they are taken too (like /snooze).
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/archive$/)) && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const id = decodeURIComponent(m[1]);
+      if (id.startsWith('draft:')) return send(res, 400, { error: 'drafts are deleted, not archived' });
+      const row = store.getSession(id);
+      if (!row || isEmptyShell(row)) return send(res, 404, { error: 'not found' });
+      if (req.method === 'PUT') { snoozes.clear(id); archives.archive(id, { msgId: row.last_msg_id ?? 0 }); }
+      else archives.unarchive(id);
+      const card = toCard(row);
+      emitCard(card);
+      return send(res, 200, { session: card, ...(card.quick ? { item: quickItem(card) } : {}) });
+    }
+    if ((p === '/api/board/archive' || p === '/api/board/restore') && req.method === 'POST') {
+      const { ids } = await readJson(req);
+      if (!Array.isArray(ids) || ids.length > 1000 || ids.some((x) => typeof x !== 'string')) return send(res, 400, { error: 'ids: a list of session ids' });
+      // Board cards only: drafts are deleted, Chat-tab entries have their own archive; unknown ids are skipped.
+      const rows = [...new Set(ids)].filter((id) => !id.startsWith('draft:') && !quick.has(id)).map((id) => store.getSession(id)).filter((r) => r && !isEmptyShell(r));
+      let done;
+      if (p === '/api/board/archive') {
+        for (const r of rows) snoozes.clear(r.id);
+        archives.archiveMany(rows.map((r) => ({ id: r.id, msgId: r.last_msg_id ?? 0 })));
+        done = rows.map((r) => r.id);
+      } else done = archives.unarchiveMany(rows.map((r) => r.id));
+      const byId = new Map(rows.map((r) => [r.id, r]));
+      const sessions = done.map((id) => toCard(byId.get(id)));
+      for (const card of sessions) emitCard(card);
+      return send(res, 200, { ids: done, sessions, archivedCount: archives.count(board) });
+    }
+    // The archive, the latest archived first (the board's filter "Archived" shows it). A card that new activity
+    // brought back while it is read comes without archivedAt: the app puts it back on the board.
+    if (p === '/api/board/archive' && req.method === 'GET') {
+      const raw = Number(url.searchParams.get('limit'));
+      const limit = raw > 0 ? Math.min(Math.floor(raw), 500) : 100;
+      const before = url.searchParams.get('before');
+      if (before && !parseArchiveCursor(before)) return send(res, 400, { error: 'invalid cursor' });
+      const page = archives.page(board, { limit, before });
+      const rows = new Map(store.sessionsByIds(page.ids).map((r) => [r.id, r]));
+      const sessions = page.ids.map((id) => rows.get(id)).filter((r) => r && !isEmptyShell(r)).map(toCard);
+      return send(res, 200, { sessions, nextCursor: page.nextCursor, archivedCount: archives.count(board) });
     }
     if (p === '/api/quick' && req.method === 'POST') {
       const body = await readJson(req);
@@ -1881,7 +1931,7 @@ const server = http.createServer(async (req, res) => {
 
     // ---- Snooze a board card (ADR 0026) or a Chat-tab entry (ADR 0027): PUT { until } (unix seconds), ----
     // DELETE ends it / clears "back". /api/quick/:id/snooze takes feed entries only; /api/sessions both.
-    // Snoozing an archived entry restores it (it comes back at its time, not into the archive).
+    // Snoozing an archived entry or card restores it (it comes back at its time, not into the archive).
     if ((m = p.match(/^\/api\/(sessions|quick)\/([^/]+)\/snooze$/)) && (req.method === 'PUT' || req.method === 'DELETE')) {
       const id = decodeURIComponent(m[2]);
       const row = id.startsWith('draft:') ? null : store.getSession(id);
@@ -1890,7 +1940,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'PUT') {
         let until;
         try { until = parseUntil((await readJson(req)).until); } catch (err) { return send(res, err.status || 400, { error: err.message }); }
-        quick.unarchive(id);
+        archives.unarchive(id);
         snoozes.snooze(id, until, { msgId: row?.last_msg_id ?? 0 });
       } else snoozes.clear(id);
       const card = cardById(id);

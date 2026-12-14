@@ -20,14 +20,14 @@ import { Composer } from '@/components/Composer'
 import { Attachments } from '@/components/MessageView'
 import { Lightbox } from '@/components/Lightbox'
 import { ThreadList } from '@/components/thread/ThreadList'
-import { archiveQuick, loadMoreQuick, sendQuick, setPrefs, unsnooze, useStore } from '@/lib/store'
-import { SnoozeBadge, SnoozedFilter, openSnooze, snoozeFrom } from '@/components/snooze/Snooze'
-import { Sheet } from '@/components/Sheet'
+import { archiveQuick, loadMoreQuick, sendQuick, unsnooze, useStore } from '@/lib/store'
+import { SnoozeBadge, SnoozedFilter, snoozeFrom } from '@/components/snooze/Snooze'
+import { ArchivedFilter, openItemActions } from '@/components/archive/Archive'
 import { haptic } from '@/lib/haptics'
 import { showThread } from '@/lib/nav'
 import { cn } from '@/lib/utils'
 import { shadow } from '@/lib/shadow'
-import { atTime, dayLabel, hm, relTime, t } from '@/lib/i18n'
+import { dayLabel, hm, relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 
 type Row = { key: string; kind: 'msg'; item: Item } | { key: string; kind: 'day'; ts: number }
@@ -72,7 +72,7 @@ function ThreadLine({ item }: { item: Item }) {
   )
 }
 
-const FeedRow = memo(function FeedRow({ item, open, onImage, onActions }: { item: Item; open: boolean; onImage: (uri: string, source: string) => void; onActions: (item: Item) => void }) {
+const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; open: boolean; onImage: (uri: string, source: string) => void }) {
   const local = item.id.startsWith('local:')
   const archived = !!item.archivedAt
   const snoozed = !!item.snoozedUntil
@@ -85,7 +85,7 @@ const FeedRow = memo(function FeedRow({ item, open, onImage, onActions }: { item
       testID={`quick-${item.id}`}
       disabled={local}
       onPress={() => showThread(item.id)}
-      onLongPress={D ? undefined : () => { haptic(); onActions(item) }}
+      onLongPress={D ? undefined : () => { haptic(); openItemActions({ ...item, label: item.title || item.message.text }) }}
       accessibilityRole="button"
       accessibilityLabel={t('Thread öffnen')}
       {...({ dataSet: { hkRow: '' } } as object)}
@@ -152,54 +152,10 @@ function DayDivider({ ts }: { ts: number }) {
 
 const dayOf = (ts: number) => new Date(ts * 1000).toDateString()
 
-/** The feed's filter (ADR 0026): archived entries shown (dimmed) or not, per device; off by default. */
-function ArchivedFilter({ count }: { count: number }) {
-  const on = useStore((s) => s.showArchived)
-  return (
-    <Button variant={on ? 'secondary' : 'ghost'} size="sm" onPress={() => setPrefs({ showArchived: !on })} accessibilityRole="switch" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={t('Archivierte zeigen')} testID="quick-archived-filter">
-      <Icon as={Archive} size={D ? 14 : 18} tone={on ? 'foreground' : 'muted-foreground'} />
-      <Text className={cn(!on && 'text-muted-foreground')}>{t('Archiviert')}</Text>
-      <Text className={cn('tabular-nums', on ? 'text-foreground' : 'text-muted-foreground')}>{count}</Text>
-    </Button>
-  )
-}
-
-/** Phone: the long press on an entry. */
-function FeedActions({ item, onClose }: { item: Item | null; onClose: () => void }) {
-  const archived = !!item?.archivedAt
-  const snoozed = !!item?.snoozedUntil
-  return (
-    <Sheet open={!!item} onClose={onClose}>
-      {item && (
-        <>
-          <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground" numberOfLines={1}>{item.title || item.message.text}</Text>
-          {/* The snooze sheet with the board's picks, after this one has closed (one sheet at a time). */}
-          <Pressable onPress={() => { onClose(); setTimeout(() => openSnooze(item), 300) }} testID="quick-action-snooze" className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
-            <Icon as={AlarmClock} size={18} tone="muted-foreground" />
-            <Text className="flex-1 text-touch">{snoozed ? t('Neu planen') : t('Snoozen bis …')}</Text>
-            {snoozed && <Text className="text-dense tabular-nums text-muted-foreground">{atTime(item.snoozedUntil!)}</Text>}
-          </Pressable>
-          {snoozed && (
-            <Pressable onPress={() => { onClose(); unsnooze(item.id) }} testID="quick-action-unsnooze" className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
-              <Icon as={AlarmClockOff} size={18} tone="muted-foreground" />
-              <Text className="flex-1 text-touch">{t('Aufwecken')}</Text>
-            </Pressable>
-          )}
-          <Pressable onPress={() => { onClose(); archiveQuick(item.id, !archived) }} testID="quick-action-archive" className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
-            <Icon as={archived ? ArchiveRestore : Archive} size={18} tone="muted-foreground" />
-            <Text className="flex-1 text-touch">{archived ? t('Wiederherstellen') : t('Archivieren')}</Text>
-          </Pressable>
-        </>
-      )}
-    </Sheet>
-  )
-}
-
 export function QuickChat() {
   const quick = useStore((s) => s.quick)
   const showArchived = useStore((s) => s.showArchived)
   const showSnoozed = useStore((s) => s.showQuickSnoozed)
-  const [actions, setActions] = useState<Item | null>(null)
   const archivedCount = useMemo(() => Object.values(quick.items).filter((x) => x.archivedAt).length, [quick.items])
   const snoozedCount = useMemo(() => Object.values(quick.items).filter((x) => x.snoozedUntil).length, [quick.items])
   const openId = useStore((s) => s.openId)
@@ -233,7 +189,7 @@ export function QuickChat() {
         {size !== 'compact' && <Text className="ml-1 shrink text-xs text-muted-foreground" numberOfLines={1}>{t('Jede Nachricht startet eine eigene Session mit eigenem Thread. Nicht auf dem Board.')}</Text>}
         <View className="flex-1" />
         {(size !== 'compact' || snoozedCount > 0 || showSnoozed) && <SnoozedFilter chat count={snoozedCount} compact={size === 'compact'} />}
-        {(size !== 'compact' || archivedCount > 0 || showArchived) && <ArchivedFilter count={archivedCount} />}
+        {(size !== 'compact' || archivedCount > 0 || showArchived) && <ArchivedFilter chat count={archivedCount} />}
       </TabBar>
       <KeyboardAvoidingView behavior="padding" className="flex-1" enabled={!D}>
         <View className="min-h-0 flex-1">
@@ -247,7 +203,7 @@ export function QuickChat() {
             <ThreadList
               rows={rows}
               padX={pad}
-              renderRow={(r) => r.kind === 'day' ? <DayDivider ts={r.ts} /> : <FeedRow item={r.item} open={openId === r.item.id} onImage={onImage} onActions={setActions} />}
+              renderRow={(r) => r.kind === 'day' ? <DayDivider ts={r.ts} /> : <FeedRow item={r.item} open={openId === r.item.id} onImage={onImage} />}
               footer={older}
             />
           )}
@@ -258,7 +214,6 @@ export function QuickChat() {
         </View>
       </KeyboardAvoidingView>
       <Lightbox uri={lightbox?.uri ?? null} source={lightbox?.source} onClose={() => setLightbox(null)} />
-      <FeedActions item={actions} onClose={() => setActions(null)} />
     </View>
   )
 }

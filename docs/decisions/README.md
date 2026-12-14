@@ -33,6 +33,7 @@ supersedes it and says so.
 | [0025](0025-mails-provider-only.md) | Mails only through its own mail providers, no MCP / companion; AI through `hermes.llm` (`llm.oneshot`) | Accepted |
 | [0026](0026-snooze-and-archive.md) | Snooze board cards until a time (back early on new activity); archive Chat-tab entries; both filtered per device | Accepted (no snooze in the Chat tab: superseded by 0027) |
 | [0027](0027-snooze-in-the-chat-tab.md) | Snooze Chat-tab entries too: same picks and timer, marks in quick-chat.json, back at the feed's newest end; archive and snooze exclude each other | Accepted |
+| [0028](0028-archive-on-the-board.md) | Archive board cards too (one, or all of Done at once with Undo): marks in board.json, out of the board's pages, filter per device, back on new activity | Accepted |
 
 ## Adding a record
 
