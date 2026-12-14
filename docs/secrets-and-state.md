@@ -12,7 +12,7 @@ cannot be recreated.
 | `data/iroh/gateway.key` | the backend's iroh secret key = its **endpoint id** | Every device must pair again; pairing links and QR codes change. |
 | `data/devices.json` | paired devices (allow-list) and local browser sessions | Every device must pair again. |
 | `data/vapid.json`, `data/push.json` | Web Push key pair and push subscriptions | Browsers must enable notifications again. |
-| `data/board.json` | manual column choices ("Done"), drafts | Cards fall back to automatic columns. |
+| `data/board.json` | manual column choices ("Done"), drafts, snoozed cards | Cards fall back to automatic columns. |
 | `data/inbox.json` | inbox history (30 days) | History is empty; open requests come back from Hermes. |
 | `data/media/` | uploaded images and voice messages | Old messages show placeholders. |
 | `.env` | `HERMES_UI_TOKEN` (local login) and your settings | A new token is generated; browsers sign in again. |

@@ -11,7 +11,7 @@ import { DemoBackend } from './demo'
 import { clearCache, initCache, readCache, trimMessages, writeCache } from './cache'
 import { appInBackground, notifyInboxItem } from './notify'
 import { wantsNotification } from './push-settings'
-import { t } from './i18n'
+import { atTime, t } from './i18n'
 import { agentTimelinePath } from './agents'
 import { deadline, makeTrack } from './sync'
 import { emitLibraryEvent } from './library-events'
@@ -33,6 +33,10 @@ type State = {
   /** Optional time window in days, 0 = none: the newest chats, older ones page in while scrolling. */
   days: number
   system: boolean
+  /** Board filter (ADR 0026): show snoozed cards (with their wake-up time). Per device, off by default. */
+  showSnoozed: boolean
+  /** Chat-tab filter (ADR 0026): show archived feed entries (dimmed). Per device, off by default. */
+  showArchived: boolean
   /** Where the next older page starts; null = everything is loaded. */
   nextCursor: string | null
   loadingMore: boolean
@@ -84,6 +88,8 @@ let state: State = {
   live: false,
   days: 0,
   system: false,
+  showSnoozed: false,
+  showArchived: false,
   nextCursor: null,
   loadingMore: false,
   tab: 'board',
@@ -180,8 +186,8 @@ export async function bootstrap() {
   clearTimeout(retryTimer)
   if (!prefsLoaded) {
     // `window` replaced `days` (0.5.1): the old default of 3 days must not stick as a filter.
-    const { window, system, column } = JSON.parse((await AsyncStorage.getItem('hk_prefs')) || '{}') as { window?: number; system?: boolean; column?: Column }
-    const prefs = { ...(window != null && { days: window }), ...(system != null && { system }), ...(column && { column }) }
+    const { window, system, column, showSnoozed, showArchived } = JSON.parse((await AsyncStorage.getItem('hk_prefs')) || '{}') as { window?: number; system?: boolean; column?: Column; showSnoozed?: boolean; showArchived?: boolean }
+    const prefs = { ...(window != null && { days: window }), ...(system != null && { system }), ...(column && { column }), showSnoozed: !!showSnoozed, showArchived: !!showArchived }
     set(prefs)
     columnChosen = !!prefs.column
     prefsLoaded = true
@@ -264,7 +270,7 @@ export async function signInHere(token: string) {
 }
 
 /** Demo mode: the app with sample data and no backend, e.g. for a first look or an app review. */
-export async function startDemo(opts: { longThread?: number; board?: number; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string } = {}) {
+export async function startDemo(opts: { longThread?: number; board?: number; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean } = {}) {
   clearTimeout(retryTimer)
   stopEvents()
   clearCache()
@@ -364,10 +370,10 @@ function pickColumn(sessions: Session[]) {
 }
 
 let columnChosen = false
-export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'column'>>) {
+export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'column' | 'showSnoozed' | 'showArchived'>>) {
   if (patch.column) columnChosen = true
   set(patch)
-  await AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column }))
+  await AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived }))
   if ('days' in patch || 'system' in patch) { set({ sessions: {}, nextCursor: null, loadingMore: false }); loadSessions(false, true) }
 }
 export const setTab = (tab: Tab) => { set({ tab }); if (tab === 'inbox') loadInbox(); if (tab === 'chat') loadQuick(true) }
@@ -524,6 +530,8 @@ export async function openThread(id: string | null, opts: { highlight?: number }
   const cached = id ? readCache<ThreadMessage[]>(threadKey(id))?.data : undefined
   loadedThread = null
   set({ openId: id, messages: id && cached ? withPending(id, cached) : [], loadingThread: !!id && !cached, hasMoreOlder: false, loadingOlder: false, highlight, streaming: state.streaming?.id === id ? state.streaming : null })
+  // A card back from a snooze is "back" until it is opened (ADR 0026).
+  if (id && sessionOf(state, id)?.returnedAt) unsnooze(id, { quiet: true })
   // Only a thread without a cached copy shows the progress bar (and the pane's spinner) while it loads.
   if (id) await refreshThread(id, !!cached, highlight?.msgId)
 }
@@ -639,6 +647,40 @@ export async function setColumn(id: string, column: Column | 'auto') {
   } catch (err) { handle(err); loadSessions(false, false, true) }
 }
 
+// ---------- snooze (board) and archive (Chat tab), ADR 0026 ----------
+/** Snoozes a card until `until` (a Date in the device's time zone; sent as unix seconds). Undo in the toast. */
+export async function snooze(id: string, until: Date, { undo = true } = {}) {
+  const prev = sessionOf(state, id)?.snoozedUntil
+  try {
+    const res = await api<{ session: Session }>(`/api/sessions/${encodeURIComponent(id)}/snooze`, { method: 'PUT', json: { until: Math.round(until.getTime() / 1000) } })
+    if (res.session) upsert(res.session)
+    if (undo) toastAction(t('Gesnoozt bis {when}', { when: atTime(until.getTime() / 1000) }), 'success', { label: t('Rückgängig'), run: () => (prev ? snooze(id, new Date(prev * 1000), { undo: false }) : unsnooze(id, { quiet: true })) })
+    return true
+  } catch (err) { handle(err); return false }
+}
+/** Ends a snooze by hand; also drops the "back" mark (quiet: when a card that came back is opened). */
+export async function unsnooze(id: string, { quiet = false } = {}) {
+  try {
+    const res = await api<{ session: Session }>(`/api/sessions/${encodeURIComponent(id)}/snooze`, { method: 'DELETE' })
+    if (res.session) upsert(res.session)
+    if (!quiet) toast(t('Wieder auf dem Board'), 'success')
+  } catch (err) { handle(err, quiet) }
+}
+/** Archives (or restores) a Chat-tab entry; the toast offers the way back. */
+export async function archiveQuick(id: string, archived = true, { undo = true } = {}) {
+  // At once in the feed; the backend's entry replaces it.
+  const before = state.quick.items[id]
+  if (before) set((st) => ({ quick: { ...st.quick, items: { ...st.quick.items, [id]: { ...before, archivedAt: archived ? Date.now() / 1000 : undefined } } } }))
+  try {
+    const { item } = await api<{ item: QuickChat }>(`/api/quick/${encodeURIComponent(id)}/archive`, { method: archived ? 'PUT' : 'DELETE' })
+    putQuick(item)
+    if (undo) toastAction(archived ? t('Archiviert') : t('Wiederhergestellt'), 'success', { label: t('Rückgängig'), run: () => { archiveQuick(id, !archived, { undo: false }) } })
+  } catch (err) {
+    if (before) set((st) => ({ quick: { ...st.quick, items: { ...st.quick.items, [id]: before } } }))
+    handle(err)
+  }
+}
+
 export async function retryOutbox(sessionId: string, outboxId: string, retry = true) {
   try {
     const res = await api<{ session: Session; messages: ThreadMessage[]; hasMore?: boolean }>(`/api/outbox/${outboxId}${retry ? '/retry' : ''}`, { method: retry ? 'POST' : 'DELETE' })
@@ -706,7 +748,7 @@ export const badgeCount = (st = state) => st.inbox.open.length + st.inbox.unread
 const KIND_LABEL: Record<string, string> = {
   approval: 'Freigabe nötig', clarify: 'Rückfrage von Hermes', permission: 'Paseo-Agent braucht eine Freigabe',
   done: 'Fertig', error: 'Fehler', 'paseo-done': 'Paseo-Agent fertig', 'paseo-error': 'Paseo-Agent mit Fehler', 'paseo-limit': 'Paseo-Agent hat ein Limit erreicht',
-  automation: 'Automation',
+  automation: 'Automation', snooze: 'Snooze vorbei',
 }
 export const kindLabel = (k: string) => t(KIND_LABEL[k] || k)
 const SOURCE_LABEL: Record<string, string> = { hermes: 'Hermes', paseo: 'Paseo', cron: 'Cron', webhook: 'Webhook', notify: 'Notify', plugin: 'Plugin' }

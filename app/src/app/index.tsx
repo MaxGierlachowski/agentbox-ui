@@ -20,10 +20,11 @@ import { badgeCount, bootstrap, exitDemo, loadSessions, prefetchThread, setPrefs
 import { useTabs, type TabDef } from '@/lib/tabs'
 import { PluginTab } from '@/components/plugins/PluginTab'
 import { QuickChat } from '@/components/chat/QuickChat'
-import { groupSessions } from '@/lib/board'
+import { groupSessions, snoozedCount } from '@/lib/board'
+import { SnoozedFilter, openSnooze } from '@/components/snooze/Snooze'
 import { layoutFor, showNewChat, showSearch, showSettings, showThread } from '@/lib/nav'
 import { DesktopHome } from '@/components/desktop/DesktopHome'
-import { BoardColumns } from '@/components/desktop/BoardColumns'
+import { BoardBar, BoardColumns } from '@/components/desktop/BoardColumns'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
@@ -37,24 +38,28 @@ function Header() {
   const tab = useStore((s) => s.tab)
   const tabs = useTabs()
   const insets = useSafeAreaInsets()
+  const snoozed = useStore((s) => snoozedCount(s.sessions))
+  const showSnoozed = useStore((s) => s.showSnoozed)
   return (
     <View className="flex-row items-center gap-1 border-b border-border bg-background px-2 pb-1" style={{ paddingTop: insets.top + 4 }}>
-      <View className="flex-1 flex-row items-center gap-2 pl-2">
+      <View className="min-w-0 flex-1 flex-row items-center gap-2 overflow-hidden pl-2">
         {/* The web UI's brand: logo tile + name; the inbox and plugin tabs show their own title. */}
         {tab !== 'board'
           ? <Text className="text-title font-semibold" numberOfLines={1}>{tab === 'inbox' ? 'Inbox' : tabs.find((x) => x.id === tab)?.label || 'Plugin'}</Text>
           : <>
             <View className="h-7 w-7 items-center justify-center rounded-lg bg-primary"><Text className="text-dense font-bold text-primary-foreground">H</Text></View>
-            <Text className="text-title font-semibold tracking-tight">Hermes UI</Text>
+            <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Hermes UI</Text>
           </>}
         <View className={cn('h-2 w-2 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (
-          <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} accessibilityRole="button" accessibilityLabel={t('Demo beenden')} hitSlop={8} className="ml-1 flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1">
+          <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} accessibilityRole="button" accessibilityLabel={t('Demo beenden')} hitSlop={8} className="ml-1 shrink flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1">
             <Text className="text-xs font-semibold text-primary">{t('Demo')}</Text>
-            <Text className="text-xs text-primary">· {t('beenden')}</Text>
+            <Text className="shrink text-xs text-primary" numberOfLines={1}>· {t('beenden')}</Text>
           </Pressable>
         )}
       </View>
+      {/* The board's filter for snoozed cards (ADR 0026), once there are any (or it is on). */}
+      {tab === 'board' && (snoozed > 0 || showSnoozed) && <SnoozedFilter count={snoozed} compact />}
       <Button variant="ghost" size="icon" onPress={showSearch} accessibilityLabel={t('Suche')}><Icon as={Search} /></Button>
       <Button variant="ghost" size="icon" onPress={() => showSettings()} accessibilityLabel={t('Einstellungen')} testID="header-settings"><Icon as={Settings} /></Button>
     </View>
@@ -73,7 +78,7 @@ const ColumnPage = memo(function ColumnPage({ list }: { list: Session[] }) {
       keyExtractor={(s) => s.id}
       contentContainerStyle={{ paddingTop: 12, paddingBottom: 144 }}
       ItemSeparatorComponent={Gap}
-      renderItem={({ item }) => <View className="px-4"><SessionCard s={item} onPress={() => open(item)} onLongPress={() => prefetchThread(item.id)} /></View>}
+      renderItem={({ item }) => <View className="px-4"><SessionCard s={item} onPress={() => open(item)} onLongPress={() => { prefetchThread(item.id); openSnooze(item) }} /></View>}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadSessions(); setRefreshing(false) }} />}
       onScroll={onColumnScroll}
       scrollEventThrottle={100}
@@ -88,8 +93,9 @@ const Gap = () => <View className="h-2.5" />
 function TwoColumnBoard() {
   const sessions = useStore((s) => s.sessions)
   const openId = useStore((s) => s.openId)
-  const { lists } = useMemo(() => groupSessions(sessions), [sessions])
-  return <BoardColumns lists={lists} visible={2} selection={null} openId={openId} />
+  const showSnoozed = useStore((s) => s.showSnoozed)
+  const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed), [sessions, showSnoozed])
+  return <><BoardBar snoozed={snoozed} /><BoardColumns lists={lists} visible={2} selection={null} openId={openId} /></>
 }
 
 /** The board on a phone: the four columns as a horizontal pager (swipe with snap), tabs in sync. */
@@ -104,7 +110,8 @@ function Board() {
   const offset = useRef(new Animated.Value(0)).current
   const progress = useMemo(() => Animated.add(position, offset), [])
 
-  const { lists, counts, pending } = useMemo(() => groupSessions(sessions), [sessions])
+  const showSnoozed = useStore((s) => s.showSnoozed)
+  const { lists, counts, pending } = useMemo(() => groupSessions(sessions, showSnoozed), [sessions, showSnoozed])
 
   // Column changed elsewhere (first load picks the first non-empty one): follow without animation.
   useEffect(() => {
@@ -115,7 +122,7 @@ function Board() {
   }, [index])
 
   return (
-    <View className="flex-1">
+    <View className="flex-1" testID="board-pager">
       <ColumnTabs columns={BOARD_TABS} counts={counts} pending={pending} page={shown} progress={progress} onPick={(i) => { haptic('select'); pager.current?.setPage(i) }} />
       <Pager
         ref={pager}

@@ -102,6 +102,8 @@ const config: ExpoConfig = {
     ['expo-notifications', { icon: './assets/images/notification-icon.png', color: '#615fff' }],
     // No Face ID: the keystore entries are not behind biometrics.
     ['expo-secure-store', { faceIDPermission: false }],
+    // Snooze: "Pick date & time" uses the platform's own picker on phones (the web has its own, components/snooze).
+    '@react-native-community/datetimepicker',
     ['expo-share-intent', { androidIntentFilters: ['text/*', 'image/*'], disableIOS: true }],
     // targetSdk 36 = Google Play's requirement for new apps and updates since 31 Aug 2026.
     ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 36 }, ios: { deploymentTarget: '16.4' } }],

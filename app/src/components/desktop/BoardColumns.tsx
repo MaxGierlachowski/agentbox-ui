@@ -8,7 +8,9 @@ import { Text } from '@/components/ui/text'
 import { SessionCard } from '@/components/SessionCard'
 import { CARD_RADIUS } from '@/components/ui/card'
 import { EmptyBox } from '@/components/ui/empty'
-import { PAGE_GAP, boardColumnWidth, usePage } from '@/components/ui/page'
+import { PAGE_GAP, TabBar, boardColumnWidth, usePage } from '@/components/ui/page'
+import { Icon } from '@/components/ui/icon'
+import { LayoutGrid } from 'lucide-react-native'
 import { LoadMoreFooter, onColumnScroll } from '@/components/LoadMore'
 import { COLUMN_COLOR } from '@/components/status'
 import { setColumn, prefetchThread } from '@/lib/store'
@@ -18,6 +20,7 @@ import { showThread } from '@/lib/nav'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { copyText } from '@/lib/clipboard'
+import { SnoozedFilter, onSnoozeItem, openSnooze, snoozeItems } from '@/components/snooze/Snooze'
 import { isWebDesktop as D } from '@/lib/web-input'
 
 export function cardMenu(s: Session, at: { x: number; y: number }) {
@@ -27,9 +30,12 @@ export function cardMenu(s: Session, at: { x: number; y: number }) {
     ...COLUMNS.map((c) => ({ id: `col:${c.id}`, text: `${t('Verschieben nach')} ${c.label}`, enabled: s.column !== c.id })),
     { id: 'col:auto', text: t('Spalte automatisch'), enabled: !!s.override },
     '-',
+    ...snoozeItems(s),
+    '-',
     { id: 'copy-title', text: t('Titel kopieren') },
     { id: 'copy-id', text: t('Session-ID kopieren') },
   ], at, (id) => {
+    if (onSnoozeItem(s, id)) return
     if (id === 'open') showThread(s.id)
     else if (id.startsWith('col:')) setColumn(s.id, id.slice(4) as Column | 'auto')
     else if (id === 'copy-title') copyText(s.title || '')
@@ -45,7 +51,7 @@ const Card = memo(function Card({ s, selected, open }: { s: Session; selected: b
     // PlatformShell.web.tsx): the column's scroll area clips anything outside, which cut off the top
     // card's ring; on this wrapper they would sit under the card's background.
     <View ref={ref} {...({ dataSet: { hkCard: selected ? 'selected' : open ? 'open' : '' } } as object)} className={CARD_RADIUS}>
-      <SessionCard s={s} onPress={() => showThread(s.id)} onLongPress={() => prefetchThread(s.id)} />
+      <SessionCard s={s} onPress={() => showThread(s.id)} onLongPress={() => (D ? prefetchThread(s.id) : openSnooze(s))} />
     </View>
   )
 })
@@ -78,6 +84,18 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
   )
 })
 
+/** The board's toolbar (desktop, tablet): the filter for snoozed cards (ADR 0026). */
+export function BoardBar({ snoozed }: { snoozed: number }) {
+  return (
+    <TabBar className="flex-row items-center">
+      <Icon as={LayoutGrid} size={16} tone="muted-foreground" />
+      <Text className="text-dense font-semibold">{t('Board')}</Text>
+      <View className="flex-1" />
+      <SnoozedFilter count={snoozed} />
+    </TabBar>
+  )
+}
+
 /**
  * `visible` 4 (desktop): the columns share the tab's width while each gets BOARD_COLUMN_MIN, else they keep
  * that width and scroll sideways (a narrow window, a wide chat pane). 2 (tablet): two per screen, with snap.
@@ -89,9 +107,9 @@ export function BoardColumns({ lists, visible, selection, openId }: { lists: Rec
     <BoardColumn key={c.id} col={c.id} list={lists[c.id]} width={width} selected={selection?.col === i ? selection.idx : -1} openId={openId} />
   ))
   const pad = { padding: page.pad, gap: PAGE_GAP }
-  if (!width) return <View className="flex-1 flex-row" style={pad}>{cols}</View>
+  if (!width) return <View className="flex-1 flex-row" style={pad} testID="board-columns">{cols}</View>
   return (
-    <ScrollView horizontal snapToInterval={visible === 2 ? width + PAGE_GAP : undefined} decelerationRate="fast" showsHorizontalScrollIndicator={D} contentContainerClassName="flex-grow" contentContainerStyle={pad}>
+    <ScrollView testID="board-columns" horizontal snapToInterval={visible === 2 ? width + PAGE_GAP : undefined} decelerationRate="fast" showsHorizontalScrollIndicator={D} contentContainerClassName="flex-grow" contentContainerStyle={pad}>
       {cols}
     </ScrollView>
   )

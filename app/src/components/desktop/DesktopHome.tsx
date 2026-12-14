@@ -29,7 +29,7 @@ import { ThreadPane } from '@/components/thread/ThreadPane'
 import { PaseoPane } from '@/components/paseo/PaseoPane'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { QuickChat } from '@/components/chat/QuickChat'
-import { BoardColumns, cardMenu } from './BoardColumns'
+import { BoardBar, BoardColumns, cardMenu } from './BoardColumns'
 import { badgeCount, createChat, exitDemo, isQuick, toast, useStore, type Tab as TabId } from '@/lib/store'
 import { useTabs, type TabDef } from '@/lib/tabs'
 import { PluginTab } from '@/components/plugins/PluginTab'
@@ -181,7 +181,8 @@ export function DesktopHome() {
   const overlay = useNav((n) => n.overlay)
   const settings = useNav((n) => n.settings)
   const { width } = useWindowDimensions()
-  const { lists } = useMemo(() => groupSessions(sessions), [sessions])
+  const showSnoozed = useStore((s) => s.showSnoozed)
+  const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed), [sessions, showSnoozed])
   const [sel, setSel] = useState<{ col: number; idx: number } | null>(null)
   const [inboxSeen, setInboxSeen] = useState(tab === 'inbox')
   const [librarySeen, setLibrarySeen] = useState(tab === 'library')
@@ -257,7 +258,7 @@ export function DesktopHome() {
         <TabArea>
           {/* The inbox stays mounted after its first visit: switching back is instant and keeps its scroll position.
               Every tab lays itself out for the width the tab area has (the chat pane takes some). */}
-          <TabPage hidden={tab !== 'board'}><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
+          <TabPage hidden={tab !== 'board'}><BoardBar snoozed={snoozed} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
           {chatSeen && <TabPage hidden={tab !== 'chat'}><QuickChat /></TabPage>}
           {inboxSeen && <TabPage hidden={tab !== 'inbox'}><Inbox /></TabPage>}
           {librarySeen && <TabPage hidden={tab !== 'library'}><Library /></TabPage>}

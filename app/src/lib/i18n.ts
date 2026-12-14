@@ -46,6 +46,16 @@ export function atTime(ts: number, nowMs = Date.now()) {
   if (days === 1) return t('morgen {time}', { time: HM.format(d) })
   return WEEKDAY_HM.format(d)
 }
+/** A snooze pick's time: "18:00" today, else "Mo., 09:00". */
+export function pickTime(ts: number, nowMs = Date.now()) {
+  const d = new Date(ts * 1000)
+  return d.toDateString() === new Date(nowMs).toDateString() ? HM.format(d) : WEEKDAY_HM.format(d)
+}
+/** A calendar's month heading, "Dezember 2026"; its weekday heads, Monday first ("Mo", "Di" …). */
+const MONTH = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' })
+export const monthLabel = (d: Date) => MONTH.format(d)
+const WEEKDAY_SHORT = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' })
+export const weekdayHeads = () => Array.from({ length: 7 }, (_, i) => WEEKDAY_SHORT.format(new Date(2024, 0, 1 + i)).replace('.', ''))
 /** Time left: "2 h 10 min", "45 min", "< 1 min". */
 export function timeLeft(ts: number, nowMs = Date.now()) {
   const m = Math.ceil((ts * 1000 - nowMs) / 60000)
