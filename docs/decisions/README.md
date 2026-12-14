@@ -31,6 +31,7 @@ supersedes it and says so.
 | [0023](0023-web-app-is-the-expo-export.md) | The web app is the Expo export; `web/` removed; development on `main` | Accepted |
 | [0024](0024-plugins-with-network-and-oauth.md) | Plugins with network and OAuth capabilities (`net:<host>`, `oauth`); Mails' own Gmail connection | Accepted |
 | [0025](0025-mails-provider-only.md) | Mails only through its own mail providers, no MCP / companion; AI through `hermes.llm` (`llm.oneshot`) | Accepted |
+| [0026](0026-snooze-and-archive.md) | Snooze board cards until a time (back early on new activity); archive Chat-tab entries; both filtered per device | Accepted |
 
 ## Adding a record
 

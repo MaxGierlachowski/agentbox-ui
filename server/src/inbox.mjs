@@ -39,7 +39,7 @@ export class Inbox extends EventEmitter {
 
   /**
    * Adds an entry once (the id makes it idempotent). Returns the entry if it is new, otherwise null.
-   * kind: approval | clarify | permission | done | error | paseo-done | paseo-error | paseo-limit
+   * kind: approval | clarify | permission | done | error | paseo-done | paseo-error | paseo-limit | snooze
    */
   add(entry) {
     if (this.byId.has(entry.id)) return null;
