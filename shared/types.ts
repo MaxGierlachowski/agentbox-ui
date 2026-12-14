@@ -104,6 +104,10 @@ export type Session = {
   quick?: boolean
   /** Drafts only: the model the chat will start with (none = the gateway's default). */
   model?: string
+  /** Snoozed (ADR 0026): off the board until this time (unix s) or new activity; the board's filter shows it. */
+  snoozedUntil?: number
+  /** Back from a snooze (its time, or new activity) at this time; marked until the card is opened. */
+  returnedAt?: number
 }
 
 /**
@@ -117,6 +121,8 @@ export type QuickChat = Session & {
   lastReplyAt: number | null
   /** Who wrote in the thread, the latest first (the avatars of the thread line). */
   participants: ('hermes' | 'user')[]
+  /** Archived in the feed (ADR 0026) at this time: hidden unless the feed's filter shows archived entries. */
+  archivedAt?: number
 }
 /** The Hermes profile the feed belongs to (this backend's HERMES_HOME): "default" → label "Default". */
 export type QuickProfile = { id: string; label: string }
@@ -216,7 +222,7 @@ export type OpenItem =
       quick?: boolean
     }
 
-export type InboxKind = 'approval' | 'clarify' | 'permission' | 'done' | 'error' | 'paseo-done' | 'paseo-error' | 'paseo-limit' | 'automation'
+export type InboxKind = 'approval' | 'clarify' | 'permission' | 'done' | 'error' | 'paseo-done' | 'paseo-error' | 'paseo-limit' | 'automation' | 'snooze'
 
 /** Where an inbox entry comes from: chats, agents, or automations (cron runs, webhook runs, `POST /api/notify`, plugins). */
 export type InboxSource = 'hermes' | 'paseo' | 'cron' | 'webhook' | 'notify' | 'plugin'

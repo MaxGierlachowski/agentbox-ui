@@ -46,7 +46,7 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
   (Settings → General → *Install app*).
 - **Phones and tablets:** every control is at least 44 × 44 px to hit (Apple HIG, [ADR 0011](decisions/0011-touch-sizing-desktop-unchanged.md)), fields use 16 px text so iOS does not zoom in, and nothing changes for a mouse.
   - The thread opens full screen. The composer is one row (attach · text · one round button that is the mic, send, or stop) and stays above the keyboard.
-  - Board: column tabs, swipe sideways to switch columns, long-press a card for its menu (move to a column, …); search is full screen.
+  - Board: column tabs, swipe sideways to switch columns, long-press a card to snooze it ([Snooze](#snooze-board)); search is full screen.
   - Images (thread, attachments, Paseo transcripts) open full screen: pinch or double-tap to zoom the image only (the app itself never zooms), drag to pan, swipe down to close.
 - **Image viewer in the app (phone, web, desktop):** the image is shown at its own size (at most the window) on a dark backdrop, with a spinner while it loads; pinch or double-tap zooms, the X, Esc / back or a click beside the image closes it. An image that does not load shows "The image could not be loaded" with its file path (never the access token) and, for plain web URLs, a link to open it.
 
@@ -68,6 +68,29 @@ For a question that needs one answer, not a card ([ADR 0022](decisions/0022-chat
 - API: `GET /api/quick?limit=&before=` (newest first, keyset cursor; `profile`, `items` with `message`,
   `replies`, `lastReplyAt`, `participants`), `POST /api/quick` (text, images, files, audio like a chat message),
   SSE event `quick`. Marks live in `<data-dir>/quick-chat.json`.
+- **Archive:** hover over an entry and press *Archive* (desktop), long-press it (phone), or use the archive
+  button in the thread's header; a toast offers *Undo*. Archived entries leave the feed; the toolbar's filter
+  *Archived (N)* (per device, off by default) shows them dimmed with *Restore*. A new reply or a question in
+  the thread brings an entry back. The session itself stays. `PUT` / `DELETE /api/quick/:id/archive`, marks in
+  `quick-chat.json` ([ADR 0026](decisions/0026-snooze-and-archive.md)).
+
+## Snooze (board)
+
+Like Gmail's snooze, for cards you want to take up later ([ADR 0026](decisions/0026-snooze-and-archive.md)).
+
+- **Snooze a card:** right click → *Snooze until …* (desktop), the clock in the thread header, or a long press
+  on the card (phone). Quick picks: *Later today* (18:00, after 15:00 in three hours), *Tomorrow* 09:00,
+  *Later this week* (Monday to Wednesday: two days on, 09:00), *Next week* (Monday 09:00), or *Pick date & time*
+  (a small calendar on the desktop and the web, the platform's picker on a phone). Drafts can be snoozed too.
+- **Off the board** until then. The filter *Snoozed (N)* in the board's toolbar (on a phone in the header once
+  there are any) shows them, with "until Tue 09:00" on the card; it is remembered per device and off by default.
+  There, and in the menus, *Unsnooze* ends it.
+- **Back** at its time, or earlier when something happens in the chat: a new reply once Hermes is done, an
+  approval, a question or an agent's permission. A card that is back is marked *Back* until you open it and
+  sits on top of its column; at its time the inbox gets an entry and, with push on, the phone a notification.
+- The backend keeps the time (`board.json` `snoozed`) and checks it with a timer, also right after a restart.
+  API: `PUT /api/sessions/:id/snooze { until }` (unix seconds), `DELETE` ends it; cards carry `snoozedUntil`
+  and, once back, `returnedAt`.
 
 ## Linking agents to chats
 

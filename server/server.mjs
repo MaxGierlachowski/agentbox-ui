@@ -46,6 +46,7 @@ import { Library } from './src/library/index.mjs';
 import { handleLibrary } from './src/library/routes.mjs';
 import { createPluginHost } from './src/plugins/host.mjs';
 import { QuickChats, parseFeedCursor, profileOf, threadSummary } from './src/quick-chat.mjs';
+import { Snoozes, parseUntil, wakesOn } from './src/snooze.mjs';
 import { LiveStream, buildReader } from './src/live.mjs';
 import QRCode from 'qrcode';
 
@@ -102,6 +103,8 @@ setInterval(syncIrohAccess, 30000);
 const board = new Board(cfg.dataDir);
 // The Chat tab's sessions (ADR 0022): marked when created, never board cards.
 const quick = new QuickChats(cfg.dataDir);
+// Snoozed board cards (ADR 0026): hidden on the board until their time or new activity; in board.json.
+const snoozes = new Snoozes(board);
 // Skills and MCP servers of every target; changes reach the clients as `library` events (they refetch).
 const library = cfg.library.enabled
   ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, paseoHome: cfg.paseoHome, env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS })
@@ -529,6 +532,11 @@ function toCard(row) {
   else if (row.last_assistant) activity = `💬 ${clip(extractMediaTags(row.last_assistant).text, 180)}`;
   else if (row.last_activity_description) activity = row.last_activity_description;
   const prompt = cleanPrompt(row.first_prompt);
+  const running = autoColumn === 'doing' || ((!!paseoNote || wake || !!limit) && column === 'doing');
+  // Snoozed or archived (ADR 0026): new activity brings the card / feed entry back before its time.
+  const latest = { lastMsgId: row.last_msg_id ?? 0, running, needsYou: pending.length > 0 || agents.some((a) => a.pendingPermissions?.length) };
+  if (wakesOn(snoozes.get(row.id), latest)) snoozes.wake(row.id, 'activity');
+  if (wakesOn(quick.archived(row.id), latest)) quick.unarchive(row.id);
   return {
     id: row.id,
     title: row.title || clip(prompt, 70) || t('newSession'),
@@ -537,7 +545,7 @@ function toCard(row) {
     column,
     autoColumn,
     override: !!overridden,
-    running: autoColumn === 'doing' || ((!!paseoNote || wake || !!limit) && column === 'doing'),
+    running,
     paseoNote,
     ...(limit ? { limit } : {}),
     paseo: agents.map(({ id, title, state, status, rel, account, kind, archived, pendingPermissions, createdAt, updatedAt, provider, match, via, successorOf, predecessorTitle, backgroundTasks }) => ({ id, title, state, status, rel, account, kind, archived, pendingCount: pendingPermissions?.length || 0, createdAt, updatedAt, ...(provider === 'hermes' ? { provider, match } : {}), ...(via && via !== 'transcript' ? { via } : {}), ...(successorOf ? { successorOf, predecessorTitle } : {}), ...(backgroundTasks ? { backgroundTasks } : {}) })),
@@ -548,8 +556,17 @@ function toCard(row) {
     messageCount: row.message_count,
     test: !!board.data.test[row.id] || /^TEST\b/.test(row.title || ''),
     pending,
+    ...snoozeFields(row.id),
     ...(quick.has(row.id) ? { quick: true } : {}),
   };
+}
+
+/** snoozedUntil while a card is snoozed, returnedAt once it came back (until it is opened). */
+function snoozeFields(id) {
+  const s = snoozes.get(id);
+  if (s) return { snoozedUntil: s.until };
+  const r = snoozes.returned(id);
+  return r ? { returnedAt: r.at } : {};
 }
 
 function draftCard(d) {
@@ -573,6 +590,7 @@ function draftCard(d) {
     pending: [],
     paseo: [],
     paseoNote: '',
+    ...snoozeFields(d.id),
   };
 }
 
@@ -1090,6 +1108,7 @@ function quickItem(card) {
     replies: s.replies,
     lastReplyAt: s.lastReplyAt,
     participants: s.participants,
+    ...(quick.archived(card.id) ? { archivedAt: quick.archived(card.id).at } : {}),
   };
 }
 
@@ -1118,6 +1137,7 @@ async function startDraft(draftId) {
   const files = (d.files || []).map((f) => ({ name: f.name, type: f.type, path: path.join(board.mediaDir, f.rel) }));
   const id = await startSession({ title: d.title, text: d.text, test: d.test, ...modelChoice(d), images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio), files });
   delete board.data.drafts[draftId];
+  snoozes.clear(draftId);
   // Remembered so a plugin that opened the draft finds its chat again (ctx.hermes.findChat); the newest 500.
   board.data.started[draftId] = { id, at: Date.now() };
   const old = Object.keys(board.data.started);
@@ -1220,6 +1240,17 @@ function notifyAutomation(item, { repeat = false } = {}) {
     ttl: 86400,
   });
 }
+
+// Snooze over (ADR 0026): the card is back on the board, marked, and at its time an inbox entry and a
+// push say so (under "done"). Back through new activity: that activity has its own entry already.
+snoozes.on('wake', ({ id, until, reason }) => {
+  pushCard(id, true);
+  if (reason !== 'time') return;
+  const card = cardById(id);
+  if (!card) return;
+  inbox.add({ id: `snooze:${id}:${until}`, kind: 'snooze', source: 'hermes', sessionId: id, title: card.title, text: t('snoozeOver') });
+  notify({ category: 'done', source: 'hermes', title: card.title, body: t('nSnoozeOver'), tag: `snooze:${id}`, url: `#/board/${encodeURIComponent(id)}`, ttl: 86400 });
+});
 
 // Cron and webhook runs that reported something (read-only on Hermes' files, src/automations.mjs).
 const automations = cfg.automations.enabled
@@ -1705,7 +1736,8 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { q, title: byTitle, content: byContent });
     }
     if (p === '/api/sessions' && req.method === 'GET') {
-      const pinnedIds = [...new Set([...Object.keys(board.data.created), ...Object.keys(board.data.overrides)])];
+      // Snoozed and returned cards come with the first page too: the board's filter counts them (ADR 0026).
+      const pinnedIds = [...new Set([...Object.keys(board.data.created), ...Object.keys(board.data.overrides), ...snoozes.ids().filter((id) => !id.startsWith('draft:'))])];
       const drafts = Object.values(board.data.drafts).map(draftCard);
       let page;
       // Chat-tab sessions are never board cards (ADR 0022): left out in SQL, before the LIMIT.
@@ -1721,6 +1753,17 @@ const server = http.createServer(async (req, res) => {
       const before = url.searchParams.get('before');
       if (before && !parseFeedCursor(before)) return send(res, 400, { error: 'invalid cursor' });
       return send(res, 200, { ...quickFeed({ limit, before }), profile: profileView(), gateway: gateway.connected });
+    }
+    // Archive a feed entry (ADR 0026): PUT archives, DELETE restores. The Hermes session stays as it is.
+    if ((m = p.match(/^\/api\/quick\/([^/]+)\/archive$/)) && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const id = decodeURIComponent(m[1]);
+      const row = quick.has(id) && store.getSession(id);
+      if (!row) return send(res, 404, { error: 'not found' });
+      if (req.method === 'PUT') quick.archive(id, { msgId: row.last_msg_id ?? 0 });
+      else quick.unarchive(id);
+      const item = quickItem(toCard(row));
+      broadcast('quick', item);
+      return send(res, 200, { item });
     }
     if (p === '/api/quick' && req.method === 'POST') {
       const body = await readJson(req);
@@ -1829,6 +1872,22 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { session: cardById(e.sessionId), ...threadMessagesPage(e.sessionId) });
     }
 
+    // ---- Snooze a board card (ADR 0026): PUT { until } (unix seconds), DELETE ends it / clears "back" ----
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/snooze$/)) && (req.method === 'PUT' || req.method === 'DELETE')) {
+      const id = decodeURIComponent(m[1]);
+      const row = id.startsWith('draft:') ? null : store.getSession(id);
+      if (id.startsWith('draft:') ? !board.data.drafts[id] : !row) return send(res, 404, { error: 'not found' });
+      if (quick.has(id)) return send(res, 409, { error: 'a Chat-tab session is archived, not snoozed' });
+      if (req.method === 'PUT') {
+        let until;
+        try { until = parseUntil((await readJson(req)).until); } catch (err) { return send(res, err.status || 400, { error: err.message }); }
+        snoozes.snooze(id, until, { msgId: row?.last_msg_id ?? 0 });
+      } else snoozes.clear(id);
+      const card = cardById(id);
+      emitCard(card);
+      return send(res, 200, { session: card });
+    }
+
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/column$/)) && req.method === 'POST') {
       const id = decodeURIComponent(m[1]);
       const { column } = await readJson(req);
@@ -1840,6 +1899,7 @@ const server = http.createServer(async (req, res) => {
         }
         if (column === 'done') {
           delete board.data.drafts[id];
+          snoozes.clear(id);
           board.save();
           broadcast('removed', { id });
           return send(res, 200, { session: null, removed: id });
@@ -1954,6 +2014,8 @@ server.listen(PORT, HOST, () => {
   syncIrohAccess();
   remote.start();
   hermesAgents.scan();
+  // Snoozes that fell due while the backend was down end now; then one timer for the next (ADR 0026).
+  snoozes.start();
   if (library) { library.on('change', (d) => broadcast('library', d)); library.start(); }
   plugins.startAll().catch((err) => console.error('plugins', err));
   if (PASEO_ON) {

@@ -7,7 +7,28 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## 0.8.0 – 2026-12-14
 
-**Backend changed** (deploy the backend). Nothing to change in Hermes.
+**Backend changed** (deploy the backend). Nothing to change in Hermes. New state in `data/board.json`
+(`snoozed`, `returned`) and `data/quick-chat.json` (`archived`); older backends ignore it.
+
+### Snooze on the board (ADR 0026)
+- **Snooze a card** like a mail in Gmail: right click → *Snooze until …*, the clock in the thread header, or a
+  long press on a phone. *Later today*, *Tomorrow* 09:00, *Later this week*, *Next week* (Monday 09:00) or a
+  date and time of your own (a small calendar on the desktop and the web, the platform's picker on phones).
+  Drafts too.
+- **Off the board** until then; the filter *Snoozed (N)* (board toolbar; phone header) shows them with their
+  time and *Unsnooze*. Remembered per device, off by default.
+- **Back** at its time (a timer in the backend, also right after a restart) with an inbox entry and a push,
+  marked *Back* on top of its column until opened; **earlier** on new activity: a reply once Hermes is done,
+  an approval, a question, an agent's permission.
+- API: `PUT /api/sessions/:id/snooze { until }`, `DELETE`; cards carry `snoozedUntil` / `returnedAt`; inbox
+  kind `snooze`.
+
+### Chat tab: archive
+- **Archive an entry** (message and thread): on hover on the desktop, long press on a phone, or the button in
+  the thread's header; *Undo* in the toast. The session stays in Hermes.
+- The filter *Archived (N)* shows archived entries dimmed with *Restore*; per device, off by default. New
+  activity in the thread brings an entry back.
+- API: `PUT /api/quick/:id/archive`, `DELETE`; feed entries carry `archivedAt`.
 
 ### Files of any type in chats
 - **Attach PDFs, Office documents, text, CSV, archives …** to a new chat, a message in a chat, the Chat
@@ -29,10 +50,16 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 ## App 0.9.0 (build 12) – 2026-12-14
 
 Phone app (Android/iOS) build from `main` after Hermes UI 0.8.0:
+- **Snooze** on the board (long press on a card, the clock in a chat's header) with the platform's own date
+  and time picker (`@react-native-community/datetimepicker`, new native module: needs this build); the filter
+  *Snoozed* in the header.
+- **Archive** in the Chat tab (long press on an entry, the button in the thread's header), the filter
+  *Archived*, *Restore* on archived entries.
 - **Files in chats:** attach any file (PDF, documents, text, archives …) through *Attach → File*
   (new native module `expo-document-picker`, so a new build is needed); chips in the composer, file cards
   with preview in the thread.
-- Needs backend 0.8.0 or later to send files; an older backend ignores them (text and images still go).
+- Needs backend 0.8.0 or later for snooze, archive and sending files; with an older backend snooze and
+  archive answer with an error and nothing is hidden, files are ignored (text and images still go).
 
 ## 0.7.0 – 2026-12-11
 

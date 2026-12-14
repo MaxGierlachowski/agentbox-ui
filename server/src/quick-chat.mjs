@@ -19,6 +19,7 @@ export class QuickChats {
       this.data = {};
     }
     this.data.sessions ||= {}; // sessionId -> { createdAt, text }: text = what was sent, until the transcript has it
+    this.data.archived ||= {}; // sessionId -> { at, msgId }: archived in the feed (ADR 0026), the session stays
   }
 
   save() {
@@ -39,7 +40,23 @@ export class QuickChats {
   remove(id) {
     if (!this.has(id)) return;
     delete this.data.sessions[id];
+    delete this.data.archived[id];
     this.save();
+  }
+
+  /** Archive mark of a feed entry (ADR 0026): hidden in the feed unless the filter shows archived ones. */
+  archived(id) { return this.has(id) && Object.hasOwn(this.data.archived, id) ? this.data.archived[id] : null; }
+  archive(id, { msgId = 0, at = Date.now() / 1000 } = {}) {
+    if (!this.has(id)) return null;
+    this.data.archived[id] = { at: Math.round(at), msgId };
+    this.save();
+    return this.data.archived[id];
+  }
+  unarchive(id) {
+    if (!Object.hasOwn(this.data.archived, id)) return false;
+    delete this.data.archived[id];
+    this.save();
+    return true;
   }
 
   /**

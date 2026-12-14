@@ -262,6 +262,22 @@ function addQuick(d: Data) {
   ], { column: 'doing', autoColumn: 'doing', running: true, activity: L('Reading the release notes …', 'Liest die Release Notes …') })
 }
 
+/** Snooze and archive (ADR 0026, /demo?snooze=1): two cards snoozed (tomorrow 09:00, next Monday 09:00), one back, one feed entry archived. */
+function addSnoozes(d: Data) {
+  const T = now()
+  const today = new Date()
+  const at = (days: number) => Math.floor(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, 9, 0).getTime() / 1000)
+  const monday = at(((8 - today.getDay()) % 7) || 7)
+  const base = { source: 'kanban', system: false, override: false, running: false, createdAt: T - 86400, messageCount: 6, test: false, pending: [], paseo: [], paseoNote: '', initialPrompt: '' }
+  d.sessions.set('demo-snz-offer', { ...base, id: 'demo-snz-offer', title: L('Follow up on the hosting offer', 'Hosting-Angebot nachfassen'), column: 'waiting', autoColumn: 'waiting', updatedAt: T - 5400, activity: L('💬 Drafted the follow-up mail; send it when they answer.', '💬 Nachfass-Mail ist entworfen; senden, wenn sie antworten.'), snoozedUntil: at(1) })
+  d.sessions.set('demo-snz-taxes', { ...base, id: 'demo-snz-taxes', title: L('Collect the receipts for the tax return', 'Belege für die Steuererklärung sammeln'), column: 'new', autoColumn: 'new', draft: true, messageCount: 0, updatedAt: T - 9000, activity: '', snoozedUntil: monday })
+  const weekly = d.sessions.get('demo-weekly')
+  if (weekly) d.sessions.set('demo-weekly', { ...weekly, returnedAt: T - 30 })
+  const tokio = d.sessions.get('demo-q-tokio')
+  if (tokio) d.sessions.set('demo-q-tokio', { ...tokio, archivedAt: T - 3600 } as Session)
+  d.items.unshift({ id: 'demo-i-snooze', kind: 'snooze', source: 'hermes', sessionId: 'demo-weekly', title: weekly?.title ?? null, text: L('Snooze over: the card is back on the board.', 'Snooze vorbei: Die Karte ist wieder auf dem Board.'), at: T - 600, read: false })
+}
+
 const quickItem = (s: Session, messages: ThreadMessage[]): QuickChat => {
   const sum = threadSummary(messages)
   return { ...s, quick: true, message: { text: sum.message?.text ?? s.initialPrompt, ts: sum.message?.ts ?? s.createdAt, attachments: sum.message?.attachments ?? [] }, replies: sum.replies, lastReplyAt: sum.lastReplyAt, participants: sum.participants }
@@ -389,11 +405,12 @@ export class DemoBackend implements Backend {
   /** `models: false`: GET /api/models answers 503 like a backend whose gateway is offline (no model picker). */
   private models: boolean
 
-  constructor(opts: { longThread?: number; board?: number; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string } = {}) {
+  constructor(opts: { longThread?: number; board?: number; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean } = {}) {
     this.data = build()
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
     if (opts.limits) addLimits(this.data)
+    if (opts.snooze) addSnoozes(this.data)
     if (opts.longThread) addLongThread(this.data, opts.longThread)
     if (opts.board) addBoard(this.data, opts.board)
     this.plugins = createDemoPlugins({
@@ -550,6 +567,22 @@ export class DemoBackend implements Backend {
       return reply(200, { session: d.sessions.get(id) })
     }
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/interrupt$/))) { this.finish(decodeURIComponent(m[1]), true); return reply(200, {}) }
+    // Snooze a board card, archive a Chat-tab entry (ADR 0026); the demo keeps the marks in memory.
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/snooze$/))) {
+      const id = decodeURIComponent(m[1])
+      const s = d.sessions.get(id)
+      if (!s) return reply(404, { error: 'not found' })
+      if (s.quick) return reply(409, { error: 'a Chat-tab session is archived, not snoozed' })
+      const until = Number(body.until)
+      if (method === 'PUT' && !(until > now())) return reply(400, { error: 'until lies in the past' })
+      return reply(200, { session: this.update(id, method === 'PUT' ? { snoozedUntil: Math.round(until), returnedAt: undefined } : { snoozedUntil: undefined, returnedAt: undefined }, false) })
+    }
+    if ((m = p.match(/^\/api\/quick\/([^/]+)\/archive$/))) {
+      const id = decodeURIComponent(m[1])
+      if (!d.sessions.get(id)?.quick) return reply(404, { error: 'not found' })
+      const s = this.update(id, { archivedAt: method === 'PUT' ? now() : undefined } as Partial<Session>, false)!
+      return reply(200, { item: quickItem(s, d.messages.get(id) ?? []) })
+    }
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/column$/))) {
       const id = decodeURIComponent(m[1])
       const col = body.column === 'auto' ? d.sessions.get(id)?.autoColumn : body.column
@@ -603,10 +636,11 @@ export class DemoBackend implements Backend {
   }
   private unread() { return this.data.items.filter((x) => !x.read).length }
   private emitInbox() { this.emit('inbox', { open: this.data.open, unread: this.unread() }) }
-  private update(id: string, patch: Partial<Session>) {
+  /** `touch`: counts as activity (updatedAt); a snooze or archive mark does not. */
+  private update(id: string, patch: Partial<Session>, touch = true) {
     const s = this.data.sessions.get(id)
     if (!s) return null
-    const next = { ...s, ...patch, updatedAt: now() }
+    const next = { ...s, ...patch, updatedAt: touch ? now() : s.updatedAt }
     this.data.sessions.set(id, next)
     if (next.quick) this.emit('quick', quickItem(next, this.data.messages.get(id) ?? []))
     else this.emit('session', next)

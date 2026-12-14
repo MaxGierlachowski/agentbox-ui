@@ -1,9 +1,11 @@
 // The Chat tab (ADR 0022): one channel with Hermes, like Slack with Hermes connected. Every message starts
 // its own Hermes session; the line under it opens its thread (the split pane on the desktop, a screen on
-// the phone), which is the regular thread pane. These chats never become board cards.
+// the phone), which is the regular thread pane. These chats never become board cards. An entry can be
+// archived (ADR 0026: hover action on the desktop, long press on a phone, the thread's header): it leaves the
+// feed, the filter in the toolbar shows archived ones again (dimmed, with "Restore"); the session stays.
 import { memo, useCallback, useMemo, useState } from 'react'
 import { KeyboardAvoidingView, Pressable, View } from 'react-native'
-import { MessagesSquare, User } from 'lucide-react-native'
+import { Archive, ArchiveRestore, MessagesSquare, User } from 'lucide-react-native'
 import type { QuickChat as Item } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
@@ -16,9 +18,12 @@ import { Composer } from '@/components/Composer'
 import { Attachments } from '@/components/MessageView'
 import { Lightbox } from '@/components/Lightbox'
 import { ThreadList } from '@/components/thread/ThreadList'
-import { loadMoreQuick, sendQuick, useStore } from '@/lib/store'
+import { archiveQuick, loadMoreQuick, sendQuick, setPrefs, useStore } from '@/lib/store'
+import { Sheet } from '@/components/Sheet'
+import { haptic } from '@/lib/haptics'
 import { showThread } from '@/lib/nav'
 import { cn } from '@/lib/utils'
+import { shadow } from '@/lib/shadow'
 import { dayLabel, hm, relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 
@@ -61,22 +66,41 @@ function ThreadLine({ item }: { item: Item }) {
   )
 }
 
-const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; open: boolean; onImage: (uri: string, source: string) => void }) {
+const FeedRow = memo(function FeedRow({ item, open, onImage, onActions }: { item: Item; open: boolean; onImage: (uri: string, source: string) => void; onActions: (item: Item) => void }) {
   const local = item.id.startsWith('local:')
+  const archived = !!item.archivedAt
   return (
     <Pressable
       testID={`quick-${item.id}`}
       disabled={local}
       onPress={() => showThread(item.id)}
+      onLongPress={D ? undefined : () => { haptic(); onActions(item) }}
       accessibilityRole="button"
       accessibilityLabel={t('Thread öffnen')}
-      className={cn('w-full flex-row gap-3 rounded-lg border border-transparent px-2 py-2 web:transition-colors', open ? 'border-border bg-muted' : 'web:hover:bg-muted/50 active:bg-muted', local && 'opacity-70')}
+      {...({ dataSet: { hkRow: '' } } as object)}
+      className={cn('w-full flex-row gap-3 rounded-lg border border-transparent px-2 py-2 web:transition-colors', open ? 'border-border bg-muted' : 'web:hover:bg-muted/50 active:bg-muted', local && 'opacity-70', archived && !open && 'opacity-60')}
     >
+      {/* Desktop: the row's action on hover or focus (CSS in PlatformShell.web.tsx; always while archived: the way back). */}
+      {D && !local && (
+        <View {...({ dataSet: { hkRowAction: archived ? 'on' : '' } } as object)} className="absolute right-2 top-1.5 z-10 flex-row rounded-md border border-border bg-popover" style={shadow('sm')}>
+          <Button variant="ghost" size="sm" onPress={() => archiveQuick(item.id, !archived)} testID={archived ? `restore-${item.id}` : `archive-${item.id}`} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')}>
+            <Icon as={archived ? ArchiveRestore : Archive} size={14} tone="muted-foreground" />
+            <Text>{archived ? t('Wiederherstellen') : t('Archivieren')}</Text>
+          </Button>
+        </View>
+      )}
       <ChatAvatar who="user" size={D ? 36 : 32} />
       <View className="min-w-0 flex-1 gap-1" style={{ maxWidth: MEASURE }}>
         <View className="flex-row items-baseline gap-2">
           <Text className="text-sm font-semibold">{t('Du')}</Text>
           <Text className="text-meta tabular-nums text-muted-foreground">{hm(item.message.ts || item.createdAt)}</Text>
+          {archived && <Badge variant="muted" size="sm" testID={`archived-${item.id}`}><Icon as={Archive} size={11} tone="muted-foreground" /><Text>{t('Archiviert')}</Text></Badge>}
+          {/* Phone: the way back right on the dimmed row (the desktop has it on the right edge). */}
+          {archived && !D && (
+            <Button variant="ghost" size="sm" className="-my-3 ml-auto" onPress={() => archiveQuick(item.id, false)} testID={`restore-${item.id}`}>
+              <Icon as={ArchiveRestore} size={16} tone="muted-foreground" /><Text className="text-dense">{t('Wiederherstellen')}</Text>
+            </Button>
+          )}
         </View>
         {!!item.message.text && <Text selectable={D} className={D ? 'text-sm leading-5' : 'text-touch leading-6'} numberOfLines={12}>{item.message.text}</Text>}
         {item.message.attachments.length > 0 && <Attachments atts={item.message.attachments} onImage={onImage} />}
@@ -98,8 +122,41 @@ function DayDivider({ ts }: { ts: number }) {
 
 const dayOf = (ts: number) => new Date(ts * 1000).toDateString()
 
+/** The feed's filter (ADR 0026): archived entries shown (dimmed) or not, per device; off by default. */
+function ArchivedFilter({ count }: { count: number }) {
+  const on = useStore((s) => s.showArchived)
+  return (
+    <Button variant={on ? 'secondary' : 'ghost'} size="sm" onPress={() => setPrefs({ showArchived: !on })} accessibilityRole="switch" accessibilityState={{ checked: on }} aria-checked={on} accessibilityLabel={t('Archivierte zeigen')} testID="quick-archived-filter">
+      <Icon as={Archive} size={D ? 14 : 18} tone={on ? 'foreground' : 'muted-foreground'} />
+      <Text className={cn(!on && 'text-muted-foreground')}>{t('Archiviert')}</Text>
+      <Text className={cn('tabular-nums', on ? 'text-foreground' : 'text-muted-foreground')}>{count}</Text>
+    </Button>
+  )
+}
+
+/** Phone: the long press on an entry. */
+function FeedActions({ item, onClose }: { item: Item | null; onClose: () => void }) {
+  const archived = !!item?.archivedAt
+  return (
+    <Sheet open={!!item} onClose={onClose}>
+      {item && (
+        <>
+          <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground" numberOfLines={1}>{item.title || item.message.text}</Text>
+          <Pressable onPress={() => { onClose(); archiveQuick(item.id, !archived) }} testID="quick-action-archive" className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
+            <Icon as={archived ? ArchiveRestore : Archive} size={18} tone="muted-foreground" />
+            <Text className="flex-1 text-touch">{archived ? t('Wiederherstellen') : t('Archivieren')}</Text>
+          </Pressable>
+        </>
+      )}
+    </Sheet>
+  )
+}
+
 export function QuickChat() {
   const quick = useStore((s) => s.quick)
+  const showArchived = useStore((s) => s.showArchived)
+  const [actions, setActions] = useState<Item | null>(null)
+  const archivedCount = useMemo(() => Object.values(quick.items).filter((x) => x.archivedAt).length, [quick.items])
   const openId = useStore((s) => s.openId)
   const { pad, size } = usePage()
   const [lightbox, setLightbox] = useState<{ uri: string; source: string } | null>(null)
@@ -107,7 +164,7 @@ export function QuickChat() {
 
   // Oldest at the top like a channel; ThreadList wants the newest row first (it sits right above the composer).
   const rows = useMemo<Row[]>(() => {
-    const list = Object.values(quick.items).sort((a, b) => (a.message.ts || a.createdAt) - (b.message.ts || b.createdAt))
+    const list = Object.values(quick.items).filter((x) => showArchived || !x.archivedAt).sort((a, b) => (a.message.ts || a.createdAt) - (b.message.ts || b.createdAt))
     const out: Row[] = []
     let day = ''
     for (const item of list) {
@@ -116,7 +173,7 @@ export function QuickChat() {
       out.push({ key: item.id, kind: 'msg', item })
     }
     return out.reverse()
-  }, [quick.items])
+  }, [quick.items, showArchived])
 
   const older = quick.nextCursor
     ? <View className="items-center py-2"><Button variant="ghost" size="sm" disabled={quick.loadingMore} onPress={loadMoreQuick} testID="quick-older">{quick.loadingMore ? <Spinner /> : null}<Text>{t('Ältere Nachrichten laden')}</Text></Button></View>
@@ -129,16 +186,20 @@ export function QuickChat() {
         <Text className="text-dense font-semibold">{t('Chat')}</Text>
         {quick.profile && <Badge variant="muted" size="sm" testID="quick-profile" {...(D ? ({ dataSet: { tip: t('Hermes-Profil dieses Backends') } } as object) : {})}><Text>{quick.profile.label}</Text></Badge>}
         {size !== 'compact' && <Text className="ml-1 shrink text-xs text-muted-foreground" numberOfLines={1}>{t('Jede Nachricht startet eine eigene Session mit eigenem Thread. Nicht auf dem Board.')}</Text>}
+        <View className="flex-1" />
+        {(size !== 'compact' || archivedCount > 0 || showArchived) && <ArchivedFilter count={archivedCount} />}
       </TabBar>
       <KeyboardAvoidingView behavior="padding" className="flex-1" enabled={!D}>
         <View className="min-h-0 flex-1">
-          {quick.loaded && !rows.length ? (
+          {quick.loaded && !rows.length && archivedCount > 0 ? (
+            <EmptyState icon={Archive} title={t('Alles archiviert')} text={t('Archivierte Nachrichten zeigt der Filter „Archiviert“ oben.')} testID="quick-all-archived" />
+          ) : quick.loaded && !rows.length ? (
             <EmptyState icon={MessagesSquare} title={t('Noch keine Nachrichten')} text={t('Eine kurze Frage an Hermes, ohne Karte: Jede Nachricht startet eine eigene Session, die Antwort kommt im Thread darunter.')} testID="quick-empty" />
           ) : (
             <ThreadList
               rows={rows}
               padX={pad}
-              renderRow={(r) => r.kind === 'day' ? <DayDivider ts={r.ts} /> : <FeedRow item={r.item} open={openId === r.item.id} onImage={onImage} />}
+              renderRow={(r) => r.kind === 'day' ? <DayDivider ts={r.ts} /> : <FeedRow item={r.item} open={openId === r.item.id} onImage={onImage} onActions={setActions} />}
               footer={older}
             />
           )}
@@ -149,6 +210,7 @@ export function QuickChat() {
         </View>
       </KeyboardAvoidingView>
       <Lightbox uri={lightbox?.uri ?? null} source={lightbox?.source} onClose={() => setLightbox(null)} />
+      <FeedActions item={actions} onClose={() => setActions(null)} />
     </View>
   )
 }

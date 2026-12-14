@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { ActivityIndicator, KeyboardAvoidingView, Pressable, View } from 'react-native'
 import { useNavigation } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ArrowLeft, Bot, Check, Columns3, MessagesSquare, X } from 'lucide-react-native'
+import { AlarmClock, Archive, ArchiveRestore, ArrowLeft, Bot, Check, Columns3, MessagesSquare, X } from 'lucide-react-native'
 import { COLUMNS, type Column, type FileInfo, type OutgoingMessage, type PaseoChip, type ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { threadSummary } from '@shared/quick-chat'
@@ -27,11 +27,12 @@ import { COLUMN_COLOR, StatusDot, agentBusy, sourceIcon } from '@/components/sta
 import { ThreadList, type OlderPages, type Row } from './ThreadList'
 import { LimitBanner, LimitHeaderChip } from '@/components/LimitIndicator'
 import { SUMMARY_PILL_SPACE, SummaryPill, useSummaryPill } from './SummaryPill'
-import { clearHighlight, getState, interrupt, isQuick, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, useStore } from '@/lib/store'
+import { archiveQuick, clearHighlight, getState, interrupt, isQuick, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, useStore } from '@/lib/store'
+import { snoozeFrom } from '@/components/snooze/Snooze'
 import { closeThread, showPaseo, showThread } from '@/lib/nav'
 import { openMenu } from '@/lib/menu'
 import { cn } from '@/lib/utils'
-import { clock, t } from '@/lib/i18n'
+import { atTime, clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 
 function ColumnSheet({ open, onClose, current, onPick }: { open: boolean; onClose: () => void; current: Column; onPick: (c: Column | 'auto') => void }) {
@@ -97,6 +98,8 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
   const [file, setFile] = useState<FileInfo | null>(null)
   const [sheet, setSheet] = useState(false)
   const columnButton = useRef<ComponentRef<typeof View>>(null)
+  const snoozeButton = useRef<ComponentRef<typeof View>>(null)
+  const archived = useStore((s) => !!s.quick.items[sessionId]?.archivedAt)
   const ready = useTransitionDone(embedded)
   const chips = session?.paseo?.length ? session.paseo : NO_CHIPS
 
@@ -141,6 +144,13 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
         { id: 'auto', text: t('Automatisch'), checked: !session?.override },
       ], { x: x + w, y: y + h, align: 'right' }, (id) => pickColumn(id as Column | 'auto'))
     })
+  }
+
+  // Snooze (ADR 0026): the picks as a menu under the clock (wide), the sheet on a phone.
+  const snoozeMenu = () => {
+    if (!session) return
+    if (!embedded) { snoozeFrom(session); return }
+    snoozeButton.current?.measureInWindow((x, y, w, h) => snoozeFrom(session, { x: x + w, y: y + h, align: 'right' }))
   }
 
   const openImage = useCallback((uri: string, source: string) => setLightbox({ uri, source }), [])
@@ -197,6 +207,18 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
             <Icon as={Bot} size={embedded ? 16 : 18} /><Text className="text-sm tabular-nums">{agents}</Text>
             {agentsRunning > 0 && <View className="h-1.5 w-1.5 rounded-full bg-info web:animate-pulse" />}
           </Button>
+        )}
+        {quick && session && !session.id.startsWith('local:') && (
+          <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={() => archiveQuick(sessionId, !archived)} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')} testID="thread-archive" {...({ dataSet: { tip: archived ? t('Wiederherstellen') : t('Archivieren') } } as object)}>
+            <Icon as={archived ? ArchiveRestore : Archive} size={embedded ? 16 : 20} />
+          </Button>
+        )}
+        {!quick && session && (
+          <View ref={snoozeButton} collapsable={false}>
+            <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={snoozeMenu} accessibilityLabel={t('Snoozen')} testID="thread-snooze" {...({ dataSet: { tip: session.snoozedUntil ? t('Gesnoozt bis {when}', { when: atTime(session.snoozedUntil) }) : t('Snoozen') } } as object)}>
+              <Icon as={AlarmClock} size={embedded ? 16 : 20} tone={session.snoozedUntil ? 'primary' : 'foreground'} />
+            </Button>
+          </View>
         )}
         {!quick && (
           <View ref={columnButton} collapsable={false}>
