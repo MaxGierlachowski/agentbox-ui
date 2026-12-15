@@ -5,10 +5,9 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## 0.9.2 – unreleased
+## 0.9.3 – 2026-12-15
 
-**Backend changed** (deploy the backend). Nothing to change in Hermes. New state in `data/board.json`
-(`archived`); older backends ignore it, and an older backend's board simply has no archive. New state in
+**Backend changed** (deploy the backend). Nothing to change in Hermes. New state in
 `data/plugins/chats.json` (the chats plugins opened) and `hosts` in `data/plugins/config.json`; older backends
 ignore both.
 
@@ -40,6 +39,10 @@ ignore both.
 - Fixed: text typed into a plugin's feedback field or comment box was wiped when another action of the item
   finished. At 1024 px with two or more plugins their header tabs show only icons, so *New chat* stays in the
   window.
+
+## 0.9.2 – 2026-12-14
+
+**Backend changed** (deploy the backend). New state in `data/board.json` (`archived`); older backends ignore it.
 
 ### Archive on the board (ADR 0028)
 - **Archive a card** like a Chat-tab entry: *Archive* on hover on the desktop, right click → *Archive*, the
