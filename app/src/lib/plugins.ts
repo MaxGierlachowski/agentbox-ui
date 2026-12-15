@@ -3,7 +3,7 @@
 // plugin code runs here. Views are cached like the board, so a plugin tab opens with the last state.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Blocks, BookOpen, Bookmark, Bug, Calendar, CheckSquare, FileText, Folder, GitBranch, Globe, Inbox, ListTodo, Mail, Puzzle, Rss, Star, type LucideIcon } from 'lucide-react-native'
-import { VIEW_VERSION, type ActionResult, type Approval, type BoardView, type ButtonDef, type DetailView, type OAuthStart, type PluginCapability, type PluginInfo, type PluginInstallRequest, type PluginLogEntry, type PluginStaged, type PluginUpdate, scopeNames } from '@shared/plugins'
+import { VIEW_VERSION, isSettingHostCap, type ActionResult, type Approval, type BoardView, type ButtonDef, type DetailView, type OAuthStart, type PluginCapability, type PluginInfo, type PluginInstallRequest, type PluginLogEntry, type PluginStaged, type PluginUpdate, scopeNames } from '@shared/plugins'
 export { scopeNames, whenHolds } from '@shared/plugins'
 import { api, ApiError } from './connection'
 import { loadPlugins, putPlugin, toast, useStore } from './store'
@@ -18,8 +18,15 @@ const ICONS: Record<string, LucideIcon> = {
 export const pluginIcon = (name?: string | null): LucideIcon => (name && ICONS[name]) || Puzzle
 
 /** What a capability means, for the consent dialog; `oauth`: the provider and scopes of the plugin's oauth block. */
-export function capabilityLabel(c: PluginCapability, oauth?: { provider: string; scopes: string[] } | null) {
+export function capabilityLabel(c: PluginCapability, oauth?: { provider: string; scopes: string[] } | null, p?: { hosts?: Record<string, string | null>; settings?: { key: string; label: string }[] } | null) {
   if (c.startsWith('hermes.rpc:')) return t('das Hermes-Plugin „{id}“ aufrufen', { id: c.slice('hermes.rpc:'.length) })
+  // net:setting:<key> (ADR 0029): the concrete host the setting names now, never just the key.
+  if (isSettingHostCap(c)) {
+    const key = c.slice('net:setting:'.length)
+    const host = p?.hosts?.[c]
+    const label = p?.settings?.find((s) => s.key === key)?.label || key
+    return host ? t('über das Internet mit {host} sprechen (aus der Einstellung „{label}“)', { host, label }) : t('über das Internet mit dem Server aus der Einstellung „{label}“ sprechen (noch keiner eingetragen)', { label })
+  }
   if (c.startsWith('net:')) return t('über das Internet mit {host} sprechen (nur https)', { host: c.slice('net:'.length) })
   if (c === 'oauth') return oauth ? t('sich mit deinem {provider}-Konto verbinden (Zugriff: {scopes}); die Schlüssel bleiben auf dem Backend', { provider: oauth.provider, scopes: scopeNames(oauth.scopes) }) : t('sich mit einem Konto verbinden (OAuth); die Schlüssel bleiben auf dem Backend')
   return t(({
@@ -27,6 +34,7 @@ export function capabilityLabel(c: PluginCapability, oauth?: { provider: string;
     inbox: 'Einträge in der Inbox anlegen',
     push: 'Benachrichtigungen senden (ohne Inhalt)',
     'hermes.chat': 'sichtbare Hermes-Chats starten',
+    'hermes.chat.events': 'mitbekommen, wie es in den eigenen Chats weitergeht (gestartet, Spalte, Antwort fertig)',
     'hermes.llm': 'Text von Hermes schreiben lassen (ohne Werkzeuge, mit Hermes’ Modell)',
   } as Record<string, string>)[c] || c)
 }

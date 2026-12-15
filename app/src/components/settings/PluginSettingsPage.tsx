@@ -162,6 +162,13 @@ export function PluginSettingsPage({ id }: { id: string }) {
         <Switch value={p.enabled} onValueChange={(on) => { if (!on) updatePlugin(p.id, { enabled: false }); else ask(p) }} accessibilityLabel={p.enabled ? t('ausschalten') : t('einschalten')} testID="plugin-settings-toggle" />
       </View>
       {!!p.description && <Text className="text-sm text-muted-foreground">{p.description}</Text>}
+      {/* A running plugin's own word on its connection (e.g. the account a token belongs to): checked right after saving. */}
+      {!!p.message && p.state === 'ok' && p.enabled && (
+        <View className="flex-row items-center gap-2" testID="plugin-state-ok">
+          <Icon as={Check} size={14} tone="success-foreground" />
+          <Text className="min-w-0 flex-1 text-sm text-success-foreground">{p.message}</Text>
+        </View>
+      )}
       {!!p.message && p.state !== 'ok' && (
         <Notice tone={p.state === 'error' ? 'danger' : 'warning'} icon={TriangleAlert} title={p.message} testID="plugin-state-message">
           {p.state === 'error' && <Pressable onPress={() => setLogs(true)}><Text className="text-xs text-muted-foreground underline">{t('Logs anzeigen')}</Text></Pressable>}
@@ -173,7 +180,7 @@ export function PluginSettingsPage({ id }: { id: string }) {
         {p.capabilities.map((c) => (
           <SettingRow
             key={c}
-            label={<Text className={cn(D ? 'text-dense' : 'text-sm', !p.granted.includes(c) && 'text-muted-foreground')}>{capabilityLabel(c, p.oauth)}</Text>}
+            label={<Text className={cn(D ? 'text-dense' : 'text-sm', !p.granted.includes(c) && 'text-muted-foreground')}>{capabilityLabel(c, p.oauth, p)}</Text>}
             description={<Text className="font-mono text-meta text-muted-foreground">{c}</Text>}
           >
             <Text className="text-xs text-muted-foreground">{p.granted.includes(c) ? t('erlaubt') : t('nicht erlaubt')}</Text>
@@ -181,7 +188,7 @@ export function PluginSettingsPage({ id }: { id: string }) {
         ))}
       </SettingsGroup>
       {p.enabled && missing.length > 0 && (
-        <Button className="self-start" onPress={() => updatePlugin(p.id, { consent: p.capabilities })}><Text>{t('Zustimmen')}</Text></Button>
+        <Button className="self-start" onPress={() => updatePlugin(p.id, { consent: p.capabilities, ...(p.hosts ? { consentHosts: p.hosts } : {}) })}><Text>{t('Zustimmen')}</Text></Button>
       )}
 
       {p.settings.length > 0 && (

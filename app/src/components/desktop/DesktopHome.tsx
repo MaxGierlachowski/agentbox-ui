@@ -61,10 +61,14 @@ function Header() {
   const settings = useNav((n) => !!n.settings)
   // While Settings are open no tab is selected; a tab goes back to it.
   const tab = settings ? null : currentTab
+  // Narrow windows (1024): with two or more plugins their tabs show only the icon (the name is the tooltip and the
+  // accessible label), so another plugin does not push "New chat" out of the window.
+  const { width } = useWindowDimensions()
+  const iconOnly = width < 1180 && tabs.filter((x) => x.plugin).length > 1
   const Tab = ({ id, icon, label, plugin }: TabDef & { n: number }) => (
-    <Pressable testID={`tab-${id}`} onPress={() => showTab(id)} {...(plugin ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', tab === id ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={tab === id ? shadow('sm') : undefined} accessibilityRole="tab" accessibilityState={{ selected: tab === id }}>
+    <Pressable testID={`tab-${id}`} onPress={() => showTab(id)} {...(plugin ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', tab === id ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={tab === id ? shadow('sm') : undefined} accessibilityRole="tab" {...(plugin ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: tab === id }}>
       <Icon as={icon} size={14} tone={tab === id ? 'foreground' : 'muted-foreground'} />
-      <Text className={cn('text-dense font-medium', tab !== id && 'text-muted-foreground')}>{label}</Text>
+      {!(plugin && iconOnly) && <Text className={cn('text-dense font-medium', tab !== id && 'text-muted-foreground')}>{label}</Text>}
       {id === 'inbox' && badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}
     </Pressable>
   )

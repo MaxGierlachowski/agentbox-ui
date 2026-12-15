@@ -20,10 +20,13 @@ async function phone(browser: Browser, base: string | undefined) {
   return { ctx, page: await ctx.newPage() }
 }
 
-test('desktop: the plugin tab joins the header; ⌘6 opens it (⌘5 is Mails); the board shows its columns', async ({ page }, info) => {
+test('desktop: the plugin tab joins the header; ⌘5–9 open the plugin tabs in order; the board shows its columns', async ({ page }, info) => {
   await page.goto('/demo?enable=example')
   await expect(page.getByRole('tab', { name: 'Example' })).toBeVisible()
-  await page.keyboard.press('ControlOrMeta+6')
+  // ⌘5 is the first plugin tab (Mails), then one per plugin in the header's order.
+  const plugins = (await page.locator('[role=tab][data-testid^="tab-plugin:"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid'))))
+  expect(plugins[0]).toBe('tab-plugin:mails')
+  await page.keyboard.press(`ControlOrMeta+${5 + plugins.indexOf('tab-plugin:example')}`)
   await expect(column(page, 'Offen')).toBeVisible()
   await expect(column(page, 'In Arbeit')).toBeVisible()
   await expect(column(page, 'Fertig')).toBeVisible()

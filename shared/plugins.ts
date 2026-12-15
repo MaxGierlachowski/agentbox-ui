@@ -35,7 +35,10 @@ export function parsePluginTab(id: string | null | undefined): { plugin: string;
  * hermes.rpc:<companion> (call plugin.<companion>.* on the gateway),
  * net:<host> (https to that host, ctx.http.fetch), oauth (connect an account with the manifest's oauth block; ADR 0024).
  */
-export type PluginCapability = 'storage' | 'inbox' | 'push' | 'oauth' | 'hermes.chat' | 'hermes.llm' | `hermes.rpc:${string}` | `net:${string}`
+export type PluginCapability = 'storage' | 'inbox' | 'push' | 'oauth' | 'hermes.chat' | 'hermes.chat.events' | 'hermes.llm' | `hermes.rpc:${string}` | `net:${string}`
+
+/** `net:setting:<key>`: https to the host of a URL setting; the consent names that concrete host (PluginInfo.hosts, ADR 0029). */
+export const isSettingHostCap = (c: string) => c.startsWith('net:setting:')
 
 /** Shown only while other settings have these values (a value, or one of a list); the backend stores it either way. */
 export type SettingWhen = Record<string, string | number | boolean | string[]>
@@ -56,6 +59,8 @@ export type SettingDef = {
   multiline?: boolean
   placeholder?: string
   when?: SettingWhen
+  /** secret: meant for the server of this URL setting (an API token); cleared when the setting names another host (ADR 0029). */
+  forHost?: string
 }
 
 /**
@@ -158,6 +163,8 @@ export type PluginInfo = {
   installed?: { from: string; kind: 'zip' | 'url'; at: number } | null
   /** Plugins with an oauth block: the connection (connect / disconnect in its settings). */
   oauth?: PluginOAuthStatus
+  /** net:setting:<key> capabilities → the host the setting names now (null: not set). The consent is for these hosts (ADR 0029). */
+  hosts?: Record<string, string | null>
 }
 
 export type PluginSource = 'bundled' | 'installed'
@@ -202,6 +209,8 @@ export type PluginList = { plugins: PluginInfo[]; viewVersion: number; enabled: 
 export type PluginUpdate = {
   enabled?: boolean
   consent?: PluginCapability[]
+  /** The hosts of net:setting:<key> the user agreed to (PluginInfo.hosts as shown); another host by now → 409. */
+  consentHosts?: Record<string, string | null>
   settings?: Record<string, unknown>
   /** A value sets the secret, null clears it. Never read back. */
   secrets?: Record<string, string | null>
@@ -238,7 +247,34 @@ export type CardDef = {
   /** Unix seconds. */
   time?: number
   unread?: boolean
+  /** A short reference shown before the title (a ticket key like WEB-12). */
+  ref?: string
+  /** People on the item (assignees …), drawn as initials; at most 4 are shown. */
+  people?: PersonDef[]
 }
+
+export type PersonDef = { name: string; initials?: string }
+
+/** One row of a `properties` section: a value, and optionally options to pick from (the picker runs `action`). */
+export type PropertyDef = {
+  key: string
+  label: string
+  /** What is shown (also when nothing is picked: "–", "Nobody" …). */
+  value: string
+  tone?: Tone
+  /** With options and action: the row opens a picker. */
+  options?: { value: string; label: string; tone?: Tone }[]
+  /** Several values at once (labels, assignees): each pick toggles one. */
+  multiple?: boolean
+  /** The option values picked now. */
+  selected?: string[]
+  action?: string
+  disabled?: boolean
+}
+/** A property pick in an action's input (under the section's id). `value`: the one picked, or every picked value for `multiple`. */
+export type PropertyValue = { key: string; value: string | string[] }
+
+export type CommentDef = { id: string; author: string; date?: number; text: string; /** written by the connected account */ mine?: boolean }
 
 export type NoticeDef = { tone: Tone; title: string; text?: string; buttons?: ButtonDef[] }
 
@@ -305,9 +341,16 @@ export type DetailSection =
   /** Editable reply draft; its current value goes into every action's input under `id`. */
   | { type: 'draft'; id: string; title?: string; value: DraftValue; editable?: boolean }
   /** A text field bound to one action (its text goes into that action's input under `id`). */
-  | { type: 'feedback'; id: string; title?: string; placeholder?: string; button: ButtonDef }
+  /** A text field and its button; the button waits for text unless `optional` (e.g. extra instructions to an action). */
+  | { type: 'feedback'; id: string; title?: string; placeholder?: string; optional?: boolean; button: ButtonDef }
   | { type: 'buttons'; id?: string; buttons: ButtonDef[] }
   | { type: 'status'; id?: string; state: 'loading' | 'error' | 'info' | 'success'; text: string }
+  /** Properties of the item (state, priority, people, labels …), each row optionally with a picker that runs its action at once. */
+  | { type: 'properties'; id: string; title?: string; items: PropertyDef[] }
+  /** A comment thread (plain text, oldest first) and optionally a composer whose text goes into the button's action under `id`. */
+  | { type: 'comments'; id: string; title?: string; comments: CommentDef[]; empty?: string; composer?: { placeholder?: string; button: ButtonDef } }
+  /** Links that open outside the app (https only), e.g. the item at its source. */
+  | { type: 'links'; id?: string; title?: string; links: { label: string; url: string }[] }
   | { type: 'notice'; id?: string; notice: NoticeDef }
 
 export type DetailView = {
