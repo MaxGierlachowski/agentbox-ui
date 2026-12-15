@@ -110,6 +110,8 @@ marked as untrusted; Hermes never gets tools or credentials for it ([ADR 0025](d
     { "key": "allowPublish", "type": "boolean", "label": "Allow publishing", "default": false },
     { "key": "tags", "type": "string[]", "label": "Tags" },
     { "key": "token", "type": "secret", "label": "API token" },
+    { "key": "serverUrl", "type": "string", "label": "Server" },        // with net:setting:serverUrl: the host to reach
+    { "key": "serverToken", "type": "secret", "label": "Token", "forHost": "serverUrl" },  // cleared when that host changes
     { "key": "server", "type": "string", "label": "Server", "when": { "mode": "calm" } }  // shown only while mode is calm
   ],
   // only with the oauth capability (ADR 0024), see "Network and OAuth" below
@@ -136,6 +138,8 @@ Granted all together when the user switches the plugin on; nothing else is avail
 | `hermes.rpc:<companion>` | `ctx.hermes.rpc(companion, method, params, { timeoutMs })` | Call `plugin.<companion>.<method>` on the Hermes gateway (a companion Hermes plugin's `ctx.register_rpc`). No bundled plugin uses it |
 | `net:<host>` | `ctx.http.fetch(url, { method, headers, body, timeoutMs, oauth })` → `{ status, ok, headers, text }` | https to exactly that host (one capability per host, no wildcards); redirects only to declared hosts; 30 s default timeout (≤ 120 s), answers up to 25 MB, a string body up to 10 MB. `oauth: true` adds the plugin's access token and retries once after a 401 with a refreshed one |
 | `oauth` | `ctx.oauth.status()`, `ctx.oauth.token()`, `ctx.oauth.disconnect()` | An account connection described by the manifest's `oauth` block; the host runs the flow and keeps the tokens (see below) |
+| `net:setting:<key>` | `ctx.http.fetch(url, …)` | Like `net:<host>`, for the host in the URL setting `<key>` (a `string` setting): self-hosted products. Consent names the concrete host and holds only for it; another host in the setting needs consent again (see below, [ADR 0029](decisions/0029-network-host-from-a-setting.md)) |
+| `hermes.chat.events` | hook `chatChanged(ctx, event)` | Hear what happens to the chats this plugin opened with `ctx.hermes.chat`: started, a finished turn (with the last answer), another column, archived, deleted. Needs `hermes.chat` ([ADR 0030](decisions/0030-plugin-chat-lifecycle.md), below) |
 
 Always available: `ctx.id`, `ctx.manifest`, `ctx.settings()` (values with defaults, no secrets),
 `ctx.secret(key)`, `ctx.hermes.connected()`, `ctx.emit(type, ids)` (`items` / `item` / `status`: clients
@@ -165,6 +169,44 @@ elsewhere pastes the address the browser ended up on. Tokens stay in `data/plugi
 401 retry and *Reconnect* (setup state after `invalid_grant`) are the host's. After connecting or disconnecting
 the plugin restarts, or gets `oauthChanged(ctx, status)` when it defines that hook.
 
+### A server the user enters ([ADR 0029](decisions/0029-network-host-from-a-setting.md))
+
+For a product that runs anywhere (Plane Cloud or a self-hosted Plane, GitLab, …) declare `net:setting:<key>`
+for a `string` setting that holds its URL. `ctx.http.fetch` then reaches that setting's host (https; any path).
+
+- **Consent shows the host** ("talk to `plane.example.com` (from the setting *Plane instance URL*)") and is
+  stored with it (`PluginInfo.hosts`). While the setting is empty nothing can be reached.
+- **Another host = consent again.** Saving a URL with another host drops the grant; the plugin's settings show
+  the capability as not allowed with *Agree*. The client sends the host the user saw (`consentHosts`); if the
+  URL changed meanwhile the backend answers 409.
+- **`forHost` on a secret** (`"forHost": "<url setting>"`, needs the matching capability): the secret is cleared
+  when that host changes, so a token is never sent to another server. A new token saved together with the new
+  URL is kept.
+- **http** only to `localhost` / `127.0.0.1` / `[::1]`, and only with `AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST=on`
+  (a local test instance; [configuration.md](configuration.md)). Static `net:<host>` stays https-only.
+- Check the token right after the settings change (`settingsChanged` or `start`) and report with
+  `ctx.status('ok', 'Connected as … · workspace …')`: Settings shows an `ok` message as a quiet success line,
+  `setup` / `error` as a notice.
+
+### Chats the plugin opened ([ADR 0030](decisions/0030-plugin-chat-lifecycle.md))
+
+With `hermes.chat.events` the plugin's `chatChanged(ctx, event)` hook hears about the chats **it** opened with
+`ctx.hermes.chat` (never other chats). `event`: `{ chatId, sessionId, event, column, running, archived, title?,
+lastAssistantText?, finishedAt? }`, `event.event` one of:
+
+| Event | When |
+|---|---|
+| `started` | The user sent the draft; `sessionId` is the session now |
+| `turn` | Busy → idle: Hermes finished an answer (`lastAssistantText`, up to 20 000 characters; `finishedAt`) |
+| `column` | The chat moved to another board column (`new`, `doing`, `waiting`, `done`) |
+| `archived` | Archived or restored on the board |
+| `deleted` | The draft was discarded |
+
+`chatId` is what `ctx.hermes.chat` returned (keep it on your item). Delivery is at least once: make writes
+idempotent (Plane keys its summary comment by chat and answer). The host keeps the last state it saw in
+`data/plugins/chats.json`, so a restart neither loses nor repeats a finished turn. A plugin's chats are board
+chats, never Chat-tab entries.
+
 ### `server.mjs`
 
 ```js
@@ -186,6 +228,7 @@ export default definePlugin({
     },
   },
   tabActions: { sync: { effect: 'internal', async run(ctx, { tab }) {} } },
+  async chatChanged(ctx, event) {},                   // optional, with hermes.chat.events: its own chats' lifecycle
 });
 ```
 
@@ -200,7 +243,9 @@ export default definePlugin({
 
 Types: `shared/plugins.ts`.
 
-**Board:** `cards: [{ id, column, title, subtitle, preview, badges: [{ label, tone }], time, unread }]`,
+**Board:** `cards: [{ id, column, title, subtitle, preview, badges: [{ label, tone }], time, unread, ref?, people? }]`
+(`ref`: a short key shown before the title in mono, e.g. `WEB-12`; `people: [{ name, initials? }]`: initials
+next to the time, the names as tooltip and label),
 `moves`, `actions` (tab buttons), `notice: { tone, title, text, buttons }` (setup hints, errors),
 `updatedAt`. Tones: `default`, `info`, `success`, `warning`, `danger`, `muted`.
 
@@ -223,14 +268,19 @@ plugin does that.
 | `messages` | `title?`, `collapsed?`, `messages: [{ id, from, to?, date?, text }]` | Plain text, collapsible |
 | `checklist` | `id?`, `title?`, `items: [{ id, title, text?, button?, checked? }]`, `selectable?`, `defaultChecked?`, `itemFeedback?: { label?, placeholder? }`, `note?: { label?, placeholder? }`, `buttons?: [button]` | A list of items. `selectable`: a checkbox per item (starting at `defaultChecked`, an item's `checked` wins); `itemFeedback`: a small text field per item, folded until opened; `note`: one text field for the whole list; `buttons`: actions for the whole list, at its end. With any of these `id` is required and every action gets `input[id] = { items: { [itemId]: { checked, feedback } }, note }` (every item, ticked or not). Without them: a plain list, an item may have its own button |
 | `draft` | `id`, `title?`, `value: { to, cc, subject, body }`, `editable?` | Its current value goes into every action's `input[id]` |
-| `feedback` | `id`, `title?`, `placeholder?`, `button` | A text field; its text goes into `input[id]` |
+| `feedback` | `id`, `title?`, `placeholder?`, `optional?`, `button` | A text field; its text goes into `input[id]`. The button waits for text unless `optional` (extra instructions to an action) |
+| `properties` | `id`, `title?`, `items: [{ key, label, value, tone?, options?: [{ value, label, tone? }], selected?, multiple?, action?, disabled? }]` | Rows of an item's properties (state, priority, people, labels …). An item with `action` and `options` is a picker (a menu on the desktop, a sheet on touch); picking runs the action at once with `input[id] = { key, value }` (`value`: an array when `multiple`) |
+| `comments` | `id`, `title?`, `comments: [{ id, author, text, date?, mine? }]`, `empty?`, `composer?: { placeholder?, button }` | A plain-text thread, oldest first, and a composer whose text goes into `input[id]` |
+| `links` | `title?`, `links: [{ label, url }]` | Links that open outside the app (http(s) only) |
 | `buttons` | `buttons: [button]` | |
 | `status` | `state: loading / error / info / success`, `text` | |
 | `notice` | `notice: { tone, title, text, buttons }` | |
 
 A button: `{ action, label, style: primary / secondary / destructive / ghost, effect: none / internal /
 external, confirm?: { title, text, confirmLabel }, disabled?, hint? }`. Every action of a detail view gets
-the values of all its `draft`, `feedback` and `checklist` (with inputs) sections as `input`, by section id.
+the values of all its `draft`, `feedback`, `comments` (composer) and `checklist` (with inputs) sections as
+`input`, by section id. Text typed into a feedback field or a composer stays when another action of the same
+item finishes; the field a button sent is emptied.
 
 Clients show a placeholder for section types they do not know. Add fields, never change their meaning;
 a breaking change needs a new `viewVersion`.
@@ -258,14 +308,21 @@ not possible (`prepare()` should refuse them too).
 - `app/e2e/plugins.spec.ts`: the clients in demo mode, Chromium and WebKit, desktop and phone.
 - `app/e2e/settings.spec.ts`: Settings navigation (desktop shell, phone screens, deep links) and the
   install flow in the demo (ZIP, URL, update, errors, remove).
+- `server/test/plugins-hosts.test.mjs`: `net:setting:<key>` (consent per host, host change, `forHost`, the
+  http flag) and `hermes.chat.events` (only the owner hears, restarts).
+- `server/test/plane.test.mjs` and `app/e2e/plane.spec.ts`: the Plane plugin against its fake Plane
+  (`demo.mjs`'s `createFakePlane`), on the server and in the clients.
 
 ### Demo mode
 
-`demo.mjs` (default export `{ enabled, settings, secrets, storage, llm, gmail, delayMs }`) feeds the app's
+`demo.mjs` (default export `{ enabled, settings, secrets, storage, llm, gmail, net, variants, delayMs }`) feeds the app's
 demo mode (`app/src/lib/demo-plugins.ts`, add the plugin to `BUNDLED` there): the app runs the plugin's
 `server.mjs` with the backend's core in memory; `llm(params)` answers `ctx.hermes.complete` (`llm.oneshot`)
 and `gmail(url, init)` the plugin's https calls to `gmail.googleapis.com` (Mails' fake mailbox; Mails starts
-connected, `?oauth=none` / `?oauth=reconnect` show the setup states). Open it with `/demo?tab=plugin:<id>` (and `&open=<item>` for a detail);
+connected, `?oauth=none` / `?oauth=reconnect` show the setup states). `net: { hosts, respond(url, init) }`
+answers the plugin's calls to those hosts (Plane's fake instance on `plane.example.com`); `variants: { name:
+{ settings?, secrets? } }` are picked with `/demo?<plugin id>=<name>` (`?plane=setup`: no token yet,
+`?plane=reconnect`: a revoked token). Open it with `/demo?tab=plugin:<id>` (and `&open=<item>` for a detail);
 `/demo?plugins=off` is the demo without plugins. Fictional data only (`@example.com`). Installing is
 simulated in the demo: any ZIP or https URL stages the fictional plugin *Lesezeichen* (a second install is
 an update to 1.1.0); file names or URLs with `broken` or `fail` show the error paths.
@@ -278,7 +335,7 @@ Views take `?v=<viewVersion>&lang=de|en`.
 | Method | Path | Body | Answer |
 |---|---|---|---|
 | GET | `/api/plugins` | – | `{ plugins: PluginInfo[], viewVersion, enabled }` |
-| GET / PUT | `/api/plugins/:id` | `{ enabled?, consent?, settings?, secrets? }` | `PluginInfo` (secrets as `{ configured }`) |
+| GET / PUT | `/api/plugins/:id` | `{ enabled?, consent?, consentHosts?, settings?, secrets? }` | `PluginInfo` (secrets as `{ configured }`; `hosts`: the current host per `net:setting:` capability) |
 | GET | `/api/plugins/:id/tabs/:tab` | – | board view |
 | POST | `/api/plugins/:id/tabs/:tab/actions/:action` | `{ input? }` | `{ ok, message?, chat? }` |
 | GET | `/api/plugins/:id/items/:item` | – | detail view |
