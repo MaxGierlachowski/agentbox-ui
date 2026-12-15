@@ -109,6 +109,8 @@ const quick = new QuickChats(cfg.dataDir);
 const snoozes = new Snoozes([board, quick], { storeOf: (id) => (quick.has(id) ? quick : board) });
 // Archived board cards (ADR 0028) and Chat-tab entries (ADR 0026), the same split: board.json / quick-chat.json.
 const archives = new Archives([board, quick], { storeOf: (id) => (quick.has(id) ? quick : board) });
+// The plugin host (created further down, after the gateway and the board helpers it needs).
+let plugins = null;
 // Skills and MCP servers of every target; changes reach the clients as `library` events (they refetch).
 const library = cfg.library.enabled
   ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, paseoHome: cfg.paseoHome, env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS })
@@ -610,7 +612,24 @@ function cardById(id) {
 const sse = new LiveStream({ build: cfg.ui ? buildReader(WEB_DIST) : () => null });
 function broadcast(event, data) { sse.broadcast(event, data); }
 // A board card as `session`; a Chat-tab session as `quick`, with its thread line, never on the board (ADR 0022).
-const emitCard = (card) => (card.quick ? broadcast('quick', quickItem(card)) : broadcast('session', card));
+const emitCard = (card) => {
+  chatToPlugin(card);
+  return card.quick ? broadcast('quick', quickItem(card)) : broadcast('session', card);
+};
+/** The text of the chat's last assistant message (a plugin's summary comment, hermes.chat.events). */
+function lastAssistantText(id) {
+  const rows = store.messages(id);
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].role === 'assistant' && String(rows[i].content || '').trim()) return String(rows[i].content);
+  return '';
+}
+// A chat a plugin opened (ctx.hermes.chat): the plugin hears when it moves column, finishes a turn or is archived
+// (ADR 0030). Board cards only; a plugin's chat is never a Chat-tab entry (ADR 0022).
+function chatToPlugin(card) {
+  if (!card || card.quick || card.draft || card.system || !plugins?.ownsChat(card.id)) return;
+  const busy = card.running || card.pending.length > 0 || agentsBusy(card.paseo) || !!card.limit;
+  plugins.chatSeen({ sessionId: card.id, column: card.column, running: busy, archived: !!card.archivedAt, title: card.title, lastAssistantText: () => lastAssistantText(card.id) })
+    .catch((err) => console.warn(`plugins: chat event: ${err.message}`));
+}
 const pushTimers = new Map();
 // Cards whose column only changes with time (cron shells that never ran, idle -> done) get re-checked.
 const timeWatch = new Map(); // id -> last pushed column
@@ -1152,6 +1171,7 @@ async function startDraft(draftId) {
   for (const k of old.slice(0, Math.max(0, old.length - 500))) delete board.data.started[k];
   board.save();
   broadcast('removed', { id: draftId });
+  plugins?.chatStarted(draftId, id, { title: d.title }).catch((err) => console.warn(`plugins: chat started: ${err.message}`));
   return id;
 }
 
@@ -1275,7 +1295,7 @@ if (automations) {
 }
 
 // Plugins (src/plugins/, ADR 0015): bundled first-party plugins, switched on in Settings → Plugins.
-const plugins = await createPluginHost({
+plugins = await createPluginHost({
   cfg, broadcast, inbox, notify, gateway,
   createDraft: ({ title, text }) => createDraft({ title: title || '', text }).id,
   findChat: (id) => chatOf(id),
@@ -1962,6 +1982,7 @@ const server = http.createServer(async (req, res) => {
           snoozes.clear(id);
           board.save();
           broadcast('removed', { id });
+          plugins.chatGone(id).catch(() => {});
           return send(res, 200, { session: null, removed: id });
         }
         return send(res, 200, { session: cardById(id) });

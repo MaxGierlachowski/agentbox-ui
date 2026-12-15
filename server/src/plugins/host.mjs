@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createPluginCore, validateManifest } from './core.mjs';
 import { PluginError } from './api.mjs';
-import { httpsHost } from './oauth.mjs';
+import { urlHost } from './oauth.mjs';
 import { createJsonStore, readJsonFile, writeJsonFile } from './json-store.mjs';
 import { fetchPackage, readPackage } from './install.mjs';
 import { fmtBytes } from './zip.mjs';
@@ -42,16 +42,17 @@ const REDIRECTS = new Set([301, 302, 303, 307, 308]);
 /**
  * One https request for a plugin (or the host's OAuth calls): only to hosts `allow` accepts, also after a
  * redirect (Authorization is dropped when the host changes), with a timeout and a bounded answer.
+ * `httpLocal`: plain http to a loopback host is allowed too (the dev flag, only for a URL setting's host; ADR 0029).
  * Answers { status, ok, headers (lower-case, no set-cookie), text }; network failures are PluginErrors.
  */
-export async function netFetch(fetchImpl, url, init, { allow, timeoutMs = 30_000, maxBytes = NET_LIMITS.maxBytes, maxRedirects = NET_LIMITS.maxRedirects } = {}) {
+export async function netFetch(fetchImpl, url, init, { allow, timeoutMs = 30_000, maxBytes = NET_LIMITS.maxBytes, maxRedirects = NET_LIMITS.maxRedirects, httpLocal = false } = {}) {
   let current = String(url);
   let method = init.method || 'GET';
   let body = init.body;
   let headers = { ...(init.headers || {}) };
   const signal = AbortSignal.timeout(timeoutMs);
   for (let hop = 0; ; hop++) {
-    const host = httpsHost(current);
+    const host = urlHost(current, { httpLocal });
     if (!host || !allow(host)) throw new PluginError(`http.fetch: ${host || current.slice(0, 100)} is not a declared host`, 409);
     let res;
     try {
@@ -64,7 +65,7 @@ export async function netFetch(fetchImpl, url, init, { allow, timeoutMs = 30_000
       res.body?.cancel?.().catch(() => {});
       if (hop >= maxRedirects) throw new PluginError(`http.fetch ${host}: too many redirects`, 502);
       const next = new URL(res.headers.get('location'), current).toString();
-      const nextHost = httpsHost(next);
+      const nextHost = urlHost(next, { httpLocal });
       if (!nextHost || !allow(nextHost)) throw new PluginError(`http.fetch ${host}: redirect to ${nextHost || 'a non-https URL'}, which is not declared`, 502);
       if (nextHost !== host) { const { authorization: _a, ...rest } = headers; headers = rest; }
       if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === 'POST')) { method = 'GET'; body = undefined; }
@@ -227,6 +228,10 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
     },
     async startAll() {},
     async stopAll() {},
+    async chatStarted() { return false; },
+    async chatSeen() { return false; },
+    async chatGone() { return false; },
+    ownsChat: () => false,
     core: null,
   };
   if (!cfg.plugins?.enabled) return off;
@@ -291,6 +296,10 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
     plugins: loaded,
     deps: {
       dev: !!cfg.plugins.dev,
+      // http to localhost for a URL setting's host (net:setting:<key>), for a provider running on this machine (ADR 0029).
+      httpLocalhost: !!cfg.plugins.httpLocalhost,
+      // Chats plugins opened, for their lifecycle events (hermes.chat.events, ADR 0030).
+      chats: { load: () => readJsonFile(path.join(root, 'chats.json'), {}), save: (c) => writeJsonFile(path.join(root, 'chats.json'), c) },
       config: { load: () => readJsonFile(configFile, { plugins: {} }), save: (c) => writeJsonFile(configFile, c) },
       secrets: {
         get: (id, key) => envSecret(id, key) || secrets[id]?.[key] || null,
@@ -524,6 +533,11 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
       res.end(callbackPage(r.ok, r.message));
     },
     startAll: () => core.startAll(),
+    // A plugin's chat (ctx.hermes.chat) changed: started, another column, a finished turn, archived, deleted (server.mjs).
+    chatStarted: (chatId, sessionId, o) => core.chatStarted(chatId, sessionId, o),
+    chatSeen: (card) => core.chatSeen(card),
+    chatGone: (id) => core.chatGone(id),
+    ownsChat: (id) => core.ownsChat(id),
     async stopAll() {
       clearInterval(sweeper);
       await core.stopAll();

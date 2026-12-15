@@ -794,6 +794,9 @@ export const EN: Record<string, string> = {
   'Anhänge, Sprachnachrichten und Aufnahmen, die noch nicht gesendet sind, gehen dabei verloren.': 'Attachments, voice messages and recordings that are not sent yet will be lost.',
   // Plugin account connections (components/settings/OAuthConnection.tsx, ADR 0024)
   'über das Internet mit {host} sprechen (nur https)': 'talk to {host} over the internet (https only)',
+  'über das Internet mit {host} sprechen (aus der Einstellung „{label}“)': 'talk to {host} over the internet (from the setting “{label}”)',
+  'über das Internet mit dem Server aus der Einstellung „{label}“ sprechen (noch keiner eingetragen)': 'talk to the server from the setting “{label}” over the internet (none entered yet)',
+  'mitbekommen, wie es in den eigenen Chats weitergeht (gestartet, Spalte, Antwort fertig)': 'follow its own chats (started, column, answer finished)',
   'sich mit deinem {provider}-Konto verbinden (Zugriff: {scopes}); die Schlüssel bleiben auf dem Backend': 'connect to your {provider} account (access: {scopes}); the keys stay on the backend',
   'sich mit einem Konto verbinden (OAuth); die Schlüssel bleiben auf dem Backend': 'connect to an account (OAuth); the keys stay on the backend',
   'Mit {provider} verbunden': 'Connected to {provider}',

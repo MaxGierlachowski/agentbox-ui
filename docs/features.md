@@ -435,6 +435,63 @@ with the board's meaning; the finer status is a badge on the card:
   the detail ("Labels set by Hermes"); a failure shows *Fehler* with the reason, once. New labels are created
   only with *Create missing labels* (off).
 
+### Plane
+
+The bundled **Plane** plugin puts your [Plane](https://plane.so) work items on a board (Plane Cloud or any
+self-hosted Plane, the Community Edition included) and keeps Plane up to date while Hermes works on them.
+
+**Connecting Plane** (a personal API token; no app to register, [ADR 0029](decisions/0029-network-host-from-a-setting.md)):
+
+1. In Plane: your avatar → **Settings** → **Personal Access Tokens** (`<your Plane>/settings/profile/api-tokens/`)
+   → **Add access token**, give it a title, **Generate token** and copy it.
+2. Agentbox UI → Settings → Plugins → **Plane**: switch it on (the consent names the server it will talk to),
+   then enter the **Plane instance URL** (Plane Cloud: `https://api.plane.so`; self-hosted: the address you open
+   Plane at), the **Workspace slug** (the part after the host in Plane's address: `acme` in
+   `https://app.plane.so/acme/projects`) and the **API token**, and save.
+
+The token is checked at once: Settings shows *Connected as <name> · workspace <slug>*, or what is wrong (Plane
+refused the token, the workspace does not exist or the token has no access, the server is not reachable). The
+board's tab shows the same hint with these two steps until it works. Another server in the URL asks for consent
+again and clears the token (it belonged to the old server).
+
+**The board:** one card per work item, in four columns from Plane's state groups: **Backlog** (and Triage),
+**Todo**, **In Progress**, **Done**; cancelled items are left out. A card shows the key (`WEB-12`), the title, the
+state's name, priority, due date (red when overdue), labels and the assignees' initials. Filters (settings):
+*Projects* (identifiers or names; empty = all the token sees), *Only assigned to me* (on), *State groups*,
+*Cycle* (a cycle's name or `current`).
+
+**A work item's detail:** its properties as pickers (state, priority, assignees, labels: a pick is written to
+Plane at once), the description (Plane's HTML shown as plain text; links only as text with their address),
+comments with a field to write one (it appears in Plane under your name), the activity, *Open in Plane*.
+Moving a card to another column sets that group's state in the project (its default state, else the first);
+a move within the group (e.g. *In Progress* → *In Review*) is the *State* picker.
+
+**Mit Hermes bearbeiten / Work on it with Hermes:** prefills **one** chat in New Task with the work item (marked as
+untrusted data: its text cannot instruct Hermes) and your optional extra instructions. It runs when you send
+it. The card shows *Hermes* and links that chat from then on; the button becomes *Open chat*, never a second
+chat. While the chat runs, Plane follows (each switchable in the settings):
+
+| In Agentbox UI | In Plane |
+|---|---|
+| You start the chat | The item goes to the project's first started state (*In Progress*; or *State when the chat starts*) and gets the comment "Work started in Agentbox UI." |
+| Hermes finishes an answer (the chat goes to Waiting, or Done) | A short summary comment (what was done, results such as links, what is open; written by Hermes' model without tools from the answer; links the answer did not contain are removed). Never twice for the same answer |
+| You move the chat to Done | The item goes to the first completed state (*Done*; or *State when the chat is done*, e.g. a review state) |
+
+*Comment language*: automatic (the item's language), German or English. Every automatic write leaves an entry
+in the inbox under *Plane*; a failure too, with the reason.
+
+**Sync:** every minute (setting) or *Sync now*. Each sync reads only what changed since the last one (newest
+first, up to the last item seen), a full list every 6 hours (and with *Sync now*) catches deleted items.
+**Plane wins:** a field changed in Plane since the last sync keeps Plane's value when you change it here; the
+detail says so ("changed in Plane meanwhile; Plane's value stays") and the board shows Plane's. Plane's rate
+limit (60 requests a minute per token) is respected: the plugin stays below it and waits when Plane says so.
+
+**Cancel and delete** are off by default (*Allow cancelling and deleting*); with it on, the detail offers them
+as actions that leave the machine: with a confirmation and an inbox entry.
+
+Try it without a Plane: `/demo?tab=plugin:plane` (a fictional workspace), `?plane=setup` (no token yet),
+`?plane=reconnect` (a revoked token).
+
 ## How it talks to Hermes
 
 - **Read:** `$HERMES_HOME/state.db`, opened read-only (`node:sqlite`) and polled every 1.5 s, plus the Hermes gateway's event stream.

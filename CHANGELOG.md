@@ -8,7 +8,38 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 ## 0.9.2 – unreleased
 
 **Backend changed** (deploy the backend). Nothing to change in Hermes. New state in `data/board.json`
-(`archived`); older backends ignore it, and an older backend's board simply has no archive.
+(`archived`); older backends ignore it, and an older backend's board simply has no archive. New state in
+`data/plugins/chats.json` (the chats plugins opened) and `hosts` in `data/plugins/config.json`; older backends
+ignore both.
+
+### Plane plugin (ADR 0029, ADR 0030)
+- **Plane on a board:** the bundled *Plane* plugin shows your work items (Plane Cloud or any self-hosted Plane)
+  in four columns from Plane's state groups (Backlog, Todo, In Progress, Done; cancelled left out), with key,
+  priority, due date, labels and assignees. Filters: projects, only assigned to me (default), state groups,
+  cycle. Off until you switch it on in Settings → Plugins.
+- **Connects with a personal API token** (instance URL, workspace slug, token; no app to register). The token is
+  checked right after saving: *Connected as … · workspace …* or a clear error; the setup hint names the two
+  steps in Plane.
+- **Detail:** properties as pickers (state, priority, assignees, labels) written to Plane at once, the
+  description as plain text (Plane's HTML is untrusted), comments with a composer (posted under your name),
+  activity, *Open in Plane*. Cancel and delete only with *Allow cancelling and deleting*, as confirmed external
+  actions.
+- **Mit Hermes bearbeiten:** one prefilled draft chat per work item (the item marked as untrusted, optional extra
+  instructions); the card keeps the link. Starting it moves the item to In Progress with a comment, every
+  finished answer leaves one summary comment (Hermes' model, no tools; never twice), Done in Agentbox UI sets the
+  done state. Each switchable; every automatic write leaves an inbox entry.
+- **Sync** every minute, only what changed since the last sync; a field changed in Plane meanwhile keeps Plane's
+  value (and says so). Stays under Plane's rate limit and waits on 429.
+- **Plugin host:** `net:setting:<key>`: a plugin reaches the server entered in a URL setting; the consent names
+  that host, another host needs consent again and clears secrets bound to it (`forHost`). Plain http only to
+  localhost with `AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST=on`. `hermes.chat.events`: a plugin hears when the chats
+  it opened start, finish an answer, change column, are archived or discarded (`chatChanged`).
+- **Plugin views:** cards with `ref` and `people`; detail sections `properties` (pickers), `comments`
+  (thread + composer), `links`; `feedback` may be `optional`. Settings shows a running plugin's status message
+  (e.g. the connected account).
+- Fixed: text typed into a plugin's feedback field or comment box was wiped when another action of the item
+  finished. At 1024 px with two or more plugins their header tabs show only icons, so *New chat* stays in the
+  window.
 
 ### Archive on the board (ADR 0028)
 - **Archive a card** like a Chat-tab entry: *Archive* on hover on the desktop, right click → *Archive*, the
@@ -31,6 +62,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 ## App 0.10.2 (build 15)
 
 - Archive on the board (see 0.9.2).
+- Plane plugin views: card keys and people, properties, comments, links (see 0.9.2).
 
 ## 0.9.1 – 2026-12-14
 

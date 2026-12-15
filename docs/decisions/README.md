@@ -34,6 +34,8 @@ supersedes it and says so.
 | [0026](0026-snooze-and-archive.md) | Snooze board cards until a time (back early on new activity); archive Chat-tab entries; both filtered per device | Accepted (no snooze in the Chat tab: superseded by 0027) |
 | [0027](0027-snooze-in-the-chat-tab.md) | Snooze Chat-tab entries too: same picks and timer, marks in quick-chat.json, back at the feed's newest end; archive and snooze exclude each other | Accepted |
 | [0028](0028-archive-on-the-board.md) | Archive board cards too (one, or all of Done at once with Undo): marks in board.json, out of the board's pages, filter per device, back on new activity | Accepted |
+| [0029](0029-network-host-from-a-setting.md) | A plugin's network host from a URL setting (`net:setting:<key>`); Plane connects with a personal API token | Accepted |
+| [0030](0030-plugin-chat-lifecycle.md) | Plugins hear what happens to the chats they opened (`hermes.chat.events`) | Accepted |
 
 ## Adding a record
 

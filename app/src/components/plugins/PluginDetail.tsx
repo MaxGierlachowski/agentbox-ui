@@ -5,8 +5,8 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Modal, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, ChevronRight, Circle, Columns3, Info, MessageSquare, RefreshCw, ShieldCheck, X } from 'lucide-react-native'
-import { checklistHasInput, initialChecklist, type ButtonDef, type ChecklistValue, type DetailSection, type DetailView, type DraftValue, type NoticeDef } from '@shared/plugins'
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronRight, ChevronsUpDown, Circle, Columns3, ExternalLink, Info, MessageSquare, RefreshCw, ShieldCheck, X } from 'lucide-react-native'
+import { checklistHasInput, initialChecklist, type ButtonDef, type ChecklistValue, type DetailSection, type DetailView, type DraftValue, type NoticeDef, type PropertyDef, type PropertyValue } from '@shared/plugins'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -17,7 +17,8 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { DIALOG, OVERLAY } from '@/components/ui/dialog'
 import { Markdown } from '@/components/Markdown'
 import { Sheet } from '@/components/Sheet'
-import { TONE_BADGE, TONE_DOT, TONE_TEXT, tone } from './PluginCard'
+import { People, TONE_BADGE, TONE_DOT, TONE_TEXT, tone } from './PluginCard'
+import { openExternal } from '@/lib/desktop'
 import { cachedBoard, detailPath, movePluginItem, moveTargets, runPluginAction, usePluginView } from '@/lib/plugins'
 import { closePluginItem, showThread } from '@/lib/nav'
 import { useStore } from '@/lib/store'
@@ -34,9 +35,14 @@ type Inputs = Record<string, unknown>
 /** The editable values a view starts with: drafts as given, feedback fields empty, checklists ticked as the plugin says. */
 const initialInputs = (view: DetailView | null): Inputs => Object.fromEntries((view?.sections || []).flatMap((s): [string, unknown][] => (
   s.type === 'draft' ? [[s.id, { ...s.value }]]
-    : s.type === 'feedback' ? [[s.id, '']]
+    : s.type === 'feedback' || (s.type === 'comments' && s.composer) ? [[s.id, '']]
       : s.type === 'checklist' && s.id && checklistHasInput(s) ? [[s.id, initialChecklist(s)]]
         : [])))
+/** The text field a button submits (a feedback section's or a comment composer's), if any. */
+const fieldOf = (view: DetailView | null, b: ButtonDef) => (view?.sections || []).find((s) => (s.type === 'feedback' && s.button.action === b.action) || (s.type === 'comments' && s.composer?.button.action === b.action))?.id
+/** Inputs for a new view: typed text not sent yet stays (another action finishing must not wipe it); `sent` starts empty. */
+const carryText = (prev: Inputs, next: Inputs, sent?: string): Inputs =>
+  Object.fromEntries(Object.entries(next).map(([k, v]) => [k, k !== sent && typeof v === 'string' && typeof prev[k] === 'string' ? prev[k] : v]))
 
 const VARIANT = { primary: 'default', secondary: 'outline', destructive: 'destructive', ghost: 'ghost' } as const
 
@@ -115,6 +121,124 @@ function Draft({ s, value, onChange }: { s: Extract<DetailSection, { type: 'draf
   )
 }
 
+type PropertiesSection = Extract<DetailSection, { type: 'properties' }>
+type Pick = (b: ButtonDef, extra: Record<string, unknown>) => void
+
+/** The value a pick sends: the option for a single value; for `multiple` every picked value with this one toggled. */
+export function pickValue(it: PropertyDef, option: string): PropertyValue {
+  if (!it.multiple) return { key: it.key, value: option }
+  const now = new Set(it.selected || [])
+  if (now.has(option)) now.delete(option)
+  else now.add(option)
+  return { key: it.key, value: [...now] }
+}
+
+/** Properties of an item; a row with options opens a picker (a menu on the desktop, a sheet on touch) and runs its action at once. */
+function Properties({ s, busy, onPick }: { s: PropertiesSection; busy: string | null; onPick: Pick }) {
+  const [open, setOpen] = useState<PropertyDef | null>(null)
+  const refs = useRef<Record<string, ComponentRef<typeof View> | null>>({})
+  const pick = (it: PropertyDef, option: string) => {
+    setOpen(null)
+    if (!it.action) return
+    haptic('select')
+    onPick({ action: it.action, label: it.label, effect: 'internal' }, { [s.id]: pickValue(it, option) })
+  }
+  const choose = (it: PropertyDef) => {
+    if (!D) { setOpen(it); return }
+    refs.current[it.key]?.measureInWindow((x, y, w, h) => openMenu(
+      (it.options || []).map((o) => ({ id: o.value, text: o.label, checked: (it.selected || []).includes(o.value) })),
+      { x, y: y + h, align: 'left', width: Math.max(w, 200) },
+      (id) => pick(it, id),
+    ))
+  }
+  return (
+    <Block title={s.title} testID="plugin-properties">
+      <View className="rounded-xl border border-border bg-card">
+        {(s.items || []).map((it, i) => {
+          const pickable = !!it.action && !!it.options?.length && !it.disabled
+          const running = busy === it.action
+          return (
+            <View key={it.key} ref={(r) => { refs.current[it.key] = r }} collapsable={false} className={cn(i > 0 && 'border-t border-border')}>
+              <Pressable
+                onPress={pickable ? () => choose(it) : undefined} disabled={!pickable || !!busy}
+                className={cn('flex-row items-center gap-3 px-3', D ? 'min-h-9 py-1.5' : 'min-h-12 py-2', pickable && 'active:bg-accent web:hover:bg-accent/50')}
+                accessibilityRole={pickable ? 'button' : undefined} accessibilityLabel={`${it.label}: ${it.value}`} testID={`plugin-prop-${it.key}`}
+              >
+                <Text className={cn('w-28 text-muted-foreground', D ? 'text-xs' : 'text-sm')}>{it.label}</Text>
+                <View className="min-w-0 flex-1 flex-row items-center gap-2">
+                  {it.tone && <View className={cn('h-2 w-2 rounded-full', TONE_DOT[tone(it.tone)])} />}
+                  <Text selectable={!pickable} className={cn('flex-1', D ? 'text-sm' : 'text-touch')} numberOfLines={2}>{it.value}</Text>
+                </View>
+                {running ? <ActivityIndicator size="small" /> : pickable ? <Icon as={ChevronsUpDown} size={14} tone="muted-foreground" /> : null}
+              </Pressable>
+            </View>
+          )
+        })}
+      </View>
+      <Sheet open={!!open} onClose={() => setOpen(null)}>
+        {open && (
+          <>
+            <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{open.label}</Text>
+            <ScrollView className="max-h-96">
+              {(open.options || []).map((o) => (
+                <Pressable key={o.value} onPress={() => pick(open, o.value)} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent" testID={`plugin-option-${o.value}`}>
+                  {o.tone ? <View className={cn('h-2.5 w-2.5 rounded-full', TONE_DOT[tone(o.tone)])} /> : <View className="w-2.5" />}
+                  <Text className="flex-1 text-touch">{o.label}</Text>
+                  {(open.selected || []).includes(o.value) && <Icon as={Check} size={18} tone="primary" />}
+                </Pressable>
+              ))}
+            </ScrollView>
+          </>
+        )}
+      </Sheet>
+    </Block>
+  )
+}
+
+/** A comment thread (plain text, oldest first) and a composer: its text goes into the button's action under the section's id. */
+function Comments({ s, value, onChange, busy, onRun }: { s: Extract<DetailSection, { type: 'comments' }>; value: string; onChange: (v: string) => void; busy: string | null; onRun: (b: ButtonDef) => void }) {
+  const list = s.comments || []
+  return (
+    <Block title={s.title} testID="plugin-comments">
+      {list.length === 0 && !!s.empty && <Text className="px-0.5 text-sm text-muted-foreground">{s.empty}</Text>}
+      {list.map((c) => (
+        <View key={c.id} className={cn('gap-1 rounded-xl border p-3', c.mine ? 'border-primary/20 bg-primary/5' : 'border-border bg-card')} testID="plugin-comment">
+          <View className="flex-row items-center gap-2">
+            <People people={[{ name: c.author }]} small />
+            <Text className="flex-1 text-sm font-medium" numberOfLines={1}>{c.author}</Text>
+            {!!c.date && <Text className="text-xs tabular-nums text-muted-foreground">{clock(c.date)}</Text>}
+          </View>
+          <Text selectable className={cn('text-foreground/90', D ? 'text-dense leading-5' : 'text-touch leading-6')}>{c.text}</Text>
+        </View>
+      ))}
+      {s.composer && (
+        <View className="gap-2">
+          <Input multiline value={value} onChangeText={onChange} placeholder={s.composer.placeholder} className={cn('py-2', D ? 'min-h-[56px]' : 'min-h-[72px]')} style={{ textAlignVertical: 'top' }} accessibilityLabel={s.composer.placeholder || s.composer.button.label} testID="plugin-comment-input" />
+          <View className="flex-row"><ActionButton b={{ ...s.composer.button, disabled: s.composer.button.disabled || !value.trim() }} busy={busy} onRun={onRun} small={D} /></View>
+        </View>
+      )}
+    </Block>
+  )
+}
+
+/** Links that open outside the app (only http(s); anything else is not shown). */
+function Links({ s }: { s: Extract<DetailSection, { type: 'links' }> }) {
+  const links = (s.links || []).filter((l) => /^https?:\/\//i.test(l.url))
+  if (!links.length) return null
+  return (
+    <Block title={s.title} testID="plugin-links">
+      <View className="flex-row flex-wrap gap-2">
+        {links.map((l) => (
+          <Button key={l.url} variant="outline" size="sm" onPress={() => openExternal(l.url)} accessibilityRole="link" accessibilityLabel={l.label} {...({ dataSet: { tip: l.url } } as object)}>
+            <Icon as={ExternalLink} size={14} tone="foreground" />
+            <Text>{l.label}</Text>
+          </Button>
+        ))}
+      </View>
+    </Block>
+  )
+}
+
 type ChecklistSection = Extract<DetailSection, { type: 'checklist' }>
 
 /** One item to tick: the checkbox with the title (the whole row toggles), and its own feedback, folded until opened. */
@@ -184,8 +308,14 @@ function Checklist({ s, value, onChange, busy, onRun }: { s: ChecklistSection; v
   )
 }
 
-function Section({ s, inputs, setInput, busy, onRun }: { s: DetailSection; inputs: Inputs; setInput: (id: string, v: unknown) => void; busy: string | null; onRun: (b: ButtonDef) => void }) {
+function Section({ s, inputs, setInput, busy, onRun, onPick }: { s: DetailSection; inputs: Inputs; setInput: (id: string, v: unknown) => void; busy: string | null; onRun: (b: ButtonDef) => void; onPick: Pick }) {
   switch (s.type) {
+    case 'properties':
+      return <Properties s={s} busy={busy} onPick={onPick} />
+    case 'comments':
+      return <Comments s={s} value={String(inputs[s.id] ?? '')} onChange={(v) => setInput(s.id, v)} busy={busy} onRun={onRun} />
+    case 'links':
+      return <Links s={s} />
     case 'markdown':
       return <Block title={s.title}><Markdown text={String(s.text || '')} /></Block>
     case 'facts':
@@ -225,7 +355,7 @@ function Section({ s, inputs, setInput, busy, onRun }: { s: DetailSection; input
       return (
         <Block title={s.title} testID="plugin-feedback">
           <Input multiline value={String(inputs[s.id] ?? '')} onChangeText={(v) => setInput(s.id, v)} placeholder={s.placeholder} className="min-h-[72px] py-2" style={{ textAlignVertical: 'top' }} accessibilityLabel={s.title || s.button.label} />
-          <View className="flex-row"><ActionButton b={{ ...s.button, disabled: s.button.disabled || !String(inputs[s.id] ?? '').trim() }} busy={busy} onRun={onRun} /></View>
+          <View className="flex-row"><ActionButton b={{ ...s.button, disabled: s.button.disabled || (!s.optional && !String(inputs[s.id] ?? '').trim()) }} busy={busy} onRun={onRun} /></View>
         </Block>
       )
     case 'buttons':
@@ -289,18 +419,25 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
   const [dialog, setDialog] = useState<(Confirm & { resolve: (yes: boolean) => void }) | null>(null)
   const [sheet, setSheet] = useState(false)
   const moveButton = useRef<ComponentRef<typeof View>>(null)
-  // A new revision (or another item) brings its own draft; edits of the previous one are gone with it.
-  useEffect(() => { setInputs(initialInputs(view)) }, [view?.id, view?.revision])
+  // A new revision (or another item) brings its own draft; edits of the previous one are gone with it. Typed text in a
+  // feedback field or comment composer stays across revisions of the same item (never into another item).
+  const shownId = useRef(view?.id)
+  useEffect(() => {
+    const same = shownId.current === view?.id
+    shownId.current = view?.id
+    setInputs((prev) => (same ? carryText(prev, initialInputs(view)) : initialInputs(view)))
+  }, [view?.id, view?.revision])
 
   const firstTab = info?.tabs[0]?.tab || plugin
   const targets = moveTargets(cachedBoard(plugin, firstTab), view?.column)
   const confirm = (c: Confirm) => new Promise<boolean>((resolve) => setDialog({ ...c, resolve }))
-  const run = async (b: ButtonDef) => {
+  const run = async (b: ButtonDef, extra?: Record<string, unknown>) => {
     setBusy(b.action)
-    const r = await runPluginAction({ plugin, item }, b, inputs, confirm)
+    const r = await runPluginAction({ plugin, item }, b, extra ? { ...inputs, ...extra } : inputs, confirm)
     setBusy(null)
     if (!r) return
-    if (r.view) { setView(r.view as DetailView); setInputs(initialInputs(r.view as DetailView)) } else reload()
+    const sent = fieldOf(view, b)
+    if (r.view) { setView(r.view as DetailView); setInputs((prev) => carryText(prev, initialInputs(r.view as DetailView), sent)) } else { if (sent) setInputs((prev) => ({ ...prev, [sent]: '' })); reload() }
     if (r.chat?.sessionId) showThread(r.chat.sessionId)
   }
   const move = async (to: string) => { haptic('select'); setSheet(false); if (await movePluginItem(plugin, item, to)) reload() }
@@ -348,7 +485,7 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
           })()}
           {!!error && <Text className="text-xs text-destructive">{error}</Text>}
           {view.sections.map((s, i) => (
-            <Section key={('id' in s && s.id) || `${s.type}-${i}`} s={s} inputs={inputs} setInput={(id, v) => setInputs((x) => ({ ...x, [id]: v }))} busy={busy} onRun={run} />
+            <Section key={('id' in s && s.id) || `${s.type}-${i}`} s={s} inputs={inputs} setInput={(id, v) => setInputs((x) => ({ ...x, [id]: v }))} busy={busy} onRun={(b) => run(b)} onPick={run} />
           ))}
         </ScrollView>
       )}

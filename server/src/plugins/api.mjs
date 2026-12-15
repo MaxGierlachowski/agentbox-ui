@@ -22,7 +22,8 @@
 //   });
 //
 // ctx (capability-gated, see docs/plugins.md): id, settings(), secret(key), storage, inbox, push,
-// hermes.{connected, chat (a draft chat the user starts), findChat (that chat, if it still exists), complete (a tool-less completion), rpc}, http.fetch (net:<host>), oauth.{status, token, disconnect},
+// hermes.{connected, chat (a draft chat the user starts), findChat (that chat, if it still exists), complete (a tool-less completion), rpc},
+// http.fetch (net:<host>, net:setting:<key>: the host of a URL setting, ADR 0029), oauth.{status, token, disconnect},
 // emit(type, ids), status(state, message), every(ms, fn), after(ms, fn), log.
 
 export const VIEW_VERSION = 1;
@@ -45,7 +46,9 @@ export class PluginError extends Error {
   }
 }
 
-const HOOKS = ['start', 'stop', 'board', 'detail', 'move', 'settingsChanged', 'oauthChanged'];
+// chatChanged(ctx, { chatId, sessionId, event, column, running, archived, title?, lastAssistantText?, finishedAt? }):
+// a chat the plugin opened started, moved column, finished a turn, was archived or deleted (hermes.chat.events, ADR 0030).
+const HOOKS = ['start', 'stop', 'board', 'detail', 'move', 'settingsChanged', 'oauthChanged', 'chatChanged'];
 
 /** Checks the shape of a plugin definition and returns it frozen. */
 export function definePlugin(def) {

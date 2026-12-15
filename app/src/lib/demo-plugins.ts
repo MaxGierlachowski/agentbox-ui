@@ -13,6 +13,9 @@ import exampleDemo from '@plugins/example/demo.mjs'
 import mailsManifest from '@plugins/mails/plugin.json'
 import mailsServer from '@plugins/mails/server.mjs'
 import mailsDemo from '@plugins/mails/demo.mjs'
+import planeManifest from '@plugins/plane/plugin.json'
+import planeServer from '@plugins/plane/server.mjs'
+import planeDemo from '@plugins/plane/demo.mjs'
 
 type Answer = { status: number; ok: boolean; headers: Record<string, string>; text: string }
 /**
@@ -23,11 +26,16 @@ type Demo = {
   enabled?: boolean; settings?: Record<string, unknown>; secrets?: Record<string, string>; storage?: Record<string, unknown>; delayMs?: Record<string, number>
   llm?: (params: { instructions?: string; input?: string }) => { text: string }
   gmail?: (url: string, init: { method?: string; body?: string }) => Promise<Answer>
+  /** The plugin's own fake server: https calls to these hosts go to `fetch` (Plane's fake instance). */
+  net?: { hosts: string[]; respond: (url: string, init: { method?: string; body?: string; headers?: Record<string, string> }) => Promise<Answer> }
+  /** Other starting points (/demo?<plugin id>=<variant>): settings and secrets that replace the defaults. */
+  variants?: Record<string, { settings?: Record<string, unknown>; secrets?: Record<string, string> }>
 }
 type Bundled = { manifest: { id: string; capabilities: string[] }; definition: object; demo: Demo }
 
 const BUNDLED: Bundled[] = [
   { manifest: mailsManifest, definition: mailsServer, demo: mailsDemo as Demo },
+  { manifest: planeManifest, definition: planeServer, demo: planeDemo as Demo },
   { manifest: exampleManifest, definition: exampleServer, demo: exampleDemo as Demo },
 ]
 
@@ -64,7 +72,7 @@ export type DemoPlugins = { handle(method: string, path: string, body: unknown, 
 // The demo's network for plugins (ctx.http.fetch, the host's OAuth calls): a fake OAuth provider and the
 // plugins' fake Gmail. Nothing leaves the browser.
 const DEMO_ACCOUNT = 'me@example.com'
-async function demoFetch(url: string, init: { method?: string; body?: string }): Promise<Answer> {
+async function demoFetch(url: string, init: { method?: string; body?: string; headers?: Record<string, string> }): Promise<Answer> {
   const u = new URL(url)
   const ok = (body: unknown) => ({ status: 200, ok: true, headers: { 'content-type': 'application/json' }, text: JSON.stringify(body) })
   await new Promise((r) => setTimeout(r, 150))
@@ -72,6 +80,8 @@ async function demoFetch(url: string, init: { method?: string; body?: string }):
   if (u.host === 'oauth2.googleapis.com' && u.pathname === '/revoke') return ok({})
   const gmail = BUNDLED.find((b) => b.demo.gmail)?.demo.gmail
   if (u.host === 'gmail.googleapis.com' && gmail) return gmail(url, init)
+  const own = BUNDLED.find((b) => b.demo.net?.hosts.includes(u.hostname))?.demo.net
+  if (own) return own.respond(url, init)
   return { status: 404, ok: false, headers: {}, text: JSON.stringify({ error: { code: 404, message: 'not found in the demo' } }) }
 }
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
@@ -82,6 +92,8 @@ export function createDemoPlugins(opts: {
   enable?: string[]
   /** The Google connection of Mails (default: connected; none: not connected yet; reconnect: the grant was revoked). */
   oauth?: 'none' | 'reconnect'
+  /** A plugin's other starting point (its demo.mjs `variants`), e.g. { plane: 'setup' }. */
+  variants?: Record<string, string>
   emit: (event: string, data: unknown) => void
   addInbox: (item: InboxItem) => void
   startChat: (title: string | undefined, text: string) => string
@@ -89,11 +101,18 @@ export function createDemoPlugins(opts: {
   hasChat: (id: string) => boolean
 }): DemoPlugins {
   const list = opts.on ? BUNDLED : []
-  const config = { version: 1, plugins: Object.fromEntries(list.map((b) => [b.manifest.id, { enabled: b.demo.enabled !== false || !!opts.enable?.includes(b.manifest.id), granted: [...b.manifest.capabilities], settings: clone(b.demo.settings || {}) }])) }
+  const variant = (b: Bundled) => (opts.variants?.[b.manifest.id] ? b.demo.variants?.[opts.variants[b.manifest.id]] : undefined)
+  const settingsOf = (b: Bundled) => ({ ...clone(b.demo.settings || {}), ...clone(variant(b)?.settings || {}) })
+  // Granted as the demo backend would after a yes: a URL setting's capability for the host it names (ADR 0029).
+  const hostsOf = (b: Bundled) => Object.fromEntries(b.manifest.capabilities.filter((c) => c.startsWith('net:setting:')).map((c) => {
+    const v = settingsOf(b)[c.slice('net:setting:'.length)]
+    try { return [c, new URL(String(v)).hostname] } catch { return [c, null] }
+  }))
+  const config = { version: 1, plugins: Object.fromEntries(list.map((b) => [b.manifest.id, { enabled: b.demo.enabled !== false || !!opts.enable?.includes(b.manifest.id), granted: [...b.manifest.capabilities], hosts: hostsOf(b), settings: settingsOf(b) }])) }
   const stores = new Map<string, Map<string, unknown>>()
   const secrets = new Map<string, string>()
   const tokens = new Map<string, Record<string, unknown>>()
-  for (const b of list) for (const [k, v] of Object.entries(b.demo.secrets || {})) secrets.set(`${b.manifest.id}/${k}`, v)
+  for (const b of list) for (const [k, v] of Object.entries(variant(b)?.secrets ?? b.demo.secrets ?? {})) secrets.set(`${b.manifest.id}/${k}`, v)
   if (list.some((b) => b.manifest.id === 'mails')) {
     if (!opts.oauth) tokens.set('mails', { access_token: 'demo-at', refresh_token: 'demo-rt', expires_at: Date.now() + 3600_000, account: DEMO_ACCOUNT, connected_at: Date.now() - 86_400_000, needs_reconnect: false })
     if (opts.oauth === 'reconnect') tokens.set('mails', { access_token: null, refresh_token: null, account: DEMO_ACCOUNT, connected_at: Date.now() - 8 * 86_400_000, needs_reconnect: true, error: 'invalid_grant' })
@@ -135,15 +154,15 @@ export function createDemoPlugins(opts: {
         chat: async ({ title, text }: { title?: string; text: string }) => ({ sessionId: opts.startChat(title, text) }),
         findChat: async (id: string) => (opts.hasChat(id) ? { sessionId: id } : null),
         // Only llm.oneshot (ctx.hermes.complete), answered by the plugin that asks for hermes.llm.
-        call: async (method: string, params: Record<string, unknown>) => {
-          const b = list.find((x) => x.manifest.capabilities.includes('hermes.llm') && x.demo.llm)
+        call: async (method: string, params: Record<string, unknown>, _timeoutMs?: number, plugin?: string) => {
+          const b = list.find((x) => x.manifest.id === plugin && x.demo.llm) || list.find((x) => x.manifest.capabilities.includes('hermes.llm') && x.demo.llm)
           if (method !== 'llm.oneshot' || !b?.demo.llm) throw new Error(`unknown method ${method}`)
           await new Promise((r) => setTimeout(r, b.demo.delayMs?.llm ?? 250)) // a model takes a moment
           return clone(b.demo.llm(clone(params) as { instructions?: string; input?: string }))
         },
       },
       hash,
-      fetch: (url: string, init: { method?: string; body?: string }) => demoFetch(url, init),
+      fetch: (url: string, init: { method?: string; body?: string; headers?: Record<string, string> }) => demoFetch(url, init),
       oauth: {
         tokens: { get: (id: string) => tokens.get(id) ?? null, set: (id: string, v: Record<string, unknown> | null) => { if (v == null) tokens.delete(id); else tokens.set(id, v) } },
         random: (n: number) => b64url(crypto.getRandomValues(new Uint8Array(n))),

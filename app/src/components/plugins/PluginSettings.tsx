@@ -11,7 +11,7 @@ export const STATE_COLOR: Record<PluginInfo['state'], string> = { off: 'bg-neutr
 
 /** The consent question for switching a plugin on (or granting what a newer version wants). */
 export function consentText(p: PluginInfo) {
-  const lines = p.capabilities.map((c) => `• ${capabilityLabel(c, p.oauth)}`)
+  const lines = p.capabilities.map((c) => `• ${capabilityLabel(c, p.oauth, p)}`)
   return `${t('{name} darf dann:', { name: p.name })}\n${lines.join('\n') || `• ${t('nichts außer seine Ansicht zeigen')}`}${p.requires.hermesPlugins.length ? `\n\n${t('Braucht in Hermes: {list}', { list: p.requires.hermesPlugins.join(', ') })}` : ''}`
 }
 
@@ -22,7 +22,7 @@ export function useConsent() {
   const node = (
     <ConfirmDialog
       c={dialog ? { title: t('{name} einschalten?', { name: dialog.p.name }), details: consentText(dialog.p), confirmLabel: t('Einschalten'), external: false } : null}
-      onDone={(yes) => { const p = dialog?.p; setDialog(null); if (yes && p) updatePlugin(p.id, { enabled: true, consent: p.capabilities }) }}
+      onDone={(yes) => { const p = dialog?.p; setDialog(null); if (yes && p) updatePlugin(p.id, { enabled: true, consent: p.capabilities, ...(p.hosts ? { consentHosts: p.hosts } : {}) }) }}
     />
   )
   return { ask, node }

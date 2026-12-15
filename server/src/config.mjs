@@ -184,6 +184,9 @@ export function loadConfig(argv = []) {
     plugins: {
       enabled: get('AGENTBOX_UI_PLUGINS', 'plugins', 'on') !== 'off',
       dev: get('AGENTBOX_UI_PLUGINS_DEV', 'plugins-dev', 'off') === 'on',
+      // A plugin's server address from a URL setting (net:setting:<key>, ADR 0029) may be plain http to localhost /
+      // 127.0.0.1 / [::1]: for a provider running on this machine (a local test instance). Off = https only.
+      httpLocalhost: get('AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST', 'plugins-http-localhost', 'off') === 'on',
     },
     tailscale: { authKey: get('TS_AUTHKEY', 'ts-authkey', ''), hostname: get('TS_HOSTNAME', 'ts-hostname', 'hermes-ui') },
     paseo: {
