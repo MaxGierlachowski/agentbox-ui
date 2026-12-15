@@ -53,6 +53,7 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `AGENTBOX_UI_HERMES_BIN` | `--hermes-bin` | `hermes` | The Hermes CLI, for *Test connection* of Hermes servers and the skills registry. `off` = never call it. |
 | `AGENTBOX_UI_PLUGINS` | `--plugins` | `on` | `off` = no plugin is loaded and `/api/plugins` answers with an empty list ([plugins.md](plugins.md)). Which plugins are on and their settings live in `data/plugins/config.json`, set in Settings → Plugins. |
 | `AGENTBOX_UI_PLUGINS_DEV` | `--plugins-dev` | `off` | `on` = also list developer plugins (the example plugin). |
+| `AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST` | `--plugins-http-localhost` | `off` | `on` = a plugin may reach a server entered in its settings over plain http, but only on `localhost`, `127.0.0.1` or `[::1]` (a local test instance, e.g. Plane in Docker). Everything else stays https-only ([ADR 0029](decisions/0029-network-host-from-a-setting.md)). |
 | `AGENTBOX_UI_PLUGIN_<ID>_<KEY>` | – | – | A plugin's secret setting from the environment (wins over the one saved in Settings), e.g. `AGENTBOX_UI_PLUGIN_EXAMPLE_TOKEN`. |
 | `AGENTBOX_UI_NOTIFY_TOKEN` | `--notify-token` | – | Optional second token that may only call `POST /api/notify` (scripts, other Hermes profiles). `agentbox-ui notify` prefers it. In proxy mode it is the only way for scripts, and only on direct loopback. |
 | `PASEO_DAEMON_URL` | `--paseo-url` | from `PASEO_MCP_CONFIG`, else `ws://127.0.0.1:6767/ws` | Paseo daemon. |

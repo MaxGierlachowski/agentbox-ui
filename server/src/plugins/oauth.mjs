@@ -22,6 +22,37 @@ export function httpsHost(u) {
 }
 export const isHost = (h) => HOST_RE.test(String(h || ''));
 
+// Loopback names: reachable over plain http only with the backend's dev flag (AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST,
+// ADR 0029), and only as the host of a URL setting (net:setting:<key>), for a server on this machine. Never for a
+// static net:<host>.
+export const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/**
+ * The host of a URL a plugin may reach: https with a real host name; with `httpLocal` also http (and https) to a
+ * loopback name. Null for anything else (credentials in the URL, other schemes, bare names).
+ */
+export function urlHost(u, { httpLocal = false } = {}) {
+  let url;
+  try { url = new URL(String(u)); } catch { return null; }
+  if (url.username || url.password) return null;
+  const local = httpLocal && LOOPBACK.has(url.hostname);
+  if (url.protocol === 'https:' && (HOST_RE.test(url.hostname) || local)) return url.hostname;
+  if (url.protocol === 'http:' && local) return url.hostname;
+  return null;
+}
+
+/**
+ * A base URL from a setting (`https://plane.example.com`, `https://example.com/plane/`): origin and path without
+ * a trailing slash, or null when it is not a URL the plugin may reach (see urlHost), or has a query or a fragment.
+ */
+export function baseUrlOf(v, { httpLocal = false } = {}) {
+  const s = String(v ?? '').trim();
+  if (!s || s.length > 2000 || !urlHost(s, { httpLocal })) return null;
+  const url = new URL(s);
+  if (url.search || url.hash) return null;
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+}
+
 /** Problems with a manifest's `oauth` block (empty = fine); `settings` and `capabilities` are the manifest's. */
 export function validateOAuth(o, { settings = [], capabilities = [] } = {}) {
   const errors = [];

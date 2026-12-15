@@ -5,10 +5,16 @@
 // ADR 0015, docs/plugins.md.
 
 import { PluginError, VIEW_VERSION, PLUGIN_API_VERSION, BOARD_COLUMNS } from './api.mjs';
-import { createOAuth, httpsHost, isHost, parseRedirect, validateOAuth } from './oauth.mjs';
+import { createOAuth, baseUrlOf, isHost, parseRedirect, urlHost, validateOAuth } from './oauth.mjs';
 
 const ID_RE = /^[a-z][a-z0-9-]{0,39}$/;
-const CAP_RE = /^(storage|inbox|push|oauth|hermes\.chat|hermes\.llm|hermes\.rpc:[a-z0-9_-]{1,64}|net:[a-z0-9.-]{3,253})$/;
+const CAP_RE = /^(storage|inbox|push|oauth|hermes\.chat|hermes\.chat\.events|hermes\.llm|hermes\.rpc:[a-z0-9_-]{1,64}|net:[a-z0-9.-]{3,253}|net:setting:[a-zA-Z]\w{0,39})$/;
+// net:setting:<key>: the host comes from a URL setting; the consent is bound to that concrete host (ADR 0029).
+const DYN = 'net:setting:';
+const isDyn = (c) => String(c).startsWith(DYN);
+// Chats a plugin opened (ctx.hermes.chat) that the host remembers for chatChanged (ADR 0030): the newest this many.
+const CHATS_MAX = 1000;
+const CHAT_TEXT_MAX = 20_000;
 // ctx.http.fetch: methods, a request body and the time a call may take (the host bounds the answer's size).
 const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 const HTTP_BODY_MAX = 10 * 1024 * 1024;
@@ -48,7 +54,7 @@ export function validateManifest(m, dirName) {
   if (typeof m.version !== 'string' || !/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(m.version)) errors.push('version must be semver');
   if (m.apiVersion !== PLUGIN_API_VERSION) errors.push(`apiVersion must be ${PLUGIN_API_VERSION}`);
   if (m.icon != null && !ICON_RE.test(m.icon)) errors.push('icon must be a lucide icon name');
-  if (!Array.isArray(m.capabilities) || m.capabilities.some((c) => !CAP_RE.test(String(c)) || (String(c).startsWith('net:') && !isHost(String(c).slice(4))))) errors.push('capabilities must be a list of storage, inbox, push, oauth, hermes.chat, hermes.llm, hermes.rpc:<id>, net:<host>');
+  if (!Array.isArray(m.capabilities) || m.capabilities.some((c) => !CAP_RE.test(String(c)) || (String(c).startsWith('net:') && !isDyn(c) && !isHost(String(c).slice(4))))) errors.push('capabilities must be a list of storage, inbox, push, oauth, hermes.chat, hermes.chat.events, hermes.llm, hermes.rpc:<id>, net:<host>, net:setting:<key>');
   if (!Array.isArray(m.tabs) || m.tabs.length > 4 || m.tabs.some((t) => !t || !ID_RE.test(t.id || '') || typeof t.label !== 'string' || !t.label || t.view !== 'board')) errors.push('tabs must be at most 4 of { id, label, view: "board", columns? }');
   for (const t of Array.isArray(m.tabs) ? m.tabs : []) {
     if (t?.columns != null && (!Array.isArray(t.columns) || !t.columns.length || t.columns.length > 12 || t.columns.some((c) => !c || !ID_RE.test(c.id || '') || typeof c.label !== 'string' || !c.label))) errors.push(`tab ${t.id}: columns must be 1–12 of { id, label, tone? }`);
@@ -67,6 +73,17 @@ export function validateManifest(m, dirName) {
   for (const s of m.settings || []) if (s?.key && !whenOk(s.when)) errors.push(`setting ${s.key}: when must map other setting keys to values`);
   if (m.oauth && !whenOk(m.oauth.when)) errors.push('oauth.when must map setting keys to values');
   const caps = Array.isArray(m.capabilities) ? m.capabilities.map(String) : [];
+  for (const c of caps.filter(isDyn)) {
+    const key = c.slice(DYN.length);
+    if ((m.settings || []).find((s) => s?.key === key)?.type !== 'string') errors.push(`capability ${c}: ${key} must be a string setting (a URL)`);
+  }
+  // A secret meant for one server (an API token): forHost names the URL setting; another host clears it (ADR 0029).
+  for (const s of m.settings || []) {
+    if (s?.forHost == null) continue;
+    if (s.type !== 'secret') errors.push(`setting ${s.key}: forHost is only for secrets`);
+    else if (!caps.includes(`${DYN}${s.forHost}`)) errors.push(`setting ${s.key}: forHost needs the capability ${DYN}${s.forHost}`);
+  }
+  if (caps.includes('hermes.chat.events') && !caps.includes('hermes.chat')) errors.push('hermes.chat.events needs hermes.chat (only the plugin\'s own chats are reported)');
   if (caps.includes('oauth') && m.oauth == null) errors.push('the oauth capability needs an oauth block');
   if (m.oauth != null) {
     if (!caps.includes('oauth')) errors.push('an oauth block needs the oauth capability');
@@ -156,11 +173,16 @@ export function createPluginCore({ plugins, deps }) {
     const out = { version: 1, plugins: {} };
     for (const [id, e] of Object.entries(c?.plugins || {})) {
       if (!ID_RE.test(id) || !e || typeof e !== 'object') continue;
-      out.plugins[id] = { enabled: !!e.enabled, granted: Array.isArray(e.granted) ? e.granted.filter((x) => CAP_RE.test(String(x))) : [], settings: e.settings && typeof e.settings === 'object' ? e.settings : {} };
+      const hosts = e.hosts && typeof e.hosts === 'object' && !Array.isArray(e.hosts) ? Object.fromEntries(Object.entries(e.hosts).filter(([k, v]) => isDyn(k) && CAP_RE.test(k) && (v === null || typeof v === 'string'))) : {};
+      out.plugins[id] = { enabled: !!e.enabled, granted: Array.isArray(e.granted) ? e.granted.filter((x) => CAP_RE.test(String(x))) : [], settings: e.settings && typeof e.settings === 'object' ? e.settings : {}, hosts };
     }
     return out;
   }
-  const entryOf = (id) => (config.plugins[id] ||= { enabled: false, granted: [], settings: {} });
+  const entryOf = (id) => {
+    const e = (config.plugins[id] ||= { enabled: false, granted: [], settings: {}, hosts: {} });
+    e.hosts ||= {};
+    return e;
+  };
   const save = () => deps.config.save(config);
 
   function record(p) {
@@ -175,10 +197,31 @@ export function createPluginCore({ plugins, deps }) {
     reg.set(id, record(p));
   }
   const visible = (p) => !p.manifest.dev || deps.dev;
-  const missingCaps = (p) => p.manifest.capabilities.filter((c) => !entryOf(p.id).granted.includes(c));
 
-  function settingsOf(p) {
-    const vals = entryOf(p.id).settings;
+  // ---------- capabilities: static ones by name, net:setting:<key> by the host it names now (ADR 0029) ----------
+  const httpLocal = !!deps.httpLocalhost;
+  const dynCaps = (p) => p.manifest.capabilities.filter(isDyn);
+  /** The base URL a URL setting holds (values: the settings to read, default the current ones), or null. */
+  const dynBase = (p, key, values = settingsOf(p)) => baseUrlOf(values[key], { httpLocal });
+  /** The concrete host of net:setting:<key> (null: the setting is empty or not a URL the plugin may reach). */
+  const dynHost = (p, cap, values) => { const b = dynBase(p, cap.slice(DYN.length), values); return b ? urlHost(b, { httpLocal }) : null; };
+  /** Granted, and for net:setting:<key> granted for the host the setting names now (no host: nothing to reach, nothing to ask). */
+  function hasCap(p, cap) {
+    if (!p.manifest.capabilities.includes(cap)) return false;
+    const e = entryOf(p.id);
+    if (!isDyn(cap)) return e.granted.includes(cap);
+    const h = dynHost(p, cap);
+    return h == null || (e.granted.includes(cap) && e.hosts[cap] === h);
+  }
+  const missingCaps = (p) => p.manifest.capabilities.filter((c) => !hasCap(p, c));
+  /** "net:setting:instanceUrl (plane.example.com)": what a consent is about. */
+  const capName = (p, c) => (isDyn(c) && dynHost(p, c) ? `${c} (${dynHost(p, c)})` : c);
+  /** Hosts a plugin may reach right now through ctx.http.fetch (and so a redirect may go to). */
+  const reachable = (p, host) => (isHost(host) && hasCap(p, `net:${host}`)) || dynCaps(p).some((c) => dynHost(p, c) === host && hasCap(p, c));
+  const viaSetting = (p, host) => dynCaps(p).some((c) => dynHost(p, c) === host && hasCap(p, c));
+
+  /** Setting values with defaults, no secrets; `vals`: stored values (default: the plugin's current ones). */
+  function settingsOf(p, vals = entryOf(p.id).settings) {
     const out = {};
     for (const s of p.manifest.settings || []) {
       if (s.type === 'secret') continue;
@@ -194,7 +237,9 @@ export function createPluginCore({ plugins, deps }) {
     const e = entryOf(p.id);
     return {
       id: p.id, name: p.manifest.name, version: p.manifest.version, description: p.manifest.description || '', icon,
-      enabled: e.enabled, capabilities: [...p.manifest.capabilities], granted: [...e.granted],
+      enabled: e.enabled, capabilities: [...p.manifest.capabilities], granted: p.manifest.capabilities.filter((c) => e.granted.includes(c) && hasCap(p, c)),
+      // net:setting:<key> → the host it names now (null: not set): the consent dialog shows these, not the key.
+      ...(dynCaps(p).length ? { hosts: Object.fromEntries(dynCaps(p).map((c) => [c, dynHost(p, c)])) } : {}),
       state: p.state, message: p.message,
       tabs: p.manifest.tabs.map((t) => ({ id: t.id === p.id ? `plugin:${p.id}` : `plugin:${p.id}.${t.id}`, tab: t.id, label: t.label, icon })),
       settings: (p.manifest.settings || []).map((s) => ({ ...s })),
@@ -221,7 +266,7 @@ export function createPluginCore({ plugins, deps }) {
   // ---------- ctx ----------
   function makeCtx(p) {
     const need = (cap) => {
-      if (!p.manifest.capabilities.includes(cap) || !entryOf(p.id).granted.includes(cap)) throw new PluginError(`capability ${cap} not granted to plugin ${p.id}`, 403);
+      if (!hasCap(p, cap)) throw new PluginError(`capability ${cap} not granted to plugin ${p.id}`, 403);
     };
     const ctxLog = (level) => (msg) => log(level, p.id, String(msg));
     const guarded = (fn, what) => async () => {
@@ -264,7 +309,9 @@ export function createPluginCore({ plugins, deps }) {
         chat: async ({ title, text }) => {
           need('hermes.chat');
           if (typeof text !== 'string' || !text.trim()) throw new PluginError('hermes.chat: text is required');
-          return deps.hermes.chat({ title: title ? String(title).slice(0, 120) : undefined, text: text.slice(0, 100_000) });
+          const r = await deps.hermes.chat({ title: title ? String(title).slice(0, 120) : undefined, text: text.slice(0, 100_000), plugin: p.id });
+          if (r?.sessionId) ownChat(p.id, String(r.sessionId));
+          return r;
         },
         // A chat this plugin opened before, if it still exists: { sessionId } (a draft that was started since is
         // followed to its session), else null (deleted or discarded). Lets an item link its chat instead of opening another.
@@ -285,7 +332,7 @@ export function createPluginCore({ plugins, deps }) {
             ...(task ? { task: String(task) } : {}),
             max_tokens: Math.max(1, Math.min(Math.floor(Number(maxTokens)) || 1024, 16_000)),
             temperature: Math.max(0, Math.min(Number(temperature) || 0, 2)),
-          }, Math.max(1000, Math.min(Number(timeoutMs) || LLM_TIMEOUT_MS, 600_000)));
+          }, Math.max(1000, Math.min(Number(timeoutMs) || LLM_TIMEOUT_MS, 600_000)), p.id);
           return { text: String(r?.text ?? '') };
         },
         rpc: async (companion, method, params = {}, { timeoutMs = 60_000 } = {}) => {
@@ -298,13 +345,15 @@ export function createPluginCore({ plugins, deps }) {
         // https to the hosts the manifest declared (net:<host>) and the user granted; { oauth: true } adds the
         // plugin's access token and refreshes it once after a 401. JSON in, JSON out: { status, ok, headers, text }.
         fetch: async (url, init = {}) => {
-          const host = httpsHost(url);
+          const host = urlHost(url, { httpLocal });
           if (!host) throw new PluginError(`http.fetch: only https URLs (${String(url).slice(0, 100)})`);
-          need(`net:${host}`);
+          // http (a loopback host with the dev flag) only through a URL setting, never a static net:<host>.
+          if (!/^https:/i.test(String(url)) && !viaSetting(p, host)) throw new PluginError(`http.fetch: only https URLs (${String(url).slice(0, 100)})`);
+          if (!reachable(p, host)) need(`net:${host}`);
           if (!deps.fetch) throw new PluginError('http.fetch is not available here', 501);
           const req = httpInit(init);
-          const allow = (h) => p.manifest.capabilities.includes(`net:${h}`) && entryOf(p.id).granted.includes(`net:${h}`);
-          const go = (headers) => deps.fetch(String(url), { ...req, headers }, { allow, timeoutMs: req.timeoutMs });
+          const allow = (h) => reachable(p, h);
+          const go = (headers) => deps.fetch(String(url), { ...req, headers }, { allow, timeoutMs: req.timeoutMs, httpLocal: viaSetting(p, host) && httpLocal });
           if (!init.oauth) return go(req.headers);
           need('oauth');
           const bearer = async (force) => ({ ...req.headers, authorization: `Bearer ${await oauthToken(p, force)}` });
@@ -362,7 +411,7 @@ export function createPluginCore({ plugins, deps }) {
     if (!entryOf(p.id).enabled) { setState(p, 'off'); return; }
     if (p.loadError || !p.def) { setState(p, 'error', p.loadError || 'not loaded'); return; }
     const missing = missingCaps(p);
-    if (missing.length) { setState(p, 'consent', `needs consent: ${missing.join(', ')}`); return; }
+    if (missing.length) { setState(p, 'consent', `needs consent: ${missing.map((c) => capName(p, c)).join(', ')}`); return; }
     p.ctx = makeCtx(p);
     p.running = true;
     p.state = 'starting';
@@ -414,17 +463,50 @@ export function createPluginCore({ plugins, deps }) {
     const e = entryOf(id);
     const defs = new Map((p.manifest.settings || []).map((s) => [s.key, s]));
     let settingsChanged = false;
+    let next = null;
     if (body.settings != null) {
       if (typeof body.settings !== 'object' || Array.isArray(body.settings)) throw fail('settings must be an object');
-      const next = { ...e.settings };
+      next = { ...e.settings };
       for (const [k, v] of Object.entries(body.settings)) {
         const def = defs.get(k);
         if (!def) throw fail(`unknown setting ${k}`);
         if (def.type === 'secret') throw fail(`setting ${k} is a secret: send it under "secrets"`);
         next[k] = v === null ? undefined : cleanValue(def, v);
       }
+    }
+    // net:setting:<key> (ADR 0029): the hosts before and after this change. A consent in the same request is for the
+    // host the client showed (consentHosts); if the setting names another one by now, nothing is changed.
+    const before = Object.fromEntries(dynCaps(p).map((c) => [c, dynHost(p, c)]));
+    const values = settingsOf(p, next ? Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined)) : undefined);
+    const after = Object.fromEntries(dynCaps(p).map((c) => [c, dynHost(p, c, values)]));
+    if (body.consentHosts != null && (typeof body.consentHosts !== 'object' || Array.isArray(body.consentHosts))) throw fail('consentHosts must map net:setting:<key> to a host');
+    for (const c of Array.isArray(body.consent) ? body.consent : []) {
+      if (!isDyn(c) || !body.consentHosts || !Object.hasOwn(body.consentHosts, c)) continue;
+      if ((body.consentHosts[c] ?? null) !== after[c]) throw fail(`the server changed to ${after[c] || 'none'} meanwhile: agree again`, 409, { hosts: after });
+    }
+    if (next) {
       settingsChanged = stableStringify(next) !== stableStringify(e.settings);
       e.settings = Object.fromEntries(Object.entries(next).filter(([, v]) => v !== undefined));
+    }
+    let hostChanged = false;
+    for (const c of dynCaps(p)) {
+      const h = after[c];
+      if (h === before[c]) continue;
+      hostChanged = true;
+      // Another server: the consent named the old host. The plugin starts again and asks for consent to the new one.
+      if (e.granted.includes(c) && h != null && e.hosts[c] !== h) {
+        e.granted = e.granted.filter((x) => x !== c);
+        delete e.hosts[c];
+        log('info', id, `${c} now names ${h} (was ${before[c] || 'none'}): needs consent again`);
+      }
+      // A token for the old server never goes to the new one: secrets bound to this setting are cleared
+      // (a new one in this same request is set below).
+      for (const sd of p.manifest.settings || []) {
+        if (sd.type !== 'secret' || `${DYN}${sd.forHost}` !== c || !deps.secrets.has(id, sd.key)) continue;
+        deps.secrets.set(id, sd.key, null);
+        settingsChanged = true;
+        log('info', id, `secret ${sd.key} cleared: it was for ${before[c] || 'no server'}, the server is now ${h || 'none'}`);
+      }
     }
     if (body.secrets != null) {
       if (typeof body.secrets !== 'object' || Array.isArray(body.secrets)) throw fail('secrets must be an object');
@@ -437,11 +519,14 @@ export function createPluginCore({ plugins, deps }) {
     }
     if (body.consent != null && (!Array.isArray(body.consent) || body.consent.some((c) => typeof c !== 'string'))) throw fail('consent must be a list of capabilities');
     const consent = body.consent || null;
-    // Consent covers what the manifest asks for, nothing more.
-    if (consent) e.granted = p.manifest.capabilities.filter((c) => consent.includes(c) || e.granted.includes(c));
+    // Consent covers what the manifest asks for, nothing more; a URL setting's capability is bound to its host now.
+    if (consent) {
+      e.granted = p.manifest.capabilities.filter((c) => consent.includes(c) || e.granted.includes(c));
+      for (const c of dynCaps(p)) if (consent.includes(c)) e.hosts[c] = dynHost(p, c);
+    }
     if (body.enabled === true) {
-      const missing = p.manifest.capabilities.filter((c) => !e.granted.includes(c));
-      if (missing.length) throw fail(`switching ${p.manifest.name} on needs consent to: ${missing.join(', ')}`, 409, { needsConsent: missing });
+      const missing = missingCaps(p);
+      if (missing.length) throw fail(`switching ${p.manifest.name} on needs consent to: ${missing.map((c) => capName(p, c)).join(', ')}`, 409, { needsConsent: missing });
       if (p.loadError) throw fail(`plugin could not be loaded: ${p.loadError}`, 409);
     }
     const wasEnabled = e.enabled;
@@ -450,6 +535,8 @@ export function createPluginCore({ plugins, deps }) {
     log('info', id, `settings updated by ${actor || 'unknown'}${typeof body.enabled === 'boolean' ? ` (enabled: ${body.enabled})` : ''}`);
     if (!e.enabled) { await stop(p); setState(p, 'off'); }
     else if (!wasEnabled || !p.running) await start(p);
+    // Another server, or something to agree to again: start over (start() waits for the consent).
+    else if (hostChanged || missingCaps(p).length) { await stop(p); await start(p); }
     else if (settingsChanged) {
       if (p.def.settingsChanged) await call(p, 'settingsChanged', () => p.def.settingsChanged(p.ctx, settingsOf(p))).catch(() => {});
       else { await stop(p); await start(p); }
@@ -627,6 +714,79 @@ export function createPluginCore({ plugins, deps }) {
     }
   }
 
+  // ---------- chats a plugin opened: their lifecycle (hermes.chat.events, ADR 0030) ----------
+  // chatId (what ctx.hermes.chat returned, a draft id) → { plugin, at, sessionId (once started), seen: { column, running, archived } }.
+  // Only the plugin that opened a chat hears about it; the last state seen is kept so a restart misses no finished turn.
+  let chats = (() => { try { const c = deps.chats?.load?.(); return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; } catch { return {}; } })();
+  const bySession = new Map(); // sessionId → chatId (server.mjs asks for every card it pushes)
+  const index = () => { bySession.clear(); for (const [k, c] of Object.entries(chats)) if (c?.sessionId) bySession.set(c.sessionId, k); };
+  index();
+  const saveChats = () => { index(); try { deps.chats?.save?.(chats); } catch (err) { log('warn', 'host', `chats: ${err.message}`); } };
+  function ownChat(plugin, chatId) {
+    chats[chatId] = { plugin, at: now(), sessionId: chatId.startsWith('draft:') ? null : chatId, seen: null };
+    const ids = Object.keys(chats);
+    if (ids.length > CHATS_MAX) for (const k of ids.sort((a, b) => chats[a].at - chats[b].at).slice(0, ids.length - CHATS_MAX)) delete chats[k];
+    saveChats();
+  }
+  /** The chat a session or draft id belongs to (its chatId), or null when no plugin opened it. */
+  function chatKey(id) {
+    if (!id) return null;
+    if (chats[id]) return id;
+    return bySession.get(id) || null;
+  }
+  /** Hands an event to the plugin that opened the chat, if it is running, may hear it and has the hook. */
+  async function deliver(key, ev) {
+    const c = chats[key];
+    const p = c && reg.get(c.plugin);
+    if (!p?.running || !p.def?.chatChanged || !hasCap(p, 'hermes.chat.events')) return false;
+    const text = typeof ev.lastAssistantText === 'function' ? ev.lastAssistantText() : ev.lastAssistantText;
+    const payload = {
+      chatId: key, sessionId: c.sessionId || key, event: ev.event,
+      column: ev.column ?? c.seen?.column ?? null, running: !!(ev.running ?? c.seen?.running), archived: !!(ev.archived ?? c.seen?.archived),
+      ...(ev.title ? { title: String(ev.title).slice(0, 200) } : {}),
+      ...(typeof text === 'string' && text ? { lastAssistantText: text.slice(-CHAT_TEXT_MAX) } : {}),
+      ...(ev.event === 'turn' ? { finishedAt: Math.floor(now() / 1000) } : {}),
+    };
+    await call(p, 'chatChanged', () => p.def.chatChanged(p.ctx, payload)).catch(() => {});
+    return true;
+  }
+  /** A draft a plugin opened was started: it is a session now (startDraft). */
+  async function chatStarted(chatId, sessionId, { title } = {}) {
+    const key = chatKey(chatId);
+    if (!key) return false;
+    chats[key] = { ...chats[key], sessionId: String(sessionId), seen: { column: 'doing', running: true, archived: false } };
+    saveChats();
+    return deliver(key, { event: 'started', column: 'doing', running: true, title });
+  }
+  /**
+   * A board card of a plugin's chat as the backend sees it now (server.mjs, every time the card is pushed).
+   * Compared with the last state seen: archived, a finished turn (running → idle) or another column is an event.
+   * `lastAssistantText`: a function, read only for a finished turn.
+   */
+  async function chatSeen({ sessionId, column, running, archived = false, title, lastAssistantText }) {
+    const key = chatKey(sessionId);
+    if (!key) return false;
+    const c = chats[key];
+    const prev = c.seen;
+    const cur = { column: String(column || ''), running: !!running, archived: !!archived };
+    if (prev && prev.column === cur.column && prev.running === cur.running && prev.archived === cur.archived) return false;
+    chats[key] = { ...c, seen: cur };
+    saveChats();
+    if (!prev) return false; // first sight (e.g. a chat opened before this version): nothing changed that we know of
+    const event = cur.archived !== prev.archived ? 'archived' : prev.running && !cur.running ? 'turn' : prev.column !== cur.column ? 'column' : null;
+    if (!event) return false;
+    return deliver(key, { event, ...cur, title, ...(event === 'turn' ? { lastAssistantText } : {}) });
+  }
+  /** A plugin's chat was deleted (a discarded draft, a deleted session). */
+  async function chatGone(id) {
+    const key = chatKey(id);
+    if (!key) return false;
+    const r = await deliver(key, { event: 'deleted' });
+    delete chats[key];
+    saveChats();
+    return r;
+  }
+
   // ---------- registry: install, update, remove, reload ----------
   /** Registers a plugin; one with the same id is stopped and replaced (its config stays unless `fresh`). */
   async function add(l, { fresh = false } = {}) {
@@ -767,6 +927,11 @@ export function createPluginCore({ plugins, deps }) {
     remove,
     reload: (id, actor) => reload(id, actor),
     oauthCallback,
+    chatStarted,
+    chatSeen,
+    chatGone,
+    /** Whether a plugin opened this chat (server.mjs asks before it builds what chatSeen needs). */
+    ownsChat: (id) => !!chatKey(id),
     /** A line in the plugin's log (and the host's): install, update, remove. */
     log,
   };
