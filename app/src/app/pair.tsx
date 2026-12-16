@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native'
+import { ActivityIndicator, Platform, ScrollView, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
+import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 
@@ -51,7 +52,7 @@ export default function PairScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-background">
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1">
+      <KeyboardAvoider className="flex-1">
         <ScrollView contentContainerClassName="w-full max-w-[560px] flex-grow justify-center gap-6 self-center p-6" keyboardShouldPersistTaps="handled">
           <View className="flex-row items-center gap-3">
             <View className="h-12 w-12 items-center justify-center rounded-xl bg-primary"><Text className="text-xl font-bold text-primary-foreground">H</Text></View>
@@ -92,7 +93,7 @@ export default function PairScreen() {
             <Text className="text-center text-xs text-muted-foreground">{t('Ohne eigenes Backend: Beispieldaten, nichts verlässt das Gerät.')}</Text>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </SafeAreaView>
   )
 }

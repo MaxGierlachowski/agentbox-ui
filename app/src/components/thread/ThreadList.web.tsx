@@ -15,7 +15,7 @@
 //     touch, pointer, key). The first visible message keeps its place when the page lands.
 //   - `focusKey` (a search hit): that row is rendered at once, scrolled into the middle and kept there
 //     while the rows around it lay out.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactElement, type Ref } from 'react'
 import type { ThreadMessage } from '@shared/types'
 import { Spinner } from '@/components/ui/spinner'
 
@@ -23,6 +23,8 @@ import { Spinner } from '@/components/ui/spinner'
 export type Row = { key: string; kind: 'msg'; m: ThreadMessage } | { key: string; kind: 'stream'; text: string } | { key: string; kind: 'prompts' } | { key: string; kind: 'replies'; n: number }
 /** Paging back through a long thread (store.loadOlderMessages). `load` gets a hook that runs right before the page lands. */
 export type OlderPages = { more: boolean; loading: boolean; load: (beforePrepend: () => void) => void }
+/** `scrollToNewest`: back to the newest row, right above the composer (the keyboard came up). */
+export type ThreadListHandle = { scrollToNewest: () => void }
 
 const OPEN_ROWS = 40
 const CHUNK = 120
@@ -41,7 +43,7 @@ function firstVisible(scroller: HTMLElement) {
   return best
 }
 
-export function ThreadList<R extends { key: string; kind: string }>({ rows, renderRow, footer, bottomInset = 0, padX = 16, older, focusKey }: { rows: R[]; renderRow: (r: R) => ReactElement; footer?: ReactElement; /** Room below the newest row (e.g. for a pill floating above the composer). */ bottomInset?: number; /** Side padding (the Chat tab: the page's PAGE_PAD). */ padX?: number; older?: OlderPages; /** A row to scroll into view (a search hit). */ focusKey?: string | null }) {
+export function ThreadList<R extends { key: string; kind: string }>({ ref, rows, renderRow, footer, bottomInset = 0, padX = 16, older, focusKey }: { ref?: Ref<ThreadListHandle>; rows: R[]; renderRow: (r: R) => ReactElement; footer?: ReactElement; /** Room below the newest row (e.g. for a pill floating above the composer). */ bottomInset?: number; /** Side padding (the Chat tab: the page's PAGE_PAD). */ padX?: number; older?: OlderPages; /** A row to scroll into view (a search hit). */ focusKey?: string | null }) {
   const [limit, setLimit] = useState(OPEN_ROWS)
   useEffect(() => {
     if (limit >= rows.length) return
@@ -55,6 +57,8 @@ export function ThreadList<R extends { key: string; kind: string }>({ rows, rend
   const all = shown.length === rows.length
 
   const scroller = useRef<HTMLDivElement>(null)
+  // column-reverse: scrollTop 0 is the newest row at the bottom.
+  useImperativeHandle(ref, () => ({ scrollToNewest: () => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' }) }), [])
   const sentinel = useRef<HTMLDivElement>(null)
   const anchor = useRef<{ el: HTMLElement; top: number } | null>(null)
   const load = useRef(older?.load)

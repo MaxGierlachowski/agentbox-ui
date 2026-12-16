@@ -23,6 +23,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **Own scoped token** (loopback only, board actions only, text only, never deleting); each profile reaches
   only its own board.
 
+### Phone app: composer above the keyboard
+- **Android:** in the Chat tab the composer stayed under the keyboard, in a chat it sat a navigation bar's
+  height too high. Every phone screen with a text field (chat, Chat tab, New chat, pairing) now keeps the
+  field right above the keyboard; opening the keyboard scrolls the chat to the newest message. App only: needs
+  a new app build, nothing on the backend.
+
 ## 0.9.3 – 2026-12-15
 
 **Backend changed** (deploy the backend). Nothing to change in Hermes. New state in
