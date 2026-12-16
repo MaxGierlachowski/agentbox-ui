@@ -85,6 +85,25 @@ writable is read-only in the UI. What Agentbox UI keeps for the library, in `AGE
 - `library/disabled/<target>/`: Claude and Codex skills switched off.
 - `library/trash/`: removed or replaced skill folders (for undo; delete it whenever you like).
 
+## Board tools for chats (built-in MCP server)
+
+Nothing to configure, and nothing to switch off ([ADR 0031](decisions/0031-board-tools-for-chats.md)). What
+the backend writes:
+
+- `mcp_servers.agentbox-ui` in `config.yaml` of `HERMES_HOME` and of every `<home>/profiles/<name>/` (a
+  profile directory without `config.yaml` gets one with just this entry):
+  `command: <node>`, `args: [<install>/server/bin/agentbox-ui.mjs, mcp]`,
+  `env: { AGENTBOX_UI_MCP_HERMES_HOME: <profile home>, AGENTBOX_UI_MCP_PROFILE: <name> }`. Checked on start
+  and on every library scan (`AGENTBOX_UI_LIBRARY_INTERVAL`, default 10 s); put back when missing, off or
+  changed.
+- `<HERMES_HOME>/agentbox-ui-mcp.json` (`0600`): the backend's local URL, the token file and the profile; only
+  for the profile this backend serves. The MCP process of a profile reads it on every call.
+- `AGENTBOX_UI_DATA_DIR/mcp-token` (`0600`): the MCP server's token. Loopback only and limited to the tools'
+  routes; it is not the board token and never appears in `config.yaml`. Delete it to rotate (a new one is
+  made on the next start).
+
+Claude Code and Codex configs are never written. The entry is locked in the library tab.
+
 ## Remote modes compared
 
 | Mode | Account needed | App on the phone | Stable address | Notes |

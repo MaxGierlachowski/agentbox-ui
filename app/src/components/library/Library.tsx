@@ -4,7 +4,7 @@
 // filter chips, a card grid (a list on phones), a detail sheet and dialogs to add, edit and sync.
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, TextInput, View } from 'react-native'
-import { AlertTriangle, Download, FilePlus2, Folder, Globe, Link2, Plug, Plus, RefreshCw, Search, SquareTerminal, X } from 'lucide-react-native'
+import { AlertTriangle, Download, FilePlus2, Folder, Globe, Link2, Lock, Plug, Plus, RefreshCw, Search, SquareTerminal, X } from 'lucide-react-native'
 import type { LibraryTarget, McpRow, SkillRow } from '@shared/library'
 import { matchesQuery } from '@shared/library'
 import { Text } from '@/components/ui/text'
@@ -61,10 +61,16 @@ function ItemCard({ row, targets, grid }: { row: Row; targets: LibraryTarget[]; 
         <View className={cn('flex-row items-start', D ? 'gap-2' : 'gap-2.5')}>
           <StatusDot tone={itemTone(row)} className={D ? 'mt-[5px]' : 'mt-1.5'} testID={row.outOfSync ? 'drift-dot' : undefined} label={row.outOfSync ? t('Nicht synchron') : undefined} />
           <Text className={cn('flex-1 font-medium', D ? 'text-dense leading-[18px]' : 'text-touch leading-snug')} numberOfLines={1}>{row.name}</Text>
-          {/* One switch for all its targets; per target in the details. */}
-          <View onStartShouldSetResponder={() => true}>
-            <Switch value={on} onValueChange={(v) => setEnabledAll({ kind: row.kind, name: row.name }, presentIn(row), v)} accessibilityLabel={`${row.name} ${on ? t('ausschalten') : t('einschalten')}`} />
-          </View>
+          {/* One switch for all its targets; per target in the details. Built-in servers have none (ADR 0031). */}
+          {row.kind === 'mcp' && row.builtin ? (
+            <View testID="builtin-badge" className="flex-row items-center gap-1 rounded-full bg-muted px-2 py-0.5 dark:bg-accent" {...({ dataSet: { tip: t('In jedem Hermes-Profil immer an') } } as object)}>
+              <Icon as={Lock} size={ICON - 1} tone="muted-foreground" /><Text className={META}>{t('Eingebaut')}</Text>
+            </View>
+          ) : (
+            <View onStartShouldSetResponder={() => true}>
+              <Switch value={on} onValueChange={(v) => setEnabledAll({ kind: row.kind, name: row.name }, presentIn(row), v)} accessibilityLabel={`${row.name} ${on ? t('ausschalten') : t('einschalten')}`} />
+            </View>
+          )}
         </View>
         <Text className={cn('text-muted-foreground', D ? 'text-xs leading-4' : 'text-dense')} numberOfLines={2}>
           {row.kind === 'skill' ? row.description || t('Keine Beschreibung') : row.summary}

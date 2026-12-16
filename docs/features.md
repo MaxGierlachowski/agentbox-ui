@@ -333,6 +333,34 @@ connectors. Decision and details: [ADR 0016](decisions/0016-library-skills-and-m
 - **Applies to new chats:** MCP changes take effect in new Hermes chats and newly started agents.
 - **Demo:** `/demo?tab=library` (made-up targets, skills and servers; nothing leaves the device).
 
+## Board tools for chats (built-in MCP server)
+
+Every Hermes chat can manage the board itself: *"move the deploy card to Done"*, *"what did the card about the
+invoices end with?"*, *"create a card for the migration and start it"*. Decision and details:
+[ADR 0031](decisions/0031-board-tools-for-chats.md).
+
+- **Tools:** `board_list` (by column, search text, archived / snoozed / system on request), `thread_read`
+  (title, column, agents and the latest messages; `last`, paging back with `before_message_id`, long tool
+  outputs shortened), `card_create` (prompt, title, model; `draft: true` only creates), `thread_send`,
+  `thread_interrupt`, `card_move` (`new`, `doing`, `waiting`, `done`, `auto`), `card_archive` (and
+  `restore`), `card_snooze` (`until`, `minutes` or `cancel`), `chat_list` and `chat_start` (the Chat tab,
+  never board cards), `agents_list` and `agent_timeline`, `inbox_read`.
+- **Always there:** Agentbox UI writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
+  of every profile, on start and every few seconds after (a new profile has it at once). Missing, switched
+  off or changed, it is put back; the rest of the file and its comments stay. There is no switch to turn it
+  off. After a write Hermes is asked to reload its MCP servers; if Hermes asks for confirmation, the inbox
+  says to send `/reload-mcp now` in a chat (or restart the gateway).
+- **Skills & MCPs** shows it with a *Built in* badge: no switch, no edit, no sync, no remove (the API refuses
+  those too); *Test connection* works.
+- **Hermes only:** Claude Code and Codex (the agents Paseo starts) do not get it.
+- **Safe by design:** its own token (`data/mcp-token`, only from this machine, only these actions: no
+  pairing, devices, plugins, library, files or deleting; text only). Each profile's chats reach the board of
+  *that* profile only; a profile without its own Agentbox UI gets a clear error instead of another board.
+- **Your own card:** a chat finds its own id in `$HERMES_SESSION_ID` (the tools' instructions say so).
+- **Live:** whatever a tool does shows on every open board at once, like a click in the UI. Moves by a tool
+  are recorded with `by: "mcp"`.
+- **By hand:** `agentbox-ui mcp` speaks MCP on stdin/stdout for the profile in `HERMES_HOME`.
+
 ## Plugins
 
 Additions you switch on in Settings → Plugins get their own tab next to Board and Inbox (phone bottom

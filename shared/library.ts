@@ -68,7 +68,14 @@ export type McpView = {
   enabled: boolean
   tools: { include: string[] | null; exclude: string[] | null }
 }
-export type McpRow = RowBase & { kind: 'mcp'; transport: McpTransport; summary: string; copies: Record<string, McpView> }
+export type McpRow = RowBase & {
+  kind: 'mcp'
+  transport: McpTransport
+  summary: string
+  copies: Record<string, McpView>
+  /** Part of Agentbox UI (its board tools, ADR 0031): in every Hermes profile, always on, not changeable here. */
+  builtin?: boolean
+}
 
 export type LibraryInventory = { rev: number; targets: LibraryTarget[]; skills: SkillRow[]; mcps: McpRow[]; hermesCli: boolean }
 
