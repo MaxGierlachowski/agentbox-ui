@@ -11,7 +11,7 @@ import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { SectionLabel } from '@/components/ui/section-label'
-import { Sheet } from '@/components/Sheet'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { openMenu, type MenuItem } from '@/lib/menu'
 import { modelOptions } from '@/lib/store'
 import { pickerRows, usableOptions, type PickerRow } from '@/lib/models'
@@ -75,7 +75,7 @@ export function ModelPicker({ options, value, onChange, wide }: { options: Model
         <Icon as={ChevronDown} size={14} tone="muted-foreground" />
       </Button>
       {!wide && (
-        <Sheet open={sheet} onClose={() => setSheet(false)}>
+        <BottomSheet open={sheet} onClose={() => setSheet(false)}>
           <SectionLabel className="mb-1 px-1">{t('Modell wählen')}</SectionLabel>
           <ScrollView style={{ maxHeight: height * 0.6 }} accessibilityRole="menu">
             {rows.map((r, i) => r.kind === 'provider' ? (
@@ -97,7 +97,7 @@ export function ModelPicker({ options, value, onChange, wide }: { options: Model
               </Pressable>
             ))}
           </ScrollView>
-        </Sheet>
+        </BottomSheet>
       )}
     </>
   )

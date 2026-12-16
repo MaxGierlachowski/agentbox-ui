@@ -20,7 +20,7 @@ import { TabBar, gridColumns, usePage } from '@/components/ui/page'
 import { Notice } from '@/components/ui/notice'
 import { SectionLabel } from '@/components/ui/section-label'
 import { StatusDot } from '@/components/status'
-import { Sheet } from '@/components/Sheet'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { getLibrary, loadLibrary, setEnabledAll, setLibrary, useLibrary, type Dialog } from '@/lib/library'
 import { openMenu } from '@/lib/menu'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -242,7 +242,7 @@ export function Library() {
           <Icon as={Plus} tone="primary-foreground" /><Text>{t('Hinzufügen')}</Text>
         </Button>
       )}
-      <Sheet open={addSheet} onClose={() => setAddSheet(false)}>
+      <BottomSheet open={addSheet} onClose={() => setAddSheet(false)}>
         <SectionLabel className="mb-1 px-1">{t('Hinzufügen')}</SectionLabel>
         {ADD.map((a) => (
           // The dialog opens once the sheet is gone: two modals at once fight over the focus (react-native-web's focus trap).
@@ -250,7 +250,7 @@ export function Library() {
             <Icon as={a.icon} size={18} tone="muted-foreground" /><Text className="flex-1 text-touch">{t(a.label)}</Text>
           </Pressable>
         ))}
-      </Sheet>
+      </BottomSheet>
       <Detail />
       <Dialogs />
     </View>

@@ -25,6 +25,8 @@ module.exports = {
         warning: { DEFAULT: token('warning'), foreground: token('warning-foreground') },
         info: { DEFAULT: token('info'), foreground: token('info-foreground') },
         neutral: token('neutral'),
+        // The backdrop behind a bottom sheet (bg-scrim/40).
+        scrim: token('scrim'),
       },
       // The app's in-between sizes (Tailwind has xs 12, sm 14, base 16): meta lines, chips and badges 11;
       // column and section headers 12.5 (desktop); dense titles and text with a mouse 13; text on touch

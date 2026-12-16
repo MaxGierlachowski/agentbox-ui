@@ -9,7 +9,7 @@ import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Sheet } from '@/components/Sheet'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { openSnooze } from '@/components/snooze/Snooze'
 import { archiveCard, archiveCards, isQuick, setPrefs, unsnooze, useStore } from '@/lib/store'
 import { atTime, t } from '@/lib/i18n'
@@ -103,7 +103,7 @@ export function ItemActionsHost() {
   const archived = !!item?.archivedAt
   const snoozed = !!item?.snoozedUntil
   return (
-    <Sheet open={!!item} onClose={close}>
+    <BottomSheet open={!!item} onClose={close}>
       {item && (
         <>
           <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground" numberOfLines={1}>{item.label || item.title || t('Ohne Titel')}</Text>
@@ -113,6 +113,6 @@ export function ItemActionsHost() {
           <Action icon={archived ? ArchiveRestore : Archive} label={archived ? t('Wiederherstellen') : t('Archivieren')} onPress={() => { close(); archiveCard(item.id, !archived) }} testID={id('archive')} />
         </>
       )}
-    </Sheet>
+    </BottomSheet>
   )
 }

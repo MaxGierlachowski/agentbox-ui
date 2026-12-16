@@ -21,7 +21,7 @@ import { Lightbox } from '@/components/Lightbox'
 import { FilePreview } from '@/components/files/FilePreview'
 import { FileOpenContext } from '@/components/files/FileChip'
 import { TransitionReady } from '@/components/Media'
-import { Sheet } from '@/components/Sheet'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { SyncBar } from '@/components/SyncBar'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { COLUMN_COLOR, StatusDot, agentBusy, sourceIcon } from '@/components/status'
@@ -38,7 +38,7 @@ import { haptic } from '@/lib/haptics'
 
 function ColumnSheet({ open, onClose, current, onPick }: { open: boolean; onClose: () => void; current: Column; onPick: (c: Column | 'auto') => void }) {
   return (
-    <Sheet open={open} onClose={onClose}>
+    <BottomSheet open={open} onClose={onClose}>
         <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Spalte')}</Text>
         {COLUMNS.map((c) => (
           <Pressable key={c.id} onPress={() => onPick(c.id)} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
@@ -51,7 +51,7 @@ function ColumnSheet({ open, onClose, current, onPick }: { open: boolean; onClos
           <View className="h-2.5 w-2.5" />
           <Text className="flex-1 text-touch text-muted-foreground">{t('Automatisch')}</Text>
         </Pressable>
-    </Sheet>
+    </BottomSheet>
   )
 }
 

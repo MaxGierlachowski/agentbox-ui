@@ -16,7 +16,7 @@ import { Notice } from '@/components/ui/notice'
 import { SectionLabel } from '@/components/ui/section-label'
 import { DIALOG, OVERLAY } from '@/components/ui/dialog'
 import { Markdown } from '@/components/Markdown'
-import { Sheet } from '@/components/Sheet'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { People, TONE_BADGE, TONE_DOT, TONE_TEXT, tone } from './PluginCard'
 import { openExternal } from '@/lib/desktop'
 import { cachedBoard, detailPath, movePluginItem, moveTargets, runPluginAction, usePluginView } from '@/lib/plugins'
@@ -175,7 +175,7 @@ function Properties({ s, busy, onPick }: { s: PropertiesSection; busy: string | 
           )
         })}
       </View>
-      <Sheet open={!!open} onClose={() => setOpen(null)}>
+      <BottomSheet open={!!open} onClose={() => setOpen(null)}>
         {open && (
           <>
             <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{open.label}</Text>
@@ -190,7 +190,7 @@ function Properties({ s, busy, onPick }: { s: PropertiesSection; busy: string | 
             </ScrollView>
           </>
         )}
-      </Sheet>
+      </BottomSheet>
     </Block>
   )
 }
@@ -489,7 +489,7 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
           ))}
         </ScrollView>
       )}
-      <Sheet open={sheet} onClose={() => setSheet(false)}>
+      <BottomSheet open={sheet} onClose={() => setSheet(false)}>
         <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Verschieben nach')}</Text>
         {targets.map((c) => (
           <Pressable key={c.id} onPress={() => move(c.id)} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
@@ -497,7 +497,7 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
             <Text className="flex-1 text-touch">{c.label}</Text>
           </Pressable>
         ))}
-      </Sheet>
+      </BottomSheet>
       <ConfirmDialog c={dialog} onDone={(yes) => { dialog?.resolve(yes); setDialog(null) }} />
     </View>
   )

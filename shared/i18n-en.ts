@@ -873,4 +873,6 @@ export const EN: Record<string, string> = {
   'Alle archivieren': 'Archive all',
   'Alle {n} Karten in Done archivieren': 'Archive all {n} cards in Done',
   '{n} wiederhergestellt': '{n} restored',
+  // The phone's Plugins tab and its sheet.
+  'Plugins verwalten': 'Manage plugins',
 }
