@@ -13,6 +13,7 @@ cannot be recreated.
 | `data/devices.json` | paired devices (allow-list) and local browser sessions | Every device must pair again. |
 | `data/vapid.json`, `data/push.json` | Web Push key pair and push subscriptions | Browsers must enable notifications again. |
 | `data/board.json` | manual column choices ("Done"), drafts, snoozed cards | Cards fall back to automatic columns. |
+| `data/mcp-token` | token of the built-in MCP server (board tools for chats, ADR 0031) | A new one is made on the next start; Hermes chats pick it up on their next tool call. |
 | `data/inbox.json` | inbox history (30 days) | History is empty; open requests come back from Hermes. |
 | `data/media/` | uploaded images and voice messages | Old messages show placeholders. |
 | `.env` | `AGENTBOX_UI_TOKEN` (local login) and your settings | A new token is generated; browsers sign in again. |

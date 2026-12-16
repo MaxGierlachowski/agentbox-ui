@@ -397,7 +397,9 @@ test('API: behind auth, live inventory without secrets, add + test-free round tr
     let inv = await (await api('/api/library')).json();
     assert.deepEqual(inv.targets.map((t) => t.id), ['hermes', 'claude']);
     assert.ok(!JSON.stringify(inv).includes(SECRET));
-    assert.deepEqual(inv.mcps[0].copies.hermes.env, [{ key: 'GITHUB_TOKEN', set: true, ref: null }]);
+    assert.deepEqual(inv.mcps.find((r) => r.name === 'github').copies.hermes.env, [{ key: 'GITHUB_TOKEN', set: true, ref: null }]);
+    // The built-in board tools (ADR 0031) are there too, marked and locked.
+    assert.equal(inv.mcps.find((r) => r.name === 'agentbox-ui').builtin, true);
     const add = await api('/api/library/mcps', { method: 'POST', body: JSON.stringify({ paste: '{"mcpServers":{"time":{"command":"uvx","args":["mcp-server-time"]}}}', targets: ['kind:claude', 'hermes'] }) });
     assert.equal(add.status, 200);
     const sync = await api('/api/library/skills/pdf/sync', { method: 'POST', body: JSON.stringify({ source: 'hermes', targets: ['claude'] }) });

@@ -1,0 +1,422 @@
+// `agentbox-ui mcp`: the built-in MCP server (stdio, ADR 0031). Chats (Hermes, Claude Code, Codex …) manage
+// the Agentbox UI board with it: list and search cards, read threads, create and start cards, write into a
+// thread, move cards between columns, archive, snooze, the Chat tab, agents and the inbox.
+//
+// It has no logic of its own: every tool is one or a few calls of the backend's REST API on loopback, with the
+// MCP token (src/mcp-access.mjs), so changes reach the UI live over the same SSE path as UI actions. The
+// backend serves one Hermes profile (ADR 0020); these tools see that profile's board only.
+
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
+
+const COLUMNS = ['new', 'doing', 'waiting', 'done'];
+const ID_HINT = 'Card/session id as returned by board_list (a Hermes session id, or "draft:…" for a card that was not started yet).';
+
+export const INSTRUCTIONS = `Tools of Agentbox UI, the Kanban board for Hermes chats. Every card is one Hermes chat (session).
+Columns: new (created, not answered yet), doing (an agent works on it), waiting (waits for the user), done (finished; only a person or these tools move a card there).
+The Chat tab holds one-message chats; they never appear on the board (use chat_list / chat_start for them).
+Your own chat: Hermes puts your session id into the terminal environment as HERMES_SESSION_ID (run \`echo $HERMES_SESSION_ID\` with the terminal tool); use it as session_id to act on your own card.
+Ids: board_list returns them. Nothing is ever deleted: archive cards instead (card_archive), they can be restored.`;
+
+/** Tool definitions (JSON Schema inputs). Kept in step with SCOPE in src/mcp-access.mjs. */
+export const TOOLS = [
+  {
+    name: 'board_list',
+    description: 'List or search the cards on the Agentbox UI board, newest first. One line per card: id, column, title, what it is doing. Use `query` to search titles and message text. Snoozed and archived cards are left out unless asked for.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        column: { type: 'string', enum: COLUMNS, description: 'Only cards in this column.' },
+        query: { type: 'string', description: 'Search text (titles and messages).' },
+        archived: { type: 'string', enum: ['exclude', 'include', 'only'], description: 'Archived cards: left out (default), included, or only them.' },
+        snoozed: { type: 'boolean', description: 'Include snoozed cards (default false).' },
+        system: { type: 'boolean', description: 'Include cron/webhook/system runs (default false).' },
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'At most this many cards (default 30).' },
+      },
+    },
+    annotations: { title: 'List board cards', readOnlyHint: true },
+  },
+  {
+    name: 'thread_read',
+    description: 'Read a card\'s thread: its metadata (title, column, status, agents) and its latest messages, oldest first. Long tool outputs are shortened. Page further back with before_message_id (the lowest #id you got).',
+    inputSchema: {
+      type: 'object',
+      required: ['session_id'],
+      properties: {
+        session_id: { type: 'string', description: ID_HINT },
+        last: { type: 'integer', minimum: 1, maximum: 200, description: 'How many of the latest messages (default 20).' },
+        before_message_id: { type: 'integer', minimum: 1, description: 'Only messages older than this message id (paging back).' },
+        max_chars: { type: 'integer', minimum: 100, maximum: 20000, description: 'Cut each message after this many characters (default 2000; tool outputs 300).' },
+      },
+    },
+    annotations: { title: 'Read a thread', readOnlyHint: true },
+  },
+  {
+    name: 'card_create',
+    description: 'Create a new card (a new Hermes chat) on the board and start it with the prompt; it appears in New and moves to Doing once the agent works. With draft=true the card is only created and waits in New until someone starts it (card_move to doing, or thread_send).',
+    inputSchema: {
+      type: 'object',
+      required: ['prompt'],
+      properties: {
+        prompt: { type: 'string', description: 'The first message for the agent.' },
+        title: { type: 'string', description: 'Card title (default: from the prompt).' },
+        model: { type: 'string', description: 'Model id, only if a specific one is wanted (default: the profile\'s model).' },
+        provider: { type: 'string', description: 'Provider of that model, if needed.' },
+        draft: { type: 'boolean', description: 'Only create, do not start (default false).' },
+      },
+    },
+    annotations: { title: 'Create a card', destructiveHint: false },
+  },
+  {
+    name: 'thread_send',
+    description: 'Send a message into an existing card\'s thread (like typing in the UI). A draft card is started with it. If the agent is busy, the message waits in its queue.',
+    inputSchema: {
+      type: 'object',
+      required: ['session_id', 'text'],
+      properties: { session_id: { type: 'string', description: ID_HINT }, text: { type: 'string', description: 'The message.' } },
+    },
+    annotations: { title: 'Send a message', destructiveHint: false },
+  },
+  {
+    name: 'thread_interrupt',
+    description: 'Stop the turn the agent of a card is running right now (like the stop button).',
+    inputSchema: { type: 'object', required: ['session_id'], properties: { session_id: { type: 'string', description: ID_HINT } } },
+    annotations: { title: 'Interrupt a turn', destructiveHint: false },
+  },
+  {
+    name: 'card_move',
+    description: 'Move a card to another column: new, doing, waiting or done; "auto" hands the column back to the board\'s own rules. Done stays until someone writes in the thread again. Moving a draft to doing starts it.',
+    inputSchema: {
+      type: 'object',
+      required: ['session_id', 'column'],
+      properties: { session_id: { type: 'string', description: ID_HINT }, column: { type: 'string', enum: [...COLUMNS, 'auto'] } },
+    },
+    annotations: { title: 'Move a card', destructiveHint: false, idempotentHint: true },
+  },
+  {
+    name: 'card_archive',
+    description: 'Archive cards (they leave the board, nothing is deleted; new activity brings a card back) or, with restore=true, put archived cards back. Also works for Chat-tab entries.',
+    inputSchema: {
+      type: 'object',
+      required: ['session_ids'],
+      properties: {
+        session_ids: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 100, description: 'Card ids (not drafts).' },
+        restore: { type: 'boolean', description: 'Restore instead of archive (default false).' },
+      },
+    },
+    annotations: { title: 'Archive or restore cards', destructiveHint: false, idempotentHint: true },
+  },
+  {
+    name: 'card_snooze',
+    description: 'Snooze a card (or Chat-tab entry) until a time: it hides and comes back then, or earlier on new activity. Give `until` (ISO date-time or unix seconds) or `minutes`; cancel=true ends a snooze.',
+    inputSchema: {
+      type: 'object',
+      required: ['session_id'],
+      properties: {
+        session_id: { type: 'string', description: ID_HINT },
+        until: { type: 'string', description: 'When it comes back: ISO 8601 (e.g. 2026-12-17T09:00:00+01:00) or unix seconds.' },
+        minutes: { type: 'number', minimum: 1, description: 'Or: come back in this many minutes.' },
+        cancel: { type: 'boolean', description: 'End the snooze now instead.' },
+      },
+    },
+    annotations: { title: 'Snooze a card', destructiveHint: false },
+  },
+  {
+    name: 'chat_list',
+    description: 'List the Chat tab: one-message chats (quick questions), newest first, with their reply counts. They are not board cards.',
+    inputSchema: { type: 'object', properties: { limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Default 20.' } } },
+    annotations: { title: 'List Chat-tab chats', readOnlyHint: true },
+  },
+  {
+    name: 'chat_start',
+    description: 'Start a new chat in the Chat tab (a quick question that should not become a board card). Read the answer later with thread_read.',
+    inputSchema: {
+      type: 'object',
+      required: ['text'],
+      properties: { text: { type: 'string' }, model: { type: 'string' }, provider: { type: 'string' } },
+    },
+    annotations: { title: 'Start a quick chat', destructiveHint: false },
+  },
+  {
+    name: 'agents_list',
+    description: 'The agents working for a card: Paseo agents and Hermes subagents it started or steers, with state. Read one with agent_timeline.',
+    inputSchema: { type: 'object', required: ['session_id'], properties: { session_id: { type: 'string', description: ID_HINT } } },
+    annotations: { title: 'List a card\'s agents', readOnlyHint: true },
+  },
+  {
+    name: 'agent_timeline',
+    description: 'Read an agent\'s timeline (its messages and tool calls), latest last. agent_id from agents_list: a Paseo agent id or "hermes:…".',
+    inputSchema: {
+      type: 'object',
+      required: ['agent_id'],
+      properties: { agent_id: { type: 'string' }, limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Latest entries (default 30).' } },
+    },
+    annotations: { title: 'Read an agent timeline', readOnlyHint: true },
+  },
+  {
+    name: 'inbox_read',
+    description: 'Read the Agentbox UI inbox: open requests (approvals, questions, agent permissions waiting for a person) and the latest notifications.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: { type: 'integer', minimum: 1, maximum: 200, description: 'Latest notifications (default 20).' },
+        unread_only: { type: 'boolean', description: 'Only unread notifications.' },
+      },
+    },
+    annotations: { title: 'Read the inbox', readOnlyHint: true },
+  },
+];
+
+// ---------- formatting ----------
+const one = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
+const cut = (s, n) => { const t = String(s ?? '').trim(); return t.length > n ? `${t.slice(0, n)}… [${t.length - n} more chars]` : t; };
+const iso = (sec) => (sec ? new Date(sec * 1000).toISOString().replace(/\.\d+Z$/, 'Z') : '');
+
+export function cardLine(c) {
+  const flags = [
+    c.draft && 'draft',
+    c.running && 'running',
+    c.pending?.length && 'needs-you',
+    c.override && 'moved-by-hand',
+    c.snoozedUntil && `snoozed-until ${iso(c.snoozedUntil)}`,
+    c.archivedAt && 'archived',
+    c.paseo?.length && `${c.paseo.length} agent${c.paseo.length > 1 ? 's' : ''}`,
+  ].filter(Boolean);
+  return `${c.id} | ${c.column} | ${one(c.title, 80)}${flags.length ? ` | ${flags.join(', ')}` : ''} | updated ${iso(c.updatedAt)}${c.activity ? ` | ${one(c.activity, 140)}` : ''}`;
+}
+
+function cardHeader(c) {
+  const lines = [
+    `id: ${c.id}`,
+    `title: ${c.title}`,
+    `column: ${c.column}${c.override ? ' (moved by hand)' : ''}${c.running ? ', running' : ''}`,
+    `created: ${iso(c.createdAt)} · updated: ${iso(c.updatedAt)} · messages: ${c.messageCount ?? 0}`,
+  ];
+  if (c.quick) lines.push('chat tab: yes (not a board card)');
+  if (c.snoozedUntil) lines.push(`snoozed until: ${iso(c.snoozedUntil)}`);
+  if (c.archivedAt) lines.push(`archived: ${iso(c.archivedAt)}`);
+  if (c.activity) lines.push(`activity: ${one(c.activity, 220)}`);
+  for (const p of c.pending || []) lines.push(`waiting for a person: ${p.kind} ${one(p.description || p.command || p.question, 200)}`);
+  if (c.paseo?.length) lines.push(`agents: ${c.paseo.map((a) => `${a.id} (${a.state})`).join(', ')}`);
+  return lines.join('\n');
+}
+
+function messageLine(m, max) {
+  const head = `#${m.id ?? '-'} ${m.role}${m.toolName ? ` ${m.toolName}` : ''} ${iso(m.ts)}`;
+  let body;
+  if (m.role === 'paseo') body = `agent ${m.paseo?.action || ''} ${m.paseo?.agentId || m.paseo?.ref || ''} ${m.paseo?.title ? `"${one(m.paseo.title, 80)}"` : ''}`.trim();
+  else if (m.role === 'event') body = `${m.event?.source ? `[${m.event.source}] ` : ''}${cut(m.text, max)}`;
+  else body = cut(m.text, m.role === 'tool' ? Math.min(300, max) : max);
+  const extra = [];
+  if (m.attachments?.length) extra.push(`attachments: ${m.attachments.map((a) => a.name || a.kind).join(', ')}`);
+  if (m.outbox) extra.push(`(${m.outbox.status})`);
+  return `${head}\n${body}${extra.length ? `\n${extra.join(' ')}` : ''}`;
+}
+
+// ---------- the tools ----------
+const str = (v, name) => { if (typeof v !== 'string' || !v.trim()) throw new Error(`${name} is required`); return v.trim(); };
+const enc = encodeURIComponent;
+
+function parseWhen({ until, minutes }) {
+  if (minutes != null) {
+    const m = Number(minutes);
+    if (!(m > 0)) throw new Error('minutes must be positive');
+    return Math.round(Date.now() / 1000 + m * 60);
+  }
+  if (until == null || until === '') throw new Error('give until or minutes');
+  if (/^\d+(\.\d+)?$/.test(String(until).trim())) return Number(until);
+  const ms = Date.parse(String(until));
+  if (!Number.isFinite(ms)) throw new Error(`until is not a date: ${until}`);
+  return Math.round(ms / 1000);
+}
+
+/**
+ * Runs a tool. `api(method, path, body?)` calls the backend and resolves with the JSON body (throws on errors).
+ * Returns the text for the chat.
+ */
+export async function runTool(name, args, api) {
+  args ||= {};
+  switch (name) {
+    case 'board_list': {
+      const limit = Math.min(Math.max(Number(args.limit) || 30, 1), 200);
+      const archived = args.archived || 'exclude';
+      let cards;
+      if (args.query && String(args.query).trim()) {
+        const r = await api('GET', `/api/search?q=${enc(String(args.query).trim())}${archived !== 'exclude' ? '&archived=1' : ''}`);
+        const seen = new Set();
+        cards = [...r.title, ...r.content].map((h) => h.session).filter((c) => c && !seen.has(c.id) && seen.add(c.id));
+        cards = cards.filter((c) => !c.quick);
+        if (archived === 'only') cards = cards.filter((c) => c.archived || c.archivedAt);
+        if (archived === 'exclude') cards = cards.filter((c) => !c.archived && !c.archivedAt);
+      } else {
+        cards = [];
+        if (archived !== 'only') cards.push(...(await api('GET', `/api/sessions?limit=200${args.system ? '&system=1' : ''}`)).sessions);
+        if (archived !== 'exclude') cards.push(...(await api('GET', `/api/board/archive?limit=${Math.min(limit * 2, 500)}`)).sessions.map((c) => ({ archivedAt: c.archivedAt || 1, ...c })));
+      }
+      if (!args.system) cards = cards.filter((c) => !c.system);
+      if (!args.snoozed) cards = cards.filter((c) => !c.snoozedUntil);
+      if (args.column) cards = cards.filter((c) => c.column === args.column);
+      cards.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      const total = cards.length;
+      cards = cards.slice(0, limit);
+      if (!cards.length) return 'No cards match.';
+      return `${cards.length}${total > cards.length ? ` of ${total}` : ''} card(s), newest first. Fields: id | column | title | flags | updated | activity\n${cards.map(cardLine).join('\n')}`;
+    }
+    case 'thread_read': {
+      const id = str(args.session_id, 'session_id');
+      const last = Math.min(Math.max(Number(args.last) || 20, 1), 200);
+      const max = Math.min(Math.max(Number(args.max_chars) || 2000, 100), 20000);
+      const r = await api('GET', `/api/sessions/${enc(id)}`);
+      let msgs;
+      let hasMore;
+      if (args.before_message_id) {
+        const p = await api('GET', `/api/sessions/${enc(id)}/messages?before=${Number(args.before_message_id)}&limit=${last}`);
+        msgs = p.messages; hasMore = p.hasMore;
+      } else {
+        msgs = r.messages; hasMore = r.hasMore;
+        // The first window is the latest 60; page back for more.
+        while (msgs.length < last && hasMore) {
+          const oldest = msgs.find((m) => m.id != null)?.id;
+          if (!oldest) break;
+          const p = await api('GET', `/api/sessions/${enc(id)}/messages?before=${oldest}&limit=${Math.min(last - msgs.length, 200)}`);
+          msgs = [...p.messages, ...msgs]; hasMore = p.hasMore;
+        }
+      }
+      const shown = msgs.slice(-last);
+      const older = hasMore || shown.length < msgs.length;
+      const lowest = shown.find((m) => m.id != null)?.id;
+      return `${cardHeader(r.session)}\n\n${shown.length} message(s)${older && lowest ? `; older ones exist (before_message_id=${lowest})` : ''}:\n\n${shown.map((m) => messageLine(m, max)).join('\n\n')}`;
+    }
+    case 'card_create': {
+      const prompt = str(args.prompt, 'prompt');
+      const body = { text: prompt, ...(args.title ? { title: String(args.title) } : {}), ...(args.model ? { model: String(args.model) } : {}), ...(args.provider ? { provider: String(args.provider) } : {}), ...(args.draft ? { draft: true } : {}) };
+      const { session } = await api('POST', '/api/sessions', body);
+      if (!session) throw new Error('the card was not created');
+      return `${args.draft ? 'Created (not started)' : 'Created and started'}: ${cardLine(session)}`;
+    }
+    case 'thread_send': {
+      const id = str(args.session_id, 'session_id');
+      const { session } = await api('POST', `/api/sessions/${enc(id)}/messages`, { text: str(args.text, 'text') });
+      return `Sent.${session ? ` ${cardLine(session)}` : ''}`;
+    }
+    case 'thread_interrupt': {
+      const id = str(args.session_id, 'session_id');
+      await api('POST', `/api/sessions/${enc(id)}/interrupt`, {});
+      return `Interrupt sent to ${id}.`;
+    }
+    case 'card_move': {
+      const id = str(args.session_id, 'session_id');
+      const column = str(args.column, 'column');
+      if (![...COLUMNS, 'auto'].includes(column)) throw new Error(`column must be one of ${[...COLUMNS, 'auto'].join(', ')}`);
+      const r = await api('POST', `/api/sessions/${enc(id)}/column`, { column });
+      if (!r.session) throw new Error('card not found');
+      return `${r.replaced ? `Started draft ${r.replaced}. ` : ''}${cardLine(r.session)}`;
+    }
+    case 'card_archive': {
+      const ids = Array.isArray(args.session_ids) ? args.session_ids.map(String).filter(Boolean) : [];
+      if (!ids.length) throw new Error('session_ids is required');
+      const lines = [];
+      for (const id of ids.slice(0, 100)) {
+        try {
+          const r = await api(args.restore ? 'DELETE' : 'PUT', `/api/sessions/${enc(id)}/archive`, {});
+          lines.push(`${args.restore ? 'restored' : 'archived'}: ${cardLine(r.session)}`);
+        } catch (err) { lines.push(`${id}: ${err.message}`); }
+      }
+      return lines.join('\n');
+    }
+    case 'card_snooze': {
+      const id = str(args.session_id, 'session_id');
+      if (args.cancel) {
+        const r = await api('DELETE', `/api/sessions/${enc(id)}/snooze`);
+        return `Snooze ended: ${cardLine(r.session)}`;
+      }
+      const until = parseWhen(args);
+      const r = await api('PUT', `/api/sessions/${enc(id)}/snooze`, { until });
+      return `Snoozed until ${iso(until)}: ${cardLine(r.session)}`;
+    }
+    case 'chat_list': {
+      const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100);
+      const r = await api('GET', `/api/quick?limit=${limit}`);
+      if (!r.items.length) return 'The Chat tab is empty.';
+      return `${r.items.length} chat(s), newest first (profile ${r.profile?.label || r.profile?.id || '?'}). Fields: id | status | message | replies\n${r.items.map((it) => `${it.id} | ${it.running ? 'running' : it.archivedAt ? 'archived' : it.snoozedUntil ? 'snoozed' : 'idle'} | ${one(it.message?.text, 120)} | ${it.replies} repl${it.replies === 1 ? 'y' : 'ies'}${it.lastReplyAt ? `, last ${iso(it.lastReplyAt)}` : ''}`).join('\n')}`;
+    }
+    case 'chat_start': {
+      const text = str(args.text, 'text');
+      const { item } = await api('POST', '/api/quick', { text, ...(args.model ? { model: String(args.model) } : {}), ...(args.provider ? { provider: String(args.provider) } : {}) });
+      return `Started chat ${item.id} in the Chat tab. Read the answer with thread_read(session_id="${item.id}").`;
+    }
+    case 'agents_list': {
+      const id = str(args.session_id, 'session_id');
+      const r = await api('GET', `/api/sessions/${enc(id)}/paseo`);
+      if (!r.agents?.length) return `No agents linked to ${id}.${r.connected ? '' : ' (Paseo is not connected; only Hermes subagents are known.)'}`;
+      return `${r.agents.length} agent(s). Fields: id | provider | state | title | relation\n${r.agents.map((a) => `${a.id} | ${a.provider || 'paseo'} | ${a.state || a.status || '?'} | ${one(a.title, 80)} | ${a.rel || ''}${a.pendingPermissions?.length ? ' | needs permission' : ''}`).join('\n')}`;
+    }
+    case 'agent_timeline': {
+      const id = str(args.agent_id, 'agent_id');
+      const limit = Math.min(Math.max(Number(args.limit) || 30, 1), 200);
+      const p = /^hermes:/i.test(id) ? `/api/agents/${enc(id)}/timeline?limit=${limit}` : `/api/paseo/agents/${enc(id.toLowerCase())}/timeline?limit=${limit}`;
+      if (!/^hermes:/i.test(id) && !/^[0-9a-f-]{36}$/i.test(id)) throw new Error('agent_id must be a full Paseo agent id or "hermes:…"');
+      const r = await api('GET', p);
+      const items = (r.items || []).slice(-limit);
+      const a = r.agent || {};
+      return `agent ${a.id || id}${a.title ? ` "${one(a.title, 80)}"` : ''} · ${a.state || a.status || '?'}${r.hasOlder ? ' · older entries exist' : ''}\n\n${items.map((it) => `${it.role}${it.toolName ? ` ${it.toolName}` : ''} ${iso(it.ts)}: ${it.role === 'todo' ? (it.todos || []).map((t) => `[${t.done ? 'x' : ' '}] ${t.text}`).join('; ') : cut(it.summary || it.text, it.role === 'tool' ? 300 : 2000)}`).join('\n') || '(empty)'}`;
+    }
+    case 'inbox_read': {
+      const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 200);
+      const r = await api('GET', '/api/inbox');
+      const open = (r.open || []).map((o) => `OPEN ${o.kind} | ${o.sessionId || o.agentId || ''} | ${one(o.title, 80)} | ${one(o.prompt?.description || o.prompt?.command || o.prompt?.question || o.text || '', 160)}`);
+      let items = r.items || [];
+      if (args.unread_only) items = items.filter((i) => !i.read);
+      items = items.slice(0, limit).map((i) => `${i.read ? '' : '[unread] '}${iso(i.at)} | ${i.group || i.source || i.kind || ''} | ${one(i.title, 100)}${i.sessionId ? ` | ${i.sessionId}` : ''}${i.text ? ` | ${one(i.text, 160)}` : ''}`);
+      return `${open.length} open request(s), ${r.unread ?? 0} unread.\n${[...open, ...items].join('\n') || '(nothing)'}`;
+    }
+    default:
+      throw new Error(`unknown tool: ${name}`);
+  }
+}
+
+/** The MCP server over `api`. */
+export function createMcpServer({ api, version = '0.0.0' }) {
+  const server = new Server({ name: 'agentbox-ui', version }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+  server.setRequestHandler(CallToolRequestSchema, async (req) => {
+    const { name, arguments: args } = req.params;
+    try {
+      return { content: [{ type: 'text', text: await runTool(name, args, api) }] };
+    } catch (err) {
+      return { isError: true, content: [{ type: 'text', text: `Error: ${err.message}` }] };
+    }
+  });
+  return server;
+}
+
+/**
+ * fetch-based client of the backend for the MCP process. `target()` says where the backend is and its token
+ * ({ url, token }); asked on every call, so a backend that starts (or moves) later is found.
+ */
+export function backendApi({ target, fetchImpl = fetch }) {
+  return async (method, p, body) => {
+    const { url, token } = target();
+    const base = url.replace(/\/$/, '');
+    let res;
+    try {
+      res = await fetchImpl(`${base}${p}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+    } catch (err) {
+      throw new Error(`Agentbox UI backend not reachable at ${base} (${err.cause?.code || err.message})`);
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
+    return data;
+  };
+}
+
+/** `agentbox-ui mcp`: stdio until the client closes. */
+export async function runStdio({ target, version }) {
+  const server = createMcpServer({ api: backendApi({ target }), version });
+  await server.connect(new StdioServerTransport());
+}

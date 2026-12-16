@@ -34,9 +34,14 @@ export class Library extends EventEmitter {
    * @param {object} [o.env]       AGENTBOX_UI_CLAUDE_DIR, CODEX_HOME, AGENTBOX_UI_LIBRARY_TARGETS
    * @param {string} [o.hermesBin] the hermes CLI ('' = never call it)
    * @param {number} [o.intervalS] polling interval for outside changes
+   * @param {{ names?: string[], beforeScan?: () => void }} [o.builtin] MCP servers that are part of Agentbox UI
+   *   (ADR 0031): shown as built in, never added, edited, synced, switched off or removed here; beforeScan puts
+   *   them back where they belong before every scan.
    */
-  constructor({ dataDir, home = os.homedir(), hermesHome, paseoHome, env = process.env, hermesBin = 'hermes', intervalS = 10 }) {
+  constructor({ dataDir, home = os.homedir(), hermesHome, paseoHome, env = process.env, hermesBin = 'hermes', intervalS = 10, builtin = {} }) {
     super();
+    this.builtin = new Set(builtin.names || []);
+    this.beforeScan = builtin.beforeScan || null;
     this.home = home;
     this.opts = { home, hermesHome, paseoHome, env };
     this.hermesBin = hermesBin;
@@ -63,6 +68,10 @@ export class Library extends EventEmitter {
   #skillStashDir(t) { return path.join(this.dir, 'disabled', t.id.replace(/[^A-Za-z0-9._-]/g, '_')); }
 
   refresh() { this.targets = discoverTargets(this.opts); return this.targets; }
+  /** Built-in servers (ADR 0031) are not changed through the library: 403. */
+  #locked(name) {
+    if (this.builtin.has(name)) throw err(`${name} is built into Agentbox UI and cannot be changed in the library`, 403);
+  }
   target(id) {
     const t = this.targets.find((x) => x.id === id) || this.refresh().find((x) => x.id === id);
     if (!t) throw err(`unknown target ${id}`, 404);
@@ -165,7 +174,8 @@ export class Library extends EventEmitter {
       const r = row('mcp', name, copies, mcpHash);
       const main = copies[r.ref] || Object.values(copies)[0];
       return {
-        ...r, kind: 'mcp', transport: main.transport, summary: main.transport === 'stdio' ? [main.command, ...maskArgs(main.args)].join(' ') : maskUrl(main.url),
+        // Built in (ADR 0031): per profile on purpose (each names its own home), so never "not in sync".
+        ...r, kind: 'mcp', ...(this.builtin.has(name) ? { builtin: true, outOfSync: false } : {}), transport: main.transport, summary: main.transport === 'stdio' ? [main.command, ...maskArgs(main.args)].join(' ') : maskUrl(main.url),
         copies: Object.fromEntries(Object.entries(copies).map(([id, m]) => [id, view(m)])),
       };
     }).sort((a, b) => a.name.localeCompare(b.name));
@@ -192,6 +202,7 @@ export class Library extends EventEmitter {
   /** Re-reads everything; auto-sync items propagate outside changes; emits "change" when a row changed. */
   scan(reason = 'poll') {
     try {
+      if (this.beforeScan) { try { this.beforeScan(); } catch (e) { console.error('library: built-in servers', e.message); } }
       this.refresh();
       let inv = this.inventory();
       if (this.#autoSync(inv)) inv = this.inventory();
@@ -214,6 +225,7 @@ export class Library extends EventEmitter {
     for (const [key, item] of Object.entries(this.manifest.items)) {
       if (!item.autoSync) continue;
       const [kind, name] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+      if (kind === 'mcp' && this.builtin.has(name)) continue;
       const row = (kind === 'skill' ? inv.skills : inv.mcps).find((r) => r.name === name);
       if (!row) continue;
       const set = this.resolve(item.targets);
@@ -531,6 +543,7 @@ export class Library extends EventEmitter {
     const models = paste != null ? parsePasted(paste, name ? cleanName(name, 'server name') : null) : [fromInput(cleanName(name, 'server name'), input)];
     for (const m of models) {
       cleanName(m.name, 'server name');
+      this.#locked(m.name);
       if (m.transport === 'stdio' ? !m.command : !m.url) throw err(`${m.name}: needs a command or a url`);
     }
     const clash = models.flatMap((m) => ids.filter((id) => this.serversOf(this.target(id))[m.name]).map((id) => `${m.name} (${this.target(id).label})`));
@@ -548,6 +561,7 @@ export class Library extends EventEmitter {
 
   /** Edits one target's copy (write-only secrets merged from it); a managed server's other targets follow. */
   updateMcp(name, { target, input, propagate = true }) {
+    this.#locked(name);
     const t = this.#writable(this.target(target));
     const prev = this.#server(t, name);
     const m = fromInput(name, input, prev);
@@ -570,6 +584,7 @@ export class Library extends EventEmitter {
   }
 
   syncMcp(name, { source, targets, dryRun = false, auto = false, track = true }) {
+    this.#locked(name);
     const src = this.target(source);
     const m = this.#server(src, name);
     const dests = [...new Set(targets)].filter((id) => id !== src.id).map((id) => this.target(id));
@@ -608,6 +623,7 @@ export class Library extends EventEmitter {
   }
 
   removeMcp(name, { targets }) {
+    this.#locked(name);
     const ids = [...new Set(targets || [])];
     if (!ids.length) throw err('no target selected');
     const tx = this.#tx(`remove MCP ${name}`);
@@ -628,6 +644,7 @@ export class Library extends EventEmitter {
   }
 
   setMcpEnabled(name, { target, enabled }) {
+    this.#locked(name);
     const t = this.#writable(this.target(target));
     const m = this.#server(t, name);
     const tx = this.#tx(`${enabled ? 'enable' : 'disable'} MCP ${name}`);
@@ -646,6 +663,7 @@ export class Library extends EventEmitter {
   /** The target set of an item ("always synced") and whether outside changes propagate by themselves. */
   setItem(kind, name, { targets, autoSync, mode }) {
     if (!['skill', 'mcp'].includes(kind)) throw err('kind must be skill or mcp');
+    if (kind === 'mcp') this.#locked(name);
     const key = `${kind}:${name}`;
     const inv = this.inventory();
     const row = (kind === 'skill' ? inv.skills : inv.mcps).find((r) => r.name === name);

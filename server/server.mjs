@@ -49,6 +49,9 @@ import { QuickChats, parseFeedCursor, profileOf, threadSummary } from './src/qui
 import { Snoozes, parseUntil, wakesOn } from './src/snooze.mjs';
 import { Archives, parseArchiveCursor } from './src/archive.mjs';
 import { LiveStream, buildReader } from './src/live.mjs';
+import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
+import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
+import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 
 const cfg = loadConfig(process.argv.slice(2));
@@ -102,6 +105,9 @@ const syncIrohAccess = () => {
 };
 setInterval(syncIrohAccess, 30000);
 const board = new Board(cfg.dataDir);
+// The built-in MCP server's own token (ADR 0031, src/mcp-access.mjs): data/mcp-token, scoped to the board tools.
+const MCP_TOKEN_PATH = path.join(cfg.dataDir, MCP_TOKEN_FILE);
+const MCP_TOKEN = ensureMcpToken(MCP_TOKEN_PATH);
 // The Chat tab's sessions (ADR 0022): marked when created, never board cards.
 const quick = new QuickChats(cfg.dataDir);
 // Snoozed board cards (ADR 0026) and Chat-tab entries (ADR 0027): hidden until their time or new activity.
@@ -113,7 +119,7 @@ const archives = new Archives([board, quick], { storeOf: (id) => (quick.has(id) 
 let plugins = null;
 // Skills and MCP servers of every target; changes reach the clients as `library` events (they refetch).
 const library = cfg.library.enabled
-  ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, paseoHome: cfg.paseoHome, env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS })
+  ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, paseoHome: cfg.paseoHome, env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS, builtin: { names: [MCP_NAME], beforeScan: () => ensureMcp() } })
   : null;
 const outbox = new Outbox(board);
 const gateway = new HermesGateway({ hermesHome: HERMES_HOME });
@@ -1450,6 +1456,8 @@ function proxyUser(req) {
   return crypto.timingSafeEqual(sha256(given), PROXY_SECRET_HASH) ? user.slice(0, 120) : null;
 }
 function authorized(req, url) {
+  // The MCP server (`agentbox-ui mcp`) on this machine, in every auth mode; mcpAllowed() limits what it may call.
+  if (isLocal(req) && sameSecret(bearer(req), MCP_TOKEN)) return { via: 'mcp' };
   if (cfg.auth === 'proxy') {
     const user = proxyUser(req);
     if (!user) return null;
@@ -1489,6 +1497,7 @@ function fail(req) {
 // Up to MAX_FILES files of MAX_FILE_BYTES each as base64, plus images: room for a full message.
 const MAX_BODY = 200 * 1024 * 1024;
 async function readJson(req) {
+  if (req.jsonBody !== undefined) return req.jsonBody; // read once already (the MCP token's body check)
   const chunks = [];
   let size = 0;
   for await (const c of req) {
@@ -1582,7 +1591,9 @@ const server = http.createServer(async (req, res) => {
     // no board token); through the proxy only its own authentication counts.
     if (p === '/api/notify' && req.method === 'POST') {
       const notifyOk = sameSecret(bearer(req), cfg.notifyToken) && (cfg.auth !== 'proxy' || isLocal(req));
-      const by = notifyOk ? 'notify-token' : authorized(req, url) ? cfg.auth : null;
+      const who = notifyOk ? null : authorized(req, url);
+      // The MCP token cannot notify (ADR 0031: the board tools only).
+      const by = notifyOk ? 'notify-token' : who && who.via !== 'mcp' ? cfg.auth : null;
       if (!by) return send(res, 401, { error: 'unauthorized' });
       const item = inbox.add(parseNotify(await readNotifyBody(req)));
       notifyAutomation(item);
@@ -1596,8 +1607,18 @@ const server = http.createServer(async (req, res) => {
 
     const auth = authorized(req, url);
     if (!auth) return send(res, 401, { error: 'unauthorized' });
-    // Who did something, for logs and inbox entries: the paired device, the proxy's user or "token".
+    // Who did something, for logs and inbox entries: the paired device, the proxy's user, "token" or "mcp".
     const actor = auth.device?.name || auth.user || auth.via;
+    // The MCP token (ADR 0031): the board tools' routes only, text-only bodies.
+    if (auth.via === 'mcp') {
+      if (!mcpAllowed(req.method, p)) return send(res, 403, { error: 'not available to the MCP token' });
+      if (req.method !== 'GET') {
+        req.jsonBody = await readJson(req);
+        const why = mcpBodyError(req.jsonBody);
+        if (why) return send(res, 400, { error: why });
+        console.log(`mcp: ${req.method} ${p}`);
+      }
+    }
 
     // ---- plugins: catalog, settings, views and actions (src/plugins/host.mjs) ----
     if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return plugins.http(req, res, { url, path: p, actor, send });
@@ -1880,8 +1901,9 @@ const server = http.createServer(async (req, res) => {
       }
       const card = cardById(id);
       if (!card) return send(res, 404, { error: 'not found' });
-      // Follow the session live on our gateway socket (history comes from state.db).
-      openFollow = id;
+      // Follow the session live on our gateway socket (history comes from state.db). A chat reading a
+      // thread through the MCP tools does not count as the thread open in the UI.
+      if (auth.via !== 'mcp') openFollow = id;
       follow(id);
       reconcileOutbox(id); // a message that just landed in the transcript must not show twice
       // Latest window + hasMore; ?around=<message id> (a search hit) widens it back to that message.
@@ -1978,6 +2000,8 @@ const server = http.createServer(async (req, res) => {
           return send(res, 200, { session: cardById(newId), replaced: id });
         }
         if (column === 'done') {
+          // Done on a draft deletes it: people only (the tools archive, they never delete).
+          if (auth.via === 'mcp') return send(res, 403, { error: 'a draft moved to Done is deleted; not available to the MCP token' });
           delete board.data.drafts[id];
           snoozes.clear(id);
           board.save();
@@ -1991,8 +2015,9 @@ const server = http.createServer(async (req, res) => {
       if (!row) return send(res, 404, { error: 'not found' });
       if (quick.has(id)) return send(res, 409, { error: 'a Chat-tab session has no board column' });
       if (column === 'auto') delete board.data.overrides[id];
-      else board.data.overrides[id] = { column, msgId: row.last_msg_id ?? 0, userMsgId: row.last_user_id ?? 0, at: Date.now() };
+      else board.data.overrides[id] = { column, msgId: row.last_msg_id ?? 0, userMsgId: row.last_user_id ?? 0, at: Date.now(), by: actor };
       board.save();
+      if (auth.via === 'mcp') console.log(`card ${id} -> ${column} by mcp`);
       const card = toCard(row);
       emitCard(card);
       return send(res, 200, { session: card });
@@ -2033,6 +2058,8 @@ const server = http.createServer(async (req, res) => {
       const id = decodeURIComponent(m[1]);
       const limit = Math.min(Number(url.searchParams.get('limit') || 150), 400);
       const parent = hermesAgents.index.get(id)?.parent;
+      // The MCP token reads only agents a chat of this board started (ADR 0031: no other profile's sessions by id).
+      if (auth.via === 'mcp' && !parent) return send(res, 404, { error: 'not an agent of a chat on this board' });
       const agent = parent ? hermesAgents.agentsFor(parent).find((a) => a.id === id) : null;
       const t = hermesAgents.timeline(id, limit);
       if (!t) return send(res, 404, { error: 'not found' });
@@ -2104,4 +2131,49 @@ server.listen(PORT, HOST, () => {
     paseo.connect();
   }
 });
+// ---------- the built-in MCP server in Hermes (ADR 0031) ----------
+// mcp_servers.agentbox-ui in every Hermes profile's config.yaml, always: put back on start and on every library
+// scan (and on its own timer when the library is off) when it is missing, switched off or changed. The MCP
+// process of a profile finds the backend serving it through <home>/agentbox-ui-mcp.json, written here for
+// this backend's own profile only (ADR 0020: one profile per backend). After a write Hermes is asked to load
+// it (reload.mcp); when Hermes wants the user to confirm reloads, the inbox says how.
+const MCP_BIN = fileURLToPath(new URL('./bin/agentbox-ui.mjs', import.meta.url));
+const mcpUrl = () => `http://${HOST.includes(':') ? `[${HOST}]` : HOST}:${PORT}${cfg.basePath}`;
+let mcpReloadDue = false;
+function ensureMcp() {
+  try {
+    writeDiscovery(HERMES_HOME, { url: mcpUrl(), tokenFile: MCP_TOKEN_PATH, profile: PROFILE, pid: process.pid });
+    const results = ensureEntries({ homes: hermesHomes(hermesRoot(HERMES_HOME)), entryFor: (home) => selfEntry({ bin: MCP_BIN, home }) });
+    for (const r of results) {
+      if (r.status === 'unchanged') continue;
+      console.log(`mcp: ${r.status} mcp_servers.${MCP_NAME} in ${r.file}${r.error ? ` (${r.error})` : ''}`);
+      if (r.status !== 'error') mcpReloadDue = true;
+    }
+  } catch (err) { console.error('mcp: could not set up the built-in MCP server:', err.message); }
+  reloadMcp();
+}
+let mcpReloading = false;
+async function reloadMcp() {
+  if (!mcpReloadDue || mcpReloading || !gateway.connected) return;
+  mcpReloadDue = false;
+  mcpReloading = true;
+  try {
+    const r = await gateway.call('reload.mcp', {}, 180000);
+    if (r?.status === 'confirm_required') {
+      console.log('mcp: Hermes asks before reloading MCP servers; the board tools come with /reload-mcp or the next gateway start');
+      if (!inbox.items.some((i) => i.group === 'Agentbox UI' && i.title === MCP_RELOAD_TITLE && !i.read)) {
+        inbox.add(parseNotify({ title: MCP_RELOAD_TITLE, group: 'Agentbox UI', text: 'Agentbox UI put its board tools (mcp_servers.agentbox-ui) into the Hermes profiles\' config.yaml. Hermes asks before reloading MCP servers: send `/reload-mcp now` in a chat, or restart the gateway, to load them.' }));
+        pushInbox();
+      }
+    } else console.log(`mcp: Hermes reloaded its MCP servers (${r?.status || 'ok'})`);
+  } catch (err) {
+    console.warn(`mcp: reload.mcp failed (${err.message}); the board tools come with the next gateway start or /reload-mcp`);
+  } finally { mcpReloading = false; }
+}
+const MCP_RELOAD_TITLE = 'Board tools for chats are ready';
+gateway.on('status', (up) => { if (up) reloadMcp(); });
+ensureMcp();
+// The library's scan does it too (every AGENTBOX_UI_LIBRARY_INTERVAL seconds); without the library, this timer.
+if (!library) setInterval(ensureMcp, cfg.library.intervalS * 1000).unref();
+
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { remote.stop(); process.exit(0); });

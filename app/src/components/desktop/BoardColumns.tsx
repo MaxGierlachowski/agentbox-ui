@@ -88,7 +88,7 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
   return (
     // Fixed width when the columns scroll sideways (tablet); flex-1 would shrink them to nothing there.
     // The web board's column: a quiet tray (muted/40, hairline border), header text 12.5 px.
-    <View ref={ref} className={cn('rounded-xl border border-border/60 bg-muted/40 web:transition-colors', !width && 'flex-1', over && 'border-primary/40 bg-primary/5')} style={width ? { width } : undefined}>
+    <View ref={ref} testID={`board-column-${col}`} className={cn('rounded-xl border border-border/60 bg-muted/40 web:transition-colors', !width && 'flex-1', over && 'border-primary/40 bg-primary/5')} style={width ? { width } : undefined}>
       <View className={cn('flex-row items-center gap-2 px-3', D ? 'h-9 pt-0.5' : 'h-10')}>
         <View className={cn('h-2 w-2 rounded-full', COLUMN_COLOR[col])} />
         <Text className={cn('font-medium text-foreground/90', D ? 'text-label' : 'text-dense')}>{meta.label}</Text>

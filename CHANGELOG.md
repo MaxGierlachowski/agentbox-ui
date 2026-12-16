@@ -5,6 +5,24 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed** (deploy the backend). Agentbox UI now writes `mcp_servers.agentbox-ui` into the
+`config.yaml` of every Hermes profile and `agentbox-ui-mcp.json` into its own `HERMES_HOME`; new state
+`data/mcp-token`.
+
+### Board tools for chats (ADR 0031)
+- **Every Hermes chat can manage the board:** a built-in MCP server (`agentbox-ui mcp`) with 13 tools: list
+  and search cards, read threads, create and start cards (or only create a draft), write into a thread, stop a
+  turn, move cards between columns, archive and restore, snooze, the Chat tab, a card's agents and their
+  timelines, the inbox.
+- **Mandatory and self-healing:** in the Hermes home and every profile, also profiles created later; a
+  missing, switched-off or changed entry is put back. Hermes is asked to reload its MCP servers (or the inbox
+  says how, when Hermes wants a confirmation). Claude Code and Codex are left alone.
+- **Locked in Skills & MCPs:** shown as *Built in*; no switch, edit, sync or remove (the API refuses too).
+- **Own scoped token** (loopback only, board actions only, text only, never deleting); each profile reaches
+  only its own board.
+
 ## 0.9.3 – 2026-12-15
 
 **Backend changed** (deploy the backend). Nothing to change in Hermes. New state in
