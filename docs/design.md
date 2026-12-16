@@ -57,6 +57,7 @@ The tokens are CSS variables in `app/src/global.css` and the same values as hex 
 | `border`, `input` | `#e4e4e7` | `#27272a` |
 | `primary`, `ring` | `#615fff` (oklch 0.585 0.233 277) | same |
 | `destructive` | `#e7000b` | `#ff6467` |
+| `scrim` | `#000000` (backdrop behind a bottom sheet, as `bg-scrim/40`) | same |
 
 **State colours.** One token per meaning. The base colour is for dots and tinted surfaces
 (`bg-warning`, `bg-warning/10`, `border-warning/30`). `-foreground` is for text and icons on the canvas

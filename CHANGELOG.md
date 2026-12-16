@@ -5,6 +5,19 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+App only (phone and tablet layout of the app and the web app); nothing on the backend.
+
+- **Bottom bar with a Plugins tab:** the bar always shows Board, Chat, Inbox and Skills & MCPs, then one
+  *Plugins* tab once any plugin brings a tab (also for a single one, so the bar keeps its shape). It opens a
+  bottom sheet with every plugin tab (the plugin's name under rows of a plugin with several tabs) and
+  *Manage plugins*; picking one opens it and closes the sheet. While a plugin tab is open, *Plugins* is the
+  selected tab (also after a jump from the inbox or a link). The desktop header, ⌘ shortcuts and command
+  palette are unchanged.
+- The bottom sheet is now a shared component (`components/ui/bottom-sheet.tsx`, with `SheetTitle` and
+  `SheetItem`); its backdrop uses the new `scrim` colour token.
+
 ## 0.10.0 – 2026-12-16
 
 **Backend changed** (deploy the backend). Agentbox UI now writes `mcp_servers.agentbox-ui` into the

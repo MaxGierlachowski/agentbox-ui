@@ -11,7 +11,7 @@ import { formatBytes } from '@shared/file-refs'
 import { pickFiles } from '@/lib/attach'
 import type { Attached, PickedFile } from '@/lib/attachments'
 import { fileIcon } from './files/FileChip'
-import { Sheet } from './Sheet'
+import { BottomSheet } from './ui/bottom-sheet'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { THEME } from '@/lib/theme'
@@ -161,11 +161,11 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     </Pressable>
   )
   const attachChoice = !isWebDesktop && (
-    <Sheet open={attachSheet} onClose={() => setAttachSheet(false)}>
+    <BottomSheet open={attachSheet} onClose={() => setAttachSheet(false)}>
       <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Anhängen')}</Text>
       {sheetRow(ImagePlus, t('Foto oder Bild'), attachPhotos)}
       {sheetRow(FileUp, t('Datei (PDF, Dokument …)'), attachFiles)}
-    </Sheet>
+    </BottomSheet>
   )
   const camera_ = (
     <Pressable

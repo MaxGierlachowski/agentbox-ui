@@ -12,7 +12,7 @@ import { CARD_RADIUS } from '@/components/ui/card'
 import { EmptyBox } from '@/components/ui/empty'
 import { PAGE_GAP, boardColumnWidth, usePage } from '@/components/ui/page'
 import { Pager, type PagerHandle } from '@/components/Pager'
-import { Sheet } from '@/components/Sheet'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { PluginCard, TONE_DOT, tone } from './PluginCard'
 import { ColumnTabs } from '@/components/board/ColumnTabs'
 import { moveTargets } from '@/lib/plugins'
@@ -54,7 +54,7 @@ function menuFor(view: BoardView, card: CardDef, at: { x: number; y: number }, o
 function MoveSheet({ view, card, onClose, onMove }: { view: BoardView; card: CardDef | null; onClose: () => void; onMove: (id: string, to: string) => void }) {
   const targets = card ? moveTargets(view, card.column) : []
   return (
-    <Sheet open={!!card} onClose={onClose}>
+    <BottomSheet open={!!card} onClose={onClose}>
       <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Verschieben nach')}</Text>
       {targets.length === 0 && <Text className="px-1 py-3 text-sm text-muted-foreground">{t('Diese Karte lässt sich nicht verschieben.')}</Text>}
       {targets.map((c) => (
@@ -69,7 +69,7 @@ function MoveSheet({ view, card, onClose, onMove }: { view: BoardView; card: Car
           <Text className="flex-1 text-touch text-muted-foreground">{view.columns.find((c) => c.id === card.column)?.label}</Text>
         </Pressable>
       )}
-    </Sheet>
+    </BottomSheet>
   )
 }
 

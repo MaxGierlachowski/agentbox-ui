@@ -1,10 +1,10 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Animated, Pressable, RefreshControl, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Animated, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Pager, type PagerHandle } from '@/components/Pager'
 import { FlashList } from '@shopify/flash-list'
 import { Redirect, router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Plus, Search, Settings, WifiOff } from 'lucide-react-native'
+import { Plus, Puzzle, Search, Settings, WifiOff } from 'lucide-react-native'
 import { COLUMNS, type Session } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,8 @@ import { Library } from '@/components/library/Library'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { badgeCount, bootstrap, exitDemo, loadSessions, prefetchThread, setPrefs, setTab, useStore, type Tab } from '@/lib/store'
 import { useTabs, type TabDef } from '@/lib/tabs'
+import { pluginTabHints, splitBottomBar } from '@/lib/bottom-bar'
+import { BottomSheet, SheetItem, SheetTitle } from '@/components/ui/bottom-sheet'
 import { PluginTab } from '@/components/plugins/PluginTab'
 import { QuickChat } from '@/components/chat/QuickChat'
 import { archivable, groupSessions, snoozedCount } from '@/lib/board'
@@ -158,25 +160,52 @@ function Board() {
   )
 }
 
-function BottomBar() {
-  const tab = useStore((s) => s.tab)
-  const badge = useStore((s) => badgeCount(s))
-  const tabs = useTabs()
-  const insets = useSafeAreaInsets()
-  const Item = ({ id, icon, label }: TabDef) => (
-    <Pressable testID={`tab-${id}`} onPress={() => { haptic('select'); setTab(id) }} className="h-14 flex-1 items-center justify-center gap-0.5" accessibilityRole="tab" accessibilityState={{ selected: tab === id }} accessibilityLabel={label}>
+/** One tab of the bottom bar: icon over label, tinted while selected; the inbox carries its badge. */
+function BarItem({ id, icon, label, selected, badge, onPress }: { id: string; icon: TabDef['icon']; label: string; selected: boolean; badge?: number; onPress: () => void }) {
+  return (
+    <Pressable testID={`tab-${id}`} onPress={() => { haptic('select'); onPress() }} className="h-14 flex-1 items-center justify-center gap-0.5" accessibilityRole="tab" aria-selected={selected} accessibilityLabel={label}>
       <View>
-        <Icon as={icon} size={22} tone={tab === id ? 'primary' : 'muted-foreground'} />
-        {id === 'inbox' && badge > 0 && (
+        <Icon as={icon} size={22} tone={selected ? 'primary' : 'muted-foreground'} />
+        {!!badge && badge > 0 && (
           <View className="absolute -right-2.5 -top-1.5 h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1"><Text className="text-meta font-semibold text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>
         )}
       </View>
-      <Text className={cn('text-xs', tab === id ? 'font-medium text-primary' : 'text-muted-foreground')} numberOfLines={1}>{label}</Text>
+      <Text className={cn('text-xs', selected ? 'font-medium text-primary' : 'text-muted-foreground')} numberOfLines={1}>{label}</Text>
     </Pressable>
   )
+}
+
+/**
+ * Phone and tablet: always the four home tabs, then one "Plugins" tab for every plugin tab (also a single one,
+ * so the bar keeps its shape). It opens a sheet with the plugin tabs; while one of them is open, "Plugins" is
+ * the selected tab (label and icon stay: the header already names the plugin).
+ */
+function BottomBar() {
+  const tab = useStore((s) => s.tab)
+  const badge = useStore((s) => badgeCount(s))
+  const catalog = useStore((s) => s.plugins)
+  const tabs = useTabs()
+  const insets = useSafeAreaInsets()
+  const { height } = useWindowDimensions()
+  const [sheet, setSheet] = useState(false)
+  const { main, plugins } = useMemo(() => splitBottomBar(tabs), [tabs])
+  const hints = useMemo(() => pluginTabHints(plugins, Object.fromEntries(catalog.map((p) => [p.id, p.name]))), [plugins, catalog])
+  const inPlugin = plugins.some((x) => x.id === tab)
+  // The last plugin switched off elsewhere: no tab left to open the sheet from.
+  useEffect(() => { if (!plugins.length) setSheet(false) }, [plugins.length])
+  const pick = (id: Tab) => { haptic('select'); setSheet(false); setTab(id) }
   return (
     <View className="flex-row border-t border-border bg-background" style={{ paddingBottom: insets.bottom }}>
-      {tabs.map((x) => <Item key={x.id} {...x} />)}
+      {main.map((x) => <BarItem key={x.id} id={x.id} icon={x.icon} label={x.label} selected={tab === x.id} badge={x.id === 'inbox' ? badge : undefined} onPress={() => setTab(x.id)} />)}
+      {plugins.length > 0 && <BarItem id="plugins" icon={Puzzle} label={t('Plugins')} selected={inPlugin} onPress={() => setSheet(true)} />}
+      <BottomSheet open={sheet} onClose={() => setSheet(false)} testID="plugins-sheet">
+        <SheetTitle>{t('Plugins')}</SheetTitle>
+        <ScrollView style={{ maxHeight: height * 0.6 }} accessibilityRole="menu">
+          {plugins.map((x) => <SheetItem key={x.id} icon={x.icon} label={x.label} hint={hints[x.id]} selected={tab === x.id} onPress={() => pick(x.id)} testID={`plugins-sheet-${x.id}`} />)}
+        </ScrollView>
+        <View className="my-1 h-px bg-border" />
+        <SheetItem icon={Settings} label={t('Plugins verwalten')} quiet onPress={() => { setSheet(false); showSettings('plugins') }} testID="plugins-sheet-manage" />
+      </BottomSheet>
     </View>
   )
 }

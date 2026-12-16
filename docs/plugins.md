@@ -23,8 +23,9 @@ plugins, *Entfernen*.
 Deep links: `/settings?section=plugins`, `/settings/plugins/<id>` (also in the desktop app, where they open
 inside the home screen); in the demo `/demo?settings=plugins/<id>`.
 
-A switched-on plugin's tab appears in the phone's bottom bar, in the desktop header (⌘5 … ⌘9, in header
-order) and in the ⌘K palette. A card opens its detail: on a phone as a screen, on the desktop next to the
+A switched-on plugin's tab appears in the desktop header (⌘5 … ⌘9, in header order) and in the ⌘K palette.
+On a phone or tablet the bottom bar keeps its four home tabs and gathers every plugin tab under one
+*Plugins* tab: it opens a bottom sheet listing them (selected while one of them is open). A card opens its detail: on a phone as a screen, on the desktop next to the
 board. Cards move by the menu (right click on the desktop, long press on touch screens) or by dragging
 them onto another column (desktop).
 

@@ -1,6 +1,7 @@
 // The plugin host in the app (demo mode runs the bundled example plugin with the backend's plugin core):
-// a plugin tab next to Board and Inbox, its board with moves (menu, drag), the detail view with every
-// section, an external action that needs the confirmation, Settings → Plugins and the generated form.
+// a plugin tab next to Board and Inbox (on the phone in the Plugins tab's sheet), its board with moves
+// (menu, drag), the detail view with every section, an external action that needs the confirmation,
+// Settings → Plugins and the generated form.
 // With SHOTS_DIR set it writes screenshots to $SHOTS_DIR/<project>/plugins-*.png (desktop 1440×900, phone 390×844).
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
@@ -114,10 +115,12 @@ test('desktop: Settings → Plugins lists the plugin; the form keeps secrets wri
   await expect(page.getByRole('tab', { name: 'Example' })).toHaveCount(0)
 })
 
-test('phone: the plugin tab in the bottom bar, the board as a pager, the detail as a screen', async ({ browser }, info) => {
+test('phone: the plugin tab via the Plugins sheet, the board as a pager, the detail as a screen', async ({ browser }, info) => {
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   await page.goto('/demo?enable=example')
-  await page.getByRole('tab', { name: 'Example' }).tap()
+  // The plugin tabs sit in the Plugins tab's sheet.
+  await page.getByTestId('tab-plugins').tap()
+  await page.getByTestId('plugins-sheet').getByRole('menuitem', { name: 'Example' }).tap()
   await expect(page.getByRole('tab', { name: /^Offen/ })).toBeVisible()
   await expect(card(page, 'Water the plants').first()).toBeVisible()
   await shot(page, info.project.name, 'example-board-phone')
@@ -138,7 +141,7 @@ test('phone: the plugin tab in the bottom bar, the board as a pager, the detail 
 test('phone: Settings → Plugins', async ({ browser }, info) => {
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   await page.goto('/demo?enable=example')
-  await expect(page.getByRole('tab', { name: 'Example' })).toBeVisible()
+  await expect(page.getByTestId('tab-plugins')).toBeVisible()
   await page.getByRole('button', { name: 'Einstellungen' }).tap()
   await page.getByTestId('settings-nav-plugins').tap()
   await expect(page.getByTestId('plugin-row-example')).toContainText('Example')

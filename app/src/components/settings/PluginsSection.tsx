@@ -12,7 +12,7 @@ import { Icon } from '@/components/ui/icon'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { EmptyBox } from '@/components/ui/empty'
-import { Sheet } from '@/components/Sheet'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { STATE_COLOR, STATE_LABEL, useConsent } from '@/components/plugins/PluginSettings'
 import { pluginIcon, reloadPlugin, removePlugin, updatePlugin } from '@/lib/plugins'
 import { openMenu } from '@/lib/menu'
@@ -89,14 +89,14 @@ function PluginRow({ p, onAction, onToggle }: { p: PluginInfo; onAction: (a: Act
         </View>
       </View>
       {!D && (
-        <Sheet open={sheet} onClose={() => setSheet(false)}>
+        <BottomSheet open={sheet} onClose={() => setSheet(false)}>
           <Text className="px-1 pb-2 text-sm font-semibold">{p.name}</Text>
           {actions(p).map((a) => (
             <Pressable key={a.id} onPress={() => { setSheet(false); onAction(a.id) }} className="min-h-12 justify-center rounded-lg px-1 active:bg-accent" accessibilityRole="button">
               <Text className={cn('text-touch', a.destructive && 'text-destructive')}>{a.text}</Text>
             </Pressable>
           ))}
-        </Sheet>
+        </BottomSheet>
       )}
     </View>
   )

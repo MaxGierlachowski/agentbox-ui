@@ -11,7 +11,7 @@ import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Sheet } from '@/components/Sheet'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { DIALOG, DialogHeader, OVERLAY } from '@/components/ui/dialog'
 import { DateTimeField } from './DateTimeField'
 import { isQuick, setPrefs, snooze, unsnooze, useStore } from '@/lib/store'
@@ -123,10 +123,10 @@ export function SnoozeHost() {
   const title = target?.snoozedUntil ? t('Gesnoozt bis {when}', { when: atTime(target.snoozedUntil) }) : t('Snoozen bis …')
   if (!wide) {
     return (
-      <Sheet open={!!target} onClose={close}>
+      <BottomSheet open={!!target} onClose={close}>
         <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</Text>
         {target && <SnoozePanel key={key} target={target} onClose={close} />}
-      </Sheet>
+      </BottomSheet>
     )
   }
   if (!target) return null
