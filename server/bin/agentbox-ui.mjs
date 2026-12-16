@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // agentbox-ui CLI: `serve` runs the headless backend (API + live stream on 127.0.0.1, optional UI and
 // remote access); `pair` prints a one-time pairing link + QR for a phone/tablet; `status` shows state;
-// `notify` puts a message from a script into the inbox (POST /api/notify).
+// `notify` puts a message from a script into the inbox (POST /api/notify); `mcp` is the built-in MCP server
+// (stdio) that lets chats manage the board (ADR 0031).
 
 import QRCode from 'qrcode';
 import { loadConfig } from '../src/config.mjs';
@@ -18,6 +19,8 @@ Usage:
   agentbox-ui notify --title <t> [--group <g>] [--level info|warn|error] [--session <id>] [--url <url>] [--text <md>]
                               put a message into the inbox (text from --text or stdin, Markdown); uses
                               AGENTBOX_UI_NOTIFY_TOKEN if set, else AGENTBOX_UI_TOKEN
+  agentbox-ui mcp               MCP server on stdin/stdout: board tools for Hermes chats (built into every
+                              Hermes profile's config.yaml; see docs/features.md "Board tools for chats")
   agentbox-ui help
 
 Options (each also as env var, see README):
@@ -89,6 +92,23 @@ if (cmd === 'serve') {
     const { id } = await api('/api/notify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, { notify: true });
     console.log(id);
   } catch (err) { console.error(`notify failed: ${err.message}`); process.exit(1); }
+} else if (cmd === 'mcp') {
+  // stdout belongs to the MCP protocol: anything else goes to stderr.
+  console.log = console.error;
+  try {
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const fs = await import('node:fs');
+    const { readMcpToken } = await import('../src/mcp-access.mjs');
+    const { readDiscovery } = await import('../src/mcp-register.mjs');
+    const { runStdio } = await import('../src/mcp-server.mjs');
+    // The Hermes profile this server belongs to (set in its config.yaml entry); by hand: HERMES_HOME.
+    const home = process.env.AGENTBOX_UI_MCP_HERMES_HOME || process.env.HERMES_HOME || path.join(os.homedir(), '.hermes');
+    // The backend serving that profile, looked up on every call (src/mcp-register.mjs).
+    const target = () => { const d = readDiscovery(home); return { url: d.url, token: readMcpToken(d.tokenFile) }; };
+    const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+    await runStdio({ target, version });
+  } catch (err) { console.error(`mcp: ${err.message}`); process.exit(1); }
 } else {
   console.log(HELP);
 }

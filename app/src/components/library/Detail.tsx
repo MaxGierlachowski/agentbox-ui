@@ -2,7 +2,7 @@
 // synced" target set, SKILL.md or the server config, the connection test and the danger zone.
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { AlertTriangle, Check, CircleCheck, CircleX, FileText, Link2, Pencil, Play, RefreshCw, Trash2 } from 'lucide-react-native'
+import { AlertTriangle, Check, CircleCheck, CircleX, FileText, Link2, Lock, Pencil, Play, RefreshCw, Trash2 } from 'lucide-react-native'
 import type { LibraryTarget, McpRow, McpTestResult, McpView, SkillDetail, SkillRow } from '@shared/library'
 import { Text } from '@/components/ui/text'
 import { Button, BUTTON_ICON } from '@/components/ui/button'
@@ -32,6 +32,8 @@ export function Detail() {
   if (!open) return null
   const close = () => setLibrary({ open: null })
   if (!row) return <Panel open side onClose={close} title={open.name}><Text className="text-sm text-muted-foreground">{t('Nicht mehr vorhanden.')}</Text></Panel>
+  // Built in (ADR 0031): shown, tested, never switched, edited, synced or removed here.
+  const locked = row.kind === 'mcp' && !!row.builtin
   return (
     <Panel
       open
@@ -52,10 +54,15 @@ export function Detail() {
       }
     >
       {row.kind === 'skill' && !!row.description && <Text className={cn('text-foreground/90', D ? 'text-dense leading-5' : 'text-touch leading-6')}>{row.description}</Text>}
-      {row.outOfSync && <DriftNotice row={row} targets={targets} />}
+      {locked && (
+        <Notice tone="info" icon={Lock} title={t('Eingebaut in Agentbox UI')} testID="builtin-notice">
+          <Text className={cn('text-foreground/90', D ? 'text-dense' : 'text-sm')}>{t('Die Board-Tools für Hermes-Chats: Karten auflisten, Threads lesen, Karten anlegen, verschieben, archivieren und mehr. In jedem Hermes-Profil immer an; fehlt der Eintrag oder wird er geändert, stellt Agentbox UI ihn wieder her. Claude Code und Codex (Paseo-Agents) bekommen ihn nicht.')}</Text>
+        </Notice>
+      )}
+      {row.outOfSync && !locked && <DriftNotice row={row} targets={targets} />}
       <Targets row={row} targets={targets} />
       {row.kind === 'skill' ? <SkillFiles row={row} targets={targets} /> : <McpConfig row={row} targets={targets} />}
-      <Danger row={row} targets={targets} />
+      {!locked && <Danger row={row} targets={targets} />}
     </Panel>
   )
 }
@@ -80,6 +87,7 @@ function DriftNotice({ row, targets }: { row: SkillRow | McpRow; targets: Librar
 function Targets({ row, targets }: { row: SkillRow | McpRow; targets: LibraryTarget[] }) {
   const item = { kind: row.kind, name: row.name }
   const present = Object.keys(row.copies)
+  const locked = row.kind === 'mcp' && !!row.builtin
   return (
     <Section title={t('Ziele')} testID="target-matrix">
       <Card className="overflow-hidden">
@@ -98,7 +106,9 @@ function Targets({ row, targets }: { row: SkillRow | McpRow; targets: LibraryTar
                 <Text className="font-mono text-meta text-muted-foreground" numberOfLines={1}>{row.kind === 'skill' ? tg.skillsDir : tg.mcpFile}</Text>
               </View>
               <StatusPill status={s} />
-              {s === 'missing' ? (
+              {locked ? (
+                tg.kind === 'hermes' && <Icon as={Lock} size={13} tone="muted-foreground" />
+              ) : s === 'missing' ? (
                 <Button size="sm" variant="outline" disabled={!tg.writable} testID={`add-to-${tg.id}`}
                   onPress={() => setLibrary({ dialog: { kind: 'sync', item, source: row.ref ?? present[0], targets: [tg.id] } })}><Text>{t('Hinzufügen')}</Text></Button>
               ) : (
@@ -108,7 +118,7 @@ function Targets({ row, targets }: { row: SkillRow | McpRow; targets: LibraryTar
           )
         })}
       </Card>
-      <Card className="gap-3 p-3">
+      {!locked && <Card className="gap-3 p-3">
         <View className="flex-row items-center gap-3">
           <View className="flex-1 gap-0.5">
             <Text className={cn('font-medium', D ? 'text-dense' : 'text-sm')}>{t('Immer synchron halten')}</Text>
@@ -135,7 +145,7 @@ function Targets({ row, targets }: { row: SkillRow | McpRow; targets: LibraryTar
             </View>
           </>
         )}
-      </Card>
+      </Card>}
     </Section>
   )
 }
@@ -212,7 +222,7 @@ function McpConfig({ row, targets }: { row: McpRow; targets: LibraryTarget[] }) 
   return (
     <Section
       title={t('Konfiguration')}
-      right={target && <Button size="sm" variant="outline" testID="edit-mcp" onPress={() => setLibrary({ dialog: { kind: 'edit-mcp', name: row.name, target } })}><Icon as={Pencil} size={13} /><Text>{t('Bearbeiten')}</Text></Button>}
+      right={target && !row.builtin && <Button size="sm" variant="outline" testID="edit-mcp" onPress={() => setLibrary({ dialog: { kind: 'edit-mcp', name: row.name, target } })}><Icon as={Pencil} size={13} /><Text>{t('Bearbeiten')}</Text></Button>}
     >
       {present.length > 1 && (
         <View className="flex-row flex-wrap gap-1.5">

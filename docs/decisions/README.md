@@ -36,6 +36,7 @@ supersedes it and says so.
 | [0028](0028-archive-on-the-board.md) | Archive board cards too (one, or all of Done at once with Undo): marks in board.json, out of the board's pages, filter per device, back on new activity | Accepted |
 | [0029](0029-network-host-from-a-setting.md) | A plugin's network host from a URL setting (`net:setting:<key>`); Plane connects with a personal API token | Accepted |
 | [0030](0030-plugin-chat-lifecycle.md) | Plugins hear what happens to the chats they opened (`hermes.chat.events`) | Accepted |
+| [0031](0031-board-tools-for-chats.md) | Board tools for chats: a built-in MCP server (`agentbox-ui mcp`) in every Hermes profile, mandatory, scoped token | Accepted |
 
 ## Adding a record
 

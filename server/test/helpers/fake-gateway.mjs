@@ -38,9 +38,10 @@ function readFrames(buf) {
 
 /**
  * @param {string} hermesHome the server's HERMES_HOME (state.db is read and written there)
+ * @param {{ handlers?: Record<string, (params: any) => any> }} [opts] answers for further JSON-RPC methods
  * @returns {Promise<{ calls: { method: string, params: any }[], uploads: any[], submitted: () => any[], close: () => Promise<void> }>}
  */
-export async function fakeGateway(hermesHome) {
+export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
   const { DatabaseSync } = await import('node:sqlite');
   const calls = [];
   const uploads = [];
@@ -50,6 +51,7 @@ export async function fakeGateway(hermesHome) {
 
   const rpc = (method, params) => {
     calls.push({ method, params });
+    if (handlers[method]) return handlers[method](params);
     if (method === 'session.create') {
       const id = `fake-${++n}-${crypto.randomUUID().slice(0, 8)}`;
       const db = new DatabaseSync(dbFile);

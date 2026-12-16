@@ -114,7 +114,7 @@ export async function fakeHermesSchema(file) {
     CREATE TABLE sessions (id TEXT PRIMARY KEY, source TEXT, created_source TEXT, title TEXT, started_at REAL, ended_at REAL,
       end_reason TEXT, last_activity_at REAL, last_activity_description TEXT, message_count INTEGER DEFAULT 0,
       tool_call_count INTEGER DEFAULT 0, archived INTEGER DEFAULT 0, hidden INTEGER DEFAULT 0, parent_session_id TEXT,
-      profile_name TEXT, model TEXT);
+      profile_name TEXT, model TEXT, model_config TEXT);
     CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id TEXT, role TEXT, content TEXT, tool_calls TEXT,
       tool_name TEXT, tool_call_id TEXT, timestamp REAL, display_kind TEXT, display_metadata TEXT,
       active INTEGER DEFAULT 1, compacted INTEGER DEFAULT 0);
