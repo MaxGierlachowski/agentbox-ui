@@ -5,7 +5,7 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.10.0 – 2026-12-16
 
 **Backend changed** (deploy the backend). Agentbox UI now writes `mcp_servers.agentbox-ui` into the
 `config.yaml` of every Hermes profile and `agentbox-ui-mcp.json` into its own `HERMES_HOME`; new state
@@ -23,7 +23,8 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **Own scoped token** (loopback only, board actions only, text only, never deleting); each profile reaches
   only its own board.
 
-### Phone app: composer above the keyboard
+## App 0.10.3 (build 16)
+
 - **Android:** in the Chat tab the composer stayed under the keyboard, in a chat it sat a navigation bar's
   height too high. Every phone screen with a text field (chat, Chat tab, New chat, pairing) now keeps the
   field right above the keyboard; opening the keyboard scrolls the chat to the newest message. App only: needs
