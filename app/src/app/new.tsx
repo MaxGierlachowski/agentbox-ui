@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KeyboardAvoidingView, View } from 'react-native'
+import { View } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { X } from 'lucide-react-native'
@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Composer, fileUpload, type Picked } from '@/components/Composer'
+import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { createChat, toast } from '@/lib/store'
 import { DEFAULT_MODEL, decodeChoice } from '@/lib/models'
@@ -33,7 +34,8 @@ export default function NewChat() {
     })()
   }, [])
   return (
-    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-background">
+    // The home indicator's inset only while the keyboard is closed (no double gap above the keyboard).
+    <KeyboardAvoider className="flex-1 bg-background" restInset={insets.bottom}>
       <View className="flex-row items-center gap-2 border-b border-border px-2 pb-1" style={{ paddingTop: insets.top + 2 }}>
         <Button variant="ghost" size="icon" onPress={() => router.back()} accessibilityLabel={t('Schließen')}><Icon as={X} /></Button>
         <Text className="flex-1 text-[17px] font-semibold">{t('Neuer Chat')}</Text>
@@ -42,7 +44,7 @@ export default function NewChat() {
         <Text className="text-sm text-muted-foreground">{t('Hermes startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')}</Text>
         {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
       </View>
-      <View style={{ paddingBottom: insets.bottom }}>
+      <View>
         <Composer
           autoFocus={!initial}
           initial={initial}
@@ -54,6 +56,6 @@ export default function NewChat() {
           }}
         />
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardAvoider>
   )
 }

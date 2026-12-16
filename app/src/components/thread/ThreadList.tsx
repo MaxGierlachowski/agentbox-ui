@@ -4,7 +4,7 @@
 // Older pages (`older`): reaching the top loads the next page, once the list has settled at the newest
 // message or the user dragged it. Inverted, the older rows are added at the end of the data, i.e. above
 // the view: the offset (measured from the bottom) and so what the user looks at stay put.
-import { useEffect, useRef, useState, type ReactElement } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type ReactElement, type Ref } from 'react'
 import { View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import type { ThreadMessage } from '@shared/types'
@@ -15,15 +15,19 @@ export type Row = { key: string; kind: 'msg'; m: ThreadMessage } | { key: string
 
 /** Paging back through a long thread (store.loadOlderMessages). `load` gets a hook that runs right before the page lands. */
 export type OlderPages = { more: boolean; loading: boolean; load: (beforePrepend: () => void) => void }
+/** `scrollToNewest`: back to the newest row, right above the composer (the keyboard came up). */
+export type ThreadListHandle = { scrollToNewest: () => void }
 
 const RowGap = () => <View className="h-3" />
 const noop = () => {}
 
 /** `rows` come newest first (row 0 sits at the bottom of the screen). */
-export function ThreadList<R extends { key: string; kind: string }>({ rows, renderRow, footer, bottomInset = 0, padX = 16, older, focusKey }: { rows: R[]; renderRow: (r: R) => ReactElement; footer?: ReactElement; /** Room below the newest row (e.g. for a pill floating above the composer). */ bottomInset?: number; /** Side padding (the Chat tab: the page's PAGE_PAD). */ padX?: number; older?: OlderPages; /** A row to scroll into view (a search hit). */ focusKey?: string | null }) {
+export function ThreadList<R extends { key: string; kind: string }>({ ref, rows, renderRow, footer, bottomInset = 0, padX = 16, older, focusKey }: { ref?: Ref<ThreadListHandle>; rows: R[]; renderRow: (r: R) => ReactElement; footer?: ReactElement; /** Room below the newest row (e.g. for a pill floating above the composer). */ bottomInset?: number; /** Side padding (the Chat tab: the page's PAGE_PAD). */ padX?: number; older?: OlderPages; /** A row to scroll into view (a search hit). */ focusKey?: string | null }) {
   const list = useRef<FlashListRef<R>>(null)
   const [armed, setArmed] = useState(false)
   const focusIndex = focusKey ? rows.findIndex((r) => r.key === focusKey) : -1
+  // Inverted: offset 0 is the newest row at the bottom.
+  useImperativeHandle(ref, () => ({ scrollToNewest: () => list.current?.scrollToOffset({ offset: 0, animated: true }) }), [])
 
   useEffect(() => {
     if (focusIndex < 0) return

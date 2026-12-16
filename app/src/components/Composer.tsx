@@ -47,7 +47,7 @@ const WEB_ROWS = Platform.OS === 'web' ? ({ rows: 1 } as object) : {}
 
 /**
  * Text, images (gallery / camera), files (PDF, Office, text …), voice message, send — or stop while
- * Hermes works and the field is empty. Sits above the keyboard (the screen uses KeyboardAvoidingView);
+ * Hermes works and the field is empty. Sits above the keyboard (the screen uses KeyboardAvoider);
  * touch targets are 48 dp.
  */
 export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey }: {

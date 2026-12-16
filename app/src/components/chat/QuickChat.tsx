@@ -6,7 +6,7 @@
 // It can be snoozed too (ADR 0027, the board's picks): out of the feed until its time or new activity, the
 // filter "Snoozed" shows it with its time; back, it sits at the feed's newest end, marked until opened.
 import { memo, useCallback, useMemo, useRef, useState, type ComponentRef } from 'react'
-import { KeyboardAvoidingView, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
 import { AlarmClock, AlarmClockOff, Archive, ArchiveRestore, MessagesSquare, User } from 'lucide-react-native'
 import type { QuickChat as Item } from '@shared/types'
 import { Text } from '@/components/ui/text'
@@ -19,7 +19,8 @@ import { MEASURE, TabBar, usePage } from '@/components/ui/page'
 import { Composer } from '@/components/Composer'
 import { Attachments } from '@/components/MessageView'
 import { Lightbox } from '@/components/Lightbox'
-import { ThreadList } from '@/components/thread/ThreadList'
+import { ThreadList, type ThreadListHandle } from '@/components/thread/ThreadList'
+import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { archiveQuick, loadMoreQuick, sendQuick, unsnooze, useStore } from '@/lib/store'
 import { SnoozeBadge, SnoozedFilter, snoozeFrom } from '@/components/snooze/Snooze'
 import { ArchivedFilter, openItemActions } from '@/components/archive/Archive'
@@ -161,6 +162,7 @@ export function QuickChat() {
   const openId = useStore((s) => s.openId)
   const { pad, size } = usePage()
   const [lightbox, setLightbox] = useState<{ uri: string; source: string } | null>(null)
+  const list = useRef<ThreadListHandle>(null)
   const onImage = useCallback((uri: string, source: string) => setLightbox({ uri, source }), [])
 
   // Oldest at the top like a channel; ThreadList wants the newest row first (it sits right above the composer).
@@ -191,7 +193,9 @@ export function QuickChat() {
         {(size !== 'compact' || snoozedCount > 0 || showSnoozed) && <SnoozedFilter chat count={snoozedCount} compact={size === 'compact'} />}
         {(size !== 'compact' || archivedCount > 0 || showArchived) && <ArchivedFilter chat count={archivedCount} />}
       </TabBar>
-      <KeyboardAvoidingView behavior="padding" className="flex-1" enabled={!D}>
+      {/* Under the header and the toolbar, inside a tab: RN's KeyboardAvoidingView padded too little here (the
+          composer stayed under the keyboard); KeyboardAvoider measures itself in the window. */}
+      <KeyboardAvoider className="flex-1" enabled={!D} onShow={() => list.current?.scrollToNewest()}>
         <View className="min-h-0 flex-1">
           {quick.loaded && !rows.length && snoozedCount > 0 && !showSnoozed ? (
             <EmptyState icon={AlarmClock} title={t('Alles geplant')} text={t('Geplante Nachrichten zeigt der Filter „Geplant“ oben.')} testID="quick-all-snoozed" />
@@ -201,6 +205,7 @@ export function QuickChat() {
             <EmptyState icon={MessagesSquare} title={t('Noch keine Nachrichten')} text={t('Eine kurze Frage an Hermes, ohne Karte: Jede Nachricht startet eine eigene Session, die Antwort kommt im Thread darunter.')} testID="quick-empty" />
           ) : (
             <ThreadList
+              ref={list}
               rows={rows}
               padX={pad}
               renderRow={(r) => r.kind === 'day' ? <DayDivider ts={r.ts} /> : <FeedRow item={r.item} open={openId === r.item.id} onImage={onImage} />}
@@ -212,7 +217,7 @@ export function QuickChat() {
         <View className="bg-background" style={{ paddingHorizontal: pad - 12 }}>
           <Composer draftKey="quick-chat" placeholder={t('Nachricht an Hermes …')} onSend={async (msg) => { if (!(await sendQuick(msg))) return false }} />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
       <Lightbox uri={lightbox?.uri ?? null} source={lightbox?.source} onClose={() => setLightbox(null)} />
     </View>
   )

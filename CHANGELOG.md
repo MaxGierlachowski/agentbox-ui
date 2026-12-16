@@ -5,6 +5,15 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## App – unreleased
+
+App only, nothing to deploy on the backend.
+
+- **Composer above the keyboard (Android):** in the Chat tab the composer stayed under the keyboard, in a
+  chat it sat a navigation bar's height too high. Every phone screen with a text field (chat, Chat tab, New
+  chat, pairing) now keeps the field right above the keyboard; opening the keyboard scrolls the chat to the
+  newest message.
+
 ## 0.9.3 – 2026-12-15
 
 **Backend changed** (deploy the backend). Nothing to change in Hermes. New state in

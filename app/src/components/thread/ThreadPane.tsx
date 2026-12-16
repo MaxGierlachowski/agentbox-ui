@@ -3,7 +3,7 @@
 // (ADR 0022) is the same pane as a thread: header "Thread", the message on top, a line with the number
 // of replies under it, no board column.
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, View } from 'react-native'
+import { ActivityIndicator, Pressable, View } from 'react-native'
 import { useNavigation } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AlarmClock, Archive, ArchiveRestore, ArrowLeft, Bot, Check, Columns3, MessagesSquare, X } from 'lucide-react-native'
@@ -23,8 +23,9 @@ import { FileOpenContext } from '@/components/files/FileChip'
 import { TransitionReady } from '@/components/Media'
 import { Sheet } from '@/components/Sheet'
 import { SyncBar } from '@/components/SyncBar'
+import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { COLUMN_COLOR, StatusDot, agentBusy, sourceIcon } from '@/components/status'
-import { ThreadList, type OlderPages, type Row } from './ThreadList'
+import { ThreadList, type OlderPages, type Row, type ThreadListHandle } from './ThreadList'
 import { LimitBanner, LimitHeaderChip } from '@/components/LimitIndicator'
 import { SUMMARY_PILL_SPACE, SummaryPill, useSummaryPill } from './SummaryPill'
 import { archiveCard, clearHighlight, getState, interrupt, isQuick, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, useStore } from '@/lib/store'
@@ -99,6 +100,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
   const [sheet, setSheet] = useState(false)
   const columnButton = useRef<ComponentRef<typeof View>>(null)
   const snoozeButton = useRef<ComponentRef<typeof View>>(null)
+  const list = useRef<ThreadListHandle>(null)
   const archived = useStore((s) => !!sessionOf(s, sessionId)?.archivedAt)
   const ready = useTransitionDone(embedded)
   const chips = session?.paseo?.length ? session.paseo : NO_CHIPS
@@ -229,7 +231,9 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
         {embedded && <Button variant="ghost" size="icon-sm" onPress={closeThread} accessibilityLabel={`${t('Schließen')}`} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
       </View>
       <SyncBar />
-      <KeyboardAvoidingView behavior="padding" className="flex-1" keyboardVerticalOffset={0} enabled={!embedded}>
+      {/* Phone: the composer right above the keyboard (KeyboardAvoider: RN's KeyboardAvoidingView pads too
+          little under a header); the home indicator's inset only while the keyboard is closed. */}
+      <KeyboardAvoider className="flex-1" enabled={!embedded} restInset={embedded ? 0 : insets.bottom} onShow={() => list.current?.scrollToNewest()}>
         {/* The Summary pill floats over the bottom of the list (inside its box), not out of the composer:
             Android only draws and hit-tests children inside their parent, and a percentage offset there
             ignores the parent's safe-area padding (the pill sank behind the composer). */}
@@ -240,6 +244,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
             <TransitionReady.Provider value={ready}>
               <FileOpenContext.Provider value={openFile}>
                 <ThreadList
+                  ref={list}
                   rows={rows}
                   renderRow={(item) => item.kind === 'msg'
                     ? item.key === focusKey
@@ -260,7 +265,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
           )}
           <SummaryPill state={summary.state} onPress={() => summary.run((text) => submit({ text, images: [], audio: null }))} />
         </View>
-        <View style={{ paddingBottom: embedded ? 0 : insets.bottom }} className="bg-background">
+        <View className="bg-background">
           {session?.limit && !session.pending?.length && <LimitBanner limit={session.limit} className="mx-3 mt-2" />}
           <Composer
             key={sessionId}
@@ -271,7 +276,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
             onSend={submit}
           />
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
       {!embedded && <ColumnSheet open={sheet} onClose={() => setSheet(false)} current={session?.column || 'new'} onPick={pickColumn} />}
       <Lightbox uri={lightbox?.uri ?? null} source={lightbox?.source} onClose={() => setLightbox(null)} />
       <FilePreview file={file} onClose={() => setFile(null)} />
