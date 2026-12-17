@@ -3,7 +3,7 @@
 // and "new chat" as a dialog. Keyboard: ⌘K / ⌘N / ⌘1–4 / ⌘5–9 / ↑↓←→ / Enter / Esc / ⌘, (see KEYS below).
 // Skills & MCPs (⌘L) and plugin tabs (ADR 0015) sit next to Board and Inbox; a plugin item opens in the same pane as a chat.
 // The Chat tab (⌘J, ADR 0022) opens its threads in the same pane; a Chat-tab thread shows only there, a board chat never there.
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -51,6 +51,17 @@ const drag = isDesktop ? ({ dataSet: { tauriDragRegion: '' } } as object) : {}
 // Enter animations (CSS in PlatformShell.web.tsx).
 const anim = (kind: 'overlay' | 'dialog' | 'menu') => ({ dataSet: { hkAnim: kind } }) as object
 
+/** One tab of the header. A component of its own: defined inside Header it was a new type on every render (all tabs remounted). */
+const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, badge, iconOnly }: TabDef & { selected: boolean; badge: number; iconOnly: boolean }) {
+  return (
+    <Pressable testID={`tab-${id}`} onPress={() => showTab(id)} {...(plugin ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(plugin ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }}>
+      <Icon as={icon} size={14} tone={selected ? 'foreground' : 'muted-foreground'} />
+      {!(plugin && iconOnly) && <Text className={cn('text-dense font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
+      {badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}
+    </Pressable>
+  )
+})
+
 function Header() {
   const live = useStore((s) => s.live)
   const gateway = useStore((s) => s.gateway)
@@ -65,13 +76,6 @@ function Header() {
   // accessible label), so another plugin does not push "New chat" out of the window.
   const { width } = useWindowDimensions()
   const iconOnly = width < 1180 && tabs.filter((x) => x.plugin).length > 1
-  const Tab = ({ id, icon, label, plugin }: TabDef & { n: number }) => (
-    <Pressable testID={`tab-${id}`} onPress={() => showTab(id)} {...(plugin ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', tab === id ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={tab === id ? shadow('sm') : undefined} accessibilityRole="tab" {...(plugin ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: tab === id }}>
-      <Icon as={icon} size={14} tone={tab === id ? 'foreground' : 'muted-foreground'} />
-      {!(plugin && iconOnly) && <Text className={cn('text-dense font-medium', tab !== id && 'text-muted-foreground')}>{label}</Text>}
-      {id === 'inbox' && badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}
-    </Pressable>
-  )
   return (
     // 48 px like the web UI's header; 52 px in the desktop app, where the traffic lights sit in it.
     <View {...drag} className={cn('flex-row items-center gap-2 border-b border-border bg-background pr-3', isDesktop ? 'h-[52px]' : 'h-12')} style={{ paddingLeft: TRAFFIC_LIGHTS || 16 }}>
@@ -86,7 +90,7 @@ function Header() {
         )}
       </View>
       <View className="flex-row items-center gap-0.5 rounded-lg bg-muted p-0.5">
-        {tabs.map((x, i) => <Tab key={x.id} {...x} n={i} />)}
+        {tabs.map((x) => <HeaderTab key={x.id} {...x} selected={tab === x.id} badge={x.id === 'inbox' ? badge : 0} iconOnly={iconOnly} />)}
       </View>
       <Pressable onPress={showSearch} className="ml-2 h-8 w-64 min-w-32 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted" accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
         <Icon as={Search} size={14} tone="muted-foreground" />
@@ -190,10 +194,6 @@ export function DesktopHome() {
   const showArchived = useStore((s) => s.showBoardArchived)
   const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null), [sessions, showSnoozed, showArchived, archive.items])
   const [sel, setSel] = useState<{ col: number; idx: number } | null>(null)
-  const [inboxSeen, setInboxSeen] = useState(tab === 'inbox')
-  const [librarySeen, setLibrarySeen] = useState(tab === 'library')
-  const [chatSeen, setChatSeen] = useState(tab === 'chat')
-  useEffect(() => { if (tab === 'inbox') setInboxSeen(true); if (tab === 'library') setLibrarySeen(true); if (tab === 'chat') setChatSeen(true) }, [tab])
   // Plugin tabs mount on their first visit and stay mounted, like the inbox.
   const tabs = useTabs()
   const [seen, setSeen] = useState<TabId[]>([])
@@ -264,11 +264,11 @@ export function DesktopHome() {
         <TabArea>
           {/* The inbox stays mounted after its first visit: switching back is instant and keeps its scroll position.
               Every tab lays itself out for the width the tab area has (the chat pane takes some). */}
-          <TabPage hidden={tab !== 'board'}><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
-          {chatSeen && <TabPage hidden={tab !== 'chat'}><QuickChat /></TabPage>}
-          {inboxSeen && <TabPage hidden={tab !== 'inbox'}><Inbox /></TabPage>}
-          {librarySeen && <TabPage hidden={tab !== 'library'}><Library /></TabPage>}
-          {seen.map((id) => <TabPage key={id} hidden={tab !== id}><PluginTab tabId={id} layout="desktop" /></TabPage>)}
+          <TabPage id="board" hidden={tab !== 'board'}><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
+          <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>
+          <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>
+          <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>
+          {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}><PluginTab tabId={id} layout="desktop" /></TabPage>)}
         </TabArea>
         {(threadId || pluginPane) && (
           <>

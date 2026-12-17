@@ -100,6 +100,7 @@ It gets its own token, iroh identity and devices in that data dir.
 English in code, comments and docs; the UI is English and German (German source strings, English in
 `shared/i18n-en.ts`). Conventional commit messages (`feat(app): …`). No personal data, company
 names or real chat content in fixtures, tests or screenshots. See [CONTRIBUTING.md](../CONTRIBUTING.md).
+Keep the app fast: [performance.md](performance.md) (tabs, store selectors, lists; how to measure).
 
 ## UI tests in detail
 

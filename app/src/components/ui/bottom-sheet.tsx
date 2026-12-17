@@ -9,6 +9,7 @@ import { Text } from './text'
 import { Icon } from './icon'
 import { useLayer } from '@/lib/nav'
 import { cn } from '@/lib/utils'
+import { perfShown } from '@/lib/perf'
 
 const IN = { duration: 220, easing: Easing.out(Easing.cubic) }
 const OUT = { duration: 160, easing: Easing.in(Easing.quad) }
@@ -34,6 +35,7 @@ export function BottomSheet({ open, onClose, children, testID }: { open: boolean
   // Slide in once the sheet's height is known.
   useEffect(() => {
     if (!open || !height) return
+    if (testID) perfShown(`sheet:${testID}`)
     y.value = height
     fade.value = withTiming(1, IN)
     y.value = withTiming(0, IN)

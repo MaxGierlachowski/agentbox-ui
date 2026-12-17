@@ -105,13 +105,15 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
         onScroll={onColumnScroll}
         scrollEventThrottle={100}
         removeClippedSubviews={false}
+        // Cards within ~2 screens above and below (default 10): fewer to lay out when the board is shown again.
+        windowSize={5}
       />
     </View>
   )
 })
 
 /** The board's toolbar (desktop, tablet): the filters for snoozed (ADR 0026) and archived cards (ADR 0028). */
-export function BoardBar({ snoozed, archived }: { snoozed: number; archived: number }) {
+function BoardBarRoot({ snoozed, archived }: { snoozed: number; archived: number }) {
   return (
     <TabBar className="flex-row items-center">
       <Icon as={LayoutGrid} size={16} tone="muted-foreground" />
@@ -127,7 +129,7 @@ export function BoardBar({ snoozed, archived }: { snoozed: number; archived: num
  * `visible` 4 (desktop): the columns share the tab's width while each gets BOARD_COLUMN_MIN, else they keep
  * that width and scroll sideways (a narrow window, a wide chat pane). 2 (tablet): two per screen, with snap.
  */
-export function BoardColumns({ lists, visible, selection, openId }: { lists: Record<Column, Session[]>; visible: 2 | 4; selection: { col: number; idx: number } | null; openId: string | null }) {
+function BoardColumnsRoot({ lists, visible, selection, openId }: { lists: Record<Column, Session[]>; visible: 2 | 4; selection: { col: number; idx: number } | null; openId: string | null }) {
   const page = usePage()
   const width = boardColumnWidth(page, COLUMNS.length, visible === 2 ? 2 : undefined)
   const cols = COLUMNS.map((c, i) => (
@@ -141,3 +143,7 @@ export function BoardColumns({ lists, visible, selection, openId }: { lists: Rec
     </ScrollView>
   )
 }
+/** Memo'd: a tab's root stays put while another tab is shown (docs/performance.md). */
+export const BoardBar = memo(BoardBarRoot)
+/** Memo'd: a tab's root stays put while another tab is shown (docs/performance.md). */
+export const BoardColumns = memo(BoardColumnsRoot)

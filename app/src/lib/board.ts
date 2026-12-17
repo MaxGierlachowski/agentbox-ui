@@ -26,7 +26,17 @@ export function groupSessions(sessions: Record<string, Session>, showSnoozed = f
   return { lists, counts, pending, snoozed }
 }
 
-export const snoozedCount = (sessions: Record<string, Session>) => { let n = 0; for (const id in sessions) if (sessions[id].snoozedUntil) n++; return n }
+// Remembered for the last `sessions` object: the header asks on every store update (useStore selector).
+let countedFor: Record<string, Session> | null = null
+let counted = 0
+export const snoozedCount = (sessions: Record<string, Session>) => {
+  if (sessions === countedFor) return counted
+  let n = 0
+  for (const id in sessions) if (sessions[id].snoozedUntil) n++
+  countedFor = sessions
+  counted = n
+  return n
+}
 
 /** What "Archive all" in Done's header takes: the cards shown there that are not archived yet. */
 export const archivable = (list: Session[]) => list.filter((s) => !s.archivedAt && !s.draft)

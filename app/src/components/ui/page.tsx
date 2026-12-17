@@ -1,9 +1,10 @@
 // One layout for every tab (Board, Inbox, Skills & MCPs, plugin tabs): the area the tabs share measures its
 // own width (the chat pane next to it takes space, so the window's width says little) and tells each tab
 // which size it has. Same outer padding, toolbar and breakpoints everywhere; docs/design.md "Layout".
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { Activity, createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { View, useWindowDimensions, type ViewStyle } from 'react-native'
 import { cn } from '@/lib/utils'
+import { perfFirst, perfShown } from '@/lib/perf'
 
 /** compact < 720 px (phones, a narrow window, a window with a wide chat pane) · medium 720–1199 · wide ≥ 1200. */
 export type PageSize = 'compact' | 'medium' | 'wide'
@@ -52,8 +53,11 @@ export function usePage(): Page {
 export function TabArea({ children }: { children: ReactNode }) {
   const { width: win } = useWindowDimensions()
   const [width, setWidth] = useState(0)
+  // One object per width: a new one on every render would re-render every tab reading it.
+  const w = width || win
+  const page = useMemo(() => pageFor(w), [w])
   return (
-    <PageContext.Provider value={pageFor(width || win)}>
+    <PageContext.Provider value={page}>
       <View className="min-w-0 flex-1" onLayout={(e) => { const w = Math.round(e.nativeEvent.layout.width); if (w > 0) setWidth(w) }}>
         {children}
       </View>
@@ -61,12 +65,19 @@ export function TabArea({ children }: { children: ReactNode }) {
   )
 }
 
-/** One tab in a TabArea. `hidden`: it stays mounted but is not shown. */
-export function TabPage({ children, hidden, testID }: { children: ReactNode; hidden?: boolean; testID?: string }) {
+/**
+ * One tab in a TabArea. `hidden`: it stays mounted (state, scroll position) but is not shown, and inside a
+ * React <Activity mode="hidden"> it does no work: no re-render on store updates (its effects, with their
+ * store subscriptions, are paused until it is shown again), so a switch only renders the tab shown
+ * (docs/performance.md). Pass children that do not change on every render of the parent (a memo'd root).
+ */
+export function TabPage({ id, children, hidden, testID }: { id: string; children: ReactNode; hidden?: boolean; testID?: string }) {
   const { size } = usePage()
+  // Measurements only (lib/perf.ts): the tab is on screen.
+  useLayoutEffect(() => { if (!hidden) { perfShown(`tab:${id}`); perfFirst(`tab:${id}`) } }, [hidden, id])
   return (
     <View className="min-w-0 flex-1" style={hidden ? HIDDEN : undefined} testID={testID} {...({ dataSet: { hkPage: size } } as object)}>
-      {children}
+      <Activity mode={hidden ? 'hidden' : 'visible'}>{children}</Activity>
     </View>
   )
 }

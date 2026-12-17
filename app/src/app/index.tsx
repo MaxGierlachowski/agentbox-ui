@@ -31,6 +31,7 @@ import { BoardBar, BoardColumns } from '@/components/desktop/BoardColumns'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
+import { perfStart } from '@/lib/perf'
 import { shadow } from '@/lib/shadow'
 import { COLUMN_COLOR } from '@/components/status'
 
@@ -78,14 +79,13 @@ const BOARD_TABS = COLUMNS.map((c) => ({ id: c.id, label: c.label, dot: COLUMN_C
 /** One column: its own list, own scroll position and pull to refresh. Done starts with "Archive all" (ADR 0028). */
 const ColumnPage = memo(function ColumnPage({ list, done }: { list: Session[]; done?: boolean }) {
   const [refreshing, setRefreshing] = useState(false)
-  const open = useCallback((s: Session) => showThread(s.id), [])
   return (
     <FlashList
       data={list}
-      keyExtractor={(s) => s.id}
-      contentContainerStyle={{ paddingTop: 12, paddingBottom: 144 }}
+      keyExtractor={sessionKey}
+      contentContainerStyle={COLUMN_CONTENT}
       ItemSeparatorComponent={Gap}
-      renderItem={({ item }) => <View className="px-4"><SessionCard s={item} onPress={() => open(item)} onLongPress={() => { prefetchThread(item.id); openItemActions(item) }} /></View>}
+      renderItem={renderCard}
       ListHeaderComponent={done ? <DoneHeader list={list} /> : undefined}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadSessions(); setRefreshing(false) }} />}
       onScroll={onColumnScroll}
@@ -96,6 +96,16 @@ const ColumnPage = memo(function ColumnPage({ list, done }: { list: Session[]; d
   )
 })
 const Gap = () => <View className="h-2.5" />
+// Stable list props (FlashList v2 re-renders its rows when they change) and a memo'd row: a card renders
+// again only when its session does (docs/performance.md).
+const COLUMN_CONTENT = { paddingTop: 12, paddingBottom: 144 }
+const sessionKey = (s: Session) => s.id
+const ColumnCard = memo(function ColumnCard({ s }: { s: Session }) {
+  const open = useCallback(() => showThread(s.id), [s.id])
+  const actions = useCallback(() => { prefetchThread(s.id); openItemActions(s) }, [s])
+  return <View className="px-4"><SessionCard s={s} onPress={open} onLongPress={actions} /></View>
+})
+const renderCard = ({ item }: { item: Session }) => <ColumnCard s={item} />
 function DoneHeader({ list }: { list: Session[] }) {
   const cards = archivable(list)
   if (!cards.length) return null
@@ -103,7 +113,7 @@ function DoneHeader({ list }: { list: Session[] }) {
 }
 
 /** Tablet / narrow window: two columns side by side, the others a snap-scroll away. */
-function TwoColumnBoard() {
+const TwoColumnBoard = memo(function TwoColumnBoard() {
   const sessions = useStore((s) => s.sessions)
   const openId = useStore((s) => s.openId)
   const showSnoozed = useStore((s) => s.showSnoozed)
@@ -111,10 +121,10 @@ function TwoColumnBoard() {
   const showArchived = useStore((s) => s.showBoardArchived)
   const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null), [sessions, showSnoozed, showArchived, archive.items])
   return <><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={2} selection={null} openId={openId} /></>
-}
+})
 
 /** The board on a phone: the four columns as a horizontal pager (swipe with snap), tabs in sync. */
-function Board() {
+const Board = memo(function Board() {
   const sessions = useStore((s) => s.sessions)
   const column = useStore((s) => s.column)
   const index = Math.max(0, COLUMNS.findIndex((c) => c.id === column))
@@ -158,7 +168,7 @@ function Board() {
       </Pager>
     </View>
   )
-}
+})
 
 /** One tab of the bottom bar: icon over label, tinted while selected; the inbox carries its badge. */
 function BarItem({ id, icon, label, selected, badge, onPress }: { id: string; icon: TabDef['icon']; label: string; selected: boolean; badge?: number; onPress: () => void }) {
@@ -197,7 +207,7 @@ function BottomBar() {
   return (
     <View className="flex-row border-t border-border bg-background" style={{ paddingBottom: insets.bottom }}>
       {main.map((x) => <BarItem key={x.id} id={x.id} icon={x.icon} label={x.label} selected={tab === x.id} badge={x.id === 'inbox' ? badge : undefined} onPress={() => setTab(x.id)} />)}
-      {plugins.length > 0 && <BarItem id="plugins" icon={Puzzle} label={t('Plugins')} selected={inPlugin} onPress={() => setSheet(true)} />}
+      {plugins.length > 0 && <BarItem id="plugins" icon={Puzzle} label={t('Plugins')} selected={inPlugin} onPress={() => { perfStart('sheet:plugins-sheet'); setSheet(true) }} />}
       <BottomSheet open={sheet} onClose={() => setSheet(false)} testID="plugins-sheet">
         <SheetTitle>{t('Plugins')}</SheetTitle>
         <ScrollView style={{ maxHeight: height * 0.6 }} accessibilityRole="menu">
@@ -243,9 +253,6 @@ export default function Home() {
   const hydrated = useStore((s) => s.hydrated)
   const insets = useSafeAreaInsets()
   const layout = layoutFor(useWindowDimensions().width)
-  const [librarySeen, setLibrarySeen] = useState(tab === 'library')
-  const [chatSeen, setChatSeen] = useState(tab === 'chat')
-  useEffect(() => { if (tab === 'library') setLibrarySeen(true); if (tab === 'chat') setChatSeen(true) }, [tab])
   if (auth === 'unknown') return <View className="flex-1 bg-background" />
   if (auth === 'unpaired') return <Redirect href="/pair" />
   // With a cached board the app shows it at once, also while connecting or offline.
@@ -267,15 +274,16 @@ export default function Home() {
       <SyncBar />
       <OfflineBanner />
       {content ? (
-        // Board and inbox stay mounted: switching is instant and keeps each one's scroll position. The library
-        // mounts on its first visit (it loads its own data then).
+        // Every home tab stays mounted: switching keeps each one's scroll position. A hidden tab is pre-rendered
+        // at idle priority and paused (<Activity> in TabPage); its effects (the library loads its data) start
+        // when it is first shown. Plugin tabs mount on their first visit.
         <TabArea>
-          <TabPage hidden={tab !== 'board'}>{layout === 'tablet' ? <TwoColumnBoard /> : <Board />}</TabPage>
+          <TabPage id="board" hidden={tab !== 'board'}>{layout === 'tablet' ? <TwoColumnBoard /> : <Board />}</TabPage>
           {/* The Chat tab (ADR 0022): its threads open as screens (/thread/<id>), full screen like any chat. */}
-          {chatSeen && <TabPage hidden={tab !== 'chat'}><QuickChat /></TabPage>}
-          <TabPage hidden={tab !== 'inbox'}><Inbox /></TabPage>
-          {librarySeen && <TabPage hidden={tab !== 'library'}><Library /></TabPage>}
-          {seen.map((id) => <TabPage key={id} hidden={tab !== id}><PluginTab tabId={id} layout={layout} /></TabPage>)}
+          <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>
+          <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>
+          <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>
+          {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}><PluginTab tabId={id} layout={layout} /></TabPage>)}
         </TabArea>
       ) : auth === 'connecting' ? (
         <View className="flex-1 items-center justify-center gap-3"><ActivityIndicator size="large" /><Text className="text-muted-foreground">{t('Verbinde über iroh …')}</Text></View>

@@ -73,9 +73,21 @@ export function usePluginView<T extends BoardView | DetailView>(plugin: string, 
       setSt((s) => ({ ...s, error: err instanceof Error ? err.message : String(err), loading: false }))
     }
   }, [path])
-  // A different item or tab: show its cached view right away instead of the previous one.
-  useEffect(() => { setSt({ view: path ? readCache<T>(cacheKey(path))?.data ?? null : null, error: null, loading: !!path }) }, [path])
-  useEffect(() => { load() }, [load, rev])
+  // A different item or tab: show its cached view right away instead of the previous one. Both effects also
+  // run again when a hidden tab is shown (<Activity>, components/ui/page.tsx): only a new path or rev counts.
+  const shown = useRef(path)
+  useEffect(() => {
+    if (shown.current === path) return
+    shown.current = path
+    setSt({ view: path ? readCache<T>(cacheKey(path))?.data ?? null : null, error: null, loading: !!path })
+  }, [path])
+  const loaded = useRef<string | null>(null)
+  useEffect(() => {
+    const key = `${path}#${rev}`
+    if (loaded.current === key) return
+    loaded.current = key
+    load()
+  }, [load, rev])
   const setView = useCallback((view: T) => { if (path) writeCache(cacheKey(path), view, 300); setSt({ view, error: null, loading: false }) }, [path])
   return { ...st, reload: load, setView }
 }

@@ -359,7 +359,7 @@ const railWidth = ({ width }: Page) => Math.round(Math.min(660, Math.max(360, wi
 /** Text lines in a history row keep a readable measure; the row stays as wide as the pane. */
 const MEASURED = { maxWidth: MEASURE } as const
 
-export function Inbox() {
+function InboxRoot() {
   const inbox = useStore((s) => s.inbox)
   const focus = useStore((s) => s.inboxFocus)
   const tab = useStore((s) => s.tab)
@@ -529,3 +529,5 @@ export function Inbox() {
     </View>
   )
 }
+/** Memo'd: a tab's root stays put while another tab is shown (docs/performance.md). */
+export const Inbox = memo(InboxRoot)
