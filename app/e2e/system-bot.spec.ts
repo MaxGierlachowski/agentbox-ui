@@ -1,0 +1,155 @@
+// The system bot "Mat" (ADR 0032) against the demo backend (/demo?bot=1: Mat switched on, a report in the Chat
+// tab that moved "Wochenbericht" to Done with undo, a question about "Logs vom Staging-Deploy prüfen" with the
+// proposal "Auf Done", its log, actions, rules and memory in Settings → Mat). Its posts carry its name and tile,
+// never the user's; undo, yes, keep and later answer them; its thread opens with its message; Settings show
+// and edit it. With SHOTS_DIR set, the last tests write $SHOTS_DIR/<project>/<scheme>-<form>-<view>.png
+// (desktop 1440×900, phone 390×844, light and dark; docs/images/system-bot/).
+import { expect, test, type Browser, type Page } from '@playwright/test'
+
+const FIXED = new Date('2026-12-14T10:20:00+01:00')
+const SCHEMES = ['light', 'dark'] as const
+const FORMS = {
+  desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
+  phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+} as const
+const REPORT = 'sysbot:demo-1'
+const ASK = 'sysbot:demo-2'
+
+async function open(page: Page, query = 'tab=chat') {
+  await page.clock.setFixedTime(FIXED)
+  await page.goto(`/demo?bot=1&${query}`)
+}
+async function context(browser: Browser, baseURL: string | undefined, colorScheme: 'light' | 'dark', form: keyof typeof FORMS) {
+  const ctx = await browser.newContext({ ...FORMS[form], locale: 'de-DE', timezoneId: 'Europe/Berlin', baseURL, colorScheme, reducedMotion: 'reduce', serviceWorkers: 'block' })
+  return { ctx, page: await ctx.newPage() }
+}
+const row = (page: Page, id: string) => page.getByTestId(`quick-${id}`).filter({ visible: true })
+const board = (page: Page) => page.getByTestId('board-columns')
+
+test('Chat tab: Mat posts under his own name and tile, with what he did and the card', async ({ page }) => {
+  await open(page)
+  const report = row(page, REPORT)
+  await expect(report).toBeVisible({ timeout: 20_000 })
+  await expect(report).toContainText('Mat')
+  await expect(report).toContainText('System-Bot')
+  await expect(report).not.toContainText('Du')
+  await expect(report.getByTestId('bot-avatar')).toHaveText('M')
+  await expect(report.getByTestId(`bot-post-${REPORT}`)).toContainText('Nach Done verschoben')
+  await expect(page.getByTestId(`bot-card-${REPORT}`)).toContainText('Wochenbericht')
+  const ask = row(page, ASK)
+  await expect(ask.getByTestId(`bot-badge-${ASK}`)).toHaveText('Frage')
+  await expect(page.getByTestId(`bot-yes-${ASK}`)).toHaveText('Auf Done')
+  await expect(page.getByTestId(`bot-no-${ASK}`)).toHaveText('Behalten')
+  await expect(page.getByTestId(`bot-later-${ASK}`)).toBeVisible()
+  // Not a board card.
+  await page.getByTestId('tab-board').click()
+  await expect(board(page).getByText('Der Wochenbericht ist vollständig')).toHaveCount(0)
+})
+
+test('undo on a report puts the card back and marks the post', async ({ page }) => {
+  await open(page, 'tab=board')
+  await expect(board(page).getByTestId('board-column-done').getByText('Wochenbericht', { exact: false }).first()).toBeVisible({ timeout: 20_000 })
+  await page.getByTestId('tab-chat').click()
+  await page.getByTestId(`bot-undo-${REPORT}`).click()
+  await expect(page.getByTestId(`bot-state-${REPORT}`)).toHaveText('Rückgängig gemacht')
+  await expect(page.getByTestId(`bot-undo-${REPORT}`)).toHaveCount(0)
+  await page.getByTestId('tab-board').click()
+  await expect(board(page).getByTestId('board-column-waiting').getByText('Wochenbericht', { exact: false }).first()).toBeVisible()
+})
+
+test('a question: yes does the proposal; later snoozes it', async ({ page }) => {
+  await open(page)
+  await page.getByTestId(`bot-yes-${ASK}`).click()
+  await expect(page.getByTestId(`bot-state-${ASK}`)).toHaveText('Erledigt: Auf Done')
+  await page.getByTestId('tab-board').click()
+  await expect(board(page).getByTestId('board-column-done').getByText('Logs vom Staging-Deploy prüfen').first()).toBeVisible()
+
+  await open(page)
+  await page.getByTestId(`bot-later-${ASK}`).click()
+  await expect(page.getByText('Kommt in 3 Stunden wieder')).toBeVisible()
+})
+
+test('his thread opens with his message, under his name', async ({ page }) => {
+  await open(page)
+  await row(page, REPORT).getByText('Der Wochenbericht ist vollständig', { exact: false }).click()
+  const note = page.getByTestId('bot-note').filter({ visible: true })
+  await expect(note).toBeVisible()
+  await expect(note).toContainText('Mat · System-Bot')
+  await expect(note).toContainText('Als Nächstes: im Team-Channel teilen.')
+})
+
+test('Settings → Mat: switch, autonomy, limits, profile, rules, actions with undo, log; renaming shows everywhere', async ({ page }) => {
+  await open(page, 'settings=bot')
+  await expect(page.getByTestId('settings-nav-bot')).toHaveText('Mat')
+  const section = page.getByTestId('settings-section-bot')
+  await expect(section.getByTestId('bot-enabled')).toBeVisible()
+  await expect(section.getByTestId('bot-autonomy-normal')).toHaveClass(/\bbg-muted\b/)
+  await expect(section.getByTestId('bot-profile')).toHaveText('default-mat')
+  await expect(section.getByTestId('bot-memory')).toContainText('Backup-Meldungen')
+  await expect(section.getByTestId('bot-log')).toContainText('Tagesbudget')
+  await expect(section.getByTestId('bot-log')).toContainText('Agent fertig; seit 10:12 keine Fehler')
+  // Rules: add, edit, delete.
+  await section.getByTestId('bot-rule-new').fill('Deploy-Karten nie selbst schließen')
+  await section.getByTestId('bot-rule-add').click()
+  await expect(section.getByTestId('bot-rules').locator('input')).toHaveCount(4)
+  await section.getByTestId('bot-rule-delete-demo-rule-1').click()
+  await expect(section.getByTestId('bot-rule-demo-rule-1')).toHaveCount(0)
+  // Undo from the action log.
+  await section.getByTestId('bot-action-undo-demo-act-1').click()
+  await expect(section.getByTestId('bot-actions')).toContainText('Rückgängig gemacht')
+  await expect(section.getByTestId('bot-action-undo-demo-act-1')).toHaveCount(0)
+  // Autonomy and a limit.
+  await section.getByTestId('bot-autonomy-cautious').click()
+  await expect(section.getByTestId('bot-autonomy-cautious')).toHaveClass(/\bbg-muted\b/)
+  await section.getByTestId('bot-budget').fill('5')
+  await section.getByTestId('bot-budget').press('Enter')
+  await expect(section).toContainText('2 von 5 Posts')
+  // Rename: the section list and his posts follow.
+  await section.getByTestId('bot-name').fill('Otto')
+  await section.getByTestId('bot-name').press('Enter')
+  await expect(page.getByTestId('settings-nav-bot')).toHaveText('Otto')
+  await page.getByTestId('tab-chat').click()
+  await expect(row(page, ASK)).toContainText('Otto')
+})
+
+test('phone: Mat in the Chat tab and Settings → Mat', async ({ browser }, info) => {
+  const { ctx, page } = await context(browser, info.project.use.baseURL, 'light', 'phone')
+  await open(page)
+  await expect(row(page, ASK)).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId(`bot-yes-${ASK}`)).toBeVisible()
+  await page.goto('/demo?bot=1&settings=bot')
+  await expect(page.getByTestId('settings-section-bot')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('bot-log').filter({ visible: true })).toContainText('Gepostet')
+  await ctx.close()
+})
+
+for (const scheme of SCHEMES) {
+  for (const form of Object.keys(FORMS) as (keyof typeof FORMS)[]) {
+    test(`${scheme} ${form}: screenshots of Mat's report, his question, Settings → Mat and the board`, async ({ browser }, info) => {
+      test.skip(!process.env.SHOTS_DIR, 'only with SHOTS_DIR')
+      test.setTimeout(120_000)
+      const dir = `${process.env.SHOTS_DIR}/${info.project.name}`
+      const { ctx, page } = await context(browser, info.project.use.baseURL, scheme, form)
+      const shot = async (name: string) => {
+        await page.mouse.move(0, 0)
+        await page.waitForTimeout(400)
+        await page.screenshot({ path: `${dir}/${scheme}-${form}-${name}.png` })
+      }
+      await open(page)
+      await expect(row(page, ASK)).toBeVisible({ timeout: 20_000 })
+      await row(page, REPORT).scrollIntoViewIfNeeded()
+      await shot('chat-report-undo')
+      await row(page, ASK).scrollIntoViewIfNeeded()
+      await shot('chat-question')
+      await open(page, 'settings=bot')
+      await expect(page.getByTestId('bot-settings').filter({ visible: true })).toBeVisible({ timeout: 20_000 })
+      await shot('settings-mat')
+      await page.getByTestId('bot-log').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-log')
+      await open(page, 'tab=board')
+      await expect(page.getByTestId('board-columns').or(page.getByTestId('board-pager'))).toBeVisible({ timeout: 20_000 })
+      await shot('board')
+      await ctx.close()
+    })
+  }
+}

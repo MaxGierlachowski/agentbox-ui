@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import type { Column, InboxItem, ModelOptions, OpenItem, OutgoingMessage, PaseoAgent, PaseoItem, QuickChat, QuickProfile, Session, Tab as TabId, ThreadMessage } from '@shared/types'
+import type { Column, HermesSettings, InboxItem, ModelOptions, OpenItem, OutgoingMessage, PaseoAgent, PaseoItem, QuickChat, QuickProfile, Session, SettingsView, SystemBotStatus, Tab as TabId, ThreadMessage } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -282,7 +282,7 @@ export async function signInHere(token: string) {
 }
 
 /** Demo mode: the app with sample data and no backend, e.g. for a first look or an app review. */
-export async function startDemo(opts: { longThread?: number; board?: number; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; variants?: Record<string, string> } = {}) {
+export async function startDemo(opts: { longThread?: number; board?: number; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; bot?: boolean; variants?: Record<string, string> } = {}) {
   clearTimeout(retryTimer)
   stopEvents()
   clearCache()
@@ -1036,3 +1036,18 @@ AppState.addEventListener('change', (s) => {
 })
 
 export { ApiError }
+
+// ---------- the system bot (Mat, ADR 0032) ----------
+/** A button of a post of the system bot: undo what it did, yes / no on its proposal, later (back in 3 h). */
+export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 'later') {
+  try {
+    const { item } = await api<{ item: QuickChat | null }>(`/api/system-bot/posts/${encodeURIComponent(id)}/${choice}`, { method: 'POST' })
+    if (item) putQuick(item)
+    if (choice === 'later') toast(t('Kommt in 3 Stunden wieder'))
+    return true
+  } catch (err) { handle(err); return false }
+}
+export const loadBotSettings = () => api<SettingsView>('/api/settings')
+export const saveBotSettings = (patch: { models?: Partial<HermesSettings['models']>; systemBot?: Partial<HermesSettings['systemBot']> }) => api<SettingsView>('/api/settings', { method: 'PUT', json: patch })
+export const undoBotAction = (id: string) => api<SystemBotStatus>(`/api/system-bot/actions/${encodeURIComponent(id)}/undo`, { method: 'POST' })
+export const saveBotRules = (rules: (string | { id: string; text: string })[]) => api<SystemBotStatus>('/api/system-bot/rules', { method: 'PUT', json: { rules } })

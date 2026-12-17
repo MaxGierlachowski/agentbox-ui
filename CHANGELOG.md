@@ -7,7 +7,26 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-App only (phone and tablet layout of the app and the web app); nothing on the backend.
+**Backend changed** (deploy the backend) for the system bot; the bottom bar below is app only.
+
+### The system bot "Mat" (ADR 0032)
+- **Mat watches everything and speaks up only when needed:** one event bus for the board, chats, Paseo
+  agents, the inbox (cron, webhooks, `notify`, plugins, expired snoozes) and cards left lying. He decides
+  per bundle of events: stay silent, do something and report it, or ask. Off by default (*Settings → Mat*).
+- **Acts himself with undo:** within his autonomy (*Cautious*, *Normal* by default, *Full*) he moves,
+  archives, snoozes and drafts through the board tools with his own token; never deleting, devices,
+  plugins, files, push or settings. Every action is logged with undo; low confidence turns it into a
+  question.
+- **Chat-tab posts** under his name with Undo, or the proposal / Keep / Later; a reply continues as a chat.
+  Daily budget, pause per card, no repeats, quiet hours; push category *Mat in the Chat tab*.
+- **His own learning Hermes profile** (`<profile>-mat`, own SOUL, memory and skills); rules learned from
+  your feedback are editable in Settings, with his memory, action log and run log.
+- New state: `data/settings.json`, `data/system-bot.json`, `data/system-bot-token`. New routes:
+  `/api/settings`, `/api/system-bot`, `/api/system-bot/rules`, `/api/system-bot/actions/:id/undo`,
+  `/api/system-bot/posts/:id/:choice`.
+- A default model for new chats (*Settings → Mat → Model for new chats*).
+
+### Bottom bar (app only)
 
 - **Bottom bar with a Plugins tab:** the bar always shows Board, Chat, Inbox and Skills & MCPs, then one
   *Plugins* tab once any plugin brings a tab (also for a single one, so the bar keeps its shape). It opens a

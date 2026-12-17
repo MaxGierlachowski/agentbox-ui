@@ -1,0 +1,212 @@
+// Settings → the system bot (ADR 0032), titled with its name (default "Mat"): the switch, its name, model
+// and autonomy, which events it hears and its limits; its Hermes profile, the rules it learned (editable),
+// its memory (read only), what it did (each action with undo) and its log. All of it is the backend's
+// (GET/PUT /api/settings, /api/system-bot/*), so every device shows the same.
+import { useEffect, useState } from 'react'
+import { View } from 'react-native'
+import { Plus, Trash2, Undo2 } from 'lucide-react-native'
+import type { BotEventKind, HermesSettings, ModelOptions, SettingsView, SystemBotStatus } from '@shared/types'
+import { Text } from '@/components/ui/text'
+import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { Segmented } from '@/components/ui/segmented'
+import { Badge } from '@/components/ui/badge'
+import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
+import { actionText } from '@/components/chat/BotPost'
+import { loadBotSettings, saveBotRules, saveBotSettings, undoBotAction } from '@/lib/store'
+import { DEFAULT_MODEL, decodeChoice, encodeChoice } from '@/lib/models'
+import { relTime, t } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
+import { isWebDesktop as D } from '@/lib/web-input'
+import { SettingRow, SettingsGroup } from './parts'
+
+// The name the section list shows; the last one loaded (the backend keeps it, default "Mat").
+let shownName = 'Mat'
+const nameListeners = new Set<(n: string) => void>()
+const setShownName = (n: string) => { shownName = n || 'Mat'; nameListeners.forEach((f) => f(shownName)) }
+export const botName = () => shownName
+/** The bot's name for the section list, updated once Settings loaded it. */
+let nameLoaded = false
+export function useBotName() {
+  const [name, setName] = useState(shownName)
+  useEffect(() => {
+    nameListeners.add(setName)
+    if (!nameLoaded) { nameLoaded = true; loadBotSettings().then((v) => setShownName(v.settings.systemBot.name)).catch(() => { nameLoaded = false }) }
+    return () => { nameListeners.delete(setName) }
+  }, [])
+  return name
+}
+
+type Bot = HermesSettings['systemBot']
+const EVENTS: { key: BotEventKind; label: string; hint: string }[] = [
+  { key: 'column', label: 'Board', hint: 'Karten, die die Spalte wechseln' },
+  { key: 'turn', label: 'Chats', hint: 'Turns, die fertig sind oder hängen' },
+  { key: 'agent', label: 'Agents', hint: 'Fertig, Fehler, Limit, Freigabe' },
+  { key: 'inbox', label: 'Inbox', hint: 'Cron, Webhooks, notify, Plugins, abgelaufener Snooze' },
+  { key: 'idle', label: 'Liegengeblieben', hint: 'Karten, die lange in „Wartet“ liegen' },
+]
+const OUTCOME: Record<string, string> = {
+  posted: 'Gepostet', silent: 'Still', unchanged: 'Unverändert', budget: 'Tagesbudget', pause: 'Pause', duplicate: 'Doppelt',
+  'bad-answer': 'Unklare Antwort', error: 'Fehler', stale: 'Veraltet', refused: 'Abgelehnt', declined: 'Nicht erlaubt',
+}
+const PROFILE: Record<SystemBotStatus['profile']['mode'], string> = { profile: 'Eigenes Profil', fallback: 'Ausweichmodus', off: 'Aus', pending: 'Wird angelegt' }
+
+/** A number field that saves on blur (out-of-range values: the backend clamps). */
+function NumberField({ value, onSave, testID, suffix }: { value: number; onSave: (n: number) => void; testID: string; suffix?: string }) {
+  const [text, setText] = useState(String(value))
+  useEffect(() => setText(String(value)), [value])
+  const commit = () => { const n = Number(text); if (Number.isFinite(n) && n !== value) onSave(n); else setText(String(value)) }
+  return (
+    <View className="flex-row items-center gap-2">
+      <Input value={text} onChangeText={setText} onBlur={commit} onSubmitEditing={commit} keyboardType="number-pad" className={cn('text-right', D ? 'w-20' : 'w-24')} testID={testID} />
+      {!!suffix && <Text className="text-xs text-muted-foreground">{suffix}</Text>}
+    </View>
+  )
+}
+
+function TextField({ value, onSave, testID, className, placeholder }: { value: string; onSave: (s: string) => void; testID: string; className?: string; placeholder?: string }) {
+  const [text, setText] = useState(value)
+  useEffect(() => setText(value), [value])
+  const commit = () => { if (text.trim() && text.trim() !== value) onSave(text.trim()); else setText(value) }
+  return <Input value={text} onChangeText={setText} onBlur={commit} onSubmitEditing={commit} placeholder={placeholder} className={className} testID={testID} />
+}
+
+export function SystemBotSection() {
+  const [view, setView] = useState<SettingsView | null>(null)
+  const [error, setError] = useState('')
+  const [rule, setRule] = useState('')
+  const models = useModelOptions()
+  useEffect(() => {
+    loadBotSettings().then((v) => { setView(v); setShownName(v.settings.systemBot.name) }).catch((e) => setError(String(e?.message || e)))
+  }, [])
+  if (error) return <Text className="text-sm text-muted-foreground">{t('Einstellungen nicht geladen: {error}', { error })}</Text>
+  if (!view) return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
+  const bot = view.settings.systemBot
+  const status = view.systemBot
+  const save = (patch: Parameters<typeof saveBotSettings>[0]) =>
+    saveBotSettings(patch).then((v) => { setView(v); setShownName(v.settings.systemBot.name) }).catch((e) => setError(String(e?.message || e)))
+  const setBot = (p: Partial<Bot>) => save({ systemBot: p })
+  const withStatus = (p: Promise<SystemBotStatus>) => p.then((s) => setView((v) => (v ? { ...v, systemBot: s } : v))).catch((e) => setError(String(e?.message || e)))
+  const modelValue = (m: HermesSettings['models']['chat']) => (m ? encodeChoice(m) : DEFAULT_MODEL)
+  const pick = (k: 'chat' | 'systemBot') => (v: string) => save({ models: { [k]: decodeChoice(v) ?? null } })
+  const rules = status.rules
+  const addRule = () => { if (!rule.trim()) return; withStatus(saveBotRules([...rules.map((r) => ({ id: r.id, text: r.text })), rule.trim()])); setRule('') }
+  const editRule = (id: string, text: string) => withStatus(saveBotRules(rules.map((r) => ({ id: r.id, text: r.id === id ? text : r.text }))))
+  const dropRule = (id: string) => withStatus(saveBotRules(rules.filter((r) => r.id !== id).map((r) => ({ id: r.id, text: r.text }))))
+  return (
+    <>
+      <SettingsGroup
+        title={bot.name}
+        description={t('{name} ist der System-Bot: er sieht, was auf dem Board, in Chats, bei Agents und in der Inbox passiert, erledigt Kleines selbst und meldet sich im Chat-Tab nur, wenn du etwas wissen oder entscheiden solltest. Alles, was er tut, lässt sich rückgängig machen.', { name: bot.name })}
+        testID="bot-settings"
+      >
+        <SettingRow label={t('{name} einschalten', { name: bot.name })} description={t('Aus: keine Läufe, keine Posts')}>
+          <Switch value={bot.enabled} onValueChange={(v) => setBot({ enabled: v })} testID="bot-enabled" />
+        </SettingRow>
+        <SettingRow label={t('Name')} description={t('So heißt er im Chat-Tab, im Log und hier')}>
+          <TextField value={bot.name} onSave={(name) => setBot({ name })} className={D ? 'w-40' : 'w-36'} testID="bot-name" />
+        </SettingRow>
+        <SettingRow label={t('Selbstständigkeit')} description={t('Vorsichtig: nur fragen. Normal: verschieben, archivieren, snoozen, Entwürfe. Voll: auch Karten starten und in Threads schreiben. Löschen, Externes, Geheimnisse und Zahlungen nie ohne Frage.')} stack>
+          <Segmented fit value={bot.autonomy} onChange={(autonomy) => setBot({ autonomy })} options={[{ id: 'cautious', label: t('Vorsichtig'), testID: 'bot-autonomy-cautious' }, { id: 'normal', label: t('Normal'), testID: 'bot-autonomy-normal' }, { id: 'full', label: t('Voll'), testID: 'bot-autonomy-full' }]} />
+        </SettingRow>
+        {models && (
+          <SettingRow label={t('Modell von {name}', { name: bot.name })} description={t('Für seine Läufe; Standard = das Modell des Gateways')} stack>
+            <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.systemBot)} onChange={pick('systemBot')} />
+          </SettingRow>
+        )}
+        {models && (
+          <SettingRow label={t('Modell für neue Chats')} description={t('Neue Chats ohne eigene Wahl, auf dem Board und im Chat-Tab')} stack>
+            <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.chat)} onChange={pick('chat')} />
+          </SettingRow>
+        )}
+      </SettingsGroup>
+
+      <SettingsGroup title={t('Worauf {name} achtet', { name: bot.name })}>
+        {EVENTS.map((e) => (
+          <SettingRow key={e.key} label={t(e.label)} description={t(e.hint)}>
+            <Switch value={bot.events[e.key]} onValueChange={(v) => setBot({ events: { ...bot.events, [e.key]: v } })} testID={`bot-event-${e.key}`} />
+          </SettingRow>
+        ))}
+        <SettingRow label={t('Liegengeblieben nach')} description={t('Wann eine wartende Karte als liegengeblieben gilt')}>
+          <NumberField value={bot.idleHours} onSave={(idleHours) => setBot({ idleHours })} suffix={t('Std.')} testID="bot-idle-hours" />
+        </SettingRow>
+      </SettingsGroup>
+
+      <SettingsGroup title={t('Grenzen')} description={t('Damit er nicht nervt: Ereignisse werden gebündelt, pro Karte gibt es eine Pause, Gleiches wird nicht wiederholt. Fragen kommen immer durch.')}>
+        <SettingRow label={t('Posts pro Tag')} description={t('Darüber schreibt er nur noch ins Log')}>
+          <NumberField value={bot.budgetPerDay} onSave={(budgetPerDay) => setBot({ budgetPerDay })} testID="bot-budget" />
+        </SettingRow>
+        <SettingRow label={t('Bündeln')} description={t('Wartet so lange auf weitere Ereignisse derselben Karte')}>
+          <NumberField value={bot.debounceSeconds} onSave={(debounceSeconds) => setBot({ debounceSeconds })} suffix={t('Sek.')} testID="bot-debounce" />
+        </SettingRow>
+        <SettingRow label={t('Pause je Karte')} description={t('Nach einem Post zur selben Karte')}>
+          <NumberField value={bot.pauseMinutes} onSave={(pauseMinutes) => setBot({ pauseMinutes })} suffix={t('Min.')} testID="bot-pause" />
+        </SettingRow>
+        <SettingRow label={t('Nicht wiederholen')} description={t('Dieselbe Meldung kommt so lange nicht noch einmal')}>
+          <NumberField value={bot.dedupeDays} onSave={(dedupeDays) => setBot({ dedupeDays })} suffix={t('Tage')} testID="bot-dedupe" />
+        </SettingRow>
+        <SettingRow label={t('Mindest-Sicherheit')} description={t('Darunter macht er nichts selbst, sondern fragt')}>
+          <NumberField value={bot.minConfidence} onSave={(minConfidence) => setBot({ minConfidence })} suffix="%" testID="bot-confidence" />
+        </SettingRow>
+        <SettingRow label={t('Ruhezeiten')} description={t('Posts ja, aber ohne Push')}>
+          <Switch value={!!bot.quietHours} onValueChange={(v) => setBot({ quietHours: v ? { from: '22:00', to: '07:00' } : null })} testID="bot-quiet" />
+        </SettingRow>
+        {!!bot.quietHours && (
+          <SettingRow label={t('Von – bis')}>
+            <TextField value={bot.quietHours.from} onSave={(from) => setBot({ quietHours: { ...bot.quietHours!, from } })} className="w-20 text-center" testID="bot-quiet-from" />
+            <Text className="text-muted-foreground">–</Text>
+            <TextField value={bot.quietHours.to} onSave={(to) => setBot({ quietHours: { ...bot.quietHours!, to } })} className="w-20 text-center" testID="bot-quiet-to" />
+          </SettingRow>
+        )}
+      </SettingsGroup>
+
+      <SettingsGroup title={t('Profil und Gedächtnis')} description={t('{name} läuft in einem eigenen Hermes-Profil mit eigener SOUL, eigenem Gedächtnis und eigenen Skills.', { name: bot.name })}>
+        <SettingRow label={t('Hermes-Profil')} description={status.profile.error || undefined}>
+          <Text className={cn('font-mono text-muted-foreground', D ? 'text-xs' : 'text-sm')} testID="bot-profile">{status.profile.name}</Text>
+          <Badge variant={status.profile.mode === 'profile' ? 'success' : status.profile.mode === 'fallback' ? 'warning' : 'muted'} size="sm"><Text>{t(PROFILE[status.profile.mode])}</Text></Badge>
+        </SettingRow>
+        <SettingRow label={t('Heute')} description={status.running ? t('Läuft gerade') : status.queued ? t('{n} Ereignisse warten', { n: status.queued }) : t('Nichts in der Warteschlange')}>
+          <Text className="text-xs text-muted-foreground">{t('{n} von {max} Posts', { n: status.postsToday, max: bot.budgetPerDay })}</Text>
+        </SettingRow>
+        <SettingRow label={t('Gedächtnis')} description={status.memory ? undefined : t('Noch leer')} stack>
+          {!!status.memory && <Text selectable className="max-h-48 rounded-md border border-border bg-muted/40 p-2 font-mono text-xs" testID="bot-memory">{status.memory}</Text>}
+        </SettingRow>
+      </SettingsGroup>
+
+      <SettingsGroup title={t('Regeln')} description={t('Was {name} aus deinem Feedback gelernt hat (Rückgängig, Antworten, Behalten, eigenes Verschieben). Bearbeite oder lösche, was nicht stimmt.', { name: bot.name })} testID="bot-rules">
+        {rules.map((r) => (
+          <SettingRow key={r.id} label={<TextField value={r.text} onSave={(text) => editRule(r.id, text)} className="flex-1" testID={`bot-rule-${r.id}`} />} description={`${r.by === 'user' ? t('von dir') : t('gelernt')} · ${relTime(r.at / 1000)}`}>
+            <Button variant="ghost" size="icon" onPress={() => dropRule(r.id)} accessibilityLabel={t('Regel löschen')} testID={`bot-rule-delete-${r.id}`}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
+          </SettingRow>
+        ))}
+        <SettingRow label={<Input value={rule} onChangeText={setRule} onSubmitEditing={addRule} placeholder={t('Neue Regel, z. B. „Deploy-Karten nie selbst schließen“')} testID="bot-rule-new" />}>
+          <Button variant="outline" size="sm" onPress={addRule} disabled={!rule.trim()} testID="bot-rule-add"><Icon as={Plus} size={14} /><Text>{t('Hinzufügen')}</Text></Button>
+        </SettingRow>
+      </SettingsGroup>
+
+      <SettingsGroup title={t('Was {name} getan hat', { name: bot.name })} testID="bot-actions">
+        {status.actions.length === 0 && <SettingRow label={t('Noch nichts')} />}
+        {status.actions.slice(0, 30).map((a) => (
+          <SettingRow key={a.id} label={<Text className={cn('font-medium', D ? 'text-dense' : 'text-touch', a.undone && 'text-muted-foreground line-through')} numberOfLines={1}>{actionText(a)}{a.title ? ` · ${a.title}` : ''}</Text>}
+            description={a.undone ? t('Rückgängig gemacht {when}', { when: relTime(a.undone.at / 1000) }) : relTime(a.at / 1000)}>
+            {a.undoable && !a.undone && (
+              <Button variant="outline" size="sm" onPress={() => withStatus(undoBotAction(a.id))} testID={`bot-action-undo-${a.id}`}><Icon as={Undo2} size={14} /><Text>{t('Rückgängig')}</Text></Button>
+            )}
+          </SettingRow>
+        ))}
+      </SettingsGroup>
+
+      <SettingsGroup title={t('Log')} description={t('Die letzten Läufe, auch die stillen: was er gesehen und warum er so entschieden hat.')} testID="bot-log">
+        {status.log.length === 0 && <SettingRow label={t('Noch nichts')} />}
+        {status.log.slice(0, 40).map((e, i) => (
+          <SettingRow key={`${e.at}-${i}`} label={<Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')} numberOfLines={1}>{e.title || e.key}</Text>}
+            description={[e.reason || e.message, e.confidence != null ? `${e.confidence} %` : '', relTime(e.at / 1000)].filter(Boolean).join(' · ')}>
+            <Badge variant={e.outcome === 'posted' ? 'info' : e.outcome === 'error' || e.outcome === 'bad-answer' ? 'danger' : 'muted'} size="sm"><Text>{t(OUTCOME[e.outcome] || e.outcome)}</Text></Badge>
+          </SettingRow>
+        ))}
+      </SettingsGroup>
+    </>
+  )
+}

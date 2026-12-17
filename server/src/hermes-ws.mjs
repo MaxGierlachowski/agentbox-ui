@@ -152,12 +152,16 @@ export class HermesGateway extends EventEmitter {
   // `model` + `provider` pin this one session (see models.mjs); omitted, the gateway's default applies.
   // A pair the gateway rejects (invalid params, e.g. a model the provider does not serve) is the
   // caller's mistake: status 400 with Hermes' message instead of a generic 500.
-  async createSession({ title, model, provider } = {}) {
+  // `profile` (a Hermes profile name): the gateway hosts the session in that profile's home (its own state.db,
+  // memory and skills); the system bot's runs use it (ADR 0032). `hidden`: left out of Hermes' own lists.
+  async createSession({ title, model, provider, profile, hidden = false } = {}) {
     const snap = await this.call('session.create', {
       source: 'gui',
       cwd: os.homedir(),
       ...(title ? { title } : {}),
       ...(model && provider ? { model, provider } : {}),
+      ...(profile ? { profile } : {}),
+      ...(hidden ? { hidden: true } : {}),
       request_id: randomUUID(),
       client: { name: 'hermes-ui', version: '0.1.0' },
     }).catch((err) => {
