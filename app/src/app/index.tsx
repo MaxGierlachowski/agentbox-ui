@@ -253,9 +253,6 @@ export default function Home() {
   const hydrated = useStore((s) => s.hydrated)
   const insets = useSafeAreaInsets()
   const layout = layoutFor(useWindowDimensions().width)
-  const [librarySeen, setLibrarySeen] = useState(tab === 'library')
-  const [chatSeen, setChatSeen] = useState(tab === 'chat')
-  useEffect(() => { if (tab === 'library') setLibrarySeen(true); if (tab === 'chat') setChatSeen(true) }, [tab])
   if (auth === 'unknown') return <View className="flex-1 bg-background" />
   if (auth === 'unpaired') return <Redirect href="/pair" />
   // With a cached board the app shows it at once, also while connecting or offline.
@@ -277,14 +274,15 @@ export default function Home() {
       <SyncBar />
       <OfflineBanner />
       {content ? (
-        // Board and inbox stay mounted: switching is instant and keeps each one's scroll position. The library
-        // mounts on its first visit (it loads its own data then).
+        // Every home tab stays mounted: switching keeps each one's scroll position. A hidden tab is pre-rendered
+        // at idle priority and paused (<Activity> in TabPage); its effects (the library loads its data) start
+        // when it is first shown. Plugin tabs mount on their first visit.
         <TabArea>
           <TabPage id="board" hidden={tab !== 'board'}>{layout === 'tablet' ? <TwoColumnBoard /> : <Board />}</TabPage>
           {/* The Chat tab (ADR 0022): its threads open as screens (/thread/<id>), full screen like any chat. */}
-          {chatSeen && <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>}
+          <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>
           <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>
-          {librarySeen && <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>}
+          <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>
           {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}><PluginTab tabId={id} layout={layout} /></TabPage>)}
         </TabArea>
       ) : auth === 'connecting' ? (

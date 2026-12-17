@@ -194,10 +194,6 @@ export function DesktopHome() {
   const showArchived = useStore((s) => s.showBoardArchived)
   const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null), [sessions, showSnoozed, showArchived, archive.items])
   const [sel, setSel] = useState<{ col: number; idx: number } | null>(null)
-  const [inboxSeen, setInboxSeen] = useState(tab === 'inbox')
-  const [librarySeen, setLibrarySeen] = useState(tab === 'library')
-  const [chatSeen, setChatSeen] = useState(tab === 'chat')
-  useEffect(() => { if (tab === 'inbox') setInboxSeen(true); if (tab === 'library') setLibrarySeen(true); if (tab === 'chat') setChatSeen(true) }, [tab])
   // Plugin tabs mount on their first visit and stay mounted, like the inbox.
   const tabs = useTabs()
   const [seen, setSeen] = useState<TabId[]>([])
@@ -269,9 +265,9 @@ export function DesktopHome() {
           {/* The inbox stays mounted after its first visit: switching back is instant and keeps its scroll position.
               Every tab lays itself out for the width the tab area has (the chat pane takes some). */}
           <TabPage id="board" hidden={tab !== 'board'}><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
-          {chatSeen && <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>}
-          {inboxSeen && <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>}
-          {librarySeen && <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>}
+          <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>
+          <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>
+          <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>
           {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}><PluginTab tabId={id} layout="desktop" /></TabPage>)}
         </TabArea>
         {(threadId || pluginPane) && (
