@@ -1,9 +1,9 @@
 // Server-side texts (card activity lines, notes sent to the agent). AGENTBOX_UI_LANG=en|de, default en.
 const T = {
   en: {
-    paseoBlocked: 'Paseo agent "{title}" is waiting for a permission – Hermes or you decide',
-    paseoRunningList: 'Paseo running ({n}): {titles}',
-    paseoRunning: 'Paseo running ({n})',
+    agentBlocked: '{label} agent "{title}" is waiting for a permission – Hermes or you decide',
+    sourceRunningList: '{label} running ({n}): {titles}',
+    sourceRunning: '{label} running ({n})',
     agentsRunningList: 'Agents running ({n}): {titles}',
     agentsRunning: 'Agents running ({n})',
     procsRunningList: 'Background processes running ({n}): {titles}',
@@ -33,7 +33,6 @@ const T = {
     approved: 'Approval granted',
     denied: 'Approval denied',
     answered: 'Answer received',
-    paseoDisconnected: 'Paseo daemon not connected',
     nApproval: 'Approval needed',
     nClarify: 'Hermes has a question',
     nDone: 'Done',
@@ -41,10 +40,6 @@ const T = {
     snoozeOver: 'Snooze over: the card is back on the board.',
     snoozeOverChat: 'Snooze over: the message is back in the Chat tab.',
     nError: 'Error',
-    nPaseoPermission: 'Paseo agent needs a permission',
-    nPaseoDone: 'Paseo agent finished',
-    nPaseoError: 'Paseo agent failed',
-    nPaseoLimit: 'Paseo agent hit a usage limit',
     nAutomationFailed: 'Failed: {title}',
     nAutomationRepeat: '{title} ({n}×)',
     nTest: 'Test notification',
@@ -53,9 +48,9 @@ const T = {
     nDeny: 'Deny …',
   },
   de: {
-    paseoBlocked: 'Paseo-Agent „{title}“ wartet auf Freigabe – Hermes oder du entscheidest',
-    paseoRunningList: 'Paseo läuft ({n}): {titles}',
-    paseoRunning: 'Paseo läuft ({n})',
+    agentBlocked: '{label}-Agent „{title}“ wartet auf Freigabe – Hermes oder du entscheidest',
+    sourceRunningList: '{label} läuft ({n}): {titles}',
+    sourceRunning: '{label} läuft ({n})',
     agentsRunningList: 'Agents laufen ({n}): {titles}',
     agentsRunning: 'Agents laufen ({n})',
     procsRunningList: 'Hintergrundprozesse laufen ({n}): {titles}',
@@ -85,7 +80,6 @@ const T = {
     approved: 'Freigabe erteilt',
     denied: 'Freigabe abgelehnt',
     answered: 'Antwort erhalten',
-    paseoDisconnected: 'Paseo-Daemon nicht verbunden',
     nApproval: 'Freigabe nötig',
     nClarify: 'Rückfrage von Hermes',
     nDone: 'Fertig',
@@ -93,10 +87,6 @@ const T = {
     snoozeOver: 'Snooze vorbei: Die Karte ist wieder auf dem Board.',
     snoozeOverChat: 'Snooze vorbei: Die Nachricht ist wieder im Chat-Tab.',
     nError: 'Fehler',
-    nPaseoPermission: 'Paseo-Agent braucht eine Freigabe',
-    nPaseoDone: 'Paseo-Agent fertig',
-    nPaseoError: 'Paseo-Agent mit Fehler',
-    nPaseoLimit: 'Paseo-Agent hat ein Limit erreicht',
     nAutomationFailed: 'Fehler: {title}',
     nAutomationRepeat: '{title} ({n}×)',
     nTest: 'Test-Benachrichtigung',
@@ -108,4 +98,6 @@ const T = {
 
 let lang = 'en';
 export const setLang = (l) => { lang = T[l] ? l : 'en'; };
+/** The backend's language (AGENTBOX_UI_LANG): plugins' host parts translate their own texts with it. */
+export const getLang = () => lang;
 export const t = (key, vars = {}) => (T[lang][key] ?? T.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));

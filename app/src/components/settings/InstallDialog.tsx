@@ -69,6 +69,7 @@ function StagedSummary({ s }: { s: PluginStaged }) {
           </View>
         ))}
         {s.requires.hermesPlugins.length > 0 && <Text className="text-xs text-muted-foreground">{t('Braucht in Hermes: {list}', { list: s.requires.hermesPlugins.join(', ') })}</Text>}
+        {!!s.consentNote && <Text className="text-xs text-muted-foreground">{s.consentNote}</Text>}
       </View>
       {s.existing && (
         <Notice tone="info" icon={Info} title={t('Update: ersetzt die installierte Version {v}', { v: s.existing.version })} testID="plugin-install-update">

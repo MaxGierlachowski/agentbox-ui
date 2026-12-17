@@ -11,7 +11,7 @@ export type LibraryTarget = {
   label: string
   profile: string | null
   provider: string | null
-  /** Off in Paseo (a disabled provider): listed as an optional target. */
+  /** Off at its agent runner (a disabled provider of a plugin's agent source): listed as an optional target. */
   enabled: boolean
   writable: boolean
   root: string

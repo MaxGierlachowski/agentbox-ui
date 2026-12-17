@@ -29,7 +29,7 @@ import { clock, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { shadow } from '@/lib/shadow'
 
-type Confirm = { title: string; text?: string; details?: string; confirmLabel: string; external: boolean }
+type Confirm = { title: string; text?: string; details?: string; /** Plain text under the details (a bundled plugin's consentNote). */ note?: string; confirmLabel: string; external: boolean }
 type Inputs = Record<string, unknown>
 
 /** The editable values a view starts with: drafts as given, feedback fields empty, checklists ticked as the plugin says. */
@@ -398,6 +398,7 @@ export function ConfirmDialog({ c, onDone }: { c: Confirm | null; onDone: (yes: 
                 <Text selectable className="text-dense leading-5 text-foreground/90">{c.details}</Text>
               </ScrollView>
             )}
+            {!!c.note && <Text className="text-xs text-muted-foreground" testID="plugin-confirm-note">{c.note}</Text>}
             {c.external && <Text className="text-xs text-muted-foreground">{t('Wird genau so ausgeführt. Die Freigabe gilt einmal, 5 Minuten lang und nur für diesen Stand; ändert sich etwas, fragt die App erneut.')}</Text>}
             <View className="flex-row justify-end gap-2 pt-1">
               <Button variant="outline" onPress={() => onDone(false)} testID="plugin-confirm-cancel"><Text>{t('Abbrechen')}</Text></Button>

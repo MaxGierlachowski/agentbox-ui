@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { callsOf, paseoItem, paseoTool } from '../src/paseo-calls.mjs';
+import { callsOf, paseoItem, paseoTool } from '../plugins/paseo/host/calls.mjs';
 
 const ID = '8677dc6f-53dc-40e4-9d00-a4239d141cdd';
 const wrap = (src, body) => `<untrusted_tool_result source="${src}">\nThe following content …\n\n${body}\n</untrusted_tool_result>`;

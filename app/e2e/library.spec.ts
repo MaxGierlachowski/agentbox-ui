@@ -1,6 +1,6 @@
 // The Skills & MCPs tab in demo mode (app/src/lib/demo-library.ts): the list, search and filters, adding
 // an MCP server from pasted JSON, creating and editing a skill, syncing to a second target, deleting
-// with undo, and the phone layout. With SHOTS_DIR set it also writes screenshots (desktop 1440×900,
+// with undo, and the phone layout. With ?paseo=on: its target Claude (Research) comes from the Paseo plugin. With SHOTS_DIR set it also writes screenshots (desktop 1440×900,
 // phone 390×844) to $SHOTS_DIR/<project>/library-*.png.
 import { expect, test, type Page } from '@playwright/test'
 
@@ -9,7 +9,7 @@ const card = (page: Page, name: string) => page.getByRole('button', { name, exac
 const detail = (page: Page) => page.getByTestId('library-detail')
 
 async function openLibrary(page: Page) {
-  await page.goto('/demo?tab=library')
+  await page.goto('/demo?tab=library&paseo=on')
   await expect(card(page, 'brainstorming')).toBeVisible()
 }
 
@@ -48,7 +48,7 @@ test('list, segments, search with / and the out-of-sync filter', async ({ page }
 })
 
 test('⌘L opens the tab from the board', async ({ page }) => {
-  await page.goto('/demo')
+  await page.goto('/demo?paseo=on')
   await expect(page.getByTestId('tab-library')).toBeVisible()
   await page.locator('body').click({ position: { x: 5, y: 600 } })
   await page.keyboard.press('ControlOrMeta+l')
@@ -152,7 +152,7 @@ test('delete from every target, then undo', async ({ page }) => {
 test('phone: list, detail as a full-screen sheet, add from the + button', async ({ browser }, info) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'de-DE', timezoneId: 'Europe/Berlin' })
   const page = await ctx.newPage()
-  await page.goto(`${info.project.use.baseURL}/demo?tab=library`)
+  await page.goto(`${info.project.use.baseURL}/demo?tab=library&paseo=on`)
   await expect(card(page, 'brainstorming')).toBeVisible()
   await shot(page, info.project.name, 'phone')
   await card(page, 'brainstorming').tap()

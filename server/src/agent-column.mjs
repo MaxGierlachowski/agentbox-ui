@@ -1,8 +1,9 @@
 // N6: Hermes' own turn is over, but agents the chat started or steers still work: the card stays in
-// Doing (or Waiting while one waits for a permission). Agents are Paseo agents and Hermes' own child
-// agents (delegate_task subagents, terminal `hermes chat` runs, background processes; provider 'hermes'),
-// same rule for all. A Paseo agent whose turn ended but whose background tasks (subagents, shells,
-// monitors) still run has the state 'background' and counts as busy too.
+// Doing (or Waiting while one waits for a permission). Agents are Hermes' own child agents (delegate_task
+// subagents, terminal `hermes chat` runs, background processes; provider 'hermes') and the agents of plugin
+// agent sources (ADR 0033; provider = the source's id, providerLabel its name), same rule for all. An agent
+// whose turn ended but whose background tasks (subagents, shells, monitors) still run has the state
+// 'background' and counts as busy too.
 
 const ORDER = { 'needs-attention': 0, running: 1, background: 2, error: 3, finished: 4, idle: 5, closed: 6, unknown: 7, archived: 8 };
 const BUSY = new Set(['running', 'background']);
@@ -38,21 +39,23 @@ export function agentColumn({ autoColumn, column, overridden, pending, system, a
   const busy = owned.filter((a) => BUSY.has(a.state));
   let note = '';
   if (pending || system || (autoColumn !== 'waiting' && autoColumn !== 'doing')) return { column, note };
-  // Paseo-only wording stays as it was; only background processes say so; only agents working in the
-  // background count their tasks ("2 background tasks running"); any other mix says "agents".
+  // Agents of one source only say its name ("<label> running (2)"); only background processes say so; only
+  // agents working in the background count their tasks ("2 background tasks running"); any other mix says "agents".
   const own = busy.filter((a) => a.provider === 'hermes');
+  const labels = new Set(busy.map((a) => a.providerLabel || a.provider));
   const tasks = busy.every((a) => a.state === 'background') ? busy.reduce((n, a) => n + (a.backgroundTasks || 0), 0) : 0;
   const k = tasks ? (tasks === 1 ? 'bgTask' : 'bgTasks')
-    : !own.length ? 'paseo' : own.length === busy.length && own.every((a) => a.kind === 'process') ? 'procs' : 'agents';
+    : !own.length ? (labels.size === 1 ? 'source' : 'agents') : own.length === busy.length && own.every((a) => a.kind === 'process') ? 'procs' : 'agents';
   const n = tasks || busy.length;
+  const label = [...labels][0] || '';
   if (blocked.length) {
-    note = t('paseoBlocked', { title: blocked[0].title });
+    note = t('agentBlocked', { title: blocked[0].title, label: blocked[0].providerLabel || 'Agent' });
     if (autoColumn === 'waiting' && !overridden) column = wake ? 'doing' : 'waiting';
   } else if (busy.length && autoColumn === 'waiting') {
-    note = t(`${k}RunningList`, { n, titles: busy.map((a) => a.title).join(', ') });
+    note = t(`${k}RunningList`, { n, label, titles: busy.map((a) => a.title).join(', ') });
     if (!overridden) column = 'doing';
   } else if (busy.length) {
-    note = t(`${k}Running`, { n });
+    note = t(`${k}Running`, { n, label });
   } else if (limit) {
     note = t(limit.state === 'resuming' ? 'limitResumingNote' : 'limitNote', { title: limit.agentTitle });
     if (autoColumn === 'waiting' && !overridden) column = 'doing';

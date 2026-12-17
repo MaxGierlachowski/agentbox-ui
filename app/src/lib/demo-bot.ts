@@ -66,7 +66,7 @@ export class DemoBot {
     if (!p) return null
     return {
       id, title: p.text.slice(0, 70), source: 'chat', system: false, column: 'done', autoColumn: 'done', override: false, running: false, activity: '',
-      initialPrompt: p.text, createdAt: p.createdAt, updatedAt: p.createdAt, messageCount: 0, test: false, pending: [], paseo: [], paseoNote: '',
+      initialPrompt: p.text, createdAt: p.createdAt, updatedAt: p.createdAt, messageCount: 0, test: false, pending: [], agents: [], agentNote: '',
       ...(p.snoozedUntil ? { snoozedUntil: p.snoozedUntil } : {}), ...(p.archivedAt ? { archivedAt: p.archivedAt } : {}),
       quick: true, message: { text: p.text, ts: p.createdAt, attachments: [], author: 'system-bot' }, bot: this.view(p), replies: 0, lastReplyAt: null, participants: [],
     }

@@ -1,6 +1,6 @@
 // Usage limit of a chat (Session.limit, server src/agent-limit.mjs), in three places with the same tones
 // and words: a badge on the board card, a banner above the composer, a minimal chip in the chat header.
-// One general indicator, whatever is blocked (a Paseo agent or Hermes itself); it goes away by itself.
+// One general indicator, whatever is blocked (an agent of a plugin's source or Hermes itself); it goes away by itself.
 //   limited   warning tone, Hourglass: "Limit reached", "free from HH:MM" when the reset is known (live countdown)
 //   resuming  info tone, Play: the account is free again, the work is being continued
 import { useEffect, useState } from 'react'

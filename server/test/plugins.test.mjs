@@ -331,7 +331,7 @@ describe('plugin modules import only api.mjs', () => {
     assert.ok(loaded.length >= 1);
     for (const p of loaded) {
       assert.equal(p.error, undefined, p.manifest.id);
-      assert.deepEqual(validateManifest(p.manifest, p.manifest.id), []);
+      assert.deepEqual(validateManifest(p.manifest, p.manifest.id, { privileged: true }), []);
     }
   });
 

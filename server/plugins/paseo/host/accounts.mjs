@@ -1,4 +1,4 @@
-// The Claude account pool of paseo-multi-account, for the usage-limit indicator (src/agent-limit.mjs):
+// The Claude account pool of paseo-multi-account, for the usage-limit indicator (server/src/agent-limit.mjs poolRecovery):
 // which accounts are free now and when a limited one is free again, and which account an agent runs on.
 //   usage    `paseo-claude-accounts list --usage` (JSON on stdout; the daemon caches usage for 2 minutes).
 //            Read on demand only while a card shows a limit, at most every `ttl` ms.
@@ -6,14 +6,33 @@
 //            changes. An agent stays on that account: only its reset frees it (other free accounts do not).
 // Off (null pool) when the command is not configured or fails: the indicator then works from the limit
 // message alone.
-// HermesPool: Hermes' own credential pool (~/.hermes/auth.json `credential_pool`), status fields only, for
-// when a chat Hermes could not continue is free again. The gateway has no event for it; the file is read
-// on demand while a card shows a Hermes limit and re-parsed only when it changed. Tokens are never kept.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import { hermesPoolFromAuth, poolFromList } from './agent-limit.mjs';
+import { toSecs } from '../../../src/agent-limit.mjs';
+
+/**
+ * The account pool from `paseo-claude-accounts list --usage` (paseo-multi-account): per account whether
+ * it is limited now (a usage window at 100 %) and when it is free again (the latest reset among its full
+ * windows). Accounts whose login does not work count as not usable (neither free nor a reset to wait for).
+ * @returns {{ id: string, label: string, active: boolean, usable: boolean, limited: boolean, resetAt: number|null }[]}
+ */
+export function poolFromList(json, { now = Date.now() / 1000 } = {}) {
+  const out = [];
+  for (const a of json?.accounts || []) {
+    if (!a?.id) continue;
+    const u = a.usage;
+    const usable = !u || u.status === 'available';
+    const full = (u?.windows || []).filter((w) => typeof w.usedPct === 'number' && w.usedPct >= 100);
+    const resets = full.map((w) => toSecs(w.resetsAt)).filter((x) => x != null && x > now);
+    // A full window whose reset has passed is free again (the cached usage is up to 2 minutes old).
+    const limited = full.length > 0 && (resets.length > 0 || full.some((w) => !w.resetsAt));
+    out.push({ id: a.id, label: a.label || a.id, active: !!a.active, usable, limited: usable && limited, resetAt: resets.length ? Math.max(...resets) : null });
+  }
+  return out;
+}
+
 
 const onPath = (bin) => (process.env.PATH || '').split(path.delimiter).some((d) => d && fs.existsSync(path.join(d, bin)));
 
@@ -75,33 +94,5 @@ export class Accounts extends EventEmitter {
       }
     } catch { return null; }
     return this.map.agents[agentId] || this.map.pinned?.[agentId] || null;
-  }
-}
-
-export class HermesPool {
-  constructor({ hermesHome, readFile = fs.readFileSync, stat = fs.statSync } = {}) {
-    this.file = hermesHome ? path.join(hermesHome, 'auth.json') : null;
-    this.io = { readFile, stat };
-    this.cache = { mtimeMs: -1, size: -1, pools: null };
-  }
-
-  /** [{ provider, label, status, until, clearedAt }] of one provider (or all), or null when unreadable. */
-  credentials(provider) {
-    if (!this.file) return null;
-    try {
-      const st = this.io.stat(this.file);
-      if (st.mtimeMs !== this.cache.mtimeMs || st.size !== this.cache.size) {
-        let pools = null;
-        try {
-          // Keep only the status fields of each credential; the parsed document is dropped right away.
-          const doc = JSON.parse(this.io.readFile(this.file, 'utf8'));
-          pools = Object.fromEntries(Object.entries(doc?.credential_pool || {}).filter(([, v]) => Array.isArray(v)).map(([k, v]) => [k, v.map((c) => ({
-            label: c?.label, last_status: c?.last_status, last_status_at: c?.last_status_at, last_error_reset_at: c?.last_error_reset_at, status_cleared_at: c?.status_cleared_at,
-          }))]));
-        } catch { pools = null; }
-        this.cache = { mtimeMs: st.mtimeMs, size: st.size, pools };
-      }
-    } catch { return null; }
-    return this.cache.pools ? hermesPoolFromAuth({ credential_pool: this.cache.pools }, provider) : null;
   }
 }

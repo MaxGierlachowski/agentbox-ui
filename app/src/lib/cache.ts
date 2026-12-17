@@ -1,13 +1,13 @@
 // Persistent stale-while-revalidate cache: what the screens showed last, as small JSON files in the
 // app's documents directory. Read synchronously at startup and on navigation (the board, inbox and a
 // thread render from it in the first frame), written debounced after every fresh load or live event.
-// Bounded: the newest THREADS threads and PASEO transcripts, the last MESSAGES messages each; media
+// Bounded: the newest THREADS threads and AGENTS agent transcripts, the last MESSAGES messages each; media
 // files are capped by size (connection.ts). Removed on unpairing.
 import { Directory, File, Paths } from 'expo-file-system'
 
 const MESSAGES = 80
 const THREADS = 40
-const PASEO = 20
+const AGENTS = 20
 
 type Entry<T> = { at: number; data: T }
 
@@ -74,9 +74,9 @@ export function writeCache<T>(key: string, data: T, delayMs = 400) {
   }, delayMs))
 }
 
-/** Keeps the newest files of one family (thread-…, paseo-…). */
+/** Keeps the newest files of one family (thread-…, agents-…). */
 function prune(family: string) {
-  const keep = family === 'thread' ? THREADS : PASEO
+  const keep = family === 'thread' ? THREADS : AGENTS
   try {
     const files = dir().list().filter((f): f is File => f instanceof File && f.name.startsWith(`${family}-`))
     if (files.length <= keep) return

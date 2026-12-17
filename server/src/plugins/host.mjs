@@ -162,14 +162,34 @@ async function loadPluginDir(base, manifest, apiFile, log) {
   }
 }
 
+/**
+ * The host part of a bundled plugin (manifest `host`, ADR 0033): a module in its host/ folder, not linted like
+ * server.mjs (it is reviewed code with Node's rights), default export { start(api) → { stop() } }. Installed
+ * packages never get here: their manifest may not name one (validateManifest).
+ */
+async function loadHostPart(base, manifest) {
+  const file = path.resolve(base, manifest.host);
+  if (!file.startsWith(path.join(base, 'host') + path.sep)) throw new Error('host must be a module in the host/ folder');
+  const mod = await import(pathToFileURL(file).href);
+  if (!mod.default || typeof mod.default.start !== 'function') throw new Error(`${manifest.host} has no default export { start(api) }`);
+  return mod.default;
+}
+
 async function loadBundledOne(dir, name, log) {
   const base = path.join(dir, name);
   const mf = path.join(base, 'plugin.json');
   if (!fs.existsSync(mf)) return null;
   const manifest = readJsonFile(mf, null);
-  const errors = validateManifest(manifest, name);
+  const errors = validateManifest(manifest, name, { privileged: true });
   if (errors.length) { log('error', name, `invalid manifest: ${errors.join('; ')}`); return null; }
-  return { ...(await loadPluginDir(base, manifest, API_FILE, log)), source: 'bundled' };
+  const loaded = await loadPluginDir(base, manifest, API_FILE, log);
+  if (manifest.host && !loaded.error) {
+    try { loaded.hostPart = await loadHostPart(base, manifest); } catch (err) {
+      log('error', name, `could not load its host part: ${err.message}`);
+      return { manifest, error: `host part: ${err.message}`, source: 'bundled' };
+    }
+  }
+  return { ...loaded, source: 'bundled' };
 }
 
 const bundledNames = (dir) => {
@@ -210,8 +230,9 @@ const envSecret = (id, key) => envValue(process.env, envKey(id, key));
  * @param {typeof fetch} [o.fetch]  for URL installs and plugins' ctx.http.fetch (tests inject one)
  * @param {Partial<typeof INSTALL_LIMITS>} [o.limits]
  * @param {() => number} [o.now]
+ * @param {(id: string, ctx: object) => object} [o.hostApi]  the host's extension points for bundled plugins' host parts (ADR 0033)
  */
-export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway, createDraft, findChat = () => null, log: logFn, fetch: fetchImpl = globalThis.fetch, limits: limitsIn, now = Date.now }) {
+export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway, createDraft, findChat = () => null, log: logFn, fetch: fetchImpl = globalThis.fetch, limits: limitsIn, now = Date.now, hostApi = null }) {
   const log = logFn || ((level, id, msg) => (level === 'error' ? console.error : level === 'warn' ? console.warn : console.log)(`plugin ${id}: ${msg}`));
   const off = {
     async http(req, res, { path: p, send }) {
@@ -352,6 +373,7 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
       },
       token: () => crypto.randomBytes(24).toString('base64url'),
       log,
+      ...(hostApi ? { hostApi } : {}),
       reload: async (id) => (installed[id] && !bundledIds.has(id) ? loadInstalled(id) : bundledIds.has(id) ? loadBundledOne(bundledDir, id, log) : null),
     },
   });

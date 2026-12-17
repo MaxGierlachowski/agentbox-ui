@@ -1,7 +1,8 @@
-// Optional adapter: read-only view of the coding agents of a Paseo daemon (https://paseo.sh), which an
-// orchestrator such as Hermes starts via paseo-mcp. Disable with AGENTBOX_UI_PASEO=off.
+// The Paseo plugin's connection (host part, ADR 0033): read-only view of the coding agents of a Paseo daemon
+// (https://paseo.sh), which an orchestrator such as Hermes starts via paseo-mcp. Exists only while the plugin
+// is switched on; close() ends every connection and retry (AGENTBOX_UI_PASEO=off keeps it from starting).
 //
-// Sources (AGENTBOX_UI_PASEO_SOURCE = auto | mcp | daemon):
+// Sources (the plugin's setting "Connection", else AGENTBOX_UI_PASEO_SOURCE = auto | mcp | daemon):
 //   mcp     paseo-mcp >= 0.4.0 events (resource subscription on paseo://agents), see paseo-mcp-source.mjs.
 //   daemon  a direct @getpaseo/client connection: list + agent_update stream.
 // auto = mcp when PASEO_MCP_COMMAND / PASEO_MCP_URL is configured (or `paseo-mcp` is on PATH) and works,
@@ -15,9 +16,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
-import { createPaseoClient } from '@getpaseo/client';
-import { McpSource } from './paseo-mcp-source.mjs';
-import { localImageUrl } from './local-files.mjs';
+import { McpSource } from './mcp-source.mjs';
+import { localImageUrl } from '../../../src/local-files.mjs';
 
 const quiet = { debug() {}, info() {}, warn() {}, error() {} };
 
@@ -61,17 +61,43 @@ export class Paseo extends EventEmitter {
     this.daemonOk = false;
     this.serverId = null;
     this.fetching = new Map(); // id -> promise (archived agents looked up on demand)
+    this.closed = false;
+    this.timers = new Set();
+  }
+
+  /** Retries after a failure, unless closed meanwhile. */
+  later(ms, fn) {
+    if (this.closed) return;
+    const t = setTimeout(() => { this.timers.delete(t); if (!this.closed) fn(); }, ms);
+    t.unref?.();
+    this.timers.add(t);
+  }
+
+  /** Ends every connection and retry (the plugin was switched off or its settings changed). */
+  async close() {
+    this.closed = true;
+    for (const t of this.timers) clearTimeout(t);
+    this.timers.clear();
+    const mcp = this.mcp;
+    const client = this.client;
+    this.mcp = null;
+    this.client = null;
+    this.connected = false;
+    this.daemonOk = false;
+    this.mode = null;
+    await Promise.all([mcp?.close?.(), client?.close?.()].map((p) => Promise.resolve(p).catch(() => {})));
   }
 
   get sourceLabel() { return this.mode === 'mcp' ? this.mcp?.label : this.mode === 'daemon' ? `daemon ${this.url}` : null; }
 
   async connect() {
+    if (this.closed) return;
     const wantMcp = this.source !== 'daemon' && (this.mcpConfig.command || this.mcpConfig.url);
     if (wantMcp && await this.connectMcp()) {
       this.connectDaemon({ subscribe: false }); // optional: transcripts + deep link
       return;
     }
-    if (this.source === 'mcp') { setTimeout(() => this.connect(), 15000); return; }
+    if (this.source === 'mcp') { this.later(15000, () => this.connect()); return; }
     await this.connectDaemon({ subscribe: true });
   }
 
@@ -81,13 +107,14 @@ export class Paseo extends EventEmitter {
       mcp.on('log', (m) => this.emit('log', m));
       mcp.on('agents', (list) => this.applyActive(list));
       mcp.on('closed', () => {
-        if (this.mode !== 'mcp') return;
+        if (this.mode !== 'mcp' || this.closed) return;
         this.connected = false;
         this.emit('status', false);
         this.emit('log', 'paseo-mcp closed; reconnecting');
-        setTimeout(() => this.connect(), 5000);
+        this.later(5000, () => this.connect());
       });
       await mcp.connect();
+      if (this.closed) { mcp.close(); return false; }
       this.mcp = mcp;
       this.mode = 'mcp';
       this.connected = true;
@@ -95,6 +122,7 @@ export class Paseo extends EventEmitter {
       this.emit('status', true);
       return true;
     } catch (err) {
+      this.lastMcpError = err.message;
       this.emit('log', `paseo-mcp unavailable (${err.message}), falling back to the daemon`);
       return false;
     }
@@ -120,8 +148,11 @@ export class Paseo extends EventEmitter {
 
   async connectDaemon({ subscribe }) {
     try {
+      // Loaded only here: Agentbox UI without the plugin never imports the Paseo client (an optional dependency).
+      const { createPaseoClient } = await import('@getpaseo/client');
       this.client = createPaseoClient({ url: this.url, clientId: 'hermes-ui', connectTimeoutMs: 8000, reconnect: { enabled: true }, logger: quiet });
       await this.client.connect();
+      if (this.closed) { this.client?.close?.().catch?.(() => {}); return; }
       this.daemonOk = true;
       if (!subscribe) return;
       this.client.agents.subscribe((u) => {
@@ -146,7 +177,8 @@ export class Paseo extends EventEmitter {
       if (!subscribe) return; // only an optional helper in mcp mode
       this.connected = false;
       this.emit('log', `paseo connect failed: ${err.message}`);
-      setTimeout(() => this.connect(), 15000);
+      this.lastError = err.message;
+      this.later(15000, () => this.connect());
     }
   }
 
@@ -220,6 +252,7 @@ export class Paseo extends EventEmitter {
       updatedAt: a.updatedAt || null,
       createdAt: a.createdAt || null,
       deepLink: this.serverId ? `paseo://h/${encodeURIComponent(this.serverId)}/agent/${encodeURIComponent(id)}` : null,
+      deepLinkLabel: this.serverId ? 'Paseo' : null,
     };
   }
 

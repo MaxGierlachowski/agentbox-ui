@@ -86,12 +86,6 @@ export function loadConfig(argv = []) {
 
   const dataDir = expand(get('AGENTBOX_UI_DATA_DIR', 'data-dir', path.join(ROOT, 'data')));
   const hermesHome = expand(get('HERMES_HOME', 'hermes-home', path.join(os.homedir(), '.hermes')));
-  const paseoMcpConfig = expand(get('PASEO_MCP_CONFIG', 'paseo-mcp-config', path.join(os.homedir(), '.config', 'paseo-mcp', 'config.json')));
-  let paseoUrl = get('PASEO_DAEMON_URL', 'paseo-url', '');
-  if (!paseoUrl) {
-    try { paseoUrl = JSON.parse(fs.readFileSync(paseoMcpConfig, 'utf8')).daemonUrl || ''; } catch { /* no paseo-mcp config */ }
-  }
-
   return {
     envFile,
     token,
@@ -110,7 +104,7 @@ export function loadConfig(argv = []) {
     hermesHome,
     lang: get('AGENTBOX_UI_LANG', 'lang', 'en'),
     // Extra directories whose images transcripts may show (path-delimiter separated, e.g. "~/Pictures:~/notes").
-    // Always allowed: Hermes' image cache, the Paseo home and Paseo's attachment temp dirs.
+    // Always allowed: Hermes' image cache, plus what a plugin's agent source adds (ADR 0033).
     imageRoots: (get('AGENTBOX_UI_IMAGE_ROOTS', 'image-roots', '') || '').split(path.delimiter).map((x) => expand(x.trim())).filter(Boolean),
     // Files a chat mentions (file chips, preview, download): directories they may come from
     // (path-delimiter separated; default: the home directory, hidden directories excluded) and size limits.
@@ -120,13 +114,9 @@ export function loadConfig(argv = []) {
       maxPreviewMb: Number(get('AGENTBOX_UI_FILE_PREVIEW_MB', 'file-preview-mb', 25)) || 25,
       maxDownloadMb: Number(get('AGENTBOX_UI_FILE_DOWNLOAD_MB', 'file-download-mb', 200)) || 200,
     },
-    paseoHome: expand(get('PASEO_HOME', 'paseo-home', path.join(os.homedir(), '.paseo'))),
-    // Usage-limit indicator (src/agent-limit.mjs, docs/features.md "Usage limits"). accountsCmd: the
-    // paseo-multi-account CLI for the account pool (default: `paseo-claude-accounts` if on PATH; a path to
-    // its .mjs works too; "off" = from the limit message alone). resume: continue blocked work once its
-    // account is free again ("off": only the indicator). grace: minutes after a reset before that.
+    // Usage-limit indicator (src/agent-limit.mjs, docs/features.md "Usage limits"). resume: continue blocked work
+    // once its account is free again ("off": only the indicator). grace: minutes after a reset before that.
     limits: {
-      accountsCmd: expand(get('AGENTBOX_UI_ACCOUNTS_CMD', 'accounts-cmd', '')),
       resume: get('AGENTBOX_UI_LIMIT_RESUME', 'limit-resume', 'on') !== 'off',
       grace: Math.max(0, Number(get('AGENTBOX_UI_LIMIT_GRACE_MINUTES', 'limit-grace-minutes', 2)) || 0) * 60,
     },
@@ -166,7 +156,7 @@ export function loadConfig(argv = []) {
       ignore: (get('AGENTBOX_UI_AUTOMATIONS_IGNORE', 'automations-ignore', '') || '').split(',').map((x) => x.trim()).filter(Boolean),
       intervalS: Math.max(5, Number(get('AGENTBOX_UI_AUTOMATIONS_INTERVAL', 'automations-interval', 15)) || 15),
     },
-    // Library tab: skills and MCP servers of Hermes and the agents Paseo starts (src/library/, ADR 0016).
+    // Library tab: skills and MCP servers of Hermes and of the coding agents on this machine (src/library/, ADR 0016).
     library: {
       enabled: get('AGENTBOX_UI_LIBRARY', 'library', 'on') !== 'off',
       // How often outside changes (agents writing skills, hand edits) are looked for, in seconds.
@@ -189,20 +179,7 @@ export function loadConfig(argv = []) {
       httpLocalhost: get('AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST', 'plugins-http-localhost', 'off') === 'on',
     },
     tailscale: { authKey: get('TS_AUTHKEY', 'ts-authkey', ''), hostname: get('TS_HOSTNAME', 'ts-hostname', 'hermes-ui') },
-    paseo: {
-      mode: get('AGENTBOX_UI_PASEO', 'paseo', 'auto'), // auto | off
-      source: get('AGENTBOX_UI_PASEO_SOURCE', 'paseo-source', 'auto'), // auto | mcp | daemon
-      mcp: {
-        command: get('PASEO_MCP_COMMAND', 'paseo-mcp-command', ''),
-        url: get('PASEO_MCP_URL', 'paseo-mcp-url', ''),
-        token: get('PASEO_MCP_TOKEN', 'paseo-mcp-token', ''),
-        // HTTP only: a token with write scope for answering permissions from the inbox (stdio needs none).
-        writeToken: get('PASEO_MCP_WRITE_TOKEN', 'paseo-mcp-write-token', ''),
-      },
-      // Answer Paseo permission requests from the inbox via paseo-mcp's paseo_respond_permission.
-      respond: get('AGENTBOX_UI_PASEO_RESPOND', 'paseo-respond', 'on') !== 'off',
-      url: paseoUrl || 'ws://127.0.0.1:6767/ws',
-      opsLoopFile: expand(get('PASEO_OPS_FILE', 'paseo-ops-file', path.join(hermesHome, 'ops-loop', 'paseo.json'))),
-    },
+    // Any other key, for a bundled plugin's settings that fall back to the environment (ADR 0033): '' when unset.
+    setting: (key, flag) => String(get(key, flag, '') ?? ''),
   };
 }

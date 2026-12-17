@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { InboxItem } from '../../shared/types.ts'
-import { historyEntries, matchesKind, matchesSource, sourceFilterFrom } from '../../shared/inbox-groups.ts'
+import { historyEntries, matchesKind, matchesSource, sourceFilterFrom, upgradeInboxItem } from '../../shared/inbox-groups.ts'
 
 const item = (id: string, at: number, extra: Partial<InboxItem> = {}): InboxItem =>
   ({ id, kind: 'done', source: 'hermes', sessionId: null, title: id, text: '', at, read: false, ...extra })
@@ -37,15 +37,20 @@ test('kind filter: automation status decides done vs. error, requests stay reque
   assert.equal(matchesKind(run('a', 1, 'g'), 'error'), false)
   assert.equal(matchesKind(run('a', 1, 'g', { status: 'error' }), 'error'), true)
   assert.equal(matchesKind(run('a', 1, 'g'), 'requests'), false)
-  assert.equal(matchesKind(item('p', 1, { kind: 'paseo-limit', source: 'paseo' }), 'error'), true)
+  assert.equal(matchesKind(item('p', 1, { kind: 'agent-limit', source: 'agent' }), 'error'), true)
+  assert.equal(matchesKind(item('p', 1, { kind: 'agent-error', source: 'agent' }), 'error'), true)
+  // An entry of an older version in a client's cache, upgraded when the cache is read.
+  assert.equal(matchesKind(upgradeInboxItem(item('p', 1, { kind: 'paseo-limit' as never, source: 'paseo' as never })), 'error'), true)
+  assert.deepEqual(upgradeInboxItem(item('p', 1, { kind: 'paseo-done' as never, source: 'paseo' as never })).kind, 'agent-done')
+  assert.equal(upgradeInboxItem(item('p', 1, { kind: 'paseo-done' as never, source: 'paseo' as never })).source, 'agent')
   assert.equal(matchesKind(item('q', 1, { kind: 'approval' }), 'requests'), true)
   assert.equal(matchesKind(item('q', 1, { kind: 'approval' }), 'done'), false)
 })
 
 test('source filter: chats, agents, automations; old stored values still work', () => {
   assert.equal(matchesSource('hermes', 'chats'), true)
-  assert.equal(matchesSource('paseo', 'chats'), false)
-  assert.equal(matchesSource('paseo', 'agents'), true)
+  assert.equal(matchesSource('agent', 'chats'), false)
+  assert.equal(matchesSource('agent', 'agents'), true)
   for (const s of ['cron', 'webhook', 'notify'] as const) assert.equal(matchesSource(s, 'automations'), true)
   assert.equal(matchesSource('hermes', 'automations'), false)
   assert.equal(sourceFilterFrom('hermes'), 'chats')

@@ -1,6 +1,6 @@
 // The backend's event bus (ADR 0032): every source reports here, the system bot (src/system-bot.mjs) listens.
-// Sources (server.mjs): a card changed column, a chat's turn finished or failed, a Paseo agent finished,
-// failed, hit a limit or asks for a permission, a new inbox entry (cron, webhook, notify, plugins, a snooze
+// Sources (server.mjs): a card changed column, a chat's turn finished or failed, an agent of an agent source
+// (a plugin that is on, ADR 0033) finished, failed, hit a limit or asks for a permission, a new inbox entry (cron, webhook, notify, plugins, a snooze
 // that ran out), a card idle in Waiting, and feedback on the bot's own posts (undo, yes / no / later, a reply,
 // a hand move after a bot action).
 //

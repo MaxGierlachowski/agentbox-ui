@@ -1,4 +1,4 @@
-// The inbox like the web UI's: "Needs you" (open approvals, questions, Paseo permissions, each in a card
+// The inbox like the web UI's: "Needs you" (open approvals, questions, the permissions of plugin agents, each in a card
 // with its chat as header) and the history grouped by day in one card per day. Automation entries (cron
 // runs, webhook runs, POST /api/notify) are folded into one row per job, route or notify group.
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -8,7 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { showPluginItem, showThread } from '@/lib/nav'
 import { AlarmClock, Bot, Check, CheckCheck, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, ExternalLink, MessageSquareShare, Puzzle, ShieldAlert, SquareTerminal, TriangleAlert, Webhook, X, type LucideIcon } from 'lucide-react-native'
 import type { InboxItem, InboxSource, OpenItem } from '@shared/types'
-import { groupKey, historyEntries, isAutomation, isFailure, isRequest, matchesKind, matchesSource, sourceFilterFrom, type InboxGroup, type InboxKindFilter, type InboxSourceFilter } from '@shared/inbox-groups'
+import { groupKey, historyEntries, isAgentSource, isAutomation, isFailure, isRequest, matchesKind, matchesSource, sourceFilterFrom, type InboxGroup, type InboxKindFilter, type InboxSourceFilter } from '@shared/inbox-groups'
 import { Button, BUTTON_ICON } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
@@ -18,7 +18,7 @@ import { EmptyBox } from '@/components/ui/empty'
 import { MEASURE, TabBar, usePage, type Page } from '@/components/ui/page'
 import { Markdown } from './Markdown'
 import { PendingPrompt } from './PendingPrompt'
-import { focusInboxItem, kindLabel, loadInbox, markRead, respondPaseo, setTab, sourceLabel, useStore } from '@/lib/store'
+import { focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setTab, sourceLabel, useStore } from '@/lib/store'
 import { openExternal } from '@/lib/desktop'
 import { lang, relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -27,7 +27,7 @@ import { isWebDesktop as D } from '@/lib/web-input'
 
 const SIZE = D ? 'sm' : 'default'
 
-function OpenHeader({ source, title, sub, at, sessionId }: { source: 'hermes' | 'paseo'; title: string; sub?: string | null; at: number; sessionId: string | null }) {
+function OpenHeader({ source, title, sub, at, sessionId }: { source: 'hermes' | 'agent'; title: string; sub?: string | null; at: number; sessionId: string | null }) {
   // In the narrow "Needs you" pane (medium) the button is its icon, so the chat's title keeps the room.
   const { size } = usePage()
   const label = D && size !== 'medium'
@@ -50,7 +50,8 @@ function OpenHeader({ source, title, sub, at, sessionId }: { source: 'hermes' | 
   )
 }
 
-function PaseoPermission({ item }: { item: Extract<OpenItem, { source: 'paseo' }> }) {
+/** A permission an agent of a plugin's source waits for (e.g. a tool call), answered here or only in its own app. */
+function AgentPermissionCard({ item }: { item: Extract<OpenItem, { source: 'agent' }> }) {
   const [busy, setBusy] = useState(false)
   const [denying, setDenying] = useState(false)
   const [reason, setReason] = useState('')
@@ -58,14 +59,14 @@ function PaseoPermission({ item }: { item: Extract<OpenItem, { source: 'paseo' }
   const go = async (decision: 'allow' | 'deny') => {
     haptic()
     setBusy(true)
-    const ok = await respondPaseo(item.agent.id, p.id, decision, decision === 'deny' ? reason.trim() || t('Abgelehnt in Agentbox UI') : undefined)
+    const ok = await respondAgentPermission(item.agent.id, p.id, decision, decision === 'deny' ? reason.trim() || t('Abgelehnt in Agentbox UI') : undefined)
     if (!ok) setBusy(false)
   }
   return (
     <View className="gap-2 rounded-lg border border-warning/40 border-l-[3px] border-l-warning bg-warning/5 p-3">
       <View className="flex-row items-center gap-1.5">
         <Icon as={ShieldAlert} size={14} tone="warning-foreground" />
-        <Text className="flex-1 text-xs font-semibold uppercase tracking-wide text-warning-foreground" numberOfLines={1}>{t('Paseo-Freigabe')}</Text>
+        <Text className="flex-1 text-xs font-semibold uppercase tracking-wide text-warning-foreground" numberOfLines={1}>{item.providerLabel ? t('{label}-Freigabe', { label: item.providerLabel }) : t('Agent-Freigabe')}</Text>
         {!!p.name && <Text className="font-mono text-xs text-warning-foreground">{p.name}</Text>}
       </View>
       {!!p.title && <Text className={cn('font-medium', D ? 'text-sm' : 'text-touch')}>{p.title}</Text>}
@@ -73,7 +74,7 @@ function PaseoPermission({ item }: { item: Extract<OpenItem, { source: 'paseo' }
       {!!p.command && <Text selectable className="rounded-md border border-border bg-background/80 p-2 font-mono text-xs">{p.command}</Text>}
       {!!item.agent.cwd && <Text className="font-mono text-meta text-muted-foreground" numberOfLines={1}>{item.agent.cwd}</Text>}
       {!item.canRespond ? (
-        <Text className="text-xs text-muted-foreground">{t('Antworten nur in Paseo möglich')}</Text>
+        <Text className="text-xs text-muted-foreground">{item.providerLabel ? t('Antworten nur in {label} möglich', { label: item.providerLabel }) : t('Antworten hier nicht möglich')}</Text>
       ) : denying ? (
         <View className="gap-2">
           <Input value={reason} onChangeText={setReason} placeholder={t('Begründung für den Agent (optional)')} autoFocus editable={!busy} onSubmitEditing={() => go('deny')} />
@@ -106,13 +107,13 @@ function OpenCard({ item }: { item: OpenItem }) {
       ) : (
         <>
           <OpenHeader
-            source="paseo"
+            source="agent"
             title={item.agent.title || item.agent.id.slice(0, 8)}
-            sub={[`Paseo${item.agent.account ? ` · ${item.agent.account}` : ''}`, item.title ? t('aus „{chat}“', { chat: item.title }) : null].filter(Boolean).join(' · ')}
+            sub={[`${item.providerLabel || t('Agent')}${item.agent.account ? ` · ${item.agent.account}` : ''}`, item.title ? t('aus „{chat}“', { chat: item.title }) : null].filter(Boolean).join(' · ')}
             at={item.at}
             sessionId={item.sessionId}
           />
-          <PaseoPermission item={item} />
+          <AgentPermissionCard item={item} />
         </>
       )}
     </View>
@@ -124,10 +125,10 @@ const ICON: Record<string, { icon: LucideIcon; tone: IconTone }> = {
   permission: { icon: ShieldAlert, tone: 'warning-foreground' },
   clarify: { icon: CircleHelp, tone: 'warning-foreground' },
   done: { icon: CircleCheck, tone: 'success-foreground' },
-  'paseo-done': { icon: CircleCheck, tone: 'success-foreground' },
+  'agent-done': { icon: CircleCheck, tone: 'success-foreground' },
   error: { icon: CircleX, tone: 'destructive' },
-  'paseo-error': { icon: CircleX, tone: 'destructive' },
-  'paseo-limit': { icon: TriangleAlert, tone: 'destructive' },
+  'agent-error': { icon: CircleX, tone: 'destructive' },
+  'agent-limit': { icon: TriangleAlert, tone: 'destructive' },
   snooze: { icon: AlarmClock, tone: 'info-foreground' },
 }
 const CHOICE: Record<string, string> = { once: 'einmal', session: 'für die Session', always: 'immer', deny: 'abgelehnt' }
@@ -160,7 +161,8 @@ function dayLabel(ts: number) {
 const HistoryRow = memo(function HistoryRow({ item, first, last, flash }: { item: InboxItem; first: boolean; last: boolean; flash: boolean }) {
   const { icon, tone } = ICON[item.kind] || ICON.done
   const res = resolutionText(item)
-  const title = item.source === 'paseo' ? item.agentTitle || item.title : item.title
+  const agent = isAgentSource(item.source)
+  const title = agent ? item.agentTitle || item.title : item.title
   return (
     <Pressable
       onPress={() => { if (!item.read) markRead([item.id]); if (item.sessionId) showThread(item.sessionId) }}
@@ -170,13 +172,13 @@ const HistoryRow = memo(function HistoryRow({ item, first, last, flash }: { item
       <View className="min-w-0 flex-1">
         <View className="flex-row items-center gap-2">
           <Text className={cn('shrink', D ? 'text-sm' : 'text-touch', item.read ? 'text-foreground/80' : 'font-medium')} numberOfLines={1}>{title || '—'}</Text>
-          <Text className="text-meta text-muted-foreground">{sourceLabel(item.source)}</Text>
+          <Text className="text-meta text-muted-foreground">{agent ? item.providerLabel || t('Agent') : sourceLabel(item.source)}</Text>
           <Text className="ml-auto text-meta tabular-nums text-muted-foreground">{TIME.format(item.at * 1000)}</Text>
           <View className={cn('h-1.5 w-1.5 rounded-full', item.read ? 'bg-transparent' : 'bg-primary')} />
         </View>
         <Text className={cn('mt-0.5 text-muted-foreground', D ? 'text-xs' : 'text-dense')} numberOfLines={1}>
           <Text className="text-foreground/70">{kindLabel(item.kind)}</Text>
-          {item.source === 'paseo' && item.title && item.agentTitle && item.title !== item.agentTitle ? ` · ${t('aus „{chat}“', { chat: item.title })}` : ''}
+          {agent && item.title && item.agentTitle && item.title !== item.agentTitle ? ` · ${t('aus „{chat}“', { chat: item.title })}` : ''}
           {res ? ` · ${res}` : ''}
         </Text>
         {!!item.text && <Text className={cn('mt-0.5 text-muted-foreground/90', D ? 'text-xs' : 'text-dense')} style={MEASURED} numberOfLines={2}>{item.text}</Text>}
@@ -342,7 +344,7 @@ function SectionTitle({ label, count, dot }: { label: string; count?: string | n
 const KIND_FILTERS: InboxKindFilter[] = ['all', 'requests', 'done', 'error']
 const kindFilterFrom = (v: string | null): InboxKindFilter => (KIND_FILTERS.includes(v as InboxKindFilter) ? (v as InboxKindFilter) : 'all')
 // The filters survive switching tabs (module state, like the scroll position) and restarts (stored;
-// older builds stored the source as hermes | paseo, sourceFilterFrom maps them to chats | agents).
+// older builds stored other values, sourceFilterFrom maps them to chats | agents).
 let lastKind: InboxKindFilter = 'all'
 let lastSource: InboxSourceFilter = 'all'
 const KIND_KEY = 'hk_inbox_kind'
@@ -363,7 +365,11 @@ function InboxRoot() {
   const tab = useStore((s) => s.tab)
   const [refreshing, setRefreshing] = useState(false)
   const [kind, setKindState] = useState<InboxKindFilter>(lastKind)
-  const [source, setSourceState] = useState<InboxSourceFilter>(lastSource)
+  const [sourceState, setSourceState] = useState<InboxSourceFilter>(lastSource)
+  // "Agents" only while a plugin registered an agent source (Hermes' own children make no inbox entries);
+  // a stored "Agents" filter without one shows everything (and comes back with the source).
+  const hasAgents = inbox.agentSources.length > 0
+  const source: InboxSourceFilter = sourceState === 'agents' && !hasAgents ? 'all' : sourceState
   const setKind = (k: InboxKindFilter) => { lastKind = k; setKindState(k); AsyncStorage.setItem(KIND_KEY, k).catch(() => {}) }
   const setSource = (k: InboxSourceFilter) => { lastSource = k; setSourceState(k); AsyncStorage.setItem(SOURCE_KEY, k).catch(() => {}) }
   useEffect(() => { storedFilters.then(() => { setKindState(lastKind); setSourceState(lastSource) }) }, [])
@@ -446,7 +452,8 @@ function InboxRoot() {
   }, [rows])
 
   const kinds = <Segmented value={kind} onChange={setKind} grow={!D} options={[{ id: 'all', label: t('Alle') }, { id: 'requests', label: t('Freigaben') }, { id: 'done', label: t('Fertig') }, { id: 'error', label: t('Fehler') }]} />
-  const sources = <Segmented value={source} onChange={setSource} grow={!D} fit options={[{ id: 'all', label: t('Alle Quellen') }, { id: 'chats', label: t('Chats') }, { id: 'agents', label: t('Agents') }, { id: 'automations', label: t('Automationen') }]} />
+  const sourceOptions: { id: InboxSourceFilter; label: string }[] = [{ id: 'all', label: t('Alle Quellen') }, { id: 'chats', label: t('Chats') }, ...(hasAgents ? [{ id: 'agents' as const, label: t('Agents') }] : []), { id: 'automations', label: t('Automationen') }]
+  const sources = <Segmented value={source} onChange={setSource} grow={!D} fit options={sourceOptions} />
   const toolbar = D ? (
     <TabBar className="flex-row flex-wrap items-center">
       {kinds}

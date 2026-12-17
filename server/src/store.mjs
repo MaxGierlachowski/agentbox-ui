@@ -174,20 +174,26 @@ export class Store {
          OR s.id IN (SELECT conversation_id FROM session_turn_leases)`).all(actTs, msgId).map((r) => r.id);
   }
 
-  // Messages that tie a session to Paseo agents: create_agent results (carry the new id), assistant
-  // tool calls to paseo_* tools (carry agent_id in their arguments), and terminal calls that use the
-  // paseo CLI or create an agent by script (src/paseo-cli.mjs).
-  paseoRefs(sinceId) {
+  // Messages that may tie a session to an agent source's agents (ADR 0033): tool result rows of named tools,
+  // assistant rows whose tool calls match a LIKE pattern, and terminal calls whose command matches one. The
+  // patterns come from the source (bound parameters, never SQL); `limit` rows per call, oldest first.
+  toolRefs(sinceId, { results = [], calls = [], terminal = [] } = {}, limit = 5000) {
+    const where = [];
+    const args = [sinceId];
+    if (results.length) { where.push(`(role = 'tool' AND tool_name IN (${results.map(() => '?').join(',')}))`); args.push(...results); }
+    for (const c of calls) { where.push("(role = 'assistant' AND tool_calls LIKE ?)"); args.push(c); }
+    if (terminal.length) {
+      where.push(`(role = 'assistant' AND tool_calls LIKE '%terminal%' AND (${terminal.map(() => 'tool_calls LIKE ?').join(' OR ')}))`);
+      args.push(...terminal);
+    }
+    if (!where.length) return [];
     return this.db.prepare(`
       SELECT id, session_id, role, tool_name, content, tool_calls, timestamp FROM messages
-      WHERE id > ? AND ((role = 'tool' AND tool_name = 'mcp__paseo__paseo_create_agent')
-        OR (role = 'assistant' AND tool_calls LIKE '%mcp__paseo__paseo_%')
-        OR (role = 'assistant' AND tool_calls LIKE '%terminal%'
-          AND (tool_calls LIKE '%paseo%' OR tool_calls LIKE '%agents.create%' OR tool_calls LIKE '%create_agent%')))
-      ORDER BY id`).all(sinceId);
+      WHERE id > ? AND (${where.join(' OR ')})
+      ORDER BY id LIMIT ${Math.max(1, Math.min(Number(limit) || 5000, 50000))}`).all(...args);
   }
 
-  // The result row of one tool call (terminal calls that may have created a Paseo agent).
+  // The result row of one tool call (terminal calls that may have created an agent).
   toolResult(sessionId, callId) {
     return this.db.prepare(`
       SELECT id, tool_call_id, substr(content, 1, 20000) AS content, timestamp FROM messages

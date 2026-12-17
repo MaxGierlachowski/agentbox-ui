@@ -1,4 +1,4 @@
-// Child agents a Hermes chat starts by itself, shown like Paseo agents (inline, in the agent list,
+// Child agents a Hermes chat starts by itself, shown like the agents of agent sources (inline, in the agent list,
 // and keeping the chat in Doing while they run). Two kinds:
 //
 // - subagent: `delegate_task`. Hermes writes every child as its own sessions row (source 'subagent',
@@ -17,7 +17,7 @@
 //
 // Everything here is pure (rows in, views out) so it can be tested without a database.
 
-import { callsOf } from './paseo-calls.mjs';
+import { callsOf } from './tool-calls.mjs';
 
 // ---------- shell command → hermes runs ----------
 
@@ -245,7 +245,7 @@ export function childCalls(rows) {
 
 /**
  * Chip title of a background process: its first comment line, else the command, shortened, without
- * leading `VAR=…;` / `cd …&&` and with path variables shown by name (`$P send …` -> `paseo send …`).
+ * leading `VAR=…;` / `cd …&&` and with path variables shown by name (`$P send …` -> `tool send …`).
  */
 export function processTitle(cmd) {
   let s = String(cmd || '');
@@ -418,7 +418,7 @@ export function parseChildId(id) {
   return m ? { profile: m[1] === 'default' ? null : m[1], ref: m[2] } : null;
 }
 
-/** Agent view, the same shape as a Paseo agent's (shared/types.ts PaseoAgent) with provider 'hermes'. */
+/** Agent view, the same shape as a source's agent (shared/types.ts AgentInfo) with provider 'hermes'. */
 export function childView(c, { session = null, state, profile = null }) {
   const iso = (s) => (s ? new Date(s * 1000).toISOString() : null);
   const file = c.queryFile || promptFileOf(c.query);
@@ -461,7 +461,7 @@ export function processTimeline(c, state) {
   return items;
 }
 
-/** Transcript items (shared/types.ts PaseoItem) from a child session's messages. */
+/** Transcript items (shared/types.ts AgentItem) from a child session's messages. */
 export function childTimeline(rows) {
   const items = [];
   const open = new Map(); // tool_call_id -> item waiting for its result
