@@ -106,6 +106,9 @@ function NotificationsSection() {
   const [push, setPush] = useState('')
   const [auto, setAuto] = useState<AutomationPush>(automationPush())
   const pluginsOn = useStore((s) => s.plugins.some((p) => p.enabled))
+  // The agent sources plugins registered (GET /api/inbox, SSE agents): only with one is there an agent switch.
+  const agentSources = useStore((s) => s.inbox.agentSources)
+  const agentLabels = agentSources.map((x) => x.label).join(', ')
   useEffect(() => { loadAutomationPush().then(setAuto) }, [])
   // Web: a subscription this browser already has shows as on.
   useEffect(() => { if (Platform.OS === 'web') webPushEndpoint().then((e) => { if (e) setPush('on') }) }, [])
@@ -140,12 +143,17 @@ function NotificationsSection() {
         )}
       </SettingsGroup>
       {blocked && <PermissionNotice kind="notifications" />}
-      <SettingsGroup title={t('Automationen und Plugins')} description={t('Welche Einträge ohne Chat eine Benachrichtigung auslösen')}>
+      <SettingsGroup title={t('Automationen und Plugins')} description={agentSources.length ? t('Welche Einträge ohne Chat und welche Agent-Ereignisse eine Benachrichtigung auslösen') : t('Welche Einträge ohne Chat eine Benachrichtigung auslösen')}>
         {AUTOMATION_SWITCHES.filter((sw) => sw.key !== 'plugins' || pluginsOn).map((sw) => (
           <SettingRow key={sw.key} label={t(sw.label)} description={t(sw.hint)}>
             <Switch value={auto[sw.key] !== false} onValueChange={(v) => { setAuto((a) => ({ ...a, [sw.key]: v })); saveAutomationPush({ [sw.key]: v }) }} accessibilityLabel={t(sw.label)} />
           </SettingRow>
         ))}
+        {agentSources.length > 0 && (
+          <SettingRow label={t('Agent-Ereignisse einbeziehen ({sources})', { sources: agentLabels })} description={t('Agent fertig, mit Fehler, an einem Limit oder wartet auf eine Freigabe')} testID="setting-push-agents">
+            <Switch value={auto.agents !== false} onValueChange={(v) => { setAuto((a) => ({ ...a, agents: v })); saveAutomationPush({ agents: v }) }} accessibilityLabel={t('Agent-Ereignisse einbeziehen ({sources})', { sources: agentLabels })} />
+          </SettingRow>
+        )}
       </SettingsGroup>
     </>
   )

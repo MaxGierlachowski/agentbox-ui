@@ -34,7 +34,7 @@ test('1920: the inbox fills the tab like the others, "Needs you" and the history
   const history = await rect(page.getByText('Verlauf', { exact: true }))
   expect(history.x).toBeGreaterThan(needs.x + needs.width)
   // Text lines keep a readable measure; the row itself spans the pane.
-  const line = await rect(page.getByText('Performance 98, Barrierefreiheit 100.'))
+  const line = await rect(page.getByText('Bericht steht im Thread.'))
   expect(line.width).toBeLessThanOrEqual(680)
 
   await open(page, 'library')

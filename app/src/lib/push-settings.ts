@@ -1,13 +1,15 @@
-// The automation switches under Settings → Benachrichtigungen. They decide which new automation
-// entries (cron runs, webhook runs, `POST /api/notify`) become a system notification on this device
+// The automation switches under Settings → Benachrichtigungen (and the one for the events of plugin agent
+// sources, shown while one is registered). They decide which new automation entries (cron runs, webhook
+// runs, `POST /api/notify`) and agent entries become a system notification on this device
 // (notify.ts) and, once remote push (FCM) is on, are the backend's settings for this device's token
 // (POST /api/push/settings). Kept on the device; the defaults are the backend's (server/src/push.mjs).
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import type { InboxItem, PushSettings } from '@shared/types'
 import { api } from './connection'
+import { isAgentSource } from '@shared/inbox-groups'
 
-export type AutomationPush = Pick<PushSettings, 'automations' | 'automationErrors' | 'notify' | 'plugins'>
-export const DEFAULT_AUTOMATION_PUSH: AutomationPush = { automations: true, automationErrors: true, notify: true, plugins: true }
+export type AutomationPush = Pick<PushSettings, 'automations' | 'automationErrors' | 'notify' | 'plugins' | 'agents'>
+export const DEFAULT_AUTOMATION_PUSH: AutomationPush = { automations: true, automationErrors: true, notify: true, plugins: true, agents: true }
 
 const KEY = 'hk_push'
 const ENDPOINT_KEY = 'hk_push_endpoint'
@@ -37,8 +39,9 @@ export function rememberPushEndpoint(e: string | null | undefined) {
   ;(endpoint ? AsyncStorage.setItem(ENDPOINT_KEY, endpoint) : AsyncStorage.removeItem(ENDPOINT_KEY)).catch(() => {})
 }
 
-/** The switch an entry falls under (the backend's rule in notifyAutomation()); null = chats and agents. */
+/** The switch an entry falls under (the backend's rule in notifyAutomation()); null = chats. */
 export function pushCategory(item: Pick<InboxItem, 'kind' | 'source' | 'status'>): keyof AutomationPush | null {
+  if (isAgentSource(item.source)) return 'agents'
   if (item.kind !== 'automation') return null
   if (item.status === 'error') return 'automationErrors'
   return item.source === 'notify' ? 'notify' : item.source === 'plugin' ? 'plugins' : 'automations'

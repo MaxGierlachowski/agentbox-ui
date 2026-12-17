@@ -2,9 +2,13 @@
 // in memory instead of files, so /demo shows exactly what a backend would. The fixtures (fictional data, a fake
 // Gmail, a stand-in for Hermes' tool-less completion) come from each plugin's demo.mjs; Mails starts connected
 // to its fake Gmail through a fake OAuth provider (?oauth=none: not connected yet, ?oauth=reconnect: the grant
-// was revoked). Only DemoBackend uses this; with a real backend the app renders views it receives and runs no
+// was revoked). A plugin with a host part (ADR 0033) gets a stand-in for it: switched on, its demo.mjs
+// `agents` data is handed to demo.ts (onAgents), which merges it into the chats, inbox and library; switched off,
+// it is taken out again. Only DemoBackend uses this; with a real backend the app renders views it receives and runs no
 // plugin code.
 import type { InboxItem } from '@shared/types'
+import type { PluginCheck } from '@shared/plugins'
+import { lang } from './i18n'
 import { createPluginCore } from '@plugin-host/core.mjs'
 import { boardView, definePlugin } from '@plugin-host/api.mjs'
 import exampleManifest from '@plugins/example/plugin.json'
@@ -16,6 +20,9 @@ import mailsDemo from '@plugins/mails/demo.mjs'
 import planeManifest from '@plugins/plane/plugin.json'
 import planeServer from '@plugins/plane/server.mjs'
 import planeDemo from '@plugins/plane/demo.mjs'
+import paseoManifest from '@plugins/paseo/plugin.json'
+import paseoServer from '@plugins/paseo/server.mjs'
+import paseoDemo from '@plugins/paseo/demo.mjs'
 
 type Answer = { status: number; ok: boolean; headers: Record<string, string>; text: string }
 /**
@@ -28,15 +35,22 @@ type Demo = {
   gmail?: (url: string, init: { method?: string; body?: string }) => Promise<Answer>
   /** The plugin's own fake server: https calls to these hosts go to `fetch` (Plane's fake instance). */
   net?: { hosts: string[]; respond: (url: string, init: { method?: string; body?: string; headers?: Record<string, string> }) => Promise<Answer> }
-  /** Other starting points (/demo?<plugin id>=<variant>): settings and secrets that replace the defaults. */
+  /** Other starting points (/demo?<plugin id>=<variant>): settings and secrets that replace the defaults; the variant `on` also switches the plugin on. */
   variants?: Record<string, { settings?: Record<string, unknown>; secrets?: Record<string, string> }>
+  /** The plugin's agent source (host.agents, ADR 0033): what demo.ts merges in while the plugin runs. */
+  agents?: (o: { L: (en: string, de: string) => string; T: number }) => unknown
+  /** Status per building block on the plugin's settings page while it runs (PluginInfo.checks); an action flips its check to ok. */
+  checks?: (o: { L: (en: string, de: string) => string }) => PluginCheck[]
 }
+/** Switched on (true) or off (false): the plugin's agent source comes or goes; `build` makes its demo data. */
+export type DemoAgentsHook = (plugin: string, on: boolean, build: NonNullable<Demo['agents']>) => void
 type Bundled = { manifest: { id: string; capabilities: string[] }; definition: object; demo: Demo }
 
 const BUNDLED: Bundled[] = [
   { manifest: mailsManifest, definition: mailsServer, demo: mailsDemo as Demo },
   { manifest: planeManifest, definition: planeServer, demo: planeDemo as Demo },
   { manifest: exampleManifest, definition: exampleServer, demo: exampleDemo as Demo },
+  { manifest: paseoManifest, definition: paseoServer, demo: paseoDemo as Demo },
 ]
 
 // FNV-1a: enough to bind a demo approval to its content (the backend uses SHA-256).
@@ -67,7 +81,7 @@ const demoInstallDefinition = definePlugin({
   },
 })
 
-export type DemoPlugins = { handle(method: string, path: string, body: unknown, query: URLSearchParams): Promise<{ status: number; body: unknown }> }
+export type DemoPlugins = { ready: Promise<unknown>; handle(method: string, path: string, body: unknown, query: URLSearchParams): Promise<{ status: number; body: unknown }> }
 
 // The demo's network for plugins (ctx.http.fetch, the host's OAuth calls): a fake OAuth provider and the
 // plugins' fake Gmail. Nothing leaves the browser.
@@ -99,8 +113,12 @@ export function createDemoPlugins(opts: {
   startChat: (title: string | undefined, text: string) => string
   /** Whether that chat still exists (a demo draft keeps its id when it starts). */
   hasChat: (id: string) => boolean
+  /** A plugin's agent source started or stopped (the stand-in for its host part). */
+  onAgents?: DemoAgentsHook
 }): DemoPlugins {
-  const list = opts.on ? BUNDLED : []
+  // ?plugins=off: none, except one asked for by name (?<id>=on, e.g. ?plugins=off&paseo=on: only that one).
+  const L = (en: string, de: string) => (lang === 'de' ? de : en)
+  const list = opts.on ? BUNDLED : BUNDLED.filter((b) => opts.variants?.[b.manifest.id] === 'on')
   const variant = (b: Bundled) => (opts.variants?.[b.manifest.id] ? b.demo.variants?.[opts.variants[b.manifest.id]] : undefined)
   const settingsOf = (b: Bundled) => ({ ...clone(b.demo.settings || {}), ...clone(variant(b)?.settings || {}) })
   // Granted as the demo backend would after a yes: a URL setting's capability for the host it names (ADR 0029).
@@ -108,7 +126,7 @@ export function createDemoPlugins(opts: {
     const v = settingsOf(b)[c.slice('net:setting:'.length)]
     try { return [c, new URL(String(v)).hostname] } catch { return [c, null] }
   }))
-  const config = { version: 1, plugins: Object.fromEntries(list.map((b) => [b.manifest.id, { enabled: b.demo.enabled !== false || !!opts.enable?.includes(b.manifest.id), granted: [...b.manifest.capabilities], hosts: hostsOf(b), settings: settingsOf(b) }])) }
+  const config = { version: 1, plugins: Object.fromEntries(list.map((b) => [b.manifest.id, { enabled: b.demo.enabled !== false || !!opts.enable?.includes(b.manifest.id) || opts.variants?.[b.manifest.id] === 'on', granted: [...b.manifest.capabilities], hosts: hostsOf(b), settings: settingsOf(b) }])) }
   const stores = new Map<string, Map<string, unknown>>()
   const secrets = new Map<string, string>()
   const tokens = new Map<string, Record<string, unknown>>()
@@ -125,8 +143,10 @@ export function createDemoPlugins(opts: {
     ...(e.item ? { pluginItem: e.item } : {}),
   })
   const core = createPluginCore({
-    plugins: list.map((b) => ({ manifest: b.manifest, definition: b.definition })),
+    plugins: list.map((b) => ({ manifest: b.manifest, definition: b.definition, ...(b.demo.agents ? { hostPart: demoHostPart(b) } : {}) })),
     deps: {
+      // The stand-in host part gets just its ctx (status); its "extension point" is onAgents.
+      hostApi: (_id: string, ctx: unknown) => ctx,
       dev: true,
       config: { load: () => config, save: () => {} },
       secrets: {
@@ -174,6 +194,30 @@ export function createDemoPlugins(opts: {
     },
   })
   const ready = core.startAll()
+  // While the plugin runs, its agent source is there (like the backend's host part registering it).
+  function demoHostPart(b: Bundled) {
+    const id = b.manifest.id
+    const build = b.demo.agents!
+    return {
+      async start(ctx: { status: (state: string, message?: string | null) => void }) {
+        const probe = build({ L, T: Math.floor(Date.now() / 1000) }) as { status?: string }
+        opts.onAgents?.(id, true, build)
+        if (probe.status) ctx.status('ok', probe.status)
+        // Its building blocks (PluginInfo.checks); a fix takes a moment, then the block is ok.
+        const checks = b.demo.checks?.({ L }) ?? []
+        return {
+          stop: async () => { opts.onAgents?.(id, false, build) },
+          checks: () => checks,
+          fix: async (check: string) => {
+            await new Promise((res) => setTimeout(res, b.demo.delayMs?.check ?? 1200))
+            const c = checks.find((x) => x.id === check)
+            if (c) Object.assign(c, { state: 'ok', action: null, detail: L('Set up (demo)', 'Eingerichtet (Demo)') })
+            return { message: c ? L(`${c.label}: set up`, `${c.label}: eingerichtet`) : undefined }
+          },
+        }
+      },
+    }
+  }
   let staged: { token: string; version: string; source: { kind: 'zip'; name: string } | { kind: 'url'; url: string; resolved: string } } | null = null
   const installed = () => core.list().find((p: { id: string; source?: string }) => p.id === 'bookmarks' && p.source === 'installed') as { version: string; enabled: boolean } | undefined
   const err = (status: number, error: string) => ({ status, body: { error } })
@@ -216,8 +260,14 @@ export function createDemoPlugins(opts: {
     return { status: 200, body: { plugin } }
   }
   return {
+    ready,
     async handle(method, path, body, query) {
       await ready
+      return handleCore(method, path, body, query)
+    },
+  }
+  async function handleCore(method: string, path: string, body: unknown, query: URLSearchParams): Promise<{ status: number; body: unknown }> {
+    {
       if (method === 'POST' && (path === '/api/plugins/install' || path === '/api/plugins/install/confirm')) return install(path, body as Record<string, unknown> | null)
       const del = method === 'DELETE' && path.match(/^\/api\/plugins\/([^/]+)$/)
       if (del) {
@@ -239,6 +289,6 @@ export function createDemoPlugins(opts: {
         return r
       }
       return core.handle(method, path, body, { actor: 'Demo', query })
-    },
+    }
   }
 }
