@@ -105,6 +105,8 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
         onScroll={onColumnScroll}
         scrollEventThrottle={100}
         removeClippedSubviews={false}
+        // Cards within ~2 screens above and below (default 10): fewer to lay out when the board is shown again.
+        windowSize={5}
       />
     </View>
   )
