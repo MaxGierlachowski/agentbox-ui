@@ -14,6 +14,11 @@ const THREAD_RE = /^\[Thread context[^\n]*\]\n([\s\S]*?)\n\[End of thread contex
 const REPLY_RE = /^\[Replying to: "([\s\S]*?)"\]\s*/;
 const SLACK_CTX_RE = /^\[Slack app context: [^\]\n]*\]\s*/;
 const SKILL_RE = /^\[IMPORTANT: The user has invoked the "([^"]+)" skill/;
+// A reply to a post of the system bot (server.mjs, ADR 0032): the bot's message goes along as context and shows
+// as the reply's quote, not as text the user typed.
+export const BOT_REPLY_OPEN = (name) => `[Agentbox UI: reply to ${name}, the system bot]`;
+export const BOT_REPLY_CLOSE = '[/Agentbox UI context]';
+const BOT_REPLY_RE = /^\[Agentbox UI: reply to [^\]\n]{1,60}, the system bot\]\n([\s\S]*?)\n\[\/Agentbox UI context\]\s*/;
 
 // Notices Hermes delivers as a user turn (display_kind, or the text prefix for older rows).
 const NOTICE_KINDS = { internal_notification: 'process', process_complete: 'process', async_delegation_complete: 'delegation' };
@@ -93,6 +98,12 @@ export function parseUserMessage(content, { kind = null, meta = null } = {}) {
   if (kind === 'steer' || STEER_OPEN_RE.test(t)) {
     out.steer = true;
     t = t.replace(STEER_OPEN_RE, '').replace(STEER_CLOSE_RE, '');
+  }
+
+  const botReply = t.match(BOT_REPLY_RE);
+  if (botReply) {
+    out.meta.push({ kind: 'reply', text: oneLine(botReply[1], 300) });
+    t = t.slice(botReply[0].length);
   }
 
   const origin = t.match(ORIGIN_RE);

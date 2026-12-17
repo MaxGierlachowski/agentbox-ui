@@ -92,7 +92,11 @@ export function parseDecision(reply) {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/);
   const raw = fenced ? fenced[1] : text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
   let d;
-  try { d = JSON.parse(raw); } catch { return null; }
+  try { d = JSON.parse(raw); } catch {
+    // Prose with braces before the answer: the last object that starts with "involve".
+    const at = text.lastIndexOf('{"involve"');
+    try { d = at >= 0 ? JSON.parse(text.slice(at, text.lastIndexOf('}') + 1)) : null; } catch { return null; }
+  }
   if (!d || typeof d !== 'object' || Array.isArray(d) || !INVOLVE.includes(d.involve)) return null;
   let confidence = Number(d.confidence);
   if (!Number.isFinite(confidence)) confidence = 0;
@@ -171,6 +175,12 @@ export class SystemBot {
       if (keep.length) q.events = keep; else delete this.data.queue[key];
     }
     if (dropped) { this.#log({ key: '*', outcome: 'stale', reason: `${dropped} event(s) older than 6 h dropped after a restart` }); this.save(); }
+  }
+
+  /** An entry for the log from outside a run (a declined approval, a refused tool call). */
+  note(entry) {
+    this.#log(entry);
+    this.save();
   }
 
   isOwn(id) { return !!id && this.data.sessions.includes(id); }

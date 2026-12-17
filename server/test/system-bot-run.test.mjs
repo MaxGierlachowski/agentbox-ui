@@ -1,0 +1,260 @@
+// A whole run of the system bot (ADR 0032) through the real backend and a fake Hermes gateway: an event (an
+// agent's notice about a card) → the bot's own Hermes profile is created → a hidden session there gets the
+// prompt → "the model" moves the card to Done through the board tools of that profile (the real MCP server, with
+// the bot's own token) and answers with its decision → a post in the Chat tab with an undo button. Then: undo,
+// the feedback run that teaches a rule, the autonomy limits of the bot's token, and that nothing of the bot's
+// own shows up on the board or in the inbox.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import YAML from 'yaml';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { startServer, fakeHermesSchema } from './helpers/server.mjs';
+import { fakeGateway } from './helpers/fake-gateway.mjs';
+
+const TOKEN = 'board-token-for-the-system-bot-test';
+const auth = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
+let srv; let gw; let hermesHome;
+const botSessions = new Map(); // bot session id -> the prompt it got
+let botN = 0;
+const answers = []; // what "the model" does per run: async (prompt, sessionId) => reply text
+const answerErrors = []; // assertions that failed inside a run
+
+async function until(fn, ms = 20000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (answerErrors.length) throw answerErrors.shift();
+    const v = await fn();
+    if (v) return v;
+    if (Date.now() > end) throw new Error(`timed out:\n${srv.log().slice(-4000)}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+const api = async (p, opts = {}) => {
+  const res = await fetch(`${srv.base}${p}`, { ...opts, headers: { ...auth, ...(opts.headers || {}) }, body: opts.json ? JSON.stringify(opts.json) : opts.body });
+  const body = await res.json().catch(() => ({}));
+  return { status: res.status, body };
+};
+
+// The board tools exactly as the bot's Hermes profile would start them: from its config.yaml entry.
+async function botTools() {
+  const home = path.join(hermesHome, 'profiles', 'default-mat');
+  const entry = YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8')).mcp_servers['agentbox-ui'];
+  const client = new Client({ name: 'mat-test', version: '1.0.0' });
+  await client.connect(new StdioClientTransport({ command: entry.command, args: entry.args, env: { PATH: process.env.PATH, ...entry.env }, stderr: 'pipe' }));
+  return client;
+}
+
+test.before(async () => {
+  let started;
+  srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN }, {
+    home: (dir) => {
+      hermesHome = path.join(dir, 'hermes');
+      fs.mkdirSync(hermesHome, { recursive: true });
+      started = fakeGateway(hermesHome, {
+        handlers: {
+          'reload.mcp': () => ({ status: 'reloaded' }),
+          // Hermes creates the profile directory (with its SOUL); the backend then registers the board tools in it.
+          'profiles.create': (params) => {
+            const home = path.join(hermesHome, 'profiles', params.name);
+            fs.mkdirSync(home, { recursive: true });
+            fs.writeFileSync(path.join(home, 'SOUL.md'), params.soul || '');
+            return { ok: true, name: params.name, path: home, soul_written: !!params.soul, model_set: false, mirrored: {}, warnings: [] };
+          },
+          // Sessions in another profile land in that profile's state.db, not in the served one.
+          'session.create': async (params) => {
+            if (!params.profile) {
+              // A chat of the served profile (a reply to a post): into its state.db, like the default fake.
+              const { DatabaseSync } = await import('node:sqlite');
+              const id = `chat-${++botN}`;
+              const db = new DatabaseSync(path.join(hermesHome, 'state.db'));
+              db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, 0)').run(id, 'gui', null, Date.now() / 1000, Date.now() / 1000);
+              db.close();
+              return { session_id: id };
+            }
+            const id = `mat-${++botN}`;
+            botSessions.set(id, { params, prompt: null });
+            return { session_id: id };
+          },
+          'prompt.submit': async (params) => {
+            const s = botSessions.get(params.session_id);
+            if (!s) {
+              const { DatabaseSync } = await import('node:sqlite');
+              const db = new DatabaseSync(path.join(hermesHome, 'state.db'));
+              db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run(params.session_id, 'user', params.text, Date.now() / 1000);
+              db.prepare('UPDATE sessions SET message_count = message_count + 1, last_activity_at = ? WHERE id = ?').run(Date.now() / 1000, params.session_id);
+              db.close();
+              return { status: 'streaming' };
+            }
+            s.prompt = params.text;
+            const answer = answers.shift() || (async () => JSON.stringify({ involve: 'silent', confidence: 90, reason: 'nothing' }));
+            setTimeout(async () => {
+              let reply;
+              try { reply = await answer(params.text, params.session_id); } catch (err) { answerErrors.push(err); reply = `answer failed: ${err.stack}`; }
+              gw.emit({ type: 'message.delta', session_id: params.session_id, payload: { text: reply } });
+              gw.emit({ type: 'message.complete', session_id: params.session_id, payload: {} });
+            }, 20);
+            return { status: 'streaming' };
+          },
+        },
+      });
+    },
+    stateDb: async (file) => {
+      const db = await fakeHermesSchema(file);
+      const now = Date.now() / 1000;
+      db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, ?)').run('s-deploy', 'cli', 'Deploy the alpha service', now - 3600, now - 600, 2);
+      db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run('s-deploy', 'user', 'Deploy the alpha service and check it', now - 3600);
+      db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run('s-deploy', 'assistant', 'Deployed, all checks green.', now - 600);
+      db.close();
+    },
+  });
+  gw = await started;
+  await until(async () => (await api('/api/health')).body.gateway);
+});
+test.after(async () => { await gw?.close(); await srv?.stop(); });
+
+test('off by default: settings say so, events change nothing, the bot token reaches nothing', async () => {
+  const { body } = await api('/api/settings');
+  assert.equal(body.settings.systemBot.enabled, false);
+  assert.equal(body.settings.systemBot.name, 'Mat');
+  assert.equal(body.systemBot.profile.mode, 'off');
+  const botToken = fs.readFileSync(path.join(srv.dataDir, 'system-bot-token'), 'utf8').trim();
+  const r = await fetch(`${srv.base}/api/sessions`, { headers: { Authorization: `Bearer ${botToken}` } });
+  assert.equal(r.status, 403);
+  assert.equal(botSessions.size, 0);
+});
+
+test('a whole run: notice → Mat moves the card to Done through its board tools → a post with undo', async () => {
+  let tools;
+  answers.push(async (prompt) => {
+    assert.match(prompt, /You are Mat/);
+    assert.match(prompt, /Deploy agent finished/);
+    assert.match(prompt, /"s-deploy"/);
+    tools = await botTools();
+    const r = await tools.callTool({ name: 'card_move', arguments: { session_id: 's-deploy', column: 'done' } });
+    assert.ok(!r.isError, JSON.stringify(r.content));
+    return 'Checked the thread.\n```json\n{"involve":"report","message":"The alpha deploy is through and checked; I moved it to Done.","cardId":"s-deploy","confidence":92,"reason":"agent finished, checks green"}\n```';
+  });
+  const set = await api('/api/settings', { method: 'PUT', json: { systemBot: { enabled: true, debounceSeconds: 0, quietHours: null } } });
+  assert.equal(set.body.settings.systemBot.enabled, true);
+  await until(() => fs.existsSync(path.join(hermesHome, 'profiles', 'default-mat', 'agentbox-ui-mcp.json')));
+  const created = gw.calls.find((c) => c.method === 'profiles.create');
+  assert.equal(created.params.name, 'default-mat');
+  assert.equal(created.params.clone_from, 'default');
+  assert.match(created.params.soul, /# Mat/);
+  const disco = JSON.parse(fs.readFileSync(path.join(hermesHome, 'profiles', 'default-mat', 'agentbox-ui-mcp.json'), 'utf8'));
+  assert.equal(disco.tokenFile, path.join(srv.dataDir, 'system-bot-token'));
+  assert.equal(disco.profile, 'default');
+
+  const n = await api('/api/notify', { method: 'POST', json: { title: 'Deploy agent finished', group: 'deploys', sessionId: 's-deploy' } });
+  assert.equal(n.status, 201);
+  const post = await until(async () => (await api('/api/quick')).body.items.find((x) => x.bot));
+  try {
+    const [, s] = [...botSessions.entries()][0];
+    assert.equal(s.params.profile, 'default-mat');
+    assert.equal(s.params.hidden, true);
+    assert.match(post.id, /^sysbot:/);
+    assert.equal(post.message.author, 'system-bot');
+    assert.equal(post.message.text, 'The alpha deploy is through and checked; I moved it to Done.');
+    assert.equal(post.bot.name, 'Mat');
+    assert.equal(post.bot.involve, 'report');
+    assert.equal(post.bot.cardId, 's-deploy');
+    assert.equal(post.bot.actions.length, 1);
+    assert.deepEqual({ kind: post.bot.actions[0].kind, column: post.bot.actions[0].column, undoable: post.bot.actions[0].undoable }, { kind: 'move', column: 'done', undoable: true });
+    const card = (await api('/api/sessions/s-deploy')).body.session;
+    assert.equal(card.column, 'done');
+    const boardFile = JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'board.json'), 'utf8'));
+    assert.equal(boardFile.overrides['s-deploy'].by, 'system-bot');
+    // The post opens as a thread of its own.
+    const thread = (await api(`/api/sessions/${encodeURIComponent(post.id)}`)).body;
+    assert.equal(thread.messages[0].event.source, 'system-bot');
+    assert.equal(thread.messages[0].event.title, 'Mat');
+    // The bot's own session is no card and not in the inbox.
+    const boardIds = (await api('/api/sessions')).body.sessions.map((x) => x.id);
+    assert.ok(!boardIds.some((id) => id.startsWith('mat-')));
+    const inbox = (await api('/api/inbox')).body;
+    assert.ok(!JSON.stringify(inbox).includes('mat-1'));
+    const status = (await api('/api/system-bot')).body;
+    assert.equal(status.log[0].outcome, 'posted');
+    assert.equal(status.profile.mode, 'profile');
+
+    // Its own move does not start another run (loop protection): the only queued thing is nothing.
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(botSessions.size, 1);
+
+    // Undo from the post: the card leaves Done; the feedback run teaches a rule and posts nothing.
+    answers.push(async (prompt) => {
+      assert.match(prompt, /reactions to your earlier posts/);
+      assert.match(prompt, /"undo"/);
+      return JSON.stringify({ involve: 'silent', learn: ['Leave deploy cards in Waiting until the user checked them'], confidence: 80, reason: 'user undid' });
+    });
+    const u = await api(`/api/system-bot/posts/${encodeURIComponent(post.id)}/undo`, { method: 'POST' });
+    assert.equal(u.status, 200, JSON.stringify(u.body));
+    assert.equal(u.body.item.bot.state, 'undone');
+    assert.equal(u.body.item.bot.actions[0].undone, true);
+    assert.equal((await api('/api/sessions/s-deploy')).body.session.column, 'waiting');
+    const rules = await until(async () => { const r = (await api('/api/system-bot')).body.rules; return r.length ? r : null; });
+    assert.equal(rules[0].text, 'Leave deploy cards in Waiting until the user checked them');
+    assert.equal(rules[0].by, 'bot');
+    assert.equal((await api('/api/quick')).body.items.filter((x) => x.bot).length, 1);
+    // Undo twice: refused.
+    assert.equal((await api(`/api/system-bot/posts/${encodeURIComponent(post.id)}/undo`, { method: 'POST' })).status, 409);
+
+    // The user edits what the bot learned.
+    const edited = await api('/api/system-bot/rules', { method: 'PUT', json: { rules: [{ id: rules[0].id, text: rules[0].text }, 'Always report failed backups'] } });
+    assert.deepEqual(edited.body.rules.map((r) => r.text), [rules[0].text, 'Always report failed backups']);
+
+    // Autonomy "normal": the bot may move and snooze, not start chats or write into threads.
+    const botToken = fs.readFileSync(path.join(srv.dataDir, 'system-bot-token'), 'utf8').trim();
+    const asBot = (p, opts = {}) => fetch(`${srv.base}${p}`, { ...opts, headers: { Authorization: `Bearer ${botToken}`, 'Content-Type': 'application/json' } });
+    assert.equal((await asBot('/api/sessions')).status, 200);
+    assert.equal((await asBot('/api/sessions/s-deploy/messages', { method: 'POST', body: JSON.stringify({ text: 'hi' }) })).status, 403);
+    assert.equal((await asBot('/api/quick', { method: 'POST', body: JSON.stringify({ text: 'hi' }) })).status, 403);
+    assert.equal((await asBot('/api/settings')).status, 403);
+    assert.equal((await asBot('/api/notify', { method: 'POST', body: JSON.stringify({ title: 'x' }) })).status, 401);
+    assert.equal((await asBot('/api/devices')).status, 403);
+    await api('/api/settings', { method: 'PUT', json: { systemBot: { autonomy: 'cautious' } } });
+    assert.equal((await asBot('/api/sessions/s-deploy/column', { method: 'POST', body: JSON.stringify({ column: 'done' }) })).status, 403);
+    const refused = (await api('/api/system-bot')).body.log.find((l) => l.outcome === 'refused');
+    assert.match(refused.reason, /cautious/);
+  } finally { await tools?.close(); }
+});
+
+test('a suggestion: yes applies the proposal as the user; a reply turns the post into a thread', async () => {
+  await api('/api/settings', { method: 'PUT', json: { systemBot: { autonomy: 'normal', pauseMinutes: 0 } } });
+  answers.push(async () => JSON.stringify({ involve: 'ask', message: 'Nothing happened here for a while. Archive it?', cardId: 's-deploy', proposal: { action: 'archive' }, confidence: 60, reason: 'idle' }));
+  await api('/api/notify', { method: 'POST', json: { title: 'Weekly review', group: 'review', sessionId: 's-deploy', text: 'look at old cards' } });
+  const post = await until(async () => (await api('/api/quick')).body.items.find((x) => x.bot?.involve === 'ask'));
+  assert.deepEqual(post.bot.proposal, { action: 'archive' });
+  assert.equal(post.bot.actions.length, 0);
+  const yes = await api(`/api/system-bot/posts/${encodeURIComponent(post.id)}/yes`, { method: 'POST' });
+  assert.equal(yes.status, 200);
+  assert.equal(yes.body.item.bot.state, 'yes');
+  assert.ok((await api('/api/sessions/s-deploy')).body.session.archivedAt);
+
+  // A reply: a real Chat-tab session with the bot's message as context replaces the entry.
+  const r = await api(`/api/sessions/${encodeURIComponent(post.id)}/messages`, { method: 'POST', json: { text: 'Why archive it?' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const sid = r.body.session.id;
+  assert.match(sid, /^chat-/);
+  assert.equal(r.body.session.message.author, 'system-bot');
+  assert.equal(r.body.session.message.text, 'Nothing happened here for a while. Archive it?');
+  const sent = gw.submitted().find((x) => x.session_id === sid);
+  assert.match(sent.text, /^\[Agentbox UI: reply to Mat, the system bot\]\nNothing happened here/);
+  assert.match(sent.text, /Why archive it\?$/);
+  const feed = (await api('/api/quick')).body.items;
+  assert.ok(!feed.some((x) => x.id === post.id));
+  const entry = feed.find((x) => x.id === sid);
+  assert.equal(entry.bot.name, 'Mat');
+  assert.equal(entry.replies, 1);
+  // In the thread the bot's message comes first; the reply shows without the context, quoting it.
+  const thread = (await api(`/api/sessions/${sid}`)).body.messages;
+  assert.equal(thread[0].event.source, 'system-bot');
+  const reply = thread.find((m) => m.role === 'user');
+  assert.equal(reply.text, 'Why archive it?');
+  assert.equal(reply.meta[0].kind, 'reply');
+  // Never a board card.
+  assert.ok(!(await api('/api/sessions')).body.sessions.some((x) => x.id === sid));
+});
