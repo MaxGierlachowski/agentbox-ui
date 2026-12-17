@@ -1,7 +1,7 @@
 // A plugin's home tab: its board view (GenericBoard) with the tab's buttons (the tab's toolbar) and a notice above it
 // (e.g. "connect your Google account": a setup hint, never an empty or crashed tab).
 // Waiting for consent, failed to start or switched off elsewhere: says so, with the way to Settings.
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
 import { AlertTriangle, Puzzle, RefreshCw } from 'lucide-react-native'
 import { parsePluginTab, type BoardView, type ButtonDef } from '@shared/plugins'
@@ -62,7 +62,7 @@ function Board({ plugin, tab, layout }: { plugin: string; tab: string; layout: L
   )
 }
 
-export function PluginTab({ tabId, layout }: { tabId: Tab; layout: Layout }) {
+function PluginTabRoot({ tabId, layout }: { tabId: Tab; layout: Layout }) {
   const ref = parsePluginTab(tabId)
   const info = useStore((s) => (ref ? s.plugins.find((p) => p.id === ref.plugin) : undefined))
   if (!ref || !info || !info.enabled) {
@@ -88,3 +88,5 @@ export function PluginTab({ tabId, layout }: { tabId: Tab; layout: Layout }) {
   }
   return <Board plugin={ref.plugin} tab={ref.tab} layout={layout} />
 }
+/** Memo'd: a tab's root stays put while another tab is shown (docs/performance.md). */
+export const PluginTab = memo(PluginTabRoot)

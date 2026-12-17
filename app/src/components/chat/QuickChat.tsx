@@ -157,7 +157,7 @@ function DayDivider({ ts }: { ts: number }) {
 
 const dayOf = (ts: number) => new Date(ts * 1000).toDateString()
 
-export function QuickChat() {
+function QuickChatRoot() {
   const quick = useStore((s) => s.quick)
   const showArchived = useStore((s) => s.showArchived)
   const showSnoozed = useStore((s) => s.showQuickSnoozed)
@@ -226,3 +226,5 @@ export function QuickChat() {
     </View>
   )
 }
+/** Memo'd: a tab's root stays put while another tab is shown (docs/performance.md). */
+export const QuickChat = memo(QuickChatRoot)

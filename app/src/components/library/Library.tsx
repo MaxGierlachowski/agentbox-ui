@@ -2,7 +2,7 @@
 // starts (each Claude Code config dir, Codex), one card per item with the targets it is on and whether
 // its copies agree. Like Claude's settings for skills and connectors: a segmented control, search,
 // filter chips, a card grid (a list on phones), a detail sheet and dialogs to add, edit and sync.
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, TextInput, View } from 'react-native'
 import { AlertTriangle, Download, FilePlus2, Folder, Globe, Link2, Lock, Plug, Plus, RefreshCw, Search, SquareTerminal, X } from 'lucide-react-native'
 import type { LibraryTarget, McpRow, SkillRow } from '@shared/library'
@@ -105,7 +105,7 @@ const ADD: { id: Dialog['kind']; label: string; icon: typeof Plug }[] = [
 ]
 const openDialog = (id: Dialog['kind']) => setLibrary({ dialog: { kind: id } as Dialog })
 
-export function Library() {
+function LibraryRoot() {
   const inv = useLibrary((s) => s.inv)
   const loading = useLibrary((s) => s.loading)
   const error = useLibrary((s) => s.error)
@@ -268,3 +268,5 @@ function Dialogs() {
   if (dialog.kind === 'edit-mcp') return <McpForm name={dialog.name} target={dialog.target} onClose={close} />
   return <SyncDialog item={dialog.item} source={dialog.source} targets={dialog.targets} onClose={close} />
 }
+/** Memo'd: a tab's root stays put while another tab is shown (docs/performance.md). */
+export const Library = memo(LibraryRoot)

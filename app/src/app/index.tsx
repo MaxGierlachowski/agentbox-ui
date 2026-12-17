@@ -79,14 +79,13 @@ const BOARD_TABS = COLUMNS.map((c) => ({ id: c.id, label: c.label, dot: COLUMN_C
 /** One column: its own list, own scroll position and pull to refresh. Done starts with "Archive all" (ADR 0028). */
 const ColumnPage = memo(function ColumnPage({ list, done }: { list: Session[]; done?: boolean }) {
   const [refreshing, setRefreshing] = useState(false)
-  const open = useCallback((s: Session) => showThread(s.id), [])
   return (
     <FlashList
       data={list}
-      keyExtractor={(s) => s.id}
-      contentContainerStyle={{ paddingTop: 12, paddingBottom: 144 }}
+      keyExtractor={sessionKey}
+      contentContainerStyle={COLUMN_CONTENT}
       ItemSeparatorComponent={Gap}
-      renderItem={({ item }) => <View className="px-4"><SessionCard s={item} onPress={() => open(item)} onLongPress={() => { prefetchThread(item.id); openItemActions(item) }} /></View>}
+      renderItem={renderCard}
       ListHeaderComponent={done ? <DoneHeader list={list} /> : undefined}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadSessions(); setRefreshing(false) }} />}
       onScroll={onColumnScroll}
@@ -97,6 +96,16 @@ const ColumnPage = memo(function ColumnPage({ list, done }: { list: Session[]; d
   )
 })
 const Gap = () => <View className="h-2.5" />
+// Stable list props (FlashList v2 re-renders its rows when they change) and a memo'd row: a card renders
+// again only when its session does (docs/performance.md).
+const COLUMN_CONTENT = { paddingTop: 12, paddingBottom: 144 }
+const sessionKey = (s: Session) => s.id
+const ColumnCard = memo(function ColumnCard({ s }: { s: Session }) {
+  const open = useCallback(() => showThread(s.id), [s.id])
+  const actions = useCallback(() => { prefetchThread(s.id); openItemActions(s) }, [s])
+  return <View className="px-4"><SessionCard s={s} onPress={open} onLongPress={actions} /></View>
+})
+const renderCard = ({ item }: { item: Session }) => <ColumnCard s={item} />
 function DoneHeader({ list }: { list: Session[] }) {
   const cards = archivable(list)
   if (!cards.length) return null
@@ -104,7 +113,7 @@ function DoneHeader({ list }: { list: Session[] }) {
 }
 
 /** Tablet / narrow window: two columns side by side, the others a snap-scroll away. */
-function TwoColumnBoard() {
+const TwoColumnBoard = memo(function TwoColumnBoard() {
   const sessions = useStore((s) => s.sessions)
   const openId = useStore((s) => s.openId)
   const showSnoozed = useStore((s) => s.showSnoozed)
@@ -112,10 +121,10 @@ function TwoColumnBoard() {
   const showArchived = useStore((s) => s.showBoardArchived)
   const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null), [sessions, showSnoozed, showArchived, archive.items])
   return <><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={2} selection={null} openId={openId} /></>
-}
+})
 
 /** The board on a phone: the four columns as a horizontal pager (swipe with snap), tabs in sync. */
-function Board() {
+const Board = memo(function Board() {
   const sessions = useStore((s) => s.sessions)
   const column = useStore((s) => s.column)
   const index = Math.max(0, COLUMNS.findIndex((c) => c.id === column))
@@ -159,7 +168,7 @@ function Board() {
       </Pager>
     </View>
   )
-}
+})
 
 /** One tab of the bottom bar: icon over label, tinted while selected; the inbox carries its badge. */
 function BarItem({ id, icon, label, selected, badge, onPress }: { id: string; icon: TabDef['icon']; label: string; selected: boolean; badge?: number; onPress: () => void }) {
