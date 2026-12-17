@@ -132,6 +132,23 @@ What the backend writes once Mat is on: the Hermes profile `<profile>-mat` (thro
 token file `system-bot-token`, the served profile), plus `settings.json`, `system-bot.json` and
 `system-bot-token` in the data dir.
 
+So that he improves himself ([ADR 0034](decisions/0034-mat-conversations-and-self-improvement.md)), the
+backend also sets these keys in `<profile>-mat/config.yaml` (once per start, idempotent, comments kept;
+the served profile is never touched):
+
+| Key | Value | Why |
+|---|---|---|
+| `memory.memory_enabled` | `true` | his memory is on |
+| `memory.nudge_interval` | `2` | memory review every 2nd user turn (Hermes default 10) |
+| `memory.write_approval` | `false` | the headless review may write; you remove entries in Settings |
+| `skills.creation_nudge_interval` | `6` | skill review after 6 tool iterations (default 10) |
+| `skills.write_approval` | `false` | as above, for skills |
+| `auxiliary.background_review.enabled` | `true` | the review runs after turns |
+
+After each conversation turn and feedback run the backend also starts a review explicitly (`/refine`
+through the gateway). Routes for Settings: `GET`/`PUT {enabled}`/`DELETE /api/system-bot/skills/:name`,
+`DELETE /api/system-bot/memory/:id`.
+
 ## Remote modes compared
 
 | Mode | Account needed | App on the phone | Stable address | Notes |

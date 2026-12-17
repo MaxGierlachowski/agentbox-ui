@@ -1,14 +1,18 @@
 // The system bot (Mat, ADR 0032) in demo mode: Settings → Mat with its log, actions and rules, and with
 // /demo?bot=1 two posts in the Chat tab (a report with undo, a question with a proposal). Only DemoBackend
 // uses this; the real bot runs in the backend (server/src/system-bot.mjs).
-import type { BotActionEntry, BotLogEntry, BotPost, BotRule, HermesSettings, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
+import type { BotActionEntry, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, HermesSettings, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
 import { lang } from './i18n'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
 const now = () => Math.floor(Date.now() / 1000)
+// A short id per memory entry (the backend hashes the text the same way in spirit).
+const memId = (s: string) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h.toString(16).padStart(8, '0') }
 type Reply = { status: number; body: unknown }
 
 type Post = { id: string; createdAt: number; text: string; bot: Omit<BotPost, 'actions'> & { actions: string[] }; snoozedUntil?: number; archivedAt?: number }
+type ConvoMsg = { id: string; role: 'user' | 'bot'; text: string; at: number; actions?: string[] }
+type Board = { update: (id: string, patch: Partial<Session>) => void; title: (id: string) => string | null; emit?: (event: string, data: unknown) => void; later?: (ms: number, fn: () => void) => void }
 
 export class DemoBot {
   settings: HermesSettings
@@ -16,9 +20,12 @@ export class DemoBot {
   private actions: BotActionEntry[] = []
   private log: BotLogEntry[] = []
   private rules: BotRule[] = []
+  private convos = new Map<string, { messages: ConvoMsg[]; running: boolean }>()
+  private skills: (BotSkill & { text: string })[] = []
+  private memory: string[] = []
 
   /** on: the bot switched on, with its posts and history (/demo?bot=1). `move`: the board change of its report. */
-  constructor(on: boolean, private board: { update: (id: string, patch: Partial<Session>) => void; title: (id: string) => string | null }) {
+  constructor(on: boolean, private board: Board) {
     this.settings = {
       models: { chat: null, systemBot: null },
       systemBot: {
@@ -51,7 +58,56 @@ export class DemoBot {
       text: L('The staging logs agent is done: no errors since 10:12, but nobody ran the smoke test again. Move the card to Done, or keep it until the test ran?', 'Der Agent für die Staging-Logs ist fertig: seit 10:12 keine Fehler, aber den Smoke-Test hat niemand erneut laufen lassen. Karte auf Done, oder behalten, bis der Test lief?'),
       bot: { name: 'Mat', involve: 'ask', cardId: 'demo-logs', cardTitle: board.title('demo-logs'), proposal: { action: 'move', column: 'done' }, actions: [], state: null },
     })
+    // A conversation (ADR 0034): the user answered a question; Mat acted, and Hermes' review taught him.
+    this.actions.push({ id: 'demo-act-2', at: ms(T - 6600), runId: 'r3', kind: 'move', cardId: 'demo-invoices', title: board.title('demo-invoices') || '', column: 'done', undoable: true, postId: 'sysbot:demo-3' })
+    this.posts.set('sysbot:demo-3', {
+      id: 'sysbot:demo-3', createdAt: T - 7200,
+      text: L('The invoice export ran through without errors and the file is in the thread. Move the card to Done?', 'Der Rechnungs-Export lief ohne Fehler durch, die Datei steht im Thread. Karte auf Done?'),
+      bot: { name: 'Mat', involve: 'ask', cardId: 'demo-invoices', cardTitle: board.title('demo-invoices'), proposal: { action: 'move', column: 'done' }, actions: [], state: null },
+    })
+    this.convos.set('sysbot:demo-3', { running: false, messages: [
+      { id: 'c1', role: 'user', at: T - 6700, text: L('Don\'t ask me about exports like this. If it ran without errors, just put it on Done and tell me.', 'Sowas musst du nicht fragen. Wenn ein Export ohne Fehler durchläuft, schieb ihn einfach auf Done und sag mir Bescheid.') },
+      { id: 'c2', role: 'bot', at: T - 6600, actions: ['demo-act-2'], text: L('Done, the card is on Done. From now on I move error-free exports to Done myself and only report it. I have noted this in my memory and in my skill "judging-board-events".', 'Erledigt, die Karte steht auf Done. Fehlerfreie Exporte schiebe ich ab jetzt selbst auf Done und melde es nur noch. Das habe ich mir gemerkt und in meinem Skill „judging-board-events“ festgehalten.') },
+    ] })
+    this.log.unshift(
+      { at: ms(T - 6590), key: 'review:conversation', title: this.posts.get('sysbot:demo-3')!.text.slice(0, 80), outcome: 'review', reason: L('Hermes review: memory +1, skill judging-board-events created', 'Hermes-Review: Gedächtnis +1, Skill judging-board-events angelegt') },
+      { at: ms(T - 6600), key: 'convo:sysbot:demo-3', title: board.title('demo-invoices') || '', outcome: 'conversation', reason: L('answered a reply (1 action)', 'Antwort beantwortet (1 Aktion)'), actions: 1, postId: 'sysbot:demo-3' },
+    )
+    this.log.sort((a, b) => b.at - a.at)
+    this.skills = [
+      { name: 'judging-board-events', description: L('How Mat judges board events: when to act and report, when to ask', 'Wie Mat Board-Ereignisse beurteilt: wann handeln und melden, wann fragen'), origin: 'created', enabled: true, patches: 1, at: new Date(ms(T - 6590)).toISOString(),
+        text: L('---\nname: judging-board-events\ndescription: How I judge board events\n---\n\n# Judging board events\n\n- **Exports and reports without errors:** move the card to Done myself, report it in one sentence.\n- **Release cards:** never move them to Done for the user; ask.\n- **Backups:** only failures are worth a message.\n',
+          '---\nname: judging-board-events\ndescription: Wie ich Board-Ereignisse beurteile\n---\n\n# Board-Ereignisse beurteilen\n\n- **Exporte und Berichte ohne Fehler:** Karte selbst auf Done, in einem Satz melden.\n- **Release-Karten:** nie für den Nutzer auf Done, fragen.\n- **Backups:** nur Fehler sind eine Meldung wert.\n') },
+      { name: 'when-to-ask-the-user', description: L('Which decisions stay with the user', 'Welche Entscheidungen beim Nutzer bleiben'), origin: 'patched', enabled: true, patches: 2, at: new Date(ms(T - 86400)).toISOString(),
+        text: L('---\nname: when-to-ask-the-user\ndescription: Which decisions stay with the user\n---\n\n# When to ask\n\n- Anything that leaves the board (mails, deploys): ask.\n- A card that waits for the user: remind once, then leave it.\n', '---\nname: when-to-ask-the-user\ndescription: Welche Entscheidungen beim Nutzer bleiben\n---\n\n# Wann fragen\n\n- Alles, was das Board verlässt (Mails, Deploys): fragen.\n- Eine Karte, die auf den Nutzer wartet: einmal erinnern, dann liegen lassen.\n') },
+    ]
+    this.memory = [
+      L('Exports that ran without errors: move to Done myself and report; never ask.', 'Fehlerfreie Exporte: selbst auf Done schieben und melden, nicht fragen.'),
+      L('Deploy cards get a manual check before they go to Done.', 'Deploy-Karten werden von Hand geprüft, bevor sie auf Done gehen.'),
+      L('Backup reports matter only when they fail.', 'Backup-Meldungen zählen nur, wenn sie fehlschlagen.'),
+    ]
     board.update('demo-weekly', { column: 'done', override: true })
+  }
+
+  /** A reply to a post: the conversation with Mat (ADR 0034), answered after a moment; `handoff` needs a real backend. */
+  reply(id: string, body: { text?: string; handoff?: boolean }): Reply {
+    const text = String(body.text || '').trim()
+    if (body.handoff) return { status: 409, body: { error: L('Continuing as a normal chat needs a real backend.', 'Als normalen Chat fortsetzen braucht ein echtes Backend.') } }
+    if (!text) return { status: 400, body: { error: 'text required' } }
+    const c = this.convos.get(id) || { messages: [], running: false }
+    if (c.running) return { status: 409, body: { error: L('Mat is still answering', 'Mat antwortet noch') } }
+    this.convos.set(id, c)
+    c.messages.push({ id: `u${Date.now()}`, role: 'user', text, at: now() })
+    c.running = true
+    const later = this.board.later || ((ms: number, fn: () => void) => setTimeout(fn, ms))
+    later(900, () => {
+      c.messages.push({ id: `b${Date.now()}`, role: 'bot', at: now(), text: L('Understood. I will handle it like that from now on and have noted it in my memory.', 'Verstanden. So mache ich das ab jetzt und habe es mir gemerkt.') })
+      c.running = false
+      this.memory.unshift(text.slice(0, 200))
+      this.board.emit?.('quick', this.item(id))
+      this.board.emit?.('reload', { id, final: true })
+    })
+    return { status: 200, body: { session: this.item(id), messages: this.thread(id), hasMore: false } }
   }
 
   private view(p: Post): BotPost {
@@ -65,17 +121,31 @@ export class DemoBot {
     const p = this.posts.get(id)
     if (!p) return null
     return {
-      id, title: p.text.slice(0, 70), source: 'chat', system: false, column: 'done', autoColumn: 'done', override: false, running: false, activity: '',
-      initialPrompt: p.text, createdAt: p.createdAt, updatedAt: p.createdAt, messageCount: 0, test: false, pending: [], agents: [], agentNote: '',
+      id, title: p.text.slice(0, 70), source: 'chat', system: false, column: 'done', autoColumn: 'done', override: false, activity: '',
+      initialPrompt: p.text, createdAt: p.createdAt, updatedAt: p.createdAt, test: false, pending: [], agents: [], agentNote: '',
       ...(p.snoozedUntil ? { snoozedUntil: p.snoozedUntil } : {}), ...(p.archivedAt ? { archivedAt: p.archivedAt } : {}),
-      quick: true, message: { text: p.text, ts: p.createdAt, attachments: [], author: 'system-bot' }, bot: this.view(p), replies: 0, lastReplyAt: null, participants: [],
+      quick: true, message: { text: p.text, ts: p.createdAt, attachments: [], author: 'system-bot' }, bot: this.view(p), ...this.convoFields(id),
     }
+  }
+
+  private convoFields(id: string) {
+    const c = this.convos.get(id)
+    const msgs = c?.messages || []
+    return { replies: msgs.length, lastReplyAt: msgs.at(-1)?.at ?? null, participants: [...new Set(msgs.map((m) => (m.role === 'bot' ? 'bot' as const : 'user' as const)))], running: !!c?.running, messageCount: msgs.length }
   }
   items() { return [...this.posts.keys()].map((id) => this.item(id)!) }
   has(id: string) { return this.posts.has(id) }
   thread(id: string): ThreadMessage[] {
     const p = this.posts.get(id)!
-    return [{ key: 'system-bot', role: 'event', text: p.text, ts: p.createdAt, event: { source: 'system-bot', title: this.settings.systemBot.name } }]
+    const name = this.settings.systemBot.name
+    const out: ThreadMessage[] = [{ key: 'system-bot', role: 'event', text: p.text, ts: p.createdAt, event: { source: 'system-bot', title: name } }]
+    for (const m of this.convos.get(id)?.messages || []) {
+      if (m.role === 'user') { out.push({ key: `sysbot-msg:${m.id}`, role: 'user', text: m.text, ts: m.at }); continue }
+      const actions = (m.actions || []).map((a) => this.actions.find((x) => x.id === a)).filter((a): a is BotActionEntry => !!a)
+        .map((a) => ({ id: a.id, kind: a.kind, ...(a.column ? { column: a.column } : {}), title: a.title, undoable: a.undoable, undone: !!a.undone }))
+      out.push({ key: `sysbot-msg:${m.id}`, role: 'event', text: m.text, ts: m.at, event: { source: 'system-bot', title: name, ...(actions.length ? { actions } : {}) } })
+    }
+    return out
   }
 
   status(): SystemBotStatus {
@@ -83,7 +153,10 @@ export class DemoBot {
     return {
       enabled: s.enabled, name: s.name, running: false, queued: 0, postsToday: s.enabled ? 2 : 0, log: this.log, actions: this.actions, rules: this.rules,
       profile: { name: 'default-mat', mode: s.enabled ? 'profile' : 'off', error: null },
-      memory: s.enabled ? L('- Deploy cards get a manual check before they go to Done.\n- Backup reports matter only when they fail.', '- Deploy-Karten werden von Hand geprüft, bevor sie auf Done gehen.\n- Backup-Meldungen zählen nur, wenn sie fehlschlagen.') : null,
+      memory: this.memory.length ? this.memory.join('\n§\n') : null,
+      memoryEntries: this.memory.map((text, index): BotMemoryEntry => ({ index, id: memId(text), text })),
+      skills: this.skills.map(({ text: _t, ...sk }) => sk),
+      inheritedSkills: s.enabled ? 24 : 0,
     }
   }
 
@@ -97,6 +170,18 @@ export class DemoBot {
       return { status: 200, body: { settings: this.settings, systemBot: this.status() } }
     }
     if (p === '/api/system-bot' && method === 'GET') return { status: 200, body: this.status() }
+    if ((m = p.match(/^\/api\/system-bot\/skills\/([^/]+)$/))) {
+      const sk = this.skills.find((x) => x.name === decodeURIComponent(m![1]))
+      if (!sk) return { status: 404, body: { error: 'not found' } }
+      if (method === 'GET') return { status: 200, body: { name: sk.name, text: sk.text } }
+      if (method === 'PUT') { sk.enabled = !!body.enabled; return { status: 200, body: this.status() } }
+      if (method === 'DELETE') { this.skills = this.skills.filter((x) => x !== sk); return { status: 200, body: this.status() } }
+    }
+    if ((m = p.match(/^\/api\/system-bot\/memory\/([0-9a-f]+)$/)) && method === 'DELETE') {
+      const before = this.memory.length
+      this.memory = this.memory.filter((x) => memId(x) !== m![1])
+      return this.memory.length < before ? { status: 200, body: this.status() } : { status: 404, body: { error: 'not found' } }
+    }
     if (p === '/api/system-bot/rules' && method === 'PUT') {
       const list = Array.isArray(body.rules) ? body.rules as (string | { id?: string; text: string })[] : []
       this.rules = list.map((r, i) => (typeof r === 'string' ? { id: `demo-rule-u${i}-${now()}`, text: r, at: Date.now(), by: 'user' as const } : this.rules.find((x) => x.id === r.id && x.text === r.text) || { id: r.id || `demo-rule-u${i}-${now()}`, text: r.text, at: Date.now(), by: 'user' as const })).filter((r) => r.text.trim())
