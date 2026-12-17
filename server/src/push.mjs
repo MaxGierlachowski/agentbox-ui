@@ -17,6 +17,7 @@ export const DEFAULT_SETTINGS = {
   automations: true, // a cron or webhook run reported something
   automationErrors: true, // a cron or webhook run failed or was blocked; notify with level error
   notify: true, // messages sent with POST /api/notify (agentbox-ui notify)
+  systemBot: true, // the system bot (Mat) wrote in the Chat tab (src/system-bot.mjs, ADR 0032)
   plugins: true, // plugins with the push capability (no content by default, docs/plugins.md)
   skipWhenVisible: true, // no push while this device has the app open and visible
   quiet: { enabled: false, from: '22:00', to: '07:00' }, // in the device's time zone
@@ -49,7 +50,7 @@ function legacy(s) {
 function cleanSettings(s = {}, prev = DEFAULT_SETTINGS) {
   s = legacy(s);
   const out = { ...DEFAULT_SETTINGS, ...legacy(prev) };
-  for (const k of ['approval', 'done', 'error', 'agents', 'automations', 'automationErrors', 'notify', 'plugins', 'skipWhenVisible']) if (typeof s[k] === 'boolean') out[k] = s[k];
+  for (const k of ['approval', 'done', 'error', 'agents', 'automations', 'automationErrors', 'notify', 'systemBot', 'plugins', 'skipWhenVisible']) if (typeof s[k] === 'boolean') out[k] = s[k];
   if (s.quiet && typeof s.quiet === 'object') {
     const hm = (v, d) => (/^\d{1,2}:\d{2}$/.test(String(v)) ? String(v) : d);
     out.quiet = { enabled: !!s.quiet.enabled, from: hm(s.quiet.from, out.quiet.from), to: hm(s.quiet.to, out.quiet.to) };
@@ -158,7 +159,7 @@ export class Push {
   }
 
   /**
-   * ev: { category: 'approval'|'done'|'error'|'automations'|'automationErrors'|'notify'|'plugins', source: 'hermes'|'agent'|'cron'|'webhook'|'notify'|'plugin', title, body, url, tag, badge,
+   * ev: { category: 'approval'|'done'|'error'|'automations'|'automationErrors'|'notify'|'plugins'|'systemBot', urgent?, source: 'hermes'|'agent'|'cron'|'webhook'|'notify'|'plugin', title, body, url, tag, badge,
    *       actions?: [{ action, title }] (only offered where notification actions work, i.e. not on Apple) }
    */
   async notify(ev, { only = null } = {}) {
@@ -174,7 +175,7 @@ export class Push {
   async sendOne(sub, ev) {
     if (isNative(sub)) {
       if (!this.fcm) return false;
-      const r = await this.fcm.send(sub.token, { title: ev.title, body: ev.body, tag: ev.tag, url: ev.url, badge: ev.badge ?? null }, { urgent: ev.category === 'approval', ttl: ev.ttl ?? 3600 });
+      const r = await this.fcm.send(sub.token, { title: ev.title, body: ev.body, tag: ev.tag, url: ev.url, badge: ev.badge ?? null }, { urgent: ev.category === 'approval' || !!ev.urgent, ttl: ev.ttl ?? 3600 });
       if (r === 'gone') {
         this.subs = this.subs.filter((s) => s.endpoint !== sub.endpoint);
         this.save();
@@ -193,7 +194,7 @@ export class Push {
     try {
       await sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify(payload), {
         TTL: ev.ttl ?? 3600,
-        urgency: ev.category === 'approval' ? 'high' : 'normal',
+        urgency: ev.category === 'approval' || ev.urgent ? 'high' : 'normal',
         vapidDetails: { subject: this.subject, publicKey: this.vapid.publicKey, privateKey: this.vapid.privateKey },
         timeout: 10000,
       });

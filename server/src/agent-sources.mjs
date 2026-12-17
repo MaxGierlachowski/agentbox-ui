@@ -6,7 +6,7 @@
 // entries, no routes, no push switch).
 //
 // A source is an object with these members (all optional except id, label, agentsFor):
-//   id, label                                  'paseo', 'Paseo': the provider of its agents and its display name
+//   id, label                                  the provider of its agents (the plugin id) and its display name
 //   status()                                   { connected, canRespond, via } (via: how it is connected, for logs and settings)
 //   agentsFor(sessionId)                       the agents of a chat (root session id), sorted or not, sync
 //   ensure(agentIds)                           async: load agents the chat names that are not known yet

@@ -9,10 +9,12 @@ import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { SECTION_META, SectionContent } from './sections'
+import { useBotName } from './SystemBotSection'
 import { PluginSettingsPage } from './PluginSettingsPage'
 
 function NavItem({ id, active, count }: { id: SettingsNav['section']; active: boolean; count?: number }) {
   const meta = SECTION_META[id]
+  useBotName() // the bot's section shows its name (default "Mat")
   return (
     <Pressable
       onPress={() => showSettings(id)}

@@ -17,6 +17,7 @@ import { haptic } from '@/lib/haptics'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { shadow } from '@/lib/shadow'
 import { agentIcon, agentKindLabel } from '@/lib/agents'
+import { BotAvatar } from './chat/BotPost'
 
 // Desktop: hover reveals an assistant message's time (CSS for data-hk-msg / data-hk-ts in PlatformShell.web.tsx).
 const HOVER_MSG = D ? ({ dataSet: { hkMsg: '' } } as object) : {}
@@ -55,6 +56,20 @@ function EventCard({ m }: { m: ThreadMessage }) {
         <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
       </Pressable>
       {open && !!m.text && <View className="border-t border-border px-3 py-2"><Markdown text={m.text} /></View>}
+    </View>
+  )
+}
+
+/** The system bot's message at the top of a thread it started (ADR 0032): its tile, its name, the full text. */
+function BotNote({ m }: { m: ThreadMessage }) {
+  const name = m.event!.title || 'Mat'
+  return (
+    <View className="flex-row items-start gap-2.5" testID="bot-note">
+      <BotAvatar name={name} size={28} />
+      <View className="min-w-0 flex-1 gap-0.5">
+        <Text className="text-meta text-muted-foreground" numberOfLines={1}>{name} · {t('System-Bot')}{m.ts ? `  ·  ${clock(m.ts)}` : ''}</Text>
+        {!!m.text && <Markdown text={m.text} />}
+      </View>
     </View>
   )
 }
@@ -117,6 +132,7 @@ const OUTBOX_LABEL: Record<string, string> = {
 export const MessageView = memo(function MessageView({ m, sessionId, chips, onImage }: { m: ThreadMessage; sessionId: string; chips: AgentChip[]; onImage: (uri: string, source: string) => void }) {
   if (m.role === 'tool') return <ToolChip m={m} />
   if (m.role === 'agent' && m.agent) return <AgentInline m={m} chips={chips} sessionId={sessionId} />
+  if (m.role === 'event' && m.event?.source === 'system-bot') return <BotNote m={m} />
   if (m.role === 'event' && m.event) return <EventCard m={m} />
   const atts = m.attachments || []
   if (m.role === 'user') {

@@ -39,7 +39,9 @@ function readFrames(buf) {
 /**
  * @param {string} hermesHome the server's HERMES_HOME (state.db is read and written there)
  * @param {{ handlers?: Record<string, (params: any) => any> }} [opts] answers for further JSON-RPC methods
- * @returns {Promise<{ calls: { method: string, params: any }[], uploads: any[], submitted: () => any[], close: () => Promise<void> }>}
+ * A handler may return a promise. `emit(params)` sends a gateway event (`{ method: 'event', params }`) to every
+ * connected client, as Hermes streams a session's live events.
+ * @returns {Promise<{ calls: { method: string, params: any }[], uploads: any[], submitted: () => any[], emit: (params: object) => void, close: () => Promise<void> }>}
  */
 export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
   const { DatabaseSync } = await import('node:sqlite');
@@ -99,9 +101,9 @@ export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
         if (f.op === 8) { socket.end(); return; }
         if (f.op !== 1) continue;
         const msg = JSON.parse(f.text);
-        let reply;
-        try { reply = { jsonrpc: '2.0', id: msg.id, result: rpc(msg.method, msg.params || {}) }; } catch (err) { reply = { jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: err.message } }; }
-        socket.write(frame(JSON.stringify(reply)));
+        Promise.resolve().then(() => rpc(msg.method, msg.params || {}))
+          .then((result) => ({ jsonrpc: '2.0', id: msg.id, result }), (err) => ({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: err.message } }))
+          .then((reply) => { if (!socket.destroyed) socket.write(frame(JSON.stringify(reply))); });
       }
     });
     socket.on('close', () => sockets.delete(socket));
@@ -132,6 +134,7 @@ export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
     calls,
     uploads,
     submitted: () => calls.filter((c) => c.method === 'prompt.submit').map((c) => c.params),
+    emit: (params) => { for (const s of sockets) if (!s.destroyed) s.write(frame(JSON.stringify({ jsonrpc: '2.0', method: 'event', params }))); },
     close: async () => {
       for (const s of sockets) s.destroy();
       await new Promise((r) => server.close(r));

@@ -8,8 +8,8 @@ import type { InboxItem, PushSettings } from '@shared/types'
 import { api } from './connection'
 import { isAgentSource } from '@shared/inbox-groups'
 
-export type AutomationPush = Pick<PushSettings, 'automations' | 'automationErrors' | 'notify' | 'plugins' | 'agents'>
-export const DEFAULT_AUTOMATION_PUSH: AutomationPush = { automations: true, automationErrors: true, notify: true, plugins: true, agents: true }
+export type AutomationPush = Pick<PushSettings, 'automations' | 'automationErrors' | 'notify' | 'plugins' | 'systemBot' | 'agents'>
+export const DEFAULT_AUTOMATION_PUSH: AutomationPush = { automations: true, automationErrors: true, notify: true, plugins: true, systemBot: true, agents: true }
 
 const KEY = 'hk_push'
 const ENDPOINT_KEY = 'hk_push_endpoint'

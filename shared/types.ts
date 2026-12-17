@@ -135,11 +135,29 @@ export type Session = {
  */
 export type QuickChat = Session & {
   quick: true
-  message: { text: string; ts: number; attachments: Attachment[]; outbox?: OutboxState }
+  /** author 'system-bot': a post of the system bot (Mat, ADR 0032); its message is what it wrote. */
+  message: { text: string; ts: number; attachments: Attachment[]; outbox?: OutboxState; author?: 'system-bot' }
+  /** A post of the system bot: its name, what it wants, the card, the proposal, what it did (with undo). */
+  bot?: BotPost
   replies: number
   lastReplyAt: number | null
   /** Who wrote in the thread, the latest first (the avatars of the thread line). */
   participants: ('hermes' | 'user')[]
+}
+/** What the system bot proposes; the user accepts it with one tap ("yes"). */
+export type BotProposal = { action: 'move'; column: 'new' | 'doing' | 'waiting' | 'done' } | { action: 'archive' } | { action: 'snooze'; minutes: number }
+/** One write of the system bot through its board tools (server/src/system-bot.mjs recordAction). */
+export type BotAction = { id: string; kind: 'move' | 'start' | 'archive' | 'unarchive' | 'snooze' | 'unsnooze' | 'send' | 'interrupt' | 'draft' | 'create' | 'chat'; column?: string; title: string; undoable: boolean; undone: boolean }
+/** A post of the system bot in the Chat tab: report = it did something; ask = the user decides. */
+export type BotPost = {
+  name: string
+  involve: 'report' | 'ask'
+  cardId?: string
+  cardTitle?: string | null
+  proposal: BotProposal | null
+  actions: BotAction[]
+  /** The user's answer: undone (its actions), yes / no (the proposal); null = open. */
+  state: 'undone' | 'yes' | 'no' | null
 }
 /** The Hermes profile the feed belongs to (this backend's HERMES_HOME): "default" → label "Default". */
 export type QuickProfile = { id: string; label: string }
@@ -212,6 +230,59 @@ export const MAX_FILES = 10
 
 /** GET /api/models: what the "new chat" picker offers (Hermes' `model.options` of this backend's profile, usable providers only). */
 export type ModelChoice = { model: string; provider: string }
+
+/** Settings → Mat (GET/PUT /api/settings, server/src/settings.mjs). null model = the gateway's default. */
+export type BotEventKind = 'column' | 'turn' | 'agent' | 'inbox' | 'idle'
+export type HermesSettings = {
+  models: { chat: ModelChoice | null; systemBot: ModelChoice | null }
+  systemBot: {
+    enabled: boolean
+    /** The visible name (default "Mat"). */
+    name: string
+    autonomy: 'cautious' | 'normal' | 'full'
+    events: Record<BotEventKind, boolean>
+    idleHours: number
+    debounceSeconds: number
+    budgetPerDay: number
+    pauseMinutes: number
+    dedupeDays: number
+    /** Percent: below it the bot's actions are undone and become a suggestion. */
+    minConfidence: number
+    quietHours: { from: string; to: string } | null
+  }
+}
+/** One decision of the system bot in its log (newest first). */
+export type BotLogEntry = {
+  at: number
+  key: string
+  types?: string[]
+  title?: string
+  outcome: 'posted' | 'silent' | 'unchanged' | 'budget' | 'pause' | 'duplicate' | 'bad-answer' | 'error' | 'stale' | 'refused' | 'declined'
+  involve?: 'silent' | 'report' | 'ask'
+  confidence?: number
+  reason?: string
+  message?: string
+  actions?: number
+  cardId?: string
+  postId?: string
+}
+export type BotActionEntry = Omit<BotAction, 'undone'> & { at: number; cardId: string | null; runId: string | null; postId?: string; detail?: string; undone?: { at: number; by: string } }
+export type BotRule = { id: string; text: string; at: number; by: 'bot' | 'user' }
+export type SystemBotStatus = {
+  enabled: boolean
+  name: string
+  running: boolean
+  queued: number
+  postsToday: number
+  log: BotLogEntry[]
+  actions: BotActionEntry[]
+  rules: BotRule[]
+  /** Its Hermes profile: profile = its own; fallback = runs in the served profile (error says why); off = bot off. */
+  profile: { name: string; mode: 'profile' | 'fallback' | 'off' | 'pending'; error: string | null }
+  /** Its Hermes memory (memories/MEMORY.md of its profile), read only. */
+  memory: string | null
+}
+export type SettingsView = { settings: HermesSettings; systemBot: SystemBotStatus }
 /** `limited`: rate-limited models of the provider -> ISO time they free up (null = unknown). */
 export type ModelOptions = { current: { model: string; provider: string | null } | null; providers: { slug: string; name: string; models: string[]; limited?: Record<string, string | null> }[] }
 
@@ -298,6 +369,8 @@ export type PushSettings = {
   notify: boolean
   /** Plugins with the push capability (`plugins`). */
   plugins?: boolean
+  /** The system bot (Mat) wrote in the Chat tab (server/src/system-bot.mjs). */
+  systemBot?: boolean
   skipWhenVisible: boolean
   quiet: { enabled: boolean; from: string; to: string }
   tz: string | null

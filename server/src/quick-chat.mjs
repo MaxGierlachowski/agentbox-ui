@@ -18,7 +18,7 @@ export class QuickChats {
     } catch {
       this.data = {};
     }
-    this.data.sessions ||= {}; // sessionId -> { createdAt, text }: text = what was sent, until the transcript has it
+    this.data.sessions ||= {}; // sessionId -> { createdAt, text }: text = what was sent, until the transcript has it; posts of the system bot: 'sysbot:<id>' -> { createdAt, text, author, bot }
     this.data.archived ||= {}; // sessionId -> { at, msgId }: archived in the feed (ADR 0026), kept by archive.mjs
     this.data.snoozed ||= {}; // sessionId -> { until, at, msgId }: snoozed (ADR 0027), kept by snooze.mjs
     this.data.returned ||= {}; // sessionId -> { at, until, reason }: back from a snooze until opened
@@ -34,9 +34,17 @@ export class QuickChats {
   get(id) { return this.has(id) ? this.data.sessions[id] : null; }
   ids() { return Object.keys(this.data.sessions); }
 
-  add(id, { text = '', createdAt = Date.now() / 1000 } = {}) {
-    this.data.sessions[id] = { createdAt, text };
+  // meta: a post of the system bot (ADR 0032) adds author 'system-bot' and its `bot` block.
+  add(id, { text = '', createdAt = Date.now() / 1000, ...meta } = {}) {
+    this.data.sessions[id] = { createdAt, text, ...meta };
     this.save();
+  }
+
+  update(id, patch) {
+    if (!this.has(id)) return null;
+    Object.assign(this.data.sessions[id], patch);
+    this.save();
+    return this.data.sessions[id];
   }
 
   remove(id) {

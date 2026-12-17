@@ -13,6 +13,7 @@ import { DEMO_IMAGE_URI } from './demo-image'
 import { DEMO_FILES_SESSION, demoFileBytes, demoFileMessages, demoFileText, demoFileUrl, demoUpload } from './demo-files'
 import { DemoLibrary } from './demo-library'
 import { createDemoPlugins, type DemoPlugins } from './demo-plugins'
+import { DemoBot } from './demo-bot'
 import { pageOf } from './thread-window'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -425,8 +426,9 @@ export class DemoBackend implements Backend {
    */
   /** `models: false`: GET /api/models answers 503 like a backend whose gateway is offline (no model picker). */
   private models: boolean
+  private bot: DemoBot
 
-  constructor(opts: { longThread?: number; board?: number; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; variants?: Record<string, string> } = {}) {
+  constructor(opts: { longThread?: number; board?: number; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; bot?: boolean; variants?: Record<string, string> } = {}) {
     this.data = build()
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
@@ -434,6 +436,8 @@ export class DemoBackend implements Backend {
     if (opts.snooze) addSnoozes(this.data)
     if (opts.longThread) addLongThread(this.data, opts.longThread)
     if (opts.board) addBoard(this.data, opts.board)
+    // The system bot (Mat, ADR 0032): Settings → Mat always; switched on with posts in the feed with /demo?bot=1.
+    this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null })
     this.plugins = createDemoPlugins({
       on: opts.plugins !== false,
       enable: opts.enable,
@@ -566,6 +570,17 @@ export class DemoBackend implements Backend {
     }
     const fileText = demoFileText(path)
     if (fileText) return reply(fileText.status, fileText.body)
+    const botReply = this.bot.handle(method, p, body)
+    if (botReply) return reply(botReply.status, botReply.body)
+    // A post of the system bot: a feed entry of its own (its thread is its message; snooze and archive in memory).
+    if ((m = p.match(/^\/api\/(?:sessions|quick)\/(sysbot%3A[^/]+|sysbot:[^/]+)(\/[a-z]+)?$/)) && this.bot.has(decodeURIComponent(m[1]))) {
+      const id = decodeURIComponent(m[1])
+      if (!m[2] && method === 'GET') return reply(200, { session: this.bot.item(id), messages: this.bot.thread(id), hasMore: false })
+      if (m[2] === '/snooze') { const item = this.bot.patch(id, method === 'PUT' ? { snoozedUntil: Math.round(Number(body.until)), archivedAt: undefined } : { snoozedUntil: undefined }); return reply(200, { session: item, item }) }
+      if (m[2] === '/archive') { const item = this.bot.patch(id, method === 'PUT' ? { archivedAt: now(), snoozedUntil: undefined } : { archivedAt: undefined }); return reply(200, { session: item, item }) }
+      if (m[2] === '/messages' && method === 'POST') return reply(409, { error: L('Replies to Mat need a real backend.', 'Antworten an Mat brauchen ein echtes Backend.') })
+      return reply(200, { messages: [], hasMore: false })
+    }
     // Archived cards (ADR 0028) only in the archive's list; the board gets their count.
     if (p === '/api/sessions' && method === 'GET') return reply(200, { sessions: [...d.sessions.values()].filter((s) => !s.quick && !s.archivedAt), archivedCount: this.archivedCount(), gateway: true })
     if (p === '/api/board/archive' && method === 'GET') {
@@ -581,7 +596,7 @@ export class DemoBackend implements Backend {
     }
     // The Chat tab's feed: only its own sessions (ADR 0022).
     if (p === '/api/quick' && method === 'GET') {
-      const items = [...d.sessions.values()].filter((s) => s.quick).map((s) => quickItem(s, d.messages.get(s.id) ?? [])).sort((a, b) => b.createdAt - a.createdAt)
+      const items = [...[...d.sessions.values()].filter((s) => s.quick).map((s) => quickItem(s, d.messages.get(s.id) ?? [])), ...this.bot.items()].sort((a, b) => b.createdAt - a.createdAt)
       return reply(200, { items, nextCursor: null, profile: { id: 'default', label: 'Default' }, gateway: true })
     }
     if (p === '/api/quick' && method === 'POST') {

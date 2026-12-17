@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Info, LayoutGrid, Palette, Smartphone, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, Bot, Info, LayoutGrid, Palette, Smartphone, type LucideIcon } from 'lucide-react-native'
 import type { Device } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
@@ -28,10 +28,13 @@ import { relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
 import { PluginsSection } from './PluginsSection'
+import { SystemBotSection, botName } from './SystemBotSection'
 
 export const SECTION_META: Record<SettingsSection, { label: string; description: string; icon: LucideIcon }> = {
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
   board: { label: 'Board', description: 'Welche Chats das Board zeigt', icon: LayoutGrid },
+  // The system bot (ADR 0032): titled with its name (default "Mat", changeable in the section).
+  bot: { get label() { return botName() }, description: 'Der System-Bot: was er beachtet, darf und gelernt hat', icon: Bot },
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
   connection: { label: 'Verbindung & Geräte', description: 'Backend, Verbindungsweg und gekoppelte Geräte', icon: Smartphone },
   plugins: { label: 'Plugins', description: 'Erweiterungen, die auf dem Backend laufen', icon: Blocks },
@@ -98,6 +101,7 @@ const AUTOMATION_SWITCHES: { key: keyof AutomationPush; label: string; hint: str
   { key: 'automationErrors', label: 'Automationen: Fehler', hint: 'Fehlgeschlagene oder blockierte Läufe, notify mit Level error' },
   { key: 'notify', label: 'Nachrichten von Skripten (notify)', hint: 'POST /api/notify und agentbox-ui notify' },
   { key: 'plugins', label: 'Plugins', hint: 'Meldungen eingeschalteter Plugins (ohne Inhalt)' },
+  { key: 'systemBot', label: '{name} im Chat-Tab', hint: 'Wenn der System-Bot etwas meldet oder fragt (nicht in seinen Ruhezeiten)' },
 ]
 
 function NotificationsSection() {
@@ -145,8 +149,8 @@ function NotificationsSection() {
       {blocked && <PermissionNotice kind="notifications" />}
       <SettingsGroup title={t('Automationen und Plugins')} description={agentSources.length ? t('Welche Einträge ohne Chat und welche Agent-Ereignisse eine Benachrichtigung auslösen') : t('Welche Einträge ohne Chat eine Benachrichtigung auslösen')}>
         {AUTOMATION_SWITCHES.filter((sw) => sw.key !== 'plugins' || pluginsOn).map((sw) => (
-          <SettingRow key={sw.key} label={t(sw.label)} description={t(sw.hint)}>
-            <Switch value={auto[sw.key] !== false} onValueChange={(v) => { setAuto((a) => ({ ...a, [sw.key]: v })); saveAutomationPush({ [sw.key]: v }) }} accessibilityLabel={t(sw.label)} />
+          <SettingRow key={sw.key} label={t(sw.label, { name: botName() })} description={t(sw.hint)}>
+            <Switch value={auto[sw.key] !== false} onValueChange={(v) => { setAuto((a) => ({ ...a, [sw.key]: v })); saveAutomationPush({ [sw.key]: v }) }} accessibilityLabel={t(sw.label, { name: botName() })} />
           </SettingRow>
         ))}
         {agentSources.length > 0 && (
@@ -255,6 +259,7 @@ export function SectionContent({ section }: { section: SettingsSection }) {
       {D && <SectionHead title={t(meta.label)} description={t(meta.description)} />}
       {section === 'general' && <GeneralSection />}
       {section === 'board' && <BoardSection />}
+      {section === 'bot' && <SystemBotSection />}
       {section === 'notifications' && <NotificationsSection />}
       {section === 'connection' && <ConnectionSection />}
       {section === 'plugins' && <PluginsSection />}

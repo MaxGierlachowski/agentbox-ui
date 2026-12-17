@@ -361,6 +361,37 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
   are recorded with `by: "mcp"`.
 - **By hand:** `agentbox-ui mcp` speaks MCP on stdin/stdout for the profile in `HERMES_HOME`.
 
+## The system bot "Mat"
+
+An assistant that watches everything and only speaks up when you should know or decide something. Off by
+default: **Settings → Mat**. Decision and details: [ADR 0032](decisions/0032-system-bot.md).
+
+![Mat in the Chat tab: a report with undo and a question with buttons](images/system-bot/chromium/light-desktop-chat-question.png)
+
+- **Hears every event:** cards changing column (and who moved them), finished or stuck chats, Paseo agents
+  (done, error, usage limit, permission), every inbox entry (cron, webhooks, `notify`, plugins, an expired
+  snooze) and cards waiting longer than *Left lying after* (24 h). Each kind can be switched off.
+- **Decides himself:** *silent* (only the log), *report* (did something and says so) or *ask* (you decide).
+  Events of one card are bundled (45 s); an unchanged card costs no model call.
+- **Acts himself, within limits:** *Cautious* only asks; *Normal* (default) moves, archives, snoozes and
+  creates drafts; *Full* also starts cards and writes into threads. Never deleting, devices, plugins,
+  files, push or settings; nothing external, no secrets, payments or production writes without asking.
+  Below the *minimum confidence* (70 %) he undoes his own step and asks instead.
+- **In the Chat tab** under his name and tile, with a *System-Bot* or *Frage* badge, what he did, the card
+  (tap opens it) and buttons: **Undo** on a report; **the proposal**, **Keep** and **Later** (3 h) on a
+  question. A reply in his thread continues as a normal Chat-tab chat; his posts are never board cards.
+- **Not noisy:** a daily budget (10 posts, then only the log), a pause per card (10 min, questions pass), no
+  repeats within 7 days, quiet hours without push (22:00–07:00). Push switch: *Settings → Notifications →
+  Mat in the Chat tab*.
+- **Learns:** undo, replies, Yes / Keep / Later and your own moves after his become rules. Settings list
+  them (edit, delete, add your own) and show his memory.
+- **His own Hermes profile** (`<profile>-mat`, own SOUL, memory and skills, created through the gateway); his
+  runs never show in your chats, on the board or in the inbox. If the profile cannot be created he runs in a
+  fallback mode in your profile (Settings say why).
+- **Everything logged:** *What Mat did* (each action with undo) and the *Log* of his runs, the silent ones
+  too, with the reason and confidence.
+- **Name:** one setting (default "Mat"); the Chat tab, Settings and push use it.
+
 ## Plugins
 
 Additions you switch on in Settings → Plugins get their own tab next to Board and Inbox (phone bottom

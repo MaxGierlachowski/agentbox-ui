@@ -37,6 +37,7 @@ supersedes it and says so.
 | [0029](0029-network-host-from-a-setting.md) | A plugin's network host from a URL setting (`net:setting:<key>`); Plane connects with a personal API token | Accepted |
 | [0030](0030-plugin-chat-lifecycle.md) | Plugins hear what happens to the chats they opened (`hermes.chat.events`) | Accepted |
 | [0031](0031-board-tools-for-chats.md) | Board tools for chats: a built-in MCP server (`agentbox-ui mcp`) in every Hermes profile, mandatory, scoped token | Accepted |
+| [0032](0032-system-bot.md) | The system bot "Mat": every event through one bus, its own learning Hermes profile, acts under autonomy limits with an action log and undo, posts in the Chat tab only when needed | Accepted |
 | [0033](0033-paseo-as-a-bundled-plugin.md) | Paseo as a bundled plugin, off by default: host parts of bundled plugins, agent sources, generic agent wire contract, Hermes setup (paseo-mcp, bridge, skill) with ownership | Accepted |
 
 ## Adding a record

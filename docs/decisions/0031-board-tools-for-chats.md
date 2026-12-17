@@ -3,6 +3,9 @@
 - Status: accepted (keeps [0020](0020-other-profiles-on-the-board.md), [0022](0022-chat-tab-apart-from-the-board.md), [0026](0026-snooze-and-archive.md), [0028](0028-archive-on-the-board.md); extends [0016](0016-library-skills-and-mcp-servers.md))
 - Date: 2026-12-16
 
+> Extended by [0032](0032-system-bot.md): the system bot's own profile `<profile>-mat` gets a discovery file
+> that points at the served board, with its own token (`data/system-bot-token`) limited by its autonomy.
+
 ## Context
 
 Everything the board does is a REST call of the backend: list cards, read a thread, create and start a card,

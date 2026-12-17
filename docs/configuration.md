@@ -106,6 +106,32 @@ the backend writes:
 
 Claude Code and Codex configs are never written. The entry is locked in the library tab.
 
+## The system bot "Mat"
+
+Runtime settings, not environment variables: **Settings → Mat** in the app, stored in
+`AGENTBOX_UI_DATA_DIR/settings.json` (`GET`/`PUT /api/settings`; [ADR 0032](decisions/0032-system-bot.md)).
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `systemBot.enabled` | `false` | Mat on or off |
+| `systemBot.name` | `Mat` | visible name (Chat tab, Settings, push) |
+| `systemBot.autonomy` | `normal` | `cautious` (only ask), `normal` (move, archive, snooze, drafts), `full` (also start, write, stop) |
+| `systemBot.events` | all on | `column`, `turn`, `agent`, `inbox`, `idle` |
+| `systemBot.idleHours` | `24` | a waiting card counts as left lying after this |
+| `systemBot.debounceSeconds` | `45` | events of one card are bundled for this long |
+| `systemBot.budgetPerDay` | `10` | posts per day; beyond that only the log |
+| `systemBot.pauseMinutes` | `10` | pause per card after a post (questions pass) |
+| `systemBot.dedupeDays` | `7` | the same message is not posted again within this |
+| `systemBot.minConfidence` | `70` | below it (percent) his actions are undone and he asks |
+| `systemBot.quietHours` | `22:00`–`07:00` | posts without push; `null` = none |
+| `models.systemBot` | gateway default | his model (`{provider, model}`) |
+| `models.chat` | gateway default | model of new chats without a pick of their own |
+
+What the backend writes once Mat is on: the Hermes profile `<profile>-mat` (through the gateway's
+`profiles.create`, cloned from the served profile), its `agentbox-ui-mcp.json` (the served board's URL, the
+token file `system-bot-token`, the served profile), plus `settings.json`, `system-bot.json` and
+`system-bot-token` in the data dir.
+
 ## Remote modes compared
 
 | Mode | Account needed | App on the phone | Stable address | Notes |
