@@ -26,6 +26,19 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   `/api/system-bot/posts/:id/:choice`.
 - A default model for new chats (*Settings → Mat → Model for new chats*).
 
+### Performance (app only)
+- **Tab switches are instant again** (Android release APK, demo with 200 chats and 300 inbox entries:
+  Inbox 195 → ~55 ms, Chat 191 → ~70 ms; web phone at 4× CPU throttling: Inbox 198 → 48 ms). A hidden tab
+  now pauses in React's `<Activity>` instead of re-rendering on every switch and store update (4 000–17 000
+  components per switch before, 100–220 now); tab roots and board rows are memoized; refetched data keeps
+  unchanged objects; the React Compiler is on.
+- Board: the phone's column pager keeps only the neighbouring columns composed (no UI-thread stalls when
+  the board is shown again); the desktop board keeps fewer off-screen cards (151 → 87 ms back to the board
+  at 4× CPU).
+- Chat, Inbox and Skills & MCPs are pre-rendered in the background, so their first visit is faster too.
+- Measuring: `/demo?perf=1`, `app/scripts/measure-tabs.mjs` (web), `app/scripts/measure-tabs-android.mjs`;
+  rules in [docs/performance.md](docs/performance.md).
+
 ### Bottom bar (app only)
 
 - **Bottom bar with a Plugins tab:** the bar always shows Board, Chat, Inbox and Skills & MCPs, then one
