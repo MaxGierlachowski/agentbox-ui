@@ -1,11 +1,21 @@
 // The inbox history: what happened across all chats (approvals asked and answered, finished turns,
-// errors, Paseo agents that finished or failed). Open requests themselves are not stored here; they
-// are always derived live from Hermes and Paseo (see openItems() in server.mjs).
+// errors, agents of plugin sources that finished or failed). Open requests themselves are not stored here;
+// they are always derived live from Hermes and the agent sources (see openItems() in server.mjs).
 // Lives in <data-dir>/inbox.json, bounded by age and count.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
+
+// Entries written before agent sources were plugins (ADR 0033): their source and kinds named the one source
+// there was. They become entries of that agent source, so the Agents filter and the plugin switch treat
+// them like new ones.
+const LEGACY_SOURCE = { id: 'paseo', label: 'Paseo' };
+const LEGACY_KINDS = { 'paseo-done': 'agent-done', 'paseo-error': 'agent-error', 'paseo-limit': 'agent-limit' };
+export function migrate(x) {
+  if (!x || x.source !== LEGACY_SOURCE.id) return x;
+  return { ...x, source: 'agent', provider: LEGACY_SOURCE.id, providerLabel: LEGACY_SOURCE.label, kind: LEGACY_KINDS[x.kind] || x.kind };
+}
 
 export class Inbox extends EventEmitter {
   constructor(dir, { maxItems = 1000, maxDays = 30 } = {}) {
@@ -15,6 +25,7 @@ export class Inbox extends EventEmitter {
     this.maxDays = maxDays;
     fs.mkdirSync(dir, { recursive: true });
     try { this.items = JSON.parse(fs.readFileSync(this.file, 'utf8')).items || []; } catch { this.items = []; }
+    this.items = this.items.map(migrate);
     this.byId = new Map(this.items.map((x) => [x.id, x]));
     this.prune();
   }
@@ -39,7 +50,7 @@ export class Inbox extends EventEmitter {
 
   /**
    * Adds an entry once (the id makes it idempotent). Returns the entry if it is new, otherwise null.
-   * kind: approval | clarify | permission | done | error | paseo-done | paseo-error | paseo-limit | snooze
+   * kind: approval | clarify | permission | done | error | agent-done | agent-error | agent-limit | automation | snooze
    */
   add(entry) {
     if (this.byId.has(entry.id)) return null;
@@ -62,7 +73,7 @@ export class Inbox extends EventEmitter {
     return item;
   }
 
-  /** Fills in details that arrived later (e.g. the command of a Paseo permission). */
+  /** Fills in details that arrived later (e.g. the command of an agent's permission). */
   update(id, patch) {
     const item = this.byId.get(id);
     if (!item) return null;
@@ -83,9 +94,10 @@ export class Inbox extends EventEmitter {
     return changed;
   }
 
-  unread() { return this.items.reduce((n, x) => n + (x.read ? 0 : 1), 0); }
+  /** `visible`: entries to count (an agent source that is switched off hides its entries). */
+  unread(visible = () => true) { return this.items.reduce((n, x) => n + (x.read || !visible(x) ? 0 : 1), 0); }
 
-  list({ limit = 500, before = Infinity } = {}) {
-    return this.items.filter((x) => x.at < before).slice(0, limit);
+  list({ limit = 500, before = Infinity, visible = () => true } = {}) {
+    return this.items.filter((x) => x.at < before && visible(x)).slice(0, limit);
   }
 }

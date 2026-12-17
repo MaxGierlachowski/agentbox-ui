@@ -14,7 +14,7 @@ const HELP = `agentbox-ui – Kanban board for Hermes Agent sessions
 Usage:
   agentbox-ui serve [options]   start the backend (default)
   agentbox-ui pair              print a pairing link + QR code for a remote device
-  agentbox-ui status            show backend, Hermes, Paseo and remote status
+  agentbox-ui status            show backend, Hermes and remote status
   agentbox-ui install-gateway   download + verify the iroh-gateway binary now (otherwise on the first iroh start)
   agentbox-ui notify --title <t> [--group <g>] [--level info|warn|error] [--session <id>] [--url <url>] [--text <md>]
                               put a message into the inbox (text from --text or stdin, Markdown); uses
@@ -34,8 +34,8 @@ Options (each also as env var, see README):
   --ui on|off           AGENTBOX_UI_SERVE_UI     serve the bundled UI or run headless
   --ui-url <url>        AGENTBOX_UI_URL          public URL of the static UI used in iroh pairing links
   --hermes-home <dir>   HERMES_HOME            Hermes data dir (default ~/.hermes)
-  --paseo auto|off      AGENTBOX_UI_PASEO        Paseo agent integration
-  --paseo-url <ws-url>  PASEO_DAEMON_URL       Paseo daemon (default from paseo-mcp config or ws://127.0.0.1:6767/ws)
+  --paseo off           AGENTBOX_UI_PASEO        keep the Paseo plugin off even when it is switched on
+  --paseo-url <ws-url>  PASEO_DAEMON_URL       Paseo plugin: daemon address when its setting is empty
   --iroh-relay <url>    IROH_RELAY_URL         own iroh relay instead of the public n0 relays
   --data-dir <dir>      AGENTBOX_UI_DATA_DIR     board, inbox, automations, media, devices, push keys
   --env-file <file>     AGENTBOX_UI_ENV_FILE     .env file to read (default ./.env)

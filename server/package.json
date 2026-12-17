@@ -20,16 +20,18 @@
   "scripts": {
     "serve": "node bin/agentbox-ui.mjs serve",
     "pair": "node bin/agentbox-ui.mjs pair",
-    "check": "for f in server.mjs bin/*.mjs src/*.mjs src/library/*.mjs src/plugins/*.mjs plugins/*/*.mjs scripts/*.mjs ../scripts/release-tarball.mjs; do node --check \"$f\" || exit 1; done",
+    "check": "for f in server.mjs bin/*.mjs src/*.mjs src/library/*.mjs src/plugins/*.mjs plugins/*/*.mjs plugins/*/host/*.mjs scripts/*.mjs ../scripts/release-tarball.mjs; do node --check \"$f\" || exit 1; done",
     "test": "node --test \"test/*.test.mjs\""
   },
   "dependencies": {
-    "@getpaseo/client": "0.15.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "qrcode": "^1.5.4",
     "smol-toml": "1.9.1",
     "web-push": "4.0.0",
     "yaml": "2.9.1"
   },
-  "files": ["bin/", "src/", "plugins/", "scripts/", "server.mjs"]
+  "files": ["bin/", "src/", "plugins/", "scripts/", "server.mjs"],
+  "optionalDependencies": {
+    "@getpaseo/client": "0.15.0"
+  }
 }

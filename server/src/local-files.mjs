@@ -17,18 +17,19 @@ export const real = (p) => { try { return fs.realpathSync(p); } catch { return n
 /**
  * @param {object} o
  * @param {string[]} o.roots        directories whose whole subtree is allowed
- * @param {string[]} o.tempPrefixes directory names directly below the temp dir that are allowed (e.g. "paseo-attachments-")
+ * @param {string[] | (() => string[])} o.tempPrefixes directory names directly below the temp dir that are allowed (an agent source's attachment dirs)
  * @param {Set<string>} [o.files]   real paths allowed one by one (MEDIA attachments); images and audio
  */
 export function createImageResolver({ roots = [], tempPrefixes = [], files = new Set() }) {
   const tempDirs = [...new Set([os.tmpdir(), '/tmp'].map(real).filter(Boolean))];
   const allowed = (file) => {
-    // Roots are resolved per call: they may appear after start (e.g. a new Paseo temp dir).
-    for (const r of roots.map(real).filter(Boolean)) if (file.startsWith(r + path.sep)) return true;
+    // Roots are resolved per call: they may appear after start (a new temp dir of an agent source) and
+    // come and go with the plugins that add them (`roots` / `tempPrefixes` may be functions).
+    for (const r of (typeof roots === 'function' ? roots() : roots).map(real).filter(Boolean)) if (file.startsWith(r + path.sep)) return true;
     for (const t of tempDirs) {
       if (!file.startsWith(t + path.sep)) continue;
       const first = file.slice(t.length + 1).split(path.sep)[0];
-      if (tempPrefixes.some((pre) => first.startsWith(pre))) return true;
+      if ((typeof tempPrefixes === 'function' ? tempPrefixes() : tempPrefixes).some((pre) => first.startsWith(pre))) return true;
     }
     return false;
   };

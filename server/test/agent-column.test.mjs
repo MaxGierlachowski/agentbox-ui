@@ -5,7 +5,8 @@ import { agentColumn, agentsBusy, isBusyState, sortAgents } from '../src/agent-c
 const t = (k, v = {}) => `${k}:${v.n ?? ''}${v.titles ? `:${v.titles}` : ''}${v.title ? `:${v.title}` : ''}`;
 const base = { autoColumn: 'waiting', column: 'waiting', overridden: false, pending: 0, system: false, t };
 const hermes = (state, title = 'Audit') => ({ id: `hermes:default:${title}`, provider: 'hermes', state, rel: 'created', archived: false, title });
-const paseo = (state, title = 'Fix') => ({ id: title, state, rel: 'created', archived: false, title });
+// An agent of a plugin's agent source (ADR 0033).
+const paseo = (state, title = 'Fix') => ({ id: title, provider: 'paseo', providerLabel: 'Paseo', state, rel: 'created', archived: false, title });
 
 test('a running Hermes subagent keeps the chat in Doing after Hermes\' turn ended', () => {
   assert.deepEqual(agentColumn({ ...base, agents: [hermes('running'), hermes('finished', 'Old')] }), { column: 'doing', note: 'agentsRunningList:1:Audit' });
@@ -15,8 +16,8 @@ test('finished, failed or unknown children leave the chat in Waiting', () => {
   for (const state of ['finished', 'error', 'unknown']) assert.deepEqual(agentColumn({ ...base, agents: [hermes(state)] }), { column: 'waiting', note: '' });
 });
 
-test('Paseo-only wording is unchanged; mixed lists say "agents"', () => {
-  assert.equal(agentColumn({ ...base, agents: [paseo('running')] }).note, 'paseoRunningList:1:Fix');
+test('agents of one source say its label; mixed lists say "agents"', () => {
+  assert.equal(agentColumn({ ...base, agents: [paseo('running')] }).note, 'sourceRunningList:1:Fix');
   assert.equal(agentColumn({ ...base, agents: [paseo('running'), hermes('running')] }).note, 'agentsRunningList:2:Fix, Audit');
 });
 
@@ -50,11 +51,11 @@ test('a running background process keeps the chat in Doing; with other agents th
   assert.equal(agentColumn({ ...base, autoColumn: 'doing', column: 'doing', agents: [proc('running')] }).note, 'procsRunning:1');
 });
 
-test('a Paseo agent the chat steers through the CLI keeps it in Doing like one steered through MCP', () => {
-  assert.deepEqual(agentColumn({ ...base, agents: [{ ...paseo('running'), rel: 'steers' }] }), { column: 'doing', note: 'paseoRunningList:1:Fix' });
+test('an agent of a source the chat steers through the CLI keeps it in Doing like one steered through MCP', () => {
+  assert.deepEqual(agentColumn({ ...base, agents: [{ ...paseo('running'), rel: 'steers' }] }), { column: 'doing', note: 'sourceRunningList:1:Fix' });
 });
 
-test('a Paseo agent whose turn ended but whose background tasks run keeps the chat in Doing', () => {
+test('an agent of a source whose turn ended but whose background tasks run keeps the chat in Doing', () => {
   const bg = (n, title = 'Fix') => ({ ...paseo('background', title), backgroundTasks: n });
   assert.deepEqual(agentColumn({ ...base, agents: [bg(2)] }), { column: 'doing', note: 'bgTasksRunningList:2:Fix' });
   assert.deepEqual(agentColumn({ ...base, agents: [bg(1)] }), { column: 'doing', note: 'bgTaskRunningList:1:Fix' });
@@ -62,9 +63,9 @@ test('a Paseo agent whose turn ended but whose background tasks run keeps the ch
   assert.equal(agentColumn({ ...base, agents: [bg(1), bg(2, 'Docs')] }).note, 'bgTasksRunningList:3:Fix, Docs');
   assert.deepEqual(agentColumn({ ...base, autoColumn: 'doing', column: 'doing', agents: [bg(2)] }), { column: 'doing', note: 'bgTasksRunning:2' });
   // Mixed with an agent in its turn: counted as agents, like before.
-  assert.equal(agentColumn({ ...base, agents: [bg(2), paseo('running', 'Build')] }).note, 'paseoRunningList:2:Fix, Build');
+  assert.equal(agentColumn({ ...base, agents: [bg(2), paseo('running', 'Build')] }).note, 'sourceRunningList:2:Fix, Build');
   // Blocked still wins; watched or archived agents in the background do not count; a manual column wins.
-  assert.equal(agentColumn({ ...base, agents: [bg(2), paseo('needs-attention', 'Ask')] }).note, 'paseoBlocked::Ask');
+  assert.equal(agentColumn({ ...base, agents: [bg(2), paseo('needs-attention', 'Ask')] }).note, 'agentBlocked::Ask');
   assert.deepEqual(agentColumn({ ...base, agents: [{ ...bg(2), rel: 'watches' }] }), { column: 'waiting', note: '' });
   assert.equal(agentColumn({ ...base, column: 'done', overridden: true, agents: [bg(2)] }).column, 'done');
   assert.equal(agentsBusy([bg(1)]), true);
