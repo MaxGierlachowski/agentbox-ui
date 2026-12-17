@@ -21,15 +21,25 @@ const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 64 <
 const sh = (cmd) => adb('shell', cmd)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-// Where the tabs are: uiautomator's dump, testID = resource-id.
+// Where the tabs are: uiautomator's dump (testID = resource-id). It fails while anything animates ("could not
+// get idle state"); then the bar's five equal slots at --bar-y and the sheet's first row at --sheet-y (pixels).
+function geometry() {
+  const [W] = sh('wm size').match(/(\d+)x(\d+)/).slice(1).map(Number)
+  const y = Number(opt('bar-y', 2690))
+  const ids = ['board', 'chat', 'inbox', 'library', 'plugins']
+  const map = Object.fromEntries(ids.map((id, i) => [`tab-${id}`, { x: Math.round((i + 0.5) * W / 5), y }]))
+  map['plugins-sheet-plugin:first'] = { x: Math.round(W / 4), y: Number(opt('sheet-y', 2410)) }
+  return map
+}
 function bounds() {
-  sh('uiautomator dump /sdcard/hk-ui.xml >/dev/null')
-  const xml = sh('cat /sdcard/hk-ui.xml')
+  try { sh('uiautomator dump /sdcard/hk-ui.xml >/dev/null 2>&1') } catch { /* below */ }
+  let xml = ''
+  try { xml = sh('cat /sdcard/hk-ui.xml') } catch { return geometry() }
   const map = {}
   for (const m of xml.matchAll(/resource-id="([^"]+)"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)) {
     map[m[1]] = { x: Math.round((+m[2] + +m[4]) / 2), y: Math.round((+m[3] + +m[5]) / 2) }
   }
-  return map
+  return map['tab-board'] ? map : geometry()
 }
 const tap = ({ x, y }) => sh(`input tap ${x} ${y}`)
 const perfLines = () => adb('logcat', '-d', '-v', 'epoch', '-s', 'ReactNativeJS:*').split('\n').filter((l) => l.includes('[perf]'))
