@@ -10,10 +10,10 @@ import { generateVAPIDKeys, sendNotification } from 'web-push';
 import { FcmSender } from './push-fcm.mjs';
 
 export const DEFAULT_SETTINGS = {
-  approval: true, // approvals, clarify questions, Paseo permissions
-  done: true, // a Hermes chat finished (and its Paseo agents are done), a Paseo agent finished
+  approval: true, // approvals, clarify questions, permissions of agents (plugin agent sources)
+  done: true, // a Hermes chat finished (and its agents are done), an agent of a plugin source finished
   error: true, // errors, usage limits
-  paseo: true, // include Paseo agent events at all
+  agents: true, // include the events of plugin agent sources (ADR 0033) at all
   automations: true, // a cron or webhook run reported something
   automationErrors: true, // a cron or webhook run failed or was blocked; notify with level error
   notify: true, // messages sent with POST /api/notify (agentbox-ui notify)
@@ -39,9 +39,18 @@ function inQuietHours(settings, now = new Date()) {
   return from <= to ? cur >= from && cur < to : cur >= from || cur < to;
 }
 
+// Settings saved before agent sources were plugins (ADR 0033) call the agents switch `paseo`.
+const LEGACY_AGENTS_KEY = 'paseo';
+function legacy(s) {
+  if (!s || typeof s !== 'object' || !(LEGACY_AGENTS_KEY in s)) return s;
+  const { [LEGACY_AGENTS_KEY]: old, ...rest } = s;
+  return typeof rest.agents === 'boolean' || typeof old !== 'boolean' ? rest : { ...rest, agents: old };
+}
+
 function cleanSettings(s = {}, prev = DEFAULT_SETTINGS) {
-  const out = { ...DEFAULT_SETTINGS, ...prev };
-  for (const k of ['approval', 'done', 'error', 'paseo', 'automations', 'automationErrors', 'notify', 'systemBot', 'plugins', 'skipWhenVisible']) if (typeof s[k] === 'boolean') out[k] = s[k];
+  s = legacy(s);
+  const out = { ...DEFAULT_SETTINGS, ...legacy(prev) };
+  for (const k of ['approval', 'done', 'error', 'agents', 'automations', 'automationErrors', 'notify', 'systemBot', 'plugins', 'skipWhenVisible']) if (typeof s[k] === 'boolean') out[k] = s[k];
   if (s.quiet && typeof s.quiet === 'object') {
     const hm = (v, d) => (/^\d{1,2}:\d{2}$/.test(String(v)) ? String(v) : d);
     out.quiet = { enabled: !!s.quiet.enabled, from: hm(s.quiet.from, out.quiet.from), to: hm(s.quiet.to, out.quiet.to) };
@@ -75,6 +84,7 @@ export class Push {
     // Apple rejects VAPID tokens whose subject is not a mailto: or https: URL.
     this.subject = /^(mailto:|https:\/\/)/.test(subject || '') ? subject : 'mailto:agentbox-ui@users.noreply.github.com';
     try { this.subs = JSON.parse(fs.readFileSync(this.file, 'utf8')).subscriptions || []; } catch { this.subs = []; }
+    for (const sub of this.subs) if (sub.settings) sub.settings = cleanSettings(sub.settings, sub.settings);
     this.presence = new Map(); // deviceKey -> { visible, at }
   }
 
@@ -149,13 +159,13 @@ export class Push {
   }
 
   /**
-   * ev: { category: 'approval'|'done'|'error'|'automations'|'automationErrors'|'notify'|'plugins'|'systemBot', urgent?, source: 'hermes'|'paseo'|'cron'|'webhook'|'notify'|'plugin', title, body, url, tag, badge,
+   * ev: { category: 'approval'|'done'|'error'|'automations'|'automationErrors'|'notify'|'plugins'|'systemBot', urgent?, source: 'hermes'|'agent'|'cron'|'webhook'|'notify'|'plugin', title, body, url, tag, badge,
    *       actions?: [{ action, title }] (only offered where notification actions work, i.e. not on Apple) }
    */
   async notify(ev, { only = null } = {}) {
     const targets = this.subs.filter((s) => (only ? s.endpoint === only
       : s.settings[ev.category] !== false
-        && (ev.source !== 'paseo' || s.settings.paseo !== false)
+        && (ev.source !== 'agent' || s.settings.agents !== false)
         && !(s.settings.skipWhenVisible && this.isVisible(s.deviceKey))
         && !inQuietHours(s.settings)));
     const results = await Promise.all(targets.map((s) => this.sendOne(s, ev)));

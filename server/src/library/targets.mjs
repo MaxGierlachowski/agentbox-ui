@@ -3,11 +3,12 @@
 //   hermes  a Hermes home (HERMES_HOME, default ~/.hermes) and each profile under <home>/profiles/<name>/:
 //           skills in <home>/skills/[<category>/]<name>/SKILL.md, MCP servers in <home>/config.yaml.
 //   claude  a Claude Code config dir: the default one (AGENTBOX_UI_CLAUDE_DIR or ~/.claude, user MCPs in
-//           ~/.claude.json, or <dir>/.claude.json for a dir set here) and one per Paseo provider that extends "claude" with its own
-//           env.CLAUDE_CONFIG_DIR (user MCPs in <dir>/.claude.json).
+//           ~/.claude.json, or <dir>/.claude.json for a dir set here) and one per agent provider of a plugin's
+//           library targets (ADR 0033) that extends "claude" with its own env.CLAUDE_CONFIG_DIR (user MCPs in
+//           <dir>/.claude.json).
 //   codex   CODEX_HOME or ~/.codex when it exists: MCPs in config.toml [mcp_servers.*], skills in skills/.
 //
-// The backend's own CLAUDE_CONFIG_DIR is not used: Paseo starts its "claude" provider without one.
+// The backend's own CLAUDE_CONFIG_DIR is not used: agent runners start their "claude" provider without one.
 // Extra targets: AGENTBOX_UI_LIBRARY_TARGETS="kind=path[=label]" entries separated by the path delimiter.
 // Nothing here knows a machine: every path comes from the environment, a config file or a default under $HOME.
 
@@ -19,7 +20,6 @@ import { envValue } from '../env.mjs';
 const exists = (p) => { try { fs.accessSync(p); return true; } catch { return false; } };
 const isDir = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
 const real = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
-const readJson = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return null; } };
 
 /** Writable when the directory (or, if it does not exist yet, its nearest parent) can be written. */
 function writable(p) {
@@ -64,14 +64,16 @@ function codexTarget(dir, { id = 'codex', label = 'Codex', provider = null, enab
  * @param {object} o
  * @param {string} [o.home]        the user's home directory
  * @param {string} [o.hermesHome]  HERMES_HOME
- * @param {string} [o.paseoHome]   PASEO_HOME (its config.json lists the agent providers)
+ * @param {Record<string, { enabled?: boolean, extends?: string, label?: string, env?: { CLAUDE_CONFIG_DIR?: string } }>} [o.providers]
+ *   agent providers a plugin reports (library targets, ADR 0033): one Claude target per provider that extends
+ *   "claude" with its own CLAUDE_CONFIG_DIR; `enabled: false` marks a target as optional (off in that runner)
  * @param {object} [o.env]         environment (AGENTBOX_UI_CLAUDE_DIR, CODEX_HOME, AGENTBOX_UI_LIBRARY_TARGETS)
  * @returns {Array<object>} targets with id, kind, label, root, skillsDir, mcpFile, mcpFormat, enabled, writable
  */
-export function discoverTargets({ home = os.homedir(), hermesHome, paseoHome, env = process.env } = {}) {
+export function discoverTargets({ home = os.homedir(), hermesHome, providers = {}, env = process.env } = {}) {
   const expand = (p) => (p ? String(p).replace(/^~(?=$|\/)/, home) : p);
   hermesHome = expand(hermesHome || env.HERMES_HOME || path.join(home, '.hermes'));
-  paseoHome = expand(paseoHome || env.PASEO_HOME || path.join(home, '.paseo'));
+  providers = providers && typeof providers === 'object' ? providers : {};
   const out = [];
   const seen = new Map(); // real root -> target (one target per directory)
   const add = (t) => {
@@ -92,8 +94,7 @@ export function discoverTargets({ home = os.homedir(), hermesHome, paseoHome, en
     for (const n of names) add(hermesTarget(path.join(profiles, n), { id: `hermes:${slug(n)}`, label: `Hermes · ${n}`, profile: n }));
   }
 
-  // ---- Claude Code: the default config dir + one per Paseo provider with its own CLAUDE_CONFIG_DIR ----
-  const providers = readJson(path.join(paseoHome, 'config.json'))?.agents?.providers || {};
+  // ---- Claude Code: the default config dir + one per agent provider with its own CLAUDE_CONFIG_DIR ----
   const provEnabled = (id) => providers[id]?.enabled !== false;
   const defaultClaude = expand(envValue(env, 'AGENTBOX_UI_CLAUDE_DIR')) || path.join(home, '.claude');
   const defaultMcp = envValue(env, 'AGENTBOX_UI_CLAUDE_DIR') ? path.join(defaultClaude, '.claude.json') : path.join(home, '.claude.json');

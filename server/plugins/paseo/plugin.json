@@ -1,0 +1,131 @@
+{
+  "id": "paseo",
+  "name": "Paseo",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "description": "The coding agents of a Paseo daemon next to the Hermes chats that started or steer them: agent chips on the cards, their timelines, permissions answered from the inbox, done/failed/limit events and pushes, usage limits with the Claude account pool (paseo-multi-account), and the Claude accounts of Paseo's providers in Skills & MCPs. Empty settings fall back to the environment (PASEO_*, AGENTBOX_UI_PASEO_*, AGENTBOX_UI_ACCOUNTS_CMD).",
+  "icon": "bot",
+  "capabilities": [
+    "host.agents",
+    "host.limits",
+    "host.library",
+    "host.hermes"
+  ],
+  "host": "host/index.mjs",
+  "tabs": [],
+  "settings": [
+    {
+      "key": "profiles",
+      "type": "string[]",
+      "label": "Hermes profiles",
+      "description": "Profiles that get paseo-mcp, the bridge and the skill (default for the Hermes home, else the profile name). Empty: all, also ones added later."
+    },
+    {
+      "key": "source",
+      "type": "enum",
+      "label": "Connection",
+      "description": "How the agents are read. Automatic: paseo-mcp when it is configured or on PATH, else the daemon directly. Not set: AGENTBOX_UI_PASEO_SOURCE.",
+      "options": [
+        {
+          "value": "auto",
+          "label": "Automatic"
+        },
+        {
+          "value": "mcp",
+          "label": "paseo-mcp only"
+        },
+        {
+          "value": "daemon",
+          "label": "Daemon only"
+        }
+      ],
+      "default": "auto"
+    },
+    {
+      "key": "daemonUrl",
+      "type": "string",
+      "label": "Daemon URL",
+      "placeholder": "ws://127.0.0.1:6767/ws",
+      "description": "Empty: PASEO_DAEMON_URL, the daemonUrl of the paseo-mcp config, else ws://127.0.0.1:6767/ws."
+    },
+    {
+      "key": "mcpCommand",
+      "type": "string",
+      "label": "paseo-mcp command (stdio)",
+      "placeholder": "paseo-mcp",
+      "description": "Empty: PASEO_MCP_COMMAND, else paseo-mcp when it is on PATH.",
+      "when": {
+        "source": [
+          "auto",
+          "mcp"
+        ]
+      }
+    },
+    {
+      "key": "mcpUrl",
+      "type": "string",
+      "label": "paseo-mcp URL (HTTP)",
+      "placeholder": "http://127.0.0.1:…/mcp",
+      "description": "Instead of the command. Empty: PASEO_MCP_URL.",
+      "when": {
+        "source": [
+          "auto",
+          "mcp"
+        ]
+      }
+    },
+    {
+      "key": "mcpToken",
+      "type": "secret",
+      "label": "paseo-mcp token (HTTP)",
+      "description": "Empty: PASEO_MCP_TOKEN.",
+      "when": {
+        "source": [
+          "auto",
+          "mcp"
+        ]
+      }
+    },
+    {
+      "key": "mcpWriteToken",
+      "type": "secret",
+      "label": "paseo-mcp write token (HTTP)",
+      "description": "A token with write scope, for answering permissions and continuing agents (stdio needs none). Empty: PASEO_MCP_WRITE_TOKEN.",
+      "when": {
+        "source": [
+          "auto",
+          "mcp"
+        ]
+      }
+    },
+    {
+      "key": "respond",
+      "type": "boolean",
+      "label": "Answer permissions from the inbox",
+      "description": "Through paseo-mcp's paseo_respond_permission. Not set: on unless AGENTBOX_UI_PASEO_RESPOND=off.",
+      "default": true
+    },
+    {
+      "key": "accountsCommand",
+      "type": "string",
+      "label": "Account pool command",
+      "placeholder": "paseo-claude-accounts",
+      "description": "paseo-multi-account's CLI for the usage-limit indicator (a path to its .mjs works too; off = from the limit message alone). Empty: AGENTBOX_UI_ACCOUNTS_CMD, else paseo-claude-accounts when it is on PATH."
+    },
+    {
+      "key": "paseoHome",
+      "type": "string",
+      "label": "Paseo home",
+      "placeholder": "~/.paseo",
+      "description": "Its config.json lists the agent providers (Skills & MCPs), claude-accounts.json the account assignments. Empty: PASEO_HOME, else ~/.paseo."
+    },
+    {
+      "key": "opsLoopFile",
+      "type": "string",
+      "label": "Ops-loop file",
+      "placeholder": "~/.hermes/ops-loop/paseo.json",
+      "description": "Optional bookkeeping (agent id → goal, phase, kind), read only. Empty: PASEO_OPS_FILE, else <HERMES_HOME>/ops-loop/paseo.json."
+    }
+  ],
+  "consentNote": "Switched on, Agentbox UI sets up every Hermes profile you choose (default: all, also ones added later) to use Paseo hands-off: mcp_servers.paseo (paseo-mcp over stdio), the Hermes plugin hermes-paseo-bridge (installed with the hermes CLI, with allow_gateway_injection) and the skill paseo-orchestration. Each config.yaml is backed up to config.yaml.bak before its first change. Switched off, exactly these entries are removed again; entries you had made yourself stay. Paseo itself is only changed when you press \"Set up\" on a step of the plugin's settings: that installs the Paseo plugins paseo-mcp or paseo-multi-account (paseo plugin install, from GitHub)."
+}

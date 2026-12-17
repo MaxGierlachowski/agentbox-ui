@@ -1,5 +1,5 @@
-// The Skills & MCPs tab: every skill and MCP server of Hermes (all profiles) and of the agents Paseo
-// starts (each Claude Code config dir, Codex), one card per item with the targets it is on and whether
+// The Skills & MCPs tab: every skill and MCP server of Hermes (all profiles), Claude Code and Codex,
+// and the targets plugins add (e.g. the Claude accounts of an agent runner), one card per item with the targets it is on and whether
 // its copies agree. Like Claude's settings for skills and connectors: a segmented control, search,
 // filter chips, a card grid (a list on phones), a detail sheet and dialogs to add, edit and sync.
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
@@ -212,7 +212,7 @@ export function Library() {
   } else if (!inv) {
     body = <Empty title={t('Bibliothek nicht erreichbar')} text={error || ''} action={{ label: t('Erneut versuchen'), onPress: () => loadLibrary() }} />
   } else if (!targets.length) {
-    body = <Empty title={t('Keine Ziele gefunden')} text={t('Agentbox UI sucht in ~/.hermes (mit Profilen), ~/.claude, den Claude-Konten aus Paseos Providern und ~/.codex. Weitere Ziele: AGENTBOX_UI_LIBRARY_TARGETS.')} />
+    body = <Empty title={t('Keine Ziele gefunden')} text={t('Agentbox UI sucht in ~/.hermes (mit Profilen), ~/.claude, den Claude-Konten weiterer Agent-Runner (Plugins) und ~/.codex. Weitere Ziele: AGENTBOX_UI_LIBRARY_TARGETS.')} />
   } else if (!rows.length) {
     body = filtered
       ? <Empty title={t('Nichts gefunden')} text={t('Kein Eintrag passt zu Suche und Filtern.')} action={{ label: t('Filter zurücksetzen'), onPress: () => setLibrary({ q: '', target: null, drift: false, enabled: 'all' }) }} />

@@ -34,8 +34,11 @@ export function parsePluginTab(id: string | null | undefined): { plugin: string;
  * hermes.chat (start a visible Hermes chat), hermes.llm (a tool-less completion with Hermes' model, ctx.hermes.complete),
  * hermes.rpc:<companion> (call plugin.<companion>.* on the gateway),
  * net:<host> (https to that host, ctx.http.fetch), oauth (connect an account with the manifest's oauth block; ADR 0024).
+ * host.agents / host.limits / host.library / host.hermes: bundled plugins only, their privileged host part (ADR 0033):
+ * an agent source (agents on the cards, their permissions from the inbox), a limit source, more Skills & MCPs
+ * targets, entries of its own in the Hermes profiles (MCP server, Hermes plugin, skill; removed again when off).
  */
-export type PluginCapability = 'storage' | 'inbox' | 'push' | 'oauth' | 'hermes.chat' | 'hermes.chat.events' | 'hermes.llm' | `hermes.rpc:${string}` | `net:${string}`
+export type PluginCapability = 'storage' | 'inbox' | 'push' | 'oauth' | 'hermes.chat' | 'hermes.chat.events' | 'hermes.llm' | 'host.agents' | 'host.limits' | 'host.library' | 'host.hermes' | `hermes.rpc:${string}` | `net:${string}`
 
 /** `net:setting:<key>`: https to the host of a URL setting; the consent names that concrete host (PluginInfo.hosts, ADR 0029). */
 export const isSettingHostCap = (c: string) => c.startsWith('net:setting:')
@@ -132,6 +135,8 @@ export type PluginManifest = {
   requires?: { hermesPlugins?: string[] }
   /** Shown only with AGENTBOX_UI_PLUGINS_DEV=on (the example plugin). */
   dev?: boolean
+  /** Bundled plugins: what switching it on changes beyond the capabilities (shown in the consent dialog). */
+  consentNote?: string
 }
 
 // ---------- catalog (GET /api/plugins) ----------
@@ -165,6 +170,23 @@ export type PluginInfo = {
   oauth?: PluginOAuthStatus
   /** net:setting:<key> capabilities → the host the setting names now (null: not set). The consent is for these hosts (ADR 0029). */
   hosts?: Record<string, string | null>
+  /** Bundled plugins with a host part: the state of each building block, shown on its settings page. */
+  checks?: PluginCheck[]
+  /** The manifest's consentNote: what switching it on changes beyond the capabilities (consent dialog). */
+  consentNote?: string
+}
+
+/**
+ * One building block of a plugin's setup (PluginInfo.checks), e.g. a daemon it reaches or an entry in a Hermes
+ * profile. `action`: a fix the backend can run itself, POST /api/plugins/:id/checks/:checkId/:actionId (empty
+ * body) → { ok, message?, plugin: PluginInfo }.
+ */
+export type PluginCheck = {
+  id: string
+  label: string
+  state: 'ok' | 'warn' | 'error' | 'off' | 'pending'
+  detail?: string | null
+  action?: { id: string; label: string } | null
 }
 
 export type PluginSource = 'bundled' | 'installed'
@@ -200,6 +222,8 @@ export type PluginStaged = {
   files: number
   /** An installed plugin with the same id: confirming replaces it (an update). */
   existing: { version: string; enabled: boolean } | null
+  /** The manifest's consentNote (bundled plugins only, so normally absent here). */
+  consentNote?: string
 }
 export type PluginInstallConfirm = { token: string; replace?: boolean }
 

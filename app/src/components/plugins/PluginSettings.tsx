@@ -21,7 +21,7 @@ export function useConsent() {
   const ask = (p: PluginInfo) => setDialog({ p })
   const node = (
     <ConfirmDialog
-      c={dialog ? { title: t('{name} einschalten?', { name: dialog.p.name }), details: consentText(dialog.p), confirmLabel: t('Einschalten'), external: false } : null}
+      c={dialog ? { title: t('{name} einschalten?', { name: dialog.p.name }), details: consentText(dialog.p), note: dialog.p.consentNote, confirmLabel: t('Einschalten'), external: false } : null}
       onDone={(yes) => { const p = dialog?.p; setDialog(null); if (yes && p) updatePlugin(p.id, { enabled: true, consent: p.capabilities, ...(p.hosts ? { consentHosts: p.hosts } : {}) }) }}
     />
   )

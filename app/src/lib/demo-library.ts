@@ -1,6 +1,8 @@
 // Demo mode's stand-in for /api/library (server/src/library/): made-up targets, skills and MCP servers
 // with neutral names, kept in memory. It answers the same paths with the same shapes, including drift,
 // sync previews, undo and masked secrets, so the tab works (and is tested) without a backend.
+// Plugins add targets (host.library, ADR 0033): setExtraTargets(); copies on a target that is not there
+// (the plugin is off) stay in memory but are left out, like files the backend does not look at.
 import type { CopyStatus, LibraryInventory, LibraryTarget, McpInput, McpRow, McpView, SkillCopy, SkillRow, SyncChange } from '@shared/library'
 import { lineDiff, MASK } from '@shared/library'
 
@@ -14,7 +16,6 @@ const TARGETS: LibraryTarget[] = [
   { id: 'hermes', kind: 'hermes', label: 'Hermes', profile: null, provider: null, enabled: true, writable: true, root: '~/.hermes', skillsDir: '~/.hermes/skills', mcpFile: '~/.hermes/config.yaml', error: null },
   { id: 'hermes:work', kind: 'hermes', label: 'Hermes · work', profile: 'work', provider: null, enabled: true, writable: true, root: '~/.hermes/profiles/work', skillsDir: '~/.hermes/profiles/work/skills', mcpFile: '~/.hermes/profiles/work/config.yaml', error: null },
   { id: 'claude', kind: 'claude', label: 'Claude Code', profile: null, provider: 'claude', enabled: true, writable: true, root: '~/.claude', skillsDir: '~/.claude/skills', mcpFile: '~/.claude.json', error: null },
-  { id: 'claude:research', kind: 'claude', label: 'Claude (Research)', profile: null, provider: 'claude-research', enabled: true, writable: true, root: '~/.claude-research', skillsDir: '~/.claude-research/skills', mcpFile: '~/.claude-research/.claude.json', error: null },
   { id: 'codex', kind: 'codex', label: 'Codex', profile: null, provider: 'codex', enabled: false, writable: true, root: '~/.codex', skillsDir: '~/.codex/skills', mcpFile: '~/.codex/config.toml', error: null },
 ]
 
@@ -91,6 +92,19 @@ export class DemoLibrary {
   private undos = new Map<string, Data>()
   private rev = 1
   private n = 0
+  /** Targets of switched-on plugins (the demo's agent sources, demo.ts). */
+  private extra: LibraryTarget[] = []
+  private targets() { return [...TARGETS, ...this.extra] }
+  setExtraTargets(targets: LibraryTarget[]) {
+    if (JSON.stringify(targets) === JSON.stringify(this.extra)) return
+    this.extra = targets
+    this.changed()
+  }
+  /** Only the copies on targets that are there. */
+  private live<C>(copies: Record<string, C>) {
+    const ids = new Set(this.targets().map((t) => t.id))
+    return Object.fromEntries(Object.entries(copies).filter(([id]) => ids.has(id)))
+  }
   constructor(private emit: (event: string, data: unknown) => void) {
     for (const [key, item] of Object.entries(this.d.items)) {
       const [kind, name] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)]
@@ -102,9 +116,9 @@ export class DemoLibrary {
   private resolve(set: string[]) {
     const ids = new Set<string>()
     for (const s of set) {
-      if (s === 'all') TARGETS.forEach((t) => ids.add(t.id))
-      else if (s.startsWith('kind:')) TARGETS.filter((t) => t.kind === s.slice(5)).forEach((t) => ids.add(t.id))
-      else if (TARGETS.some((t) => t.id === s)) ids.add(s)
+      if (s === 'all') this.targets().forEach((t) => ids.add(t.id))
+      else if (s.startsWith('kind:')) this.targets().filter((t) => t.kind === s.slice(5)).forEach((t) => ids.add(t.id))
+      else if (this.targets().some((t) => t.id === s)) ids.add(s)
     }
     return [...ids]
   }
@@ -114,7 +128,7 @@ export class DemoLibrary {
     const present = Object.entries(copies).sort(([, a], [, b]) => mtime(b) - mtime(a))
     const refHash = item && present.some(([, c]) => h(c) === item.hash) ? item.hash : present[0] ? h(present[0][1]) : null
     const status: Record<string, CopyStatus> = {}
-    for (const t of TARGETS) { const c = copies[t.id]; status[t.id] = !c ? 'missing' : !enabled(c) ? 'disabled' : h(c) === refHash ? 'same' : 'different' }
+    for (const t of this.targets()) { const c = copies[t.id]; status[t.id] = !c ? 'missing' : !enabled(c) ? 'disabled' : h(c) === refHash ? 'same' : 'different' }
     const hashes = new Set(present.map(([, c]) => h(c)))
     return {
       name, managed: !!item, targetSet: item?.targets ?? null, resolved: set, autoSync: !!item?.autoSync, mode: item?.mode ?? 'copy' as const,
@@ -124,7 +138,7 @@ export class DemoLibrary {
     }
   }
   inventory(): LibraryInventory {
-    const skills: SkillRow[] = Object.entries(this.d.skills).filter(([, c]) => Object.keys(c).length).map(([name, copies]) => {
+    const skills: SkillRow[] = Object.entries(this.d.skills).map(([name, all]): [string, Record<string, Skill>] => [name, this.live(all)]).filter(([, c]) => Object.keys(c).length).map(([name, copies]) => {
       const r = this.row('skill', name, copies, skillHash, (c) => c.enabled, (c) => c.mtimeMs)
       const main = copies[r.ref ?? ''] ?? Object.values(copies)[0]
       const desc = (s: Skill) => s.files['SKILL.md'].match(/^description:\s*(.*)$/m)?.[1] ?? ''
@@ -136,12 +150,12 @@ export class DemoLibrary {
         }])),
       }
     }).sort((a, b) => a.name.localeCompare(b.name))
-    const mcps: McpRow[] = Object.entries(this.d.mcps).filter(([, c]) => Object.keys(c).length).map(([name, copies]) => {
+    const mcps: McpRow[] = Object.entries(this.d.mcps).map(([name, all]): [string, Record<string, Server>] => [name, this.live(all)]).filter(([, c]) => Object.keys(c).length).map(([name, copies]) => {
       const r = this.row('mcp', name, copies, mcpHash, (c) => c.enabled, () => 0)
       const main = copies[r.ref ?? ''] ?? Object.values(copies)[0]
       return { ...r, kind: 'mcp' as const, transport: main.transport, summary: main.transport === 'stdio' ? [main.command, ...main.args].join(' ') : main.url ?? '', copies: Object.fromEntries(Object.entries(copies).map(([id, m]) => [id, view(name, m)])) }
     }).sort((a, b) => a.name.localeCompare(b.name))
-    return { rev: this.rev, targets: TARGETS, skills, mcps, hermesCli: true }
+    return { rev: this.rev, targets: this.targets(), skills, mcps, hermesCli: true }
   }
 
   private changed() {
@@ -157,7 +171,7 @@ export class DemoLibrary {
     this.changed()
     return id
   }
-  private target(id: unknown) { const t = TARGETS.find((x) => x.id === id); if (!t) throw Object.assign(new Error(`unknown target ${String(id)}`), { status: 404 }); return t }
+  private target(id: unknown) { const t = this.targets().find((x) => x.id === id); if (!t) throw Object.assign(new Error(`unknown target ${String(id)}`), { status: 404 }); return t }
   private problems(text: string, name?: string) {
     const fm = text.match(/^---\n([\s\S]*?)\n---/)
     if (!fm) return ['missing frontmatter (--- name / description ---)']

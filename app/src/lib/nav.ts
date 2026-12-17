@@ -1,4 +1,4 @@
-// Where things open, by layout. On a phone (and a narrow window) a thread, the Paseo transcript, search
+// Where things open, by layout. On a phone (and a narrow window) a thread, a chat's agents and their transcripts, search
 // and "new chat" are screens on the navigation stack. In the wide layout (desktop, large tablet) the
 // thread and the transcript open in the split pane next to the board, search and "new chat" as
 // overlays, so the board stays in view.
@@ -12,7 +12,7 @@ export type Layout = 'phone' | 'tablet' | 'desktop'
 /** Breakpoints (window width in dp/px): tablet = two columns side by side, desktop = four + split. */
 export const layoutFor = (width: number): Layout => (width >= 1024 ? 'desktop' : width >= 700 ? 'tablet' : 'phone')
 
-export type Pane = { kind: 'thread' } | { kind: 'paseo'; agent?: string } | { kind: 'plugin'; plugin: string; item: string }
+export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string } | { kind: 'plugin'; plugin: string; item: string }
 /** Settings' sections (components/settings/): the left column on the desktop, the list on a phone. */
 export const SETTINGS_SECTIONS = ['general', 'board', 'bot', 'notifications', 'connection', 'plugins', 'about'] as const
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
@@ -65,10 +65,10 @@ export function showThread(id: string, opts: { replace?: boolean; highlight?: nu
   else router.push(threadHref(id))
 }
 
-/** The Paseo agents of a chat (and optionally one agent's transcript). */
-export function showPaseo(sessionId: string, agent?: string) {
-  if (isWide()) { openThread(sessionId); set({ pane: { kind: 'paseo', agent }, settings: null }); return }
-  router.push({ pathname: '/paseo/[id]', params: agent ? { id: sessionId, agent } : { id: sessionId } })
+/** The agents of a chat (and optionally one agent's transcript). */
+export function showAgents(sessionId: string, agent?: string) {
+  if (isWide()) { openThread(sessionId); set({ pane: { kind: 'agents', agent }, settings: null }); return }
+  router.push({ pathname: '/agents/[id]', params: agent ? { id: sessionId, agent } : { id: sessionId } })
 }
 
 /**

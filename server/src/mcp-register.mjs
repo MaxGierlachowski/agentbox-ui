@@ -4,7 +4,7 @@
 //   - an entry that is missing, switched off (enabled: false) or changed is put back as it should be;
 //   - nothing is written when it is already right (no churn, no .bak);
 //   - the rest of config.yaml stays as it is (the library's YAML writer keeps comments and other keys).
-// Claude Code and Codex configs (Paseo's agents) are never written: the tools are for Hermes chats only.
+// Claude Code and Codex configs (coding agents' own) are never written: the tools are for Hermes chats only.
 //
 // The entry is the same whichever Agentbox UI writes it: it names the profile's home only, never a URL or a
 // token. The MCP process finds the backend serving that profile through <profile home>/agentbox-ui-mcp.json,

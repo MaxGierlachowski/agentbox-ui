@@ -5,7 +5,7 @@
 // daemon knows (paseo.resolve()), and an id from an output only when that agent was created during
 // the call (see docs/decisions/0013-hermes-child-agents.md).
 
-import { shellTokens } from './hermes-children.mjs';
+import { shellTokens } from '../../../src/hermes-children.mjs';
 
 const SEPARATORS = new Set([';', '&&', '||', '|', '&']);
 const REDIRECTS = new Set(['>', '>>', '<', '2>', '2>>', '&>']);

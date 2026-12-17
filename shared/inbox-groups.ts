@@ -7,11 +7,23 @@ import type { InboxItem, InboxSource } from './types'
 const AUTOMATION_SOURCES: readonly InboxSource[] = ['cron', 'webhook', 'notify', 'plugin']
 
 export type InboxKindFilter = 'all' | 'requests' | 'done' | 'error'
-/** Chats = Hermes sessions, Agents = Paseo agents, Automations = cron, webhook, notify. */
+/** Chats = Hermes sessions, Agents = the agents of plugin agent sources, Automations = cron, webhook, notify. */
 export type InboxSourceFilter = 'all' | 'chats' | 'agents' | 'automations'
 
 const REQUESTS = new Set(['approval', 'clarify', 'permission'])
-const ERRORS = new Set(['error', 'paseo-error', 'paseo-limit'])
+const ERRORS = new Set(['error', 'agent-error', 'agent-limit'])
+/** An entry about an agent of a plugin's agent source. */
+export const isAgentSource = (source: string) => source === 'agent'
+
+/**
+ * An entry of an older version still in a client's cache: the agents of the former built-in source (source
+ * 'paseo', kinds 'paseo-*') as agent entries. The backend migrates its own history the same way.
+ */
+export function upgradeInboxItem(it: InboxItem): InboxItem {
+  const kind = String(it.kind)
+  if (String(it.source) !== 'paseo' && !kind.startsWith('paseo-')) return it
+  return { ...it, source: 'agent', kind: (kind.startsWith('paseo-') ? `agent-${kind.slice(6)}` : kind) as InboxItem['kind'] }
+}
 
 export const isRequest = (it: Pick<InboxItem, 'kind'>) => REQUESTS.has(it.kind)
 export const isAutomation = (it: Pick<InboxItem, 'kind' | 'source'>) => it.kind === 'automation' || AUTOMATION_SOURCES.includes(it.source)
@@ -21,7 +33,7 @@ export const isFailure = (it: Pick<InboxItem, 'kind' | 'source' | 'status'>) => 
 export function matchesSource(source: InboxSource, f: InboxSourceFilter) {
   if (f === 'all') return true
   if (f === 'chats') return source === 'hermes'
-  if (f === 'agents') return source === 'paseo'
+  if (f === 'agents') return isAgentSource(source)
   return AUTOMATION_SOURCES.includes(source)
 }
 
@@ -32,7 +44,7 @@ export function matchesKind(it: Pick<InboxItem, 'kind' | 'source' | 'status'>, f
   return !isRequest(it) && !isFailure(it)
 }
 
-/** Older builds stored the source filter as hermes | paseo. */
+/** Older builds stored the source filter as hermes | paseo (the agents of the old built-in source). */
 export function sourceFilterFrom(v: string | null | undefined): InboxSourceFilter {
   if (v === 'hermes') return 'chats'
   if (v === 'paseo') return 'agents'

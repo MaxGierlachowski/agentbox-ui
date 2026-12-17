@@ -63,7 +63,7 @@ export const agentStateLabel = (a: { state: AgentState; backgroundTasks?: number
 /** States in which the agent still works: in its turn, or on background tasks after it. */
 export const agentBusy = (state: AgentState | undefined) => state === 'running' || state === 'background'
 
-/** What an agent runs in the background, e.g. "Subagent: review docs · Shell: npm test" (paseo-mcp's task list). */
+/** What an agent runs in the background, e.g. "Subagent: review docs · Shell: npm test" (the agent source's task list). */
 export const backgroundTaskText = (a: { backgroundTaskList?: { kind: string; description: string | null }[] }) =>
   (a.backgroundTaskList || []).map((x) => {
     const kind = x.kind === 'agent' ? t('Subagent') : x.kind === 'shell' ? 'Shell' : x.kind === 'monitor' ? 'Monitor' : t('Aufgabe')

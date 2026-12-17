@@ -140,13 +140,13 @@ export const TOOLS = [
   },
   {
     name: 'agents_list',
-    description: 'The agents working for a card: Paseo agents and Hermes subagents it started or steers, with state. Read one with agent_timeline.',
+    description: 'The agents working for a card: Hermes subagents and agents of other tools it started or steers, with state. Read one with agent_timeline.',
     inputSchema: { type: 'object', required: ['session_id'], properties: { session_id: { type: 'string', description: ID_HINT } } },
     annotations: { title: 'List a card\'s agents', readOnlyHint: true },
   },
   {
     name: 'agent_timeline',
-    description: 'Read an agent\'s timeline (its messages and tool calls), latest last. agent_id from agents_list: a Paseo agent id or "hermes:…".',
+    description: 'Read an agent\'s timeline (its messages and tool calls), latest last. agent_id from agents_list (a full agent id or "hermes:…").',
     inputSchema: {
       type: 'object',
       required: ['agent_id'],
@@ -181,7 +181,7 @@ export function cardLine(c) {
     c.override && 'moved-by-hand',
     c.snoozedUntil && `snoozed-until ${iso(c.snoozedUntil)}`,
     c.archivedAt && 'archived',
-    c.paseo?.length && `${c.paseo.length} agent${c.paseo.length > 1 ? 's' : ''}`,
+    c.agents?.length && `${c.agents.length} agent${c.agents.length > 1 ? 's' : ''}`,
   ].filter(Boolean);
   return `${c.id} | ${c.column} | ${one(c.title, 80)}${flags.length ? ` | ${flags.join(', ')}` : ''} | updated ${iso(c.updatedAt)}${c.activity ? ` | ${one(c.activity, 140)}` : ''}`;
 }
@@ -198,14 +198,14 @@ function cardHeader(c) {
   if (c.archivedAt) lines.push(`archived: ${iso(c.archivedAt)}`);
   if (c.activity) lines.push(`activity: ${one(c.activity, 220)}`);
   for (const p of c.pending || []) lines.push(`waiting for a person: ${p.kind} ${one(p.description || p.command || p.question, 200)}`);
-  if (c.paseo?.length) lines.push(`agents: ${c.paseo.map((a) => `${a.id} (${a.state})`).join(', ')}`);
+  if (c.agents?.length) lines.push(`agents: ${c.agents.map((a) => `${a.id} (${a.state})`).join(', ')}`);
   return lines.join('\n');
 }
 
 function messageLine(m, max) {
   const head = `#${m.id ?? '-'} ${m.role}${m.toolName ? ` ${m.toolName}` : ''} ${iso(m.ts)}`;
   let body;
-  if (m.role === 'paseo') body = `agent ${m.paseo?.action || ''} ${m.paseo?.agentId || m.paseo?.ref || ''} ${m.paseo?.title ? `"${one(m.paseo.title, 80)}"` : ''}`.trim();
+  if (m.role === 'agent') body = `agent ${m.agent?.action || ''} ${m.agent?.agentId || m.agent?.ref || ''} ${m.agent?.title ? `"${one(m.agent.title, 80)}"` : ''}`.trim();
   else if (m.role === 'event') body = `${m.event?.source ? `[${m.event.source}] ` : ''}${cut(m.text, max)}`;
   else body = cut(m.text, m.role === 'tool' ? Math.min(300, max) : max);
   const extra = [];
@@ -348,15 +348,15 @@ export async function runTool(name, args, api) {
     }
     case 'agents_list': {
       const id = str(args.session_id, 'session_id');
-      const r = await api('GET', `/api/sessions/${enc(id)}/paseo`);
-      if (!r.agents?.length) return `No agents linked to ${id}.${r.connected ? '' : ' (Paseo is not connected; only Hermes subagents are known.)'}`;
-      return `${r.agents.length} agent(s). Fields: id | provider | state | title | relation\n${r.agents.map((a) => `${a.id} | ${a.provider || 'paseo'} | ${a.state || a.status || '?'} | ${one(a.title, 80)} | ${a.rel || ''}${a.pendingPermissions?.length ? ' | needs permission' : ''}`).join('\n')}`;
+      const r = await api('GET', `/api/sessions/${enc(id)}/agents`);
+      const down = (r.sources || []).filter((x) => !x.connected).map((x) => x.label);
+      if (!r.agents?.length) return `No agents linked to ${id}.${down.length ? ` (${down.join(', ')} not connected; its agents are not known right now.)` : ''}`;
+      return `${r.agents.length} agent(s). Fields: id | provider | state | title | relation\n${r.agents.map((a) => `${a.id} | ${a.providerLabel || a.provider || '?'} | ${a.state || a.status || '?'} | ${one(a.title, 80)} | ${a.rel || ''}${a.pendingPermissions?.length ? ' | needs permission' : ''}`).join('\n')}`;
     }
     case 'agent_timeline': {
       const id = str(args.agent_id, 'agent_id');
       const limit = Math.min(Math.max(Number(args.limit) || 30, 1), 200);
-      const p = /^hermes:/i.test(id) ? `/api/agents/${enc(id)}/timeline?limit=${limit}` : `/api/paseo/agents/${enc(id.toLowerCase())}/timeline?limit=${limit}`;
-      if (!/^hermes:/i.test(id) && !/^[0-9a-f-]{36}$/i.test(id)) throw new Error('agent_id must be a full Paseo agent id or "hermes:…"');
+      const p = `/api/agents/${enc(/^hermes:/i.test(id) ? id : id.toLowerCase())}/timeline?limit=${limit}`;
       const r = await api('GET', p);
       const items = (r.items || []).slice(-limit);
       const a = r.agent || {};

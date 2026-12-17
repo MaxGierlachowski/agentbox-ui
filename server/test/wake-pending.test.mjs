@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { agentColumn } from '../src/agent-column.mjs';
-import { extraLinks, parentRef } from '../src/agent-links.mjs';
+import { extraLinks, parentRef } from '../plugins/paseo/host/links.mjs';
 import { DELIVERY_GRACE_S, NOTIFY_GRACE_S, processState, subagentState, terminalState } from '../src/hermes-children.mjs';
-import { entrySessionId, MAX_AGE_S, WAKE_FILE, WakeState, wakeEntries, wakePending } from '../src/wake-state.mjs';
+import { entrySessionId, MAX_AGE_S, WAKE_FILE, WakeState, wakeEntries, wakePending } from '../plugins/paseo/host/wake-state.mjs';
 
 const NOW = 1_800_000_000;
 const SID = 'local-' + 'a'.repeat(64);
@@ -72,7 +72,7 @@ test('column: the chat\'s own permission or question still wins; a manual column
   assert.equal(agentColumn({ ...base, pending: 1, wake: true }).column, 'waiting');
   assert.equal(agentColumn({ ...base, column: 'done', overridden: true, wake: true }).column, 'done');
   const blocked = [{ id: 'a', state: 'needs-attention', rel: 'created', title: 'A' }];
-  assert.deepEqual(agentColumn({ ...base, agents: blocked, wake: true }), { column: 'doing', note: 'paseoBlocked:A' });
+  assert.deepEqual(agentColumn({ ...base, agents: blocked, wake: true }), { column: 'doing', note: 'agentBlocked:A' });
   assert.equal(agentColumn({ ...base, agents: blocked }).column, 'waiting');
 });
 

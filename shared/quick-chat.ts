@@ -15,7 +15,7 @@ export type ThreadSummary<M> = {
 
 /**
  * From a thread as the backend sends it (server.mjs threadMessages): the first user message is the
- * message, every later user or assistant message with text or attachments a reply. Tools, Paseo items
+ * message, every later user or assistant message with text or attachments a reply. Tools, agent items
  * and events are not replies.
  */
 export function threadSummary<M extends Msg>(messages: M[]): ThreadSummary<M> {

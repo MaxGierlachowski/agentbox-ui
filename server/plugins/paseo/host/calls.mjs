@@ -7,35 +7,14 @@
 const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const ID_RE = /\\?"id\\?"\s*:\s*\\?"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 
+import { callsOf, parseArgs } from '../../../src/tool-calls.mjs';
+
+export { callsOf };
+
 // Tool (short name) -> what the thread shows. Read-only calls (get_agent, read_timeline, …) stay tool chips.
 export const PASEO_ACTIONS = { create_agent: 'create', send_message: 'message', archive_agent: 'archive', respond_permission: 'permission' };
 
 export const paseoTool = (name) => String(name || '').split('__').pop().match(/^paseo_([a-z_]+)$/)?.[1] || null;
-
-const parseArgs = (raw) => {
-  if (raw && typeof raw === 'object') return raw;
-  try { return JSON.parse(raw || '{}') || {}; } catch { return {}; }
-};
-
-/** tool_call_id -> [{ name, args }] from one assistant row's tool_calls (wrapper calls flattened). */
-export function callsOf(toolCallsJson) {
-  const out = new Map();
-  let calls = [];
-  try { calls = JSON.parse(toolCallsJson || '[]'); } catch { return out; }
-  for (const c of Array.isArray(calls) ? calls : []) {
-    const name = c?.function?.name || c?.name || '';
-    const args = parseArgs(c?.function?.arguments ?? c?.arguments);
-    let list = [{ name, args }];
-    if (name === 'tool_call') {
-      let inner = args.calls;
-      if (typeof inner === 'string') { try { inner = JSON.parse(inner); } catch { inner = []; } }
-      if (!Array.isArray(inner) && args.name) inner = [{ name: args.name, arguments: args.arguments }];
-      list = (Array.isArray(inner) ? inner : []).map((x) => ({ name: x?.name || '', args: parseArgs(x?.arguments) }));
-    }
-    if (c?.id) out.set(c.id, list);
-  }
-  return out;
-}
 
 /**
  * The inline item for one tool row, or null when it is not a Paseo action worth showing inline.

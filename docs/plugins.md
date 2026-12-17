@@ -299,6 +299,45 @@ a breaking change needs a new `viewVersion`.
 Gate dangerous actions with a setting as well (default off) and leave them out of the view when they are
 not possible (`prepare()` should refuse them too).
 
+### Host parts of bundled plugins ([ADR 0033](decisions/0033-paseo-as-a-bundled-plugin.md))
+
+A plugin **shipped with Agentbox UI** may add to the host itself: agents on the board, usage limits, library
+targets, setup in Hermes. That code runs with the backend's rights, so it is never available to installed
+plugins: `validateManifest` refuses `host`, `host.*` capabilities and `consentNote` in a package, and the core
+never starts a host part of an installed plugin. The sandbox above is unchanged.
+
+```json
+{ "host": "host/index.mjs", "capabilities": ["host.agents", "host.limits", "host.library", "host.hermes"],
+  "consentNote": "What switching it on changes (shown in the consent dialog)." }
+```
+
+`host/index.mjs` (the `host/` folder is not linted; import what you need lazily inside `start`, so a plugin
+that is off loads nothing) exports `{ async start(api) { …; return { stop(reason), checks(), fix(check, action) } } }`.
+The core calls `start` before the plugin's `server.mjs` starts and `stop(reason)` after it stops: `reason` is
+`'disabled'` when the user switched the plugin off, otherwise a restart, reload, settings change or shutdown
+(undo setup that should outlive restarts only on `'disabled'`).
+
+`api` is the plugin's own context — `settings()`, `stored()` (saved values only; `env(key, flag)` is the
+backend's configuration as fallback), `secret(key)`, `status(state, message)`, `log`, `granted(cap)`,
+`changed()` (the checks changed), `dataDir` — plus the extension points, each refused without its capability:
+
+| Extension point | Capability | What it does |
+|---|---|---|
+| `agents.register(source)` → unregister | `host.agents` | An **agent source** (`server/src/agent-sources.mjs`, its header lists the members): agents per chat (chips, Doing until nothing is pending), timelines, permissions answered from the inbox, open inbox items, inline thread items, the transcript scan on each poll (`store.toolRefs` with LIKE patterns as bound parameters), follow-up turns on their way (`wake`), image roots. Its id is the plugin id; clients get its `label`. |
+| `source.limits` | `host.limits` | `limitTextOf`, `pool()` / `poolAt()`, `decorate(agent)` (account), `canContinue()`, `continueAgent(id)`, `hermesText(block)`: usage limits of its agents (ADR 0021). Ignored without the capability. |
+| `library.register({ providers })` → unregister | `host.library` | Claude config dirs of the coding agents it runs, as Skills & MCPs targets (`providers()` in the shape of Paseo's `agents.providers`). |
+| `routes.alias(method, re, to)` → unregister | `host.agents` | An older path answered as a generic route while the plugin is on (`to(match)` returns the generic path). |
+| `hermes.reloadMcp()` | `host.hermes` | Ask Hermes to load changed MCP servers. Writing Hermes' configs is the plugin's own code (`host.hermes` is the user's consent to it). |
+| `inbox.*`, `notify(ev)`, `cards.changed(ids)`, `sourcesChanged()`, `limitsChanged()`, `rootOf`, `sessionTitle`, `board.attached()/detached(sid)`, `lang()` | with the above | Inbox entries are stored as `source: 'agent'` with the plugin as `provider`; while it is off they are hidden. |
+
+`checks()` returns the building blocks for its settings page (`PluginInfo.checks`: `{ id, label, state:
+ok|warn|error|pending|off, detail, action: { id, label } | null }`); the app shows them above the capabilities,
+and an action button calls `POST /api/plugins/:id/checks/:check/:action`, answered by `fix(check, action)`
+(`{ message? }`; throw for an error).
+
+The bundled Paseo plugin (`server/plugins/paseo/`) is the reference: `host/source.mjs` (its agent source),
+`host/hermes-setup.mjs` (per-profile setup with ownership), `host/paseo-setup.mjs` (checks in Paseo).
+
 ### Tests
 
 - `server/test/plugins.test.mjs`: the host over HTTP with the example plugin, and the core with
@@ -311,6 +350,10 @@ not possible (`prepare()` should refuse them too).
   install flow in the demo (ZIP, URL, update, errors, remove).
 - `server/test/plugins-hosts.test.mjs`: `net:setting:<key>` (consent per host, host change, `forHost`, the
   http flag) and `hermes.chat.events` (only the owner hears, restarts).
+- `server/test/agent-sources.test.mjs` (the registry, host parts in the core), `server/test/paseo-plugin.test.mjs`
+  (the Paseo plugin on a real backend: off loads nothing of it, on / off at runtime),
+  `server/test/paseo-hermes-setup.test.mjs` (its Hermes setup against a fake Hermes home) and
+  `app/e2e/paseo-plugin.spec.ts`.
 - `server/test/plane.test.mjs` and `app/e2e/plane.spec.ts`: the Plane plugin against its fake Plane
   (`demo.mjs`'s `createFakePlane`), on the server and in the clients.
 
@@ -323,8 +366,15 @@ and `gmail(url, init)` the plugin's https calls to `gmail.googleapis.com` (Mails
 connected, `?oauth=none` / `?oauth=reconnect` show the setup states). `net: { hosts, respond(url, init) }`
 answers the plugin's calls to those hosts (Plane's fake instance on `plane.example.com`); `variants: { name:
 { settings?, secrets? } }` are picked with `/demo?<plugin id>=<name>` (`?plane=setup`: no token yet,
-`?plane=reconnect`: a revoked token). Open it with `/demo?tab=plugin:<id>` (and `&open=<item>` for a detail);
-`/demo?plugins=off` is the demo without plugins. Fictional data only (`@example.com`). Installing is
+`?plane=reconnect`: a revoked token); the variant name `on` also switches a plugin on that the demo leaves off
+(`/demo?paseo=on`). A bundled plugin with a host part (ADR 0033) gets a stand-in for it in the demo:
+`agents({ L, T })` returns its agent source's demo data (`{ source, status, sessions, messages, agents,
+timelines, open, items, libraryTargets }`), which `app/src/lib/demo.ts` merges into the chats, threads, inbox
+and Skills & MCPs while the plugin runs and takes out again when it is switched off (live, like the backend's
+`session`, `agents`, `inbox` and `library` events); `checks({ L })` are the building blocks on its settings
+page (`PluginInfo.checks`; a check's action flips it to ok). Paseo is off by default, as on a backend:
+`/demo?paseo=on` or Settings → Plugins switches it on. Open it with `/demo?tab=plugin:<id>` (and `&open=<item>` for a detail);
+`/demo?plugins=off` is the demo without plugins (`/demo?plugins=off&paseo=on`: with Paseo as the only one). Fictional data only (`@example.com`). Installing is
 simulated in the demo: any ZIP or https URL stages the fictional plugin *Lesezeichen* (a second install is
 an update to 1.1.0); file names or URLs with `broken` or `fail` show the error paths.
 
@@ -346,6 +396,7 @@ Views take `?v=<viewVersion>&lang=de|en`.
 | POST | `/api/plugins/install/confirm` | `{ token, replace? }` | `{ plugin: PluginInfo }` (switched off) |
 | DELETE | `/api/plugins/:id` | – | `{ ok }` (installed plugins only; bundled: 409) |
 | POST | `/api/plugins/:id/reload` | – | `PluginInfo` |
+| POST | `/api/plugins/:id/checks/:check/:action` | – | `{ ok, message?, plugin }` (a host part's "Set up"; 409 when the check has no such action) |
 | GET | `/api/plugins/:id/logs` | – | `{ logs: { at, level, message }[] }` (newest last, ≤ 200) |
 | POST | `/api/plugins/:id/oauth/start` | – | `{ url, redirectUri, expiresAt }` (the client opens `url`) |
 | GET | `/api/plugins/:id/oauth/callback` | `?code&state` (or `?error&state`) | an HTML page; **outside the auth gate**, only a valid, unused state counts (else 400) |
