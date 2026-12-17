@@ -24,6 +24,7 @@ import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { archiveQuick, loadMoreQuick, sendQuick, unsnooze, useStore } from '@/lib/store'
 import { SnoozeBadge, SnoozedFilter, snoozeFrom } from '@/components/snooze/Snooze'
 import { ArchivedFilter, openItemActions } from '@/components/archive/Archive'
+import { BotAvatar, BotPostBody } from './BotPost'
 import { haptic } from '@/lib/haptics'
 import { showThread } from '@/lib/nav'
 import { cn } from '@/lib/utils'
@@ -113,10 +114,12 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
           </Button>
         </View>
       )}
-      <ChatAvatar who="user" size={D ? 36 : 32} />
+      {item.bot ? <BotAvatar name={item.bot.name} size={D ? 36 : 32} /> : <ChatAvatar who="user" size={D ? 36 : 32} />}
       <View className="min-w-0 flex-1 gap-1" style={{ maxWidth: MEASURE }}>
         <View className="flex-row items-baseline gap-2">
-          <Text className="text-sm font-semibold">{t('Du')}</Text>
+          <Text className="text-sm font-semibold">{item.bot ? item.bot.name : t('Du')}</Text>
+          {/* The system bot (ADR 0032): marked as such, a question stands out from a report. */}
+          {!!item.bot && <Badge variant={item.bot.involve === 'ask' && !item.bot.state ? 'info' : 'muted'} size="sm" testID={`bot-badge-${item.id}`}><Text>{item.bot.involve === 'ask' ? t('Frage') : t('System-Bot')}</Text></Badge>}
           {/* Back from a snooze it sits under another day: then with its own day. */}
           <Text className="text-meta tabular-nums text-muted-foreground">{item.returnedAt && dayOf(item.returnedAt) !== dayOf(ts) ? `${dayLabel(ts)}, ${hm(ts)}` : hm(ts)}</Text>
           <SnoozeBadge s={item} testID={snoozed ? `snoozed-${item.id}` : `returned-${item.id}`} />
@@ -135,6 +138,7 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
         </View>
         {!!item.message.text && <Text selectable={D} className={D ? 'text-sm leading-5' : 'text-touch leading-6'} numberOfLines={12}>{item.message.text}</Text>}
         {item.message.attachments.length > 0 && <Attachments atts={item.message.attachments} onImage={onImage} />}
+        {!!item.bot && <BotPostBody item={item} />}
         <ThreadLine item={item} />
       </View>
     </Pressable>

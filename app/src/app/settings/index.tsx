@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Card } from '@/components/ui/card'
 import { SECTION_META, SectionContent, sectionLabel } from '@/components/settings/sections'
+import { useBotName } from '@/components/settings/SystemBotSection'
 import { ScreenHeader } from '@/components/settings/parts'
 import { SETTINGS_SECTIONS, closeSettings, isSettingsSection, layoutFor, showSettings } from '@/lib/nav'
 import { useStore } from '@/lib/store'
@@ -23,6 +24,7 @@ export default function SettingsScreen() {
   const wide = layoutFor(useWindowDimensions().width) === 'desktop'
   const insets = useSafeAreaInsets()
   const plugins = useStore((s) => s.plugins.length)
+  useBotName() // the bot's section shows its name (default "Mat")
   useEffect(() => {
     if (!wide) return
     showSettings(sec)

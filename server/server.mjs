@@ -1784,7 +1784,7 @@ function botStatusView() {
   if (botProfile.mode === 'profile') {
     try { memory = fs.readFileSync(path.join(botProfile.home, 'memories', 'MEMORY.md'), 'utf8').slice(0, 8000); } catch { /* none yet */ }
   }
-  return { ...systemBot.status(), profile: { name: botProfile.name, mode: settings.systemBot.enabled ? botProfile.mode : 'off', error: botProfile.error }, memory };
+  return { ...systemBot.status(), profile: { name: botProfile.name, mode: !settings.systemBot.enabled ? 'off' : botProfile.mode === 'off' ? 'pending' : botProfile.mode, error: botProfile.error }, memory };
 }
 const settingsView = () => ({ settings: settings.data, systemBot: botStatusView() });
 
