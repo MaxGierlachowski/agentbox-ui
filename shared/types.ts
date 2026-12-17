@@ -128,7 +128,8 @@ export type QuickChat = Session & {
   replies: number
   lastReplyAt: number | null
   /** Who wrote in the thread, the latest first (the avatars of the thread line). */
-  participants: ('hermes' | 'user')[]
+  /** 'bot': the system bot answered in the thread of its post (a conversation, ADR 0033). */
+  participants: ('hermes' | 'user' | 'bot')[]
 }
 /** What the system bot proposes; the user accepts it with one tap ("yes"). */
 export type BotProposal = { action: 'move'; column: 'new' | 'doing' | 'waiting' | 'done' } | { action: 'archive' } | { action: 'snooze'; minutes: number }
@@ -173,7 +174,8 @@ export type ThreadMessage = {
   attachments?: Attachment[]
   /** Local files this message mentions that may be opened (file chips in the text, tool output). */
   files?: FileInfo[]
-  event?: { source: string; route?: string; title: string }
+  /** source 'system-bot': a message of the system bot (title = its name), with what it did in that turn. */
+  event?: { source: string; route?: string; title: string; actions?: BotAction[] }
   meta?: { kind: 'reply' | 'origin'; text: string }[]
   steer?: boolean
   threadContext?: string
@@ -208,7 +210,7 @@ export type Upload = { name?: string; type: string; data: string }
  * `files`: documents of any type (PDF, Office, text, archives …), up to MAX_FILE_BYTES each; the backend
  * stores them where Hermes can read them and adds Hermes' document marker to the text (server/src/documents.mjs).
  */
-export type OutgoingMessage = { text: string; title?: string; test?: boolean; draft?: boolean; model?: string; provider?: string; images: Upload[]; audio: Upload | null; files?: Upload[] }
+export type OutgoingMessage = { text: string; title?: string; /** A reply to a post of the system bot that goes to Hermes as a normal Chat-tab chat (ADR 0033). */ handoff?: boolean; test?: boolean; draft?: boolean; model?: string; provider?: string; images: Upload[]; audio: Upload | null; files?: Upload[] }
 /** Largest file the composer attaches (decoded size; the backend refuses larger ones too). */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024
 /** Files per message. */
@@ -243,7 +245,7 @@ export type BotLogEntry = {
   key: string
   types?: string[]
   title?: string
-  outcome: 'posted' | 'silent' | 'unchanged' | 'budget' | 'pause' | 'duplicate' | 'bad-answer' | 'error' | 'stale' | 'refused' | 'declined'
+  outcome: 'posted' | 'silent' | 'unchanged' | 'budget' | 'pause' | 'duplicate' | 'bad-answer' | 'error' | 'stale' | 'refused' | 'declined' | 'conversation' | 'review'
   involve?: 'silent' | 'report' | 'ask'
   confidence?: number
   reason?: string
@@ -267,7 +269,14 @@ export type SystemBotStatus = {
   profile: { name: string; mode: 'profile' | 'fallback' | 'off' | 'pending'; error: string | null }
   /** Its Hermes memory (memories/MEMORY.md of its profile), read only. */
   memory: string | null
+  /** The same, entry by entry (removable: DELETE /api/system-bot/memory/:id). */
+  memoryEntries?: BotMemoryEntry[]
+  /** Skills it made itself through Hermes' review (or patched); the cloned ones only counted. */
+  skills?: BotSkill[]
+  inheritedSkills?: number
 }
+export type BotMemoryEntry = { index: number; id: string; text: string }
+export type BotSkill = { name: string; description: string; origin: 'created' | 'patched'; enabled: boolean; patches: number; at: string | null }
 export type SettingsView = { settings: HermesSettings; systemBot: SystemBotStatus }
 /** `limited`: rate-limited models of the provider -> ISO time they free up (null = unknown). */
 export type ModelOptions = { current: { model: string; provider: string | null } | null; providers: { slug: string; name: string; models: string[]; limited?: Record<string, string | null> }[] }

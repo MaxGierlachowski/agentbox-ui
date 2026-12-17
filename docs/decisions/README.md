@@ -38,6 +38,7 @@ supersedes it and says so.
 | [0030](0030-plugin-chat-lifecycle.md) | Plugins hear what happens to the chats they opened (`hermes.chat.events`) | Accepted |
 | [0031](0031-board-tools-for-chats.md) | Board tools for chats: a built-in MCP server (`agentbox-ui mcp`) in every Hermes profile, mandatory, scoped token | Accepted |
 | [0032](0032-system-bot.md) | The system bot "Mat": every event through one bus, its own learning Hermes profile, acts under autonomy limits with an action log and undo, posts in the Chat tab only when needed | Accepted |
+| [0033](0033-mat-conversations-and-self-improvement.md) | Talking to Mat: a reply is a conversation in his profile where he can act; Hermes' background review writes his memory and skills, shown and editable in Settings | Accepted |
 
 ## Adding a record
 

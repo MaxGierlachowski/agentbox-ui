@@ -33,7 +33,7 @@ import { Automations } from './src/automations.mjs';
 import { BOT_REPLY_CLOSE, BOT_REPLY_OPEN, parseUserMessage, previewOf } from './src/user-markers.mjs';
 import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
-import { ACTOR as BOT_ACTOR, SystemBot } from './src/system-bot.mjs';
+import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt } from './src/system-bot.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
 import { Outbox, queuedRow } from './src/outbox.mjs';
 import { PASEO_ACTIONS, callsOf, paseoItem, paseoTool } from './src/paseo-calls.mjs';
@@ -55,6 +55,7 @@ import { LiveStream, buildReader } from './src/live.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
 import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
+import { archiveBotSkill, ensureBotConfig, listBotSkills, memoryEntries, readBotSkill, removeMemoryEntry, setBotSkillEnabled } from './src/system-bot-profile.mjs';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 
@@ -1200,7 +1201,20 @@ function botPostItem(id) {
     quick: true,
     message: { text: q.text, ts: at, attachments: [], author: BOT_ACTOR },
     bot: botView(q),
-    replies: 0, lastReplyAt: null, participants: [],
+    ...botConvoFields(id),
+  };
+}
+
+/** The thread line of a post: the conversation with the bot (ADR 0033). */
+function botConvoFields(id) {
+  const c = systemBot?.convo(id);
+  const msgs = c?.messages || [];
+  const last = msgs.at(-1);
+  return {
+    replies: msgs.length, lastReplyAt: last ? Math.floor(last.at / 1000) : null,
+    participants: [...new Set(msgs.map((m) => (m.role === 'bot' ? 'bot' : 'user')))],
+    running: !!c?.running, messageCount: msgs.length,
+    ...(last ? { updatedAt: Math.floor(last.at / 1000) } : {}),
   };
 }
 
@@ -1481,9 +1495,22 @@ function observeAgent(id) {
 const BOT_RUN_TIMEOUT = 10 * 60e3;
 let botProfileBusy = null;
 /** The bot's profile name once it exists (created through the gateway on first use), null in fallback. */
+// Learning in the bot's profile (ADR 0033): Hermes' background review on, the nudges low enough for its short
+// sessions, no write approval gate nobody would answer. Once per process and after the profile is created.
+let botConfigDone = false;
+function ensureBotLearning() {
+  if (botConfigDone || !fs.existsSync(botProfile.home)) return;
+  try {
+    const changed = ensureBotConfig(botProfile.home);
+    if (changed.length) console.log(`system-bot: set ${changed.join(', ')} in ${botProfile.name}/config.yaml`);
+    botConfigDone = true;
+  } catch (err) { console.warn(`system-bot: could not set up learning in ${botProfile.name}: ${err.message}`); }
+}
+
 async function ensureBotProfile() {
   if (fs.existsSync(botProfile.home)) {
     if (botProfile.mode !== 'profile') { Object.assign(botProfile, { mode: 'profile', error: null }); ensureMcp(); }
+    ensureBotLearning();
     return botProfile.name;
   }
   if (botProfile.mode === 'fallback' && Date.now() - botProfile.failedAt < 3600e3) return null;
@@ -1503,6 +1530,7 @@ async function ensureBotProfile() {
       Object.assign(botProfile, { mode: 'profile', error: null });
       console.log(`system-bot: created Hermes profile ${botProfile.name}`);
       ensureMcp();
+      ensureBotLearning();
     } catch (err) {
       Object.assign(botProfile, { mode: 'fallback', error: err.message, failedAt: Date.now() });
       console.warn(`system-bot: no profile of its own (${err.message}); its runs use profile ${PROFILE}`);
@@ -1524,7 +1552,61 @@ async function botRun({ prompt, title, model, provider }) {
     botWaiters.set(id, { text: '', resolve: (v) => { clearTimeout(timer); botWaiters.delete(id); resolve(v); } });
   });
   try { await gateway.submit(id, { text: prompt }); } catch (err) { botWaiters.get(id)?.resolve(null); throw err; }
-  return reply;
+  return { text: await reply, sessionId: id };
+}
+
+/** Waits for the final reply of the bot's session `id` (null on timeout or error). */
+function botReply(id) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => { botWaiters.delete(id); resolve(null); }, BOT_RUN_TIMEOUT);
+    timer.unref?.();
+    botWaiters.set(id, { text: '', resolve: (v) => { clearTimeout(timer); botWaiters.delete(id); resolve(v); } });
+  });
+}
+
+/**
+ * One turn of a conversation with the bot (a reply to its post, ADR 0033): the session in its profile, created
+ * with the first turn and kept for the next ones. A session the gateway lost (restart) is started again with
+ * the conversation so far as context.
+ */
+async function botTalk({ sessionId, prompt, transcript, about, title, model, provider }) {
+  if (!gateway.connected) throw new Error('Hermes gateway not connected');
+  if (sessionId) {
+    const reply = botReply(sessionId);
+    try {
+      await gateway.submit(sessionId, { text: prompt });
+      return { text: await reply, sessionId };
+    } catch (err) {
+      botWaiters.get(sessionId)?.resolve(null);
+      console.warn(`system-bot: conversation ${sessionId} is gone (${err.message}); starting it again`);
+    }
+  }
+  const profile = await ensureBotProfile();
+  const { id } = await gateway.createSession({ title, model, provider, hidden: true, ...(profile ? { profile } : {}) });
+  systemBot.addSession(id);
+  const name = settings.systemBot.name;
+  const history = sessionId ? transcript.slice(0, -1).map((m) => `${m.role === 'bot' ? name : 'User'}: ${m.text}`).join('\n\n') : '';
+  const text = sessionId
+    ? buildConversationPrompt({ name, autonomy: settings.systemBot.autonomy, post: about.post, context: { ...about.context, conversationSoFar: clip(history, 6000) }, rules: systemBot.data.rules, text: transcript.at(-1)?.text })
+    : prompt;
+  const reply = botReply(id);
+  try { await gateway.submit(id, { text }); } catch (err) { botWaiters.get(id)?.resolve(null); throw err; }
+  return { text: await reply, sessionId: id };
+}
+
+/**
+ * Hermes' own learning for one of the bot's sessions: `/refine <focus>` through the gateway (slash.exec), which
+ * forks its background review of memory and skills in the bot's profile. The gateway refuses while the
+ * session's turn still winds down: tried again a few times.
+ */
+async function botReview({ sessionId, focus }) {
+  for (let i = 0; i < 4; i++) {
+    const r = await gateway.call('slash.exec', { session_id: sessionId, command: `/refine ${focus}` }, 60000);
+    const out = String(r?.output || '');
+    if (!/is running|wait for the turn/i.test(out)) return out;
+    await new Promise((ok) => setTimeout(ok, 1500 * (i + 1)));
+  }
+  return 'review not started: the session stayed busy';
 }
 
 // Gateway events of the bot's sessions: the reply text, and requests nobody can answer there. Approvals are
@@ -1679,6 +1761,10 @@ systemBot = new SystemBot(cfg.dataDir, {
   undo: botUndo,
   post: botPost,
   isPosted: (id) => quick.has(id) && !archives.get(id),
+  talk: botTalk,
+  review: botReview,
+  // A conversation changed: its feed entry, and the open thread refetches.
+  changed: (postId) => { if (quick.has(postId)) { broadcast('quick', botPostItem(postId)); broadcast('reload', { id: postId, final: !systemBot?.convo(postId)?.running }); } },
 });
 events.on('event', (e) => systemBot.offer(e));
 function systemBotSettingsChanged(now, before) {
@@ -1757,7 +1843,62 @@ async function botPostChoice(id, choice, actor) {
 }
 
 /** A reply to a post: a regular Chat-tab session with the bot's message as context replaces the entry. */
+/**
+ * A reply to a post of the bot: a conversation with the bot in its own profile (ADR 0033). Answers at once with
+ * the user's message in the thread; the bot's answer follows over SSE. `body.handoff`: continue as a normal
+ * Chat-tab chat with Hermes instead (handoffBotPost).
+ */
 async function replyToBotPost(id, body) {
+  if (body.handoff) return handoffBotPost(id, body);
+  const text = String(body.text || '').trim();
+  if (!text) throw Object.assign(new Error('text required (images and files go to a normal chat: handoff)'), { status: 400 });
+  if (systemBot.convo(id)?.running) throw Object.assign(new Error(`${settings.systemBot.name} is still answering`), { status: 409 });
+  const q = quick.get(id);
+  const b = q.bot || {};
+  const about = { post: botPostContext(id), cardId: b.cardId || null, context: {} };
+  if (b.cardId && !isBotPost(b.cardId)) {
+    try { about.context = (await botContext(`card:${b.cardId}`, [{ cardId: b.cardId }])).context; } catch { /* the card is gone */ }
+  }
+  snoozes.clear(id);
+  const done = systemBot.converse(id, text, about).catch((err) => console.warn(`system-bot: conversation ${id}: ${err.message}`));
+  // The user's message is in before converse awaits anything (it is synchronous up to there).
+  void done;
+  return { session: botPostItem(id), messages: botThreadMessages(id), hasMore: false };
+}
+
+/** What the bot needs to know about its own post when the user answers it. */
+function botPostContext(id) {
+  const q = quick.get(id);
+  const b = q.bot || {};
+  const entry = systemBot.data.log.find((e) => e.postId === id);
+  return {
+    message: q.text, involve: b.involve || 'report', writtenAt: new Date(q.createdAt * 1000).toISOString(),
+    ...(b.cardId ? { card: { id: b.cardId, title: b.cardTitle || sessionTitle(b.cardId) || null } } : {}),
+    proposal: b.proposal || null, answer: b.state || null,
+    actions: (b.actions || []).map((a) => systemBot.action(a)).filter(Boolean).map((a) => ({ kind: a.kind, column: a.column, title: a.title, undone: !!a.undone })),
+    ...(entry ? { events: entry.types, yourReason: entry.reason, confidence: entry.confidence } : b.reason ? { yourReason: b.reason } : {}),
+  };
+}
+
+/** The thread of a post: the post, then the conversation (the user's replies and the bot's answers). */
+function botThreadMessages(id) {
+  const q = quick.get(id);
+  const name = q.bot?.name || settings.systemBot.name;
+  const out = [botThreadMessage(q)];
+  for (const m of systemBot.convo(id)?.messages || []) {
+    const ts = m.at / 1000;
+    if (m.role === 'user') out.push({ key: `sysbot-msg:${m.id}`, role: 'user', text: m.text, ts });
+    else {
+      const actions = (m.actions || []).map((a) => systemBot.action(a)).filter(Boolean)
+        .map(({ id: aid, kind, column, title, undoable, undone }) => ({ id: aid, kind, ...(column ? { column } : {}), title, undoable, undone: !!undone }));
+      out.push({ key: `sysbot-msg:${m.id}`, role: 'event', text: m.text, ts, event: { source: BOT_ACTOR, title: name, ...(actions.length ? { actions } : {}) } });
+    }
+  }
+  return out;
+}
+
+/** "Continue as a normal chat": a Chat-tab session with Hermes in the served profile, the post as context. */
+async function handoffBotPost(id, body) {
   const q = quick.get(id);
   const b = q.bot || {};
   const name = b.name || settings.systemBot.name;
@@ -1767,7 +1908,9 @@ async function replyToBotPost(id, body) {
   snoozes.clear(id);
   quick.remove(id);
   broadcast('removed', { id });
-  try { await sendPrompt(sid, { ...body, text: `${ctx}\n\n${body.text || ''}` }); } catch (err) { console.warn(`system-bot: reply ${sid}: ${err.message}`); }
+  const convo = (systemBot.convo(id)?.messages || []).map((m) => `${m.role === 'bot' ? name : 'User'}: ${m.text}`).join('\n\n');
+  const { handoff: _h, ...msg } = body;
+  try { await sendPrompt(sid, { ...msg, text: `${ctx}${convo ? `\n\n${clip(convo, 4000)}` : ''}\n\n${body.text || ''}` }); } catch (err) { console.warn(`system-bot: reply ${sid}: ${err.message}`); }
   publishFeedback({ reaction: 'reply', cardId: b.cardId, title: b.cardTitle, message: q.text, reply: clip(body.text || '', 300) });
   const card = cardById(sid);
   return { session: card ? quickItem(card) : null, ...threadMessagesPage(sid) };
@@ -1780,11 +1923,16 @@ function botThreadMessage(q) {
 
 /** Settings → Mat: status, log, actions, rules, the profile and what its Hermes memory holds. */
 function botStatusView() {
-  let memory = null;
-  if (botProfile.mode === 'profile') {
-    try { memory = fs.readFileSync(path.join(botProfile.home, 'memories', 'MEMORY.md'), 'utf8').slice(0, 8000); } catch { /* none yet */ }
-  }
-  return { ...systemBot.status(), profile: { name: botProfile.name, mode: !settings.systemBot.enabled ? 'off' : botProfile.mode === 'off' ? 'pending' : botProfile.mode, error: botProfile.error }, memory };
+  const own = fs.existsSync(botProfile.home);
+  const entries = own ? memoryEntries(botProfile.home) : [];
+  const { skills, inherited } = own ? listBotSkills(botProfile.home) : { skills: [], inherited: 0 };
+  return {
+    ...systemBot.status(),
+    profile: { name: botProfile.name, mode: !settings.systemBot.enabled ? 'off' : botProfile.mode === 'off' ? 'pending' : botProfile.mode, error: botProfile.error },
+    memory: entries.length ? entries.map((e) => e.text).join('\n§\n').slice(0, 8000) : null,
+    memoryEntries: entries,
+    skills, inheritedSkills: inherited,
+  };
 }
 const settingsView = () => ({ settings: settings.data, systemBot: botStatusView() });
 
@@ -2296,12 +2444,35 @@ const server = http.createServer(async (req, res) => {
         systemBot.setRules(rules);
         return send(res, 200, botStatusView());
       }
+      // Its Hermes skills and memory (ADR 0033): read, switch off, remove. Only its own profile.
+      if ((m = p.match(/^\/api\/system-bot\/skills\/([^/]+)$/))) {
+        if (!fs.existsSync(botProfile.home)) return send(res, 404, { error: 'the bot has no profile of its own' });
+        const name = decodeURIComponent(m[1]);
+        if (req.method === 'GET') { const sk = readBotSkill(botProfile.home, name); return sk ? send(res, 200, sk) : send(res, 404, { error: 'not found' }); }
+        if (req.method === 'PUT') {
+          const { enabled } = await readJson(req);
+          if (typeof enabled !== 'boolean') return send(res, 400, { error: 'enabled: true or false' });
+          if (!setBotSkillEnabled(botProfile.home, name, enabled)) return send(res, 404, { error: 'not found' });
+          console.log(`system-bot: skill ${name} ${enabled ? 'on' : 'off'} (${actor})`);
+          return send(res, 200, botStatusView());
+        }
+        if (req.method === 'DELETE') {
+          if (!archiveBotSkill(botProfile.home, name)) return send(res, 404, { error: 'not found' });
+          console.log(`system-bot: skill ${name} archived (${actor})`);
+          return send(res, 200, botStatusView());
+        }
+      }
+      if ((m = p.match(/^\/api\/system-bot\/memory\/([0-9a-f]{12})$/)) && req.method === 'DELETE') {
+        if (!fs.existsSync(botProfile.home) || !removeMemoryEntry(botProfile.home, m[1])) return send(res, 404, { error: 'not found' });
+        console.log(`system-bot: memory entry removed (${actor})`);
+        return send(res, 200, botStatusView());
+      }
       if ((m = p.match(/^\/api\/system-bot\/actions\/([0-9a-f-]{36})\/undo$/)) && req.method === 'POST') {
         const a = systemBot.action(m[1]);
         if (!a) return send(res, 404, { error: 'not found' });
         if (!(await systemBot.undoAction(a.id, { by: actor }))) return send(res, 409, { error: a.undone ? 'already undone' : 'this action cannot be undone' });
         publishFeedback({ reaction: 'undo', cardId: a.cardId, title: a.title, action: a.kind, column: a.column });
-        if (a.postId && quick.has(a.postId)) { const c = cardById(a.postId); if (c) broadcast('quick', quickItem(c)); }
+        if (a.postId && quick.has(a.postId)) { const c = cardById(a.postId); if (c) broadcast('quick', quickItem(c)); broadcast('reload', { id: a.postId, final: true }); }
         return send(res, 200, botStatusView());
       }
       if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z]+)$/)) && req.method === 'POST') {
@@ -2338,7 +2509,7 @@ const server = http.createServer(async (req, res) => {
       const card = cardById(id);
       if (!card) return send(res, 404, { error: 'not found' });
       // A post of the system bot: its message is the thread until the user replies (ADR 0032).
-      if (isBotPost(id)) return send(res, 200, { session: card, messages: [botThreadMessage(quick.get(id))], hasMore: false });
+      if (isBotPost(id)) return send(res, 200, { session: card, messages: botThreadMessages(id), hasMore: false });
       // Follow the session live on our gateway socket (history comes from state.db). A chat reading a
       // thread through the MCP tools does not count as the thread open in the UI.
       if (!toolToken) openFollow = id;
@@ -2376,7 +2547,7 @@ const server = http.createServer(async (req, res) => {
       if (isBotPost(id)) {
         if (toolToken) return send(res, 403, { error: 'posts of the system bot are answered by people' });
         if (!quick.has(id)) return send(res, 404, { error: 'not found' });
-        return send(res, 200, await replyToBotPost(id, body));
+        try { return send(res, 200, await replyToBotPost(id, body)); } catch (err) { return send(res, err.status || 502, { error: err.message }); }
       }
       if (id.startsWith('draft:')) {
         const d = board.data.drafts[id];

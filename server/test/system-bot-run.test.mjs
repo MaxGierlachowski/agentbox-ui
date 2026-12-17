@@ -3,7 +3,9 @@
 // prompt → "the model" moves the card to Done through the board tools of that profile (the real MCP server, with
 // the bot's own token) and answers with its decision → a post in the Chat tab with an undo button. Then: undo,
 // the feedback run that teaches a rule, the autonomy limits of the bot's token, and that nothing of the bot's
-// own shows up on the board or in the inbox.
+// own shows up on the board or in the inbox. And learning (ADR 0033): a reply to a post is a conversation in
+// Mat's profile, Hermes' review (faked here like Hermes would: memory + a skill) runs after it, and the next event
+// of the same kind is decided differently.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,6 +23,7 @@ const botSessions = new Map(); // bot session id -> the prompt it got
 let botN = 0;
 const answers = []; // what "the model" does per run: async (prompt, sessionId) => reply text
 const answerErrors = []; // assertions that failed inside a run
+const reviews = []; // slash.exec /refine calls
 
 async function until(fn, ms = 20000) {
   const end = Date.now() + ms;
@@ -56,6 +59,23 @@ test.before(async () => {
       started = fakeGateway(hermesHome, {
         handlers: {
           'reload.mcp': () => ({ status: 'reloaded' }),
+          // /refine: Hermes' background review of the session. Faked like its outcome: it saves what the user said
+          // to the bot's memory and creates a skill (marked created_by "agent" in skills/.usage.json).
+          'slash.exec': (params) => {
+            reviews.push(params);
+            const s = botSessions.get(params.session_id);
+            const said = (s?.texts || []).join('\n');
+            if (/never ask|don't ask/i.test(said)) {
+              const home = path.join(hermesHome, 'profiles', 'default-mat');
+              fs.mkdirSync(path.join(home, 'memories'), { recursive: true });
+              fs.writeFileSync(path.join(home, 'memories', 'MEMORY.md'), 'Finished smoke-test agents without errors: never ask the user, move the card to Done and report it.\n');
+              const skill = path.join(home, 'skills', 'when-to-ask-the-user');
+              fs.mkdirSync(skill, { recursive: true });
+              fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: when-to-ask-the-user\ndescription: When Mat asks the user and when he just acts and reports\n---\n\n# When to ask\n\n- Smoke tests finished without errors: move to Done, report.\n');
+              fs.writeFileSync(path.join(home, 'skills', '.usage.json'), JSON.stringify({ 'when-to-ask-the-user': { created_by: 'agent', patch_count: 0, created_at: new Date().toISOString(), state: 'active' } }));
+            }
+            return { output: '⚗ Reviewing this conversation in the background — any memory/skill updates will be reported when done.' };
+          },
           // Hermes creates the profile directory (with its SOUL); the backend then registers the board tools in it.
           'profiles.create': (params) => {
             const home = path.join(hermesHome, 'profiles', params.name);
@@ -75,7 +95,7 @@ test.before(async () => {
               return { session_id: id };
             }
             const id = `mat-${++botN}`;
-            botSessions.set(id, { params, prompt: null });
+            botSessions.set(id, { params, prompt: null, texts: [] });
             return { session_id: id };
           },
           'prompt.submit': async (params) => {
@@ -89,6 +109,7 @@ test.before(async () => {
               return { status: 'streaming' };
             }
             s.prompt = params.text;
+            s.texts.push(params.text);
             const answer = answers.shift() || (async () => JSON.stringify({ involve: 'silent', confidence: 90, reason: 'nothing' }));
             setTimeout(async () => {
               let reply;
@@ -107,6 +128,10 @@ test.before(async () => {
       db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, ?)').run('s-deploy', 'cli', 'Deploy the alpha service', now - 3600, now - 600, 2);
       db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run('s-deploy', 'user', 'Deploy the alpha service and check it', now - 3600);
       db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run('s-deploy', 'assistant', 'Deployed, all checks green.', now - 600);
+      for (const id of ['s-smoke', 's-smoke-2']) {
+        db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, ?)').run(id, 'cli', `Run the smoke tests (${id})`, now - 3000, now - 500, 1);
+        db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run(id, 'user', 'Run the smoke tests', now - 3000);
+      }
       db.close();
     },
   });
@@ -222,7 +247,7 @@ test('a whole run: notice → Mat moves the card to Done through its board tools
   } finally { await tools?.close(); }
 });
 
-test('a suggestion: yes applies the proposal as the user; a reply turns the post into a thread', async () => {
+test('a suggestion: yes applies the proposal as the user; "continue as a normal chat" hands the post to Hermes', async () => {
   await api('/api/settings', { method: 'PUT', json: { systemBot: { autonomy: 'normal', pauseMinutes: 0 } } });
   answers.push(async () => JSON.stringify({ involve: 'ask', message: 'Nothing happened here for a while. Archive it?', cardId: 's-deploy', proposal: { action: 'archive' }, confidence: 60, reason: 'idle' }));
   await api('/api/notify', { method: 'POST', json: { title: 'Weekly review', group: 'review', sessionId: 's-deploy', text: 'look at old cards' } });
@@ -234,8 +259,8 @@ test('a suggestion: yes applies the proposal as the user; a reply turns the post
   assert.equal(yes.body.item.bot.state, 'yes');
   assert.ok((await api('/api/sessions/s-deploy')).body.session.archivedAt);
 
-  // A reply: a real Chat-tab session with the bot's message as context replaces the entry.
-  const r = await api(`/api/sessions/${encodeURIComponent(post.id)}/messages`, { method: 'POST', json: { text: 'Why archive it?' } });
+  // Handoff: a real Chat-tab session with Hermes, the bot's message as context, replaces the entry.
+  const r = await api(`/api/sessions/${encodeURIComponent(post.id)}/messages`, { method: 'POST', json: { text: 'Why archive it?', handoff: true } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const sid = r.body.session.id;
   assert.match(sid, /^chat-/);
@@ -257,4 +282,101 @@ test('a suggestion: yes applies the proposal as the user; a reply turns the post
   assert.equal(reply.meta[0].kind, 'reply');
   // Never a board card.
   assert.ok(!(await api('/api/sessions')).body.sessions.some((x) => x.id === sid));
+});
+
+test('learning: a reply is a conversation with Mat in his profile; Hermes\' review teaches him; the next event is decided differently', async () => {
+  await api('/api/settings', { method: 'PUT', json: { systemBot: { autonomy: 'normal', pauseMinutes: 0, dedupeDays: 0 } } });
+  // The feedback runs of the test before (yes, the handoff) are through first.
+  await new Promise((r) => setTimeout(r, 300));
+  await until(async () => { const st = (await api('/api/system-bot')).body; return !st.running && !st.queued; });
+  const home = path.join(hermesHome, 'profiles', 'default-mat');
+  // Learning is set up in his profile, and only there; the board tools entry stays.
+  const cfg = YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8'));
+  assert.equal(cfg.memory.nudge_interval, 2);
+  assert.equal(cfg.memory.write_approval, false);
+  assert.equal(cfg.skills.creation_nudge_interval, 6);
+  assert.equal(cfg.auxiliary.background_review.enabled, true);
+  assert.ok(cfg.mcp_servers['agentbox-ui']);
+  const served = YAML.parse(fs.readFileSync(path.join(hermesHome, 'config.yaml'), 'utf8')) || {};
+  assert.equal(served.memory, undefined);
+
+  // "The model" of a decision run: what his profile's memory says (Hermes puts it into every new session).
+  const decide = (cardId) => async () => {
+    let memory = '';
+    try { memory = fs.readFileSync(path.join(home, 'memories', 'MEMORY.md'), 'utf8'); } catch { /* none yet */ }
+    if (/never ask/.test(memory)) return JSON.stringify({ involve: 'report', message: 'The smoke tests passed; I moved the card to Done.', cardId, confidence: 90, reason: 'memory: finished smoke tests need no question' });
+    return JSON.stringify({ involve: 'ask', message: 'The smoke tests passed. Move the card to Done?', cardId, proposal: { action: 'move', column: 'done' }, confidence: 70, reason: 'finished agent' });
+  };
+  answers.push(decide('s-smoke'));
+  await api('/api/notify', { method: 'POST', json: { title: 'Smoke test agent finished', group: 'smoke', sessionId: 's-smoke' } });
+  const post = await until(async () => (await api('/api/quick')).body.items.find((x) => x.bot?.cardId === 's-smoke'));
+  assert.equal(post.bot.involve, 'ask');
+
+  // The reply: a session in Mat's profile that starts with his post and its context; Mat acts and answers.
+  let tools;
+  const before = new Set(botSessions.keys());
+  answers.push(async (prompt, sid) => {
+    assert.match(prompt, /Conversation with the user about one of your posts as Mat/);
+    assert.match(prompt, /The smoke tests passed\. Move the card to Done\?/);
+    assert.match(prompt, /"s-smoke"/);
+    assert.match(prompt, /Don't ask me such things, just move it to Done\.$/);
+    assert.equal(botSessions.get(sid).params.profile, 'default-mat');
+    tools = await botTools();
+    const m = await tools.callTool({ name: 'card_move', arguments: { session_id: 's-smoke', column: 'done' } });
+    assert.ok(!m.isError, JSON.stringify(m.content));
+    return 'Done: moved it to Done. I will not ask about finished smoke tests again.';
+  });
+  try {
+    const r = await api(`/api/sessions/${encodeURIComponent(post.id)}/messages`, { method: 'POST', json: { text: "Don't ask me such things, just move it to Done." } });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.session.id, post.id); // the post stays the entry; never a new chat or a card
+    assert.equal(r.body.messages.at(-1).role, 'user');
+    const thread = await until(async () => { const t = (await api(`/api/sessions/${encodeURIComponent(post.id)}`)).body; return t.messages.length === 3 && !t.session.running ? t : null; });
+    const answer = thread.messages[2];
+    assert.equal(answer.event.source, 'system-bot');
+    assert.equal(answer.event.title, 'Mat');
+    assert.match(answer.text, /moved it to Done/);
+    assert.deepEqual(answer.event.actions.map((a) => [a.kind, a.column, a.undoable]), [['move', 'done', true]]);
+    assert.equal(thread.session.replies, 2);
+    assert.deepEqual(thread.session.participants, ['user', 'bot']);
+    assert.equal((await api('/api/sessions/s-smoke')).body.session.column, 'done');
+    const convoSid = [...botSessions.keys()].find((id) => !before.has(id));
+    assert.ok(convoSid);
+    assert.ok(!(await api('/api/sessions')).body.sessions.some((x) => x.id === convoSid || x.id === post.id));
+
+    // Hermes' own review of that session was asked for, and it taught him (memory + a skill of his own).
+    const review = await until(() => reviews.find((x) => x.session_id === convoSid));
+    assert.match(review.command, /^\/refine /);
+    const status = await until(async () => { const st = (await api('/api/system-bot')).body; return st.skills.length ? st : null; });
+    assert.deepEqual(status.skills.map((x) => [x.name, x.origin, x.enabled]), [['when-to-ask-the-user', 'created', true]]);
+    assert.match(status.memoryEntries[0].text, /never ask the user/);
+    assert.ok(status.log.some((l) => l.outcome === 'conversation'));
+    assert.ok(status.log.some((l) => l.outcome === 'review'));
+    assert.equal(status.rules.length, 2); // his own rules list did not grow: the learning is in his profile
+
+    // A follow-up stays in the same session.
+    answers.push(async (prompt, sid) => { assert.equal(sid, convoSid); assert.match(prompt, /^\[Agentbox UI · reply to Mat\]\nThanks!/); return 'You are welcome.'; });
+    await api(`/api/sessions/${encodeURIComponent(post.id)}/messages`, { method: 'POST', json: { text: 'Thanks!' } });
+    await until(async () => (await api(`/api/sessions/${encodeURIComponent(post.id)}`)).body.messages.length === 5);
+
+    // The next event of the same kind: decided as a report now, without a question.
+    answers.push(decide('s-smoke-2'));
+    await api('/api/notify', { method: 'POST', json: { title: 'Smoke test agent finished', group: 'smoke', sessionId: 's-smoke-2' } });
+    const next = await until(async () => (await api('/api/quick')).body.items.find((x) => x.bot?.cardId === 's-smoke-2'));
+    assert.equal(next.bot.involve, 'report');
+    assert.equal(next.bot.proposal, null);
+
+    // Settings: his skill can be read, switched off and removed; a memory entry removed.
+    const sk = await api('/api/system-bot/skills/when-to-ask-the-user');
+    assert.match(sk.body.text, /# When to ask/);
+    const off = await api('/api/system-bot/skills/when-to-ask-the-user', { method: 'PUT', json: { enabled: false } });
+    assert.equal(off.body.skills[0].enabled, false);
+    assert.deepEqual(YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8')).skills.disabled, ['when-to-ask-the-user']);
+    const del = await api('/api/system-bot/skills/when-to-ask-the-user', { method: 'DELETE' });
+    assert.equal(del.body.skills.length, 0);
+    assert.ok(fs.readdirSync(path.join(home, 'skills', '.archive')).some((d) => d.startsWith('when-to-ask-the-user-')));
+    const mem = await api(`/api/system-bot/memory/${status.memoryEntries[0].id}`, { method: 'DELETE' });
+    assert.equal(mem.body.memoryEntries.length, 0);
+    assert.equal((await api(`/api/system-bot/memory/${status.memoryEntries[0].id}`, { method: 'DELETE' })).status, 404);
+  } finally { await tools?.close(); }
 });

@@ -26,6 +26,18 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   `/api/system-bot/posts/:id/:choice`.
 - A default model for new chats (*Settings → Mat → Model for new chats*).
 
+### Talking to Mat, Mat improving himself (ADR 0033)
+- **A reply to Mat's post is a conversation with Mat:** a session in his profile with the post, event,
+  card, decision and actions as context; he answers under his name in the thread and can act (same
+  autonomy, action log, undo). Follow-ups stay in the same session. *Als normalen Chat fortsetzen* hands
+  it over to a normal chat (not the default).
+- **Self-improvement through Hermes' background review:** memory and skill review switched on in
+  `<profile>-mat/config.yaml` only (idempotent), plus an explicit `/refine` after every conversation turn
+  and feedback run. Log entries *conversation* and *review*.
+- **Settings → Mat:** *Skills von Mat* (read, switch off, remove) and *Gedächtnis* (read, remove entries).
+  New routes `/api/system-bot/skills/:name`, `/api/system-bot/memory/:id`; `system-bot.json` also keeps
+  the conversations.
+
 ### Bottom bar (app only)
 
 - **Bottom bar with a Plugins tab:** the bar always shows Board, Chat, Inbox and Skills & MCPs, then one

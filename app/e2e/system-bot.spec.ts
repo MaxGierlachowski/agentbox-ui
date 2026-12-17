@@ -3,7 +3,8 @@
 // proposal "Auf Done", its log, actions, rules and memory in Settings → Mat). Its posts carry its name and tile,
 // never the user's; undo, yes, keep and later answer them; its thread opens with its message; Settings show
 // and edit it. With SHOTS_DIR set, the last tests write $SHOTS_DIR/<project>/<scheme>-<form>-<view>.png
-// (desktop 1440×900, phone 390×844, light and dark; docs/images/system-bot/).
+// (desktop 1440×900, phone 390×844, light and dark; docs/images/system-bot/). ADR 0033: a reply is a conversation
+// with Mat (demo post sysbot:demo-3 has one, with what he did); Settings show his skills and memory.
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
 const FIXED = new Date('2026-12-14T10:20:00+01:00')
@@ -14,6 +15,7 @@ const FORMS = {
 } as const
 const REPORT = 'sysbot:demo-1'
 const ASK = 'sysbot:demo-2'
+const CONVO = 'sysbot:demo-3'
 
 async function open(page: Page, query = 'tab=chat') {
   await page.clock.setFixedTime(FIXED)
@@ -123,9 +125,55 @@ test('phone: Mat in the Chat tab and Settings → Mat', async ({ browser }, info
   await ctx.close()
 })
 
+test('a conversation with Mat: the reply and his answer with what he did; a new reply goes to Mat, or to Hermes when switched', async ({ page }) => {
+  await open(page)
+  await expect(row(page, CONVO)).toContainText('2 Antworten', { timeout: 20_000 })
+  await open(page, `tab=chat&thread=${CONVO}`)
+  const notes = page.getByTestId('bot-note').filter({ visible: true })
+  await expect(notes).toHaveCount(2, { timeout: 20_000 })
+  await expect(page.getByText('Sowas musst du nicht fragen.', { exact: false }).filter({ visible: true })).toBeVisible()
+  await expect(notes.filter({ hasText: 'Erledigt, die Karte steht auf Done.' })).toHaveCount(1)
+  await expect(page.getByTestId('bot-note-actions').filter({ visible: true })).toContainText('Nach Done verschoben')
+  await expect(page.getByTestId('bot-note-undo-demo-act-2').filter({ visible: true })).toBeVisible()
+  // Replies go to Mat by default; the switch sends to Hermes as a normal chat instead.
+  const target = page.getByTestId('bot-reply-target').filter({ visible: true })
+  await expect(target).toContainText('Antwort geht an Mat')
+  await page.getByTestId('bot-handoff').filter({ visible: true }).click()
+  await expect(target).toContainText('Antwort geht an Hermes, als normaler Chat')
+  await page.getByTestId('bot-handoff').filter({ visible: true }).click()
+  await expect(target).toContainText('Antwort geht an Mat')
+  const input = page.getByPlaceholder('Mat antworten …').filter({ visible: true })
+  await input.fill('Bei Backups bitte nur Fehler melden.')
+  await input.press('Enter')
+  await expect(page.getByText('Bei Backups bitte nur Fehler melden.', { exact: true }).filter({ visible: true })).toBeVisible()
+  await expect(notes).toHaveCount(3)
+  await expect(notes.filter({ hasText: 'So mache ich das ab jetzt' })).toHaveCount(1)
+})
+
+test('Settings → Mat: his skills (read, off, remove) and his memory (remove an entry)', async ({ page }) => {
+  page.on('dialog', (d) => d.accept())
+  await open(page, 'settings=bot')
+  const skills = page.getByTestId('bot-skills')
+  await expect(skills).toContainText('judging-board-events', { timeout: 20_000 })
+  await expect(skills).toContainText('angelegt')
+  await expect(skills).toContainText('angepasst')
+  await expect(skills).toContainText('Dazu 24 Skills aus dem geklonten Profil')
+  await page.getByTestId('bot-skill-open-judging-board-events').click()
+  await expect(page.getByTestId('bot-skill-text-judging-board-events')).toContainText('Exporte und Berichte ohne Fehler')
+  await page.getByTestId('bot-skill-enabled-when-to-ask-the-user').click()
+  await expect(page.getByTestId('bot-skill-when-to-ask-the-user').locator('.line-through')).toHaveCount(1)
+  await page.getByTestId('bot-skill-remove-when-to-ask-the-user').click()
+  await expect(page.getByTestId('bot-skill-when-to-ask-the-user')).toHaveCount(0)
+  const memory = page.getByTestId('bot-memory')
+  await expect(memory).toContainText('Fehlerfreie Exporte')
+  await memory.getByTestId(/^bot-memory-remove-/).first().click()
+  await expect(memory).not.toContainText('Fehlerfreie Exporte')
+  await expect(memory).toContainText('Backup-Meldungen')
+})
+
 for (const scheme of SCHEMES) {
   for (const form of Object.keys(FORMS) as (keyof typeof FORMS)[]) {
-    test(`${scheme} ${form}: screenshots of Mat's report, his question, Settings → Mat and the board`, async ({ browser }, info) => {
+    test(`${scheme} ${form}: screenshots of Mat's report, his question, a conversation, Settings → Mat (skills, memory, log) and the board`, async ({ browser }, info) => {
       test.skip(!process.env.SHOTS_DIR, 'only with SHOTS_DIR')
       test.setTimeout(120_000)
       const dir = `${process.env.SHOTS_DIR}/${info.project.name}`
@@ -141,9 +189,17 @@ for (const scheme of SCHEMES) {
       await shot('chat-report-undo')
       await row(page, ASK).scrollIntoViewIfNeeded()
       await shot('chat-question')
+      await open(page, `tab=chat&thread=${CONVO}`)
+      await expect(page.getByTestId('bot-note').filter({ visible: true })).toHaveCount(2, { timeout: 20_000 })
+      await shot('chat-conversation')
       await open(page, 'settings=bot')
       await expect(page.getByTestId('bot-settings').filter({ visible: true })).toBeVisible({ timeout: 20_000 })
       await shot('settings-mat')
+      await page.getByTestId('bot-skill-open-judging-board-events').filter({ visible: true }).click()
+      await page.getByTestId('bot-skills').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-skills')
+      await page.getByTestId('bot-memory').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-memory')
       await page.getByTestId('bot-log').filter({ visible: true }).scrollIntoViewIfNeeded()
       await shot('settings-mat-log')
       await open(page, 'tab=board')

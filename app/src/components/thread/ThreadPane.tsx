@@ -6,8 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { ActivityIndicator, Pressable, View } from 'react-native'
 import { useNavigation } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AlarmClock, Archive, ArchiveRestore, ArrowLeft, Bot, Check, Columns3, MessagesSquare, X } from 'lucide-react-native'
-import { COLUMNS, type Column, type FileInfo, type OutgoingMessage, type PaseoChip, type ThreadMessage } from '@shared/types'
+import { AlarmClock, Archive, ArchiveRestore, ArrowLeft, Bot, Check, Columns3, MessagesSquare, Undo2, X } from 'lucide-react-native'
+import { COLUMNS, type Column, type FileInfo, type OutgoingMessage, type PaseoChip, type QuickChat, type ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { threadSummary } from '@shared/quick-chat'
 import { Text } from '@/components/ui/text'
@@ -17,6 +17,7 @@ import { MessageView } from '@/components/MessageView'
 import { Markdown } from '@/components/Markdown'
 import { PendingPrompt } from '@/components/PendingPrompt'
 import { Composer } from '@/components/Composer'
+import { Spinner } from '@/components/ui/spinner'
 import { Lightbox } from '@/components/Lightbox'
 import { FilePreview } from '@/components/files/FilePreview'
 import { FileOpenContext } from '@/components/files/FileChip'
@@ -28,7 +29,7 @@ import { COLUMN_COLOR, StatusDot, agentBusy, sourceIcon } from '@/components/sta
 import { ThreadList, type OlderPages, type Row, type ThreadListHandle } from './ThreadList'
 import { LimitBanner, LimitHeaderChip } from '@/components/LimitIndicator'
 import { SUMMARY_PILL_SPACE, SummaryPill, useSummaryPill } from './SummaryPill'
-import { archiveCard, clearHighlight, getState, interrupt, isQuick, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, useStore } from '@/lib/store'
+import { archiveCard, clearHighlight, getState, interrupt, isQuick, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, toast, useStore } from '@/lib/store'
 import { snoozeFrom } from '@/components/snooze/Snooze'
 import { closeThread, showPaseo, showThread } from '@/lib/nav'
 import { openMenu } from '@/lib/menu'
@@ -104,6 +105,9 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
   const archived = useStore((s) => !!sessionOf(s, sessionId)?.archivedAt)
   const ready = useTransitionDone(embedded)
   const chips = session?.paseo?.length ? session.paseo : NO_CHIPS
+  // A post of the system bot (ADR 0033): replies go to it; "continue as a normal chat" sends to Hermes instead.
+  const botName = (session as QuickChat | undefined)?.bot?.name ?? null
+  const [handoff, setHandoff] = useState(false)
 
   useEffect(() => { if (openId !== sessionId) openThread(sessionId) }, [sessionId])
   // Leaving the thread screen: stop treating it as open (live messages, toasts for its own turns).
@@ -116,14 +120,16 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
     if (streaming) out.push({ key: 'stream', kind: 'stream', text: streaming })
     // Chat tab: the message, then a line with the number of replies, then the replies (like Slack's thread).
     // Only once the thread is loaded back to its message (older pages pending: not the first one yet).
-    const first = quick && !hasMoreOlder ? messages.findIndex((m) => m.role === 'user') : -1
-    const replies = first >= 0 ? threadSummary(messages).replies : 0
+    // A post of the system bot: its message opens the thread, every later message (the user's, its answers)
+    // is a reply of the conversation (ADR 0033).
+    const first = quick && !hasMoreOlder ? (botName ? 0 : messages.findIndex((m) => m.role === 'user')) : -1
+    const replies = first >= 0 ? (botName ? messages.length - 1 : threadSummary(messages).replies) : 0
     for (let i = messages.length - 1; i >= 0; i--) {
       if (i === first && replies) out.push({ key: 'replies', kind: 'replies', n: replies })
       out.push({ key: rowKey(messages[i]), kind: 'msg', m: messages[i] })
     }
     return out
-  }, [messages, streaming, session?.pending, quick, hasMoreOlder])
+  }, [messages, streaming, session?.pending, quick, hasMoreOlder, botName])
 
   // Paging back through a long thread (lib/thread-window.ts).
   const older = useMemo<OlderPages>(() => ({ more: hasMoreOlder, loading: loadingOlder, load: (beforePrepend) => loadOlderMessages(sessionId, beforePrepend) }), [hasMoreOlder, loadingOlder, sessionId])
@@ -159,7 +165,11 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
   const openFile = useCallback((f: FileInfo) => setFile(f), [])
   // The composer's send path, also used by the Summary pill.
   const submit = async (msg: OutgoingMessage) => {
-    const next = await sendMessage(sessionId, msg)
+    if (botName && !handoff && (msg.images.length || msg.audio || msg.files?.length)) {
+      toast(t('Bilder, Dateien und Sprache gehen an Hermes: „Als normalen Chat fortsetzen“'), 'error')
+      return false
+    }
+    const next = await sendMessage(sessionId, botName && handoff ? { ...msg, handoff: true } : msg)
     if (!next) return false // not delivered: the composer keeps the message (and a voice take)
     if (next !== sessionId) showThread(next, { replace: true })
   }
@@ -267,13 +277,31 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
         </View>
         <View className="bg-background">
           {session?.limit && !session.pending?.length && <LimitBanner limit={session.limit} className="mx-3 mt-2" />}
+          {!!botName && (
+            <View className="flex-row flex-wrap items-center gap-2 px-4 pt-2" testID="bot-reply-target">
+              {!!session?.running && (
+                <View className="flex-row items-center gap-1.5" testID="bot-answering">
+                  <Spinner /><Text className="text-label text-muted-foreground">{t('{name} antwortet …', { name: botName })}</Text>
+                  <Text className="text-label text-muted-foreground">·</Text>
+                </View>
+              )}
+              <Text className="text-label text-muted-foreground">{handoff ? t('Antwort geht an Hermes, als normaler Chat') : t('Antwort geht an {name}', { name: botName })}</Text>
+              <Pressable onPress={() => { haptic('select'); setHandoff((h) => !h) }} accessibilityRole="switch" accessibilityState={{ checked: handoff }} testID="bot-handoff"
+                className={cn('flex-row items-center gap-1 rounded-md px-1.5 web:hover:bg-muted', embedded ? 'py-0.5' : 'min-h-9 py-1')}>
+                <Icon as={handoff ? Undo2 : MessagesSquare} size={12} tone="primary" />
+                <Text className="text-label font-medium text-primary">{handoff ? t('Doch an {name}', { name: botName }) : t('Als normalen Chat fortsetzen')}</Text>
+              </Pressable>
+            </View>
+          )}
           <Composer
             key={sessionId}
             draftKey={sessionId}
             autoFocus={embedded}
-            running={session?.running}
+            // While the bot answers, the composer waits; there is nothing to stop on the user's side.
+            running={botName ? false : session?.running}
             onStop={() => interrupt(sessionId)}
             onSend={submit}
+            placeholder={botName && !handoff ? t('{name} antworten …', { name: botName }) : undefined}
           />
         </View>
       </KeyboardAvoider>
