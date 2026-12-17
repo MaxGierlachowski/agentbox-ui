@@ -20,6 +20,7 @@ import { DEFAULT_HEARTBEAT_MS, isQuiet, newerBuild, ResyncGate, type Hello } fro
 import { handledBuild, markBuildHandled, reloadPage, runningBuild, servesThisUi } from './ui-build'
 import { unsentState } from './unsent'
 import { perfStart } from './perf'
+import { reuse } from './reuse'
 
 export type Auth = 'unknown' | 'unpaired' | 'connecting' | 'ok' | 'refused' | 'offline'
 /** board, inbox or a plugin tab (`plugin:<id>`, shared/plugins.ts). */
@@ -135,8 +136,14 @@ const set = (patch: Partial<State> | ((s: State) => Partial<State>)) => {
 export const getState = () => state
 /** Plain subscription outside React (keep-alive policy). */
 export const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
+/**
+ * A slice of the state; re-renders when `select` returns a different value (Object.is). `select` must return
+ * the same object for the same state: a primitive, a slice of it, or something memoized on its input
+ * (docs/performance.md). The subscription is one stable function: an inline one would make React
+ * unsubscribe and subscribe again on every render of every component that reads the store.
+ */
 export function useStore<T>(select: (s: State) => T): T {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => select(state))
+  return useSyncExternalStore(subscribe, () => select(state))
 }
 
 /** A tap opens `sessionId`'s chat, else `itemId`'s inbox entry (an automation without a chat). `action`: a button (e.g. Undo). */
@@ -347,8 +354,8 @@ export async function loadSessions(throwing = false, reset = false, quiet = fals
     if (gen !== generation) return true
     const first = Object.fromEntries(page.sessions.map((s) => [s.id, s]))
     set((st) => paged
-      ? { gateway: page.gateway, sessions: { ...st.sessions, ...first }, boardAt: Date.now() }
-      : { gateway: page.gateway, sessions: first, nextCursor: page.nextCursor ?? null, boardAt: Date.now() })
+      ? { gateway: page.gateway, sessions: reuse(st.sessions, { ...st.sessions, ...first }), boardAt: Date.now() }
+      : { gateway: page.gateway, sessions: reuse(st.sessions, first), nextCursor: page.nextCursor ?? null, boardAt: Date.now() })
     if (page.archivedCount != null) setArchiveCount(page.archivedCount)
     persistBoard()
     pickColumn(page.sessions)
@@ -481,7 +488,7 @@ export async function loadQuick(quiet = false) {
     set((st) => {
       const fresh = Object.fromEntries(r.items.map((x) => [x.id, x]))
       const keep = Object.fromEntries(Object.entries(st.quick.items).filter(([id]) => quickPaged || id.startsWith('local:')))
-      return { quick: { ...st.quick, items: { ...keep, ...fresh }, nextCursor: quickPaged ? st.quick.nextCursor : r.nextCursor, profile: r.profile, loaded: true } }
+      return { quick: { ...st.quick, items: reuse(st.quick.items, { ...keep, ...fresh }), nextCursor: quickPaged ? st.quick.nextCursor : r.nextCursor, profile: r.profile, loaded: true } }
     })
     persistQuick()
   } catch (err) {
@@ -840,7 +847,7 @@ export async function loadInbox(quiet = false) {
   try {
     const r = await track(api<{ open: OpenItem[]; items: InboxItem[]; unread: number; paseo: { connected: boolean; canRespond: boolean } }>('/api/inbox'), quiet)
     for (const x of [...r.open, ...r.items]) if (x.quick) markQuick(x.sessionId)
-    set({ inbox: { ...r, loaded: true } })
+    set((st) => ({ inbox: reuse(st.inbox, { ...r, loaded: true }) }))
     persistInbox()
   } catch (err) { handle(err, true) }
 }
