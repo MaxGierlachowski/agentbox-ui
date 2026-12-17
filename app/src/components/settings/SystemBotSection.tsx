@@ -3,9 +3,9 @@
 // its memory (read only), what it did (each action with undo) and its log. All of it is the backend's
 // (GET/PUT /api/settings, /api/system-bot/*), so every device shows the same.
 import { useEffect, useState } from 'react'
-import { View } from 'react-native'
-import { Plus, Trash2, Undo2 } from 'lucide-react-native'
-import type { BotEventKind, HermesSettings, ModelOptions, SettingsView, SystemBotStatus } from '@shared/types'
+import { Pressable, View } from 'react-native'
+import { ChevronRight, Plus, Trash2, Undo2 } from 'lucide-react-native'
+import type { BotEventKind, BotSkill, HermesSettings, ModelOptions, SettingsView, SystemBotStatus } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -15,7 +15,9 @@ import { Segmented } from '@/components/ui/segmented'
 import { Badge } from '@/components/ui/badge'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { actionText } from '@/components/chat/BotPost'
-import { loadBotSettings, saveBotRules, saveBotSettings, undoBotAction } from '@/lib/store'
+import { loadBotSettings, readBotSkill, removeBotMemory, removeBotSkill, saveBotRules, saveBotSettings, toggleBotSkill, undoBotAction } from '@/lib/store'
+import { confirm } from '@/lib/confirm'
+import { Markdown } from '@/components/Markdown'
 import { DEFAULT_MODEL, decodeChoice, encodeChoice } from '@/lib/models'
 import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -71,6 +73,30 @@ function TextField({ value, onSave, testID, className, placeholder }: { value: s
   useEffect(() => setText(value), [value])
   const commit = () => { if (text.trim() && text.trim() !== value) onSave(text.trim()); else setText(value) }
   return <Input value={text} onChangeText={setText} onBlur={commit} onSubmitEditing={commit} placeholder={placeholder} className={className} testID={testID} />
+}
+
+/** One skill of the bot: name, what it is for, made or patched by it; tap shows its SKILL.md. */
+function SkillRow({ skill, onToggle, onRemove }: { skill: BotSkill; onToggle: (v: boolean) => void; onRemove: () => void }) {
+  const [text, setText] = useState<string | null>(null)
+  const open = () => { if (text != null) { setText(null); return } readBotSkill(skill.name).then((r) => setText(r.text)).catch((e) => setText(String(e?.message || e))) }
+  return (
+    <View testID={`bot-skill-${skill.name}`}>
+      <SettingRow
+        label={(
+          <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={t('Skill „{name}“ lesen', { name: skill.name })} className="flex-row items-center gap-1.5" testID={`bot-skill-open-${skill.name}`}>
+            <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: text != null ? '90deg' : '0deg' }] }} />
+            <Text className={cn('font-mono font-medium', D ? 'text-dense' : 'text-touch', !skill.enabled && 'text-muted-foreground line-through')} numberOfLines={1}>{skill.name}</Text>
+            <Badge variant={skill.origin === 'created' ? 'info' : 'muted'} size="sm"><Text>{skill.origin === 'created' ? t('angelegt') : t('angepasst')}</Text></Badge>
+          </Pressable>
+        )}
+        description={[skill.description, skill.at ? relTime(Date.parse(skill.at) / 1000) : ''].filter(Boolean).join(' · ')}
+      >
+        <Switch value={skill.enabled} onValueChange={onToggle} accessibilityLabel={t('Skill „{name}“ an', { name: skill.name })} testID={`bot-skill-enabled-${skill.name}`} />
+        <Button variant="ghost" size="icon" onPress={onRemove} accessibilityLabel={t('Skill entfernen')} testID={`bot-skill-remove-${skill.name}`}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
+      </SettingRow>
+      {text != null && <View className="mx-4 mb-3 rounded-md border border-border bg-muted/40 p-3" testID={`bot-skill-text-${skill.name}`}><Markdown text={text.replace(/^---\n[\s\S]*?\n---\n?/, '').trim()} /></View>}
+    </View>
+  )
 }
 
 export function SystemBotSection() {
@@ -170,12 +196,32 @@ export function SystemBotSection() {
         <SettingRow label={t('Heute')} description={status.running ? t('Läuft gerade') : status.queued ? t('{n} Ereignisse warten', { n: status.queued }) : t('Nichts in der Warteschlange')}>
           <Text className="text-xs text-muted-foreground">{t('{n} von {max} Posts', { n: status.postsToday, max: bot.budgetPerDay })}</Text>
         </SettingRow>
-        <SettingRow label={t('Gedächtnis')} description={status.memory ? undefined : t('Noch leer')} stack>
-          {!!status.memory && <Text selectable className="max-h-48 rounded-md border border-border bg-muted/40 p-2 font-mono text-xs" testID="bot-memory">{status.memory}</Text>}
-        </SettingRow>
       </SettingsGroup>
 
-      <SettingsGroup title={t('Regeln')} description={t('Was {name} aus deinem Feedback gelernt hat (Rückgängig, Antworten, Behalten, eigenes Verschieben). Bearbeite oder lösche, was nicht stimmt.', { name: bot.name })} testID="bot-rules">
+      <SettingsGroup
+        title={t('Skills von {name}', { name: bot.name })}
+        description={t('Hermes schaut nach Gesprächen mit dir und nach deinem Feedback auf das Gesagte zurück und legt dabei Skills an oder passt sie an. Die nächsten Läufe von {name} laden sie.', { name: bot.name })}
+        testID="bot-skills"
+        footer={status.inheritedSkills ? <Text className="px-1 text-xs text-muted-foreground">{t('Dazu {n} Skills aus dem geklonten Profil', { n: status.inheritedSkills })}</Text> : undefined}
+      >
+        {!status.skills?.length && <SettingRow label={t('Noch keine eigenen Skills')} />}
+        {(status.skills || []).map((sk) => (
+          <SkillRow key={sk.name} skill={sk}
+            onToggle={(v) => withStatus(toggleBotSkill(sk.name, v))}
+            onRemove={async () => { if (await confirm(t('Skill „{name}“ entfernen?', { name: sk.name }), t('Er wird archiviert (skills/.archive im Profil von {bot}) und nicht mehr geladen.', { bot: bot.name }), t('Entfernen'))) withStatus(removeBotSkill(sk.name)) }} />
+        ))}
+      </SettingsGroup>
+
+      <SettingsGroup title={t('Gedächtnis')} description={t('Was {name} sich in seinem Hermes-Gedächtnis gemerkt hat. Entferne Einträge, die nicht mehr stimmen.', { name: bot.name })} testID="bot-memory">
+        {!(status.memoryEntries || []).length && <SettingRow label={t('Noch leer')} />}
+        {(status.memoryEntries || []).map((e) => (
+          <SettingRow key={e.id} label={<Text selectable className={cn(D ? 'text-dense' : 'text-touch')} testID={`bot-memory-${e.id}`}>{e.text}</Text>}>
+            <Button variant="ghost" size="icon" onPress={() => withStatus(removeBotMemory(e.id))} accessibilityLabel={t('Eintrag entfernen')} testID={`bot-memory-remove-${e.id}`}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
+          </SettingRow>
+        ))}
+      </SettingsGroup>
+
+      <SettingsGroup title={t('Regeln')} description={t('Ausdrückliche Regeln, die in jedem Lauf von {name} stehen: deine eigenen und die, die er aus deinem Feedback ableitet. Bearbeite oder lösche, was nicht stimmt. Sein eigentliches Lernen steckt in seinen Skills und seinem Gedächtnis.', { name: bot.name })} testID="bot-rules">
         {rules.map((r) => (
           <SettingRow key={r.id} label={<TextField value={r.text} onSave={(text) => editRule(r.id, text)} className="flex-1" testID={`bot-rule-${r.id}`} />} description={`${r.by === 'user' ? t('von dir') : t('gelernt')} · ${relTime(r.at / 1000)}`}>
             <Button variant="ghost" size="icon" onPress={() => dropRule(r.id)} accessibilityLabel={t('Regel löschen')} testID={`bot-rule-delete-${r.id}`}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>

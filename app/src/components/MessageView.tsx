@@ -1,7 +1,7 @@
 import { memo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { showAgents } from '@/lib/nav'
-import { AlertTriangle, Archive, Bell, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, RotateCcw, ShieldCheck, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
+import { AlertTriangle, Archive, Bell, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
 import type { AgentChip, Attachment, ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { Text } from '@/components/ui/text'
@@ -10,14 +10,15 @@ import { Markdown } from './Markdown'
 import { MediaAudio, MediaImage } from './Media'
 import { FileCard } from './files/FileChip'
 import { AGENT_STATE, agentStateLabel } from './status'
-import { retryOutbox } from '@/lib/store'
+import { retryOutbox, undoBotAction } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { shadow } from '@/lib/shadow'
 import { agentIcon, agentKindLabel } from '@/lib/agents'
-import { BotAvatar } from './chat/BotPost'
+import { BotAvatar, actionText } from './chat/BotPost'
+import { Button } from '@/components/ui/button'
 
 // Desktop: hover reveals an assistant message's time (CSS for data-hk-msg / data-hk-ts in PlatformShell.web.tsx).
 const HOVER_MSG = D ? ({ dataSet: { hkMsg: '' } } as object) : {}
@@ -63,12 +64,29 @@ function EventCard({ m }: { m: ThreadMessage }) {
 /** The system bot's message at the top of a thread it started (ADR 0032): its tile, its name, the full text. */
 function BotNote({ m }: { m: ThreadMessage }) {
   const name = m.event!.title || 'Mat'
+  const actions = m.event!.actions || []
   return (
     <View className="flex-row items-start gap-2.5" testID="bot-note">
       <BotAvatar name={name} size={28} />
       <View className="min-w-0 flex-1 gap-0.5">
         <Text className="text-meta text-muted-foreground" numberOfLines={1}>{name} · {t('System-Bot')}{m.ts ? `  ·  ${clock(m.ts)}` : ''}</Text>
         {!!m.text && <Markdown text={m.text} />}
+        {/* What it did in this turn of the conversation (ADR 0034), each undoable like in its posts. */}
+        {actions.length > 0 && (
+          <View className="mt-1 gap-1" testID="bot-note-actions">
+            {actions.map((a) => (
+              <View key={a.id} className="flex-row flex-wrap items-center gap-2">
+                <Icon as={a.undone ? Undo2 : Check} size={12} tone="muted-foreground" />
+                <Text className={cn('text-label text-muted-foreground', a.undone && 'line-through')}>{actionText(a)}{a.title ? ` · ${a.title}` : ''}</Text>
+                {a.undoable && !a.undone && (
+                  <Button variant="outline" size="sm" onPress={() => undoBotAction(a.id).catch(() => {})} testID={`bot-note-undo-${a.id}`}>
+                    <Icon as={Undo2} size={14} /><Text>{t('Rückgängig')}</Text>
+                  </Button>
+                )}
+              </View>
+            ))}
+          </View>
+        )}
       </View>
     </View>
   )

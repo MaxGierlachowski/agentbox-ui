@@ -437,7 +437,7 @@ export class DemoBackend implements Backend {
     if (opts.longThread) addLongThread(this.data, opts.longThread)
     if (opts.board) addBoard(this.data, opts.board)
     // The system bot (Mat, ADR 0032): Settings → Mat always; switched on with posts in the feed with /demo?bot=1.
-    this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null })
+    this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null, emit: (event, data) => this.emit(event, data), later: (ms, fn) => this.later(ms, fn) })
     this.plugins = createDemoPlugins({
       on: opts.plugins !== false,
       enable: opts.enable,
@@ -578,7 +578,7 @@ export class DemoBackend implements Backend {
       if (!m[2] && method === 'GET') return reply(200, { session: this.bot.item(id), messages: this.bot.thread(id), hasMore: false })
       if (m[2] === '/snooze') { const item = this.bot.patch(id, method === 'PUT' ? { snoozedUntil: Math.round(Number(body.until)), archivedAt: undefined } : { snoozedUntil: undefined }); return reply(200, { session: item, item }) }
       if (m[2] === '/archive') { const item = this.bot.patch(id, method === 'PUT' ? { archivedAt: now(), snoozedUntil: undefined } : { archivedAt: undefined }); return reply(200, { session: item, item }) }
-      if (m[2] === '/messages' && method === 'POST') return reply(409, { error: L('Replies to Mat need a real backend.', 'Antworten an Mat brauchen ein echtes Backend.') })
+      if (m[2] === '/messages' && method === 'POST') { const r = this.bot.reply(id, body as { text?: string; handoff?: boolean }); return reply(r.status, r.body) }
       return reply(200, { messages: [], hasMore: false })
     }
     // Archived cards (ADR 0028) only in the archive's list; the board gets their count.
