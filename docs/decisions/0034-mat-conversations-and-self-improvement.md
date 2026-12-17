@@ -1,4 +1,4 @@
-# 0033 – Talking to Mat, and Mat improving himself through Hermes' background review
+# 0034 – Talking to Mat, and Mat improving himself through Hermes' background review
 
 - Status: accepted (extends [0032](0032-system-bot.md); keeps [0022](0022-chat-tab-apart-from-the-board.md))
 - Date: 2026-12-17

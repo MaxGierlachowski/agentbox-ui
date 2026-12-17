@@ -3,7 +3,7 @@
 // with MESSAGES messages each), so reads stay synchronous and the first frame renders from the cache.
 const MESSAGES = 80
 const THREADS = 40
-const PASEO = 20
+const AGENTS = 20
 
 type Entry<T> = { at: number; data: T }
 const DB = 'hermes-cache'
@@ -70,9 +70,9 @@ export function writeCache<T>(key: string, data: T, delayMs = 400) {
   }, delayMs))
 }
 
-/** Keeps the newest entries of one family (thread:…, paseo:…). */
+/** Keeps the newest entries of one family (thread:…, agents:…). */
 function prune(family: string) {
-  const keep = family === 'thread' ? THREADS : PASEO
+  const keep = family === 'thread' ? THREADS : AGENTS
   const keys = [...mem.entries()].filter(([k]) => k.startsWith(`${family}:`)).sort((a, b) => b[1].at - a[1].at)
   for (const [k] of keys.slice(keep)) { mem.delete(k); put(k, null) }
 }

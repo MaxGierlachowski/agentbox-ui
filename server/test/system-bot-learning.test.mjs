@@ -1,4 +1,4 @@
-// Mat's conversations and self-improvement (ADR 0033) without a gateway: a reply is a conversation (first turn
+// Mat's conversations and self-improvement (ADR 0034) without a gateway: a reply is a conversation (first turn
 // with the post and its context, later turns plain, one session), it waits for a running decision run, its
 // actions belong to it, Hermes' review is asked for after it and after feedback; and the bot's profile module
 // (learning switches in its config.yaml, its own skills from skills/.usage.json, memory entries).

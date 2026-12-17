@@ -1,7 +1,7 @@
 import { memo } from 'react'
 import { View } from 'react-native'
 import { CircleHelp, Cpu, FlaskConical, MessageSquare, Pin, ShieldAlert } from 'lucide-react-native'
-import type { PaseoChip, Session } from '@shared/types'
+import type { AgentChip as AgentChipData, Session } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { CardShell } from '@/components/ui/card'
@@ -18,10 +18,10 @@ import { ArchivedBadge } from './archive/Archive'
 const ICON = D ? 12 : 13
 const META = D ? 'text-meta text-muted-foreground' : 'text-xs text-muted-foreground'
 
-function AgentChip({ a }: { a: PaseoChip }) {
+function AgentChip({ a }: { a: AgentChipData }) {
   const st = AGENT_STATE[a.state] || AGENT_STATE.unknown
   return (
-    <View className={cn('max-w-full flex-row items-center gap-1 rounded-md border border-border bg-muted/40 px-1.5 py-0.5', a.archived && 'opacity-50')}>
+    <View testID={`agent-chip-${a.provider || 'agent'}`} className={cn('max-w-full flex-row items-center gap-1 rounded-md border border-border bg-muted/40 px-1.5 py-0.5', a.archived && 'opacity-50')}>
       <Icon as={agentIcon(a)} size={12} tone="muted-foreground" />
       <View className={cn('h-1.5 w-1.5 rounded-full', st.dot)} />
       <Text className={cn('shrink text-meta text-muted-foreground', st.text)} numberOfLines={1}>{a.title || a.id.slice(0, 8)}</Text>
@@ -32,7 +32,7 @@ function AgentChip({ a }: { a: PaseoChip }) {
 /** One chat as a card (web: board/SessionCard.tsx). */
 export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }: { s: Session; onPress: () => void; onLongPress?: () => void }) {
   const pending = s.pending?.[0]
-  const active = s.paseo?.filter((a) => !a.archived && a.rel !== 'watches') ?? []
+  const active = s.agents?.filter((a) => !a.archived && a.rel !== 'watches') ?? []
   const SourceIcon = sourceIcon(s.source)
   return (
     <CardShell onPress={onPress} onLongPress={onLongPress} className={cn('gap-2', pending && (D ? 'border-l-2 border-l-warning' : 'border-l-[3px] border-l-warning'), s.archivedAt && 'opacity-60')}>

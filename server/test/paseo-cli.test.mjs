@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linkRel, mergeLink, outputIds, paseoCliCalls, paseoTerminal } from '../src/paseo-cli.mjs';
+import { linkRel, mergeLink, outputIds, paseoCliCalls, paseoTerminal } from '../plugins/paseo/host/cli.mjs';
 
 const ID = '98413df6-9375-4819-9d11-7252746a4028';
 const OLD = '4057dd31-fc6e-4382-ad35-a805866adb50';

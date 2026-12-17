@@ -7,7 +7,7 @@
 //   --user <name>              account the service runs as (default: the current user)
 //   --group <name>             group (default: the user's primary group)
 //   --environment-file <file>  EnvironmentFile= with the AGENTBOX_UI_* settings; put secrets
-//                              (AGENTBOX_UI_PROXY_SECRET, PASEO_MCP_TOKEN, …) here, never on the command line
+//                              (AGENTBOX_UI_PROXY_SECRET, plugin tokens, …) here, never on the command line
 //   --working-dir <dir>        WorkingDirectory= (default: this checkout / unpacked release)
 //   --node <path>              node binary (default: the node running this script)
 //   --name <name>              service description suffix (default: agentbox-ui)
@@ -71,7 +71,7 @@ export function renderUnit(opts = {}) {
     'Restart=on-failure',
     'RestartSec=2',
     // The backend binds to loopback and needs read access to HERMES_HOME (state.db, gateway.sock) and
-    // Paseo's temp attachment dirs, so /home and /tmp stay visible; the rest is locked down.
+    // coding agents' temp attachment dirs, so /home and /tmp stay visible; the rest is locked down.
     'NoNewPrivileges=true',
     'ProtectSystem=full',
     'ProtectKernelTunables=true',

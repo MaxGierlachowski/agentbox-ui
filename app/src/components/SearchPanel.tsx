@@ -47,7 +47,7 @@ function Marked({ text, query }: { text: string; query?: string }) {
 
 function HitRow({ hit: { session: s, hit }, query, selected, palette }: { hit: SearchHit; query: string; selected: boolean; palette: boolean }) {
   const col = COLUMNS.find((c) => c.id === s.column)
-  const agents = s.paseo?.length || 0
+  const agents = s.agents?.length || 0
   const SourceIcon = sourceIcon(s.source)
   return (
     <View className={cn('flex-row items-start gap-3', palette ? 'rounded-lg px-2.5 py-2' : 'border-b border-border py-3', palette && selected && 'bg-muted')}>

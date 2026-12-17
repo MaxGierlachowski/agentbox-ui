@@ -4,7 +4,8 @@
 //
 // It exists so that anyone, app reviewers included, can try the app without running a backend.
 import { File } from 'expo-file-system'
-import type { InboxItem, ModelOptions, OpenItem, PaseoAgent, PaseoChip, PaseoItem, PendingPrompt, QuickChat, Session, ThreadMessage, Upload } from '@shared/types'
+import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, InboxItem, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload } from '@shared/types'
+import type { LibraryTarget } from '@shared/library'
 import { threadSummary } from '@shared/quick-chat'
 import type { Backend } from './connection'
 import { lang } from './i18n'
@@ -26,16 +27,36 @@ type Data = {
   messages: Map<string, ThreadMessage[]>
   open: OpenItem[]
   items: InboxItem[]
-  agents: PaseoAgent[]
-  timelines: Map<string, PaseoItem[]>
+  /** Hermes' own agents (delegate_task subagents); those of plugin agent sources come with the plugin (AgentDemo). */
+  agents: AgentInfo[]
+  timelines: Map<string, AgentItem[]>
+}
+
+/**
+ * What a plugin's agent source shows in the demo while the plugin runs (its demo.mjs `agents`):
+ * merged into the chats, threads, inbox and library when it starts, taken out again when it stops.
+ */
+type AgentDemo = {
+  source: AgentSourceInfo
+  status?: string
+  sessions?: Record<string, { agents: AgentChip[]; agentNote?: string; limit?: SessionLimit }>
+  messages?: Record<string, ThreadMessage[]>
+  agents?: AgentInfo[]
+  timelines?: Record<string, AgentItem[]>
+  open?: OpenItem[]
+  items?: InboxItem[]
+  libraryTargets?: LibraryTarget[]
 }
 
 function build(): Data {
   const T = now()
-  const chip = (id: string, title: string, state: PaseoChip['state']): PaseoChip => ({
-    id, title, state, status: state, rel: 'created', account: null, kind: 'claude', archived: false, pendingCount: 0,
-    createdAt: new Date((T - 1500) * 1000).toISOString(), updatedAt: new Date((T - 120) * 1000).toISOString(),
+  // Hermes' own subagents (delegate_task): on the card without any plugin.
+  const sub = (id: string, title: string, state: AgentChip['state']): AgentChip => ({
+    id, title, state, status: state, rel: 'created', account: null, kind: 'subagent', archived: false, pendingCount: 0, provider: 'hermes', match: 'id',
+    createdAt: new Date((T - 380) * 1000).toISOString(), updatedAt: new Date((T - 40) * 1000).toISOString(),
   })
+  const subQdrant = sub('hermes:demo-sub-qdrant', L('Qdrant: setup and memory', 'Qdrant: Setup und Speicher'), 'running')
+  const subChroma = sub('hermes:demo-sub-chroma', L('Chroma: licence', 'Chroma: Lizenz'), 'finished')
   const approval: PendingPrompt = {
     promptId: 'demo-approval', kind: 'approval', generation: 1, command: 'rm -rf dist && npm run build',
     description: L('Delete the build folder and build again', 'Build-Ordner löschen und neu bauen'), question: null,
@@ -49,17 +70,16 @@ function build(): Data {
   }
   const s = (id: string, p: Partial<Session>): Session => ({
     id, title: '', source: 'kanban', system: false, column: 'waiting', autoColumn: 'waiting', override: false, running: false,
-    activity: '', initialPrompt: '', createdAt: T - 3600, updatedAt: T - 300, messageCount: 4, test: false, pending: [], paseo: [], paseoNote: '', ...p,
+    activity: '', initialPrompt: '', createdAt: T - 3600, updatedAt: T - 300, messageCount: 4, test: false, pending: [], agents: [], agentNote: '', ...p,
   })
   const sessions = [
     s('demo-site', {
       title: L('Fix the landing page build and deploy it', 'Landingpage-Build reparieren und deployen'), pending: [approval], updatedAt: T - 40, messageCount: 9,
       initialPrompt: L('The landing page build fails, please fix it', 'Der Build der Landingpage schlägt fehl, bitte reparieren'),
-      paseo: [chip('demo-agent-fix', 'Fix Astro build', 'running'), chip('demo-agent-lh', 'Lighthouse check', 'finished')],
     }),
     s('demo-release', { title: L('Prepare release 1.4', 'Release 1.4 vorbereiten'), pending: [clarify], source: 'slack', updatedAt: T - 90 }),
-    s('demo-research', { title: L('Compare three vector databases', 'Drei Vektordatenbanken vergleichen'), column: 'doing', autoColumn: 'doing', running: true, activity: L('Reading 12 pages …', 'Liest 12 Seiten …'), source: 'desktop', updatedAt: T - 20 }),
-    s('demo-logs', { title: L('Check the staging deploy logs', 'Logs vom Staging-Deploy prüfen'), column: 'doing', autoColumn: 'doing', running: true, activity: 'grep -r "ERROR" logs/', source: 'cli', updatedAt: T - 60, paseo: [chip('demo-agent-smoke', 'Staging smoke test', 'running')] }),
+    s('demo-research', { title: L('Compare three vector databases', 'Drei Vektordatenbanken vergleichen'), column: 'doing', autoColumn: 'doing', running: true, activity: L('Reading 12 pages …', 'Liest 12 Seiten …'), source: 'desktop', updatedAt: T - 20, agents: [subQdrant, subChroma] }),
+    s('demo-logs', { title: L('Check the staging deploy logs', 'Logs vom Staging-Deploy prüfen'), column: 'doing', autoColumn: 'doing', running: true, activity: 'grep -r "ERROR" logs/', source: 'cli', updatedAt: T - 60 }),
     s('demo-weekly', { title: L('Summarise the week for the team', 'Wochenbericht für das Team zusammenfassen'), activity: L('💬 Done: the summary is in the thread', '💬 Fertig: Bericht steht im Thread'), updatedAt: T - 1800 }),
     s('demo-idea', { title: L('Idea: test the onboarding email', 'Idee: Onboarding-Mail testen'), column: 'new', autoColumn: 'new', draft: true, messageCount: 0, updatedAt: T - 7200 }),
     s('demo-invoices', { title: L('Export last month’s invoices', 'Rechnungen vom letzten Monat exportieren'), column: 'done', autoColumn: 'done', override: true, updatedAt: T - 86400, messageCount: 12 }),
@@ -76,7 +96,7 @@ function build(): Data {
       'Found it: the adapter package is missing from `package.json`.\n\n1. Install `@astrojs/cloudflare`\n2. Run the build again\n3. Check the preview\n\n```bash\nnpm install -D @astrojs/cloudflare\n```',
       'Gefunden: Das Adapter-Paket fehlt in `package.json`.\n\n1. `@astrojs/cloudflare` installieren\n2. Build neu starten\n3. Preview prüfen\n\n```bash\nnpm install -D @astrojs/cloudflare\n```') },
     { id: 5, role: 'event', ts: T - 3000, text: L('## Deploy failed\n\nThe staging site answers with status 500.', '## Deploy fehlgeschlagen\n\nDie Staging-Seite antwortet mit Status 500.'), event: { source: 'webhook', route: 'ci', title: L('Deploy failed', 'Deploy fehlgeschlagen') } },
-    { id: 6, role: 'paseo', ts: T - 2900, text: '', paseo: { action: 'create', ref: 'demo-agent-fix', agentId: 'demo-agent-fix', title: 'Fix Astro build', account: null } },
+    // id 6: an agent a plugin's agent source started here (that plugin's demo.mjs), while the plugin is on.
     { id: 7, role: 'assistant', ts: T - 2000, text: L('A coding agent is fixing the build. Once it is done I will deploy to staging.', 'Ein Coding-Agent repariert den Build. Sobald er fertig ist, deploye ich auf Staging.') },
     { id: 8, role: 'user', ts: T - 600, text: L('Please post the Lighthouse scores afterwards.', 'Bitte danach auch die Lighthouse-Werte posten.') },
     { id: 9, role: 'assistant', ts: T - 60, text: L('Will do. To rebuild I need your approval.', 'Mache ich. Für den Neuaufbau brauche ich deine Freigabe.') },
@@ -89,6 +109,9 @@ function build(): Data {
   messages.set('demo-research', [
     { id: 1, role: 'user', ts: T - 400, text: L('Compare three vector databases for a small self-hosted project: setup, memory use, licence.', 'Vergleiche drei Vektordatenbanken für ein kleines selbst gehostetes Projekt: Setup, Speicherbedarf, Lizenz.') },
     { id: 2, role: 'tool', ts: T - 380, toolName: 'web_search', summary: 'self-hosted vector database comparison', text: '' },
+    // delegate_task started two subagents (one transcript row, two items).
+    { id: 3, key: '3:0', role: 'agent', ts: T - 370, text: '', agent: { action: 'create', ref: subQdrant.id, agentId: subQdrant.id, title: subQdrant.title, provider: 'hermes', kind: 'subagent' } },
+    { id: 3, key: '3:1', role: 'agent', ts: T - 370, text: '', agent: { action: 'create', ref: subChroma.id, agentId: subChroma.id, title: subChroma.title, provider: 'hermes', kind: 'subagent' } },
   ])
   messages.set(DEMO_FILES_SESSION, demoFileMessages(T, L))
   messages.set('demo-weekly', [
@@ -98,32 +121,24 @@ function build(): Data {
       '**KW 47**\n\n- Release 1.3 am Dienstag ausgeliefert ([Release Notes](https://example.com/releases/1.3))\n- Build-Zeit von 6 auf 2 Minuten gesenkt\n- 2 offene Bugs, beide mit Fix im Review\n\n| Bereich | Stand |\n|---|---|\n| Release 1.3 | ausgeliefert |\n| Build-Zeit | 2 min (vorher 6) |\n| Offene Bugs | 2, Fixes im Review |\n\nNächste Woche: Release 1.4, siehe `CHANGELOG.md`.') },
   ])
 
-  const agents: PaseoAgent[] = [
-    // The agents list carries `via` like the backend's (transcript = the chat started it).
-    { ...chip('demo-agent-fix', 'Fix Astro build', 'running'), via: 'transcript', known: true, goal: L('Fix the landing page build', 'Landingpage-Build reparieren'), cwd: '~/projects/landing', model: 'claude', deepLink: null },
-    { ...chip('demo-agent-lh', 'Lighthouse check', 'finished'), via: 'manual', known: true, cwd: '~/projects/landing', deepLink: null },
-    { ...chip('demo-agent-smoke', 'Staging smoke test', 'running'), via: 'transcript', known: true, cwd: '~/projects/landing', deepLink: null },
+  // The agents list carries `via` like the backend's (transcript = the chat started it).
+  const agents: AgentInfo[] = [
+    { ...subQdrant, via: 'transcript', known: true, goal: L('Qdrant: setup, memory use, licence', 'Qdrant: Setup, Speicherbedarf, Lizenz'), profile: 'default', sessionId: 'demo-sub-qdrant' },
+    { ...subChroma, via: 'transcript', known: true, goal: L('Chroma: licence', 'Chroma: Lizenz'), profile: 'default', sessionId: 'demo-sub-chroma' },
   ]
-  const timelines = new Map<string, PaseoItem[]>()
-  timelines.set('demo-agent-fix', [
-    { role: 'user', ts: T - 1500, text: L('Fix the landing page build.', 'Repariere den Build der Landingpage.') },
-    { role: 'tool', ts: T - 1400, toolName: 'Bash', summary: 'npm install', text: 'added 1 package in 4.2s', status: 'completed' },
-    { role: 'todo', ts: T - 1300, todos: [{ text: L('Install the adapter', 'Adapter installieren'), done: true }, { text: L('Check the build', 'Build prüfen'), done: false }] },
-    { role: 'assistant', ts: T - 1200, text: L('The adapter is installed and the build works again.', 'Der Adapter ist installiert, der Build läuft wieder.') },
+  const timelines = new Map<string, AgentItem[]>()
+  timelines.set(subQdrant.id, [
+    { role: 'user', ts: T - 370, text: L('Find out how to set up Qdrant and how much memory it needs.', 'Finde heraus, wie man Qdrant aufsetzt und wie viel Speicher es braucht.') },
+    { role: 'tool', ts: T - 300, toolName: 'web_search', summary: 'qdrant docker memory requirements', text: '' },
+    { role: 'assistant', ts: T - 60, text: L('One Docker container; about 1 GB of RAM per million small vectors.', 'Ein Docker-Container; etwa 1 GB RAM pro Million kleiner Vektoren.') },
   ])
 
   const open: OpenItem[] = [
     { key: 'demo-o1', source: 'hermes', kind: 'approval', sessionId: 'demo-site', title: sessions[0].title, at: T - 40, prompt: approval },
     { key: 'demo-o2', source: 'hermes', kind: 'clarify', sessionId: 'demo-release', title: sessions[1].title, at: T - 90, prompt: clarify },
-    {
-      key: 'demo-o3', source: 'paseo', kind: 'permission', sessionId: 'demo-site', title: sessions[0].title, at: T - 200, canRespond: true,
-      agent: { id: 'demo-agent-fix', title: 'Fix Astro build', account: null, cwd: '~/projects/landing', deepLink: null },
-      permission: { id: 'demo-perm', kind: 'tool', name: 'Bash', title: 'Bash: git push', description: L('Pushes the fix to the feature branch.', 'Pusht den Fix auf den Feature-Branch.'), command: 'git push origin fix/astro-adapter', actions: null },
-    },
   ]
   const items: InboxItem[] = [
     { id: 'demo-i1', kind: 'done', source: 'hermes', sessionId: 'demo-weekly', title: sessions[4].title, text: L('The summary is in the thread.', 'Bericht steht im Thread.'), at: T - 1800, read: false },
-    { id: 'demo-i2', kind: 'paseo-done', source: 'paseo', sessionId: 'demo-site', title: sessions[0].title, agentTitle: 'Lighthouse check', agentId: 'demo-agent-lh', text: L('Performance 98, accessibility 100.', 'Performance 98, Barrierefreiheit 100.'), at: T - 2400, read: false },
     { id: 'demo-i3', kind: 'error', source: 'hermes', sessionId: 'demo-invoices', title: sessions[6].title, text: L('Mail API: quota exceeded', 'Mail-API: Kontingent erschöpft'), at: T - 5000, read: true },
   ]
   items.push(...automationItems(T))
@@ -233,7 +248,7 @@ function addQuick(d: Data) {
     const last = msgs.at(-1)![2]
     d.sessions.set(id, {
       id, title, source: 'chat', system: false, column: 'waiting', autoColumn: 'waiting', override: false, running: false, activity: '',
-      initialPrompt: msgs[0][1], createdAt: ts, updatedAt: last, messageCount: msgs.length, test: false, pending: [], paseo: [], paseoNote: '', quick: true, ...p,
+      initialPrompt: msgs[0][1], createdAt: ts, updatedAt: last, messageCount: msgs.length, test: false, pending: [], agents: [], agentNote: '', quick: true, ...p,
     })
     d.messages.set(id, msgs.map(([role, text, t], i) => ({ id: 9000 + i, role, text, ts: t, attachments: [] })))
   }
@@ -273,7 +288,7 @@ function addSnoozes(d: Data) {
   const today = new Date()
   const at = (days: number) => Math.floor(new Date(today.getFullYear(), today.getMonth(), today.getDate() + days, 9, 0).getTime() / 1000)
   const monday = at(((8 - today.getDay()) % 7) || 7)
-  const base = { source: 'kanban', system: false, override: false, running: false, createdAt: T - 86400, messageCount: 6, test: false, pending: [], paseo: [], paseoNote: '', initialPrompt: '' }
+  const base = { source: 'kanban', system: false, override: false, running: false, createdAt: T - 86400, messageCount: 6, test: false, pending: [], agents: [], agentNote: '', initialPrompt: '' }
   d.sessions.set('demo-snz-offer', { ...base, id: 'demo-snz-offer', title: L('Follow up on the hosting offer', 'Hosting-Angebot nachfassen'), column: 'waiting', autoColumn: 'waiting', updatedAt: T - 5400, activity: L('💬 Drafted the follow-up mail; send it when they answer.', '💬 Nachfass-Mail ist entworfen; senden, wenn sie antworten.'), snoozedUntil: at(1) })
   d.sessions.set('demo-snz-taxes', { ...base, id: 'demo-snz-taxes', title: L('Collect the receipts for the tax return', 'Belege für die Steuererklärung sammeln'), column: 'new', autoColumn: 'new', draft: true, messageCount: 0, updatedAt: T - 9000, activity: '', snoozedUntil: monday })
   const weekly = d.sessions.get('demo-weekly')
@@ -331,7 +346,7 @@ function addLongThread(d: Data, n: number) {
   d.messages.set(id, list)
   d.sessions.set(id, {
     id, title: L(`Long thread (${n} messages)`, `Langer Thread (${n} Nachrichten)`), source: 'desktop', system: false, column: 'waiting', autoColumn: 'waiting', override: false, running: false,
-    activity: '', initialPrompt: '', createdAt: T - n * 60, updatedAt: T - 5, messageCount: n, test: false, pending: [], paseo: [], paseoNote: '',
+    activity: '', initialPrompt: '', createdAt: T - n * 60, updatedAt: T - 5, messageCount: n, test: false, pending: [], agents: [], agentNote: '',
   })
   // The same length in the Chat tab (ADR 0022): one message, n - 1 replies in its thread.
   const q = 'demo-q-long'
@@ -342,47 +357,31 @@ function addLongThread(d: Data, n: number) {
   })))
   d.sessions.set(q, {
     id: q, title: L('Release checklist', 'Release-Checkliste'), source: 'chat', system: false, column: 'waiting', autoColumn: 'waiting', override: false, running: false,
-    activity: '', initialPrompt: question, createdAt: T - n * 60, updatedAt: T - 60, messageCount: n, test: false, pending: [], paseo: [], paseoNote: '', quick: true,
+    activity: '', initialPrompt: question, createdAt: T - n * 60, updatedAt: T - 60, messageCount: n, test: false, pending: [], agents: [], agentNote: '', quick: true,
   })
 }
 
 /**
- * Chats blocked by a usage limit (/demo?limits=1): a Paseo agent (archived, no successor yet) waiting for its
- * account's reset, Hermes itself out of model credentials, and one whose account is free again (resuming).
+ * Chats blocked by a usage limit (/demo?limits=1): Hermes itself out of model credentials, and two chats whose
+ * agents belong to a plugin's agent source: one waiting for its account's reset, one being continued. Their
+ * agents, notes and limits come with that plugin (its demo.mjs, while it is on); without it they are plain chats.
  */
 function addLimits(d: Data) {
   const T = now()
-  const msg = 'You\'ve hit your limit · resets 3pm (Europe/Berlin)'
-  const agent = (id: string, title: string, account: string, archived = true): PaseoChip => ({
-    id, title, state: archived ? 'archived' : 'error', status: 'error', rel: 'created', account, kind: 'claude', archived, pendingCount: 0,
-    createdAt: new Date((T - 2400) * 1000).toISOString(), updatedAt: new Date((T - 90) * 1000).toISOString(),
-  })
-  const base = { source: 'kanban', system: false, column: 'doing' as const, autoColumn: 'waiting' as const, override: false, running: true, createdAt: T - 3000, updatedAt: T - 90, messageCount: 6, test: false, pending: [], initialPrompt: '' }
-  const reset = T + 2 * 3600 + 10 * 60
-  const paseo: Session = {
-    ...base, id: 'demo-limit-paseo', title: L('Refactor the billing module', 'Billing-Modul refaktorieren'), updatedAt: T - 300,
-    activity: '', paseo: [agent('demo-agent-limit-1', 'Refactor billing', 'Bot-03')], paseoNote: L('Usage limit reached: "Refactor billing" continues once an account is free', 'Limit erreicht: „Refactor billing“ geht weiter, sobald ein Account frei ist'),
-    limit: { state: 'limited', source: 'paseo', agentId: 'demo-agent-limit-1', agentTitle: 'Refactor billing', account: 'Bot-03', since: T - 300, resetAt: reset, text: msg },
-  }
+  const base = { source: 'kanban', system: false, column: 'doing' as const, autoColumn: 'waiting' as const, override: false, running: true, createdAt: T - 3000, updatedAt: T - 90, messageCount: 6, test: false, pending: [], initialPrompt: '', agents: [], agentNote: '' }
+  const agent: Session = { ...base, id: 'demo-limit-agent', title: L('Refactor the billing module', 'Billing-Modul refaktorieren'), updatedAt: T - 300, activity: '' }
   const hermes: Session = {
     ...base, id: 'demo-limit-hermes', title: L('Summarise the open pull requests', 'Offene Pull Requests zusammenfassen'), updatedAt: T - 120,
-    activity: '', paseo: [], paseoNote: L('Usage limit reached: "Hermes" continues once an account is free', 'Limit erreicht: „Hermes“ geht weiter, sobald ein Account frei ist'),
+    activity: '', agentNote: L('Usage limit reached: "Hermes" continues once an account is free', 'Limit erreicht: „Hermes“ geht weiter, sobald ein Account frei ist'),
     limit: { state: 'limited', source: 'hermes', agentId: null, agentTitle: 'Hermes', account: null, since: T - 120, resetAt: T + 40 * 60, text: 'Rate limited: resets in 40m' },
   }
-  const resuming: Session = {
-    ...base, id: 'demo-limit-resume', title: L('Migrate the API tests to the new client', 'API-Tests auf den neuen Client umstellen'),
-    activity: '', paseo: [agent('demo-agent-limit-2', 'Migrate API tests', 'Bot-01', false)], paseoNote: L('Usage limit over: "Migrate API tests" continues', 'Limit vorbei: „Migrate API tests“ geht weiter'),
-    limit: { state: 'resuming', source: 'paseo', agentId: 'demo-agent-limit-2', agentTitle: 'Migrate API tests', account: 'Bot-01', since: T - 5 * 3600, resetAt: null, text: msg },
-  }
-  for (const s of [paseo, hermes, resuming]) {
+  const resuming: Session = { ...base, id: 'demo-limit-resume', title: L('Migrate the API tests to the new client', 'API-Tests auf den neuen Client umstellen'), activity: '' }
+  for (const s of [agent, hermes, resuming]) {
     d.sessions.set(s.id, s)
     const msgs: ThreadMessage[] = [{ id: 1, role: 'user', ts: T - 3000, text: s.title }]
-    if (s.paseo.length) {
-      msgs.push(
-        { id: 2, role: 'paseo', ts: T - 2400, text: '', paseo: { action: 'create', ref: s.paseo[0].id, agentId: s.paseo[0].id, title: s.paseo[0].title, account: s.paseo[0].account } },
-        { id: 3, role: 'assistant', ts: T - 2300, text: L('A coding agent is on it. I will report back when it is done.', 'Ein Coding-Agent ist dran. Ich melde mich, sobald er fertig ist.') },
-      )
-    } else msgs.push({ id: 2, role: 'assistant', ts: T - 120, text: L('Looking at the open pull requests …', 'Ich sehe mir die offenen Pull Requests an …') })
+    // id 2: the agent row of the plugin's source (while it is on).
+    if (s !== hermes) msgs.push({ id: 3, role: 'assistant', ts: T - 2300, text: L('A coding agent is on it. I will report back when it is done.', 'Ein Coding-Agent ist dran. Ich melde mich, sobald er fertig ist.') })
+    else msgs.push({ id: 2, role: 'assistant', ts: T - 120, text: L('Looking at the open pull requests …', 'Ich sehe mir die offenen Pull Requests an …') })
     d.messages.set(s.id, msgs)
   }
 }
@@ -395,7 +394,7 @@ function addBoard(d: Data, n: number) {
     const id = `demo-board-${i + 1}`
     d.sessions.set(id, {
       id, title: `${topics[i % topics.length]} #${i + 1}`, source: i % 3 ? 'kanban' : 'cli', system: false, column: 'done', autoColumn: 'done', override: false, running: false,
-      activity: L('💬 Done', '💬 Fertig'), initialPrompt: topics[i % topics.length], createdAt: T - 90000 - i * 600, updatedAt: T - 86400 - i * 600, messageCount: 2 + (i % 9), test: false, pending: [], paseo: [], paseoNote: '',
+      activity: L('💬 Done', '💬 Fertig'), initialPrompt: topics[i % topics.length], createdAt: T - 90000 - i * 600, updatedAt: T - 86400 - i * 600, messageCount: 2 + (i % 9), test: false, pending: [], agents: [], agentNote: '',
     })
   }
 }
@@ -421,7 +420,7 @@ export class DemoBackend implements Backend {
 
   /**
    * `longThread`: adds a chat with that many messages (/demo?long=450); `board`: that many chats in Done (/demo?board=250);
-   * `limits`: chats blocked by a usage limit (a Paseo agent, Hermes itself) and one being continued (/demo?limits=1);
+   * `limits`: chats blocked by a usage limit (Hermes itself; agents of a plugin's source while it is on) and one being continued (/demo?limits=1);
    * `plugins: false`: no plugins (/demo?plugins=off), the home screen as without the plugin host; `enable`: plugins to
    * switch on that the demo leaves off (/demo?enable=example).
    */
@@ -448,7 +447,60 @@ export class DemoBackend implements Backend {
       addInbox: (item) => { this.data.items.unshift(item); this.emit('inbox-item', item); this.emitInbox() },
       startChat: (title, text) => this.startChat(title, text),
       hasChat: (id) => this.data.sessions.has(id),
+      onAgents: (plugin, on, build) => (on ? this.addAgentSource(plugin, build({ L, T: now() }) as AgentDemo) : this.removeAgentSource(plugin)),
     })
+  }
+
+  // ---------- agent sources of plugins (ADR 0033): merged in while the plugin runs ----------
+  private sources = new Map<string, AgentDemo>()
+  private agentSources() { return [...this.sources.values()].map((a) => a.source) }
+  private sourceAgents() { return [...this.sources.values()].flatMap((a) => a.agents ?? []) }
+  /** A source came or went: cards, threads, inbox and library follow, as the backend's live events would. */
+  private addAgentSource(id: string, a: AgentDemo) {
+    if (this.sources.has(id)) return
+    this.sources.set(id, a)
+    const d = this.data
+    for (const [sid, ov] of Object.entries(a.sessions ?? {})) {
+      const s = d.sessions.get(sid)
+      if (!s) continue
+      this.update(sid, { agents: [...s.agents.filter((c) => c.provider !== id), ...ov.agents], ...(ov.agentNote != null ? { agentNote: ov.agentNote } : {}), ...(ov.limit ? { limit: ov.limit } : {}) }, false)
+    }
+    for (const [sid, rows] of Object.entries(a.messages ?? {})) {
+      const list = d.messages.get(sid)
+      if (!list) continue
+      const ids = new Set(list.map((m) => m.id))
+      d.messages.set(sid, [...list, ...rows.filter((m) => !ids.has(m.id))].sort((x, y) => (x.id ?? 0) - (y.id ?? 0)))
+      this.emit('reload', { id: sid })
+    }
+    const title = (sid: string | null) => (sid ? d.sessions.get(sid)?.title ?? null : null)
+    d.open = [...d.open, ...(a.open ?? []).map((o) => ({ ...o, title: o.title ?? title(o.sessionId) }) as OpenItem)]
+    d.items = [...d.items, ...(a.items ?? []).map((x) => ({ ...x, title: x.title ?? title(x.sessionId) }))].sort((x, y) => y.at - x.at)
+    this.agentSourcesChanged()
+  }
+  private removeAgentSource(id: string) {
+    const a = this.sources.get(id)
+    if (!a) return
+    this.sources.delete(id)
+    const d = this.data
+    for (const [sid, ov] of Object.entries(a.sessions ?? {})) {
+      const s = d.sessions.get(sid)
+      if (!s) continue
+      this.update(sid, { agents: s.agents.filter((c) => c.provider !== id), ...(ov.agentNote != null ? { agentNote: '' } : {}), ...(s.limit?.provider === id ? { limit: undefined } : {}) }, false)
+    }
+    for (const sid of Object.keys(a.messages ?? {})) {
+      const list = d.messages.get(sid)
+      if (!list) continue
+      d.messages.set(sid, list.filter((m) => !(m.role === 'agent' && m.agent?.provider === id)))
+      this.emit('reload', { id: sid })
+    }
+    d.open = d.open.filter((o) => !(o.source === 'agent' && o.provider === id))
+    d.items = d.items.filter((x) => !(x.source === 'agent' && x.provider === id))
+    this.agentSourcesChanged()
+  }
+  private agentSourcesChanged() {
+    this.library.setExtraTargets([...this.sources.values()].flatMap((a) => a.libraryTargets ?? []))
+    this.emit('agents', { sources: this.agentSources() })
+    this.emitInbox()
   }
 
   /** A chat a plugin prefilled ("open as chat"): a draft in New Task, like POST /api/sessions with draft. */
@@ -456,7 +508,7 @@ export class DemoBackend implements Backend {
     const id = `demo-new-${this.nextId++}`
     const session: Session = {
       ...[...this.data.sessions.values()][0], id, title: title || text.slice(0, 60), source: 'kanban', column: 'new', autoColumn: 'new',
-      running: false, draft: true, activity: '', initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, pending: [], paseo: [], override: false,
+      running: false, draft: true, activity: '', initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, pending: [], agents: [], override: false,
     }
     this.data.sessions.set(id, session)
     this.data.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text }])
@@ -500,6 +552,7 @@ export class DemoBackend implements Backend {
 
   async fetch(path: string, init: { method?: string; json?: unknown } = {}) {
     await new Promise((r) => setTimeout(r, 120)) // a little latency, like a real connection
+    await this.plugins.ready // the plugins' agent sources are in before the first answer
     const method = init.method || (init.json !== undefined ? 'POST' : 'GET')
     const body = (init.json || {}) as Json
     const [p, query = ''] = path.split('?')
@@ -551,7 +604,7 @@ export class DemoBackend implements Backend {
       const text = String(body.text || '') || (Array.isArray(body.files) && body.files.length ? '' : L('(voice message)', '(Sprachnachricht)'))
       const session: Session = {
         id, title: (text || (body.files as Upload[] | undefined)?.[0]?.name || '').slice(0, 60), source: 'chat', system: false, column: 'doing', autoColumn: 'doing', override: false, running: true, activity: '',
-        initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, test: false, pending: [], paseo: [], paseoNote: '', quick: true,
+        initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, test: false, pending: [], agents: [], agentNote: '', quick: true,
       }
       d.sessions.set(id, session)
       d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: uploads(id) }])
@@ -571,7 +624,7 @@ export class DemoBackend implements Backend {
       const model = draft && typeof body.model === 'string' && body.model && typeof body.provider === 'string' && body.provider ? body.model : undefined
       const session: Session = {
         ...[...d.sessions.values()][0], id, title: String(body.title || '') || (text || (body.files as Upload[] | undefined)?.[0]?.name || '').slice(0, 60), source: 'kanban', column: draft ? 'new' : 'doing', autoColumn: draft ? 'new' : 'doing',
-        running: !draft, draft, activity: '', initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, pending: [], paseo: [], override: false,
+        running: !draft, draft, activity: '', initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, pending: [], agents: [], override: false,
         ...(model ? { model } : {}),
       }
       d.sessions.set(id, session)
@@ -643,21 +696,26 @@ export class DemoBackend implements Backend {
       const col = body.column === 'auto' ? d.sessions.get(id)?.autoColumn : body.column
       return reply(200, { session: this.update(id, { column: col as Session['column'], override: body.column !== 'auto' }) })
     }
-    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/paseo$/))) {
+    // A chat's agents: Hermes' own and those of the running plugins' sources (GET /api/sessions/:id/agents).
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/agents$/)) && method === 'GET') {
       const s = d.sessions.get(decodeURIComponent(m[1]))
-      const ids = new Set((s?.paseo ?? []).map((c) => c.id))
-      return reply(200, { connected: true, source: 'demo', agents: d.agents.filter((a) => ids.has(a.id)) })
+      const ids = new Set((s?.agents ?? []).map((c) => c.id))
+      return reply(200, { agents: [...d.agents, ...this.sourceAgents()].filter((a) => ids.has(a.id)), sources: this.agentSources() })
     }
-    if ((m = p.match(/^\/api\/paseo\/agents\/([^/]+)\/timeline$/))) {
-      const agent = d.agents.find((a) => a.id === m![1])
-      return reply(200, { agent, items: d.timelines.get(m[1]) ?? [{ role: 'assistant', ts: now() - 600, text: L('All checks passed.', 'Alle Prüfungen bestanden.') }], hasOlder: false })
+    if (p === '/api/agents' && method === 'GET') return reply(200, { agents: this.sourceAgents(), sources: this.agentSources() })
+    if ((m = p.match(/^\/api\/agents\/([^/]+)\/timeline$/))) {
+      const id = decodeURIComponent(m[1])
+      const agent = [...d.agents, ...this.sourceAgents()].find((a) => a.id === id)
+      const own = [...this.sources.values()].find((a) => a.timelines?.[id])?.timelines?.[id]
+      return reply(200, { agent, items: d.timelines.get(id) ?? own ?? [{ role: 'assistant', ts: now() - 600, text: L('All checks passed.', 'Alle Prüfungen bestanden.') }], hasOlder: false })
     }
-    if ((m = p.match(/^\/api\/paseo\/agents\/[^/]+\/permissions\/(.+)$/))) {
-      d.open = d.open.filter((o) => !(o.source === 'paseo' && o.permission.id === decodeURIComponent(m![1])))
+    if ((m = p.match(/^\/api\/agents\/[^/]+\/permissions\/(.+)$/))) {
+      d.open = d.open.filter((o) => !(o.source === 'agent' && o.permission.id === decodeURIComponent(m![1])))
       this.emitInbox()
       return reply(200, {})
     }
-    if (p === '/api/inbox') return reply(200, { open: d.open, items: d.items, unread: this.unread(), paseo: { connected: true, canRespond: true } })
+    if (p === '/api/inbox') return reply(200, { open: d.open, items: d.items, unread: this.unread(), agentSources: this.agentSources() })
+    if (p === '/api/push' && method === 'GET') return reply(200, { subscriptions: [], agentSources: this.agentSources() })
     if (p === '/api/inbox/read') {
       const ids = body.ids as string[] | 'all'
       d.items = d.items.map((x) => (ids === 'all' || ids.includes(x.id) ? { ...x, read: true } : x))
@@ -690,7 +748,7 @@ export class DemoBackend implements Backend {
     this.timers.add(t)
   }
   private unread() { return this.data.items.filter((x) => !x.read).length }
-  private emitInbox() { this.emit('inbox', { open: this.data.open, unread: this.unread() }) }
+  private emitInbox() { this.emit('inbox', { open: this.data.open, unread: this.unread(), agentSources: this.agentSources() }) }
   private archivedCount() { return [...this.data.sessions.values()].filter((s) => !s.quick && s.archivedAt).length }
   private emitArchive() { this.emit('board-archive', { count: this.archivedCount() }) }
   /** `touch`: counts as activity (updatedAt); a snooze or archive mark does not. */

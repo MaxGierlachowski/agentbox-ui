@@ -3,7 +3,7 @@
 // proposal "Auf Done", its log, actions, rules and memory in Settings → Mat). Its posts carry its name and tile,
 // never the user's; undo, yes, keep and later answer them; its thread opens with its message; Settings show
 // and edit it. With SHOTS_DIR set, the last tests write $SHOTS_DIR/<project>/<scheme>-<form>-<view>.png
-// (desktop 1440×900, phone 390×844, light and dark; docs/images/system-bot/). ADR 0033: a reply is a conversation
+// (desktop 1440×900, phone 390×844, light and dark; docs/images/system-bot/). ADR 0034: a reply is a conversation
 // with Mat (demo post sysbot:demo-3 has one, with what he did); Settings show his skills and memory.
 import { expect, test, type Browser, type Page } from '@playwright/test'
 

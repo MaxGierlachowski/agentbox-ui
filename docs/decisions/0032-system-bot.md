@@ -1,6 +1,6 @@
 # 0032 – The system bot "Mat": hears every event, has its own learning profile, acts with undo
 
-- Status: accepted, extended by [0033](0033-mat-conversations-and-self-improvement.md) (extends [0031](0031-board-tools-for-chats.md); keeps [0020](0020-other-profiles-on-the-board.md), [0022](0022-chat-tab-apart-from-the-board.md), [0026](0026-snooze-and-archive.md), [0028](0028-archive-on-the-board.md))
+- Status: accepted, extended by [0034](0034-mat-conversations-and-self-improvement.md) (extends [0031](0031-board-tools-for-chats.md); keeps [0020](0020-other-profiles-on-the-board.md), [0022](0022-chat-tab-apart-from-the-board.md), [0026](0026-snooze-and-archive.md), [0028](0028-archive-on-the-board.md))
 - Date: 2026-12-17
 
 ## Context
@@ -68,13 +68,13 @@ person with a name (default **Mat**); internally neutral (`system-bot`).
 8. **Chat tab, only when needed.** A post (`sysbot:<uuid>`) shows under its name and tile with a
    *System-Bot* / *Frage* badge, what it did, the card (opens it) and buttons: **Undo** on a report;
    **proposal / Keep / Later** (Later = snoozed 3 h) on a question. A reply in its thread is a conversation
-   with Mat in his profile ([0033](0033-mat-conversations-and-self-improvement.md)), never a board card. Limits before a post: daily budget
+   with Mat in his profile ([0034](0034-mat-conversations-and-self-improvement.md)), never a board card. Limits before a post: daily budget
    (`budgetPerDay`, beyond that only the log), a pause per key (`pauseMinutes`, questions pass), no repeat
    of the same message within `dedupeDays`, quiet hours mute the push only. Push category *systemBot*.
 9. **Learning from feedback.** Undo, a reply, *Yes*, *Keep*, *Later* and a manual move of a card it moved
    become feedback events; a short feedback run (always silent) turns them into rules.
    Rules (its own and yours) are listed and editable in Settings and go into every prompt. Since
-   [0033](0033-mat-conversations-and-self-improvement.md) Hermes' background review also runs after his
+   [0034](0034-mat-conversations-and-self-improvement.md) Hermes' background review also runs after his
    conversations and feedback runs and writes his memory and skills, shown and editable in Settings.
 10. **Settings → Mat** (`GET`/`PUT /api/settings`, `server/src/settings.mjs`, `data/settings.json`): on/off
     (**default off**), name (one place, default "Mat"), its model and the default model for new chats,
@@ -105,4 +105,4 @@ person with a name (default **Mat**); internally neutral (`system-bot`).
 ## Later
 
 - Phase 2: learning from ignored posts (no reaction within a day), a daily digest post, per-key autonomy, rules with scope (a project, a cron group), tools for
-  plugins (e.g. drafting a mail reply). (Replies in his own thread: done in [0033](0033-mat-conversations-and-self-improvement.md).)
+  plugins (e.g. drafting a mail reply). (Replies in his own thread: done in [0034](0034-mat-conversations-and-self-improvement.md).)

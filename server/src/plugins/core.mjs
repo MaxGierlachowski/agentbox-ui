@@ -8,7 +8,13 @@ import { PluginError, VIEW_VERSION, PLUGIN_API_VERSION, BOARD_COLUMNS } from './
 import { createOAuth, baseUrlOf, isHost, parseRedirect, urlHost, validateOAuth } from './oauth.mjs';
 
 const ID_RE = /^[a-z][a-z0-9-]{0,39}$/;
-const CAP_RE = /^(storage|inbox|push|oauth|hermes\.chat|hermes\.chat\.events|hermes\.llm|hermes\.rpc:[a-z0-9_-]{1,64}|net:[a-z0-9.-]{3,253}|net:setting:[a-zA-Z]\w{0,39})$/;
+const CAP_RE = /^(storage|inbox|push|oauth|hermes\.chat|hermes\.chat\.events|hermes\.llm|hermes\.rpc:[a-z0-9_-]{1,64}|net:[a-z0-9.-]{3,253}|net:setting:[a-zA-Z]\w{0,39}|host\.(?:agents|limits|library|hermes))$/;
+// host.*: extension points of the host itself (an agent source, a limit source, library targets), reached by the
+// privileged host part of a BUNDLED plugin (manifest `host`, ADR 0033). An installed package can never declare
+// them, so no plugin from outside the repository gets these rights, with or without consent.
+export const HOST_CAPS = ['host.agents', 'host.limits', 'host.library', 'host.hermes'];
+const isHostCap = (c) => String(c).startsWith('host.');
+const HOST_MODULE_RE = /^host\/[\w-]+\.mjs$/;
 // net:setting:<key>: the host comes from a URL setting; the consent is bound to that concrete host (ADR 0029).
 const DYN = 'net:setting:';
 const isDyn = (c) => String(c).startsWith(DYN);
@@ -44,8 +50,11 @@ export function stableStringify(v) {
   return JSON.stringify(v ?? null);
 }
 
-/** Problems with a manifest (empty = fine). `dirName`: the folder it was loaded from, which must match the id. */
-export function validateManifest(m, dirName) {
+/**
+ * Problems with a manifest (empty = fine). `dirName`: the folder it was loaded from, which must match the id.
+ * `privileged`: a plugin bundled in the repository, which may have a host part (`host`, host.* capabilities, ADR 0033).
+ */
+export function validateManifest(m, dirName, { privileged = false } = {}) {
   const errors = [];
   if (!m || typeof m !== 'object') return ['manifest is not an object'];
   if (!ID_RE.test(m.id || '')) errors.push('id must match [a-z][a-z0-9-]{0,39}');
@@ -54,7 +63,15 @@ export function validateManifest(m, dirName) {
   if (typeof m.version !== 'string' || !/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(m.version)) errors.push('version must be semver');
   if (m.apiVersion !== PLUGIN_API_VERSION) errors.push(`apiVersion must be ${PLUGIN_API_VERSION}`);
   if (m.icon != null && !ICON_RE.test(m.icon)) errors.push('icon must be a lucide icon name');
-  if (!Array.isArray(m.capabilities) || m.capabilities.some((c) => !CAP_RE.test(String(c)) || (String(c).startsWith('net:') && !isDyn(c) && !isHost(String(c).slice(4))))) errors.push('capabilities must be a list of storage, inbox, push, oauth, hermes.chat, hermes.chat.events, hermes.llm, hermes.rpc:<id>, net:<host>, net:setting:<key>');
+  if (!Array.isArray(m.capabilities) || m.capabilities.some((c) => !CAP_RE.test(String(c)) || (String(c).startsWith('net:') && !isDyn(c) && !isHost(String(c).slice(4))))) errors.push('capabilities must be a list of storage, inbox, push, oauth, hermes.chat, hermes.chat.events, hermes.llm, hermes.rpc:<id>, net:<host>, net:setting:<key>, host.agents, host.limits, host.library, host.hermes');
+  // The host part (ADR 0033): only bundled plugins; host.* capabilities only with a host part, and a host part only with them.
+  const hostCaps = Array.isArray(m.capabilities) ? m.capabilities.filter(isHostCap) : [];
+  if (m.host != null || hostCaps.length) {
+    if (!privileged) errors.push('a host part (host, host.* capabilities) is only for plugins bundled with Agentbox UI');
+    else if (typeof m.host !== 'string' || !HOST_MODULE_RE.test(m.host)) errors.push('host must name a module host/<name>.mjs');
+    else if (!hostCaps.length) errors.push('a host part needs at least one host.* capability');
+  }
+  if (m.consentNote != null && (!privileged || typeof m.consentNote !== 'string' || m.consentNote.length > 2000)) errors.push('consentNote is a text of at most 2000 characters, only for bundled plugins');
   if (!Array.isArray(m.tabs) || m.tabs.length > 4 || m.tabs.some((t) => !t || !ID_RE.test(t.id || '') || typeof t.label !== 'string' || !t.label || t.view !== 'board')) errors.push('tabs must be at most 4 of { id, label, view: "board", columns? }');
   for (const t of Array.isArray(m.tabs) ? m.tabs : []) {
     if (t?.columns != null && (!Array.isArray(t.columns) || !t.columns.length || t.columns.length > 12 || t.columns.some((c) => !c || !ID_RE.test(c.id || '') || typeof c.label !== 'string' || !c.label))) errors.push(`tab ${t.id}: columns must be 1–12 of { id, label, tone? }`);
@@ -138,7 +155,8 @@ const isClientError = (err) => (err?.name === 'PluginError' || err instanceof Pl
  *   hash(string) → hex, token() → string, now() → ms, log(level, id, msg), timers?, dev?, hookTimeoutMs?, actionTimeoutMs?,
  *   reload?(id) → a freshly loaded plugin (POST /api/plugins/:id/reload; without it: stop + start),
  *   fetch?(url, init, { allow(host), timeoutMs }) → { status, ok, headers, text } (net:<host>, https only, bounded; ADR 0024),
- *   oauth?: { tokens {get(id), set(id, v)}, random(bytes) → base64url, sha256(s) → base64url, redirectUri(id) } (the oauth capability)
+ *   oauth?: { tokens {get(id), set(id, v)}, random(bytes) → base64url, sha256(s) → base64url, redirectUri(id) } (the oauth capability),
+ *   hostApi?(id, hostCtx) → the extension points a bundled plugin's host part reaches (ADR 0033; host.mjs, server.mjs)
  */
 export function createPluginCore({ plugins, deps }) {
   const timers = deps.timers || { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t), setInterval: (f, ms) => setInterval(f, ms), clearInterval: (t) => clearInterval(t) };
@@ -189,7 +207,7 @@ export function createPluginCore({ plugins, deps }) {
     const id = p.manifest.id;
     // The host has logged a load error already; the plugin's own log gets it too.
     if (p.error) remember('error', id, `could not load: ${p.error}`);
-    return { id, manifest: p.manifest, def: p.definition || null, loadError: p.error || null, source: p.source === 'installed' ? 'installed' : 'bundled', installed: p.installed || null, running: false, state: 'off', message: null, timers: new Set(), ctx: null };
+    return { id, manifest: p.manifest, def: p.definition || null, loadError: p.error || null, source: p.source === 'installed' ? 'installed' : 'bundled', installed: p.installed || null, running: false, state: 'off', message: null, timers: new Set(), ctx: null, hostPart: p.source !== 'installed' && p.hostPart || null, hostHandle: null };
   }
   for (const p of plugins) {
     const id = p.manifest?.id;
@@ -248,7 +266,35 @@ export function createPluginCore({ plugins, deps }) {
       source: p.source,
       installed: p.installed ? { ...p.installed } : null,
       ...(p.manifest.oauth && oauth ? { oauth: oauth.status(oauthView(p)) } : {}),
+      ...(p.manifest.consentNote ? { consentNote: p.manifest.consentNote } : {}),
+      ...(p.hostPart ? { checks: checksOf(p) } : {}),
     };
+  }
+  /** The status of each building block a host part reports (ADR 0033), with a fix the user can run. */
+  function checksOf(p) {
+    if (!p.hostHandle?.checks) return [];
+    try {
+      return (p.hostHandle.checks() || []).slice(0, 40).map((c) => ({
+        id: String(c.id), label: String(c.label).slice(0, 200), state: ['ok', 'warn', 'error', 'off', 'pending'].includes(c.state) ? c.state : 'warn',
+        detail: c.detail ? String(c.detail).slice(0, 1000) : null,
+        action: c.action?.id ? { id: String(c.action.id), label: String(c.action.label || c.action.id).slice(0, 60) } : null,
+      }));
+    } catch (err) { return [{ id: 'checks', label: 'Status', state: 'error', detail: String(err?.message || err), action: null }]; }
+  }
+  /** Runs a check's fix (POST /api/plugins/:id/checks/:check/:action): only an action the check offers now. */
+  async function runCheck(id, check, actionId, actor) {
+    const p = running(id);
+    const c = checksOf(p).find((x) => x.id === check);
+    if (!c?.action || c.action.id !== actionId || !p.hostHandle?.fix) throw fail('this step has no such action (any more)', 409);
+    log('info', id, `${c.label}: ${c.action.label} by ${actor || 'unknown'}`);
+    let r;
+    try { r = await withTimeout(p.hostHandle.fix(check, actionId), 10 * 60_000, `${id}.fix`, timers); } catch (err) {
+      log('warn', id, `${c.label}: ${err?.message || err}`);
+      broadcastList();
+      throw fail(String(err?.message || err), err?.status && err.status < 500 ? err.status : 502);
+    }
+    broadcastList();
+    return { ok: true, ...(r?.message ? { message: String(r.message).slice(0, 300) } : {}), plugin: info(p) };
   }
   /** What oauth.mjs needs of a plugin: its manifest, a setting and a secret. */
   const oauthView = (p) => ({ id: p.id, manifest: p.manifest, setting: (k) => settingsOf(p)[k], secret: (k) => deps.secrets.get(p.id, k) });
@@ -405,6 +451,28 @@ export function createPluginCore({ plugins, deps }) {
     onReconnect: (msg) => { if (p.running) setState(p, 'setup', msg.slice(0, 500)); broadcastList(); },
   }).catch((err) => { throw err.code === 'reconnect' ? Object.assign(new PluginError(err.message, 409), { code: 'reconnect' }) : err; });
 
+  /**
+   * What the host part of a bundled plugin gets besides the host's extension points (deps.hostApi): its own
+   * settings (with defaults, and as stored: unset keys fall back to the environment), secrets, status and log,
+   * and whether a host.* capability is granted.
+   */
+  function hostCtx(p) {
+    return Object.freeze({
+      id: p.id,
+      settings: () => settingsOf(p),
+      stored: () => ({ ...entryOf(p.id).settings }),
+      secret: (key) => deps.secrets.get(p.id, key),
+      granted: (cap) => hasCap(p, cap),
+      // The checks changed (a step finished, a profile appeared): clients refetch the catalog.
+      changed: () => broadcastList(),
+      status: (state, message = null) => {
+        if (!['ok', 'setup', 'error'].includes(state)) throw new Error(`unknown status ${state}`);
+        if (p.running) setState(p, state, message ? String(message).slice(0, 500) : null);
+      },
+      log: Object.freeze({ info: (m) => log('info', p.id, String(m)), warn: (m) => log('warn', p.id, String(m)), error: (m) => log('error', p.id, String(m)) }),
+    });
+  }
+
   // ---------- lifecycle ----------
   async function start(p) {
     if (p.running) return;
@@ -416,6 +484,11 @@ export function createPluginCore({ plugins, deps }) {
     p.running = true;
     p.state = 'starting';
     try {
+      // The host part of a bundled plugin first (ADR 0033): it registers what the plugin adds to the host.
+      if (p.hostPart) {
+        if (!deps.hostApi) throw new Error('this host has no extension points for host parts');
+        p.hostHandle = await withTimeout(p.hostPart.start(deps.hostApi(p.id, hostCtx(p))), hookMs, `${p.id}.host.start`, timers);
+      }
       if (p.def.start) await withTimeout(p.def.start(p.ctx), hookMs, `${p.id}.start`, timers);
       if (p.state === 'starting') setState(p, 'ok');
     } catch (err) {
@@ -425,12 +498,16 @@ export function createPluginCore({ plugins, deps }) {
     }
   }
 
-  async function stop(p) {
+  /** reason: 'disabled' when the user switched the plugin off; else a restart, reload or shutdown (host parts keep what they set up). */
+  async function stop(p, reason = 'restart') {
     for (const h of p.timers) h.clear(h.t);
     p.timers.clear();
     if (!p.running) return;
     p.running = false;
     try { if (p.def?.stop) await withTimeout(p.def.stop(p.ctx), hookMs, `${p.id}.stop`, timers); } catch (err) { log('warn', p.id, `stop failed: ${err?.message || err}`); }
+    const handle = p.hostHandle;
+    p.hostHandle = null;
+    try { if (handle?.stop) await withTimeout(handle.stop(reason), hookMs, `${p.id}.host.stop`, timers); } catch (err) { log('warn', p.id, `host part stop failed: ${err?.message || err}`); }
     for (const [tok, a] of approvals) if (a.plugin === p.id) approvals.delete(tok);
   }
 
@@ -533,7 +610,7 @@ export function createPluginCore({ plugins, deps }) {
     if (typeof body.enabled === 'boolean') e.enabled = body.enabled;
     save();
     log('info', id, `settings updated by ${actor || 'unknown'}${typeof body.enabled === 'boolean' ? ` (enabled: ${body.enabled})` : ''}`);
-    if (!e.enabled) { await stop(p); setState(p, 'off'); }
+    if (!e.enabled) { await stop(p, 'disabled'); setState(p, 'off'); }
     else if (!wasEnabled || !p.running) await start(p);
     // Another server, or something to agree to again: start over (start() waits for the consent).
     else if (hostChanged || missingCaps(p).length) { await stop(p); await start(p); }
@@ -827,6 +904,7 @@ export function createPluginCore({ plugins, deps }) {
         p.def = l.definition || null;
         p.loadError = l.manifest?.id === id ? l.error || null : `reload returned plugin ${l.manifest?.id}`;
         if (l.installed !== undefined) p.installed = l.installed || null;
+        if (p.source !== 'installed') p.hostPart = l.hostPart || null;
       }
     }
     log('info', id, `reloaded by ${actor || 'unknown'}`);
@@ -884,6 +962,7 @@ export function createPluginCore({ plugins, deps }) {
         return { status: 200, body: { logs: (logs.get(id) || []).map((e) => ({ ...e })) } };
       }
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/reload$/)) && method === 'POST') return { status: 200, body: await reload(seg(m[1]), actor) };
+      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/checks\/([^/]+)\/([^/]+)$/)) && method === 'POST') return { status: 200, body: await runCheck(seg(m[1]), seg(m[2]), seg(m[3]), actor) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/tabs\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await board(seg(m[1]), seg(m[2]), lang) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/tabs\/([^/]+)\/actions\/([^/]+)$/)) && method === 'POST') return await tabAction(seg(m[1]), seg(m[2]), seg(m[3]), body, actor, lang);
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/items\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await detail(seg(m[1]), seg(m[2]), lang) };

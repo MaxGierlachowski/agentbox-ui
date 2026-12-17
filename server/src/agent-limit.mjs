@@ -1,4 +1,4 @@
-// Usage limits: something a chat waits for (one of its Paseo agents, or Hermes' own model credentials) hit
+// Usage limits: something a chat waits for (one of its agents, or Hermes' own model credentials) hit
 // its session/usage limit. The chat is not done and does not need the user. The card shows one general
 // indicator, "Limit reached" (with "free from HH:MM" when the reset is known), and stays in Doing while
 // the work is blocked (docs/features.md "Usage limits", docs/decisions/0021-limit-blocks-until-work-goes-on.md).
@@ -109,13 +109,13 @@ export function agentLimit(a, { now = Date.now() / 1000, zone, extraText } = {})
   if (!text) return null;
   // Only an agent that stopped: error (or needs-attention because of the error), or archived with the error.
   if (['running', 'background', 'finished', 'idle'].includes(a.state)) return null;
-  // A lastError that outlived a later good turn (Paseo status no longer "error") is history.
+  // A lastError that outlived a later good turn (the agent's status no longer "error") is history.
   if (!a.archived && a.state !== 'archived' && a.status && !['error', 'closed'].includes(a.status)) return null;
   const at = toSecs(a.updatedAt) ?? now;
   return { at, resetAt: parseReset(text, { now: at, zone }), text: limitSentence(text) };
 }
 
-const toSecs = (v) => {
+export const toSecs = (v) => {
   if (v == null) return null;
   if (typeof v === 'number') return v > 1e12 ? Math.floor(v / 1000) : v;
   const ms = Date.parse(v);
@@ -143,19 +143,19 @@ export const LIMIT_DEFAULTS = { grace: 2 * 60, fallbackWait: 5 * 3600, resumeTim
 const cfgOf = (opts) => ({ ...LIMIT_DEFAULTS, ...Object.fromEntries(Object.entries(opts || {}).filter(([, v]) => v != null)) });
 
 /**
- * The limit that blocks a card's Paseo work, or null.
+ * The limit that blocks a card's agent work (agents of plugin sources, ADR 0033), or null.
  * The newest limited agent the chat started or steers, unless the work went on: a successor (successorOf) of
  * it exists, or an agent of the chat was created after the hit. An archived agent was let go on purpose (by
  * the chat, after its limit event): it blocks only until the chat is active again after the archiving (the
  * gap until a successor) and is never continued.
  * @param {object} o
- * @param {object[]} o.agents  the card's agents (paseo chips with lastError/updatedAt/createdAt/successorOf)
+ * @param {object[]} o.agents  the card's agents (chips with provider, lastError/updatedAt/createdAt/successorOf)
  * @param {number} [o.now]  unix seconds
  * @param {(agentId: string) => string|null} [o.limitTextOf]  limit text at the end of an agent's timeline
  * @param {number} [o.chatActivity]  the chat's last activity (unix s)
- * @returns {null | { source: 'paseo', agentId: string, agentTitle: string, account: string|null, poolAccount: string|null, archived: boolean, since: number, resetAt: number|null, text: string }}
+ * @returns {null | { source: 'agent', provider: string, agentId: string, agentTitle: string, account: string|null, poolAccount: string|null, archived: boolean, since: number, resetAt: number|null, text: string }}
  */
-export function paseoBlock({ agents, now = Date.now() / 1000, opts = {}, limitTextOf = () => null, chatActivity = 0 }) {
+export function agentBlock({ agents, now = Date.now() / 1000, opts = {}, limitTextOf = () => null, chatActivity = 0 }) {
   const { maxAge } = cfgOf(opts);
   const owned = (agents || []).filter((a) => a.rel !== 'watches' && a.provider !== 'hermes');
   const handled = new Set(owned.map((a) => a.successorOf).filter(Boolean));
@@ -174,7 +174,7 @@ export function paseoBlock({ agents, now = Date.now() / 1000, opts = {}, limitTe
   // Archived, and the chat went on after that (it saw the limit and let the agent go): nothing is open.
   const archivedAt = toSecs(a.archivedAt);
   if (archived && (!archivedAt || (chatActivity && chatActivity > archivedAt))) return null;
-  return { source: 'paseo', agentId: a.id, agentTitle: a.title || a.id.slice(0, 8), account: a.account || null, poolAccount: a.poolAccount || null, archived, since: lim.at, resetAt: lim.resetAt, text: lim.text };
+  return { source: 'agent', provider: a.provider || null, agentId: a.id, agentTitle: a.title || a.id.slice(0, 8), account: a.account || null, poolAccount: a.poolAccount || null, archived, since: lim.at, resetAt: lim.resetAt, text: lim.text };
 }
 
 /** The block of Hermes' own chat from its last turn's limit (hermesLimit, stored), or null while a turn runs. */
@@ -201,14 +201,15 @@ export function findAccount(pool, ...refs) {
 }
 
 /**
- * Whether a Paseo block is over by the agent's own account (paseo-multi-account keeps an agent on the
- * account it was assigned; other free accounts do not help it). The reset the limit message names always
+ * Whether an agent's block is over by the agent's own account (an account pool its source reports keeps
+ * an agent on the account it was assigned; other free accounts do not help it).
+ * pool: [{ id, label, usable, limited, resetAt }] (null/empty: unknown). The reset the limit message names always
  * counts: never free before it. The pool adds the account's own reset, and says "free" for a message
  * without a reset only when read well after the hit (`poolAt`; the usage is cached). Without either, the
  * fallback wait.
  * @returns {{ recovered: boolean, resetAt: number|null }}  resetAt: when that account is free (unknown: null)
  */
-export function paseoRecovery(block, pool, { now = Date.now() / 1000, poolAt = 0, opts = {} } = {}) {
+export function poolRecovery(block, pool, { now = Date.now() / 1000, poolAt = 0, opts = {} } = {}) {
   const o = cfgOf(opts);
   const list = Array.isArray(pool) && pool.length ? pool : [];
   const own = findAccount(list, block.poolAccount, block.account);
@@ -259,16 +260,19 @@ export function hermesRecovery(block, creds, { now = Date.now() / 1000, opts = {
   return now >= first + o.grace ? { recovered: true, resetAt: null } : { recovered: false, resetAt: first };
 }
 
-/** One resume per limit event: the key of a block (its source, agent or chat, and the time of the hit). */
-export const blockKey = (block, sessionId) => `${block.source}:${block.agentId || sessionId}:${Math.floor(block.since)}`;
+/**
+ * One resume per limit event: the key of a block (its source, agent or chat, and the time of the hit). An agent's
+ * block is keyed by its provider (the agent source's id), as it was before sources were plugins (ADR 0033).
+ */
+export const blockKey = (block, sessionId) => `${block.source === 'agent' ? block.provider || 'agent' : block.source}:${block.agentId || sessionId}:${Math.floor(block.since)}`;
 
 /**
  * The indicator of a card and whether to continue the work now.
  * @param {object} o
- * @param {object|null} o.block  paseoBlock / hermesBlock
+ * @param {object|null} o.block  agentBlock / hermesBlock
  * @param {{ recovered: boolean, resetAt: number|null }} o.recovery
  * @param {{ at: number, ok?: boolean }|null} [o.resume]  the resume sent for this block (key), if any
- * @param {boolean} [o.canResume]  a way to continue exists (paseo write path / gateway) and is switched on
+ * @param {boolean} [o.canResume]  a way to continue exists (the source's write path / gateway) and is switched on
  * @param {boolean} [o.busy]  the chat itself runs a turn or a wake is on its way: it may take over; wait
  * @param {{ count: number, lastAt: number }|null} [o.previous]  earlier continuations of the same agent/chat (24 h)
  * @returns {{ limit: object|null, resume: boolean }}
@@ -276,7 +280,7 @@ export const blockKey = (block, sessionId) => `${block.source}:${block.agentId |
 export function limitState({ block, recovery, resume = null, previous = null, canResume = true, busy = false, now = Date.now() / 1000, opts = {} }) {
   if (!block) return { limit: null, resume: false };
   const o = cfgOf(opts);
-  const view = { source: block.source, agentId: block.agentId, agentTitle: block.agentTitle, account: block.account, since: block.since, text: block.text };
+  const view = { source: block.source, ...(block.provider ? { provider: block.provider } : {}), agentId: block.agentId, agentTitle: block.agentTitle, account: block.account, since: block.since, text: block.text };
   if (resume?.at) {
     // Sent: "resuming" until the work runs (the block ends) or the timeout; a failed send counts the same,
     // nothing is sent twice for one limit.
@@ -323,25 +327,4 @@ export function hermesRetryLimit(text, { now = Date.now() / 1000, zone } = {}) {
   if (!/rate[ -]?limited|usage limit|limit reached/i.test(s) || !isLimitText(s)) return null;
   const reset = s.match(/resets?\s+in\s+([^,;()]+)/i);
   return { at: now, resetAt: parseReset(reset ? `resets in ${reset[1]}` : s, { now, zone }), text: limitSentence(s.replace(/^[^\p{L}\d]+/u, '')) };
-}
-
-/**
- * The account pool from `paseo-claude-accounts list --usage` (paseo-multi-account): per account whether
- * it is limited now (a usage window at 100 %) and when it is free again (the latest reset among its full
- * windows). Accounts whose login does not work count as not usable (neither free nor a reset to wait for).
- * @returns {{ id: string, label: string, active: boolean, usable: boolean, limited: boolean, resetAt: number|null }[]}
- */
-export function poolFromList(json, { now = Date.now() / 1000 } = {}) {
-  const out = [];
-  for (const a of json?.accounts || []) {
-    if (!a?.id) continue;
-    const u = a.usage;
-    const usable = !u || u.status === 'available';
-    const full = (u?.windows || []).filter((w) => typeof w.usedPct === 'number' && w.usedPct >= 100);
-    const resets = full.map((w) => toSecs(w.resetsAt)).filter((x) => x != null && x > now);
-    // A full window whose reset has passed is free again (the cached usage is up to 2 minutes old).
-    const limited = full.length > 0 && (resets.length > 0 || full.some((w) => !w.resetsAt));
-    out.push({ id: a.id, label: a.label || a.id, active: !!a.active, usable, limited: usable && limited, resetAt: resets.length ? Math.max(...resets) : null });
-  }
-  return out;
 }

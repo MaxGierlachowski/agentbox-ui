@@ -7,11 +7,38 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-**Backend changed** (deploy the backend) for the system bot; the bottom bar below is app only.
+**Backend changed** (deploy the backend and update the apps).
+
+### Paseo is now a bundled plugin, off by default (ADR 0033)
+- **Migration — Paseo support is off after the update**, on every backend, also where it was used. Switch it
+  on in Settings → Plugins → Paseo (or `PUT /api/plugins/paseo` with `{ "enabled": true, "consent":
+  ["host.agents", "host.limits", "host.library", "host.hermes"] }`); no restart. The former environment
+  variables (`PASEO_DAEMON_URL`, `PASEO_MCP_*`, `AGENTBOX_UI_PASEO_SOURCE`, `AGENTBOX_UI_PASEO_RESPOND`,
+  `AGENTBOX_UI_ACCOUNTS_CMD`, `PASEO_HOME`, `PASEO_OPS_FILE`) still work as the defaults of the plugin's
+  settings. `AGENTBOX_UI_PASEO=off` keeps it off whatever the switch says.
+- **Off:** no Paseo connection, no Paseo package loaded (`@getpaseo/client` is an optional dependency now),
+  `/api/paseo/*` answers 404, and the app shows nothing of Paseo (chips, agent pane, inbox filter, push switch,
+  Skills & MCPs targets). Hermes' own subagents and terminal runs are shown as before.
+- **On:** everything as before, plus the **Hermes setup**: every chosen profile gets `mcp_servers.paseo`, the
+  hermes-paseo-bridge with `allow_gateway_injection` and the skill `paseo-orchestration`, so Hermes hands
+  coding work to Paseo agents by itself. `config.yaml.bak` before the first change; entries you set up by
+  hand are kept as yours; switching off removes only what the plugin added. The plugin's settings page shows
+  each building block (daemon, paseo-mcp, paseo-multi-account, per profile MCP entry, bridge, skill) with
+  *Set up* where it can.
+- **API (generic):** cards carry `agents` / `agentNote` (was `paseo` / `paseoNote`), thread rows role
+  `agent`, inbox entries `source: 'agent'` with `provider` / `providerLabel` and kinds `agent-*` (stored
+  `paseo-*` entries migrate on load), push setting `agents` (was `paseo`, migrates), routes
+  `/api/sessions/:id/agents`, `/api/agents`, `/api/agents/:id/timeline`, `/api/agents/:id/permissions/:rid`.
+  The `/api/paseo/*` paths stay as aliases while the plugin is on. App builds before this one show no agent
+  chips until updated.
+- **Plugins:** bundled plugins may have a privileged host part (`host`, capabilities `host.agents`,
+  `host.limits`, `host.library`, `host.hermes`, `consentNote`) and a status list with fix buttons (`checks`,
+  `POST /api/plugins/:id/checks/:check/:action`). Installed plugins cannot have either; their sandbox is
+  unchanged.
 
 ### The system bot "Mat" (ADR 0032)
-- **Mat watches everything and speaks up only when needed:** one event bus for the board, chats, Paseo
-  agents, the inbox (cron, webhooks, `notify`, plugins, expired snoozes) and cards left lying. He decides
+- **Mat watches everything and speaks up only when needed:** one event bus for the board, chats, agents of
+  agent sources (with the Paseo plugin on), the inbox (cron, webhooks, `notify`, plugins, expired snoozes) and cards left lying. He decides
   per bundle of events: stay silent, do something and report it, or ask. Off by default (*Settings → Mat*).
 - **Acts himself with undo:** within his autonomy (*Cautious*, *Normal* by default, *Full*) he moves,
   archives, snoozes and drafts through the board tools with his own token; never deleting, devices,
@@ -26,7 +53,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   `/api/system-bot/posts/:id/:choice`.
 - A default model for new chats (*Settings → Mat → Model for new chats*).
 
-### Talking to Mat, Mat improving himself (ADR 0033)
+### Talking to Mat, Mat improving himself (ADR 0034)
 - **A reply to Mat's post is a conversation with Mat:** a session in his profile with the post, event,
   card, decision and actions as context; he answers under his name in the thread and can act (same
   autonomy, action log, undo). Follow-ups stay in the same session. *Als normalen Chat fortsetzen* hands
@@ -38,7 +65,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   New routes `/api/system-bot/skills/:name`, `/api/system-bot/memory/:id`; `system-bot.json` also keeps
   the conversations.
 
-### Bottom bar (app only)
+### App (phone and tablet layout of the app and the web app)
 
 - **Bottom bar with a Plugins tab:** the bar always shows Board, Chat, Inbox and Skills & MCPs, then one
   *Plugins* tab once any plugin brings a tab (also for a single one, so the bar keeps its shape). It opens a

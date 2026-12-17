@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import type { Column, HermesSettings, InboxItem, ModelOptions, OpenItem, OutgoingMessage, PaseoAgent, PaseoItem, QuickChat, QuickProfile, Session, SettingsView, SystemBotStatus, Tab as TabId, ThreadMessage } from '@shared/types'
+import type { AgentInfo, AgentItem, AgentSourceInfo, Column, HermesSettings, InboxItem, ModelOptions, OpenItem, OutgoingMessage, QuickChat, QuickProfile, Session, SettingsView, SystemBotStatus, Tab as TabId, ThreadMessage } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -13,6 +13,7 @@ import { appInBackground, notifyInboxItem } from './notify'
 import { wantsNotification } from './push-settings'
 import { atTime, t } from './i18n'
 import { agentTimelinePath } from './agents'
+import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
 import { deadline, makeTrack } from './sync'
 import { emitLibraryEvent } from './library-events'
 import { mergeWindow, oldestId, prependPage } from './thread-window'
@@ -58,7 +59,8 @@ type State = {
   highlight: { id: string; msgId: number } | null
   streaming: { id: string; text: string } | null
   pendingFirst: { id: string; text: string; ts: number } | null
-  inbox: { open: OpenItem[]; items: InboxItem[]; unread: number; loaded: boolean; paseo: { connected: boolean; canRespond: boolean } }
+  /** agentSources: the agent sources plugins registered (ADR 0033); none = no agent filter, no agent push switch. */
+  inbox: { open: OpenItem[]; items: InboxItem[]; unread: number; loaded: boolean; agentSources: AgentSourceInfo[] }
   /** An inbox entry to scroll to and expand (a notification for an automation without a chat). */
   inboxFocus: string | null
   /** In-app notices, newest last (components/Toast.tsx shows up to three as a stack). */
@@ -114,7 +116,7 @@ let state: State = {
   highlight: null,
   streaming: null,
   pendingFirst: null,
-  inbox: { open: [], items: [], unread: 0, loaded: false, paseo: { connected: false, canRespond: false } },
+  inbox: { open: [], items: [], unread: 0, loaded: false, agentSources: [] },
   inboxFocus: null,
   toasts: [],
   syncing: 0,
@@ -175,7 +177,7 @@ function hydrate() {
   const plugins = readCache<PluginInfo[]>('plugins')
   const quick = readCache<QuickCache>('quick')
   if (quick) set({ quick: { ...NO_QUICK, items: Object.fromEntries(quick.data.items.map((x) => [x.id, x])), profile: quick.data.profile, loaded: true } })
-  if (inbox) set({ inbox: { ...inbox.data, loaded: true } })
+  if (inbox) set({ inbox: { ...inbox.data, items: inbox.data.items.map(upgradeInboxItem), agentSources: inbox.data.agentSources ?? [], loaded: true } })
   if (plugins) set({ plugins: plugins.data })
   if (!board) return
   set({ sessions: Object.fromEntries(board.data.sessions.map((s) => [s.id, s])), gateway: false, boardAt: board.at, hydrated: true })
@@ -516,7 +518,7 @@ export async function sendQuick(msg: OutgoingMessage): Promise<QuickChat | null>
   const text = msg.text || (msg.audio ? t('🎙 Sprachnachricht …') : '')
   const placeholder: QuickChat = {
     id, title: text.slice(0, 70), source: 'chat', system: false, column: 'doing', autoColumn: 'doing', override: false, running: true,
-    activity: '', initialPrompt: text, createdAt: ts, updatedAt: ts, messageCount: 0, test: false, pending: [], paseo: [], paseoNote: '',
+    activity: '', initialPrompt: text, createdAt: ts, updatedAt: ts, messageCount: 0, test: false, pending: [], agents: [], agentNote: '',
     quick: true, message: { text, ts, attachments: [], outbox: { id: null, status: 'sending' } }, replies: 0, lastReplyAt: null, participants: [],
   }
   set((st) => ({ quick: { ...st.quick, items: { ...st.quick.items, [id]: placeholder } } }))
@@ -817,29 +819,38 @@ export async function searchChats(q: string) {
   return r
 }
 
-// Paseo: agents per chat and their transcripts, cached like threads (screen state, not the store).
-export const cachedPaseoAgents = (sessionId: string) => readCache<PaseoAgent[]>(`paseo:agents ${sessionId}`)?.data ?? null
-export const cachedPaseoTimeline = (agentId: string) => readCache<PaseoItem[]>(`paseo:timeline ${agentId}`)?.data ?? null
+// Agents per chat (Hermes' own and those of plugin agent sources) and their transcripts, cached like threads
+// (screen state, not the store).
+type CachedAgents = { agents: AgentInfo[]; sources: AgentSourceInfo[] }
+export const cachedAgents = (sessionId: string) => readCache<CachedAgents>(`agents:list ${sessionId}`)?.data ?? null
+export const cachedAgentTimeline = (agentId: string) => readCache<AgentItem[]>(`agents:timeline ${agentId}`)?.data ?? null
 /** quiet: cached agents are on screen already, the refresh does not show the progress bar. */
-export async function paseoAgents(sessionId: string, quiet = false) {
-  const r = await track(api<{ agents: PaseoAgent[] }>(`/api/sessions/${encodeURIComponent(sessionId)}/paseo`), quiet)
-  writeCache(`paseo:agents ${sessionId}`, r.agents)
-  return r
+export async function loadAgents(sessionId: string, quiet = false): Promise<CachedAgents> {
+  const r = await track(api<Partial<CachedAgents>>(`/api/sessions/${encodeURIComponent(sessionId)}/agents`), quiet)
+  const out = { agents: r.agents ?? [], sources: r.sources ?? [] }
+  writeCache(`agents:list ${sessionId}`, out)
+  return out
 }
 /** quiet: the 3-second poll of a running agent does not light up the progress bar each time. */
-export async function paseoTimeline(agentId: string, quiet = false) {
-  const req = api<{ items: PaseoItem[]; agent?: PaseoAgent }>(agentTimelinePath(agentId))
+export async function loadAgentTimeline(agentId: string, quiet = false) {
+  const req = api<{ items: AgentItem[]; agent?: AgentInfo; hasOlder?: boolean }>(agentTimelinePath(agentId))
   const r = await track(req, quiet)
-  writeCache(`paseo:timeline ${agentId}`, trimMessages(r.items))
+  writeCache(`agents:timeline ${agentId}`, trimMessages(r.items))
   return r
+}
+/** The agent sources changed (a plugin switched on or off, a connection came or went). */
+function setAgentSources(sources: AgentSourceInfo[] | undefined) {
+  if (!Array.isArray(sources)) return
+  set((st) => ({ inbox: { ...st.inbox, agentSources: sources } }))
+  persistInbox()
 }
 
 // ---------- inbox ----------
 export async function loadInbox(quiet = false) {
   try {
-    const r = await track(api<{ open: OpenItem[]; items: InboxItem[]; unread: number; paseo: { connected: boolean; canRespond: boolean } }>('/api/inbox'), quiet)
+    const r = await track(api<{ open: OpenItem[]; items: InboxItem[]; unread: number; agentSources?: AgentSourceInfo[] }>('/api/inbox'), quiet)
     for (const x of [...r.open, ...r.items]) if (x.quick) markQuick(x.sessionId)
-    set({ inbox: { ...r, loaded: true } })
+    set({ inbox: { open: r.open, items: r.items, unread: r.unread, agentSources: r.agentSources ?? [], loaded: true } })
     persistInbox()
   } catch (err) { handle(err, true) }
 }
@@ -851,10 +862,11 @@ export async function markRead(ids: string[] | 'all') {
     set((st) => ({ inbox: { ...st.inbox, unread: r.unread } }))
   } catch (err) { handle(err) }
 }
-export async function respondPaseo(agentId: string, requestId: string, decision: 'allow' | 'deny', message?: string) {
+/** Answers an agent's permission (a plugin's agent source, from the inbox). */
+export async function respondAgentPermission(agentId: string, requestId: string, decision: 'allow' | 'deny', message?: string) {
   try {
-    await api(`/api/paseo/agents/${agentId}/permissions/${encodeURIComponent(requestId)}`, { method: 'POST', json: { decision, ...(message ? { message } : {}) } })
-    toast(decision === 'allow' ? t('Paseo-Freigabe erteilt') : t('Paseo-Freigabe abgelehnt'), 'success')
+    await api(`/api/agents/${encodeURIComponent(agentId)}/permissions/${encodeURIComponent(requestId)}`, { method: 'POST', json: { decision, ...(message ? { message } : {}) } })
+    toast(decision === 'allow' ? t('Agent-Freigabe erteilt') : t('Agent-Freigabe abgelehnt'), 'success')
     loadInbox(true)
     return true
   } catch (err) { handle(err); loadInbox(true); return false }
@@ -862,16 +874,16 @@ export async function respondPaseo(agentId: string, requestId: string, decision:
 export const badgeCount = (st = state) => st.inbox.open.length + st.inbox.unread
 
 const KIND_LABEL: Record<string, string> = {
-  approval: 'Freigabe nötig', clarify: 'Rückfrage von Hermes', permission: 'Paseo-Agent braucht eine Freigabe',
-  done: 'Fertig', error: 'Fehler', 'paseo-done': 'Paseo-Agent fertig', 'paseo-error': 'Paseo-Agent mit Fehler', 'paseo-limit': 'Paseo-Agent hat ein Limit erreicht',
+  approval: 'Freigabe nötig', clarify: 'Rückfrage von Hermes', permission: 'Agent braucht eine Freigabe',
+  done: 'Fertig', error: 'Fehler', 'agent-done': 'Agent fertig', 'agent-error': 'Agent mit Fehler', 'agent-limit': 'Agent hat ein Limit erreicht',
   automation: 'Automation', snooze: 'Snooze vorbei',
 }
 export const kindLabel = (k: string) => t(KIND_LABEL[k] || k)
-const SOURCE_LABEL: Record<string, string> = { hermes: 'Hermes', paseo: 'Paseo', cron: 'Cron', webhook: 'Webhook', notify: 'Notify', plugin: 'Plugin' }
+const SOURCE_LABEL: Record<string, string> = { hermes: 'Hermes', agent: 'Agents', cron: 'Cron', webhook: 'Webhook', notify: 'Notify', plugin: 'Plugin' }
 export const sourceLabel = (s: string) => SOURCE_LABEL[s] || s
 /** What a notification or toast says about an entry: automations by result and group, chats by kind. */
 export function inboxItemLabel(item: InboxItem) {
-  if (item.kind !== 'automation') return { label: kindLabel(item.kind), title: item.source === 'paseo' && item.agentTitle ? item.agentTitle : item.title || 'Hermes' }
+  if (item.kind !== 'automation') return { label: kindLabel(item.kind), title: isAgentSource(item.source) && item.agentTitle ? item.agentTitle : item.title || 'Hermes' }
   const failed = item.status === 'error'
   return { label: `${sourceLabel(item.source)} · ${item.group || item.title || ''}`.replace(/ · $/, ''), title: failed ? `${t('Fehler')}: ${item.title || item.text}` : item.title || item.text }
 }
@@ -921,7 +933,15 @@ export function connectEvents() {
       case 'library': emitLibraryEvent(d); break
       case 'inbox':
         for (const x of d.open as OpenItem[]) if (x.quick) markQuick(x.sessionId)
-        set((st) => ({ inbox: { ...st.inbox, open: d.open, unread: d.unread } })); persistInbox(); break
+        set((st) => ({ inbox: { ...st.inbox, open: d.open, unread: d.unread, agentSources: Array.isArray(d.agentSources) ? d.agentSources : st.inbox.agentSources } })); persistInbox(); break
+      // An agent source registered, went away or changed its connection (a plugin switched on or off): the inbox
+      // filter, the push switch and the agents pane follow; the history refetches (entries of a gone source drop out).
+      case 'agents': {
+        const before = state.inbox.agentSources.map((x) => x.id).join(',')
+        setAgentSources(d?.sources)
+        if (state.inbox.agentSources.map((x) => x.id).join(',') !== before) loadInbox(true)
+        break
+      }
       case 'inbox-item': {
         const item = d as InboxItem
         if (item.quick) markQuick(item.sessionId)
@@ -1021,7 +1041,7 @@ function onNewInboxItem(item: InboxItem) {
   if (appInBackground()) { if (wantsNotification(item)) notifyInboxItem(item, label, title); return }
   if ((item.kind === 'done' || item.kind === 'error') && item.sessionId && item.sessionId === state.openId) return
   const failed = item.kind.endsWith('error') || item.status === 'error'
-  toast(label, failed ? 'error' : item.kind === 'done' || item.kind === 'paseo-done' || item.kind === 'automation' ? 'success' : 'info', item.sessionId, title, item.kind === 'automation' ? item.id : undefined)
+  toast(label, failed ? 'error' : item.kind === 'done' || item.kind === 'agent-done' || item.kind === 'automation' ? 'success' : 'info', item.sessionId, title, item.kind === 'automation' ? item.id : undefined)
 }
 
 // Coming back to the foreground: one catch-up, and a new stream if the old one died or went quiet

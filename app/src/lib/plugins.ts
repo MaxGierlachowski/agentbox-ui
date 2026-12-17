@@ -2,7 +2,7 @@
 // flow of external actions. The app renders views with its own components (components/plugins/); no
 // plugin code runs here. Views are cached like the board, so a plugin tab opens with the last state.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Blocks, BookOpen, Bookmark, Bug, Calendar, CheckSquare, FileText, Folder, GitBranch, Globe, Inbox, ListTodo, Mail, Puzzle, Rss, Star, type LucideIcon } from 'lucide-react-native'
+import { Blocks, BookOpen, Bookmark, Bot, Bug, Calendar, CheckSquare, FileText, Folder, GitBranch, Globe, Inbox, ListTodo, Mail, Puzzle, Rss, Star, type LucideIcon } from 'lucide-react-native'
 import { VIEW_VERSION, isSettingHostCap, type ActionResult, type Approval, type BoardView, type ButtonDef, type DetailView, type OAuthStart, type PluginCapability, type PluginInfo, type PluginInstallRequest, type PluginLogEntry, type PluginStaged, type PluginUpdate, scopeNames } from '@shared/plugins'
 export { scopeNames, whenHolds } from '@shared/plugins'
 import { api, ApiError } from './connection'
@@ -13,7 +13,7 @@ import { lang, t } from './i18n'
 /** Icons a manifest may name (lucide); anything else is a puzzle piece. */
 const ICONS: Record<string, LucideIcon> = {
   puzzle: Puzzle, mail: Mail, inbox: Inbox, calendar: Calendar, 'list-todo': ListTodo, 'check-square': CheckSquare,
-  'file-text': FileText, folder: Folder, globe: Globe, star: Star, rss: Rss, 'git-branch': GitBranch, bug: Bug, 'book-open': BookOpen, blocks: Blocks, bookmark: Bookmark,
+  'file-text': FileText, folder: Folder, globe: Globe, star: Star, rss: Rss, 'git-branch': GitBranch, bug: Bug, 'book-open': BookOpen, blocks: Blocks, bookmark: Bookmark, bot: Bot,
 }
 export const pluginIcon = (name?: string | null): LucideIcon => (name && ICONS[name]) || Puzzle
 
@@ -36,6 +36,10 @@ export function capabilityLabel(c: PluginCapability, oauth?: { provider: string;
     'hermes.chat': 'sichtbare Hermes-Chats starten',
     'hermes.chat.events': 'mitbekommen, wie es in den eigenen Chats weitergeht (gestartet, Spalte, Antwort fertig)',
     'hermes.llm': 'Text von Hermes schreiben lassen (ohne Werkzeuge, mit Hermes’ Modell)',
+    'host.agents': 'Agents eines lokalen Agent-Runners an den Chats zeigen, ihre Freigaben aus der Inbox beantworten und dafür Programme auf diesem Rechner starten (nur gebündelte Plugins)',
+    'host.limits': 'Usage-Limits seiner Agents erkennen und die Arbeit danach fortsetzen',
+    'host.library': 'weitere Ziele (Konten seiner Agents) in Skills & MCPs eintragen',
+    'host.hermes': 'Hermes-Profile einrichten: MCP-Server, Hermes-Plugin und Skill eintragen; beim Ausschalten werden nur die eigenen Einträge wieder entfernt (nur gebündelte Plugins)',
   } as Record<string, string>)[c] || c)
 }
 
@@ -188,6 +192,20 @@ export async function removePlugin(id: string) {
     await api(`/api/plugins/${enc(id)}`, { method: 'DELETE' })
     await loadPlugins()
     return true
+  } catch (err) {
+    toast(message(err), 'error')
+    return false
+  }
+}
+
+/** Runs a check's fix (PluginInfo.checks[].action), e.g. an install; may take minutes. Shows the message, returns the new info. */
+export async function runPluginCheck(id: string, checkId: string, actionId: string) {
+  try {
+    const r = await api<{ ok: boolean; message?: string; plugin?: PluginInfo }>(`/api/plugins/${enc(id)}/checks/${enc(checkId)}/${enc(actionId)}`, { method: 'POST', json: {}, timeoutMs: 600_000 })
+    if (r.plugin) putPlugin(r.plugin)
+    if (r.message) toast(r.message, r.ok ? 'success' : 'error')
+    else if (!r.ok) toast(t('Einrichten fehlgeschlagen'), 'error')
+    return r.ok
   } catch (err) {
     toast(message(err), 'error')
     return false

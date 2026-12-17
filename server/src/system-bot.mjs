@@ -16,7 +16,7 @@
 //   posts; quiet hours mute the push only. What is not posted lands in the log, with its reason.
 // - Feedback on posts (undo, yes / no / later, a hand move after a bot action) comes back as an event; the bot
 //   answers with rules (`learn`), kept here and shown in Settings, where the user can edit them.
-// - A reply to a post is a conversation with the bot (ADR 0033): one Hermes session in its profile that starts
+// - A reply to a post is a conversation with the bot (ADR 0034): one Hermes session in its profile that starts
 //   with the post and its context; the bot answers under its name and may act (same autonomy, log, undo).
 // - Self-improvement is Hermes' own: after a conversation turn and a feedback run the backend asks Hermes for a
 //   background review of that session (`review`), which saves to the bot's memory and creates or patches its
@@ -438,7 +438,7 @@ export class SystemBot {
     return out;
   }
 
-  // ---------- conversations (a reply to a post, ADR 0033) ----------
+  // ---------- conversations (a reply to a post, ADR 0034) ----------
 
   convo(postId) { return this.data.convos[postId] || null; }
 

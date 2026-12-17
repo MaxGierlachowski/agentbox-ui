@@ -30,7 +30,7 @@ export class Library extends EventEmitter {
    * @param {string} o.dataDir     Agentbox UI's data dir (library.json, library/ for parked and deleted items)
    * @param {string} [o.home]      the user's home
    * @param {string} [o.hermesHome]
-   * @param {string} [o.paseoHome]
+   * @param {() => object} [o.providers] agent providers of plugins' library targets (ADR 0033, discoverTargets)
    * @param {object} [o.env]       AGENTBOX_UI_CLAUDE_DIR, CODEX_HOME, AGENTBOX_UI_LIBRARY_TARGETS
    * @param {string} [o.hermesBin] the hermes CLI ('' = never call it)
    * @param {number} [o.intervalS] polling interval for outside changes
@@ -38,12 +38,13 @@ export class Library extends EventEmitter {
    *   (ADR 0031): shown as built in, never added, edited, synced, switched off or removed here; beforeScan puts
    *   them back where they belong before every scan.
    */
-  constructor({ dataDir, home = os.homedir(), hermesHome, paseoHome, env = process.env, hermesBin = 'hermes', intervalS = 10, builtin = {} }) {
+  constructor({ dataDir, home = os.homedir(), hermesHome, providers = () => ({}), env = process.env, hermesBin = 'hermes', intervalS = 10, builtin = {} }) {
     super();
     this.builtin = new Set(builtin.names || []);
     this.beforeScan = builtin.beforeScan || null;
     this.home = home;
-    this.opts = { home, hermesHome, paseoHome, env };
+    this.opts = { home, hermesHome, env };
+    this.providers = providers;
     this.hermesBin = hermesBin;
     this.intervalS = intervalS;
     this.dir = path.join(dataDir, 'library');
@@ -67,7 +68,7 @@ export class Library extends EventEmitter {
   #saveStash(s) { writeAtomic(this.stashFile, `${JSON.stringify(s, null, 2)}\n`, { mode: 0o600 }); }
   #skillStashDir(t) { return path.join(this.dir, 'disabled', t.id.replace(/[^A-Za-z0-9._-]/g, '_')); }
 
-  refresh() { this.targets = discoverTargets(this.opts); return this.targets; }
+  refresh() { this.targets = discoverTargets({ ...this.opts, providers: this.providers() || {} }); return this.targets; }
   /** Built-in servers (ADR 0031) are not changed through the library: 403. */
   #locked(name) {
     if (this.builtin.has(name)) throw err(`${name} is built into Agentbox UI and cannot be changed in the library`, 403);

@@ -1,8 +1,8 @@
 import { memo, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { showPaseo } from '@/lib/nav'
+import { showAgents } from '@/lib/nav'
 import { AlertTriangle, Archive, Bell, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
-import type { Attachment, PaseoChip, ThreadMessage } from '@shared/types'
+import type { AgentChip, Attachment, ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
@@ -71,7 +71,7 @@ function BotNote({ m }: { m: ThreadMessage }) {
       <View className="min-w-0 flex-1 gap-0.5">
         <Text className="text-meta text-muted-foreground" numberOfLines={1}>{name} · {t('System-Bot')}{m.ts ? `  ·  ${clock(m.ts)}` : ''}</Text>
         {!!m.text && <Markdown text={m.text} />}
-        {/* What it did in this turn of the conversation (ADR 0033), each undoable like in its posts. */}
+        {/* What it did in this turn of the conversation (ADR 0034), each undoable like in its posts. */}
         {actions.length > 0 && (
           <View className="mt-1 gap-1" testID="bot-note-actions">
             {actions.map((a) => (
@@ -92,13 +92,14 @@ function BotNote({ m }: { m: ThreadMessage }) {
   )
 }
 
-function PaseoInline({ m, chips, sessionId }: { m: ThreadMessage; chips: PaseoChip[]; sessionId: string }) {
-  const p = m.paseo!
+/** An agent started or steered at this point of the chat (role 'agent'); live state from the chat's agent chips. */
+function AgentInline({ m, chips, sessionId }: { m: ThreadMessage; chips: AgentChip[]; sessionId: string }) {
+  const p = m.agent!
   const chip = p.agentId ? chips.find((c) => c.id === p.agentId) : undefined
   const st = AGENT_STATE[chip?.state || 'unknown'] || AGENT_STATE.unknown
   const title = chip?.title || p.title || p.ref.slice(0, 8)
-  const who = chip ?? { provider: p.provider, kind: p.kind ?? null, account: p.account ?? null }
-  const open = () => p.agentId && showPaseo(sessionId, p.agentId)
+  const who = chip ?? { provider: p.provider, providerLabel: p.providerLabel, kind: p.kind ?? null, account: p.account ?? null }
+  const open = () => p.agentId && showAgents(sessionId, p.agentId)
   if (p.action !== 'create') {
     const ActionIcon = p.action === 'archive' ? Archive : p.action === 'permission' ? ShieldCheck : CornerDownRight
     const what = p.action === 'archive' ? t('Agent „{title}“ archiviert', { title }) : p.action === 'permission' ? t('Freigabe für „{title}“ beantwortet', { title }) : t('Nachricht an „{title}“', { title })
@@ -146,9 +147,9 @@ const OUTBOX_LABEL: Record<string, string> = {
 }
 
 /** One transcript entry (web: ThreadView MessageBody). */
-export const MessageView = memo(function MessageView({ m, sessionId, chips, onImage }: { m: ThreadMessage; sessionId: string; chips: PaseoChip[]; onImage: (uri: string, source: string) => void }) {
+export const MessageView = memo(function MessageView({ m, sessionId, chips, onImage }: { m: ThreadMessage; sessionId: string; chips: AgentChip[]; onImage: (uri: string, source: string) => void }) {
   if (m.role === 'tool') return <ToolChip m={m} />
-  if (m.role === 'paseo' && m.paseo) return <PaseoInline m={m} chips={chips} sessionId={sessionId} />
+  if (m.role === 'agent' && m.agent) return <AgentInline m={m} chips={chips} sessionId={sessionId} />
   if (m.role === 'event' && m.event?.source === 'system-bot') return <BotNote m={m} />
   if (m.role === 'event' && m.event) return <EventCard m={m} />
   const atts = m.attachments || []

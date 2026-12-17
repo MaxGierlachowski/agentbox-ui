@@ -13,14 +13,13 @@ import { EventEmitter } from 'node:events';
 import { loadConfig } from './src/config.mjs';
 import { needsBasePath, renderIndex, withBasePath } from './src/page.mjs';
 import { IrohGateway } from './src/iroh.mjs';
-import { t, setLang } from './src/i18n.mjs';
+import { t, setLang, getLang } from './src/i18n.mjs';
 import { Store } from './src/store.mjs';
 import { sessionPage } from './src/session-page.mjs';
 import { Board } from './src/board.mjs';
 import { HermesGateway } from './src/hermes-ws.mjs';
 import { Remote } from './src/remote.mjs';
 import { Devices } from './src/devices.mjs';
-import { Paseo } from './src/paseo.mjs';
 import { createImageResolver, real, sendFile } from './src/local-files.mjs';
 import { extractMediaTags, mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
@@ -36,15 +35,13 @@ import { EventBus } from './src/events.mjs';
 import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt } from './src/system-bot.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
 import { Outbox, queuedRow } from './src/outbox.mjs';
-import { PASEO_ACTIONS, callsOf, paseoItem, paseoTool } from './src/paseo-calls.mjs';
-import { linkRel, mergeLink, outputIds, paseoTerminal, REL_RANK } from './src/paseo-cli.mjs';
+import { callsOf } from './src/tool-calls.mjs';
 import { HermesAgents } from './src/hermes-agents.mjs';
 import { agentColumn, agentsBusy, isBusyState, sortAgents } from './src/agent-column.mjs';
-import { blockKey, hermesBlock, hermesLimit, hermesRecovery, hermesRetryLimit, isLimitText, limitSentence, limitState, paseoBlock, paseoRecovery } from './src/agent-limit.mjs';
-import { Accounts, HermesPool } from './src/accounts.mjs';
+import { agentBlock, blockKey, hermesBlock, hermesLimit, hermesRecovery, hermesRetryLimit, isLimitText, limitSentence, limitState, poolRecovery } from './src/agent-limit.mjs';
+import { HermesPool } from './src/hermes-pool.mjs';
+import { AgentSources } from './src/agent-sources.mjs';
 import { LimitStore } from './src/limit-store.mjs';
-import { extraLinks, mergeCardLinks } from './src/agent-links.mjs';
-import { WakeState, wakePending } from './src/wake-state.mjs';
 import { Library } from './src/library/index.mjs';
 import { handleLibrary } from './src/library/routes.mjs';
 import { createPluginHost } from './src/plugins/host.mjs';
@@ -67,9 +64,10 @@ const HOST = cfg.host;
 const HERMES_HOME = cfg.hermesHome;
 // Real paths of files that stored assistant replies attached with MEDIA:<path>; filled by mapRows().
 const mediaFiles = new Set();
+// Agent sources of plugins (ADR 0033) add their own roots (where their agents' attachments live) while they are on.
 const resolveImage = createImageResolver({
-  roots: [path.join(HERMES_HOME, 'cache'), cfg.paseoHome, ...cfg.imageRoots],
-  tempPrefixes: ['paseo-attachments-'],
+  roots: () => [path.join(HERMES_HOME, 'cache'), ...agentSources.imageRoots(), ...cfg.imageRoots],
+  tempPrefixes: () => agentSources.imageTempPrefixes(),
   files: mediaFiles,
 });
 // Files chats mention: file chips, MEDIA attachments of any type, preview and download (src/file-access.mjs).
@@ -79,13 +77,17 @@ const SYSTEM_SOURCES = new Set(['cron', 'tool', 'subagent', 'oneshot', 'webhook'
 const WEB_DIST = cfg.uiDir;
 
 const store = new Store(path.join(HERMES_HOME, 'state.db'));
-// Hermes' own child agents (delegate_task, terminal `hermes chat`), shown like Paseo agents.
+// Hermes' own child agents (delegate_task, terminal `hermes chat`): always there, part of the core.
 const hermesAgents = new HermesAgents({ store, hermesHome: HERMES_HOME });
-// Paseo is optional: AGENTBOX_UI_PASEO=off, or simply no daemon running (it then stays disconnected quietly).
-const paseo = new Paseo({ url: cfg.paseo.url, opsLoopFile: cfg.paseo.opsLoopFile, source: cfg.paseo.source, mcp: cfg.paseo.mcp, respond: cfg.paseo.respond });
-const PASEO_ON = cfg.paseo.mode !== 'off';
-// The account pool for the usage-limit indicator (src/accounts.mjs); read only while a card shows a limit.
-const accounts = new Accounts({ command: PASEO_ON ? cfg.limits.accountsCmd : 'off', paseoHome: cfg.paseoHome });
+// Agents of other tools, registered by bundled plugins while they are on (ADR 0033, src/agent-sources.mjs).
+const agentSources = new AgentSources();
+// Library targets plugins add (host.library): their coding agents' own skill and MCP configs.
+const libraryProviderSets = new Map(); // plugin id -> () => providers (Skills & MCPs targets)
+function libraryProviders() {
+  const out = {};
+  for (const fn of libraryProviderSets.values()) { try { Object.assign(out, fn() || {}); } catch { /* its own */ } }
+  return out;
+}
 const devices = new Devices(cfg.dataDir);
 const inbox = new Inbox(cfg.dataDir, cfg.inbox);
 const push = cfg.push.enabled ? new Push(cfg.dataDir, { subject: cfg.push.subject || (/^https:/.test(cfg.uiUrl) ? cfg.uiUrl : ''), fcmServiceAccount: cfg.push.fcmServiceAccount }) : null;
@@ -142,7 +144,7 @@ const archives = new Archives([board, quick], { storeOf: (id) => (quick.has(id) 
 let plugins = null;
 // Skills and MCP servers of every target; changes reach the clients as `library` events (they refetch).
 const library = cfg.library.enabled
-  ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, paseoHome: cfg.paseoHome, env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS, builtin: { names: [MCP_NAME], beforeScan: () => ensureMcp() } })
+  ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, providers: () => libraryProviders(), env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS, builtin: { names: [MCP_NAME], beforeScan: () => ensureMcp() } })
   : null;
 const outbox = new Outbox(board);
 const gateway = new HermesGateway({ hermesHome: HERMES_HOME });
@@ -223,16 +225,7 @@ function sourceLabel(row) {
   return row.source;
 }
 
-// ---------- Paseo agents per session (derived from Hermes' own transcript) ----------
-// rel: created (session started the agent) > steers (sent it messages / answered permissions / archived it)
-//      > watches (only read it: get_agent, read_timeline, wait_for_agent).
-// Through paseo-mcp or through the terminal (paseo CLI, scripts that create an agent; src/paseo-cli.mjs).
-const sessionAgents = new Map(); // sessionId -> Map<agentRef, link from mergeLink()>
-const agentSessions = new Map(); // agentRef -> Set<sessionId>
-const pendingCreates = new Map(); // tool_call_id -> { sessionId, named, ts }: terminal calls whose output may name a new agent
-let paseoScanned = 0;
-const UUID = /\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/;
-const FULL_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+// ---------- agents of a chat: Hermes' own children and those of agent sources (ADR 0033) ----------
 // Lineage: links are kept under the root session (parent_session_id chain), the one the board shows.
 const roots = new Map(); // sessionId -> root id (known sessions only; parents never change)
 function rootOf(id) {
@@ -242,184 +235,14 @@ function rootOf(id) {
   return r || id;
 }
 const knownSession = (id) => roots.has(id) || (rootOf(id), roots.has(id));
-function linkAgent(sessionId, ref, rel, at, opts) {
-  sessionId = rootOf(sessionId);
-  if (!ref) return;
-  const m = sessionAgents.get(sessionId) || new Map();
-  m.set(ref, mergeLink(m.get(ref), rel, at, opts));
-  sessionAgents.set(sessionId, m);
-  if (!agentSessions.has(ref)) agentSessions.set(ref, new Set());
-  agentSessions.get(ref).add(sessionId);
-}
-function scanPaseoRefs() {
-  const touched = new Set();
-  for (const r of store.paseoRefs(paseoScanned)) {
-    paseoScanned = Math.max(paseoScanned, r.id);
-    if (r.role === 'tool') {
-      const m = String(r.content || '').match(/"id"\s*:\s*"([0-9a-f-]{36})"/) || String(r.content || '').match(UUID);
-      if (m) { linkAgent(r.session_id, m[1], 'created', r.timestamp); touched.add(rootOf(r.session_id)); }
-      continue;
-    }
-    // Direct calls and calls through Hermes' tool_call wrapper alike.
-    for (const [callId, list] of callsOf(r.tool_calls)) for (const { name, args } of list) {
-      if (name === 'terminal') {
-        // CLI refs count only when the daemon knows them (strict); an id in the output only when that
-        // agent was created during the call (window, checked in paseoFor).
-        const cli = paseoTerminal(args.command);
-        for (const { ref, rel } of cli.refs) { linkAgent(r.session_id, ref, rel, r.timestamp, { strict: true }); touched.add(rootOf(r.session_id)); }
-        if (cli.creates) pendingCreates.set(callId, { sessionId: r.session_id, named: cli.named, sure: cli.sure, ts: r.timestamp });
-        continue;
-      }
-      if (!paseoTool(name)) continue;
-      const ref = String(args.agent_id || '').trim();
-      if (!ref) continue;
-      const rel = /send_message|respond_permission|archive_agent/.test(name) ? 'steers' : 'watches';
-      linkAgent(r.session_id, ref, rel, r.timestamp);
-      touched.add(rootOf(r.session_id));
-    }
-  }
-  const now = Date.now() / 1000;
-  for (const [callId, p] of pendingCreates) {
-    const res = store.toolResult(p.sessionId, callId);
-    if (!res) { if (now - p.ts > 6 * 3600) pendingCreates.delete(callId); continue; }
-    pendingCreates.delete(callId);
-    const ids = outputIds(res.content, p.named);
-    for (const id of ids) {
-      linkAgent(p.sessionId, id, 'created', p.ts, { strict: true, window: [p.ts - 10, res.timestamp + 10], single: p.sure && ids.length === 1 });
-      touched.add(rootOf(p.sessionId));
-    }
-  }
-  if (touched.size) linksDirty = true;
-  return touched;
-}
-
-// Links beyond the transcript (src/agent-links.mjs): agent labels naming a session, successors
-// (labels.predecessor) inheriting their predecessor's chats, agents attached by hand on a card.
-let links = { bySession: new Map(), predecessors: new Map(), missing: new Set() };
-let linksDirty = true;
-const agentRoots = new Map(); // agentId -> Set<root session id> (from `links`)
-const labelSig = new Map(); // agentId -> labels as last seen (a change rebuilds the links)
-// Transcript links of one agent (for what a successor inherits).
-function directLinks(agentId) {
-  const out = [];
-  const createdAt = paseo.view(agentId).createdAt;
-  for (const [sid, refs] of sessionAgents) for (const [ref, link] of refs) {
-    if (ref !== agentId && !(ref.length >= 6 && agentId.startsWith(ref))) continue;
-    const rel = linkRel(link, createdAt);
-    if (rel) out.push({ sessionId: sid, rel });
-  }
-  return out;
-}
-function extraIndex() {
-  if (!linksDirty) return links;
-  linksDirty = false;
-  const knownIds = new Set();
-  for (const refs of sessionAgents.values()) for (const ref of refs.keys()) if (FULL_ID.test(ref)) knownIds.add(ref);
-  links = extraLinks({ agents: paseo.agents, direct: directLinks, manual: board.data.attached, isSession: knownSession, rootOf, knownIds });
-  agentRoots.clear();
-  for (const [sid, m] of links.bySession) for (const aid of m.keys()) {
-    if (!agentRoots.has(aid)) agentRoots.set(aid, new Set());
-    agentRoots.get(aid).add(sid);
-  }
-  // Archived predecessors are not in the live list: load them, their 'agent' event rebuilds the chain.
-  for (const id of links.missing) paseo.ensure(id);
-  return links;
-}
-const detachedFrom = (sessionId, agentId) => !!board.data.detached[sessionId]?.[agentId];
-// Agent refs may be short prefixes (like `paseo ls` prints); resolve against what the daemon knows.
-function paseoFor(sessionId) {
-  const refs = sessionAgents.get(sessionId) || new Map();
-  const extra = extraIndex().bySession.get(sessionId);
-  if (!refs.size && !extra) return [];
-  const transcript = new Map();
-  for (const [ref, link] of refs) {
-    const id = paseo.resolve(ref) || (!link.strict && UUID.test(ref) ? ref : null);
-    if (!id) continue;
-    if (!paseo.agents.has(id)) paseo.ensure(id); // archived ones load lazily and push a card update
-    const rel = linkRel(link, paseo.view(id).createdAt);
-    if (!rel) continue;
-    const prev = transcript.get(id);
-    if (!prev || REL_RANK[rel] > REL_RANK[prev.rel]) transcript.set(id, { rel, linkedAt: link.at });
-  }
-  const list = [];
-  for (const [id, l] of mergeCardLinks(transcript, extra, board.data.detached[sessionId])) {
-    if (!paseo.agents.has(id)) paseo.ensure(id);
-    const pred = links.predecessors.get(id) || null;
-    list.push({ ...paseo.view(id), ...l, ...(pred ? { successorOf: pred, predecessorTitle: paseo.view(pred).title || pred.slice(0, 8) } : {}) });
-  }
-  return sortAgents(list);
-}
-// Follow-up turns on their way (src/wake-state.mjs): a helper finished, Hermes has not started the turn
-// with its result yet. Re-read when the plugin writes the file (fs.watch), right before a card is built
-// (at most every 250 ms: only a stat when nothing changed), after an agent update, and every 2 s; cards
-// whose answer changed are pushed. The agent's end and the plugin's entry arrive within milliseconds of
-// each other, so a card never shows Waiting in between.
-const wakeState = new WakeState({ hermesHome: HERMES_HOME });
-let wakeByRoot = new Map();
-let wakeSig = '';
-function refreshWake() {
-  try {
-    const next = wakeState.byRoot(rootOf);
-    const sig = JSON.stringify([...next].sort());
-    if (sig === wakeSig) return [];
-    const changed = new Set([...wakeByRoot.keys(), ...next.keys()]);
-    wakeByRoot = next;
-    wakeSig = sig;
-    return [...changed];
-  } catch (err) { console.error('wake state', err.message); return []; }
-}
-refreshWake();
-let wakeReadAt = 0;
-function freshWake(force = false) {
-  if (!force && Date.now() - wakeReadAt < 250) return;
-  wakeReadAt = Date.now();
-  for (const id of refreshWake()) pushCard(id);
-}
-const wakeWatchers = new Map(); // directory -> fs.FSWatcher
-function watchWake() {
-  for (const file of wakeState.files()) {
-    const dir = path.dirname(file);
-    if (wakeWatchers.has(dir) || !fs.existsSync(dir)) continue;
-    try {
-      const w = fs.watch(dir, () => freshWake(true));
-      w.on('error', () => { w.close(); wakeWatchers.delete(dir); });
-      wakeWatchers.set(dir, w);
-    } catch { /* not watchable: the timer still reads it */ }
-  }
-}
-watchWake();
-const wakeFor = (row, lv) => {
-  freshWake();
-  return wakePending(wakeByRoot.get(row.id), Math.max(row.last_activity_at || 0, (lv?.at || 0) / 1000));
-};
-// All agents of a chat: Paseo agents and Hermes' own children.
-const agentsFor = (sessionId) => sortAgents([...paseoFor(sessionId), ...hermesAgents.agentsFor(sessionId)]);
+// A follow-up turn on its way (ADR 0019): a source says a helper finished and Hermes has not started the turn
+// with its result yet, so the card stays in Doing.
+const wakeFor = (row, lv) => agentSources.wake(row.id, Math.max(row.last_activity_at || 0, (lv?.at || 0) / 1000));
+// All agents of a chat: those of the agent sources and Hermes' own children.
+const agentsFor = (sessionId) => sortAgents([...agentSources.agentsFor(sessionId), ...hermesAgents.agentsFor(sessionId)]);
 // Chats with a running Hermes child: re-checked on a timer (a process can end without a state.db write,
 // and profile databases are not part of the poll).
 const childWatch = new Map(); // chat id -> signature of its children's states
-const sessionsOfAgent = (id) => {
-  const sessions = new Set([...(agentSessions.get(id) || [])]);
-  for (const [ref, set] of agentSessions) if (ref !== id && id.startsWith(ref)) set.forEach((s) => sessions.add(s));
-  extraIndex();
-  agentRoots.get(id)?.forEach((s) => sessions.add(s));
-  return sessions;
-};
-paseo.on('agent', (id) => {
-  // New agents and changed labels can add or move links: rebuild, and update the cards before and after.
-  const before = new Set(agentRoots.get(id) || []);
-  const sig = JSON.stringify(paseo.agents.get(id)?.labels || null);
-  if (labelSig.get(id) !== sig) { labelSig.set(id, sig); linksDirty = true; }
-  for (const sid of new Set([...before, ...sessionsOfAgent(id)])) pushCard(sid);
-  observeAgent(id);
-  // A finished agent's wake entry may land a moment after its update: look again shortly.
-  if (!isBusyState(paseo.view(id).state)) setTimeout(() => freshWake(true), 400).unref?.();
-});
-paseo.on('status', (ok) => {
-  console.log(`paseo ${ok ? `connected (${paseo.sourceLabel})` : 'disconnected'}`);
-  linksDirty = true;
-  for (const sid of new Set([...sessionAgents.keys(), ...extraIndex().bySession.keys()])) pushCard(sid);
-});
-paseo.on('log', (m) => console.log(m));
 
 // Cron ticks that never ran an agent leave an empty session row behind; they are noise.
 const isEmptyShell = (row) => SYSTEM_SOURCES.has(row.source) && !row.message_count && !row.ended_at
@@ -430,46 +253,28 @@ const LIMIT_OPTS = { grace: cfg.limits.grace };
 // Hermes' own last-turn limits and the continuations sent (one per limit), across restarts.
 const limitStore = new LimitStore(cfg.dataDir);
 const hermesPool = new HermesPool({ hermesHome: HERMES_HOME });
-// Limit text from the end of an agent's timeline, for agents whose lastError does not say it: only the
-// sentence naming the limit is kept (nothing else of the transcript). agentId -> { sig, text|null }
-const timelineLimits = new Map();
-function limitTextOf(a) {
-  if (a.provider === 'hermes' || (a.state !== 'error' && a.state !== 'archived') || isLimitText(a.lastError)) return null;
-  if (a.state === 'archived' && !a.lastError) return null;
-  const sig = `${a.updatedAt}`;
-  const hit = timelineLimits.get(a.id);
-  if (hit?.sig === sig) return hit.text;
-  if (timelineLimits.size > 500) timelineLimits.clear();
-  timelineLimits.set(a.id, { sig, text: null });
-  paseo.timeline(a.id, 6).then(({ items }) => {
-    const last = items.slice(-3).reverse().find((it) => ['error', 'notice', 'assistant'].includes(it.role) && String(it.text || '').length < 600 && isLimitText(it.text));
-    if (!last) return;
-    timelineLimits.set(a.id, { sig, text: limitSentence(last.text) });
-    for (const sid of sessionsOfAgent(a.id)) pushCard(sid);
-  }).catch(() => {});
-  return null;
-}
-
-// What a continuation says. To a Paseo agent: carry on (its chat keeps the whole context). To Hermes (its
-// own limit, or a Paseo agent when paseo-mcp is not available): a marked notice turn
+// What a continuation says. To an agent of a source: carry on (its chat keeps the whole context). To Hermes
+// (its own limit, or an agent its source cannot continue directly): a marked notice turn
 // (src/user-markers.mjs shows it as an event, not as the user's words).
-const AGENT_CONTINUE = 'Your usage limit is over. Continue where you left off.';
 function hermesContinue(block) {
   if (block.source === 'hermes') return '[Agentbox UI: usage limit over]\nThe usage limit that stopped your last turn is over. Continue where you left off.';
-  return `[Agentbox UI: usage limit over]\nPaseo agent "${block.agentTitle}" (${block.agentId}) stopped on a usage limit; its account is free again. Continue it with paseo_send_message (agent_id ${block.agentId}).`;
+  const text = agentSources.limits(block.provider)?.hermesText?.(block) || `Agent "${block.agentTitle}" (${block.agentId}) stopped on a usage limit; its account is free again. Continue it.`;
+  return `[Agentbox UI: usage limit over]\n${text}`;
 }
 const continuing = new Set();
 /**
- * Continues blocked work once (the record is written before sending): a Paseo agent directly, Hermes' own
- * limit (or an agent without paseo-mcp) through a turn of the chat. A failed send is not retried another way.
+ * Continues blocked work once (the record is written before sending): an agent directly through its source,
+ * Hermes' own limit (or an agent its source cannot reach) through a turn of the chat. A failed send is not
+ * retried another way.
  */
 async function continueWork(sessionId, block, key) {
   if (continuing.has(key) || limitStore.resume(key) || block.archived) return;
   continuing.add(key);
-  const direct = block.source === 'paseo' && paseo.canSend;
-  limitStore.markResume(key, { how: direct ? 'paseo' : 'hermes', sessionId, agentId: block.agentId });
+  const lim = block.source === 'agent' ? agentSources.limits(block.provider) : null;
+  const direct = !!lim?.canContinue?.();
+  limitStore.markResume(key, { how: direct ? block.provider : 'hermes', sessionId, agentId: block.agentId });
   try {
-    if (direct) await paseo.continueAgent(block.agentId, AGENT_CONTINUE);
+    if (direct) await lim.continueAgent(block.agentId);
     else {
       const lv = getLive(sessionId);
       await gateway.submit(sessionId, { text: hermesContinue(block) });
@@ -495,11 +300,18 @@ function limitFor(row, agents, lv, { done = false, wake = false } = {}) {
   let limit = null;
   if (!done) {
     const texts = new Map();
-    for (const a of agents) { const x = limitTextOf(a); if (x) texts.set(a.id, x); }
+    for (const a of agents) {
+      if (a.provider === 'hermes') continue;
+      const x = agentSources.limits(a.provider)?.limitTextOf?.(a);
+      if (x) texts.set(a.id, x);
+    }
     const candidates = agents.some((a) => a.provider !== 'hermes' && (isLimitText(a.lastError) || texts.has(a.id)));
-    let block = candidates ? paseoBlock({ agents, now, opts: LIMIT_OPTS, limitTextOf: (id) => texts.get(id) || null, chatActivity: Math.max(row.last_activity_at || 0, (lv?.at || 0) / 1000) }) : null;
+    let block = candidates ? agentBlock({ agents, now, opts: LIMIT_OPTS, limitTextOf: (id) => texts.get(id) || null, chatActivity: Math.max(row.last_activity_at || 0, (lv?.at || 0) / 1000) }) : null;
     let recovery = null;
-    if (block) recovery = paseoRecovery(block, accounts.pool(), { now, poolAt: accounts.listAt, opts: LIMIT_OPTS });
+    if (block) {
+      const lim = agentSources.limits(block.provider);
+      recovery = poolRecovery(block, lim?.pool?.() || [], { now, poolAt: lim?.poolAt?.() || 0, opts: LIMIT_OPTS });
+    }
     else if (lv?.running && lv.retryLimit) {
       // Hermes waits inside its running turn for a rate limit: blocked; the turn goes on by itself.
       const r = lv.retryLimit;
@@ -511,8 +323,8 @@ function limitFor(row, agents, lv, { done = false, wake = false } = {}) {
     }
     if (block) {
       const key = blockKey(block, sessionId);
-      const canResume = cfg.limits.resume && !lv?.retryLimit && !block.archived && (block.source === 'paseo' && paseo.canSend ? true : gateway.connected);
-      const previous = limitStore.previous(block.source === 'paseo' ? { agentId: block.agentId } : { sessionId });
+      const canResume = cfg.limits.resume && !lv?.retryLimit && !block.archived && (block.source === 'agent' && agentSources.limits(block.provider)?.canContinue?.() ? true : gateway.connected);
+      const previous = limitStore.previous(block.source === 'agent' ? { agentId: block.agentId } : { sessionId });
       const st = limitState({ block, recovery, resume: limitStore.resume(key), previous, canResume, busy: sessionRunning(sessionId, row) || wake, now, opts: LIMIT_OPTS });
       limit = st.limit;
       if (st.resume) continueWork(sessionId, block, key);
@@ -522,12 +334,13 @@ function limitFor(row, agents, lv, { done = false, wake = false } = {}) {
   if (!limit) limitCards.delete(sessionId);
   return limit;
 }
-accounts.on('change', () => { for (const sid of limitCards.keys()) pushCard(sid); });
+// A source's account pool changed: cards with a limit look again.
+const limitsChanged = () => { for (const sid of limitCards.keys()) pushCard(sid); };
 // A limit ends by time (reset, Hermes' credentials, the resume timeout) and by the pool: re-check.
 setInterval(() => {
   const now = Date.now() / 1000;
   for (const [sid, c] of limitCards) if (now >= c.at) pushCard(sid);
-  if (limitCards.size) accounts.pool();
+  if (limitCards.size) for (const src of agentSources.list()) { try { src.limits?.pool?.(); } catch { /* its own */ } }
 }, 15_000).unref?.();
 
 function toCard(row) {
@@ -543,31 +356,31 @@ function toCard(row) {
   if (overridden) column = ov.column;
   const pending = lv?.prompts?.size ? [...lv.prompts.values()].map(promptView) : [];
   // N6: Hermes is done, but agents it started or steers are still at work -> Doing, not Waiting
-  // (src/agent-column.mjs; Paseo agents and Hermes' own subagents / terminal runs alike).
-  // account: the agent's label (or paseo-multi-account's assignment); poolAccount: the assignment, the pool's id.
-  const agents = agentsFor(row.id).map((a) => (a.provider === 'hermes' ? a : { ...a, account: a.account || accounts.accountOf(a.id), poolAccount: accounts.accountOf(a.id) }));
+  // (src/agent-column.mjs; agents of the sources and Hermes' own subagents / terminal runs alike).
+  // A source may add the account an agent runs on (account; poolAccount: its id in the source's account pool).
+  const agents = agentsFor(row.id).map((a) => (a.provider === 'hermes' ? a : agentSources.limits(a.provider)?.decorate?.(a) || a));
   const kids = agents.filter((a) => a.provider === 'hermes');
   if (kids.some((a) => a.state === 'running')) childWatch.set(row.id, kids.map((a) => `${a.id}=${a.state}`).join(','));
   else childWatch.delete(row.id);
   const wake = !SYSTEM_SOURCES.has(row.source) && wakeFor(row, lv);
-  // Usage limit (src/agent-limit.mjs): a Paseo agent of the chat, or Hermes itself, is blocked by a limit.
+  // Usage limit (src/agent-limit.mjs): an agent of the chat, or Hermes itself, is blocked by a limit.
   // Moved to Done by the user: neither shown nor continued.
   const limit = SYSTEM_SOURCES.has(row.source) ? null : limitFor(row, agents, lv, { done: !!overridden && column === 'done', wake });
   const ac = agentColumn({ autoColumn, column, overridden: !!overridden, pending: pending.length, system: SYSTEM_SOURCES.has(row.source), agents, limit, wake, t });
   column = ac.column;
-  const paseoNote = ac.note;
+  const agentNote = ac.note;
   let activity = '';
   if (pending.length) {
     const p = pending[0];
     activity = p.kind === 'approval' ? t('approvalNeeded', { what: p.description || p.command }) : t('question', { what: p.question });
-  } else if (paseoNote && autoColumn === 'waiting') activity = limit ? `⏳ ${paseoNote}` : paseoNote;
-  else if (limit && autoColumn === 'doing') activity = `⏳ ${paseoNote || t('limitNote', { title: limit.agentTitle })}`;
+  } else if (agentNote && autoColumn === 'waiting') activity = limit ? `⏳ ${agentNote}` : agentNote;
+  else if (limit && autoColumn === 'doing') activity = `⏳ ${agentNote || t('limitNote', { title: limit.agentTitle })}`;
   else if (autoColumn === 'doing') activity = lv?.activity || row.last_activity_description || (row.message_count ? t('working') : t('starting'));
   else if (eventActivity(row)) activity = eventActivity(row);
   else if (row.last_assistant) activity = `💬 ${clip(extractMediaTags(row.last_assistant).text, 180)}`;
   else if (row.last_activity_description) activity = row.last_activity_description;
   const prompt = cleanPrompt(row.first_prompt);
-  const running = autoColumn === 'doing' || ((!!paseoNote || wake || !!limit) && column === 'doing');
+  const running = autoColumn === 'doing' || ((!!agentNote || wake || !!limit) && column === 'doing');
   // Snoozed or archived (ADR 0026, 0028): new activity brings the card / feed entry back before its time.
   const latest = { lastMsgId: row.last_msg_id ?? 0, running, needsYou: pending.length > 0 || agents.some((a) => a.pendingPermissions?.length) };
   if (wakesOn(snoozes.get(row.id), latest)) snoozes.wake(row.id, 'activity');
@@ -581,9 +394,9 @@ function toCard(row) {
     autoColumn,
     override: !!overridden,
     running,
-    paseoNote,
+    agentNote,
     ...(limit ? { limit } : {}),
-    paseo: agents.map(({ id, title, state, status, rel, account, kind, archived, pendingPermissions, createdAt, updatedAt, provider, match, via, successorOf, predecessorTitle, backgroundTasks }) => ({ id, title, state, status, rel, account, kind, archived, pendingCount: pendingPermissions?.length || 0, createdAt, updatedAt, ...(provider === 'hermes' ? { provider, match } : {}), ...(via && via !== 'transcript' ? { via } : {}), ...(successorOf ? { successorOf, predecessorTitle } : {}), ...(backgroundTasks ? { backgroundTasks } : {}) })),
+    agents: agents.map(({ id, title, state, status, rel, account, kind, archived, pendingPermissions, createdAt, updatedAt, provider, providerLabel, match, via, successorOf, predecessorTitle, backgroundTasks }) => ({ id, title, state, status, rel, account, kind, archived, pendingCount: pendingPermissions?.length || 0, createdAt, updatedAt, provider, ...(providerLabel ? { providerLabel } : {}), ...(provider === 'hermes' ? { match } : {}), ...(via && via !== 'transcript' ? { via } : {}), ...(successorOf ? { successorOf, predecessorTitle } : {}), ...(backgroundTasks ? { backgroundTasks } : {}) })),
     activity: clip(activity, 220),
     initialPrompt: clip(prompt, 400),
     createdAt: row.started_at,
@@ -624,8 +437,8 @@ function draftCard(d) {
     test: !!d.test,
     ...(d.model ? { model: d.model } : {}),
     pending: [],
-    paseo: [],
-    paseoNote: '',
+    agents: [],
+    agentNote: '',
     ...snoozeFields(d.id),
   };
 }
@@ -657,7 +470,7 @@ function lastAssistantText(id) {
 // (ADR 0030). Board cards only; a plugin's chat is never a Chat-tab entry (ADR 0022).
 function chatToPlugin(card) {
   if (!card || card.quick || card.draft || card.system || !plugins?.ownsChat(card.id)) return;
-  const busy = card.running || card.pending.length > 0 || agentsBusy(card.paseo) || !!card.limit;
+  const busy = card.running || card.pending.length > 0 || agentsBusy(card.agents) || !!card.limit;
   plugins.chatSeen({ sessionId: card.id, column: card.column, running: busy, archived: !!card.archivedAt, title: card.title, lastAssistantText: () => lastAssistantText(card.id) })
     .catch((err) => console.warn(`plugins: chat event: ${err.message}`));
 }
@@ -790,7 +603,7 @@ function poll() {
     const prevMsg = lastIds.msg;
     lastMark = mark;
     lastIds = store.maxIds();
-    if (PASEO_ON) for (const sid of scanPaseoRefs()) changed.push(sid);
+    for (const sid of agentSources.scan()) changed.push(sid);
     for (const sid of hermesAgents.scan()) changed.push(sid);
     // A child session that changed (subagent row, terminal run) updates its chat's card.
     for (const id of [...changed]) {
@@ -807,11 +620,6 @@ function poll() {
   } catch (err) { console.error('poll', err.message); }
 }
 setInterval(poll, 1500);
-setInterval(() => {
-  // Pushed again once the wake answer flips (a notice injected, a turn that started, a stale file).
-  freshWake(true);
-  watchWake();
-}, 2000);
 setInterval(() => {
   for (const [id, sig] of childWatch) {
     const kids = hermesAgents.agentsFor(id);
@@ -846,7 +654,7 @@ function threadMessagesPage(id, { beforeId, limit = THREAD_PAGE_SIZE, aroundId }
   if (aroundId && !beforeId && page.hasMore && page.rows.length && page.rows[0].id > aroundId) page = store.messagesAround(id, aroundId);
   const { rows, hasMore } = page;
   // Only the rows before the page decide which earlier user row owns older media and which tool calls
-  // the page's Paseo rows refer to.
+  // the page's agent rows refer to.
   const first = hasMore && rows.length ? rows[0].id : null;
   return { messages: mapRows(id, rows, { live: !beforeId, firstId: first }), hasMore };
 }
@@ -854,17 +662,17 @@ function threadMessagesPage(id, { beforeId, limit = THREAD_PAGE_SIZE, aroundId }
 /**
  * Transcript rows -> thread messages. `firstId` (a page that does not start at the beginning): media
  * uploaded before the last user row ahead of the page belong to that row, not to one in the page, and
- * Paseo tool rows whose call was made on an earlier page get it looked up.
+ * agent tool rows (of a source) whose call was made on an earlier page get it looked up.
  */
 function mapRows(id, rows, { live = true, firstId = null } = {}) {
   const floor = firstId ? store.lastUserIdBefore(id, firstId) ?? -Infinity : -Infinity;
   const media = (board.data.media[id] || []).filter((m) => m.afterMsgId >= floor);
   const queued = new Map(outbox.forSession(id).filter((e) => e.rowId).map((e) => [e.rowId, e]));
-  const calls = new Map(); // tool_call_id -> [{ name, args }], for Paseo items
-  if (firstId && PASEO_ON) {
+  const calls = new Map(); // tool_call_id -> [{ name, args }], for the agent items of sources
+  if (firstId && agentSources.size) {
     const defined = new Set(rows.filter((r) => r.role === 'assistant' && r.tool_calls).flatMap((r) => [...callsOf(r.tool_calls).keys()]));
     for (const r of rows) {
-      if (r.role !== 'tool' || !r.tool_call_id || defined.has(r.tool_call_id) || !PASEO_ACTIONS[paseoTool(r.tool_name)]) continue;
+      if (r.role !== 'tool' || !r.tool_call_id || defined.has(r.tool_call_id) || !agentSources.threadSource(r.tool_name)) continue;
       defined.add(r.tool_call_id);
       const json = store.toolCallsFor(id, r.tool_call_id, firstId);
       if (json) for (const [k, v] of callsOf(json)) if (k === r.tool_call_id) calls.set(k, v);
@@ -881,18 +689,16 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
     if (r.display_kind === 'hidden') continue;
     if (r.role === 'assistant' && kids.has(r.id)) {
       after = kids.get(r.id).sort((a, b) => a.callId.localeCompare(b.callId) || a.index - b.index).map((a, i) => ({
-        id: r.id, key: `h${r.id}.${i}`, role: 'paseo', text: '', ts: r.timestamp,
-        paseo: { action: 'create', ref: a.id, agentId: a.id, title: a.title, account: a.profile, provider: 'hermes', kind: a.kind },
+        id: r.id, key: `h${r.id}.${i}`, role: 'agent', text: '', ts: r.timestamp,
+        agent: { action: 'create', ref: a.id, agentId: a.id, title: a.title, account: a.profile, provider: 'hermes', kind: a.kind },
       }));
     }
     if (r.role === 'assistant' && r.tool_calls) for (const [k, v] of callsOf(r.tool_calls)) calls.set(k, v);
-    if (r.role === 'tool' && PASEO_ON) {
-      // Paseo agent started / messaged / archived here: an inline card with live state (src/paseo-calls.mjs).
-      const item = paseoItem(r, calls, seenCalls);
+    if (r.role === 'tool' && agentSources.size) {
+      // An agent of a source started / messaged / archived here: an inline card with live state.
+      const item = agentSources.threadItem(r, calls, seenCalls);
       if (item) {
-        const agentId = paseo.resolve(item.ref) || (UUID.test(item.ref) && item.ref.length === 36 ? item.ref : null);
-        if (agentId && !paseo.agents.has(agentId)) paseo.ensure(agentId);
-        out.push({ id: r.id, role: 'paseo', text: '', ts: r.timestamp, paseo: { ...item, agentId } });
+        out.push({ id: r.id, role: 'agent', text: '', ts: r.timestamp, agent: item });
         continue;
       }
     }
@@ -1195,7 +1001,7 @@ function botPostItem(id) {
   return {
     id, title: clip(q.text, 70), source: 'chat', system: false, column: 'done', autoColumn: 'done', override: false, running: false,
     activity: '', initialPrompt: clip(q.text, 400), createdAt: at, updatedAt: q.updatedAt || at, messageCount: 0, test: false,
-    pending: [], paseo: [], paseoNote: '',
+    pending: [], agents: [], agentNote: '',
     ...snoozeFields(id),
     ...(archives.get(id) ? { archivedAt: archives.get(id).at } : {}),
     quick: true,
@@ -1205,7 +1011,7 @@ function botPostItem(id) {
   };
 }
 
-/** The thread line of a post: the conversation with the bot (ADR 0033). */
+/** The thread line of a post: the conversation with the bot (ADR 0034). */
 function botConvoFields(id) {
   const c = systemBot?.convo(id);
   const msgs = c?.messages || [];
@@ -1266,29 +1072,15 @@ function chatOf(id) {
 
 // ---------- inbox + notifications (across all chats) ----------
 // Open requests ("needs you") are derived live: Hermes approvals/clarify questions of every followed
-// session, and Paseo agents with a pending permission. The history (data/inbox.json) records what
-// happened: requests and how they were answered, finished turns, errors, Paseo agents done/failed.
+// session, and agents of the sources with a pending permission. The history (data/inbox.json) records what
+// happened: requests and how they were answered, finished turns, errors, agents done/failed. Entries of a
+// source that is not registered (its plugin is off) are neither listed nor counted.
 const truncate = (s, n) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s || '');
 const sessionTitle = (sid) => {
   const row = sid && store.getSession(sid);
   return row ? (row.title || clip(cleanPrompt(row.first_prompt), 70) || t('newSession')) : null;
 };
-// The chat an agent belongs to: the one that started it, else one that steers it, else any.
-function chatOfAgent(agentId) {
-  let best = null;
-  for (const sid of sessionsOfAgent(agentId)) {
-    for (const [ref, link] of sessionAgents.get(sid) || []) {
-      if (ref !== agentId && !agentId.startsWith(ref)) continue;
-      const rel = linkRel(link, paseo.view(agentId).createdAt);
-      if (rel && !detachedFrom(sid, agentId) && (!best || REL_RANK[rel] > REL_RANK[best.rel])) best = { sid, rel };
-    }
-  }
-  for (const sid of agentRoots.get(agentId) || []) {
-    const l = links.bySession.get(sid)?.get(agentId);
-    if (l && !detachedFrom(sid, agentId) && (!best || REL_RANK[l.rel] > REL_RANK[best.rel] || l.via === 'manual')) best = { sid, rel: l.rel };
-  }
-  return best?.sid || null;
-}
+const inboxVisible = (x) => x.source !== 'agent' || agentSources.has(x.provider || '');
 
 function openItems() {
   const out = [];
@@ -1300,31 +1092,14 @@ function openItems() {
       out.push({ key: `req:${pr.prompt_id}`, source: 'hermes', kind: pr.kind, sessionId: sid, title, at: (pr.at || Date.now()) / 1000, prompt: promptView(pr), ...(quick.has(sid) ? { quick: true } : {}) });
     }
   }
-  if (paseo.connected) {
-    for (const [id, a] of paseo.agents) {
-      if (a.archivedAt || !(a.pendingPermissions || []).length) continue;
-      const v = paseo.view(id);
-      const sid = chatOfAgent(id);
-      for (const perm of v.pendingPermissions) {
-        if (!perm.id) continue;
-        const seen = inbox.get(`perm:${perm.id}`);
-        out.push({
-          key: `perm:${perm.id}`, source: 'paseo', kind: 'permission', sessionId: sid, title: sid ? sessionTitle(sid) : null, ...(quick.has(sid) ? { quick: true } : {}),
-          at: seen?.at || Date.parse(a.updatedAt || '') / 1000 || Date.now() / 1000,
-          agent: { id, title: v.title, account: v.account, cwd: v.cwd, deepLink: v.deepLink },
-          permission: perm,
-          canRespond: paseo.canRespond,
-        });
-      }
-    }
-  }
+  out.push(...agentSources.openItems());
   return out.sort((a, b) => b.at - a.at);
 }
-const badgeCount = () => openItems().length + inbox.unread();
+const badgeCount = () => openItems().length + inbox.unread(inboxVisible);
 let inboxTimer = null;
 function pushInbox() {
   clearTimeout(inboxTimer);
-  inboxTimer = setTimeout(() => broadcast('inbox', { open: openItems(), unread: inbox.unread() }), 150);
+  inboxTimer = setTimeout(() => broadcast('inbox', { open: openItems(), unread: inbox.unread(inboxVisible), agentSources: agentSources.infos() }), 150);
 }
 inbox.on('item', (item) => { broadcast('inbox-item', item); pushInbox(); publishInboxItem(item); });
 
@@ -1378,8 +1153,74 @@ if (automations) {
 }
 
 // Plugins (src/plugins/, ADR 0015): bundled first-party plugins, switched on in Settings → Plugins.
+// ---------- extension points for the host parts of bundled plugins (ADR 0033) ----------
+// A host part (server/plugins/<id>/host/) runs with the backend's rights; only bundled plugins have one, and
+// each extension point needs its host.* capability, which the user granted when switching the plugin on.
+const routeAliases = new Map(); // key -> { owner, method, re, to(match) }: older paths a plugin keeps answering
+function hostApi(id, ctx) {
+  const need = (cap) => { if (!ctx.granted(cap)) throw new Error(`${id}: ${cap} is not granted`); };
+  return Object.freeze({
+    ...ctx,
+    env: (key, flag) => cfg.setting(key, flag),
+    hermesHome: HERMES_HOME,
+    hermesBin: cfg.library.hermesBin,
+    dataDir: path.join(cfg.dataDir, 'plugins', id),
+    lang: getLang,
+    store: Object.freeze({ toolRefs: (since, refs, limit) => store.toolRefs(since, refs, limit), toolResult: (sid, callId) => store.toolResult(sid, callId) }),
+    rootOf,
+    knownSession,
+    sessionTitle,
+    isQuick: (sid) => !!sid && quick.has(sid),
+    board: Object.freeze({ attached: () => board.data.attached, detached: (sid) => board.data.detached[sid] || null }),
+    cards: Object.freeze({ changed: (ids) => { for (const sid of new Set(ids || [])) pushCard(sid); } }),
+    sourcesChanged: () => { broadcast('agents', { sources: agentSources.infos() }); pushInbox(); },
+    limitsChanged,
+    // Inbox entries of a source: source 'agent' with its provider; hidden again while the plugin is off.
+    inbox: Object.freeze({
+      get: (key) => inbox.get(key),
+      has: (key) => inbox.has(key),
+      add: (item) => inbox.add({ ...item, source: 'agent', provider: id, providerLabel: agentSources.get(id)?.label || id }),
+      update: (key, patch) => inbox.update(key, patch),
+      resolve: (key, how) => inbox.resolve(key, how),
+      changed: () => pushInbox(),
+    }),
+    notify: (ev) => notify({ ...ev, source: 'agent', provider: id }),
+    agents: Object.freeze({
+      register: (src) => {
+        need('host.agents');
+        if (src?.id !== id) throw new Error(`${id}: an agent source must have the plugin's id`);
+        return agentSources.register(src, { limits: ctx.granted('host.limits') });
+      },
+    }),
+    library: Object.freeze({
+      register: ({ providers }) => {
+        need('host.library');
+        libraryProviderSets.set(id, providers);
+        library?.scan?.(`plugin ${id}`);
+        return () => { libraryProviderSets.delete(id); library?.scan?.(`plugin ${id} off`); };
+      },
+    }),
+    routes: Object.freeze({
+      // An older path answered like a generic one (`to` returns the generic path) while the plugin is on.
+      alias: (method, re, to) => {
+        need('host.agents');
+        const key = `${id}:${method}:${re}`;
+        routeAliases.set(key, { owner: id, method, re, to });
+        return () => routeAliases.delete(key);
+      },
+    }),
+    hermes: Object.freeze({ reloadMcp: () => { need('host.hermes'); mcpReloadDue = true; reloadMcp(); } }),
+  });
+}
+// A source came or went: every chat it touched shows it (or no longer), as do the inbox, push and the library.
+agentSources.on('change', ({ sessions }) => {
+  for (const sid of sessions) pushCard(sid);
+  broadcast('agents', { sources: agentSources.infos() });
+  pushInbox();
+});
+
 plugins = await createPluginHost({
-  cfg, broadcast, inbox, notify, gateway,
+  cfg, broadcast, inbox, notify, gateway, hostApi,
   createDraft: ({ title, text }) => createDraft({ title: title || '', text }).id,
   findChat: (id) => chatOf(id),
 });
@@ -1411,7 +1252,7 @@ function settledElsewhere(promptId, how = 'elsewhere') {
   setTimeout(() => { inbox.resolve(`req:${promptId}`, { by: how }); pushInbox(); }, 1500);
 }
 
-// T5: a Hermes chat counts as done only when Hermes' turn is over and none of the Paseo agents it
+// T5: a Hermes chat counts as done only when Hermes' turn is over and none of the agents it
 // started or steers is still running or waiting for a permission (same rule as the board's columns).
 const busyState = new Map(); // sessionId -> boolean
 const columnSeen = new Map(); // sessionId -> the column last seen (column events)
@@ -1423,7 +1264,7 @@ function observeCard(card) {
     columnSeen.set(card.id, card.column);
     if (prevCol && prevCol !== card.column) publishColumn(card, prevCol);
   }
-  const busy = card.running || card.pending.length > 0 || agentsBusy(card.paseo) || !!card.limit;
+  const busy = card.running || card.pending.length > 0 || agentsBusy(card.agents) || !!card.limit;
   const was = busyState.get(card.id);
   busyState.set(card.id, busy);
   if (!was || busy) return;
@@ -1439,54 +1280,6 @@ function observeCard(card) {
   if (item) notify({ category: failed ? 'error' : 'done', source: 'hermes', title: card.title, body: failed ? t('nError') : t('nDone'), tag: `chat:${card.id}`, url: `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(card.id)}`, ttl: 86400 });
 }
 
-// Paseo agents: permission requested/resolved, turn finished, failed or hit a usage limit.
-const agentPrev = new Map(); // agentId -> { state, perms: Set<requestId> }
-const LIMIT_RE = /limit|quota|rate.?limit|usage|credit|overloaded|429/i;
-function observeAgent(id) {
-  const v = paseo.view(id);
-  if (!v.known) return;
-  const prev = agentPrev.get(id);
-  const perms = new Set((v.pendingPermissions || []).map((p) => p.id).filter(Boolean));
-  agentPrev.set(id, { state: v.state, perms });
-  const sid = chatOfAgent(id);
-  const title = v.title || id.slice(0, 8);
-  const base = { source: 'paseo', agentId: id, agentTitle: title, sessionId: sid, title: sid ? sessionTitle(sid) : title, ...(quick.has(sid) ? { quick: true } : {}) };
-  const url = sid ? `#/inbox/${encodeURIComponent(sid)}` : '#/inbox';
-  let changed = false;
-  if (perms.size && v.pendingPermissions.some((p) => p.id && !p.description && !p.command)) {
-    paseo.permissionDetails(id).then((ok) => {
-      if (!ok) return;
-      for (const p of paseo.view(id).pendingPermissions || []) {
-        const item = p.id && inbox.get(`perm:${p.id}`);
-        const text = truncate([p.title || p.name, p.description, p.command].filter(Boolean).join(' · '), 400);
-        if (item && item.text !== text) inbox.update(item.id, { text });
-      }
-      pushInbox();
-    });
-  }
-  for (const p of v.pendingPermissions || []) {
-    if (!p.id || prev?.perms.has(p.id)) continue;
-    changed = true;
-    const item = inbox.add({ ...base, id: `perm:${p.id}`, kind: 'permission', text: truncate([p.title || p.name, p.description, p.command].filter(Boolean).join(' · '), 400) });
-    if (item) notify({ category: 'approval', source: 'paseo', title, body: t('nPaseoPermission'), tag: `perm:${p.id}`, url, ttl: 3600 });
-  }
-  for (const rid of prev?.perms || []) {
-    if (perms.has(rid)) continue;
-    changed = true;
-    setTimeout(() => { inbox.resolve(`perm:${rid}`, { by: 'elsewhere' }); pushInbox(); }, 1500);
-  }
-  // Done only once nothing runs any more: a turn that ends with background tasks is not the end yet.
-  if (prev && isBusyState(prev.state) && !isBusyState(v.state) && !v.archived) {
-    const limit = v.state === 'error' && LIMIT_RE.test(v.lastError || '');
-    const kind = v.state === 'error' ? (limit ? 'paseo-limit' : 'paseo-error') : (v.state === 'finished' || v.state === 'idle') ? 'paseo-done' : null;
-    if (kind) {
-      const item = inbox.add({ ...base, id: `${kind}:${id}:${v.updatedAt || Date.now()}`, kind, text: truncate(v.lastError || v.goal || '', 300) });
-      if (item) notify({ category: kind === 'paseo-done' ? 'done' : 'error', source: 'paseo', title, body: t({ 'paseo-done': 'nPaseoDone', 'paseo-error': 'nPaseoError', 'paseo-limit': 'nPaseoLimit' }[kind]), tag: `agent:${id}`, url, ttl: 86400 });
-    }
-  }
-  if (changed) pushInbox();
-}
-
 // ---------- the system bot (src/system-bot.mjs, ADR 0032) ----------
 // Shown under the name from Settings (default "Mat"); internally `system-bot`. Its runs are sessions in its own
 // Hermes profile (<profile>-mat): own SOUL, memory and skills, the same tools as the served profile (cloned
@@ -1495,7 +1288,7 @@ function observeAgent(id) {
 const BOT_RUN_TIMEOUT = 10 * 60e3;
 let botProfileBusy = null;
 /** The bot's profile name once it exists (created through the gateway on first use), null in fallback. */
-// Learning in the bot's profile (ADR 0033): Hermes' background review on, the nudges low enough for its short
+// Learning in the bot's profile (ADR 0034): Hermes' background review on, the nudges low enough for its short
 // sessions, no write approval gate nobody would answer. Once per process and after the profile is created.
 let botConfigDone = false;
 function ensureBotLearning() {
@@ -1565,7 +1358,7 @@ function botReply(id) {
 }
 
 /**
- * One turn of a conversation with the bot (a reply to its post, ADR 0033): the session in its profile, created
+ * One turn of a conversation with the bot (a reply to its post, ADR 0034): the session in its profile, created
  * with the first turn and kept for the next ones. A session the gateway lost (restart) is started again with
  * the conversation so far as context.
  */
@@ -1641,14 +1434,14 @@ async function botContext(key, evs) {
         override: ov ? { column: ov.column, by: ov.by || 'user' } : null, running: card.running, activity: card.activity,
         firstPrompt: card.initialPrompt, updatedAt: new Date(card.updatedAt * 1000).toISOString(), openRequests: card.pending.length,
         limited: !!card.limit, archived: !!card.archivedAt, snoozedUntil: card.snoozedUntil ? new Date(card.snoozedUntil * 1000).toISOString() : null,
-        agents: card.paseo.map((a) => ({ title: a.title, state: a.state, status: a.status })),
+        agents: card.agents.map((a) => ({ title: a.title, state: a.state, status: a.status, ...(a.providerLabel ? { provider: a.providerLabel } : {}) })),
       };
       context.thread = threadMessages(cardId).filter((m) => ['user', 'assistant', 'event'].includes(m.role)).slice(-8)
         .map((m) => ({ role: m.role, text: clip(m.text, 500), at: m.ts ? new Date(m.ts * 1000).toISOString() : null }));
       const row = store.getSession(cardId);
       // The card's state plus what the events say (not their ids): the same notice about an unchanged card
       // again is no reason to ask the model again.
-      sig = [card.column, row?.last_msg_id ?? 0, card.paseo.map((a) => a.state).join(','), card.pending.length, [...new Set(evs.map((e) => `${e.type}:${e.title || ''}:${e.text || ''}`))].sort().join(',')].join('|');
+      sig = [card.column, row?.last_msg_id ?? 0, card.agents.map((a) => a.state).join(','), card.pending.length, [...new Set(evs.map((e) => `${e.type}:${e.title || ''}:${e.text || ''}`))].sort().join(',')].join('|');
     }
   }
   const mine = systemBot.data.actions.filter((a) => cardId && a.cardId === cardId).slice(0, 5);
@@ -1713,7 +1506,7 @@ function publishColumn(card, prev) {
 }
 
 // Inbox entries are where most sources already report (turns, agents, cron, webhooks, notify, plugins, snoozes).
-const INBOX_TYPES = { done: 'turn.done', error: 'turn.error', approval: 'turn.ask', clarify: 'turn.ask', permission: 'agent.permission', 'paseo-done': 'agent.done', 'paseo-error': 'agent.error', 'paseo-limit': 'agent.limit', snooze: 'inbox', automation: 'inbox' };
+const INBOX_TYPES = { done: 'turn.done', error: 'turn.error', approval: 'turn.ask', clarify: 'turn.ask', permission: 'agent.permission', 'agent-done': 'agent.done', 'agent-error': 'agent.error', 'agent-limit': 'agent.limit', snooze: 'inbox', automation: 'inbox' };
 const publishedInbox = new Set();
 const botSent = new Map(); // cardId -> when the bot last wrote into it (its turn's end is the bot's own doing)
 function publishInboxItem(item) {
@@ -1730,7 +1523,7 @@ function publishInboxItem(item) {
   events.publish({
     type, source: item.source || 'hermes', group: item.group || item.kind, cardId: sid, title: item.title || item.agentTitle, text: item.text,
     actor: own ? BOT_ACTOR : null,
-    data: { kind: item.kind, ...(item.status ? { status: item.status } : {}), ...(item.agentTitle ? { agent: item.agentTitle } : {}), ...(item.level ? { level: item.level } : {}) },
+    data: { kind: item.kind, ...(item.providerLabel ? { provider: item.providerLabel } : {}), ...(item.status ? { status: item.status } : {}), ...(item.agentTitle ? { agent: item.agentTitle } : {}), ...(item.level ? { level: item.level } : {}) },
   });
 }
 
@@ -1844,7 +1637,7 @@ async function botPostChoice(id, choice, actor) {
 
 /** A reply to a post: a regular Chat-tab session with the bot's message as context replaces the entry. */
 /**
- * A reply to a post of the bot: a conversation with the bot in its own profile (ADR 0033). Answers at once with
+ * A reply to a post of the bot: a conversation with the bot in its own profile (ADR 0034). Answers at once with
  * the user's message in the thread; the bot's answer follows over SSE. `body.handoff`: continue as a normal
  * Chat-tab chat with Hermes instead (handoffBotPost).
  */
@@ -2072,6 +1865,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.startsWith(`${cfg.basePath}/`)) p = p.slice(cfg.basePath.length);
   }
+  // Older paths of a plugin that is on (ADR 0033), answered as the generic route they became.
+  for (const a of routeAliases.values()) {
+    const mm = a.method === req.method && p.match(a.re);
+    if (mm) { p = a.to(mm); req.aliasOf = a.owner; break; }
+  }
   let m0;
   try {
     if (!p.startsWith('/api/')) {
@@ -2220,27 +2018,23 @@ const server = http.createServer(async (req, res) => {
     // ---- inbox ----
     if (p === '/api/inbox' && req.method === 'GET') {
       const before = Number(url.searchParams.get('before')) || Infinity;
-      return send(res, 200, { open: openItems(), items: inbox.list({ before, limit: 300 }), unread: inbox.unread(), paseo: { connected: paseo.connected, canRespond: paseo.canRespond } });
+      return send(res, 200, { open: openItems(), items: inbox.list({ before, limit: 300, visible: inboxVisible }), unread: inbox.unread(inboxVisible), agentSources: agentSources.infos() });
     }
     if (p === '/api/inbox/read' && req.method === 'POST') {
       const { ids } = await readJson(req);
       const changed = inbox.markRead(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : []);
       broadcast('inbox-read', { ids: ids === 'all' ? 'all' : changed });
       pushInbox();
-      return send(res, 200, { ok: true, unread: inbox.unread() });
+      return send(res, 200, { ok: true, unread: inbox.unread(inboxVisible) });
     }
-    if ((m0 = p.match(/^\/api\/paseo\/agents\/([0-9a-f-]{36})\/permissions\/([^/]+)$/)) && req.method === 'POST') {
+    // A permission of an agent of a source (its plugin answers it).
+    if ((m0 = p.match(/^\/api\/agents\/([^/]+)\/permissions\/([^/]+)$/)) && req.method === 'POST') {
       const [, agentId, rid] = m0.map(decodeURIComponent);
       const { decision, message } = await readJson(req);
       if (!['allow', 'deny'].includes(decision)) return send(res, 400, { error: 'decision must be allow or deny' });
-      const a = paseo.agents.get(agentId);
-      if (!a || !(a.pendingPermissions || []).some((x) => x.id === rid)) return send(res, 409, { error: t('promptGone') });
-      if (!inbox.has(`perm:${rid}`)) observeAgent(agentId);
-      const who = actor;
-      console.log(`paseo permission ${rid} of agent ${agentId}: ${decision} by ${who}`);
-      const result = await paseo.respondPermission(agentId, rid, decision, decision === 'deny' ? String(message || '').slice(0, 500) || undefined : undefined);
-      inbox.resolve(`perm:${rid}`, { by: 'ui', decision, device: who });
-      pushInbox();
+      const src = agentSources.owner(agentId);
+      if (!src?.respondPermission) return send(res, 404, { error: 'not found' });
+      const result = await src.respondPermission(agentId, rid, decision, decision === 'deny' ? String(message || '').slice(0, 500) || undefined : undefined, actor);
       return send(res, 200, { ok: true, result });
     }
 
@@ -2252,7 +2046,7 @@ const server = http.createServer(async (req, res) => {
       if (!push) return send(res, 404, { error: 'push disabled (AGENTBOX_UI_PUSH=off)' });
       const deviceKey = auth.device?.id || (auth.user ? `proxy:${auth.user}` : auth.via);
       const deviceName = auth.device?.name || auth.user || 'Browser';
-      if (p === '/api/push' && req.method === 'GET') return send(res, 200, { publicKey: push.publicKey, subscriptions: push.forDevice(deviceKey) });
+      if (p === '/api/push' && req.method === 'GET') return send(res, 200, { publicKey: push.publicKey, subscriptions: push.forDevice(deviceKey), agentSources: agentSources.infos() });
       const body = await readJson(req);
       if (p === '/api/push/subscribe' && req.method === 'POST') return send(res, 200, push.subscribe(deviceKey, deviceName, body.subscription, body.settings));
       // Native app (app/): FCM device token instead of a Web Push subscription.
@@ -2444,7 +2238,7 @@ const server = http.createServer(async (req, res) => {
         systemBot.setRules(rules);
         return send(res, 200, botStatusView());
       }
-      // Its Hermes skills and memory (ADR 0033): read, switch off, remove. Only its own profile.
+      // Its Hermes skills and memory (ADR 0034): read, switch off, remove. Only its own profile.
       if ((m = p.match(/^\/api\/system-bot\/skills\/([^/]+)$/))) {
         if (!fs.existsSync(botProfile.home)) return send(res, 404, { error: 'the bot has no profile of its own' });
         const name = decodeURIComponent(m[1]);
@@ -2641,32 +2435,34 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { session: card });
     }
 
-    // ---- Agents: Paseo (read-only) and Hermes' own children (read-only) ----
-    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/paseo$/)) && req.method === 'GET') {
+    // ---- Agents: those of the sources (plugins, ADR 0033) and Hermes' own children; read-only ----
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/agents$/)) && req.method === 'GET') {
       const id = decodeURIComponent(m[1]);
-      const list = paseoFor(id);
-      await Promise.all(list.filter((a) => !a.known).map((a) => paseo.ensure(a.id)));
-      return send(res, 200, { connected: paseo.connected, source: paseo.sourceLabel, agents: agentsFor(id) });
+      await agentSources.ensure(rootOf(id));
+      const sources = agentSources.infos();
+      // An older client's path (a plugin's alias) also reads whether that source is connected.
+      const legacy = req.aliasOf ? { connected: !!sources.find((x) => x.id === req.aliasOf)?.connected, source: sources.find((x) => x.id === req.aliasOf)?.via || null } : {};
+      return send(res, 200, { agents: agentsFor(id), sources, ...legacy });
     }
     // Manual links (board.json attached / detached): an agent started outside any chat, or one linked wrongly.
-    if (p === '/api/paseo/agents' && req.method === 'GET') {
-      const list = [...paseo.agents.keys()].map((id) => paseo.view(id)).filter((a) => a.known && !a.archived)
-        .sort((a, b) => Number(isBusyState(b.state)) - Number(isBusyState(a.state)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
-      return send(res, 200, { connected: paseo.connected, agents: list.map(({ id, title, state, status, account, kind, cwd, updatedAt, createdAt }) => ({ id, title, state, status, account, kind, cwd, updatedAt, createdAt })) });
+    if (p === '/api/agents' && req.method === 'GET') {
+      const sources = agentSources.infos();
+      return send(res, 200, { agents: agentSources.attachable(), sources, ...(req.aliasOf ? { connected: !!sources.find((x) => x.id === req.aliasOf)?.connected } : {}) });
     }
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/agents(?:\/([0-9a-f-]{36}))?$/)) && (req.method === 'POST' || (m[2] && req.method === 'DELETE'))) {
       const id = rootOf(decodeURIComponent(m[1]));
       if (!store.getSession(id)) return send(res, 404, { error: 'not found' });
       const agentId = req.method === 'POST' ? String((await readJson(req)).agentId || '').toLowerCase() : m[2];
-      if (!FULL_ID.test(agentId)) return send(res, 400, { error: 'agentId must be a full agent id' });
+      const src = agentSources.owner(agentId);
+      if (!src) return send(res, 400, { error: 'agentId must be the full id of an agent of a source' });
       const attached = (board.data.attached[id] ||= {});
       const detached = (board.data.detached[id] ||= {});
-      if (req.method === 'POST') { attached[agentId] = { at: Date.now() }; delete detached[agentId]; paseo.ensure(agentId); }
+      if (req.method === 'POST') { attached[agentId] = { at: Date.now() }; delete detached[agentId]; src.attach?.(id, agentId); }
       else { delete attached[agentId]; detached[agentId] = { at: Date.now() }; }
       if (!Object.keys(attached).length) delete board.data.attached[id];
       if (!Object.keys(detached).length) delete board.data.detached[id];
       board.save();
-      linksDirty = true;
+      src.linksChanged?.();
       console.log(`agent ${agentId} ${req.method === 'POST' ? 'attached to' : 'detached from'} ${id} by ${actor}`);
       const card = cardById(id);
       if (card) { observeCard(card); emitCard(card); }
@@ -2683,11 +2479,12 @@ const server = http.createServer(async (req, res) => {
       if (!t) return send(res, 404, { error: 'not found' });
       return send(res, 200, { agent: agent || { id, provider: 'hermes', known: false, title: null, state: 'unknown', status: 'unknown' }, ...t });
     }
-    if ((m = p.match(/^\/api\/paseo\/agents\/([0-9a-f-]{36})\/timeline$/)) && req.method === 'GET') {
-      const id = m[1];
-      await paseo.ensure(id);
+    if ((m = p.match(/^\/api\/agents\/([^/]+)\/timeline$/)) && req.method === 'GET') {
+      const id = decodeURIComponent(m[1]);
+      const src = agentSources.owner(id);
+      if (!src?.timeline) return send(res, 404, { error: 'not found' });
       const limit = Math.min(Number(url.searchParams.get('limit') || 150), 400);
-      return send(res, 200, await paseo.timeline(id, limit));
+      return send(res, 200, await src.timeline(id, limit));
     }
 
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/respond$/)) && req.method === 'POST') {
@@ -2744,10 +2541,6 @@ server.listen(PORT, HOST, () => {
   snoozes.start();
   if (library) { library.on('change', (d) => broadcast('library', d)); library.start(); }
   plugins.startAll().catch((err) => console.error('plugins', err));
-  if (PASEO_ON) {
-    scanPaseoRefs();
-    paseo.connect();
-  }
 });
 // ---------- the built-in MCP server in Hermes (ADR 0031) ----------
 // mcp_servers.agentbox-ui in every Hermes profile's config.yaml, always: put back on start and on every library

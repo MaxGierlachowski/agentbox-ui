@@ -82,7 +82,7 @@ export class HermesAgents {
     } catch { return null; }
   }
 
-  /** Agent views of one chat, the same shape as Paseo agents (provider 'hermes'). */
+  /** Agent views of one chat, the same shape as a source's agents (provider 'hermes'). */
   agentsFor(chatId) {
     if (!this.parents.has(chatId)) return [];
     const row = this.store.sessionBrief(chatId);
@@ -136,7 +136,7 @@ export class HermesAgents {
     return out;
   }
 
-  /** Transcript of one child agent (PaseoItem shape). */
+  /** Transcript of one child agent (AgentItem shape). */
   timeline(id, limit = 150) {
     let known = this.index.get(id);
     if (!known) {

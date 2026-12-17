@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentLimit, blockKey, findAccount, hermesBlock, hermesLimit, hermesPoolFromAuth, hermesRecovery, hermesRetryLimit, isLimitText, limitSentence, limitState, paseoBlock, paseoRecovery, parseReset, poolFromList } from '../src/agent-limit.mjs';
-import { Accounts, HermesPool, accountsCommand } from '../src/accounts.mjs';
+import { agentBlock as paseoBlock, agentLimit, blockKey, findAccount, hermesBlock, hermesLimit, hermesPoolFromAuth, hermesRecovery, hermesRetryLimit, isLimitText, limitSentence, limitState, poolRecovery as paseoRecovery, parseReset } from '../src/agent-limit.mjs';
+import { HermesPool } from '../src/hermes-pool.mjs';
+// The Paseo plugin's account pool (paseo-multi-account), ADR 0033.
+import { Accounts, accountsCommand, poolFromList } from '../plugins/paseo/host/accounts.mjs';
 import { LimitStore } from '../src/limit-store.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -52,7 +54,7 @@ test('limitSentence keeps only the sentence naming the limit', () => {
 });
 
 const at = (s) => new Date(s * 1000).toISOString();
-const agent = (id, p = {}) => ({ id, title: id, state: 'error', rel: 'created', archived: false, account: 'acc-a', lastError: 'You\'ve hit your limit · resets 3pm (Europe/Vienna)', updatedAt: at(NOW - 60), ...p });
+const agent = (id, p = {}) => ({ id, title: id, provider: 'paseo', state: 'error', rel: 'created', archived: false, account: 'acc-a', lastError: 'You\'ve hit your limit · resets 3pm (Europe/Vienna)', updatedAt: at(NOW - 60), ...p });
 const pool = (limited) => [
   { id: 'acc-a', label: 'acc-a', limited: true, resetAt: NOW + 4 * 3600 },
   { id: 'acc-b', label: 'acc-b', limited: limited.includes('b'), resetAt: limited.includes('b') ? NOW + 2 * 3600 : null },
@@ -77,7 +79,8 @@ const archivedAgent = (id, p = {}) => agent(id, { state: 'archived', archived: t
 test('paseo limit: one general "limited" state, no target account, the reset of the account it continues on', () => {
   const { limit, resume } = card({ agents: [agent('x')], accounts: pool(['b']).map((x) => ({ ...x, active: x.id === 'acc-a' })), now: NOW });
   assert.equal(limit.state, 'limited');
-  assert.equal(limit.source, 'paseo');
+  assert.equal(limit.source, 'agent');
+  assert.equal(limit.provider, 'paseo');
   assert.equal(limit.account, 'acc-a');
   assert.equal(limit.resetAt, NOW + 4 * 3600);
   assert.ok(!('target' in limit));
@@ -213,6 +216,7 @@ test('watched agents, old hits and a lastError that outlived a good turn do not 
 
 test('blockKey: one key per limit event', () => {
   const b = paseoBlock({ agents: [agent('x')], now: NOW });
+  // The provider leads the key, as it did when Paseo was built in: stored keys stay valid.
   assert.equal(blockKey(b, 's1'), `paseo:x:${NOW - 60}`);
   assert.equal(blockKey({ source: 'hermes', agentId: null, since: NOW + 0.7 }, 's1'), `hermes:s1:${NOW}`);
 });

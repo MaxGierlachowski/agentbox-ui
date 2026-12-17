@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { agentColumn } from '../src/agent-column.mjs';
-import { extraLinks, labelSessions, mergeCardLinks, predecessorRef, resolveRef } from '../src/agent-links.mjs';
+import { extraLinks, labelSessions, mergeCardLinks, predecessorRef, resolveRef } from '../plugins/paseo/host/links.mjs';
 
 const A = 'aaaaaaaa-1111-4111-8111-111111111111';
 const B = 'bbbbbbbb-2222-4222-8222-222222222222';
@@ -118,7 +118,7 @@ test('end to end: the chat\'s own agent is archived after a limit, its successor
   const state = { [A]: { state: 'archived', archived: true }, [B]: { state: 'running', archived: false } };
   const list = [...mergeCardLinks(transcript, bySession.get('chat'))].map(([id, l]) => ({ id, title: id.slice(0, 1), ...l, ...state[id] }));
   const t = (k, v = {}) => `${k}:${v.n ?? ''}`;
-  assert.deepEqual(agentColumn({ autoColumn: 'waiting', column: 'waiting', overridden: false, pending: 0, system: false, agents: list, t }), { column: 'doing', note: 'paseoRunningList:1' });
+  assert.deepEqual(agentColumn({ autoColumn: 'waiting', column: 'waiting', overridden: false, pending: 0, system: false, agents: list, t }), { column: 'doing', note: 'sourceRunningList:1' });
   // Without the successor link the same card would wait.
   const alone = [...mergeCardLinks(transcript, undefined)].map(([id, l]) => ({ id, ...l, ...state[id] }));
   assert.equal(agentColumn({ autoColumn: 'waiting', column: 'waiting', overridden: false, pending: 0, system: false, agents: alone, t }).column, 'waiting');

@@ -1,4 +1,4 @@
-// The system bot's own Hermes profile (`<profile>-mat`, ADR 0032 / 0033): how Agentbox UI sets it up for
+// The system bot's own Hermes profile (`<profile>-mat`, ADR 0032 / 0034): how Agentbox UI sets it up for
 // learning and what Settings → Mat shows and edits of it. Only ever the bot's home, never the served profile.
 //
 // Hermes learns by itself through its background review (agent/background_review.py): after a turn, a fork of

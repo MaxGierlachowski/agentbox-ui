@@ -6,6 +6,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.mjs';
 import { HermesAgents } from '../src/hermes-agents.mjs';
+import { REFS as PASEO_REFS } from '../plugins/paseo/host/source.mjs';
 
 // The rows the board reads, in the shape Hermes writes them (messages table, tool_calls JSON, tool
 // results as JSON, process_complete notices).
@@ -55,9 +56,9 @@ test('store + HermesAgents: the running background process is a child, the finis
   assert.equal(ha.timeline('hermes:default:proc_bb22').items.length, 2);
 });
 
-test('store: terminal calls about Paseo are scanned for links, their results found by call id', () => {
+test('store: terminal calls a source asks for are scanned for links, their results found by call id', () => {
   const store = fixture();
-  const refs = store.paseoRefs(0).filter((r) => r.role === 'assistant');
+  const refs = store.toolRefs(0, PASEO_REFS).filter((r) => r.role === 'assistant');
   assert.equal(refs.length, 2); // the python script about Paseo and the CLI call; not make / git
   assert.match(store.toolResult('chat', 'c1').content, new RegExp(ID));
   assert.equal(store.toolResult('chat', 'nope'), null);

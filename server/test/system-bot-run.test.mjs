@@ -3,7 +3,7 @@
 // prompt → "the model" moves the card to Done through the board tools of that profile (the real MCP server, with
 // the bot's own token) and answers with its decision → a post in the Chat tab with an undo button. Then: undo,
 // the feedback run that teaches a rule, the autonomy limits of the bot's token, and that nothing of the bot's
-// own shows up on the board or in the inbox. And learning (ADR 0033): a reply to a post is a conversation in
+// own shows up on the board or in the inbox. And learning (ADR 0034): a reply to a post is a conversation in
 // Mat's profile, Hermes' review (faked here like Hermes would: memory + a skill) runs after it, and the next event
 // of the same kind is decided differently.
 import test from 'node:test';

@@ -26,7 +26,7 @@ import { MenuHost } from '@/components/MenuHost'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { DEFAULT_MODEL, decodeChoice } from '@/lib/models'
 import { ThreadPane } from '@/components/thread/ThreadPane'
-import { PaseoPane } from '@/components/paseo/PaseoPane'
+import { AgentPane } from '@/components/agents/AgentPane'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { QuickChat } from '@/components/chat/QuickChat'
 import { BoardBar, BoardColumns, cardMenu } from './BoardColumns'
@@ -275,11 +275,11 @@ export function DesktopHome() {
             <SplitHandle onResize={(dx) => setSplit((w) => Math.max(380, Math.min(w, width - 520)) - dx)} onEnd={() => setSplit((w) => { AsyncStorage.setItem(SPLIT_KEY, String(Math.round(w))); return w })} />
             <View style={{ width: threadWidth }} className="min-w-0">
               {/* A render error in the pane stays in the pane: the board stays usable (it used to take the whole window down). */}
-              <ErrorBoundary resetKey={pluginPane ? `plugin:${pluginPane.plugin}:${pluginPane.item}` : `${pane.kind}:${threadId}:${pane.kind === 'paseo' ? pane.agent ?? '' : ''}`} onClose={() => (pluginPane ? closePluginItem() : closeThread())}>
+              <ErrorBoundary resetKey={pluginPane ? `plugin:${pluginPane.plugin}:${pluginPane.item}` : `${pane.kind}:${threadId}:${pane.kind === 'agents' ? pane.agent ?? '' : ''}`} onClose={() => (pluginPane ? closePluginItem() : closeThread())}>
                 {pluginPane
                   ? <PluginDetail key={`${pluginPane.plugin}:${pluginPane.item}`} plugin={pluginPane.plugin} item={pluginPane.item} embedded />
-                  : pane.kind === 'paseo' && threadId
-                  ? <PaseoPane key={`${threadId}:${pane.agent ?? ''}`} id={threadId} agent={pane.agent} embedded onBack={() => setPane({ kind: 'thread' })} />
+                  : pane.kind === 'agents' && threadId
+                  ? <AgentPane key={`${threadId}:${pane.agent ?? ''}`} id={threadId} agent={pane.agent} embedded onBack={() => setPane({ kind: 'thread' })} />
                   : threadId ? <ThreadPane key={threadId} sessionId={threadId} embedded /> : null}
               </ErrorBoundary>
             </View>

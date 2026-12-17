@@ -22,7 +22,10 @@ const HEADER_SECRET = 'Bearer sk-test-header-secret-0123456789';
 const skillMd = (name, description = `Use ${name} for examples.`, body = `# ${name}\n`) => `---\nname: ${name}\ndescription: ${description}\n---\n\n${body}`;
 const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
 
-/** A home with Hermes (+ a profile), two Claude dirs (one via a Paseo provider), Codex and a linked skill. */
+/** A plugin's library providers (host.library, ADR 0033): here those the Paseo plugin reads from Paseo's config.json. */
+const providersOf = (home) => ({ claude: { enabled: true }, 'claude-alt': { extends: 'claude', label: 'Claude (Alt)', env: { CLAUDE_CONFIG_DIR: path.join(home, '.claude-alt') }, enabled: false }, codex: { enabled: false } });
+
+/** A home with Hermes (+ a profile), two Claude dirs (one via a plugin's provider), Codex and a linked skill. */
 function fixture() {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-lib-'));
   const h = (...p) => path.join(home, ...p);
@@ -37,18 +40,19 @@ function fixture() {
   write(h('shared-skills', 'brainstorming', 'references', 'methods.md'), '- six hats\n');
   fs.mkdirSync(h('.claude', 'skills'), { recursive: true });
   fs.symlinkSync(h('shared-skills', 'brainstorming'), h('.claude', 'skills', 'brainstorming'));
-  write(h('.paseo', 'config.json'), JSON.stringify({ agents: { providers: { claude: { enabled: true }, 'claude-alt': { extends: 'claude', label: 'Claude (Alt)', env: { CLAUDE_CONFIG_DIR: h('.claude-alt') }, enabled: false }, codex: { enabled: false } } } }));
   write(h('.claude-alt', '.claude.json'), '{\n  "mcpServers": {}\n}\n');
   write(h('.codex', 'config.toml'), `# Codex config\nmodel = "m"\n\n[mcp_servers.time]\ncommand = "uvx"\nargs = ["mcp-server-time"]\n\n[profiles.fast]\nmodel = "small" # stays\n`);
   return home;
 }
-const newLib = (home, extra = {}) => new Library({ dataDir: path.join(home, 'data'), home, hermesHome: path.join(home, '.hermes'), paseoHome: path.join(home, '.paseo'), env: {}, hermesBin: '', ...extra });
+const newLib = (home, extra = {}) => new Library({ dataDir: path.join(home, 'data'), home, hermesHome: path.join(home, '.hermes'), providers: () => providersOf(home), env: {}, hermesBin: '', ...extra });
 const row = (inv, kind, name) => inv[kind === 'skill' ? 'skills' : 'mcps'].find((r) => r.name === name);
 
 // ---------- discovery ----------
-test('discovery: Hermes home + profiles, Claude dirs from Paseo providers, Codex, extra targets', () => {
+test('discovery: Hermes home + profiles, Claude dirs from a plugin\'s providers, Codex, extra targets', () => {
   const home = fixture();
-  const ts = discoverTargets({ home, env: { AGENTBOX_UI_LIBRARY_TARGETS: `claude=${path.join(home, 'extra-claude')}=Lab` } });
+  // Without the plugin (no providers): only the default Claude dir.
+  assert.deepEqual(discoverTargets({ home, env: {} }).map((t) => t.id), ['hermes', 'hermes:work', 'claude', 'codex']);
+  const ts = discoverTargets({ home, providers: providersOf(home), env: { AGENTBOX_UI_LIBRARY_TARGETS: `claude=${path.join(home, 'extra-claude')}=Lab` } });
   const byId = Object.fromEntries(ts.map((t) => [t.id, t]));
   assert.deepEqual(ts.map((t) => t.id), ['hermes', 'hermes:work', 'claude', 'claude:claude-alt', 'codex', 'claude:lab']);
   assert.equal(byId.hermes.mcpFile, path.join(home, '.hermes', 'config.yaml'));

@@ -3,8 +3,8 @@
 // is a change of the agent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Paseo, backgroundCount } from '../src/paseo.mjs';
-import { fromSummary } from '../src/paseo-mcp-source.mjs';
+import { Paseo, backgroundCount } from '../plugins/paseo/host/paseo.mjs';
+import { fromSummary } from '../plugins/paseo/host/mcp-source.mjs';
 
 const summary = (over = {}) => ({
   id: 'a1', title: 'Fix', status: 'idle', needsAttention: false, attentionReason: null, pendingPermissions: [],

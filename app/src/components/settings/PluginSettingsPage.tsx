@@ -1,11 +1,14 @@
 // One plugin's settings, inside Settings → Plugins: a form generated from its manifest (string, number,
 // boolean, enum, list, secret; a field with `when` only while other fields have those values), what it may do
 // (capabilities), its account connection (oauth block, OAuthConnection), switching it on/off, and its upkeep
-// (reload, logs, remove). Secrets are write-only: the app shows whether one is set, never its value.
+// (reload, logs, remove); a bundled plugin with a host part also lists the state of its building blocks
+// (PluginInfo.checks) with a fix button where the backend can set one up itself. Secrets are write-only: the app shows whether one is set, never its value.
 import { useEffect, useMemo, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { ArrowLeft, Check, ChevronRight, KeyRound, RotateCw, Trash2, TriangleAlert } from 'lucide-react-native'
-import type { PluginInfo, SettingDef } from '@shared/plugins'
+import { ArrowLeft, Check, ChevronRight, CircleCheck, CircleDashed, CircleMinus, CircleX, KeyRound, RotateCw, Trash2, TriangleAlert, type LucideIcon } from 'lucide-react-native'
+import type { PluginCheck, PluginInfo, SettingDef } from '@shared/plugins'
+import type { IconTone } from '@/components/ui/icon'
+import { Spinner } from '@/components/ui/spinner'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -14,7 +17,7 @@ import { Switch } from '@/components/ui/switch'
 import { Segmented } from '@/components/ui/segmented'
 import { Notice } from '@/components/ui/notice'
 import { useConsent } from '@/components/plugins/PluginSettings'
-import { capabilityLabel, pluginIcon, reloadPlugin, updatePlugin, whenHolds } from '@/lib/plugins'
+import { capabilityLabel, pluginIcon, reloadPlugin, runPluginCheck, updatePlugin, whenHolds } from '@/lib/plugins'
 import { closeSettings } from '@/lib/nav'
 import { toast, useStore } from '@/lib/store'
 import { haptic } from '@/lib/haptics'
@@ -113,6 +116,34 @@ function Crumbs({ p }: { p: PluginInfo }) {
   )
 }
 
+const CHECK_LOOK: Record<PluginCheck['state'], { icon: LucideIcon; tone: IconTone }> = {
+  ok: { icon: CircleCheck, tone: 'success-foreground' },
+  warn: { icon: TriangleAlert, tone: 'warning-foreground' },
+  error: { icon: CircleX, tone: 'destructive' },
+  off: { icon: CircleMinus, tone: 'muted-foreground' },
+  pending: { icon: CircleDashed, tone: 'muted-foreground' },
+}
+
+/** One building block: its state, what the backend found, and a fix it can run itself (may take minutes: installs). */
+function CheckRow({ plugin, c }: { plugin: string; c: PluginCheck }) {
+  const [busy, setBusy] = useState(false)
+  const look = CHECK_LOOK[c.state] || CHECK_LOOK.pending
+  return (
+    <View className={cn('flex-row items-start gap-3 px-4', D ? 'py-2' : 'py-2.5')} testID={`plugin-check-${c.id}`}>
+      <Icon as={look.icon} size={15} tone={look.tone} style={{ marginTop: 2 }} />
+      <View className="min-w-0 flex-1 gap-0.5">
+        <Text className={D ? 'text-dense' : 'text-sm'}>{c.label}</Text>
+        {!!c.detail && <Text className="text-xs text-muted-foreground">{c.detail}</Text>}
+      </View>
+      {!!c.action && (
+        <Button variant="outline" size="sm" disabled={busy} testID={`plugin-check-${c.id}-action`} onPress={async () => { haptic(); setBusy(true); await runPluginCheck(plugin, c.id, c.action!.id); setBusy(false) }}>
+          {busy && <Spinner />}<Text>{c.action.label}</Text>
+        </Button>
+      )}
+    </View>
+  )
+}
+
 export function PluginSettingsPage({ id }: { id: string }) {
   const p = useStore((s) => s.plugins.find((x) => x.id === id))
   const [values, setValues] = useState<Values>({})
@@ -173,6 +204,12 @@ export function PluginSettingsPage({ id }: { id: string }) {
         <Notice tone={p.state === 'error' ? 'danger' : 'warning'} icon={TriangleAlert} title={p.message} testID="plugin-state-message">
           {p.state === 'error' && <Pressable onPress={() => setLogs(true)}><Text className="text-xs text-muted-foreground underline">{t('Logs anzeigen')}</Text></Pressable>}
         </Notice>
+      )}
+
+      {!!p.checks?.length && (
+        <SettingsGroup title={t('Status')} testID="plugin-checks">
+          {p.checks.map((c) => <CheckRow key={c.id} plugin={p.id} c={c} />)}
+        </SettingsGroup>
       )}
 
       <SettingsGroup title={t('Darf')} description={p.requires.hermesPlugins.length ? t('Braucht in Hermes: {list}', { list: p.requires.hermesPlugins.join(', ') }) : undefined} testID="plugin-capabilities">

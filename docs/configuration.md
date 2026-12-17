@@ -22,14 +22,14 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `AGENTBOX_UI_REMOTE` | `--remote` | `off` | `off` \| `iroh` \| `tailscale-funnel` \| `tailscale-serve` \| `cloudflare`. Always `off` in proxy mode. |
 | `AGENTBOX_UI_LANG` | `--lang` | `en` | Language of server-generated texts (`en`, `de`). The app follows the language of the browser or the system. |
 | `AGENTBOX_UI_DATA_DIR` | `--data-dir` | `./data` | Everything Agentbox UI keeps: `board.json` (columns, drafts, links, snoozes, archive), `quick-chat.json` (Chat tab, archive, snoozes), `inbox.json`, `automations.json`, `media/`, paired devices, tunnel state, VAPID keys and push subscriptions. Moving it moves the board. |
-| `AGENTBOX_UI_IMAGE_ROOTS` | `--image-roots` | – | Extra directories (separated by `:`) whose images transcripts may show. Always allowed: Hermes' image cache, `PASEO_HOME` and Paseo's `paseo-attachments-*` temp dirs. |
+| `AGENTBOX_UI_IMAGE_ROOTS` | `--image-roots` | – | Extra directories (separated by `:`) whose images transcripts may show. Always allowed: Hermes' image cache; while the Paseo plugin is on also `PASEO_HOME` and Paseo's `paseo-attachments-*` temp dirs. |
 | `AGENTBOX_UI_FILE_ROOTS` | `--file-roots` | home directory | Directories (separated by `:`) whose files chats may open in the preview and download, hidden directories excluded. MEDIA attachments are allowed outside them. Rules and denylist: [security.md](security.md#files-in-chats). |
 | `AGENTBOX_UI_FILE_PREVIEW_MB` | `--file-preview-mb` | `25` | Largest image, audio or PDF shown inline in the file preview. |
 | `AGENTBOX_UI_FILE_DOWNLOAD_MB` | `--file-download-mb` | `200` | Largest file (and video) served for download. |
-| `PASEO_HOME` | `--paseo-home` | `~/.paseo` | Paseo home, allowed as an image root. |
+| `PASEO_HOME` | `--paseo-home` | `~/.paseo` | Paseo plugin (default of its setting): Paseo home, allowed as an image root. |
 | `HERMES_HOME` | `--hermes-home` | `~/.hermes` | Hermes data dir: `state.db`, `gateway.sock`. The board stays empty until `state.db` exists. |
-| `AGENTBOX_UI_PASEO` | `--paseo` | `auto` | `off` disables the Paseo integration. |
-| `AGENTBOX_UI_PASEO_SOURCE` | `--paseo-source` | `auto` | `mcp` (paseo-mcp ≥ 0.4.0 events), `daemon` (direct connection) or `auto` (mcp when available, otherwise daemon). |
+| `AGENTBOX_UI_PASEO` | `--paseo` | – | `off` keeps the bundled Paseo plugin off on this backend even when it is switched on in Settings → Plugins. The plugin itself is off by default ([features.md, Paseo](features.md#paseo)). |
+| `AGENTBOX_UI_PASEO_SOURCE` | `--paseo-source` | `auto` | Paseo plugin (default of its setting *source*): `mcp` (paseo-mcp ≥ 0.4.0 events), `daemon` (direct connection) or `auto` (mcp when available, otherwise daemon). |
 | `PASEO_MCP_COMMAND` | `--paseo-mcp-command` | `paseo-mcp` if it is on `PATH` | stdio command for paseo-mcp. The event subscription runs with `PASEO_MCP_READONLY=1`; only an answer to a permission from the inbox starts a second, short-lived client without it. |
 | `PASEO_MCP_URL`, `PASEO_MCP_TOKEN` | `--paseo-mcp-url`, `--paseo-mcp-token` | – | Paseo plugin's Streamable HTTP endpoint instead of stdio. Use a token with the `read` scope. |
 | `PASEO_MCP_WRITE_TOKEN` | `--paseo-mcp-write-token` | – | HTTP only: a token allowed to call `paseo_respond_permission`. |
@@ -63,6 +63,8 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `IROH_RELAY_URL` / `IROH_RELAY_TOKEN` | `--iroh-relay` | n0 public relays | Your own [iroh-relay](https://github.com/irohkit/iroh-bridge/blob/main/deploy/relay/README.md). |
 | `TS_AUTHKEY`, `TS_HOSTNAME` | `--ts-authkey` | – / `agentbox-ui` | Tailscale modes. |
 | `CLOUDFLARED_BIN`, `TAILSCALE_BIN`, `TAILSCALED_BIN` | – | from `PATH` | Tunnel binaries. |
+
+The `PASEO_*`, `AGENTBOX_UI_PASEO_*` and `AGENTBOX_UI_ACCOUNTS_CMD` variables are read only by the Paseo plugin, as the defaults of its settings (a value saved in Settings → Plugins → Paseo wins); with the plugin off they do nothing.
 
 ## Library (Skills & MCPs)
 
@@ -130,7 +132,7 @@ What the backend writes once Mat is on: the Hermes profile `<profile>-mat` (thro
 token file `system-bot-token`, the served profile), plus `settings.json`, `system-bot.json` and
 `system-bot-token` in the data dir.
 
-So that he improves himself ([ADR 0033](decisions/0033-mat-conversations-and-self-improvement.md)), the
+So that he improves himself ([ADR 0034](decisions/0034-mat-conversations-and-self-improvement.md)), the
 backend also sets these keys in `<profile>-mat/config.yaml` (once per start, idempotent, comments kept;
 the served profile is never touched):
 

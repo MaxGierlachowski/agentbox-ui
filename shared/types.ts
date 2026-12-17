@@ -23,16 +23,19 @@ export type PendingPrompt = {
 // 'background': the agent's turn ended, but its background tasks (subagents, shells, monitors) still run.
 export type AgentState = 'running' | 'background' | 'idle' | 'closed' | 'error' | 'needs-attention' | 'finished' | 'archived' | 'unknown'
 // provider 'hermes': an agent Hermes started itself (delegate_task subagent, kind 'subagent'; a terminal
-// `hermes chat` run, kind 'terminal'; a terminal command in the background, kind 'process'). match says how it was tied to the chat: 'id' / 'goal' / 'order'
-// (Hermes' own parent link) or 'prompt' / 'time' (terminal runs: a heuristic, shown as such).
-export type AgentProvider = 'paseo' | 'hermes'
+// `hermes chat` run, kind 'terminal'; a terminal command in the background, kind 'process'). Any other provider is
+// the id of an agent source a plugin registered (ADR 0033); its display name comes along as `providerLabel`.
+// match says how it was tied to the chat: 'id' / 'goal' / 'order' (Hermes' own parent link) or 'prompt' / 'time'
+// (terminal runs: a heuristic, shown as such).
+export type AgentProvider = string
 export type AgentMatch = 'id' | 'goal' | 'order' | 'prompt' | 'time' | null
-// How a Paseo agent is tied to the chat besides its transcript (server/src/agent-links.mjs): a label naming the
+// How an agent of a source is tied to the chat besides its transcript (server/src/agent-links.mjs): a label naming the
 // session, the successor of a linked agent (labels.predecessor), or attached by hand. Absent = transcript.
 /** How an agent is tied to a chat; `transcript` (the chat's own calls) only in the agents list, not on the chips. */
 export type AgentVia = 'transcript' | 'label' | 'successor' | 'manual'
-export type PaseoChip = { id: string; title: string | null; state: AgentState; status: string; rel: 'created' | 'steers' | 'watches'; account: string | null; kind: string | null; archived: boolean; pendingCount: number; createdAt?: string | null; updatedAt?: string | null; provider?: AgentProvider; match?: AgentMatch; via?: AgentVia; successorOf?: string | null; predecessorTitle?: string | null; backgroundTasks?: number }
-export type PaseoAgent = PaseoChip & {
+/** An agent of a chat on its card: Hermes' own children (provider 'hermes') and the agents of plugin sources (ADR 0033). */
+export type AgentChip = { id: string; title: string | null; state: AgentState; status: string; rel: 'created' | 'steers' | 'watches'; account: string | null; kind: string | null; archived: boolean; pendingCount: number; createdAt?: string | null; updatedAt?: string | null; provider?: AgentProvider; providerLabel?: string; match?: AgentMatch; via?: AgentVia; successorOf?: string | null; predecessorTitle?: string | null; backgroundTasks?: number }
+export type AgentInfo = AgentChip & {
   known: boolean
   pendingPermissions?: { kind: string; name: string; title: string | null }[]
   attentionReason?: string | null
@@ -43,15 +46,22 @@ export type PaseoAgent = PaseoChip & {
   cwd?: string | null
   updatedAt?: string | null
   createdAt?: string | null
+  /** Opens the agent in its own app (the source's deep link), when it has one. */
   deepLink?: string | null
-  // What still runs in the background (paseo-mcp >= 0.6); kind agent | shell | monitor | other.
+  /** Label of the deep link's app ("Open in …"), from the source. */
+  deepLinkLabel?: string | null
+  // What still runs in the background; kind agent | shell | monitor | other.
   backgroundTaskList?: { id: string; kind: string; description: string | null; startedAt: string }[]
   // provider 'hermes'
   profile?: string | null
   sessionId?: string | null
   command?: string | null
 }
-export type PaseoItem = {
+/** An agent source a plugin registered (ADR 0033), as GET /api/sessions/:id/agents and the inbox report it. */
+export type AgentSourceInfo = { id: string; label: string; connected: boolean; canRespond: boolean; via?: string | null }
+/** GET /api/sessions/:id/agents */
+export type SessionAgents = { agents: AgentInfo[]; sources: AgentSourceInfo[] }
+export type AgentItem = {
   role: 'user' | 'assistant' | 'tool' | 'todo' | 'error' | 'notice'
   text?: string
   ts: number
@@ -64,14 +74,16 @@ export type PaseoItem = {
 }
 
 /**
- * Something the chat waits for (one of its Paseo agents, or Hermes' own model credentials) hit a usage
+ * Something the chat waits for (one of its agents, or Hermes' own model credentials) hit a usage
  * limit and nobody carries the work on yet; the card stays in Doing (server src/agent-limit.mjs).
  * limited: blocked, free again at resetAt if known; resuming: free again, the work is being continued.
  * No target account: only the account the work actually continues on counts. Times in unix seconds.
  */
 export type SessionLimit = {
   state: 'limited' | 'resuming'
-  source: 'paseo' | 'hermes'
+  /** 'agent': an agent of a plugin's source (provider names it); 'hermes': Hermes' own credentials. */
+  source: 'agent' | 'hermes'
+  provider?: string
   agentId: string | null
   agentTitle: string
   account: string | null
@@ -97,8 +109,10 @@ export type Session = {
   messageCount: number
   test: boolean
   pending: PendingPrompt[]
-  paseo: PaseoChip[]
-  paseoNote: string
+  /** The chat's agents: Hermes' own children and those of plugin agent sources (ADR 0033). */
+  agents: AgentChip[]
+  /** Why the card stays in Doing / Waiting because of its agents ('' = nothing). */
+  agentNote: string
   limit?: SessionLimit
   /** A Chat-tab session (ADR 0022): never a board card, shown in the Chat tab's feed. */
   quick?: boolean
@@ -128,7 +142,7 @@ export type QuickChat = Session & {
   replies: number
   lastReplyAt: number | null
   /** Who wrote in the thread, the latest first (the avatars of the thread line). */
-  /** 'bot': the system bot answered in the thread of its post (a conversation, ADR 0033). */
+  /** 'bot': the system bot answered in the thread of its post (a conversation, ADR 0034). */
   participants: ('hermes' | 'user' | 'bot')[]
 }
 /** What the system bot proposes; the user accepts it with one tap ("yes"). */
@@ -165,7 +179,7 @@ export type ThreadMessage = {
   // Row key when one transcript row yields several items (a delegate_task call starting several subagents).
   key?: string
   // event: delivered to the session but not typed by the user (webhook, cron, background notices)
-  role: 'user' | 'assistant' | 'tool' | 'system' | 'event' | 'paseo'
+  role: 'user' | 'assistant' | 'tool' | 'system' | 'event' | 'agent'
   text: string
   ts?: number
   toolName?: string
@@ -180,8 +194,8 @@ export type ThreadMessage = {
   steer?: boolean
   threadContext?: string
   outbox?: OutboxState
-  // Paseo tool call at this point of the chat; live state comes from the session's paseo chips.
-  paseo?: { action: 'create' | 'message' | 'archive' | 'permission'; ref: string; agentId: string | null; title?: string | null; account?: string | null; text?: string; provider?: AgentProvider; kind?: string | null }
+  // An agent started / messaged at this point of the chat (role 'agent'); live state comes from the session's agent chips.
+  agent?: { action: 'create' | 'message' | 'archive' | 'permission'; ref: string; agentId: string | null; title?: string | null; account?: string | null; text?: string; provider?: AgentProvider; providerLabel?: string; kind?: string | null }
 }
 
 export type RemoteState = {
@@ -210,7 +224,7 @@ export type Upload = { name?: string; type: string; data: string }
  * `files`: documents of any type (PDF, Office, text, archives …), up to MAX_FILE_BYTES each; the backend
  * stores them where Hermes can read them and adds Hermes' document marker to the text (server/src/documents.mjs).
  */
-export type OutgoingMessage = { text: string; title?: string; /** A reply to a post of the system bot that goes to Hermes as a normal Chat-tab chat (ADR 0033). */ handoff?: boolean; test?: boolean; draft?: boolean; model?: string; provider?: string; images: Upload[]; audio: Upload | null; files?: Upload[] }
+export type OutgoingMessage = { text: string; title?: string; /** A reply to a post of the system bot that goes to Hermes as a normal Chat-tab chat (ADR 0034). */ handoff?: boolean; test?: boolean; draft?: boolean; model?: string; provider?: string; images: Upload[]; audio: Upload | null; files?: Upload[] }
 /** Largest file the composer attaches (decoded size; the backend refuses larger ones too). */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024
 /** Files per message. */
@@ -284,7 +298,7 @@ export type ModelOptions = { current: { model: string; provider: string | null }
 /** A home tab: board, the Chat tab (ADR 0022), inbox, the Skills & MCPs library or a plugin's tab (`plugin:<id>`, shared/plugins.ts). */
 export type Tab = 'board' | 'chat' | 'inbox' | 'library' | `plugin:${string}`
 
-export type PaseoPermission = {
+export type AgentPermission = {
   id: string
   kind: string
   name: string
@@ -298,17 +312,18 @@ export type PaseoPermission = {
 export type OpenItem =
   | { key: string; source: 'hermes'; kind: 'approval' | 'clarify'; sessionId: string; title: string; at: number; prompt: PendingPrompt; quick?: boolean }
   | {
-      key: string; source: 'paseo'; kind: 'permission'; sessionId: string | null; title: string | null; at: number
-      agent: { id: string; title: string | null; account: string | null; cwd: string | null; deepLink: string | null }
-      permission: PaseoPermission
+      key: string; source: 'agent'; provider: string; providerLabel: string; kind: 'permission'; sessionId: string | null; title: string | null; at: number
+      agent: { id: string; title: string | null; account: string | null; cwd: string | null; deepLink: string | null; deepLinkLabel?: string | null }
+      permission: AgentPermission
       canRespond: boolean
       quick?: boolean
     }
 
-export type InboxKind = 'approval' | 'clarify' | 'permission' | 'done' | 'error' | 'paseo-done' | 'paseo-error' | 'paseo-limit' | 'automation' | 'snooze'
+/** agent-*: an agent of a plugin source finished, failed, hit a usage limit (entries of older versions are migrated on load). */
+export type InboxKind = 'approval' | 'clarify' | 'permission' | 'done' | 'error' | 'agent-done' | 'agent-error' | 'agent-limit' | 'automation' | 'snooze'
 
-/** Where an inbox entry comes from: chats, agents, or automations (cron runs, webhook runs, `POST /api/notify`, plugins). */
-export type InboxSource = 'hermes' | 'paseo' | 'cron' | 'webhook' | 'notify' | 'plugin'
+/** Where an inbox entry comes from: chats, agents (of a plugin source), or automations (cron runs, webhook runs, `POST /api/notify`, plugins). */
+export type InboxSource = 'hermes' | 'agent' | 'cron' | 'webhook' | 'notify' | 'plugin'
 export const AUTOMATION_SOURCES: readonly InboxSource[] = ['cron', 'webhook', 'notify', 'plugin']
 
 /** One entry of the inbox history (backend data/inbox.json). */
@@ -323,6 +338,9 @@ export type InboxItem = {
   read: boolean
   agentId?: string
   agentTitle?: string
+  /** source agent: the agent source's id and display name. */
+  provider?: string
+  providerLabel?: string
   /** The entry is about a Chat-tab session (ADR 0022): opening it goes to the Chat tab, not the board. */
   quick?: boolean
   resolution?: { at: number; by: 'ui' | 'elsewhere' | 'cancelled' | 'expired'; choice?: string; answer?: string; decision?: string; device?: string }
@@ -350,7 +368,8 @@ export type PushSettings = {
   approval: boolean
   done: boolean
   error: boolean
-  paseo: boolean
+  /** Include the events of plugin agent sources (agent finished, failed, needs a permission). */
+  agents: boolean
   /** Automations that reported something (cron, webhook). */
   automations: boolean
   /** Automations that failed or were blocked. */

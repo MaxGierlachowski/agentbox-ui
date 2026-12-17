@@ -58,7 +58,7 @@ export class DemoBot {
       text: L('The staging logs agent is done: no errors since 10:12, but nobody ran the smoke test again. Move the card to Done, or keep it until the test ran?', 'Der Agent für die Staging-Logs ist fertig: seit 10:12 keine Fehler, aber den Smoke-Test hat niemand erneut laufen lassen. Karte auf Done, oder behalten, bis der Test lief?'),
       bot: { name: 'Mat', involve: 'ask', cardId: 'demo-logs', cardTitle: board.title('demo-logs'), proposal: { action: 'move', column: 'done' }, actions: [], state: null },
     })
-    // A conversation (ADR 0033): the user answered a question; Mat acted, and Hermes' review taught him.
+    // A conversation (ADR 0034): the user answered a question; Mat acted, and Hermes' review taught him.
     this.actions.push({ id: 'demo-act-2', at: ms(T - 6600), runId: 'r3', kind: 'move', cardId: 'demo-invoices', title: board.title('demo-invoices') || '', column: 'done', undoable: true, postId: 'sysbot:demo-3' })
     this.posts.set('sysbot:demo-3', {
       id: 'sysbot:demo-3', createdAt: T - 7200,
@@ -89,7 +89,7 @@ export class DemoBot {
     board.update('demo-weekly', { column: 'done', override: true })
   }
 
-  /** A reply to a post: the conversation with Mat (ADR 0033), answered after a moment; `handoff` needs a real backend. */
+  /** A reply to a post: the conversation with Mat (ADR 0034), answered after a moment; `handoff` needs a real backend. */
   reply(id: string, body: { text?: string; handoff?: boolean }): Reply {
     const text = String(body.text || '').trim()
     if (body.handoff) return { status: 409, body: { error: L('Continuing as a normal chat needs a real backend.', 'Als normalen Chat fortsetzen braucht ein echtes Backend.') } }
@@ -122,7 +122,7 @@ export class DemoBot {
     if (!p) return null
     return {
       id, title: p.text.slice(0, 70), source: 'chat', system: false, column: 'done', autoColumn: 'done', override: false, activity: '',
-      initialPrompt: p.text, createdAt: p.createdAt, updatedAt: p.createdAt, test: false, pending: [], paseo: [], paseoNote: '',
+      initialPrompt: p.text, createdAt: p.createdAt, updatedAt: p.createdAt, test: false, pending: [], agents: [], agentNote: '',
       ...(p.snoozedUntil ? { snoozedUntil: p.snoozedUntil } : {}), ...(p.archivedAt ? { archivedAt: p.archivedAt } : {}),
       quick: true, message: { text: p.text, ts: p.createdAt, attachments: [], author: 'system-bot' }, bot: this.view(p), ...this.convoFields(id),
     }
