@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { useEffect, useInsertionEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { Image } from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
@@ -83,7 +83,9 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // than keyed text, and asks first (lib/unsent).
   const [unsentId] = useState(composerId)
   useEffect(() => { reportComposer(unsentId, { text, keyed: !!draftKey, other: images.length > 0 || files.length > 0 || !!voice || rec.recording }) }, [unsentId, text, draftKey, images.length, files.length, voice, rec.recording])
-  useEffect(() => () => dropComposer(unsentId), [unsentId])
+  // An insertion effect: its cleanup runs on unmount only, not while the composer's tab is hidden (<Activity>,
+  // components/ui/page.tsx), so a hidden Chat tab still counts as unsent.
+  useInsertionEffect(() => () => dropComposer(unsentId), [unsentId])
 
   const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
   // onSend resolves to false when the message was not delivered (the caller already said why).
