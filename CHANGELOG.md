@@ -7,7 +7,36 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-App only (phone and tablet layout of the app and the web app); nothing on the backend.
+**Backend changed** (deploy the backend and update the apps).
+
+### Paseo is now a bundled plugin, off by default (ADR 0033)
+- **Migration — Paseo support is off after the update**, on every backend, also where it was used. Switch it
+  on in Settings → Plugins → Paseo (or `PUT /api/plugins/paseo` with `{ "enabled": true, "consent":
+  ["host.agents", "host.limits", "host.library", "host.hermes"] }`); no restart. The former environment
+  variables (`PASEO_DAEMON_URL`, `PASEO_MCP_*`, `AGENTBOX_UI_PASEO_SOURCE`, `AGENTBOX_UI_PASEO_RESPOND`,
+  `AGENTBOX_UI_ACCOUNTS_CMD`, `PASEO_HOME`, `PASEO_OPS_FILE`) still work as the defaults of the plugin's
+  settings. `AGENTBOX_UI_PASEO=off` keeps it off whatever the switch says.
+- **Off:** no Paseo connection, no Paseo package loaded (`@getpaseo/client` is an optional dependency now),
+  `/api/paseo/*` answers 404, and the app shows nothing of Paseo (chips, agent pane, inbox filter, push switch,
+  Skills & MCPs targets). Hermes' own subagents and terminal runs are shown as before.
+- **On:** everything as before, plus the **Hermes setup**: every chosen profile gets `mcp_servers.paseo`, the
+  hermes-paseo-bridge with `allow_gateway_injection` and the skill `paseo-orchestration`, so Hermes hands
+  coding work to Paseo agents by itself. `config.yaml.bak` before the first change; entries you set up by
+  hand are kept as yours; switching off removes only what the plugin added. The plugin's settings page shows
+  each building block (daemon, paseo-mcp, paseo-multi-account, per profile MCP entry, bridge, skill) with
+  *Set up* where it can.
+- **API (generic):** cards carry `agents` / `agentNote` (was `paseo` / `paseoNote`), thread rows role
+  `agent`, inbox entries `source: 'agent'` with `provider` / `providerLabel` and kinds `agent-*` (stored
+  `paseo-*` entries migrate on load), push setting `agents` (was `paseo`, migrates), routes
+  `/api/sessions/:id/agents`, `/api/agents`, `/api/agents/:id/timeline`, `/api/agents/:id/permissions/:rid`.
+  The `/api/paseo/*` paths stay as aliases while the plugin is on. App builds before this one show no agent
+  chips until updated.
+- **Plugins:** bundled plugins may have a privileged host part (`host`, capabilities `host.agents`,
+  `host.limits`, `host.library`, `host.hermes`, `consentNote`) and a status list with fix buttons (`checks`,
+  `POST /api/plugins/:id/checks/:check/:action`). Installed plugins cannot have either; their sandbox is
+  unchanged.
+
+### App (phone and tablet layout of the app and the web app)
 
 - **Bottom bar with a Plugins tab:** the bar always shows Board, Chat, Inbox and Skills & MCPs, then one
   *Plugins* tab once any plugin brings a tab (also for a single one, so the bar keeps its shape). It opens a

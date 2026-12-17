@@ -25,10 +25,10 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
 - **Hermes' own agents (read-only):** subagents a chat starts with `delegate_task` and Hermes runs started through the terminal tool (`hermes [-p <profile>] chat -q …`) appear exactly like Paseo agents: inline after the message that started them, in the chat's agent list with state and full transcript, as chips on the card, and they keep the chat in Doing while they run.
   - Subagents are tied to the chat by Hermes' own ids (`parent_session_id`, subagent id). Terminal runs carry no parent id in Hermes; they are matched by prompt or start time and labelled "matched by prompt / start time (heuristic)".
   - State comes from Hermes' data: the child session ended, the delegation record, the exit code in Hermes' "process complete" notice, and whether the run's process is still alive. Details: [decisions/0013](decisions/0013-hermes-child-agents.md).
-- **Paseo agents (optional; read-only except answering permissions from the inbox):**
+- **Paseo agents (the bundled [Paseo plugin](#paseo), off by default; read-only except answering permissions from the inbox):**
   - The board finds a session's agents from the session's own `paseo_*` tool calls and shows them as chips with their live state. Agent labels, successors and a manual attach add more: see [Linking agents to chats](#linking-agents-to-chats).
   - The live state comes from [paseo-mcp](https://github.com/MaxGierlachowski/paseo-mcp) events (≥ 0.4.0): a subscription to the `paseo://agents` resource, with no polling. A direct daemon connection is the fallback. When the daemon is reachable it also provides richer transcripts and the app deep link.
-  - The "Paseo agents" tab lists them; a transcript view shows each one read-only, updating live while the agent runs.
+  - The card's agent list shows them with the label "Paseo" (the app has no Paseo code: names come from the server); a transcript view shows each one read-only, updating live while the agent runs.
   - A deep link (`paseo://h/<server>/agent/<id>`) opens the agent in the Paseo app.
   - Images that agents reference by local path (`file:///…`, `/Users/…`) are served read-only by `/api/file`: image types only, only below the allowed roots (see `AGENTBOX_UI_IMAGE_ROOTS`), checked on the real path. Missing files show a placeholder; a click opens a lightbox.
   - Files Hermes attaches to a reply with `MEDIA:<path>` (what Slack shows as attachments) appear under the message: images, audio players, other files by name. Only exactly those referenced files become readable, the tags never show up in the text, not even while streaming.
@@ -377,6 +377,39 @@ buttons). Moving cards: drag or right-click on the desktop, long-press on touch 
 - Board and Inbox are unchanged while no plugin is on. Plugin tabs work on every platform, the browser included.
 - Writing one, the API and the security model: [plugins.md](plugins.md), [ADR 0015](decisions/0015-plugin-host.md).
 
+### Paseo
+
+Paseo support is a bundled plugin, **off by default** (new installs and updates alike;
+[ADR 0033](decisions/0033-paseo-as-a-bundled-plugin.md)). Off, Agentbox UI has nothing of Paseo: no
+connection, no Paseo package loaded, no chips, inbox filter, push switch, library targets or wording, and
+`/api/paseo/*` answers 404. Hermes' own subagents and terminal runs are shown either way.
+
+- **Switch it on:** Settings → Plugins → Paseo → on; the dialog says what it may do (`host.agents`,
+  `host.limits`, `host.library`, `host.hermes`) and what it changes in Hermes. Or by API:
+  `PUT /api/plugins/paseo` with `{ "enabled": true, "consent": ["host.agents", "host.limits", "host.library", "host.hermes"] }`.
+  No restart: off again, everything above disappears at once.
+- **On:** everything in this document about Paseo agents (chips, Doing until nothing is pending, the agent
+  pane and timelines, permissions in the inbox, pushes, usage limits and continuing, Claude configs of
+  Paseo providers in Skills & MCPs), plus the Hermes setup below.
+- **Settings** (the gear): profiles to set up (empty = all), source (auto / mcp / daemon), daemon URL,
+  paseo-mcp command / URL / tokens, answering permissions from the inbox, accounts command, `PASEO_HOME`,
+  ops-loop file. An empty setting falls back to the environment as before (`PASEO_DAEMON_URL`,
+  `PASEO_MCP_COMMAND`, `PASEO_MCP_URL`, `PASEO_MCP_TOKEN`, `PASEO_MCP_WRITE_TOKEN`, `AGENTBOX_UI_PASEO_SOURCE`,
+  `AGENTBOX_UI_PASEO_RESPOND`, `AGENTBOX_UI_ACCOUNTS_CMD`, `PASEO_HOME`, `PASEO_OPS_FILE`, and the
+  `--paseo-*` flags). `AGENTBOX_UI_PASEO=off` keeps the plugin off on that backend whatever the switch says.
+- **Hermes setup:** while on, every chosen Hermes profile (later ones and bot profiles included) gets
+  `mcp_servers.paseo` (paseo-mcp's stdio launcher), the [hermes-paseo-bridge](https://github.com/MaxGierlachowski/hermes-paseo-bridge)
+  (`hermes plugins install … --enable` and `plugins.entries.hermes-paseo-bridge.allow_gateway_injection: true`)
+  and the skill `paseo-orchestration` (hand coding, repo, browser, console and long tasks to Paseo agents;
+  wait for the bridge's wake notice instead of polling). Comments in `config.yaml` stay; a `config.yaml.bak`
+  is written once before the first change. What it set up is recorded in `<data-dir>/plugins/paseo/managed.json`;
+  switched off (or a profile deselected) it removes exactly that. Entries you made yourself are adopted as
+  "yours", never changed or removed, only reported.
+- **Status:** the settings page lists each building block — Paseo daemon, the Paseo plugins paseo-mcp and
+  paseo-multi-account (with the number of accounts), and per profile the MCP entry, the bridge and the skill —
+  green, or with the reason and a *Set up* button where Agentbox UI can do it (`paseo plugin install
+  github:MaxGierlachowski/paseo-mcp`, retrying the bridge).
+
 ### Mails
 
 The bundled **Mails** plugin puts your inbox on a board, one card per thread, in the board's own columns
@@ -527,5 +560,6 @@ Try it without a Plane: `/demo?tab=plugin:plane` (a fictional workspace), `?plan
 - **Write:** like the Hermes desktop app does it. The backend gets a single-use ticket from `gateway.sock`, then uses the gateway WebSocket with JSON-RPC `session.create`, `prompt.submit`, `session.resume`, `session.interrupt`, `approval.respond` and `clarify.respond`. Images go through `/api/chat/image-upload`, voice through `/api/audio/transcribe`.
 - **Library writes:** only when you act in the Skills & MCPs tab (or for an item with auto-sync on): one server in `config.yaml` / `.claude.json` / `config.toml`, `skills.disabled`, and skill folders. Atomic, with a `.bak`; never `auth.json`, token stores or `.credentials.json` ([ADR 0016](decisions/0016-library-skills-and-mcp-servers.md)).
 - **Plugins:** `hermes.llm` asks the gateway for one completion without tools (`llm.oneshot`; Mails' AI work); `hermes.chat` creates a prefilled chat in New Task that starts only when you send it; a plugin with `hermes.rpc:<companion>` calls `plugin.<companion>.<method>` on the same WebSocket (methods a companion Hermes plugin registered with `ctx.register_rpc`; no bundled plugin uses it).
-- **Never:** it writes nothing else under `$HERMES_HOME`, never restarts the Hermes gateway, and sends no commands to the Paseo daemon. The one write to Paseo is your own answer to a permission request from the inbox, through paseo-mcp.
+- **Paseo plugin (only while on):** `mcp_servers.paseo`, the hermes-paseo-bridge (through the `hermes` CLI) and the skill `paseo-orchestration` in the chosen profiles, removed again when it is switched off ([Paseo](#paseo)).
+- **Never:** it writes nothing else under `$HERMES_HOME`, never restarts the Hermes gateway, and sends no commands to the Paseo daemon. The one write to Paseo is your own answer to a permission request from the inbox, through paseo-mcp (and *Set up* on the Paseo plugin's page, which runs `paseo plugin install`).
 

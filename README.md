@@ -3,7 +3,7 @@
 A Kanban board for [Hermes Agent](https://hermes-agent.nousresearch.com) sessions: every chat (desktop,
 Slack, cron, CLI, or one started from the board) is a card that moves through **New Task → Doing →
 Waiting → Done** live. Start and continue chats with text, images and voice, answer approvals and
-questions from one inbox (where cron runs, webhook runs and `agentbox-ui notify` messages land too), follow the [Paseo](https://paseo.sh) coding agents a chat started, and get
+questions from one inbox (where cron runs, webhook runs and `agentbox-ui notify` messages land too), follow Hermes' own subagents (and, with the bundled Paseo plugin switched on, the [Paseo](https://paseo.sh) coding agents a chat started), and get
 notified when something needs you, in the browser or in the native app for Android and iOS.
 
 Self-hosted: a headless backend runs next to Hermes on your machine (bound to `127.0.0.1`); browsers
@@ -63,7 +63,7 @@ reads it with its tools; the thread shows it as a file card that opens the previ
 
 | | |
 |---|---|
-| [Features](docs/features.md) | board, thread, inbox, search, Paseo, push in detail; [linking agents to chats](docs/features.md#linking-agents-to-chats) (label contract); [automations in the inbox](docs/features.md#automations-in-the-inbox) (cron, webhooks, `agentbox-ui notify`) |
+| [Features](docs/features.md) | board, thread, inbox, search, push, the [Paseo plugin](docs/features.md#paseo) (off by default) in detail; [linking agents to chats](docs/features.md#linking-agents-to-chats) (label contract); [automations in the inbox](docs/features.md#automations-in-the-inbox) (cron, webhooks, `agentbox-ui notify`) |
 | [Self-hosting](docs/self-hosting.md) · [Configuration](docs/configuration.md) | install, remote modes, every setting, autostart |
 | [Behind an agentbox](docs/agentbox.md) | proxy mode, base path, pairing the apps with a box, release tarball, systemd |
 | [Architecture](docs/architecture.md) · [Decisions](docs/decisions/README.md) | how the pieces fit, and why |
@@ -88,8 +88,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Agentbox 
 | Component | Use | License |
 |---|---|---|
 | iroh-fetch, iroh-gateway ([iroh-bridge](https://github.com/irohkit/iroh-bridge)) | Remote access over iroh | MIT |
-| @getpaseo/client | Read-only Paseo daemon access (fallback) | Apache-2.0 |
-| @modelcontextprotocol/sdk | paseo-mcp client (events) | MIT |
+| @getpaseo/client | Paseo plugin: read-only daemon access (optional dependency, loaded only while the plugin is on) | Apache-2.0 |
+| @modelcontextprotocol/sdk | Board tools for chats; Paseo plugin: paseo-mcp client (events) | MIT |
 | web-push | Web Push (VAPID, payload encryption) | MPL-2.0 |
 | Expo, React Native, react-native-web, Expo Router | The app on iOS, Android and the web | MIT |
 | NativeWind, Tailwind CSS | Styling | MIT |
