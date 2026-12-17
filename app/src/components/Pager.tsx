@@ -17,7 +17,9 @@ export const Pager = forwardRef<PagerHandle, Props>(function Pager({ initialPage
       ref={ref as never}
       style={{ flex: 1 }}
       initialPage={initialPage}
-      offscreenPageLimit={children.length - 1}
+      // The pages next to the shown one stay composed (swipe without a blank edge); the others are composed when
+      // reached. All four composed made showing the board again stall the UI thread now and then (docs/performance.md).
+      offscreenPageLimit={1}
       onPageScroll={onPageScroll}
       onPageSelected={(e: { nativeEvent: { position: number } }) => onPageSelected(e.nativeEvent.position)}
     >
