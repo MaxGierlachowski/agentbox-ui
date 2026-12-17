@@ -31,6 +31,7 @@ import { BoardBar, BoardColumns } from '@/components/desktop/BoardColumns'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
+import { perfStart } from '@/lib/perf'
 import { shadow } from '@/lib/shadow'
 import { COLUMN_COLOR } from '@/components/status'
 
@@ -197,7 +198,7 @@ function BottomBar() {
   return (
     <View className="flex-row border-t border-border bg-background" style={{ paddingBottom: insets.bottom }}>
       {main.map((x) => <BarItem key={x.id} id={x.id} icon={x.icon} label={x.label} selected={tab === x.id} badge={x.id === 'inbox' ? badge : undefined} onPress={() => setTab(x.id)} />)}
-      {plugins.length > 0 && <BarItem id="plugins" icon={Puzzle} label={t('Plugins')} selected={inPlugin} onPress={() => setSheet(true)} />}
+      {plugins.length > 0 && <BarItem id="plugins" icon={Puzzle} label={t('Plugins')} selected={inPlugin} onPress={() => { perfStart('sheet:plugins-sheet'); setSheet(true) }} />}
       <BottomSheet open={sheet} onClose={() => setSheet(false)} testID="plugins-sheet">
         <SheetTitle>{t('Plugins')}</SheetTitle>
         <ScrollView style={{ maxHeight: height * 0.6 }} accessibilityRole="menu">
@@ -270,12 +271,12 @@ export default function Home() {
         // Board and inbox stay mounted: switching is instant and keeps each one's scroll position. The library
         // mounts on its first visit (it loads its own data then).
         <TabArea>
-          <TabPage hidden={tab !== 'board'}>{layout === 'tablet' ? <TwoColumnBoard /> : <Board />}</TabPage>
+          <TabPage id="board" hidden={tab !== 'board'}>{layout === 'tablet' ? <TwoColumnBoard /> : <Board />}</TabPage>
           {/* The Chat tab (ADR 0022): its threads open as screens (/thread/<id>), full screen like any chat. */}
-          {chatSeen && <TabPage hidden={tab !== 'chat'}><QuickChat /></TabPage>}
-          <TabPage hidden={tab !== 'inbox'}><Inbox /></TabPage>
-          {librarySeen && <TabPage hidden={tab !== 'library'}><Library /></TabPage>}
-          {seen.map((id) => <TabPage key={id} hidden={tab !== id}><PluginTab tabId={id} layout={layout} /></TabPage>)}
+          {chatSeen && <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>}
+          <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>
+          {librarySeen && <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>}
+          {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}><PluginTab tabId={id} layout={layout} /></TabPage>)}
         </TabArea>
       ) : auth === 'connecting' ? (
         <View className="flex-1 items-center justify-center gap-3"><ActivityIndicator size="large" /><Text className="text-muted-foreground">{t('Verbinde über iroh …')}</Text></View>

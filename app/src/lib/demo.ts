@@ -401,6 +401,43 @@ function addBoard(d: Data, n: number) {
 }
 
 /**
+ * A realistic heavy account for performance measurements (/demo?perf=1, docs/performance.md): 200 chats over all
+ * four columns, 300 inbox entries over the last weeks, 100 Chat-tab entries.
+ */
+function addPerf(d: Data) {
+  const T = now()
+  const COLS = ['new', 'doing', 'waiting', 'done'] as const
+  const topics = [L('Update the dependencies', 'Abhängigkeiten aktualisieren'), L('Answer the support ticket', 'Support-Ticket beantworten'), L('Write the release notes', 'Release Notes schreiben'), L('Check the nightly backup', 'Nächtliches Backup prüfen'), L('Tidy up the issue tracker', 'Issue-Tracker aufräumen')]
+  for (let i = 0; i < 200; i++) {
+    const id = `demo-perf-${i + 1}`
+    const column = COLS[i % 4]
+    d.sessions.set(id, {
+      id, title: `${topics[i % topics.length]} #${i + 1}`, source: i % 3 ? 'kanban' : 'cli', system: false, column, autoColumn: column, override: false, running: column === 'doing',
+      activity: column === 'doing' ? L('Reading files …', 'Liest Dateien …') : L('💬 Done', '💬 Fertig'), initialPrompt: topics[i % topics.length], createdAt: T - 9000 - i * 600, updatedAt: T - 600 - i * 600, messageCount: 2 + (i % 9), test: false, pending: [], paseo: [], paseoNote: '',
+    })
+  }
+  for (let i = 0; i < 300; i++) {
+    const kind = (['done', 'automation', 'done', 'error'] as const)[i % 4]
+    d.items.push(kind === 'automation'
+      ? { id: `demo-perf-i${i}`, kind, source: 'cron', group: `job-${i % 7}`, status: i % 9 ? 'ok' : 'error', jobId: `job-${i % 7}`, sessionId: null, title: L(`Nightly job ${i % 7}: ok`, `Nächtlicher Job ${i % 7}: ok`), text: L('Finished in 42 s', 'Fertig in 42 s'), body: L('**Run finished.**\n\n- 12 files\n- 0 errors', '**Lauf fertig.**\n\n- 12 Dateien\n- 0 Fehler'), at: T - 1800 - i * 3600, read: i > 20 }
+      : { id: `demo-perf-i${i}`, kind, source: 'hermes', sessionId: `demo-perf-${(i % 200) + 1}`, title: `${topics[i % topics.length]} #${(i % 200) + 1}`, text: kind === 'error' ? L('The run failed', 'Der Lauf ist fehlgeschlagen') : L('Reply ready', 'Antwort ist da'), at: T - 1800 - i * 3600, read: i > 20 })
+  }
+  d.items.sort((a, b) => b.at - a.at)
+  for (let i = 0; i < 100; i++) {
+    const id = `demo-perf-q${i}`
+    const ts = T - 3000 - i * 5400
+    d.sessions.set(id, {
+      id, title: L(`Quick question ${i + 1}`, `Kurze Frage ${i + 1}`), source: 'chat', system: false, column: 'waiting', autoColumn: 'waiting', override: false, running: false, activity: '',
+      initialPrompt: L('How do I do this?', 'Wie mache ich das?'), createdAt: ts, updatedAt: ts + 8, messageCount: 2, test: false, pending: [], paseo: [], paseoNote: '', quick: true,
+    })
+    d.messages.set(id, [
+      { id: 9000, role: 'user', ts, text: L('How do I do this?', 'Wie mache ich das?'), attachments: [] },
+      { id: 9001, role: 'assistant', ts: ts + 8, text: L('Like this:\n\n```bash\nnpm run build\n```', 'So:\n\n```bash\nnpm run build\n```'), attachments: [] },
+    ])
+  }
+}
+
+/**
  * For the UI tests (e2e/), in demo mode only: every request the app made (`GET /api/…`), and `hold`, a
  * promise older thread pages wait for (to look at the view right before a page lands).
  */
@@ -429,7 +466,7 @@ export class DemoBackend implements Backend {
   private models: boolean
   private bot: DemoBot
 
-  constructor(opts: { longThread?: number; board?: number; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; bot?: boolean; variants?: Record<string, string> } = {}) {
+  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; bot?: boolean; variants?: Record<string, string> } = {}) {
     this.data = build()
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
@@ -437,6 +474,7 @@ export class DemoBackend implements Backend {
     if (opts.snooze) addSnoozes(this.data)
     if (opts.longThread) addLongThread(this.data, opts.longThread)
     if (opts.board) addBoard(this.data, opts.board)
+    if (opts.perf) addPerf(this.data)
     // The system bot (Mat, ADR 0032): Settings → Mat always; switched on with posts in the feed with /demo?bot=1.
     this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null })
     this.plugins = createDemoPlugins({

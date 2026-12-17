@@ -1,9 +1,10 @@
 // One layout for every tab (Board, Inbox, Skills & MCPs, plugin tabs): the area the tabs share measures its
 // own width (the chat pane next to it takes space, so the window's width says little) and tells each tab
 // which size it has. Same outer padding, toolbar and breakpoints everywhere; docs/design.md "Layout".
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from 'react'
 import { View, useWindowDimensions, type ViewStyle } from 'react-native'
 import { cn } from '@/lib/utils'
+import { perfFirst, perfShown } from '@/lib/perf'
 
 /** compact < 720 px (phones, a narrow window, a window with a wide chat pane) · medium 720–1199 · wide ≥ 1200. */
 export type PageSize = 'compact' | 'medium' | 'wide'
@@ -62,8 +63,10 @@ export function TabArea({ children }: { children: ReactNode }) {
 }
 
 /** One tab in a TabArea. `hidden`: it stays mounted but is not shown. */
-export function TabPage({ children, hidden, testID }: { children: ReactNode; hidden?: boolean; testID?: string }) {
+export function TabPage({ id, children, hidden, testID }: { id: string; children: ReactNode; hidden?: boolean; testID?: string }) {
   const { size } = usePage()
+  // Measurements only (lib/perf.ts): the tab is on screen.
+  useLayoutEffect(() => { if (!hidden) { perfShown(`tab:${id}`); perfFirst(`tab:${id}`) } }, [hidden, id])
   return (
     <View className="min-w-0 flex-1" style={hidden ? HIDDEN : undefined} testID={testID} {...({ dataSet: { hkPage: size } } as object)}>
       {children}

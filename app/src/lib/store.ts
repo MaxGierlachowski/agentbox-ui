@@ -19,6 +19,7 @@ import { mergeWindow, oldestId, prependPage } from './thread-window'
 import { DEFAULT_HEARTBEAT_MS, isQuiet, newerBuild, ResyncGate, type Hello } from '@shared/live-stream'
 import { handledBuild, markBuildHandled, reloadPage, runningBuild, servesThisUi } from './ui-build'
 import { unsentState } from './unsent'
+import { perfStart } from './perf'
 
 export type Auth = 'unknown' | 'unpaired' | 'connecting' | 'ok' | 'refused' | 'offline'
 /** board, inbox or a plugin tab (`plugin:<id>`, shared/plugins.ts). */
@@ -282,7 +283,7 @@ export async function signInHere(token: string) {
 }
 
 /** Demo mode: the app with sample data and no backend, e.g. for a first look or an app review. */
-export async function startDemo(opts: { longThread?: number; board?: number; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; bot?: boolean; variants?: Record<string, string> } = {}) {
+export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; bot?: boolean; variants?: Record<string, string> } = {}) {
   clearTimeout(retryTimer)
   stopEvents()
   clearCache()
@@ -391,7 +392,7 @@ export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'c
   await AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived, showQuickSnoozed: state.showQuickSnoozed, showBoardArchived: state.showBoardArchived }))
   if ('days' in patch || 'system' in patch) { set({ sessions: {}, nextCursor: null, loadingMore: false }); loadSessions(false, true) }
 }
-export const setTab = (tab: Tab) => { set({ tab }); if (tab === 'inbox') loadInbox(); if (tab === 'chat') loadQuick(true) }
+export const setTab = (tab: Tab) => { if (tab !== state.tab) perfStart(`tab:${tab}`); set({ tab }); if (tab === 'inbox') loadInbox(); if (tab === 'chat') loadQuick(true) }
 
 // ---------- plugins ----------
 /** The plugin catalog; an older backend without plugins answers 404, which means: none. */

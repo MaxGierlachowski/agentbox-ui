@@ -264,11 +264,11 @@ export function DesktopHome() {
         <TabArea>
           {/* The inbox stays mounted after its first visit: switching back is instant and keeps its scroll position.
               Every tab lays itself out for the width the tab area has (the chat pane takes some). */}
-          <TabPage hidden={tab !== 'board'}><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
-          {chatSeen && <TabPage hidden={tab !== 'chat'}><QuickChat /></TabPage>}
-          {inboxSeen && <TabPage hidden={tab !== 'inbox'}><Inbox /></TabPage>}
-          {librarySeen && <TabPage hidden={tab !== 'library'}><Library /></TabPage>}
-          {seen.map((id) => <TabPage key={id} hidden={tab !== id}><PluginTab tabId={id} layout="desktop" /></TabPage>)}
+          <TabPage id="board" hidden={tab !== 'board'}><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
+          {chatSeen && <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>}
+          {inboxSeen && <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>}
+          {librarySeen && <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>}
+          {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}><PluginTab tabId={id} layout="desktop" /></TabPage>)}
         </TabArea>
         {(threadId || pluginPane) && (
           <>
