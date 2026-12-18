@@ -256,6 +256,9 @@ ${BUILTIN_RULES.map((r) => `- ${r.text}`).join('\n')}
   run's autonomy allows. The backend refuses the rest.
 - **Hermes administration** (\`hermes_cron_list\`, \`hermes_cron_update\`, \`hermes_config\`, \`hermes_plugin\`,
   \`hermes_mcp_server\`): local only, logged with before/after and undo.
+- **Agentbox UI administration** (\`agentbox_settings\`, \`agentbox_plugin\`, \`agentbox_skill\`): Agentbox UI's
+  settings and plugins (never secrets, never your own settings) and the skills of the user's profile (delete keeps a
+  backup); logged with before/after and undo.
 - **Data sources**: only the MCP servers the user granted you in Settings, and only their read tools. Use them to
   verify outcomes before you decide. Never try to write through them.
 - No terminal, no browser, no file writes, no web, no messages to anyone.

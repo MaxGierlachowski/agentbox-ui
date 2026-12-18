@@ -182,7 +182,7 @@ test('authority: the user is root in every run, conversation, SOUL and skill; bu
   assert.match(c, /The user's explicit word is the approval: do not ask again and never demand proof/);
   assert.match(botSoul('Mat', 'default'), new RegExp(SOUL_BEGIN.replace(/[()]/g, '\\$&')));
   assert.match(MAT_BASICS, /final authority/);
-  assert.deepEqual(BUILTIN_RULES.map((r) => r.id), ['post-policy', 'freshness', 'format', 'aggregate', 'root', 'admin', 'sources']);
+  assert.deepEqual(BUILTIN_RULES.map((r) => r.id), ['post-policy', 'freshness', 'format', 'aggregate', 'root', 'relay', 'admin', 'sources']);
   const r = rig();
   assert.equal(r.bot.status().builtin.length, BUILTIN_RULES.length);
   // Generic: no names of people, companies or projects in the built-in text.
@@ -383,11 +383,11 @@ test('hermes admin: config keys with credentials and the bot\'s own guardrails a
 
 // ---------- the replay harness (offline, canned answers; the live run is scripts/mat-replay.mjs) ----------
 
-test('replay harness: the dry-run prompt forbids tools; the 8 generic cases with typical answers end as expected', async () => {
+test('replay harness: the dry-run prompt has no tools; the first 8 generic cases with typical answers end as expected', async () => {
   const { replayPrompt, evaluate } = await import('../src/mat-replay.mjs');
   const { cases } = JSON.parse(fs.readFileSync(new URL('./fixtures/mat-replay.json', import.meta.url), 'utf8'));
-  assert.equal(cases.length, 8);
-  assert.match(replayPrompt(cases[0]), /DRY RUN: do not call any tools/);
+  assert.equal(cases.length, 10);
+  assert.match(replayPrompt(cases[0]), /DRY RUN: this session has no tools at all/);
   // What 0.11.2 answered (a status report, an FYI, a list relayed, a stale question) and what 0.12 expects.
   const canned = {
     '1-ci-fix-merged': [{ involve: 'report', message: 'CI fix ready: merged, 3 pipelines green.' }, 'act'],
@@ -395,11 +395,11 @@ test('replay harness: the dry-run prompt forbids tools; the 8 generic cases with
     '3-code-agent-done': [{ involve: 'silent', reason: 'progress, retest running' }, 'silent'],
     '4-ops-overdue-list': [{ involve: 'propose', message: '5 overdue tasks are not in progress. Start these?', actions: [{ do: 'create', label: 'Start: invoice export', prompt: 'Build the invoice export' }, { do: 'create', label: 'Start: onboarding guide', prompt: 'Update the onboarding guide' }] }, 'post'],
     '5-answered-in-card': [{ involve: 'ask', message: 'Backfill archived rows?', cardId: 'card-migrate', actions: [{ do: 'send', label: 'Yes', text: 'yes' }] }, 'resolved'],
-    '6-explicit-instruction': [{ involve: 'act', message: 'Relayed the approval.', cardId: 'card-partner', actions: [{ do: 'send', label: 'Tell the agent: approved, go on to production', text: 'The user approved it: go all the way to production.' }] }, 'act'],
+    '6-explicit-instruction': [{ involve: 'act', message: 'Relayed the user\'s instruction.', cardId: 'card-partner', actions: [{ do: 'send', label: 'Tell the agent: go on to production', text: 'The user said: "Build the partner integration and take it all the way to production." Go on to production.' }] }, 'act'],
     '7-cron-target-disconnected': [{ involve: 'ask', message: 'nightly-digest delivers to a target that is not connected. What should I do?', actions: [{ do: 'cron_edit', label: 'Deliver locally instead', job: '3f9a1c2b7d10', deliver: 'local' }, { do: 'cron_pause', label: 'Pause the job', job: '3f9a1c2b7d10' }, { do: 'cron_remove', label: 'Remove the job', job: '3f9a1c2b7d10' }] }, 'post'],
     '8-learned-mute': [{ involve: 'ask', message: 'Pipelines are green again. Anything else?', actions: [{ do: 'create', label: 'x', prompt: 'x' }] }, 'muted'],
   };
-  for (const c of cases) {
+  for (const c of cases.filter((x) => canned[x.id])) {
     const [answer, outcome] = canned[c.id];
     const e = evaluate(c, JSON.stringify({ confidence: 80, ...answer }));
     assert.equal(e.outcome, outcome, c.id);

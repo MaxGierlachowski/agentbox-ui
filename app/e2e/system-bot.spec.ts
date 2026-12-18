@@ -8,6 +8,8 @@
 // Datenquellen (off / read-only after confirming the tools), the migration note, his model from his profile.
 // 0.11.2: every source's tool list opens in every state; a server that marks all tools as writing says so;
 // /demo?bot=paused: runs paused after Hermes refused them (the note, the readable log, a settings change resumes).
+// 0.12.1: a proposal held back by the daily budget (show now / drop; the late post says so), learned rules with
+// their origin and one-click remove, the rejected rules, the ground rules in the UI language (German and English).
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
 const FIXED = new Date('2026-12-14T10:20:00+01:00')
@@ -123,6 +125,67 @@ test('0.12.0: Settings → Mat shows the built-in rules locked, the user rules o
   await expect(section.getByTestId('bot-skill-remove-mat-basics')).toHaveCount(0)
 })
 
+test('0.12.1: a proposal held back by the budget: listed under Heute, "Jetzt zeigen" posts it marked as held back, "Verwerfen" drops it', async ({ page }) => {
+  await open(page, 'settings=bot')
+  const section = page.getByTestId('settings-section-bot')
+  await expect(section.getByTestId('bot-today')).toContainText('2 von 10 Vorschlägen · 2 Fragen (zählen nicht)', { timeout: 20_000 })
+  const held = section.getByTestId('bot-pending-demo-pending-1')
+  await expect(held).toContainText('3 Karten warten seit einer Woche ohne Aktivität. Archivieren?')
+  await expect(held).toContainText('Zurückgehalten (Tagesbudget)')
+  await expect(section).toContainText('Fragen, Freigaben und Fehler kommen immer durch')
+  await section.getByTestId('bot-pending-show-demo-pending-1').click()
+  await expect(held).toHaveCount(0)
+  // The posted one says it came late (/demo?bot=held starts with it shown).
+  await page.goto('/demo?bot=held&tab=chat')
+  await expect(page.getByTestId('bot-held-sysbot:demo-held-demo-pending-1').filter({ visible: true })).toContainText('Wegen des Tagesbudgets zurückgehalten seit', { timeout: 20_000 })
+})
+
+test('0.12.1: "Verwerfen" drops a held-back proposal', async ({ page }) => {
+  await open(page, 'settings=bot')
+  const section = page.getByTestId('settings-section-bot')
+  await section.getByTestId('bot-pending-drop-demo-pending-1').click({ timeout: 20_000 })
+  await expect(section.getByTestId('bot-pending-demo-pending-1')).toHaveCount(0)
+})
+
+test('0.12.1: learned rules show their origin and go with one click; rejected rules are listed; the log names them', async ({ page }) => {
+  await open(page, 'settings=bot')
+  const section = page.getByTestId('settings-section-bot')
+  const rules = section.getByTestId('bot-rules')
+  await expect(rules).toContainText('von Mat gelernt, aus „Nächtliches Backup“', { timeout: 20_000 })
+  await expect(rules).toContainText('von dir')
+  const rejected = section.getByTestId('bot-rejected')
+  await expect(rejected).toContainText('Abgelehnte Regeln')
+  await expect(rejected).toContainText('widerspricht „Der Nutzer ist root“')
+  await expect(rejected).toContainText('nur ein Einzelfall')
+  await expect(section.getByTestId('bot-log')).toContainText('Regel abgelehnt')
+  await expect(section.getByTestId('bot-log')).toContainText('Zurückgehalten')
+  await section.getByTestId('bot-rule-delete-demo-rule-1').click()
+  await expect(section.getByTestId('bot-rule-row-demo-rule-1')).toHaveCount(0)
+  await expect(section.getByTestId('bot-rule-row-demo-rule-2')).toBeVisible()
+})
+
+test('0.12.1: the ground rules in German, with the relay rule', async ({ page }) => {
+  await open(page, 'settings=bot')
+  const builtin = page.getByTestId('settings-section-bot').getByTestId('bot-builtin')
+  await expect(builtin).toContainText('Worte des Nutzers wörtlich weitergeben', { timeout: 20_000 })
+  await expect(page.getByTestId('bot-builtin-relay')).toContainText('wörtlich zitieren')
+  await expect(page.getByTestId('bot-builtin-root')).toContainText('nie einen Nachweis verlangen')
+  await expect(builtin).not.toContainText('never demand proof')
+})
+
+test('0.12.1: the ground rules in English when the UI is English', async ({ browser }, info) => {
+  const ctx = await browser.newContext({ locale: 'en-GB', timezoneId: 'Europe/Berlin', baseURL: info.project.use.baseURL, serviceWorkers: 'block' })
+  const page = await ctx.newPage()
+  await open(page, 'settings=bot')
+  const builtin = page.getByTestId('bot-builtin').filter({ visible: true })
+  await expect(builtin).toContainText('Ground rules (built in)', { timeout: 20_000 })
+  await expect(builtin).toContainText('The user is root')
+  await expect(builtin).toContainText('Relay the user\'s words verbatim')
+  await expect(builtin).toContainText('never demand proof')
+  await expect(builtin).not.toContainText('Der Nutzer ist root')
+  await ctx.close()
+})
+
 test('0.12.0: Datenquellen: exclude a read tool, allow a left-out one after a warning, reset; server read-only; Empfohlen', async ({ page }) => {
   await open(page, 'settings=bot')
   await expect(page.getByTestId('bot-source-tickets')).toContainText('Nur lesen: 3 Tools', { timeout: 20_000 })
@@ -186,7 +249,7 @@ test('Settings → Mat: switch, autonomy, limits, profile, rules, actions with u
   await expect(section.getByTestId('bot-autonomy-cautious')).toHaveClass(/\bbg-muted\b/)
   await section.getByTestId('bot-budget').fill('5')
   await section.getByTestId('bot-budget').press('Enter')
-  await expect(section).toContainText('2 von 5 Posts')
+  await expect(section).toContainText('2 von 5 Vorschlägen')
   // Rename: the section list and his posts follow.
   await section.getByTestId('bot-name').fill('Otto')
   await section.getByTestId('bot-name').press('Enter')
@@ -403,6 +466,11 @@ for (const scheme of SCHEMES) {
       await page.getByTestId('bot-source-open-tickets').filter({ visible: true }).click()
       await page.getByTestId('bot-builtin').filter({ visible: true }).scrollIntoViewIfNeeded()
       await shot('settings-mat-builtin')
+      // 0.12.1: learned rules with origin, rejected rules, held-back proposals.
+      await page.getByTestId('bot-rejected').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-rules-rejected')
+      await page.getByTestId('bot-pending-demo-pending-1').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-held')
       await page.getByTestId('bot-actions').filter({ visible: true }).scrollIntoViewIfNeeded()
       await shot('settings-mat-hermes-admin')
       await page.getByTestId('bot-profile-group').filter({ visible: true }).scrollIntoViewIfNeeded()
@@ -419,9 +487,27 @@ for (const scheme of SCHEMES) {
       await shot('settings-mat-paused')
       await page.getByTestId('bot-log').filter({ visible: true }).scrollIntoViewIfNeeded()
       await shot('settings-mat-log-refused')
+      // 0.12.1: a held-back proposal posted later says so.
+      await page.goto('/demo?bot=held&tab=chat')
+      const late = page.getByTestId('bot-held-sysbot:demo-held-demo-pending-1').filter({ visible: true })
+      await expect(late).toBeVisible({ timeout: 20_000 })
+      await late.scrollIntoViewIfNeeded()
+      await shot('chat-post-held')
       await open(page, 'tab=board')
       await expect(page.getByTestId('board-columns').or(page.getByTestId('board-pager'))).toBeVisible({ timeout: 20_000 })
       await shot('board')
+      await ctx.close()
+    })
+    test(`${scheme} ${form}: screenshot of the ground rules in English (0.12.1)`, async ({ browser }, info) => {
+      test.skip(!process.env.SHOTS_DIR, 'only with SHOTS_DIR')
+      const dir = `${process.env.SHOTS_DIR}/${info.project.name}`
+      const ctx = await browser.newContext({ ...FORMS[form], locale: 'en-GB', timezoneId: 'Europe/Berlin', baseURL: info.project.use.baseURL, colorScheme: scheme, reducedMotion: 'reduce', serviceWorkers: 'block' })
+      const page = await ctx.newPage()
+      await open(page, 'settings=bot')
+      await page.getByTestId('bot-builtin').filter({ visible: true }).scrollIntoViewIfNeeded({ timeout: 20_000 })
+      await page.mouse.move(0, 0)
+      await page.waitForTimeout(400)
+      await page.screenshot({ path: `${dir}/${scheme}-${form}-settings-mat-builtin-en.png` })
       await ctx.close()
     })
   }

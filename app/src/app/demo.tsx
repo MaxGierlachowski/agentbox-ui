@@ -27,7 +27,7 @@ export default function DemoRoute() {
     if (auth === 'unknown') return
     ;(async () => {
       if (perf === '1') enablePerf()
-      if (!demo && auth !== 'ok') await startDemo({ perf: perf === '1', longThread: Number(long) || (perf === '1' ? 300 : undefined), board: Number(board) || undefined, limits: limits === '1', plugins: plugins !== 'off', enable: enable ? String(enable).split(',') : undefined, quick: quick !== '0', models: models !== 'off', oauth: oauth ? String(oauth) : undefined, snooze: snooze === '1', bot: bot === '1' || bot === 'paused', botPaused: bot === 'paused', ...(plane || paseo ? { variants: { ...(plane ? { plane: String(plane) } : {}), ...(paseo ? { paseo: String(paseo) } : {}) } } : {}) })
+      if (!demo && auth !== 'ok') await startDemo({ perf: perf === '1', longThread: Number(long) || (perf === '1' ? 300 : undefined), board: Number(board) || undefined, limits: limits === '1', plugins: plugins !== 'off', enable: enable ? String(enable).split(',') : undefined, quick: quick !== '0', models: models !== 'off', oauth: oauth ? String(oauth) : undefined, snooze: snooze === '1', bot: bot === '1' || bot === 'paused' || bot === 'held', botPaused: bot === 'paused', botHeld: bot === 'held', ...(plane || paseo ? { variants: { ...(plane ? { plane: String(plane) } : {}), ...(paseo ? { paseo: String(paseo) } : {}) } } : {}) })
       const pluginTab = parsePluginTab(tab)
       setTab(tab === 'chat' || tab === 'inbox' || tab === 'library' ? tab : pluginTab ? (tab as `plugin:${string}`) : 'board')
       router.replace('/')

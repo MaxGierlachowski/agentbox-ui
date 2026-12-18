@@ -465,7 +465,7 @@ export class DemoBackend implements Backend {
   private models: boolean
   private bot: DemoBot
 
-  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; bot?: boolean; botPaused?: boolean; variants?: Record<string, string> } = {}) {
+  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; variants?: Record<string, string> } = {}) {
     this.data = build()
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
@@ -475,7 +475,7 @@ export class DemoBackend implements Backend {
     if (opts.board) addBoard(this.data, opts.board)
     if (opts.perf) addPerf(this.data)
     // The system bot (Mat, ADR 0032): Settings → Mat always; switched on with posts in the feed with /demo?bot=1.
-    this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null, emit: (event, data) => this.emit(event, data), later: (ms, fn) => this.later(ms, fn) }, { paused: !!opts.botPaused })
+    this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null, emit: (event, data) => this.emit(event, data), later: (ms, fn) => this.later(ms, fn) }, { paused: !!opts.botPaused, held: !!opts.botHeld })
     this.plugins = createDemoPlugins({
       on: opts.plugins !== false,
       enable: opts.enable,

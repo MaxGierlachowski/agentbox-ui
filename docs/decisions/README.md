@@ -42,7 +42,7 @@ supersedes it and says so.
 | [0034](0034-mat-conversations-and-self-improvement.md) | Talking to Mat: a reply is a conversation in his profile where he can act; Hermes' background review writes his memory and skills, shown and editable in Settings | Accepted |
 | [0035](0035-mat-least-privilege-own-memory.md) | Mat's profile: read-only data sources, his own memory and skills, his model in his profile | Accepted |
 | [0036](0036-mat-runs-in-his-profile-over-the-gateway.md) | Mat's runs over the gateway: every call names his profile; refusals pause the runs; tool lists in every state | Accepted |
-| [0037](0037-mat-as-an-assistant-built-in-policy.md) | Mat as an assistant: built-in non-negotiable post policy and authority, action buttons on posts, local Hermes administration, data-source overrides | Accepted |
+| [0037](0037-mat-as-an-assistant-built-in-policy.md) | Mat as an assistant: built-in non-negotiable post policy and authority, action buttons on posts, local Hermes administration, data-source overrides; addendum 0.12.1: questions bypass the budget, learned rules checked, verbatim relay, Agentbox UI administration, rules in the UI language, tool-less dry runs | Accepted |
 
 ## Adding a record
 

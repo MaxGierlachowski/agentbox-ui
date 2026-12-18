@@ -5,6 +5,64 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.12.1 – 2026-12-18
+
+**Backend changed** (deploy the backend). Phone app 0.12.1 (build 21).
+
+In short:
+- **Questions always get through.** Only proposals and releases count against "Vorschläge pro Tag". A question,
+  approval or failure is never blocked by the budget. A proposal over the budget is **held back, not dropped**,
+  and shown the next day (or now, from Settings).
+- **Mat's own rules are checked.** A rule he learns that contradicts a built-in rule, or that is about a single
+  card, flag or ticket, is rejected and listed. Learned rules show where they came from and can be removed with
+  one click.
+- **Your words, verbatim.** When Mat passes your instruction to an agent, he quotes you. An approval you never
+  gave is never added (enforced in code).
+- **Mat administers Agentbox UI too:** its settings and plugins, and the skills of your profile. Every change has
+  before → after and Rückgängig.
+- **Ground rules in your language** (German or English) in Settings → Mat.
+- **Dry runs have no tools at all.**
+
+### Daily budget (ADR 0037 addendum)
+- `budgetPerDay` counts posts with `propose` and `release` only. `ask` (questions, approvals, failures, limits)
+  never counts and is never refused for the budget. Quiet hours still mute only the push.
+- A proposal over the budget becomes a held-back post (log: "Zurückgehalten"). Held-back posts are posted, oldest
+  first, as soon as the budget allows: on the next day, or right away when the user raises the budget. Before
+  that, Mat checks again whether each one is still needed (the card resolved, a mute rule, more than 7 days old).
+  Settings → Mat → "Heute" lists them with **Jetzt zeigen** and **Verwerfen**. A post that comes late says so
+  ("Wegen des Tagesbudgets zurückgehalten seit …").
+- Your budget value is not changed.
+
+### Learned rules
+- Before a rule from a run's `learn` is kept, it goes through two checks against the built-in rules. First
+  heuristics: holding back, waiting or re-asking after the user's explicit instruction, demanding proof, always
+  posting status, or writing externally. A single card, flag, ticket or job also fails. Then a model check in a
+  session without tools. Rejected rules are logged ("Regel abgelehnt") and listed under **"Abgelehnte Regeln"**.
+- Kept rules carry their origin ("von Mat gelernt, aus „…“"). The trash button removes one rule with one click
+  (`DELETE /api/system-bot/rules/:id`).
+- Once on start: rules Mat learned before 0.12.1 go through the heuristics. Rules that fail are removed and
+  listed. Your own rules are never checked.
+
+### Relaying the user's words
+- New built-in rule **"Worte des Nutzers wörtlich weitergeben"** (now 8 ground rules).
+- A post button that sends a message to an agent and claims an approval the user never gave is replaced by the
+  user's own words, quoted (log: `relayFixed`). The backend refuses such a message from Mat's token with a
+  message that tells him to quote. With autonomy "Normal", a relay must contain the user's words verbatim.
+- The replay harness checks it: case 6 now fails on an invented approval and on a paraphrase.
+
+### Agentbox UI administration
+- New tools for Mat only: `agentbox_settings` (Agentbox UI settings; his own settings stay locked),
+  `agentbox_plugin` (list, on/off, settings; never secrets, never consent), `agentbox_skill` (the served
+  profile's skills: list, read, on/off, edit, delete). A deleted skill is kept as a backup in
+  `<data dir>/system-bot-backups/`, so undo restores it.
+- Same model as the Hermes tools: logged in "Was Mat getan hat" with before → after and Rückgängig, gated by
+  autonomy ("Normal": on your word or a button).
+
+### Other
+- `scripts/mat-replay.mjs` and the rule check create their sessions with `toolsets: []`: no board tools, no MCP
+  servers, nothing. A tool call in a replay fails the case.
+- Two new replay cases: a question when the budget is used up (an external send, a feature-flag decision).
+
 ## 0.12.0 – 2026-12-18
 
 **Backend changed** (deploy the backend). Phone app 0.12.0 (build 20).

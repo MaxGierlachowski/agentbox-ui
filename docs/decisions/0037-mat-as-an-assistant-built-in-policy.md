@@ -2,7 +2,7 @@
 
 - Status: accepted (amends [0032](0032-system-bot.md), [0034](0034-mat-conversations-and-self-improvement.md),
   [0035](0035-mat-least-privilege-own-memory.md))
-- Date: 2026-12-18
+- Date: 2026-12-18 (addendum 0.12.1 the same day, below)
 
 ## Context
 
@@ -117,5 +117,94 @@ in Mat's profile in **dry-run** (no tools, hidden sessions, deleted afterwards) 
   `hermes-admin.mjs` reads `cron/jobs.json` directly for state and uses the CLI only for writes.
 - The FYI patterns are heuristics: a real question phrased like a status line would be silenced. The log shows
   it (`downgraded`), and an `ask` with actions is not affected.
-- Not built yet: administration of Agentbox UI's own settings and plugins through Mat, and of the served
-  profile's skills.
+- ~~Not built yet: administration of Agentbox UI's own settings and plugins through Mat, and of the served
+  profile's skills.~~ Built in 0.12.1 (addendum, 4).
+
+## Addendum 0.12.1 (2026-12-18): follow-ups from live use
+
+Live use of 0.12.0 showed six gaps. All the fixes are built-in product behaviour, the same in every setup.
+
+### 1. The budget never blocks a question
+
+0.12.0 counted every post against `budgetPerDay`, so older posts used it up and two real questions were dropped
+with outcome `budget`: an external send that needed the user's go, and a decision about a feature flag. The
+settings text promised "Fragen kommen immer durch".
+
+- Only `propose` and `release` count (`BUDGET_KINDS`), and only they are refused for the budget. An `ask` is
+  never refused for the budget. Dedupe and mute rules still apply to it. Quiet hours mute the push only, as before.
+- A refused proposal is **held back** (`pending` in `system-bot.json`, at most 30). It is posted as soon as the
+  budget allows: the timer wakes at the next local midnight, and raising the budget flushes at once. Before
+  posting, the same checks as for a fresh post run again (freshness, mute rules, dedupe). A held-back post older
+  than 7 days is dropped. Every drop is logged with the message, so nothing is lost silently.
+- Settings shows held-back posts with "Jetzt zeigen" (posts it now, the user's call, no budget) and "Verwerfen".
+- The user's budget value is not migrated.
+
+### 2. Learned rules cannot contradict the built-in rules
+
+Mat had learned "the agent holds back the prod deploy pending another person's approval even when told to go
+to prod; no need to re-ask" (against `root`) and a rule about one feature flag (noise).
+
+- `learnRule` checks every rule from a run's `learn` before keeping it. First `checkLearnedRule` (heuristics,
+  `mat-policy.mjs`): contradictions of `root`, `post-policy`, `admin` and `sources`, and case-specific rules (ids,
+  ticket keys, a named card, flag, ticket or job, "this card"). Then the model judge (`ruleJudgePrompt`) in a
+  session of Mat's profile **without tools**. A judge that does not answer leaves a rule that passed the
+  heuristics in place, marked `unchecked`.
+- Rejected rules go into the log (`rule-rejected`) and into `rejected` (the last 20, shown as "Abgelehnte
+  Regeln"). Kept rules store their `origin` (event key, title, run or feedback).
+- Once (`learnedCheck: 0.12.1`), the rules Mat learned earlier go through the heuristics. User rules are never
+  checked: the user is root.
+- Settings removes a single rule with one click (`DELETE /api/system-bot/rules/:id`).
+
+### 3. Relay the user's words verbatim
+
+Mat had relayed "go all the way to production" as "partner manager approved, proceed to production".
+
+- New built-in rule `relay`: quote the user's words, never add approvals, names, reasons or facts.
+- `relayCheck(text, userTexts, { quote })`: a message that claims an approval (English and German patterns)
+  fails when none of the user's own messages contains one. With `quote`, it must contain one of the user's
+  messages or sentences word for word.
+- Where it applies:
+  - **Decisions:** a `send` action that fails is replaced by `The user said: "<their last words>"`, or dropped
+    when there are none. The log says `relayFixed`.
+  - **The bot token's route:** a message into a card is refused with the reason, so the model can quote and try
+    again. When the message is allowed only as a relay (autonomy `normal`, no conversation), the quote is
+    required.
+  - **The replay evaluator:** cases marked `relay: "verbatim"`.
+
+### 4. Mat administers Agentbox UI
+
+`server/src/agentbox-admin.mjs` follows the model of `hermes-admin.mjs`. The tools (`agentbox_settings`,
+`agentbox_plugin`, `agentbox_skill`) are listed and reachable for the bot token only (`BOT_SCOPE`), so
+`botAllowed` gates them by autonomy like `hermes_*`. Each change goes into Mat's action log with before → after
+and an undo.
+
+- **Settings:** any runtime setting except Mat's own (`systemBot.*`, `models.systemBot`). Today that is
+  `models.chat`.
+- **Plugins:** through the plugin host's own `PUT /api/plugins/:id`. Mat can switch a plugin on or off and change
+  non-secret settings. Secrets are refused, and consent to capabilities is never sent, so a plugin that needs
+  consent stays off until the user agrees.
+- **Skills of the served profile:** through the library (`setSkillEnabled`, `updateSkill`, `deleteSkill`).
+  - An edit stores the previous text of the files it changes.
+  - A delete first copies the skill to `<data dir>/system-bot-backups/`, and undo re-creates it from there. The
+    library's own undo expires after 15 minutes, which is too short for Mat's log.
+
+### 5. Built-in rules in the UI language
+
+`BUILTIN_RULES` carries `title`/`textDe` (German) and `titleEn`/`text` (English). Both are maintained in the repo.
+The app shows the rules in the UI language. The prompt, the SOUL block and `mat-basics` stay English.
+
+### 6. Dry runs without tools
+
+The replay script and the rule judge create their sessions with `toolsets: []`. In Hermes, an explicitly empty
+list means zero toolsets and no MCP merge (`gateway/session_policy.py` `_resolve_toolsets`,
+`hermes_cli/tools_config.py` `_get_platform_tools`). So these sessions have no board tools, no MCP servers and no
+terminal. Normal runs still use the profile's tools. A tool call that still shows up in a replay fails the case.
+
+### Consequences
+
+- A busy day can no longer hide a question. Proposals arrive late instead of not at all.
+- Learning costs one extra model call per new rule, and only when the rule passes the heuristics.
+- The heuristics are conservative. A generic rule worded like a specific one ("the job nightly_backup …") is
+  rejected, and the user can still add it as their own rule.
+- The relay check can refuse an honest paraphrase from Mat in a pure relay. That is on purpose: the quote is the
+  point.
