@@ -132,7 +132,8 @@ test('ensureBotConfig: sets the learning switches, keeps the rest and comments, 
   const home = tmp();
   fs.writeFileSync(path.join(home, 'config.yaml'), '# my config\nmodel:\n  default: some-model\nmemory:\n  nudge_interval: 10 # often\n  memory_char_limit: 3000\nskills: null\nmcp_servers:\n  agentbox-ui:\n    command: node\n');
   const changed = ensureBotConfig(home);
-  assert.deepEqual(changed.sort(), Object.keys(BOT_CONFIG).sort());
+  assert.deepEqual(changed.filter((c) => !c.startsWith('agent.disabled_toolsets')).sort(), Object.keys(BOT_CONFIG).sort());
+  assert.ok(changed.some((c) => c.startsWith('agent.disabled_toolsets (+terminal')), 'the toolsets that act outside the box go off (ADR 0035)');
   const text = fs.readFileSync(path.join(home, 'config.yaml'), 'utf8');
   assert.match(text, /# my config/);
   const cfg = YAML.parse(text);

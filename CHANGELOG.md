@@ -5,6 +5,49 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.11.1 – 2026-12-18
+
+**Backend changed** (deploy the backend; the update migrates Mat's profile on start). Phone app 0.11.1
+(build 18).
+
+In short:
+- **Mat may read your data sources, read-only:** *Settings → Mat → Datenquellen* lists the MCP servers of
+  your profile; off by default, *Nur lesen* grants only their read tools after you confirm the list.
+- **Mat has his own memory and skills:** your memory and skills are no longer in his profile, and your skills
+  no longer show as "created by Mat".
+- **"Modell von Mat" now writes his profile**, and a change in the profile shows in Settings.
+
+### Mat's profile: least privilege, his own memory, his model (ADR 0035)
+- **Data sources (Datenquellen):** every MCP server of the served profile except `agentbox-ui` is off in Mat's
+  profile unless you grant it. A grant is read-only: `tools.include` with the read tools you confirmed and
+  `trust: untrusted`, copied fresh from your profile's entry (your own tool filter still applies). Read tools
+  come from MCP annotations (`readOnlyHint`, `destructiveHint`) or a conservative name rule. Tools that touch
+  secrets, write or run code are never offered; each shows why. Tool lists come from Hermes' schema cache, or
+  *Tools laden* lists them once. There is no "full" level.
+- **On every backend start** Mat's `config.yaml` is reduced to the grants (a server on without a grant goes
+  off, include lists are cut to the grant). Nothing is ever switched on, and the log names each change.
+- **Hermes toolsets off in Mat's profile:** terminal, file, browser, computer use, code execution, delegation,
+  cron, web/search, image/video/TTS, connections, kanban, Discord/Feishu. He keeps memory, skills,
+  session search, todo, clarify, vision and his MCP servers. `approvals.mode: manual`.
+- **His prompt names the granted sources** (or says none are granted).
+- **Fresh memory and skills:** a new Mat profile is still cloned (model, credentials) and then reset: empty
+  `MEMORY.md` and `USER.md`, none of your skills (only `hermes-agent` and the bundled `mat-basics`), a reset
+  `skills/.usage.json`, no curator ledger, `.no-bundled-skills`.
+- **Migration — once, on backend start, for a profile made by 0.11.0:** backup of `memories/`,
+  `skills/.usage.json` and the curator ledger to `<profile>/backup-0.11.1/` and of `config.yaml` to
+  `config.yaml.pre-0.11.1`. Memory entries identical to your profile's are removed; your skills move to the
+  backup; skills Mat created and inherited skills he patched stay; records that came with the clone never
+  count as "created". A profile whose servers were switched off by hand stays off. Settings → Mat shows a
+  dismissible note.
+- **Skill badges:** *angelegt* (by Mat), *geerbt, angepasst*, *mitgeliefert* (`mat-basics`).
+- **Model:** *Modell von Mat* writes `model.default` / `model.provider` into his profile (a provider change
+  drops `base_url` / `api_mode`; *Standard* copies your profile's model) and reads it back from there. The
+  per-run model is only used in the fallback mode.
+- **Skills & MCPs** no longer lists or syncs into Mat's profile.
+- **API:** `GET /api/system-bot/sources`, `POST /api/system-bot/sources/:name/tools`,
+  `PUT /api/system-bot/sources/:name` (`{ level: "off" | "read", tools }`),
+  `DELETE /api/system-bot/migration-note`; `GET /api/settings` reports Mat's model from his profile.
+
 ## 0.11.0 – 2026-12-17
 
 **Backend changed** (deploy the backend and update the apps; Mat needs the new backend). Phone app 0.11.0

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import type { AgentInfo, AgentItem, AgentSourceInfo, Column, HermesSettings, InboxItem, ModelOptions, OpenItem, OutgoingMessage, QuickChat, QuickProfile, Session, SettingsView, SystemBotStatus, Tab as TabId, ThreadMessage } from '@shared/types'
+import type { AgentInfo, AgentItem, AgentSourceInfo, BotSourcesView, Column, HermesSettings, InboxItem, ModelOptions, OpenItem, OutgoingMessage, QuickChat, QuickProfile, Session, SettingsView, SystemBotStatus, Tab as TabId, ThreadMessage } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -1082,4 +1082,8 @@ export const saveBotRules = (rules: (string | { id: string; text: string })[]) =
 export const toggleBotSkill = (name: string, enabled: boolean) => api<SystemBotStatus>(`/api/system-bot/skills/${encodeURIComponent(name)}`, { method: 'PUT', json: { enabled } })
 export const removeBotSkill = (name: string) => api<SystemBotStatus>(`/api/system-bot/skills/${encodeURIComponent(name)}`, { method: 'DELETE' })
 export const readBotSkill = (name: string) => api<{ name: string; text: string }>(`/api/system-bot/skills/${encodeURIComponent(name)}`)
+export const loadBotSources = () => api<BotSourcesView>('/api/system-bot/sources')
+export const probeBotSource = (name: string) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/tools`, { method: 'POST' })
+export const setBotSource = (name: string, level: 'off' | 'read', tools: string[] = []) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}`, { method: 'PUT', json: { level, tools } })
+export const dismissBotMigrationNote = () => api<SystemBotStatus>('/api/system-bot/migration-note', { method: 'DELETE' })
 export const removeBotMemory = (id: string) => api<SystemBotStatus>(`/api/system-bot/memory/${encodeURIComponent(id)}`, { method: 'DELETE' })

@@ -41,7 +41,7 @@ export function scrub(text, model) {
 const withTimeout = (p, ms, what) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${what}: no answer within ${ms / 1000} s`)), ms))]);
 
 /** The MCP handshake: { ok, tools: [{ name, description }], error, ms }. */
-export async function handshake(model, { vars = {}, timeoutMs = TIMEOUT_MS } = {}) {
+export async function handshake(model, { vars = {}, timeoutMs = TIMEOUT_MS, annotations = false } = {}) {
   const started = Date.now();
   const env = { ...process.env, ...vars };
   const resolved = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, v]) => [k, interpolate(v, env)]));
@@ -63,7 +63,7 @@ export async function handshake(model, { vars = {}, timeoutMs = TIMEOUT_MS } = {
   try {
     await withTimeout(client.connect(transport), timeoutMs, 'connect');
     const { tools = [] } = await withTimeout(client.listTools(), timeoutMs, 'tools/list');
-    return { ok: true, tools: tools.map((t) => ({ name: t.name, description: (t.description || '').split('\n')[0].slice(0, 200) })), error: null, ms: Date.now() - started };
+    return { ok: true, tools: tools.map((t) => ({ name: t.name, description: (t.description || '').split('\n')[0].slice(0, 200), ...(annotations && t.annotations && typeof t.annotations === 'object' ? { annotations: t.annotations } : {}) })), error: null, ms: Date.now() - started };
   } catch (err) {
     return { ok: false, tools: [], error: scrub(err?.message || String(err), model).slice(0, 500), ms: Date.now() - started };
   } finally {
@@ -104,4 +104,19 @@ export async function testServer(target, model, { hermesBin = 'hermes' } = {}) {
   }
   const vars = target.kind === 'hermes' ? envFile(path.join(target.root, '.env')) : {};
   return { ...(await handshake(model, { vars })), via: 'handshake' };
+}
+
+/**
+ * The tools of one server with their MCP annotations, for a read-only grant to Mat (ADR 0035): the handshake
+ * first (it keeps readOnlyHint / destructiveHint), else Hermes' own test (names only: classified by name).
+ */
+export async function listToolsForGrant(target, model, { hermesBin = 'hermes', timeoutMs = TIMEOUT_MS } = {}) {
+  const vars = target.kind === 'hermes' ? envFile(path.join(target.root, '.env')) : {};
+  const h = await handshake(model, { vars, timeoutMs, annotations: true });
+  if (h.ok) return { ...h, via: 'handshake' };
+  if (target.kind === 'hermes' && hermesBin) {
+    const r = await hermesTest(hermesBin, target, model);
+    if (r.ok) return r;
+  }
+  return { ...h, via: 'handshake' };
 }

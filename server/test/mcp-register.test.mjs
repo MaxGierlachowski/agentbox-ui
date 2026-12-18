@@ -37,7 +37,7 @@ function world() {
 }
 const ensure = (w) => ensureEntries({ homes: hermesHomes(w.home), entryFor: (home) => selfEntry({ node: '/usr/bin/node', bin: BIN, home }) });
 const read = (home) => fs.readFileSync(path.join(home, 'config.yaml'), 'utf8');
-const servers = (home) => YAML.parse(read(home)).mcp_servers;
+const servers = (home) => (YAML.parse(read(home)) || {}).mcp_servers; // a file mid-write parses as null
 const statuses = (r) => r.map((x) => x.status);
 
 test('every profile gets the entry with its own home; comments and other servers stay', () => {

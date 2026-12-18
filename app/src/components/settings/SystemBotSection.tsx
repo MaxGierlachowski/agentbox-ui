@@ -1,10 +1,12 @@
 // Settings → the system bot (ADR 0032), titled with its name (default "Mat"): the switch, its name, model
 // and autonomy, which events it hears and its limits; its Hermes profile, the rules it learned (editable),
-// its memory (read only), what it did (each action with undo) and its log. All of it is the backend's
+// its memory (read only), what it did (each action with undo) and its log. Since 0.11.1 (ADR 0035): the data
+// sources it may read (BotDataSources), its model read from and written into its profile, and a note after the
+// migration that gave it a memory and skills of its own. All of it is the backend's
 // (GET/PUT /api/settings, /api/system-bot/*), so every device shows the same.
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { ChevronRight, Plus, Trash2, Undo2 } from 'lucide-react-native'
+import { ChevronRight, Plus, Trash2, Undo2, X } from 'lucide-react-native'
 import type { BotEventKind, BotSkill, HermesSettings, ModelOptions, SettingsView, SystemBotStatus } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
@@ -15,7 +17,8 @@ import { Segmented } from '@/components/ui/segmented'
 import { Badge } from '@/components/ui/badge'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { actionText } from '@/components/chat/BotPost'
-import { loadBotSettings, readBotSkill, removeBotMemory, removeBotSkill, saveBotRules, saveBotSettings, toggleBotSkill, undoBotAction } from '@/lib/store'
+import { dismissBotMigrationNote, loadBotSettings, readBotSkill, removeBotMemory, removeBotSkill, saveBotRules, saveBotSettings, toggleBotSkill, undoBotAction } from '@/lib/store'
+import { BotDataSources } from './BotDataSources'
 import { confirm } from '@/lib/confirm'
 import { Markdown } from '@/components/Markdown'
 import { DEFAULT_MODEL, decodeChoice, encodeChoice } from '@/lib/models'
@@ -86,7 +89,7 @@ function SkillRow({ skill, onToggle, onRemove }: { skill: BotSkill; onToggle: (v
           <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={t('Skill „{name}“ lesen', { name: skill.name })} className="flex-row items-center gap-1.5" testID={`bot-skill-open-${skill.name}`}>
             <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: text != null ? '90deg' : '0deg' }] }} />
             <Text className={cn('font-mono font-medium', D ? 'text-dense' : 'text-touch', !skill.enabled && 'text-muted-foreground line-through')} numberOfLines={1}>{skill.name}</Text>
-            <Badge variant={skill.origin === 'created' ? 'info' : 'muted'} size="sm"><Text>{skill.origin === 'created' ? t('angelegt') : t('angepasst')}</Text></Badge>
+            <Badge variant={skill.origin === 'created' ? 'info' : 'muted'} size="sm"><Text>{skill.origin === 'created' ? t('angelegt') : skill.origin === 'bundled' ? t('mitgeliefert') : t('geerbt, angepasst')}</Text></Badge>
           </Pressable>
         )}
         description={[skill.description, skill.at ? relTime(Date.parse(skill.at) / 1000) : ''].filter(Boolean).join(' · ')}
@@ -138,7 +141,7 @@ export function SystemBotSection() {
           <Segmented fit value={bot.autonomy} onChange={(autonomy) => setBot({ autonomy })} options={[{ id: 'cautious', label: t('Vorsichtig'), testID: 'bot-autonomy-cautious' }, { id: 'normal', label: t('Normal'), testID: 'bot-autonomy-normal' }, { id: 'full', label: t('Voll'), testID: 'bot-autonomy-full' }]} />
         </SettingRow>
         {models && (
-          <SettingRow label={t('Modell von {name}', { name: bot.name })} description={t('Für seine Läufe; Standard = das Modell des Gateways')} stack>
+          <SettingRow label={t('Modell von {name}', { name: bot.name })} description={status.profile.mode === 'profile' ? t('Steht in seinem Hermes-Profil ({profile}); Standard = das Modell deines Profils', { profile: status.profile.name }) : t('Für seine Läufe; Standard = das Modell des Gateways')} stack>
             <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.systemBot)} onChange={pick('systemBot')} />
           </SettingRow>
         )}
@@ -148,6 +151,8 @@ export function SystemBotSection() {
           </SettingRow>
         )}
       </SettingsGroup>
+
+      <BotDataSources name={bot.name} />
 
       <SettingsGroup title={t('Worauf {name} achtet', { name: bot.name })}>
         {EVENTS.map((e) => (
@@ -188,7 +193,13 @@ export function SystemBotSection() {
         )}
       </SettingsGroup>
 
-      <SettingsGroup title={t('Profil und Gedächtnis')} description={t('{name} läuft in einem eigenen Hermes-Profil mit eigener SOUL, eigenem Gedächtnis und eigenen Skills.', { name: bot.name })}>
+      <SettingsGroup title={t('Profil und Gedächtnis')} description={t('{name} läuft in einem eigenen Hermes-Profil mit eigener SOUL, eigenem Gedächtnis und eigenen Skills. Dein Gedächtnis und deine Skills sind nicht darin.', { name: bot.name })} testID="bot-profile-group">
+        {!!status.migration && (
+          <SettingRow testID="bot-migration-note"
+            label={<Text className="text-xs text-muted-foreground">{t('Seit {version} hat {name} ein eigenes Gedächtnis und eigene Skills: {m} Einträge und {s} Skills aus deinem Profil liegen in {backup}.', { version: status.migration.version, name: bot.name, m: status.migration.memoryRemoved, s: status.migration.skillsMoved, backup: status.migration.backup || '' })}</Text>}>
+            <Button variant="ghost" size="icon" onPress={() => withStatus(dismissBotMigrationNote())} accessibilityLabel={t('Hinweis ausblenden')} testID="bot-migration-dismiss"><Icon as={X} size={14} tone="muted-foreground" /></Button>
+          </SettingRow>
+        )}
         <SettingRow label={t('Hermes-Profil')} description={status.profile.error || undefined}>
           <Text className={cn('font-mono text-muted-foreground', D ? 'text-xs' : 'text-sm')} testID="bot-profile">{status.profile.name}</Text>
           <Badge variant={status.profile.mode === 'profile' ? 'success' : status.profile.mode === 'fallback' ? 'warning' : 'muted'} size="sm"><Text>{t(PROFILE[status.profile.mode])}</Text></Badge>
@@ -202,7 +213,7 @@ export function SystemBotSection() {
         title={t('Skills von {name}', { name: bot.name })}
         description={t('Hermes schaut nach Gesprächen mit dir und nach deinem Feedback auf das Gesagte zurück und legt dabei Skills an oder passt sie an. Die nächsten Läufe von {name} laden sie.', { name: bot.name })}
         testID="bot-skills"
-        footer={status.inheritedSkills ? <Text className="px-1 text-xs text-muted-foreground">{t('Dazu {n} Skills aus dem geklonten Profil', { n: status.inheritedSkills })}</Text> : undefined}
+        footer={status.inheritedSkills ? <Text className="px-1 text-xs text-muted-foreground">{t('Dazu {n} geerbte Skills (von Hermes mitgebracht, nicht von {name} angelegt)', { n: status.inheritedSkills, name: bot.name })}</Text> : undefined}
       >
         {!status.skills?.length && <SettingRow label={t('Noch keine eigenen Skills')} />}
         {(status.skills || []).map((sk) => (

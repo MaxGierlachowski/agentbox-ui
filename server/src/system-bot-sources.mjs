@@ -1,0 +1,256 @@
+// Mat's data sources (ADR 0035): which MCP servers of the served profile his own Hermes profile may use, and
+// only ever their read tools. Least privilege:
+//
+//   - `agentbox-ui` (the board tools, ADR 0031) is always on (src/mcp-register.mjs puts it back).
+//   - Every other MCP server is off (`enabled: false`) unless the user granted it in Settings → Mat → Datenquellen.
+//   - A grant is read-only and nothing else: `tools.include` with the read tools the user confirmed, plus
+//     `trust: untrusted`, so Hermes asks before any tool it does not know to be read-only, and the backend
+//     declines every approval in Mat's sessions. There is no "full" level.
+//   - Grants live in <bot home>/agentbox-ui-bot.json (`grants`). On every backend start (reduceBotMcp) the bot's
+//     config.yaml is reduced to them: a server that is on without a grant is switched off, an include list is cut
+//     down to the granted tools. Nothing is ever switched on here; only a grant in Settings does that.
+//
+// Which tools are read tools (classifyTool): never one that hands out secrets; then the MCP annotations
+// (destructiveHint, readOnlyHint), else a conservative name rule. Tool lists come from Hermes' own schema cache of the served profile
+// (<home>/cache/mcp_schema_cache.json, written when a server's tools were listed) or, on an explicit click, from
+// the library's connection test (src/library/probe.mjs), which keeps the annotations.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import YAML from 'yaml';
+import { SERVER_NAME as BOARD_SERVER } from './mcp-register.mjs';
+
+export const STATE_FILE = 'agentbox-ui-bot.json';
+const CACHE_FILE = path.join('cache', 'mcp_schema_cache.json');
+
+// ---------- classification ----------
+
+// Verbs that change something. A tool name with one of them as a word is never a read tool by name alone.
+const WRITE = new Set(('create update delete remove set send write post put patch add insert drop archive unarchive merge move publish '
+  + 'unpublish trash untrash label unlabel mark unmark apply cancel kill restore trigger start stop pause resume invite upload reply '
+  + 'forward enroll assign unassign close reopen snooze link unlink transfer install uninstall revoke destroy upsert save certify '
+  + 'uncertify share unshare respond subscribe unsubscribe toggle enable disable grant approve reject rename duplicate discard '
+  + 'complete schedule submit sync import commit push deploy rollback reset clear purge edit modify change replace answer wrap '
+  + 'bulk configure register unregister refund charge pay capture').split(' '));
+// Words that run code or arbitrary queries: only with a read-only annotation or a read-only server.
+const EXEC = new Set('execute exec run eval sql shell command script code bash python cmd'.split(' '));
+// Words of tools that hand out secrets: never granted, whatever the annotation says (Mat's guardrails: no secrets).
+const SECRET = new Set('secret secrets credential credentials password passwords passwd token tokens apikey vault keychain'.split(' '));
+// Words of read tools (the first or any word: `get_issue`, `users_search`, `payments_api_read`).
+const READ = new Set('get list search read query describe find fetch show view count lookup inspect'.split(' '));
+
+/** The words of a tool name, without a proxy prefix (`Server-Name__tool_name` → tool, name). */
+export function nameWords(name) {
+  const bare = String(name || '').split('__').pop();
+  return bare.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+/**
+ * Whether a server, or the proxy scope in front of a tool (`Db-Production-Read__…`), declares itself
+ * read-only by its name: a word "read" / "readonly" and no word "write".
+ */
+export function declaresReadOnly(label) {
+  const words = String(label || '').replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  if (words.includes('write') || words.includes('rw')) return false;
+  return words.includes('readonly') || words.includes('read') || words.join(' ').includes('read only');
+}
+
+const hint = (a, camel, snake) => (a && typeof a === 'object' ? (a[camel] ?? a[snake]) : undefined);
+
+/**
+ * One tool: read (may be granted) or not, and why.
+ * @param {{ name: string, annotations?: object }} tool
+ * @param {{ server?: string }} [o]
+ * @returns {{ name: string, read: boolean, reason: string }}
+ */
+export function classifyTool(tool, { server = '' } = {}) {
+  const name = String(tool?.name || '');
+  const a = tool?.annotations;
+  const ro = hint(a, 'readOnlyHint', 'read_only_hint');
+  const destructive = hint(a, 'destructiveHint', 'destructive_hint');
+  const words = nameWords(name);
+  const scope = name.includes('__') ? name.split('__').slice(0, -1).join('__') : '';
+  const declared = declaresReadOnly(scope) || (!scope && declaresReadOnly(server));
+  if (destructive === true) return { name, read: false, reason: 'destructive' };
+  if (words.some((w) => SECRET.has(w)) || /api[-_]?key/i.test(name)) return { name, read: false, reason: 'handles secrets' };
+  if (ro === true) return { name, read: true, reason: 'annotated read-only' };
+  if (words.some((w) => WRITE.has(w))) return { name, read: false, reason: 'name suggests a write' };
+  if (declared) return { name, read: true, reason: 'read-only server' };
+  if (ro === false) return { name, read: false, reason: 'server marks it as not read-only' };
+  if (words.some((w) => EXEC.has(w))) return { name, read: false, reason: 'runs code or queries; only with a read-only annotation' };
+  if (words.some((w) => READ.has(w))) return { name, read: true, reason: 'read tool by name' };
+  return { name, read: false, reason: 'not recognisably read-only' };
+}
+
+/** The read tools of a tool list (names, sorted). */
+export const readTools = (tools, o) => tools.map((t) => classifyTool(t, o)).filter((c) => c.read).map((c) => c.name).sort();
+
+// ---------- state ----------
+
+/** <bot home>/agentbox-ui-bot.json: { grants: { [server]: { tools: string[], at } }, migration?, … }. */
+export function readState(home) {
+  try { const s = JSON.parse(fs.readFileSync(path.join(home, STATE_FILE), 'utf8')); return s && typeof s === 'object' ? s : {}; } catch { return {}; }
+}
+export function writeState(home, state) {
+  const file = path.join(home, STATE_FILE);
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+  fs.renameSync(tmp, file);
+}
+const grantsOf = (state) => (state.grants && typeof state.grants === 'object' ? state.grants : {});
+
+// ---------- config ----------
+
+function readDoc(file) {
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const doc = YAML.parseDocument(text, { keepSourceTokens: true });
+  if (doc.errors.length) throw new Error(`${file} does not parse: ${doc.errors[0].message}`);
+  if (!YAML.isMap(doc.contents)) doc.contents = doc.createNode({});
+  return doc;
+}
+function writeDoc(file, doc) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, doc.toString({ lineWidth: 0 }));
+  fs.renameSync(tmp, file);
+}
+const plain = (n) => (n && typeof n.toJSON === 'function' ? n.toJSON() : n);
+const isOn = (c) => !(c && typeof c === 'object' && (c.enabled === false || String(c.enabled).toLowerCase() === 'false' || c.disabled === true));
+const servers = (file) => { try { return YAML.parse(fs.readFileSync(file, 'utf8'))?.mcp_servers || {}; } catch { return {}; } };
+
+/** Tools Hermes listed for each server of a home (its schema cache): { [server]: { tools, at } }. */
+export function cachedTools(home) {
+  let data = {};
+  try { data = JSON.parse(fs.readFileSync(path.join(home, CACHE_FILE), 'utf8')); } catch { return {}; }
+  const out = {};
+  for (const [name, e] of Object.entries(data && typeof data === 'object' ? data : {})) {
+    if (!e || !Array.isArray(e.tools)) continue;
+    out[name] = {
+      tools: e.tools.filter((t) => t && t.name).map((t) => ({ name: String(t.name), description: String(t.description || '').split('\n')[0].slice(0, 200), annotations: t.annotations && typeof t.annotations === 'object' ? t.annotations : undefined })),
+      at: Number(e.written_at) ? new Date(Number(e.written_at) * (Number(e.written_at) < 1e12 ? 1000 : 1)).toISOString() : null,
+    };
+  }
+  return out;
+}
+
+/**
+ * Settings → Mat → Datenquellen: every MCP server of the served profile (but the board's own), with its level in
+ * the bot's profile ('off' | 'read'), the granted tools, and — when its tool list is known — every tool
+ * classified. `probed` adds tool lists from a connection test ({ [server]: { tools, at } }).
+ */
+export function listDataSources({ servedHome, botHome, probed = {} }) {
+  const served = servers(path.join(servedHome, 'config.yaml'));
+  const bot = fs.existsSync(path.join(botHome, 'config.yaml')) ? servers(path.join(botHome, 'config.yaml')) : {};
+  const grants = grantsOf(readState(botHome));
+  const cache = cachedTools(servedHome);
+  const out = [];
+  for (const [name, c] of Object.entries(served)) {
+    if (name === BOARD_SERVER || !c || typeof c !== 'object') continue;
+    const known = probed[name] || cache[name] || null;
+    const g = grants[name];
+    const inBot = bot[name];
+    const level = g && inBot && isOn(inBot) ? 'read' : 'off';
+    out.push({
+      name,
+      transport: c.url ? (c.transport === 'sse' ? 'sse' : 'http') : 'stdio',
+      enabledForUser: isOn(c),
+      level,
+      granted: level === 'read' ? (plain(inBot?.tools)?.include || []).map(String).sort() : [],
+      tools: known ? known.tools.map((t) => ({ ...classifyTool(t, { server: name }), description: t.description || '' })) : null,
+      toolsAt: known?.at || null,
+      toolsFrom: probed[name] ? 'probe' : cache[name] ? 'cache' : null,
+    });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * Grants a server read-only (`level: 'read'` with the confirmed `tools`) or takes it away (`'off'`). The entry is
+ * copied fresh from the served profile (its current command, env, url), with `tools.include` = the confirmed
+ * tools that are read tools (anything else is refused) and `trust: untrusted`. Returns what was written.
+ * @param {{ botHome: string, servedHome: string, name: string, level: 'off'|'read', tools?: string[], known?: { tools: object[] } }} o
+ */
+export function setDataSource({ botHome, servedHome, name, level, tools = [], known = null, now = Date.now() }) {
+  if (name === BOARD_SERVER) throw Object.assign(new Error('the board tools are always on'), { status: 400 });
+  const file = path.join(botHome, 'config.yaml');
+  const servedCfg = servers(path.join(servedHome, 'config.yaml'))[name];
+  const doc = readDoc(file);
+  const state = readState(botHome);
+  const grants = { ...grantsOf(state) };
+  if (level === 'off') {
+    if (doc.getIn(['mcp_servers', name]) !== undefined) doc.setIn(['mcp_servers', name, 'enabled'], false);
+    delete grants[name];
+    writeDoc(file, doc);
+    writeState(botHome, { ...state, grants });
+    return { name, level: 'off', tools: [] };
+  }
+  if (level !== 'read') throw Object.assign(new Error('level must be off or read'), { status: 400 });
+  if (!servedCfg || typeof servedCfg !== 'object') throw Object.assign(new Error(`${name} is not an MCP server of the served profile`), { status: 404 });
+  const list = known?.tools || cachedTools(servedHome)[name]?.tools;
+  if (!list?.length) throw Object.assign(new Error(`the tools of ${name} are not known yet: load them first`), { status: 409 });
+  const allowed = new Set(readTools(list, { server: name }));
+  const want = [...new Set((Array.isArray(tools) ? tools : []).map(String))];
+  const refused = want.filter((t) => !allowed.has(t));
+  if (refused.length) throw Object.assign(new Error(`not read tools: ${refused.join(', ')}`), { status: 400 });
+  if (!want.length) throw Object.assign(new Error('no tools confirmed'), { status: 400 });
+  // The served profile's own filter still applies: never more than the user's profile has.
+  const own = servedCfg.tools && typeof servedCfg.tools === 'object' ? servedCfg.tools : {};
+  const inc = Array.isArray(own.include) ? new Set(own.include.map(String)) : null;
+  const exc = new Set(Array.isArray(own.exclude) ? own.exclude.map(String) : []);
+  const final = want.filter((t) => (!inc || inc.has(t)) && !exc.has(t)).sort();
+  if (!final.length) throw Object.assign(new Error(`your profile's own tool filter for ${name} leaves none of these tools`), { status: 400 });
+  const { enabled: _e, disabled: _d, tools: _t, trust: _tr, ...rest } = servedCfg;
+  if (!YAML.isMap(doc.get('mcp_servers', true))) doc.set('mcp_servers', doc.createNode({}));
+  doc.setIn(['mcp_servers', name], doc.createNode({ ...rest, tools: { include: final }, trust: 'untrusted' }));
+  grants[name] = { tools: final, at: new Date(now).toISOString() };
+  writeDoc(file, doc);
+  writeState(botHome, { ...state, grants });
+  return { name, level: 'read', tools: final };
+}
+
+/**
+ * Reduces the MCP servers of the bot's config.yaml to its grants (on every backend start; idempotent):
+ *   - the board tools stay as they are;
+ *   - a server that is on but not granted → `enabled: false`;
+ *   - a granted server: `tools.include` cut down to the granted tools (empty → off), `trust: untrusted`.
+ * Never switches anything on. Returns what changed, for the log: [{ server, change }].
+ */
+export function reduceBotMcp(botHome) {
+  const file = path.join(botHome, 'config.yaml');
+  if (!fs.existsSync(file)) return [];
+  const doc = readDoc(file);
+  const grants = grantsOf(readState(botHome));
+  const map = doc.get('mcp_servers', true);
+  if (!YAML.isMap(map)) return [];
+  const changes = [];
+  for (const pair of map.items) {
+    const name = String(plain(pair.key));
+    if (name === BOARD_SERVER) continue;
+    const c = plain(pair.value) || {};
+    if (!isOn(c)) continue;
+    const g = grants[name];
+    const include = Array.isArray(c.tools?.include) ? c.tools.include.map(String) : null;
+    const keep = g && include ? include.filter((t) => g.tools.includes(t)) : [];
+    if (!g || !keep.length) {
+      doc.setIn(['mcp_servers', name, 'enabled'], false);
+      changes.push({ server: name, change: g ? 'off (no granted tool left)' : 'off (not granted)' });
+      continue;
+    }
+    if (keep.length !== include.length) {
+      doc.setIn(['mcp_servers', name, 'tools', 'include'], doc.createNode(keep));
+      changes.push({ server: name, change: `tools cut to ${keep.length} granted (removed ${include.filter((t) => !keep.includes(t)).join(', ')})` });
+    }
+    if (c.trust !== 'untrusted') {
+      doc.setIn(['mcp_servers', name, 'trust'], 'untrusted');
+      changes.push({ server: name, change: 'trust: untrusted' });
+    }
+  }
+  if (changes.length) writeDoc(file, doc);
+  return changes;
+}
+
+/** The granted data sources for Mat's prompt: [{ name, tools }] of servers that are on with a grant. */
+export function grantedSources(botHome) {
+  const grants = grantsOf(readState(botHome));
+  const bot = servers(path.join(botHome, 'config.yaml'));
+  return Object.entries(grants).filter(([n]) => bot[n] && isOn(bot[n])).map(([name, g]) => ({ name, tools: (plain(bot[name].tools)?.include || g.tools).map(String) })).sort((a, b) => a.name.localeCompare(b.name));
+}

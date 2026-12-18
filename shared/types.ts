@@ -288,9 +288,26 @@ export type SystemBotStatus = {
   /** Skills it made itself through Hermes' review (or patched); the cloned ones only counted. */
   skills?: BotSkill[]
   inheritedSkills?: number
+  /** The one-time 0.11.1 migration (his memory and skills apart from yours), until the note is dismissed. */
+  migration?: { version: string; at: string; memoryRemoved: number; skillsMoved: number; backup: string | null } | null
 }
 export type BotMemoryEntry = { index: number; id: string; text: string }
-export type BotSkill = { name: string; description: string; origin: 'created' | 'patched'; enabled: boolean; patches: number; at: string | null }
+export type BotSkill = { name: string; description: string; origin: 'created' | 'patched' | 'bundled'; enabled: boolean; patches: number; at: string | null }
+/** One tool of a data source and whether it may be granted (read) and why (ADR 0035). */
+export type BotSourceTool = { name: string; read: boolean; reason: string; description: string }
+/** An MCP server of the served profile as a data source of the bot: off or read-only in its profile. */
+export type BotDataSource = {
+  name: string
+  transport: 'stdio' | 'http' | 'sse'
+  enabledForUser: boolean
+  level: 'off' | 'read'
+  granted: string[]
+  /** null: not listed yet (load them first) */
+  tools: BotSourceTool[] | null
+  toolsAt: string | null
+  toolsFrom: 'cache' | 'probe' | null
+}
+export type BotSourcesView = { profile?: string; own?: boolean; sources: BotDataSource[] }
 export type SettingsView = { settings: HermesSettings; systemBot: SystemBotStatus }
 /** `limited`: rate-limited models of the provider -> ISO time they free up (null = unknown). */
 export type ModelOptions = { current: { model: string; provider: string | null } | null; providers: { slug: string; name: string; models: string[]; limited?: Record<string, string | null> }[] }
