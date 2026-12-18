@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
 import { classifyTool, readTools, declaresReadOnly, listDataSources, setDataSource, reduceBotMcp, grantedSources, readState, cachedTools } from '../src/system-bot-sources.mjs';
-import { BOT_DISABLED_TOOLSETS, BACKUP_DIR, MAT_BASICS, MEMORY_DELIMITER, ensureBotConfig, listBotSkills, memoryEntries, needsReset, readBotModel, resetFromClone, writeBotModel } from '../src/system-bot-profile.mjs';
+import { BOT_DISABLED_TOOLSETS, BACKUP_DIR, MAT_BASICS, MEMORY_DELIMITER, ensureBotConfig, listBotSkills, memoryEntries, needsReset, readBotModel, resetFromClone, resetLeftoverUser, writeBotModel } from '../src/system-bot-profile.mjs';
 import { buildPrompt, sourcesText } from '../src/system-bot.mjs';
 import { discoverTargets } from '../src/library/targets.mjs';
 
@@ -298,4 +298,51 @@ test('Mat\'s model: read from and written into his profile; a provider change dr
   assert.deepEqual(readBotModel(bot), { model: 'plain-model', provider: null });
   writeBotModel(bot, { model: 'm2', provider: 'p2' }, served);
   assert.deepEqual(yaml(bot).model, { default: 'm2', provider: 'p2' });
+});
+
+// ---------- 0.11.2: USER.md is entirely the user's ----------
+
+test('0.11.2: the migration empties USER.md even when entries differ slightly from the served profile\'s', () => {
+  const { served, bot } = world();
+  write(path.join(served, 'memories', 'USER.md'), ['Name: Sam', 'Team: Alex, Kim, Lee'].join(MEMORY_DELIMITER));
+  write(path.join(bot, 'memories', 'USER.md'), ['Name: Sam', 'Team: Alex, Kim and Lee'].join(MEMORY_DELIMITER));
+  const r = resetFromClone(bot, served, { now: Date.parse('2026-12-18T10:00:00Z') });
+  assert.equal(r.userRemoved, 2);
+  assert.equal(r.userKept, 0);
+  assert.equal(fs.readFileSync(path.join(bot, 'memories', 'USER.md'), 'utf8'), '');
+  assert.match(fs.readFileSync(path.join(bot, BACKUP_DIR, 'memories', 'USER.md'), 'utf8'), /Kim and Lee/);
+  // Then the 0.11.2 step has nothing left to do, and marks itself done.
+  assert.equal(resetLeftoverUser(bot), 0);
+  assert.equal(resetLeftoverUser(bot), null);
+});
+
+test('0.11.2: a profile migrated by 0.11.1 loses what USER.md kept, once, with a backup; emptied by hand: nothing to do', () => {
+  // As 0.11.1 left it: migrated, one entry of the clone kept because its text differed.
+  const { served, bot } = world();
+  resetFromClone(bot, served, { now: Date.parse('2026-12-18T10:00:00Z') });
+  const st = readState(bot);
+  st.migration.userRemoved = 5;
+  fs.writeFileSync(path.join(bot, 'agentbox-ui-bot.json'), JSON.stringify(st));
+  write(path.join(bot, 'memories', 'USER.md'), 'Team: Alex, Kim and Lee');
+  assert.equal(resetLeftoverUser(bot, { dryRun: true }), 1);
+  assert.equal(fs.readFileSync(path.join(bot, 'memories', 'USER.md'), 'utf8'), 'Team: Alex, Kim and Lee', 'a dry run writes nothing');
+  assert.equal(resetLeftoverUser(bot), 1);
+  assert.equal(fs.readFileSync(path.join(bot, 'memories', 'USER.md'), 'utf8'), '');
+  assert.equal(fs.readFileSync(path.join(bot, BACKUP_DIR, 'USER.md.leftover'), 'utf8'), 'Team: Alex, Kim and Lee');
+  assert.equal(readState(bot).migration.userRemoved, 6);
+  assert.equal(resetLeftoverUser(bot), null, 'once');
+  // Emptied by hand before (with a backup of its own named like ours): kept, nothing removed, marked done.
+  const w2 = world();
+  resetFromClone(w2.bot, w2.served);
+  write(path.join(w2.bot, BACKUP_DIR, 'USER.md.leftover'), 'by hand');
+  write(path.join(w2.bot, 'memories', 'USER.md'), '');
+  assert.equal(resetLeftoverUser(w2.bot), 0);
+  assert.equal(fs.readFileSync(path.join(w2.bot, BACKUP_DIR, 'USER.md.leftover'), 'utf8'), 'by hand');
+  assert.equal(resetLeftoverUser(w2.bot), null);
+  // A fresh profile (0.11.1 or later) is Mat's own from the start: never touched.
+  const w3 = world();
+  resetFromClone(w3.bot, w3.served, { fresh: true });
+  write(path.join(w3.bot, 'memories', 'USER.md'), 'Mat learned: the user prefers short posts');
+  assert.equal(resetLeftoverUser(w3.bot), null);
+  assert.match(fs.readFileSync(path.join(w3.bot, 'memories', 'USER.md'), 'utf8'), /short posts/);
 });

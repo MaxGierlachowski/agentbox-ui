@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { SystemBot, parseDecision, buildPrompt, ACTOR } from '../src/system-bot.mjs';
+import { SystemBot, parseDecision, buildPrompt, ACTOR, gatewayRefusal, refusalText, REFUSALS_TO_PAUSE, PAUSE_MIN, PAUSE_MAX } from '../src/system-bot.mjs';
 import { normalize, inQuietHours, DEFAULTS, BOT_NAME, Settings } from '../src/settings.mjs';
 import { EventBus, makeEvent, kindOf } from '../src/events.mjs';
 
@@ -14,7 +14,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'system-bot-'));
 // A Wednesday at noon, local time: outside the default quiet hours.
 const NOON = new Date(2026, 11, 16, 12, 0, 0).getTime();
 
-function rig({ settings = {}, replies = [], dir = tmp(), context } = {}) {
+function rig({ settings = {}, replies = [], dir = tmp(), context, paused = () => {} } = {}) {
   let now = NOON;
   const s = normalize({ systemBot: { enabled: true, debounceSeconds: 45, ...settings } });
   const runs = [];
@@ -35,6 +35,7 @@ function rig({ settings = {}, replies = [], dir = tmp(), context } = {}) {
     undo: (a) => { undone.push(a.id); return true; },
     post: (o) => { const id = `sysbot:${posts.length + 1}`; posts.push(o); posted.add(id); return id; },
     isPosted: (id) => posted.has(id),
+    paused,
   });
   return { bot, s, runs, posts, undone, posted, dir, advance: (ms) => { now += ms; }, at: (t) => { now = t; } };
 }
@@ -311,4 +312,91 @@ test('one run at a time: a tick during a run does nothing; events arriving meanw
   release();
   await first;
   assert.equal(r.bot.status().queued, 1);
+});
+
+// ---------- gateway refusals (0.11.2) ----------
+
+// What HermesGateway#call rejects with when Hermes refuses a request (code 4001, data.reason).
+const refusal = (reason, data = {}) => () => { throw Object.assign(new Error(reason), { code: 4001, data: { reason, ...data } }); };
+
+test('gatewayRefusal: only authority refusals (4001), readable text with the code', () => {
+  assert.deepEqual(gatewayRefusal(Object.assign(new Error('permission_denied'), { code: 4001, data: { reason: 'permission_denied' } })), { code: 'permission_denied' });
+  assert.deepEqual(gatewayRefusal(Object.assign(new Error('x'), { code: 4001, data: { reason: 'permission_denied', field: 'profile', detail: 'nope' } })), { code: 'permission_denied', detail: 'profile: nope' });
+  assert.equal(gatewayRefusal(new Error('Hermes gateway not connected')), null);
+  assert.equal(gatewayRefusal(Object.assign(new Error('bad'), { code: -32602 })), null);
+  assert.match(refusalText({ code: 'permission_denied' }), /^Hermes refused the run \(permission_denied\) – /);
+});
+
+test('refusals: readable log entries; after N in a row the runs pause once with one note, events stay queued', async () => {
+  const notes = [];
+  const r = rig({ replies: Array.from({ length: 20 }, () => refusal('permission_denied')), paused: (p) => notes.push(p) });
+  for (let i = 0; i < REFUSALS_TO_PAUSE; i++) {
+    r.bot.offer(ev({ cardId: `c${i}`, title: `card ${i}` }));
+  }
+  r.advance(60e3);
+  await r.bot.tick();
+  assert.equal(r.runs.length, REFUSALS_TO_PAUSE);
+  const errors = r.bot.data.log.filter((e) => e.outcome === 'error');
+  assert.equal(errors.length, REFUSALS_TO_PAUSE);
+  assert.deepEqual(errors[0].refusal, { code: 'permission_denied' });
+  assert.match(errors[0].reason, /Hermes refused the run \(permission_denied\)/);
+  const st = r.bot.status();
+  assert.equal(st.paused.code, 'permission_denied');
+  assert.equal(st.paused.until - st.paused.at, PAUSE_MIN);
+  assert.equal(notes.length, 1, 'one inbox entry');
+  assert.equal(r.bot.data.log[0].outcome, 'paused');
+  // Paused: new events queue, nothing runs.
+  r.bot.offer(ev({ cardId: 'c9', title: 'later' }));
+  r.advance(60e3);
+  assert.equal(await r.bot.tick(), 0);
+  assert.equal(r.runs.length, REFUSALS_TO_PAUSE);
+  assert.equal(r.bot.status().queued, 1);
+  // The pause runs out: one run tries again; refused again, the next pause is twice as long, no second note.
+  r.advance(PAUSE_MIN);
+  await r.bot.tick();
+  assert.equal(r.runs.length, REFUSALS_TO_PAUSE + 1);
+  assert.equal(r.bot.status().paused.until - r.bot.status().paused.at, 2 * PAUSE_MIN);
+  assert.equal(notes.length, 1);
+  // The backoff never grows beyond the max.
+  for (let i = 0; i < 8; i++) { r.bot.offer(ev({ cardId: `x${i}`, title: `x${i}` })); r.advance(PAUSE_MAX); await r.bot.tick(); }
+  assert.ok(r.bot.data.paused.until - r.bot.data.paused.at <= PAUSE_MAX);
+});
+
+test('refusals: a change of settings or profile resumes right away; a run that goes through ends the streak', async () => {
+  const notes = [];
+  const r = rig({ replies: [refusal('permission_denied'), refusal('permission_denied'), refusal('permission_denied'), json({ involve: 'silent' })], paused: (p) => notes.push(p) });
+  for (let i = 0; i < REFUSALS_TO_PAUSE; i++) r.bot.offer(ev({ cardId: `c${i}`, title: `card ${i}` }));
+  r.advance(60e3);
+  await r.bot.tick();
+  assert.ok(r.bot.status().paused);
+  r.bot.offer(ev({ cardId: 'c9', title: 'later' }));
+  r.advance(60e3);
+  assert.equal(r.bot.resume('settings'), true);
+  assert.equal(r.bot.status().paused, null);
+  assert.equal(r.bot.data.log[0].outcome, 'resumed');
+  await r.bot.tick();
+  assert.equal(r.runs.length, REFUSALS_TO_PAUSE + 1);
+  assert.equal(r.bot.data.refusals.count, 0);
+  assert.equal(r.bot.data.log[0].outcome, 'silent');
+  // A gateway that restarts (runtime_draining) is no reason to pause.
+  const d = rig({ replies: Array.from({ length: 5 }, () => refusal('runtime_draining')) });
+  for (let i = 0; i < 5; i++) d.bot.offer(ev({ cardId: `d${i}`, title: `d${i}` }));
+  d.advance(60e3);
+  await d.bot.tick();
+  assert.equal(d.runs.length, 5);
+  assert.equal(d.bot.status().paused, null);
+});
+
+test('refusals: the pause survives a restart', async () => {
+  const dir = tmp();
+  const r = rig({ dir, replies: Array.from({ length: 3 }, () => refusal('permission_denied')) });
+  for (let i = 0; i < REFUSALS_TO_PAUSE; i++) r.bot.offer(ev({ cardId: `c${i}`, title: `card ${i}` }));
+  r.advance(60e3);
+  await r.bot.tick();
+  const again = rig({ dir });
+  again.at(NOON + 120e3);
+  assert.equal(again.bot.status().paused.code, 'permission_denied');
+  again.bot.offer(ev({ cardId: 'c7', title: 'x' }));
+  again.advance(60e3);
+  assert.equal(await again.bot.tick(), 0);
 });

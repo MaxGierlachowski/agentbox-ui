@@ -44,6 +44,22 @@ export class HermesGateway extends EventEmitter {
     this.identity = null;
     this.subscribed = new Set();
     this.backoff = 1000;
+    // Session id -> the Hermes profile (name) it lives in, for sessions outside the served profile (the system
+    // bot's, ADR 0032). See `call`.
+    this.sessionProfiles = new Map();
+    /** @type {(id: string) => string|null|undefined} a fallback lookup (sessions created before a restart) */
+    this.profileOf = () => null;
+  }
+
+  /** Records that session `id` lives in Hermes profile `profile` (a name); every later call about it names it. */
+  bindSession(id, profile) {
+    if (id && profile) this.sessionProfiles.set(id, profile);
+  }
+
+  /** The profile a session lives in when it is not the served one, else null. */
+  sessionProfile(id) {
+    if (!id) return null;
+    return this.sessionProfiles.get(id) || this.profileOf(id) || null;
   }
 
   async identify() {
@@ -119,8 +135,15 @@ export class HermesGateway extends EventEmitter {
     if (msg.method === 'event' && msg.params) this.emit('event', msg.params);
   }
 
+  // The socket's ticket is host-scoped (`connect`), and the gateway routes a request to the authority of a
+  // sibling profile only when the request names it (`profile`, gateway/session_controls.py
+  // AuthorityConnection._sibling_for); without it every verb goes to the served profile, which does not know a
+  // sibling's session: `prompt.submit` is refused with permission_denied, `session.info` with not_found. So a
+  // call about a session that lives in another profile names that profile, every time.
   call(method, params = {}, timeoutMs = 30000) {
     if (!this.connected) return Promise.reject(new Error('Hermes gateway not connected'));
+    const scoped = typeof params?.session_id === 'string' && params.profile === undefined ? this.sessionProfile(params.session_id) : null;
+    if (scoped) params = { ...params, profile: scoped };
     const id = this.nextId++;
     this.ws.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
     return new Promise((resolve, reject) => {
@@ -169,6 +192,7 @@ export class HermesGateway extends EventEmitter {
       throw err;
     });
     const id = snap.session_id || snap.stored_session_id;
+    if (profile) this.bindSession(id, profile);
     this.subscribed.add(id);
     return { id, snap };
   }

@@ -5,6 +5,40 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.11.2 – 2026-12-18
+
+**Backend changed** (deploy the backend). Phone app 0.11.2 (build 19).
+
+In short:
+- **Mat works on a real Hermes gateway.** Since 0.11.0 every run failed with `permission_denied`; now his runs,
+  conversations and reviews reach his profile.
+- **When Hermes refuses his runs, Mat says why and pauses** instead of trying on every event.
+- **Datenquellen:** every source shows its tools, also while it is off.
+
+### Mat's runs (ADR 0036)
+- **Root cause:** the backend's gateway socket is bound to the served profile; Hermes routes a request to
+  another profile only when it names it (`profile`). `session.create` did, the calls after it
+  (`prompt.submit`, `session.resume`, approvals, clarify, `/refine`) did not, so Hermes refused them with
+  `permission_denied`. Every call about a session of Mat's profile now names it, also after a restart.
+- **Readable refusals:** the log says "Hermes hat den Lauf abgelehnt (permission_denied): …" instead of the
+  raw code.
+- **Pause:** after 3 refusals in a row his runs pause (15 min, doubling up to 6 h), with a note in
+  Settings → Mat and one inbox entry. Events stay queued. A change to his settings, model, profile or data
+  sources starts him again at once.
+- Tests: the fake gateway enforces the profile binding like Hermes (the 0.11.1 client fails against it).
+
+### Datenquellen
+- Every row has *Tools ansehen*: the read tools it grants or would grant, and the ones that never are, with the
+  reason; from Hermes' cache, with a reload. *Nur lesen* opens the same list with checkboxes and
+  *Freigeben (n Tools)*.
+- A server that marks every tool as writing says so: "Server markiert alle Tools als schreibend".
+
+### Smaller fixes
+- **Paseo plugin:** never sets up a bot profile (its skill `paseo-orchestration` went into Mat's profile too);
+  what it put there is removed.
+- **USER.md:** a migrated profile starts with an empty `USER.md` (it is entirely yours). A profile migrated by
+  0.11.1 loses what was left once (backup `backup-0.11.1/USER.md.leftover`); nothing changes if it is empty.
+
 ## 0.11.1 – 2026-12-18
 
 **Backend changed** (deploy the backend; the update migrates Mat's profile on start). Phone app 0.11.1

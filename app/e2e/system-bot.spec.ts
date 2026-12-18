@@ -6,6 +6,8 @@
 // (desktop 1440×900, phone 390×844, light and dark; docs/images/system-bot/). ADR 0034: a reply is a conversation
 // with Mat (demo post sysbot:demo-3 has one, with what he did); Settings show his skills and memory. ADR 0035:
 // Datenquellen (off / read-only after confirming the tools), the migration note, his model from his profile.
+// 0.11.2: every source's tool list opens in every state; a server that marks all tools as writing says so;
+// /demo?bot=paused: runs paused after Hermes refused them (the note, the readable log, a settings change resumes).
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
 const FIXED = new Date('2026-12-14T10:20:00+01:00')
@@ -211,6 +213,53 @@ test('Settings → Mat → Datenquellen: off by default, read-only only after co
   await expect(page.getByTestId('bot-source-tickets')).toContainText('Aus')
 })
 
+test('Datenquellen: every row shows its tools in every state; a server marking all tools as writing says so (0.11.2)', async ({ page }) => {
+  await open(page, 'settings=bot')
+  await expect(page.getByTestId('bot-source-database')).toContainText('2 von 4 Tools wären lesend', { timeout: 20_000 })
+  // Off: the list is there without switching anything on, with what would be granted and what never is.
+  await page.getByTestId('bot-source-toggle-database').click()
+  const list = page.getByTestId('bot-source-tools-database')
+  await expect(list).toContainText('Würde freigeben: 2 von 4 Tools')
+  await expect(list).toContainText('list_schemas')
+  await expect(page.getByTestId('bot-source-excluded-database')).toContainText('execute_sql')
+  await expect(page.getByTestId('bot-source-pick-database-list_schemas')).toHaveCount(0)
+  await expect(list).toContainText('Toolliste aus dem Cache von Hermes')
+  await expect(page.getByTestId('bot-source-database')).toContainText('Aus')
+  // From the list to the grant: the same tools with checkboxes.
+  await page.getByTestId('bot-source-edit-database').click()
+  await expect(page.getByTestId('bot-source-confirm-database')).toHaveText('Freigeben (2 Tools)')
+  await page.getByTestId('bot-source-cancel-database').click()
+  // Read-only: what is granted, and changing the selection.
+  await page.getByTestId('bot-source-open-tickets').click()
+  await expect(page.getByTestId('bot-source-tools-tickets')).toContainText('Freigegeben: 3 von 3 Lese-Tools')
+  await expect(page.getByTestId('bot-source-edit-tickets')).toHaveText('Auswahl ändern')
+  // Unknown tools: load them from the row, nothing granted by that.
+  await page.getByTestId('bot-source-toggle-mail').click()
+  await expect(page.getByTestId('bot-source-tools-mail')).toContainText('noch nicht bekannt')
+  await page.getByTestId('bot-source-load-mail').click()
+  await expect(page.getByTestId('bot-source-tools-mail')).toContainText('search_threads')
+  await expect(page.getByTestId('bot-source-mail')).toContainText('Aus')
+  // All tools annotated as writing (readOnlyHint: false): the row says it.
+  await expect(page.getByTestId('bot-source-warehouse')).toContainText('Server markiert alle Tools als schreibend')
+  await page.getByTestId('bot-source-toggle-warehouse').click()
+  await expect(page.getByTestId('bot-source-none-warehouse')).toContainText('kann nicht freigegeben werden')
+  await expect(page.getByTestId('bot-source-excluded-warehouse')).toContainText('vom Server als schreibend markiert')
+})
+
+test('paused after refusals: the note, the readable log; a settings change resumes (0.11.2)', async ({ page }) => {
+  await page.clock.setFixedTime(FIXED)
+  await page.goto('/demo?bot=paused&settings=bot')
+  const note = page.getByTestId('bot-paused').filter({ visible: true })
+  await expect(note).toContainText('Mat pausiert bis', { timeout: 20_000 })
+  await expect(note).toContainText('permission_denied')
+  const log = page.getByTestId('bot-log').filter({ visible: true })
+  await expect(log).toContainText('Hermes hat den Lauf abgelehnt (permission_denied): die Verbindung zum Gateway darf in seiner Session nicht handeln')
+  await expect(log).toContainText('Pausiert')
+  await page.getByTestId('bot-autonomy-cautious').filter({ visible: true }).click()
+  await expect(note).toHaveCount(0)
+  await expect(log).toContainText('Fortgesetzt')
+})
+
 test('Settings → Mat: the note after the 0.11.1 migration, dismissible; the model lives in his profile', async ({ page }) => {
   await open(page, 'settings=bot')
   const note = page.getByTestId('bot-migration-note').filter({ visible: true })
@@ -251,6 +300,14 @@ for (const scheme of SCHEMES) {
       await page.getByTestId('bot-source-review-database').filter({ visible: true }).scrollIntoViewIfNeeded()
       await shot('settings-mat-sources-review')
       await page.getByTestId('bot-source-cancel-database').filter({ visible: true }).click()
+      await page.getByTestId('bot-source-toggle-secrets').filter({ visible: true }).click()
+      await page.getByTestId('bot-source-tools-secrets').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-sources-tools')
+      await page.getByTestId('bot-source-toggle-secrets').filter({ visible: true }).click()
+      await page.getByTestId('bot-source-toggle-warehouse').filter({ visible: true }).click()
+      await page.getByTestId('bot-source-tools-warehouse').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-sources-none')
+      await page.getByTestId('bot-source-toggle-warehouse').filter({ visible: true }).click()
       await page.getByTestId('bot-profile-group').filter({ visible: true }).scrollIntoViewIfNeeded()
       await shot('settings-mat-migration-note')
       await page.getByTestId('bot-skill-open-judging-board-events').filter({ visible: true }).click()
@@ -260,6 +317,11 @@ for (const scheme of SCHEMES) {
       await shot('settings-mat-memory')
       await page.getByTestId('bot-log').filter({ visible: true }).scrollIntoViewIfNeeded()
       await shot('settings-mat-log')
+      await page.goto('/demo?bot=paused&settings=bot')
+      await expect(page.getByTestId('bot-paused').filter({ visible: true })).toBeVisible({ timeout: 20_000 })
+      await shot('settings-mat-paused')
+      await page.getByTestId('bot-log').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-log-refused')
       await open(page, 'tab=board')
       await expect(page.getByTestId('board-columns').or(page.getByTestId('board-pager'))).toBeVisible({ timeout: 20_000 })
       await shot('board')

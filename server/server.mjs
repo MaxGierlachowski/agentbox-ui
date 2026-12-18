@@ -52,7 +52,7 @@ import { LiveStream, buildReader } from './src/live.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
 import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
-import { archiveBotSkill, ensureBotConfig, listBotSkills, memoryEntries, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
+import { archiveBotSkill, ensureBotConfig, listBotSkills, memoryEntries, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
 import { grantedSources, listDataSources, readState as readBotState, reduceBotMcp, setDataSource, writeState as writeBotState } from './src/system-bot-sources.mjs';
 import { listToolsForGrant } from './src/library/probe.mjs';
 import { fileURLToPath } from 'node:url';
@@ -1293,6 +1293,7 @@ let botProfileBusy = null;
 // The bot's profile, made Mat's own (ADR 0034, 0035), once per process and after the profile is created:
 //   1. a profile from 0.11.0 (or a clone whose reset did not finish) is reset once: the user's memory and skills
 //      out (backup-0.11.1/), see resetFromClone;
+//      0.11.2: what a 0.11.1 migration left in USER.md goes too (resetLeftoverUser);
 //   2. its MCP servers reduced to the read-only grants (every other server off; never one switched on);
 //   3. the learning switches, approvals and the toolsets that are off (ensureBotConfig).
 let botConfigDone = false;
@@ -1304,6 +1305,8 @@ function prepareBotProfile({ fresh = false } = {}) {
       const r = resetFromClone(botProfile.home, HERMES_HOME, { fresh });
       console.log(`${tag} ${fresh ? 'new profile made Mat\'s own' : 'migrated to 0.11.1 (backup in backup-0.11.1/, config.yaml.pre-0.11.1)'}: memory ${r.memoryRemoved} removed / ${r.memoryKept} kept, USER.md ${r.userRemoved} removed, skills ${r.skillsMoved.length} ${fresh ? 'removed' : 'moved'} / ${r.skillsKept.length} kept (${r.skillsKept.join(', ') || '-'}), ${r.usageDropped} usage records dropped${r.ledger ? ', curator ledger moved' : ''}`);
     }
+    const leftover = resetLeftoverUser(botProfile.home);
+    if (leftover != null) console.log(`${tag} USER.md: ${leftover ? `${leftover} entries left from the clone removed (backup in backup-0.11.1/)` : 'nothing left from the clone'} (0.11.2)`);
     for (const c of reduceBotMcp(botProfile.home)) console.log(`${tag} mcp_servers.${c.server}: ${c.change}`);
     const changed = ensureBotConfig(botProfile.home);
     if (changed.length) console.log(`${tag} set ${changed.join(', ')} in config.yaml`);
@@ -1334,6 +1337,7 @@ async function ensureBotProfile() {
       }
       Object.assign(botProfile, { mode: 'profile', error: null });
       console.log(`system-bot: created Hermes profile ${botProfile.name}`);
+      systemBot?.resume('profile');
       prepareBotProfile({ fresh: true });
       // The model the user picked for Mat before the profile existed goes into it.
       if (settings.models.systemBot) try { writeBotModel(botProfile.home, settings.models.systemBot, HERMES_HOME); } catch (err) { console.warn(`system-bot: model: ${err.message}`); }
@@ -1572,11 +1576,23 @@ systemBot = new SystemBot(cfg.dataDir, {
   talk: botTalk,
   review: botReview,
   sources: () => botSources(),
+  // Runs paused after gateway refusals in a row: one inbox entry per streak (the note is in Settings → Mat).
+  paused: (pz) => {
+    const name = settings.systemBot.name;
+    const code = `${pz.code}${pz.detail ? `: ${pz.detail}` : ''}`;
+    inbox.add(parseNotify({ title: t('botPausedTitle', { name }), group: 'Agentbox UI', level: 'warn', text: t('botPausedText', { name, n: pz.count, code, min: Math.round((pz.until - pz.at) / 60e3) }) }));
+    pushInbox();
+  },
   // A conversation changed: its feed entry, and the open thread refetches.
   changed: (postId) => { if (quick.has(postId)) { broadcast('quick', botPostItem(postId)); broadcast('reload', { id: postId, final: !systemBot?.convo(postId)?.running }); } },
 });
 events.on('event', (e) => systemBot.offer(e));
+// The bot's sessions live in its own Hermes profile: every gateway call about one names that profile (see
+// HermesGateway#call), also for sessions from before a restart (a conversation goes on in its session).
+gateway.profileOf = (id) => (botProfile.mode === 'profile' && systemBot.isOwn(id) ? botProfile.name : null);
 function systemBotSettingsChanged(now, before) {
+  // A change of the settings may be what fixes refused runs: a paused bot tries again.
+  systemBot?.resume('settings');
   systemBot?.schedule();
   if (now.systemBot.enabled && !before.systemBot.enabled) ensureBotProfile().catch(() => {});
 }
@@ -2297,6 +2313,7 @@ const server = http.createServer(async (req, res) => {
         let r;
         try { r = setDataSource({ botHome: botProfile.home, servedHome: HERMES_HOME, name, level: b?.level, tools: b?.tools, known: botProbed[name] || null }); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
         console.log(`system-bot: data source ${name} for ${botProfile.name}: ${r.level === 'read' ? `read-only, ${r.tools.length} tools (${r.tools.join(', ')})` : 'off'} (${actor})`);
+        systemBot.resume('profile');
         mcpReloadDue = true;
         reloadMcp();
         return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
