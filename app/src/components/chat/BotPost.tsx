@@ -13,7 +13,7 @@ import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { botPostChoice } from '@/lib/store'
 import { showTab, showThread } from '@/lib/nav'
-import { t } from '@/lib/i18n'
+import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 
@@ -42,7 +42,7 @@ export function actionText(a: Pick<BotAction, 'kind' | 'column' | 'title'>) {
     case 'draft': return t('Entwurf angelegt')
     case 'create': return t('Karte angelegt und gestartet')
     case 'chat': return t('Chat gestartet')
-    case 'hermes': return t('Hermes geändert')
+    case 'hermes': return a.title?.startsWith('agentbox.') ? t('Agentbox UI geändert') : t('Hermes geändert')
   }
 }
 
@@ -60,6 +60,7 @@ export function BotMessage({ item }: { item: QuickChat }) {
     <View className="gap-1" testID={`bot-message-${item.id}`}>
       <Text selectable={D} className={D ? 'text-sm leading-5' : 'text-touch leading-6'} numberOfLines={long && !open ? BOT_PREVIEW_LINES : undefined} testID={`bot-text-${item.id}`}>{text}</Text>
       {open && !!details && <Text selectable={D} className={cn('text-muted-foreground', D ? 'text-xs leading-5' : 'text-sm leading-6')} testID={`bot-details-${item.id}`}>{details}</Text>}
+      {!!item.bot?.heldAt && <Text className="text-label text-muted-foreground" testID={`bot-held-${item.id}`}>{t('Wegen des Tagesbudgets zurückgehalten seit {when}', { when: relTime(item.bot.heldAt / 1000) })}</Text>}
       {long && (
         <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" className="self-start" testID={`bot-more-${item.id}`}>
           <Text className="text-label font-medium text-primary">{open ? t('Weniger anzeigen') : t('Mehr anzeigen')}</Text>

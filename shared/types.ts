@@ -176,6 +176,8 @@ export type BotPost = {
   withdrawn?: { at: number; reason: string }
   /** "Later" asks again after this many minutes. */
   laterMinutes?: number
+  /** 0.12.1: held back by the daily budget since then (ms), shown now. */
+  heldAt?: number
   actions: BotAction[]
   /** The user's answer: undone (its actions), yes (an action) / no / later; withdrawn = resolved by itself; null = open. */
   state: 'undone' | 'yes' | 'no' | 'later' | 'withdrawn' | null
@@ -280,6 +282,7 @@ export type BotLogEntry = {
   types?: string[]
   title?: string
   outcome: 'posted' | 'silent' | 'acted' | 'muted' | 'resolved' | 'withdrawn' | 'restored' | 'learned' | 'migrated' | 'unchanged' | 'budget' | 'pause' | 'duplicate' | 'bad-answer' | 'error' | 'stale' | 'refused' | 'declined' | 'conversation' | 'review' | 'paused' | 'resumed'
+    | 'held' | 'expired' | 'dropped' | 'rule-rejected' | 'rule-removed'
   /** Why the post policy turned a decision into no post (FYI, acted, no actions). */
   downgraded?: string
   /** Hermes' gateway refused the run (its reason code, e.g. permission_denied); `reason` says it in English. */
@@ -291,6 +294,10 @@ export type BotLogEntry = {
   actions?: number
   cardId?: string
   postId?: string
+  /** 0.12.1: a message for an agent that claimed an approval the user never gave was replaced by the user's words. */
+  relayFixed?: string
+  /** 0.12.1: a post the daily budget held back since then (ms), posted now. */
+  held?: number
 }
 /** A refusal of Hermes' gateway: its reason code (permission_denied, profile_mismatch, …) and detail. */
 export type BotRefusal = { code: string; detail?: string }
@@ -298,15 +305,29 @@ export type BotActionEntry = Omit<BotAction, 'undone'> & { at: number; cardId: s
   /** kind 'hermes': the change of Hermes (ADR 0037), what it was and what it is now. */
   before?: { op?: string; target?: string; was?: unknown; now?: unknown } | null }
 /** `match`: a mute ("you do not need to tell me this"): similar events stay silent. */
-export type BotRule = { id: string; text: string; at: number; by: 'bot' | 'user'; match?: { types: string[]; source?: string; group?: string; words?: string[] } }
-/** A built-in rule (ADR 0037): part of the product, shown read-only. */
-export type BotBuiltinRule = { id: string; title: string; text: string }
+export type BotRule = { id: string; text: string; at: number; by: 'bot' | 'user'; match?: { types: string[]; source?: string; group?: string; words?: string[] }
+  /** 0.12.1: where Mat learned it (the run's event key and title; feedback or a run; unchecked: the model check had no answer). */
+  origin?: BotRuleOrigin }
+export type BotRuleOrigin = { key: string; title?: string; runId?: string; kind?: 'run' | 'feedback'; at: number; unchecked?: boolean }
+/** A rule Mat wanted to keep and the check refused (0.12.1): against a built-in rule, or about one case only. */
+export type BotRejectedRule = { at: number; text: string; kind: 'contradiction' | 'specific' | 'empty'; why: string; rule?: string; by: 'check' | 'migration'; origin?: BotRuleOrigin }
+/** A post the daily budget held back (0.12.1): shown once the budget allows, or now by the user. */
+export type BotPendingPost = { id: string; at: number; involve: 'propose' | 'release' | 'ask'; message: string; title: string | null }
+/** A built-in rule (ADR 0037): part of the product, shown read-only in the UI language (0.12.1: title/textDe German, titleEn/text English). */
+export type BotBuiltinRule = { id: string; title: string; titleEn?: string; text: string; textDe?: string }
 export type SystemBotStatus = {
   enabled: boolean
   name: string
   running: boolean
   queued: number
+  /** Posts today that count against the budget (proposals and releases, 0.12.1). */
   postsToday: number
+  /** Questions (approvals, failures) today: never counted, never held back. */
+  asksToday?: number
+  /** Posts the budget held back. */
+  pending?: BotPendingPost[]
+  /** Learned rules the check refused, newest first. */
+  rejected?: BotRejectedRule[]
   log: BotLogEntry[]
   actions: BotActionEntry[]
   rules: BotRule[]

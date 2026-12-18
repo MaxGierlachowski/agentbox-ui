@@ -53,6 +53,8 @@ import { LiveStream, buildReader } from './src/live.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
 import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
+import { relayCheck } from './src/mat-policy.mjs';
+import { AgentboxAdmin } from './src/agentbox-admin.mjs';
 import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureMatBasics, listBotSkills, memoryEntries, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
 import { grantedSources, listDataSources, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, writeState as writeBotState } from './src/system-bot-sources.mjs';
 import { listToolsForGrant } from './src/library/probe.mjs';
@@ -140,6 +142,10 @@ const botWaiters = new Map();
 const botProfile = { name: botProfileName(profileOf(HERMES_HOME)), home: path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME))), mode: 'off', error: null, failedAt: 0 };
 // Mat's local Hermes administration (ADR 0037): Hermes' own CLI, fixed argv, the profile's HERMES_HOME.
 const hermesAdmin = new HermesAdmin({ bin: cfg.library.hermesBin, homes: () => ({ served: HERMES_HOME, own: fs.existsSync(botProfile.home) ? botProfile.home : null }) });
+// 0.12.1: Mat administers Agentbox UI itself too: settings, plugins, the served profile's skills (made on first use:
+// settings, the plugin host and the library exist by then).
+let agentboxAdminObj = null;
+const agentboxAdmin = () => (agentboxAdminObj ||= new AgentboxAdmin({ settings, plugins, library, target: () => servedTarget(), backupDir: path.join(cfg.dataDir, 'system-bot-backups') }));
 // Snoozed board cards (ADR 0026) and Chat-tab entries (ADR 0027): hidden until their time or new activity.
 // A card's snooze is kept in board.json, a feed entry's in quick-chat.json; one timer for both.
 const snoozes = new Snoozes([board, quick], { storeOf: (id) => (quick.has(id) ? quick : board) });
@@ -1396,6 +1402,20 @@ async function botRun({ prompt, title, model, provider }) {
   return { text: await reply, sessionId: id };
 }
 
+/**
+ * The model judge of a rule Mat wants to keep (0.12.1): one hidden session in his profile WITHOUT tools
+ * (`toolsets: []`), the check prompt, the reply text (null on timeout or error).
+ */
+async function botJudge(prompt) {
+  if (!gateway.connected) return null;
+  const profile = await ensureBotProfile();
+  const { id } = await gateway.createSession({ title: `${settings.systemBot.name} · rule check`, hidden: true, toolsets: [], ...(profile ? { profile } : {}) });
+  systemBot.addSession(id);
+  const reply = botReply(id);
+  try { await gateway.submit(id, { text: prompt }); } catch (err) { botWaiters.get(id)?.resolve(null); throw err; }
+  return reply;
+}
+
 /** Waits for the final reply of the bot's session `id` (null on timeout or error). */
 function botReply(id) {
   return new Promise((resolve) => {
@@ -1541,7 +1561,7 @@ function botWithdrawPost(postId, reason) {
 async function botUndo(a) {
   if (a.kind === 'hermes') {
     if (!a.before?.undo) return false;
-    const r = await hermesAdmin.undo(a.before.undo);
+    const r = String(a.before.undo.op || '').startsWith('ab') ? await agentboxAdmin().undo(a.before.undo) : await hermesAdmin.undo(a.before.undo);
     console.log(`system-bot: undone ${a.title} (${r.kind})`);
     return true;
   }
@@ -1569,10 +1589,11 @@ async function botUndo(a) {
 }
 
 /** A post in the Chat tab: a feed entry of its own (no session until the user replies), and a push. */
-function botPost({ name, involve, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason }) {
+function botPost({ name, involve, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason, heldAt = null }) {
   const id = `${BOT_POST}${crypto.randomUUID()}`;
   // The full text, never cut (0.12.0); the feed shows it collapsed with "Mehr anzeigen".
-  quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), actions, runId, reason, state: null } });
+  // heldAt: a proposal the daily budget held back since then (0.12.1), shown now.
+  quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), ...(heldAt ? { heldAt } : {}), actions, runId, reason, state: null } });
   broadcast('quick', botPostItem(id));
   if (push) notify({ category: 'systemBot', source: 'hermes', urgent: involve === 'ask', title: name, body: truncate(message, 160), tag: `sysbot:${id}`, url: `#/chat/${encodeURIComponent(id)}`, ttl: 86400 });
   console.log(`system-bot: ${name} ${involve}: "${truncate(message, 100)}"${push ? '' : ' (quiet)'}`);
@@ -1653,6 +1674,7 @@ systemBot = new SystemBot(cfg.dataDir, {
   review: botReview,
   sources: () => botSources(),
   fresh: ({ cardId, since }) => botResolved(cardId, since),
+  judgeRule: (prompt) => botJudge(prompt),
   withdraw: (postId, reason) => botWithdrawPost(postId, reason),
   // Runs paused after gateway refusals in a row: one inbox entry per streak (the note is in Settings → Mat).
   paused: (pz) => {
@@ -1672,6 +1694,8 @@ function systemBotSettingsChanged(now, before) {
   // A change of the settings may be what fixes refused runs: a paused bot tries again.
   systemBot?.resume('settings');
   systemBot?.schedule();
+  // A higher budget lets held-back posts out now (0.12.1).
+  if (now.systemBot.budgetPerDay !== before.systemBot.budgetPerDay) systemBot?.flushPending().catch((err) => console.warn(`system-bot: held posts: ${err.message}`));
   if (now.systemBot.enabled && !before.systemBot.enabled) ensureBotProfile().catch(() => {});
 }
 gateway.on('status', (up) => { if (up && settings.systemBot.enabled) ensureBotProfile().catch(() => {}); });
@@ -1714,6 +1738,22 @@ function botAllowCtx(p) {
   return { userAsked, relay };
 }
 
+/**
+ * The built-in rule "relay" (0.12.1) on a message of the bot into a card: it must not claim an approval the user
+ * never gave (the user's own words: the card thread, the conversation with Mat); sent only because it relays the
+ * user's instruction (autonomy normal, no conversation), it must quote the user's words. Null when fine.
+ */
+function botRelayRefusal(method, p, body, ctx) {
+  const m = method === 'POST' && p.match(/^\/api\/sessions\/([^/]+)\/messages$/);
+  if (!m) return null;
+  const id = decodeURIComponent(m[1]);
+  const said = threadMessages(id).filter((x) => x.role === 'user' && x.text && !(botSent.get(id) && x.ts * 1000 >= botSent.get(id))).map((x) => String(x.text));
+  const convo = systemBot?.running?.convo ? systemBot.convo(systemBot.running.convo) : null;
+  for (const x of convo?.messages || []) if (x.role === 'user') said.push(x.text);
+  const why = relayCheck(body?.text, said, { quote: !!ctx.relay && !ctx.userAsked && settings.systemBot.autonomy !== 'full' });
+  return why ? `not sent: ${why}` : null;
+}
+
 /** The Hermes administration routes of the bot's token (src/hermes-admin.mjs); writes go into its action log. */
 async function hermesAdminRoute(req, p, url) {
   const body = req.method === 'POST' ? (req.jsonBody || {}) : {};
@@ -1726,6 +1766,24 @@ async function hermesAdminRoute(req, p, url) {
   else if (p === '/api/admin/hermes/config') r = await hermesAdmin.config(String(body.op || 'set'), String(body.key || ''), body.value, profile);
   else if ((m = p.match(/^\/api\/admin\/hermes\/plugins\/([^/]+)$/))) r = await hermesAdmin.plugin(decodeURIComponent(m[1]), body.enabled !== false, profile);
   else if ((m = p.match(/^\/api\/admin\/hermes\/mcp\/([^/]+)$/))) { r = await hermesAdmin.mcpServer(decodeURIComponent(m[1]), body.enabled !== false); mcpReloadDue = true; }
+  else throw Object.assign(new Error('not found'), { status: 404 });
+  const a = recordAdmin(r, BOT_ACTOR);
+  return { ok: true, change: r.kind, target: r.target, before: r.before ?? null, after: r.after ?? null, undoable: !!r.undo, actionId: a.id };
+}
+
+/** Mat's administration of Agentbox UI itself (0.12.1, src/agentbox-admin.mjs); writes go into his action log. */
+async function agentboxAdminRoute(req, p, url) {
+  const ab = agentboxAdmin();
+  const body = req.method === 'POST' ? (req.jsonBody || {}) : {};
+  let m;
+  let r;
+  if (p === '/api/admin/agentbox/settings' && req.method === 'GET') return url.searchParams.get('key') ? { key: url.searchParams.get('key'), value: ab.settingGet(url.searchParams.get('key')) } : ab.settingsView();
+  if (p === '/api/admin/agentbox/plugins' && req.method === 'GET') return await ab.pluginsList();
+  if (p === '/api/admin/agentbox/skills' && req.method === 'GET') return { skills: ab.skillsList() };
+  if ((m = p.match(/^\/api\/admin\/agentbox\/skills\/([^/]+)$/)) && req.method === 'GET') return ab.skillRead(decodeURIComponent(m[1]));
+  if (p === '/api/admin/agentbox/settings') r = ab.settingSet(String(body.key || ''), body.value ?? null);
+  else if ((m = p.match(/^\/api\/admin\/agentbox\/plugins\/([^/]+)$/))) r = await ab.plugin(decodeURIComponent(m[1]), { enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined, settings: body.settings ?? null });
+  else if ((m = p.match(/^\/api\/admin\/agentbox\/skills\/([^/]+)$/))) r = ab.skill(decodeURIComponent(m[1]), String(body.op || ''), { files: body.files });
   else throw Object.assign(new Error('not found'), { status: 404 });
   const a = recordAdmin(r, BOT_ACTOR);
   return { ok: true, change: r.kind, target: r.target, before: r.before ?? null, after: r.after ?? null, undoable: !!r.undo, actionId: a.id };
@@ -2225,7 +2283,8 @@ const server = http.createServer(async (req, res) => {
         const why = mcpBodyError(req.jsonBody);
         if (why) return send(res, 400, { error: why });
       }
-      const no = botAllowed(req.method, p, settings.systemBot.autonomy, req.jsonBody, botAllowCtx(p));
+      const allowCtx = botAllowCtx(p);
+      const no = botAllowed(req.method, p, settings.systemBot.autonomy, req.jsonBody, allowCtx) || botRelayRefusal(req.method, p, req.jsonBody, allowCtx);
       if (no) {
         systemBot.note({ key: 'tools', outcome: 'refused', reason: `${req.method} ${p}: ${no}` });
         return send(res, 403, { error: no });
@@ -2240,6 +2299,10 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/admin/hermes/')) {
       if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers Hermes through this route' });
       try { return send(res, 200, await hermesAdminRoute(req, p, url)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+    }
+    if (p.startsWith('/api/admin/agentbox/')) {
+      if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers Agentbox UI through this route' });
+      try { return send(res, 200, await agentboxAdminRoute(req, p, url)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
     }
 
     // ---- plugins: catalog, settings, views and actions (src/plugins/host.mjs) ----
@@ -2567,6 +2630,19 @@ const server = http.createServer(async (req, res) => {
         const { rules } = await readJson(req);
         if (!Array.isArray(rules)) return send(res, 400, { error: 'rules: a list' });
         systemBot.setRules(rules);
+        return send(res, 200, botStatusView());
+      }
+      // One rule removed with one click (0.12.1), e.g. a rule Mat learned that does not fit.
+      if ((m = p.match(/^\/api\/system-bot\/rules\/([0-9a-f-]{36})$/)) && req.method === 'DELETE') {
+        if (!systemBot.removeRule(m[1])) return send(res, 404, { error: 'not found' });
+        console.log(`system-bot: rule removed (${actor})`);
+        return send(res, 200, botStatusView());
+      }
+      // Posts the daily budget held back (0.12.1): show one now (POST), or drop it (DELETE).
+      if ((m = p.match(/^\/api\/system-bot\/pending\/([0-9a-f-]{36})$/)) && (req.method === 'POST' || req.method === 'DELETE')) {
+        if (!systemBot.data.pending.some((x) => x.id === m[1])) return send(res, 404, { error: 'not found' });
+        if (req.method === 'DELETE') systemBot.dropPending(m[1]);
+        else await systemBot.flushPending({ only: m[1], force: true });
         return send(res, 200, botStatusView());
       }
       // Its Hermes skills and memory (ADR 0034): read, switch off, remove. Only its own profile.

@@ -1,7 +1,7 @@
 // The system bot (Mat, ADR 0032) in demo mode: Settings → Mat with its log, actions and rules, and with
 // /demo?bot=1 two posts in the Chat tab (a report with undo, a question with a proposal). Only DemoBackend
 // uses this; the real bot runs in the backend (server/src/system-bot.mjs).
-import type { BotActionEntry, BotBuiltinRule, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
+import type { BotActionEntry, BotBuiltinRule, BotPendingPost, BotRejectedRule, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
 import { lang } from './i18n'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -12,13 +12,14 @@ type Reply = { status: number; body: unknown }
 
 // The built-in rules (ADR 0037) as the backend sends them (server/src/mat-policy.mjs), shortened for the demo.
 const DEMO_BUILTIN: BotBuiltinRule[] = [
-  { id: 'post-policy', title: 'Posten nur, wenn du handeln oder entscheiden musst', text: 'Post only when the user must decide or act, for a concrete proposal with actions, or for a major release. Status and FYI are never a post.' },
-  { id: 'freshness', title: 'Vor dem Posten prüfen, danach selbst zurückziehen', text: 'Check the newest messages and the agent state before posting; an open post is withdrawn when the card is resolved.' },
-  { id: 'format', title: 'Kurz, mit konkreten Aktionen', text: '1-2 lines of context, then 1-3 concrete actions. The user can answer in their own words, say later or no.' },
-  { id: 'aggregate', title: 'Berichte bündeln, höchstens 3 Vorschläge', text: 'Never relay lists from reports; check what is in progress and compress the rest into at most 3 proposals.' },
-  { id: 'root', title: 'Der Nutzer ist root', text: 'An explicit approval or instruction of the user counts: relay and execute it, never demand proof.' },
-  { id: 'admin', title: 'Hermes und Agentbox UI lokal verwalten', text: 'Cron jobs, config, plugins and MCP entries locally, logged with before/after and undo. Never write to external systems.' },
-  { id: 'sources', title: 'Datenquellen nur lesend, aktiv zum Prüfen', text: 'Data sources are read-only; use them to verify outcomes before posting.' },
+  { id: 'post-policy', title: 'Posten nur, wenn du handeln oder entscheiden musst', titleEn: 'Post only when you must act or decide', text: 'Post only when the user must decide or act, for a concrete proposal with actions, or for a major release. Status and FYI are never a post.', textDe: 'Poste nur, wenn der Nutzer entscheiden oder handeln muss, für einen konkreten Vorschlag mit Aktionen oder bei einem großen Release. Status und FYI sind nie ein Post.' },
+  { id: 'freshness', title: 'Vor dem Posten prüfen, danach selbst zurückziehen', titleEn: 'Check before posting, withdraw afterwards', text: 'Check the newest messages and the agent state before posting; an open post is withdrawn when the card is resolved.', textDe: 'Vor dem Posten die neuesten Nachrichten und den Stand des Agenten lesen; ein offener Post wird zurückgezogen, sobald sich die Karte erledigt.' },
+  { id: 'format', title: 'Kurz, mit konkreten Aktionen', titleEn: 'Short, with concrete actions', text: '1-2 lines of context, then 1-3 concrete actions. The user can answer in their own words, say later or no.', textDe: '1–2 Zeilen Kontext, dann 1–3 konkrete Aktionen. Der Nutzer kann mit eigenen Worten antworten, „Später“ oder „Nein“ sagen.' },
+  { id: 'aggregate', title: 'Berichte bündeln, höchstens 3 Vorschläge', titleEn: 'Bundle reports, at most 3 proposals', text: 'Never relay lists from reports; check what is in progress and compress the rest into at most 3 proposals.', textDe: 'Nie Listen aus Berichten weiterleiten; prüfen, was schon läuft, und den Rest zu höchstens 3 Vorschlägen bündeln.' },
+  { id: 'root', title: 'Der Nutzer ist root', titleEn: 'The user is root', text: 'An explicit approval or instruction of the user counts: relay and execute it, never demand proof.', textDe: 'Eine ausdrückliche Freigabe oder Anweisung des Nutzers gilt: weitergeben und ausführen, nie einen Nachweis verlangen.' },
+  { id: 'relay', title: 'Worte des Nutzers wörtlich weitergeben', titleEn: 'Relay the user\'s words verbatim', text: 'Quote the user\'s own words when relaying an instruction; never add approvals or facts the user did not say.', textDe: 'Beim Weitergeben einer Anweisung die Worte des Nutzers wörtlich zitieren; nie Freigaben oder Fakten dazuerfinden.' },
+  { id: 'admin', title: 'Hermes und Agentbox UI lokal verwalten', titleEn: 'Manage Hermes and Agentbox UI locally', text: 'Cron jobs, config, plugins, MCP entries, Agentbox UI settings and plugins and the user\'s skills locally, logged with before/after and undo. Never write to external systems.', textDe: 'Cron-Jobs, Konfiguration, Plugins, MCP-Einträge, Einstellungen und Plugins von Agentbox UI und die Skills des Nutzers lokal, protokolliert mit vorher/nachher und Rückgängig. Nie in externe Systeme schreiben.' },
+  { id: 'sources', title: 'Datenquellen nur lesend, aktiv zum Prüfen', titleEn: 'Data sources read-only, used to verify', text: 'Data sources are read-only; use them to verify outcomes before posting.', textDe: 'Datenquellen sind nur lesend; vor dem Posten damit Ergebnisse prüfen.' },
 ]
 
 type Post = { id: string; createdAt: number; text: string; bot: Omit<BotPost, 'actions'> & { actions: string[] }; snoozedUntil?: number; archivedAt?: number }
@@ -31,6 +32,8 @@ export class DemoBot {
   private actions: BotActionEntry[] = []
   private log: BotLogEntry[] = []
   private rules: BotRule[] = []
+  private rejected: BotRejectedRule[] = []
+  private pending: BotPendingPost[] = []
   private convos = new Map<string, { messages: ConvoMsg[]; running: boolean }>()
   private skills: (BotSkill & { text: string })[] = []
   private memory: string[] = []
@@ -44,7 +47,7 @@ export class DemoBot {
   private paused: SystemBotStatus['paused'] = null
 
   /** on: the bot switched on, with its posts and history (/demo?bot=1). `move`: the board change of its report. */
-  constructor(on: boolean, private board: Board, { paused = false }: { paused?: boolean } = {}) {
+  constructor(on: boolean, private board: Board, { paused = false, held = false }: { paused?: boolean; held?: boolean } = {}) {
     this.settings = {
       models: { chat: null, systemBot: null },
       systemBot: {
@@ -57,7 +60,7 @@ export class DemoBot {
     const ms = (s: number) => s * 1000
     this.actions = [{ id: 'demo-act-1', at: ms(T - 1500), runId: 'r1', kind: 'move', cardId: 'demo-weekly', title: board.title('demo-weekly') || '', column: 'done', undoable: true, postId: 'sysbot:demo-1' }]
     this.rules = [
-      { id: 'demo-rule-1', text: L('Nightly backup reports: only report failures.', 'Nächtliche Backup-Meldungen: nur Fehler melden.'), at: ms(T - 86400 * 3), by: 'bot' },
+      { id: 'demo-rule-1', text: L('Nightly backup reports: only report failures.', 'Nächtliche Backup-Meldungen: nur Fehler melden.'), at: ms(T - 86400 * 3), by: 'bot', origin: { key: 'cron:Nightly backup', title: L('Nightly backup', 'Nächtliches Backup'), kind: 'feedback', at: ms(T - 86400 * 3) } },
       { id: 'demo-rule-2', text: L('Never move release cards to Done on my behalf.', 'Release-Karten nie für mich auf Done schieben.'), at: ms(T - 86400), by: 'user' },
     ]
     this.log = [
@@ -65,8 +68,17 @@ export class DemoBot {
       { at: ms(T - 900), key: 'cron:Nightly backup', types: ['inbox'], title: L('Nightly backup', 'Nächtliches Backup'), outcome: 'silent', involve: 'silent', confidence: 95, reason: L('backup ok; rule: report failures only', 'Backup ok; Regel: nur Fehler melden') },
       { at: ms(T - 1500), key: 'card:demo-weekly', types: ['turn.done'], title: board.title('demo-weekly') || '', outcome: 'posted', involve: 'report', confidence: 91, reason: L('summary complete, nothing open', 'Bericht vollständig, nichts offen'), actions: 1, postId: 'sysbot:demo-1' },
       { at: ms(T - 2400), key: 'card:demo-research', types: ['column'], title: board.title('demo-research') || '', outcome: 'unchanged', reason: L('same state as last time: no model call', 'gleicher Stand wie zuletzt: kein Modell-Aufruf') },
-      { at: ms(T - 3600), key: 'notify:shop', types: ['inbox'], title: L('New order', 'Neue Bestellung'), outcome: 'budget', involve: 'report', reason: L('daily budget reached', 'Tagesbudget erreicht') },
+      { at: ms(T - 3600), key: 'notify:shop', types: ['inbox'], title: L('New order', 'Neue Bestellung'), outcome: 'held', involve: 'propose', reason: L('daily budget reached: held back, shown once the budget allows', 'Tagesbudget erreicht: zurückgehalten, kommt, sobald das Budget es erlaubt') },
+      { at: ms(T - 4000), key: 'card:demo-logs', title: board.title('demo-logs') || '', outcome: 'rule-rejected', reason: L('rule not kept (contradicts the built-in rule "root")', 'Regel nicht übernommen (widerspricht der Grundregel „root“)') },
     ]
+    this.rejected = [
+      { at: ms(T - 4000), text: L('Hold back production deploys until a second person approves, even when told to go on.', 'Prod-Deploys zurückhalten, bis eine zweite Person freigibt, auch wenn ich „weiter“ sage.'), kind: 'contradiction', rule: 'root', why: 'contradicts the built-in rule "root"', by: 'check' },
+      { at: ms(T - 5000), text: L('Do not ask again about the flag new_checkout_v2.', 'Nicht noch einmal nach dem Flag new_checkout_v2 fragen.'), kind: 'specific', why: 'about one specific case (a single card, flag, ticket or job), not a generic rule', by: 'check' },
+    ]
+    this.pending = [
+      { id: 'demo-pending-1', at: ms(T - 3600), involve: 'propose', message: L('3 cards have waited for a week without activity. Archive them?', '3 Karten warten seit einer Woche ohne Aktivität. Archivieren?'), title: L('Stale cards', 'Liegengebliebene Karten') },
+    ]
+    if (held) this.showHeld(this.pending[0])
     this.posts.set('sysbot:demo-1', {
       id: 'sysbot:demo-1', createdAt: T - 1500,
       text: L('The weekly summary is complete and in the thread; I moved the card to Done. Next: share it in the team channel.', 'Der Wochenbericht ist vollständig und steht im Thread; ich habe die Karte auf Done geschoben. Als Nächstes: im Team-Channel teilen.'),
@@ -223,7 +235,7 @@ export class DemoBot {
   status(): SystemBotStatus {
     const s = this.settings.systemBot
     return {
-      enabled: s.enabled, name: s.name, running: false, queued: 0, postsToday: s.enabled ? 2 : 0, log: this.log, actions: this.actions, rules: this.rules,
+      enabled: s.enabled, name: s.name, running: false, queued: 0, postsToday: s.enabled ? 2 : 0, asksToday: s.enabled ? 2 : 0, pending: this.pending, rejected: this.rejected, log: this.log, actions: this.actions, rules: this.rules,
       profile: { name: 'default-mat', mode: s.enabled ? 'profile' : 'off', error: null },
       memory: this.memory.length ? this.memory.join('\n§\n') : null,
       memoryEntries: this.memory.map((text, index): BotMemoryEntry => ({ index, id: memId(text), text })),
@@ -233,6 +245,15 @@ export class DemoBot {
       paused: this.paused,
       migration: this.migrationNote ? { version: '0.11.1', at: new Date().toISOString(), memoryRemoved: 16, skillsMoved: 65, backup: 'backup-0.11.1' } : null,
     }
+  }
+
+  /** A held-back proposal posted (what "Jetzt zeigen" does; /demo?bot=held starts with it shown). */
+  private showHeld(it: BotPendingPost) {
+    this.pending = this.pending.filter((x) => x !== it)
+    const id = `sysbot:demo-held-${it.id}`
+    this.posts.set(id, { id, createdAt: now(), text: it.message, bot: { name: 'Mat', involve: 'propose', proposal: null, actions: [], state: null, heldAt: it.at,
+      choices: [{ id: 'a1', label: L('Archive the 3 cards', 'Die 3 Karten archivieren'), do: 'archive', cardId: 'demo-research' }] } })
+    return id
   }
 
   /** The bot's routes of the demo backend; null when the path is not one of them. */
@@ -298,6 +319,18 @@ export class DemoBot {
     if (p === '/api/system-bot/rules' && method === 'PUT') {
       const list = Array.isArray(body.rules) ? body.rules as (string | { id?: string; text: string })[] : []
       this.rules = list.map((r, i) => (typeof r === 'string' ? { id: `demo-rule-u${i}-${now()}`, text: r, at: Date.now(), by: 'user' as const } : this.rules.find((x) => x.id === r.id && x.text === r.text) || { id: r.id || `demo-rule-u${i}-${now()}`, text: r.text, at: Date.now(), by: 'user' as const })).filter((r) => r.text.trim())
+      return { status: 200, body: this.status() }
+    }
+    if ((m = p.match(/^\/api\/system-bot\/rules\/([^/]+)$/)) && method === 'DELETE') {
+      const before = this.rules.length
+      this.rules = this.rules.filter((r) => r.id !== decodeURIComponent(m![1]))
+      return this.rules.length < before ? { status: 200, body: this.status() } : { status: 404, body: { error: 'not found' } }
+    }
+    if ((m = p.match(/^\/api\/system-bot\/pending\/([^/]+)$/)) && (method === 'POST' || method === 'DELETE')) {
+      const it = this.pending.find((x) => x.id === decodeURIComponent(m![1]))
+      if (!it) return { status: 404, body: { error: 'not found' } }
+      if (method === 'POST') this.board.emit?.('quick', this.item(this.showHeld(it)))
+      else this.pending = this.pending.filter((x) => x !== it)
       return { status: 200, body: this.status() }
     }
     if ((m = p.match(/^\/api\/system-bot\/actions\/([^/]+)\/undo$/)) && method === 'POST') {

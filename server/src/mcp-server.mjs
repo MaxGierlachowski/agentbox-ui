@@ -266,6 +266,25 @@ export const ADMIN_TOOLS = [
     inputSchema: { type: 'object', required: ['name', 'enabled'], properties: { name: { type: 'string' }, enabled: { type: 'boolean' } } },
     annotations: { title: 'MCP server on/off', destructiveHint: false },
   },
+  // 0.12.1: Agentbox UI itself (server/src/agentbox-admin.mjs).
+  {
+    name: 'agentbox_settings',
+    description: 'Read (op get) or change (op set) one Agentbox UI setting, e.g. models.chat (the default model for new chats: {"model": "…", "provider": "…"} or null). Your own settings (switch, autonomy, limits, your model) are the user\'s and refused.',
+    inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['get', 'set'] }, key: { type: 'string' }, value: { type: ['object', 'string', 'number', 'boolean', 'null'] } } },
+    annotations: { title: 'Agentbox UI settings', destructiveHint: false },
+  },
+  {
+    name: 'agentbox_plugin',
+    description: 'List Agentbox UI plugins (op list), or switch one on/off and change its settings (op set). Secrets and consent to capabilities stay the user\'s: a plugin that needs consent stays off.',
+    inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['list', 'set'] }, id: { type: 'string' }, enabled: { type: 'boolean' }, settings: { type: 'object', description: 'setting key → value (no secrets)' } } },
+    annotations: { title: 'Agentbox UI plugins', destructiveHint: false },
+  },
+  {
+    name: 'agentbox_skill',
+    description: 'The skills of the user\'s Hermes profile: list, read, enable, disable, edit (files: {"SKILL.md": "…"}) or delete (a backup is kept; undo restores it). Logged with before/after.',
+    inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['list', 'read', 'enable', 'disable', 'edit', 'delete'] }, name: { type: 'string' }, files: { type: 'object', description: 'edit: file path → new text (null removes the file)' } } },
+    annotations: { title: 'Skills of the user\'s profile', destructiveHint: true },
+  },
 ];
 
 const changeText = (r) => `${r.change} ${r.target}: ${JSON.stringify(r.before)} → ${JSON.stringify(r.after)}${r.undoable ? ' (undo in Settings → Mat)' : ''}`;
@@ -450,6 +469,31 @@ export async function runTool(name, args, api) {
       return changeText(await api('POST', `/api/admin/hermes/plugins/${enc(str(args.name, 'name'))}`, { enabled: args.enabled !== false, profile: args.profile === 'own' ? 'own' : 'served' }));
     case 'hermes_mcp_server':
       return changeText(await api('POST', `/api/admin/hermes/mcp/${enc(str(args.name, 'name'))}`, { enabled: args.enabled !== false }));
+    case 'agentbox_settings': {
+      if (!args.op || args.op === 'get') {
+        const r = await api('GET', `/api/admin/agentbox/settings${args.key ? `?key=${enc(String(args.key))}` : ''}`);
+        return args.key ? `${args.key} = ${JSON.stringify(r.value)}` : `Agentbox UI settings: ${JSON.stringify(r.models)}; you may change: ${r.changeable.join(', ')}`;
+      }
+      return changeText(await api('POST', '/api/admin/agentbox/settings', { key: str(args.key, 'key'), value: args.value ?? null }));
+    }
+    case 'agentbox_plugin': {
+      if (!args.op || args.op === 'list') {
+        const r = await api('GET', '/api/admin/agentbox/plugins');
+        if (!r.enabled) return 'Plugins are off on this backend.';
+        if (!r.plugins.length) return 'No plugins installed.';
+        return `${r.plugins.length} plugin(s). Fields: id | name | on | state | settings | needs consent\n${r.plugins.map((x) => `${x.id} | ${x.name} | ${x.enabled ? 'on' : 'off'} | ${x.state || '-'} | ${one(JSON.stringify(x.settings), 200)} | ${x.needsConsent.join(', ') || '-'}`).join('\n')}`;
+      }
+      return changeText(await api('POST', `/api/admin/agentbox/plugins/${enc(str(args.id, 'id'))}`, { ...(typeof args.enabled === 'boolean' ? { enabled: args.enabled } : {}), ...(args.settings ? { settings: args.settings } : {}) }));
+    }
+    case 'agentbox_skill': {
+      if (!args.op || args.op === 'list') {
+        const r = await api('GET', '/api/admin/agentbox/skills');
+        return `${r.skills.length} skill(s) of the user's profile. Fields: name | on | category | description\n${r.skills.map((x) => `${x.name} | ${x.enabled ? 'on' : 'off'} | ${x.category || '-'} | ${one(x.description, 120)}`).join('\n')}`;
+      }
+      const name = str(args.name, 'name');
+      if (args.op === 'read') { const r = await api('GET', `/api/admin/agentbox/skills/${enc(name)}`); return `${name} (${r.enabled === false ? 'off' : 'on'}), files: ${(r.files || []).map((f) => f.path).join(', ')}\n\n${r.skillMd || ''}`; }
+      return changeText(await api('POST', `/api/admin/agentbox/skills/${enc(name)}`, { op: args.op, ...(args.files ? { files: args.files } : {}) }));
+    }
     default:
       throw new Error(`unknown tool: ${name}`);
   }

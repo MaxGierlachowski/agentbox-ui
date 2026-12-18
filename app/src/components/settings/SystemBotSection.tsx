@@ -6,8 +6,8 @@
 // (GET/PUT /api/settings, /api/system-bot/*), so every device shows the same.
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { ChevronRight, Lock, PauseCircle, Plus, Trash2, Undo2, X } from 'lucide-react-native'
-import type { BotEventKind, BotLogEntry, BotSkill, HermesSettings, ModelOptions, SettingsView, SystemBotStatus } from '@shared/types'
+import { ChevronRight, Eye, Lock, PauseCircle, Plus, Trash2, Undo2, X } from 'lucide-react-native'
+import type { BotBuiltinRule, BotEventKind, BotLogEntry, BotRule, BotSkill, HermesSettings, ModelOptions, SettingsView, SystemBotStatus } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -18,12 +18,12 @@ import { Badge } from '@/components/ui/badge'
 import { Notice } from '@/components/ui/notice'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { actionText } from '@/components/chat/BotPost'
-import { dismissBotMigrationNote, loadBotSettings, readBotSkill, removeBotMemory, removeBotSkill, saveBotRules, saveBotSettings, toggleBotSkill, undoBotAction } from '@/lib/store'
+import { dismissBotMigrationNote, dropPendingBotPost, loadBotSettings, readBotSkill, removeBotMemory, removeBotRule, removeBotSkill, saveBotRules, saveBotSettings, showPendingBotPost, toggleBotSkill, undoBotAction } from '@/lib/store'
 import { BotDataSources } from './BotDataSources'
 import { confirm } from '@/lib/confirm'
 import { Markdown } from '@/components/Markdown'
 import { DEFAULT_MODEL, decodeChoice, encodeChoice } from '@/lib/models'
-import { relTime, t } from '@/lib/i18n'
+import { lang, relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
@@ -58,6 +58,17 @@ const OUTCOME: Record<string, string> = {
   'bad-answer': 'Unklare Antwort', error: 'Fehler', stale: 'Veraltet', refused: 'Abgelehnt', declined: 'Nicht erlaubt',
   paused: 'Pausiert', resumed: 'Fortgesetzt', acted: 'Selbst erledigt', muted: 'Stumm (Regel)', resolved: 'Erledigt sich', withdrawn: 'Zurückgezogen',
   restored: 'Wiederhergestellt', learned: 'Gelernt', migrated: 'Migriert', conversation: 'Gespräch', review: 'Rückblick',
+  held: 'Zurückgehalten', expired: 'Verfallen', dropped: 'Verworfen', 'rule-rejected': 'Regel abgelehnt', 'rule-removed': 'Regel gelöscht',
+}
+/** A built-in rule in the UI language (0.12.1): German and English are kept in server/src/mat-policy.mjs. */
+export const builtinText = (r: BotBuiltinRule) => (lang === 'de' ? { title: r.title, text: r.textDe || r.text } : { title: r.titleEn || t(r.title), text: r.text })
+const builtinTitle = (list: BotBuiltinRule[] | undefined, id: string) => { const r = list?.find((x) => x.id === id); return r ? builtinText(r).title : id }
+/** Where a rule came from: by the user, or learned by Mat (from which event, by feedback or a run). */
+export function ruleOrigin(r: BotRule, name: string) {
+  if (r.by === 'user') return t('von dir')
+  const o = r.origin
+  if (!o) return t('von {name} gelernt', { name })
+  return o.title ? t('von {name} gelernt, aus „{title}“', { name, title: o.title }) : t('von {name} gelernt', { name })
 }
 /** Why the post policy did not post (server/src/mat-policy.mjs judge), in German. */
 const DOWNGRADED: Record<string, string> = {
@@ -152,7 +163,7 @@ export function SystemBotSection() {
   const rules = status.rules
   const addRule = () => { if (!rule.trim()) return; withStatus(saveBotRules([...rules.map((r) => ({ id: r.id, text: r.text })), rule.trim()])); setRule('') }
   const editRule = (id: string, text: string) => withStatus(saveBotRules(rules.map((r) => ({ id: r.id, text: r.id === id ? text : r.text }))))
-  const dropRule = (id: string) => withStatus(saveBotRules(rules.filter((r) => r.id !== id).map((r) => ({ id: r.id, text: r.text }))))
+  const dropRule = (id: string) => withStatus(removeBotRule(id))
   return (
     <>
       <SettingsGroup
@@ -202,7 +213,7 @@ export function SystemBotSection() {
       </SettingsGroup>
 
       <SettingsGroup title={t('Grenzen')} description={t('Damit er nicht nervt: Ereignisse werden gebündelt, pro Karte gibt es eine Pause, Gleiches wird nicht wiederholt. Fragen kommen immer durch.')}>
-        <SettingRow label={t('Posts pro Tag')} description={t('Darüber schreibt er nur noch ins Log')}>
+        <SettingRow label={t('Vorschläge pro Tag')} description={t('Zählt nur Vorschläge und Releases. Fragen, Freigaben und Fehler kommen immer durch. Was darüber liegt, hält er zurück und zeigt es, sobald das Budget es erlaubt.')}>
           <NumberField value={bot.budgetPerDay} onSave={(budgetPerDay) => setBot({ budgetPerDay })} testID="bot-budget" />
         </SettingRow>
         <SettingRow label={t('Bündeln')} description={t('Wartet so lange auf weitere Ereignisse derselben Karte')}>
@@ -241,8 +252,16 @@ export function SystemBotSection() {
           <Badge variant={status.profile.mode === 'profile' ? 'success' : status.profile.mode === 'fallback' ? 'warning' : 'muted'} size="sm"><Text>{t(PROFILE[status.profile.mode])}</Text></Badge>
         </SettingRow>
         <SettingRow label={t('Heute')} description={status.running ? t('Läuft gerade') : status.queued ? t('{n} Ereignisse warten', { n: status.queued }) : t('Nichts in der Warteschlange')}>
-          <Text className="text-xs text-muted-foreground">{t('{n} von {max} Posts', { n: status.postsToday, max: bot.budgetPerDay })}</Text>
+          <Text className="text-xs text-muted-foreground" testID="bot-today">{[t('{n} von {max} Vorschlägen', { n: status.postsToday, max: bot.budgetPerDay }), status.asksToday ? t('{n} Fragen (zählen nicht)', { n: status.asksToday }) : ''].filter(Boolean).join(' · ')}</Text>
         </SettingRow>
+        {(status.pending || []).map((h) => (
+          <SettingRow key={h.id} testID={`bot-pending-${h.id}`}
+            label={<Text className={cn(D ? 'text-dense' : 'text-touch')} numberOfLines={2}>{h.message}</Text>}
+            description={t('Zurückgehalten (Tagesbudget) {when}{title}', { when: relTime(h.at / 1000), title: h.title ? ` · ${h.title}` : '' })}>
+            <Button variant="outline" size="sm" onPress={() => withStatus(showPendingBotPost(h.id))} testID={`bot-pending-show-${h.id}`}><Icon as={Eye} size={14} /><Text>{t('Jetzt zeigen')}</Text></Button>
+            <Button variant="ghost" size="icon" onPress={() => withStatus(dropPendingBotPost(h.id))} accessibilityLabel={t('Verwerfen')} testID={`bot-pending-drop-${h.id}`}><Icon as={X} size={14} tone="muted-foreground" /></Button>
+          </SettingRow>
+        ))}
       </SettingsGroup>
 
       <SettingsGroup
@@ -269,16 +288,20 @@ export function SystemBotSection() {
       </SettingsGroup>
 
       <SettingsGroup title={t('Grundregeln (eingebaut)')} description={t('Gehören zu Agentbox UI und gelten in jedem Lauf von {name}. Sie stehen in seiner SOUL und seinem Skill mat-basics und werden bei jedem Start wiederhergestellt; ändern lassen sie sich nicht. Deine eigenen Regeln kommen darunter dazu.', { name: bot.name })} testID="bot-builtin">
-        {(status.builtin || []).map((r) => (
-          <SettingRow key={r.id} testID={`bot-builtin-${r.id}`}
-            label={<View className="flex-row items-center gap-1.5"><Icon as={Lock} size={13} tone="muted-foreground" /><Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')}>{t(r.title)}</Text></View>}
-            description={r.text} stack />
-        ))}
+        {(status.builtin || []).map((r) => {
+          const b = builtinText(r)
+          return (
+            <SettingRow key={r.id} testID={`bot-builtin-${r.id}`}
+              label={<View className="flex-row items-center gap-1.5"><Icon as={Lock} size={13} tone="muted-foreground" /><Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')}>{b.title}</Text></View>}
+              description={b.text} stack />
+          )
+        })}
       </SettingsGroup>
 
       <SettingsGroup title={t('Deine Regeln')} description={t('Kommen zu den Grundregeln dazu: deine eigenen und die, die {name} aus deinem Feedback ableitet. „Stumm“-Regeln entstehen aus „Nein“ oder „brauchst du mir nicht melden“: ähnliche Ereignisse bleiben dann still. Bearbeite oder lösche, was nicht stimmt.', { name: bot.name })} testID="bot-rules">
         {rules.map((r) => (
-          <SettingRow key={r.id} label={<TextField value={r.text} onSave={(text) => editRule(r.id, text)} className="flex-1" testID={`bot-rule-${r.id}`} />} description={[r.match ? t('stumm') : '', r.by === 'user' ? t('von dir') : t('gelernt'), relTime(r.at / 1000)].filter(Boolean).join(' · ')}>
+          <SettingRow key={r.id} testID={`bot-rule-row-${r.id}`} label={<TextField value={r.text} onSave={(text) => editRule(r.id, text)} className="flex-1" testID={`bot-rule-${r.id}`} />} description={[r.match ? t('stumm') : '', ruleOrigin(r, bot.name), relTime(r.at / 1000)].filter(Boolean).join(' · ')}>
+            {r.by === 'bot' && <Badge variant="info" size="sm"><Text>{t('gelernt')}</Text></Badge>}
             <Button variant="ghost" size="icon" onPress={() => dropRule(r.id)} accessibilityLabel={t('Regel löschen')} testID={`bot-rule-delete-${r.id}`}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
           </SettingRow>
         ))}
@@ -286,6 +309,16 @@ export function SystemBotSection() {
           <Button variant="outline" size="sm" onPress={addRule} disabled={!rule.trim()} testID="bot-rule-add"><Icon as={Plus} size={14} /><Text>{t('Hinzufügen')}</Text></Button>
         </SettingRow>
       </SettingsGroup>
+
+      {!!status.rejected?.length && (
+        <SettingsGroup title={t('Abgelehnte Regeln')} description={t('Regeln, die {name} lernen wollte, aber nicht übernommen hat: Sie widersprechen den Grundregeln oder gelten nur für einen einzelnen Fall (eine Karte, ein Flag, ein Ticket).', { name: bot.name })} testID="bot-rejected">
+          {status.rejected.slice(0, 10).map((r, i) => (
+            <SettingRow key={`${r.at}-${i}`} testID={`bot-rejected-${i}`}
+              label={<Text className={cn('text-muted-foreground line-through', D ? 'text-dense' : 'text-touch')}>{r.text}</Text>}
+              description={[r.kind === 'specific' ? t('nur ein Einzelfall') : r.rule ? t('widerspricht „{rule}“', { rule: builtinTitle(status.builtin, r.rule) }) : t('widerspricht den Grundregeln'), relTime(r.at / 1000)].filter(Boolean).join(' · ')} stack />
+          ))}
+        </SettingsGroup>
+      )}
 
       <SettingsGroup title={t('Was {name} getan hat', { name: bot.name })} testID="bot-actions">
         {status.actions.length === 0 && <SettingRow label={t('Noch nichts')} />}

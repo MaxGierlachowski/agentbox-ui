@@ -226,10 +226,10 @@ test('confidence below the threshold: the move is undone and becomes a proposal 
   assert.equal(r.bot.status().actions[0].undone.by, 'confidence');
 });
 
-test('limits: budget per day, pause per key (not for questions), dedupe; quiet hours mute the push only', async () => {
+test('limits: budget per day (proposals and releases only), pause per key (not for questions), dedupe; quiet hours mute the push only', async () => {
   const r = rig({ settings: { budgetPerDay: 2, pauseMinutes: 30 } });
   assert.deepEqual(r.bot.limit({ key: 'k', fingerprint: 'f1', involve: 'report' }), { action: 'post', push: true });
-  r.bot.data.posts.push({ at: NOON, key: 'k', postId: 'sysbot:a', fingerprint: 'f1' });
+  r.bot.data.posts.push({ at: NOON, key: 'k', postId: 'sysbot:a', fingerprint: 'f1', involve: 'propose' });
   r.bot.data.fingerprints.f1 = { postId: 'sysbot:a', at: NOON };
   r.posted.add('sysbot:a');
   assert.equal(r.bot.limit({ key: 'k', fingerprint: 'f1', involve: 'report' }).reason, 'duplicate');
@@ -237,21 +237,29 @@ test('limits: budget per day, pause per key (not for questions), dedupe; quiet h
   assert.equal(r.bot.limit({ key: 'k', fingerprint: 'f1', involve: 'report' }).reason, 'pause');
   assert.equal(r.bot.limit({ key: 'k', fingerprint: 'f2', involve: 'ask' }).action, 'post');
   assert.equal(r.bot.limit({ key: 'other', fingerprint: 'f3', involve: 'report' }).action, 'post');
-  r.bot.data.posts.push({ at: NOON, key: 'x', postId: 'sysbot:b', fingerprint: 'f4' });
-  assert.equal(r.bot.limit({ key: 'other', fingerprint: 'f5', involve: 'ask' }).reason, 'budget');
+  r.bot.data.posts.push({ at: NOON, key: 'x', postId: 'sysbot:b', fingerprint: 'f4', involve: 'release' });
+  assert.equal(r.bot.limit({ key: 'other', fingerprint: 'f5', involve: 'propose' }).reason, 'budget');
+  // 0.12.1: a question never hits the budget.
+  assert.equal(r.bot.limit({ key: 'other', fingerprint: 'f5', involve: 'ask' }).action, 'post');
   // the next day the budget is fresh; at 23:00 the push is quiet
   r.at(new Date(2026, 11, 17, 23, 0).getTime());
-  assert.deepEqual(r.bot.limit({ key: 'other', fingerprint: 'f6', involve: 'ask' }), { action: 'post', push: false });
+  assert.deepEqual(r.bot.limit({ key: 'other', fingerprint: 'f6', involve: 'propose' }), { action: 'post', push: false });
 });
 
-test('over the budget: silent, but the decision is in the log', async () => {
-  const r = rig({ settings: { budgetPerDay: 0 }, replies: [json({ involve: 'ask', message: 'Should this go to Done?' })] });
+test('over the budget: a question still goes out; a proposal is held back and logged', async () => {
+  const r = rig({ settings: { budgetPerDay: 0 }, replies: [json({ involve: 'ask', message: 'Should this go to Done?' }), json({ involve: 'propose', message: 'Archive the stale card?', actions: [{ do: 'archive', cardId: 'c2' }] })] });
   r.bot.offer(ev());
   r.advance(60_000);
   await r.bot.tick();
-  assert.equal(r.posts.length, 0);
-  assert.equal(r.bot.status().log[0].outcome, 'budget');
-  assert.equal(r.bot.status().log[0].message, 'Should this go to Done?');
+  assert.equal(r.posts.length, 1);
+  assert.equal(r.bot.status().log[0].outcome, 'posted');
+  r.bot.offer(ev({ cardId: 'c2', key: 'card:c2', title: 'Stale card' }));
+  r.advance(60_000);
+  await r.bot.tick();
+  assert.equal(r.posts.length, 1);
+  assert.equal(r.bot.status().log[0].outcome, 'held');
+  assert.equal(r.bot.status().log[0].message, 'Archive the stale card?');
+  assert.equal(r.bot.status().pending.length, 1);
 });
 
 // ---------- undo, feedback, rules ----------

@@ -177,7 +177,11 @@ export class HermesGateway extends EventEmitter {
   // caller's mistake: status 400 with Hermes' message instead of a generic 500.
   // `profile` (a Hermes profile name): the gateway hosts the session in that profile's home (its own state.db,
   // memory and skills); the system bot's runs use it (ADR 0032). `hidden`: left out of Hermes' own lists.
-  async createSession({ title, model, provider, profile, hidden = false } = {}) {
+  /**
+   * `toolsets`: an explicit list of toolsets for the session; `[]` = no tools at all, no MCP servers either
+   * (Hermes: an explicitly empty list means zero toolsets, gateway/session_policy.py _resolve_toolsets).
+   */
+  async createSession({ title, model, provider, profile, hidden = false, toolsets } = {}) {
     const snap = await this.call('session.create', {
       source: 'gui',
       cwd: os.homedir(),
@@ -185,6 +189,7 @@ export class HermesGateway extends EventEmitter {
       ...(model && provider ? { model, provider } : {}),
       ...(profile ? { profile } : {}),
       ...(hidden ? { hidden: true } : {}),
+      ...(Array.isArray(toolsets) ? { toolsets: [...toolsets] } : {}),
       request_id: randomUUID(),
       client: { name: 'hermes-ui', version: '0.1.0' },
     }).catch((err) => {
