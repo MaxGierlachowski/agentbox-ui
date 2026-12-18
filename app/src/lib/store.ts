@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import type { AgentInfo, AgentItem, AgentSourceInfo, BotSourcesView, Column, HermesSettings, InboxItem, ModelOptions, OpenItem, OutgoingMessage, QuickChat, QuickProfile, Session, SettingsView, SystemBotStatus, Tab as TabId, ThreadMessage } from '@shared/types'
+import type { AgentInfo, AgentItem, AgentSourceInfo, BotSourceOverrides, BotSourcesView, Column, HermesSettings, InboxItem, ModelOptions, OpenItem, OutgoingMessage, QuickChat, QuickProfile, Session, SettingsView, SystemBotStatus, Tab as TabId, ThreadMessage } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -1066,12 +1066,16 @@ AppState.addEventListener('change', (s) => {
 export { ApiError }
 
 // ---------- the system bot (Mat, ADR 0032) ----------
-/** A button of a post of the system bot: undo what it did, yes / no on its proposal, later (back in 3 h). */
-export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 'later') {
+/**
+ * A button of a post of the system bot: one of its actions ('act' + the action's id), undo what it did, no
+ * (dropped, similar events muted), later (back in 3 h), restore a withdrawn post; 'yes' = a pre-0.12 proposal.
+ */
+export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 'later' | 'act' | 'restore', actionId?: string) {
   try {
-    const { item } = await api<{ item: QuickChat | null }>(`/api/system-bot/posts/${encodeURIComponent(id)}/${choice}`, { method: 'POST' })
+    const { item } = await api<{ item: QuickChat | null }>(`/api/system-bot/posts/${encodeURIComponent(id)}/${choice}${actionId ? `/${encodeURIComponent(actionId)}` : ''}`, { method: 'POST' })
     if (item) putQuick(item)
     if (choice === 'later') toast(t('Kommt in 3 Stunden wieder'))
+    if (choice === 'no') toast(t('Verworfen; ähnliches meldet er nicht mehr'))
     return true
   } catch (err) { handle(err); return false }
 }
@@ -1085,5 +1089,7 @@ export const readBotSkill = (name: string) => api<{ name: string; text: string }
 export const loadBotSources = () => api<BotSourcesView>('/api/system-bot/sources')
 export const probeBotSource = (name: string) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/tools`, { method: 'POST' })
 export const setBotSource = (name: string, level: 'off' | 'read', tools: string[] = []) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}`, { method: 'PUT', json: { level, tools } })
+export const setBotSourceOverrides = (name: string, o: BotSourceOverrides) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/overrides`, { method: 'PUT', json: o })
+export const recommendedBotSources = (apply = false) => api<BotSourcesView>('/api/system-bot/sources-recommended', { method: apply ? 'POST' : 'GET' })
 export const dismissBotMigrationNote = () => api<SystemBotStatus>('/api/system-bot/migration-note', { method: 'DELETE' })
 export const removeBotMemory = (id: string) => api<SystemBotStatus>(`/api/system-bot/memory/${encodeURIComponent(id)}`, { method: 'DELETE' })

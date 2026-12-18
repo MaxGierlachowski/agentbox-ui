@@ -64,6 +64,17 @@ export const SCOPE = [
   ['DELETE', new RegExp(`^/api/(sessions|quick)/${ID}/snooze$`)],
 ];
 
+/** Routes only the system bot's token reaches (ADR 0037): its local Hermes administration. */
+export const BOT_SCOPE = [
+  ['GET', /^\/api\/admin\/hermes\/cron$/],
+  ['POST', /^\/api\/admin\/hermes\/cron\/[\w-]{1,80}$/],
+  ['GET', /^\/api\/admin\/hermes\/config$/],
+  ['POST', /^\/api\/admin\/hermes\/config$/],
+  ['POST', /^\/api\/admin\/hermes\/plugins\/[^/]+$/],
+  ['POST', /^\/api\/admin\/hermes\/mcp\/[^/]+$/],
+];
+export const botOnly = (method, p) => BOT_SCOPE.some(([m, re]) => m === method && re.test(p));
+
 /** May the MCP token call `method path`? */
 export const mcpAllowed = (method, p) => SCOPE.some(([m, re]) => m === method && re.test(p));
 

@@ -109,12 +109,13 @@ test('parseDecision: strict JSON, fenced or bare; invalid answers are null; valu
   assert.equal(parseDecision('{"involve":"shout"}'), null);
   assert.equal(parseDecision('[1,2]'), null);
   const d = parseDecision('Sure:\n```json\n{"involve":"report","message":"Moved it to Done.","confidence":0.92,"reason":"tests green","proposal":{"action":"move","column":"done"},"learn":["a","b","c","d"]}\n```');
-  assert.equal(d.involve, 'report');
+  // 0.12.0: 'report' is the old word for 'act'; a pre-0.12 proposal without a card is no action.
+  assert.equal(d.involve, 'act');
   assert.equal(d.confidence, 92);
   assert.deepEqual(d.proposal, { action: 'move', column: 'done' });
   assert.equal(d.learn.length, 3);
-  // report without a message has nothing to say: silent
-  assert.equal(parseDecision('{"involve":"report","confidence":80}').involve, 'silent');
+  // a question without a message has nothing to say: silent
+  assert.equal(parseDecision('{"involve":"ask","confidence":80}').involve, 'silent');
   // unknown proposal actions and columns are dropped; snooze minutes bounded
   assert.equal(parseDecision('{"involve":"ask","message":"m","proposal":{"action":"delete"}}').proposal, null);
   assert.equal(parseDecision('{"involve":"ask","message":"m","proposal":{"action":"move","column":"trash"}}').proposal, null);
@@ -189,7 +190,7 @@ test('a bad answer is logged and the events are done (no endless retries)', asyn
 
 // ---------- decisions, confidence, limits ----------
 
-test('report with an action: posted with the run\'s actions (undo button); the move stays', async () => {
+test('report with an action (0.12: act): not posted, logged as acted with undo in Settings; the move stays', async () => {
   const r = rig({
     replies: [(o, bot) => {
       bot.recordAction({ kind: 'move', cardId: 'c1', title: 'Deploy check', column: 'done', before: { override: null }, undoable: true });
@@ -199,17 +200,13 @@ test('report with an action: posted with the run\'s actions (undo button); the m
   r.bot.offer(ev());
   r.advance(60_000);
   await r.bot.tick();
-  assert.equal(r.posts.length, 1);
-  assert.equal(r.posts[0].name, 'Mat');
-  assert.equal(r.posts[0].involve, 'report');
-  assert.equal(r.posts[0].actions.length, 1);
-  assert.equal(r.posts[0].cardId, 'c1');
+  assert.equal(r.posts.length, 0);
   assert.equal(r.undone.length, 0);
-  assert.equal(r.bot.status().actions[0].postId, 'sysbot:1');
-  assert.equal(r.bot.status().log[0].outcome, 'posted');
+  assert.equal(r.bot.status().actions[0].undone, undefined);
+  assert.equal(r.bot.status().log[0].outcome, 'acted');
 });
 
-test('confidence below the threshold: the move is undone and becomes a suggestion', async () => {
+test('confidence below the threshold: the move is undone and becomes a proposal with that action', async () => {
   const r = rig({
     replies: [(o, bot) => {
       bot.recordAction({ kind: 'move', cardId: 'c1', column: 'done', before: { override: null }, undoable: true });
@@ -221,8 +218,10 @@ test('confidence below the threshold: the move is undone and becomes a suggestio
   await r.bot.tick();
   assert.equal(r.undone.length, 1);
   assert.equal(r.posts.length, 1);
-  assert.equal(r.posts[0].involve, 'ask');
-  assert.deepEqual(r.posts[0].proposal, { action: 'move', column: 'done' });
+  assert.equal(r.posts[0].involve, 'propose');
+  assert.equal(r.posts[0].choices.length, 1);
+  assert.equal(r.posts[0].choices[0].do, 'move');
+  assert.equal(r.posts[0].choices[0].column, 'done');
   assert.deepEqual(r.posts[0].actions, []);
   assert.equal(r.bot.status().actions[0].undone.by, 'confidence');
 });

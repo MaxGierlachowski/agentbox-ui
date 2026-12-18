@@ -65,7 +65,8 @@ test.before(async () => {
             reviews.push(params);
             const s = botSessions.get(params.session_id);
             const said = (s?.texts || []).join('\n');
-            if (/never ask|don't ask/i.test(said)) {
+            // The user's own words (the built-in rules in every prompt say "never ask again" too).
+            if (/don't ask me/i.test(said)) {
               const home = path.join(hermesHome, 'profiles', 'default-mat');
               fs.mkdirSync(path.join(home, 'memories'), { recursive: true });
               fs.writeFileSync(path.join(home, 'memories', 'MEMORY.md'), 'Finished smoke-test agents without errors: never ask the user, move the card to Done and report it.\n');
@@ -151,7 +152,7 @@ test('off by default: settings say so, events change nothing, the bot token reac
   assert.equal(botSessions.size, 0);
 });
 
-test('a whole run: notice → Mat moves the card to Done through its board tools → a post with undo', async () => {
+test('a whole run: notice → Mat moves the card to Done through its board tools → no post (acted, built-in policy), undo in Settings', async () => {
   let tools;
   answers.push(async (prompt) => {
     assert.match(prompt, /You are Mat/);
@@ -191,7 +192,8 @@ test('a whole run: notice → Mat moves the card to Done through its board tools
 
   const n = await api('/api/notify', { method: 'POST', json: { title: 'Deploy agent finished', group: 'deploys', sessionId: 's-deploy' } });
   assert.equal(n.status, 201);
-  const post = await until(async () => (await api('/api/quick')).body.items.find((x) => x.bot));
+  // Acting is never a post (ADR 0037): the run ends in the log as "acted", its move undoable in Settings.
+  const acted = await until(async () => (await api('/api/system-bot')).body.log.find((e) => e.outcome === 'acted'));
   try {
     const [, s] = [...botSessions.entries()][0];
     assert.equal(s.params.profile, 'default-mat');
@@ -202,62 +204,60 @@ test('a whole run: notice → Mat moves the card to Done through its board tools
     assert.ok(about.some((c) => c.method === 'prompt.submit'));
     assert.ok(about.every((c) => c.params.profile === 'default-mat'), JSON.stringify(about.map((c) => [c.method, c.params.profile])));
     assert.ok(!(await api('/api/system-bot')).body.log.some((e) => e.refusal), 'no refusal in the log');
-    assert.match(post.id, /^sysbot:/);
-    assert.equal(post.message.author, 'system-bot');
-    assert.equal(post.message.text, 'The alpha deploy is through and checked; I moved it to Done.');
-    assert.equal(post.bot.name, 'Mat');
-    assert.equal(post.bot.involve, 'report');
-    assert.equal(post.bot.cardId, 's-deploy');
-    assert.equal(post.bot.actions.length, 1);
-    assert.deepEqual({ kind: post.bot.actions[0].kind, column: post.bot.actions[0].column, undoable: post.bot.actions[0].undoable }, { kind: 'move', column: 'done', undoable: true });
+    assert.equal(acted.cardId, 's-deploy');
+    assert.equal(acted.downgraded, 'acted within autonomy: logged, not posted');
+    assert.equal((await api('/api/quick')).body.items.filter((x) => x.bot).length, 0, 'no post');
     const card = (await api('/api/sessions/s-deploy')).body.session;
     assert.equal(card.column, 'done');
     const boardFile = JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'board.json'), 'utf8'));
     assert.equal(boardFile.overrides['s-deploy'].by, 'system-bot');
-    // The post opens as a thread of its own.
-    const thread = (await api(`/api/sessions/${encodeURIComponent(post.id)}`)).body;
-    assert.equal(thread.messages[0].event.source, 'system-bot');
-    assert.equal(thread.messages[0].event.title, 'Mat');
     // The bot's own session is no card and not in the inbox.
     const boardIds = (await api('/api/sessions')).body.sessions.map((x) => x.id);
     assert.ok(!boardIds.some((id) => id.startsWith('mat-')));
     const inbox = (await api('/api/inbox')).body;
     assert.ok(!JSON.stringify(inbox).includes('mat-1'));
     const status = (await api('/api/system-bot')).body;
-    assert.equal(status.log[0].outcome, 'posted');
     assert.equal(status.profile.mode, 'profile');
+    // The built-in rules are part of the status (locked in Settings) and of his profile.
+    assert.ok(status.builtin.some((r) => r.id === 'root'));
+    assert.match(fs.readFileSync(path.join(matHome, 'SOUL.md'), 'utf8'), /agentbox-ui:built-in/);
 
     // Its own move does not start another run (loop protection): the only queued thing is nothing.
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(botSessions.size, 1);
 
-    // Undo from the post: the card leaves Done; the feedback run teaches a rule and posts nothing.
+    // Undo from Settings: the card leaves Done; the feedback run teaches a rule and posts nothing.
     answers.push(async (prompt) => {
       assert.match(prompt, /reactions to your earlier posts/);
       assert.match(prompt, /"undo"/);
       return JSON.stringify({ involve: 'silent', learn: ['Leave deploy cards in Waiting until the user checked them'], confidence: 80, reason: 'user undid' });
     });
-    const u = await api(`/api/system-bot/posts/${encodeURIComponent(post.id)}/undo`, { method: 'POST' });
+    const moveId = status.actions.find((a) => a.kind === 'move' && a.cardId === 's-deploy').id;
+    const u = await api(`/api/system-bot/actions/${moveId}/undo`, { method: 'POST' });
     assert.equal(u.status, 200, JSON.stringify(u.body));
-    assert.equal(u.body.item.bot.state, 'undone');
-    assert.equal(u.body.item.bot.actions[0].undone, true);
+    assert.ok(u.body.actions.find((a) => a.id === moveId).undone);
     assert.equal((await api('/api/sessions/s-deploy')).body.session.column, 'waiting');
     const rules = await until(async () => { const r = (await api('/api/system-bot')).body.rules; return r.length ? r : null; });
     assert.equal(rules[0].text, 'Leave deploy cards in Waiting until the user checked them');
     assert.equal(rules[0].by, 'bot');
-    assert.equal((await api('/api/quick')).body.items.filter((x) => x.bot).length, 1);
+    assert.equal((await api('/api/quick')).body.items.filter((x) => x.bot).length, 0);
     // Undo twice: refused.
-    assert.equal((await api(`/api/system-bot/posts/${encodeURIComponent(post.id)}/undo`, { method: 'POST' })).status, 409);
+    assert.equal((await api(`/api/system-bot/actions/${moveId}/undo`, { method: 'POST' })).status, 409);
 
     // The user edits what the bot learned.
     const edited = await api('/api/system-bot/rules', { method: 'PUT', json: { rules: [{ id: rules[0].id, text: rules[0].text }, 'Always report failed backups'] } });
     assert.deepEqual(edited.body.rules.map((r) => r.text), [rules[0].text, 'Always report failed backups']);
 
-    // Autonomy "normal": the bot may move and snooze, not start chats or write into threads.
+    // Autonomy "normal": the bot may move and snooze, not start chats or write into threads (but relaying the
+    // user's own words into a card that waits for an answer: s-deploy waits; s-smoke is new, no answer pending).
     const botToken = fs.readFileSync(path.join(srv.dataDir, 'system-bot-token'), 'utf8').trim();
     const asBot = (p, opts = {}) => fetch(`${srv.base}${p}`, { ...opts, headers: { Authorization: `Bearer ${botToken}`, 'Content-Type': 'application/json' } });
     assert.equal((await asBot('/api/sessions')).status, 200);
-    assert.equal((await asBot('/api/sessions/s-deploy/messages', { method: 'POST', body: JSON.stringify({ text: 'hi' }) })).status, 403);
+    assert.equal((await asBot('/api/sessions/s-smoke/messages', { method: 'POST', body: JSON.stringify({ text: 'hi' }) })).status, 403);
+    // Hermes administration: reading yes, changing only on the user's word with "normal".
+    assert.equal((await asBot('/api/admin/hermes/cron')).status, 200);
+    assert.equal((await asBot('/api/admin/hermes/cron/abc', { method: 'POST', body: JSON.stringify({ op: 'pause' }) })).status, 403);
+    assert.equal((await api('/api/admin/hermes/cron')).status, 403, 'people use Settings, not the bot route');
     assert.equal((await asBot('/api/quick', { method: 'POST', body: JSON.stringify({ text: 'hi' }) })).status, 403);
     assert.equal((await asBot('/api/settings')).status, 403);
     assert.equal((await asBot('/api/notify', { method: 'POST', body: JSON.stringify({ title: 'x' }) })).status, 401);
@@ -274,7 +274,8 @@ test('a suggestion: yes applies the proposal as the user; "continue as a normal 
   answers.push(async () => JSON.stringify({ involve: 'ask', message: 'Nothing happened here for a while. Archive it?', cardId: 's-deploy', proposal: { action: 'archive' }, confidence: 60, reason: 'idle' }));
   await api('/api/notify', { method: 'POST', json: { title: 'Weekly review', group: 'review', sessionId: 's-deploy', text: 'look at old cards' } });
   const post = await until(async () => (await api('/api/quick')).body.items.find((x) => x.bot?.involve === 'ask'));
-  assert.deepEqual(post.bot.proposal, { action: 'archive' });
+  // A pre-0.12 proposal is one action button.
+  assert.deepEqual(post.bot.choices.map((c) => [c.do, c.cardId]), [['archive', 's-deploy']]);
   assert.equal(post.bot.actions.length, 0);
   const yes = await api(`/api/system-bot/posts/${encodeURIComponent(post.id)}/yes`, { method: 'POST' });
   assert.equal(yes.status, 200);
@@ -376,19 +377,21 @@ test('learning: a reply is a conversation with Mat in his profile; Hermes\' revi
     assert.match(status.memoryEntries[0].text, /never ask the user/);
     assert.ok(status.log.some((l) => l.outcome === 'conversation'));
     assert.ok(status.log.some((l) => l.outcome === 'review'));
-    assert.equal(status.rules.length, 2); // his own rules list did not grow: the learning is in his profile
+    // "Don't ask me such things" mutes similar events: a user rule with a match (ADR 0037).
+    assert.equal(status.rules.length, 3);
+    assert.ok(status.rules.some((r) => r.match && r.by === 'user'));
 
     // A follow-up stays in the same session.
     answers.push(async (prompt, sid) => { assert.equal(sid, convoSid); assert.match(prompt, /^\[Agentbox UI · reply to Mat\]\nThanks!/); return 'You are welcome.'; });
     await api(`/api/sessions/${encodeURIComponent(post.id)}/messages`, { method: 'POST', json: { text: 'Thanks!' } });
     await until(async () => (await api(`/api/sessions/${encodeURIComponent(post.id)}`)).body.messages.length === 5);
 
-    // The next event of the same kind: decided as a report now, without a question.
+    // The next event of the same kind: handled without a question (memory), and acting is no post.
     answers.push(decide('s-smoke-2'));
     await api('/api/notify', { method: 'POST', json: { title: 'Smoke test agent finished', group: 'smoke', sessionId: 's-smoke-2' } });
-    const next = await until(async () => (await api('/api/quick')).body.items.find((x) => x.bot?.cardId === 's-smoke-2'));
-    assert.equal(next.bot.involve, 'report');
-    assert.equal(next.bot.proposal, null);
+    const next = await until(async () => (await api('/api/system-bot')).body.log.find((e) => e.cardId === 's-smoke-2' && e.outcome !== 'unchanged'));
+    assert.equal(next.outcome, 'acted');
+    assert.ok(!(await api('/api/quick')).body.items.some((x) => x.bot?.cardId === 's-smoke-2'));
 
     // Settings: his skill can be read, switched off and removed; a memory entry removed.
     const sk = await api('/api/system-bot/skills/when-to-ask-the-user');
@@ -398,6 +401,9 @@ test('learning: a reply is a conversation with Mat in his profile; Hermes\' revi
     assert.deepEqual(YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8')).skills.disabled, ['when-to-ask-the-user']);
     const del = await api('/api/system-bot/skills/when-to-ask-the-user', { method: 'DELETE' });
     assert.deepEqual(del.body.skills.map((x) => x.name), ['mat-basics']);
+    // The built-in skill cannot be switched off or removed (ADR 0037).
+    assert.equal((await api('/api/system-bot/skills/mat-basics', { method: 'PUT', json: { enabled: false } })).status, 409);
+    assert.equal((await api('/api/system-bot/skills/mat-basics', { method: 'DELETE' })).status, 409);
     assert.ok(fs.readdirSync(path.join(home, 'skills', '.archive')).some((d) => d.startsWith('when-to-ask-the-user-')));
     const mem = await api(`/api/system-bot/memory/${status.memoryEntries[0].id}`, { method: 'DELETE' });
     assert.equal(mem.body.memoryEntries.length, 0);

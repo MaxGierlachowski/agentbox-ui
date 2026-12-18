@@ -5,15 +5,18 @@
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Check, ChevronRight, Database, Minus, RefreshCw, X } from 'lucide-react-native'
-import type { BotDataSource, BotSourcesView } from '@shared/types'
+import type { BotDataSource, BotSourceOverrides, BotSourceTool, BotSourcesView } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
+import { confirm } from '@/lib/confirm'
 import { Segmented } from '@/components/ui/segmented'
 import { Badge } from '@/components/ui/badge'
 import { Notice } from '@/components/ui/notice'
-import { loadBotSources, probeBotSource, setBotSource } from '@/lib/store'
+import { loadBotSources, probeBotSource, recommendedBotSources, setBotSource, setBotSourceOverrides } from '@/lib/store'
 import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -30,6 +33,9 @@ const REASON: Record<string, string> = {
   'server marks it as not read-only': 'vom Server als schreibend markiert',
   'runs code or queries; only with a read-only annotation': 'führt Code oder Abfragen aus',
   'not recognisably read-only': 'nicht erkennbar nur lesend',
+  'allowed by you': 'von dir erlaubt (lesend)',
+  'excluded by you': 'von dir ausgeschlossen',
+  'server configured read-only': 'Server read-only konfiguriert',
 }
 
 /** Why none of a server's tools can be granted, for its row (null: some can, or the tools are not known yet). */
@@ -49,26 +55,74 @@ function ToolName({ name, reason, muted }: { name: string; reason: string; muted
     : <View className="min-w-0 flex-1">{label}{why}</View>
 }
 
+/** A tool's row: name, reason, and its override button (allow a left-out tool, exclude a read one). */
+function ToolRow({ x, source, edit, picked, onPick, onOverride, busy }: { x: BotSourceTool; source: BotDataSource; edit: boolean; picked: boolean; onPick: (v: boolean) => void; onOverride: (tool: string, how: 'allow' | 'deny' | 'clear') => void; busy: boolean }) {
+  const granted = source.level === 'read' && source.granted.includes(x.name)
+  const secret = x.reason === 'handles secrets'
+  const destructive = x.reason === 'destructive' && !x.override
+  return (
+    <View className="flex-row items-center gap-2" testID={`bot-source-tool-${source.name}-${x.name}`}>
+      {edit && x.read
+        ? <Checkbox checked={picked} onCheckedChange={onPick} accessibilityLabel={x.name} testID={`bot-source-pick-${source.name}-${x.name}`} />
+        : <Icon as={!x.read ? X : source.level === 'read' && !granted ? Minus : Check} size={14} tone={x.read && (source.level !== 'read' || granted) ? 'success' : 'muted-foreground'} />}
+      <ToolName name={x.name} reason={x.override === 'allow' ? 'allowed by you' : x.override === 'deny' ? 'excluded by you' : x.override === 'server' ? 'server configured read-only' : x.reason} muted={!x.read} />
+      {!edit && !secret && !(destructive && !x.read) && (
+        x.override === 'allow' || x.override === 'deny'
+          ? <Button variant="ghost" size="sm" disabled={busy} onPress={() => onOverride(x.name, 'clear')} testID={`bot-source-clear-${source.name}-${x.name}`}><Text className="text-xs">{t('Zurücksetzen')}</Text></Button>
+          : x.read
+            ? <Button variant="ghost" size="sm" disabled={busy} onPress={() => onOverride(x.name, 'deny')} testID={`bot-source-deny-${source.name}-${x.name}`}><Text className="text-xs">{t('Ausschließen')}</Text></Button>
+            : <Button variant="ghost" size="sm" disabled={busy} onPress={() => onOverride(x.name, 'allow')} testID={`bot-source-allow-${source.name}-${x.name}`}><Text className="text-xs">{t('Trotzdem erlauben (lesend)')}</Text></Button>
+      )}
+    </View>
+  )
+}
+
 /**
- * The tool list under a server, in every state: the read tools it grants or would grant and the ones that stay
- * out with the reason. `edit` (after switching to "Nur lesen", or "Auswahl ändern"): the read tools get checkboxes
- * and the confirmation saves. Tools come from Hermes' cache; reload asks the server itself.
+ * The tool list under a server, in every state, grouped (granted / read / your overrides / left out with the
+ * reason) and searchable. `edit` (after switching to "Nur lesen", or "Auswahl ändern"): the read tools get
+ * checkboxes ("alle lesenden auswählen") and the confirmation saves. Overrides save at once (0.12.0).
  */
-function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel }: { bot: string; source: BotDataSource; edit: boolean; busy: boolean; onLoad: () => void; onEdit: () => void; onConfirm: (tools: string[]) => void; onCancel: () => void }) {
-  const read = (source.tools || []).filter((x) => x.read)
-  const out = (source.tools || []).filter((x) => !x.read)
+function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel, onOverrides }: { bot: string; source: BotDataSource; edit: boolean; busy: boolean; onLoad: () => void; onEdit: () => void; onConfirm: (tools: string[]) => void; onCancel: () => void; onOverrides: (o: BotSourceOverrides) => void }) {
+  const all = source.tools || []
+  const read = all.filter((x) => x.read)
   const granted = new Set(source.granted)
+  const ov: BotSourceOverrides = source.overrides || { allow: [], deny: [], readOnlyServer: false }
   const [picked, setPicked] = useState<Set<string>>(() => new Set(source.level === 'read' ? source.granted : read.map((x) => x.name)))
+  const [query, setQuery] = useState('')
   useEffect(() => { if (source.level !== 'read') setPicked(new Set(read.map((x) => x.name))) }, [source.toolsAt, source.tools?.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const toggle = (n: string, v: boolean) => setPicked((s) => { const x = new Set(s); if (v) x.add(n); else x.delete(n); return x })
   const small = D ? 'text-xs' : 'text-sm'
   const none = noReadReason(source)
+  const q = query.trim().toLowerCase()
+  const shown = q ? all.filter((x) => x.name.toLowerCase().includes(q) || x.description.toLowerCase().includes(q)) : all
+  const mine = shown.filter((x) => x.override === 'allow' || x.override === 'deny')
+  const grantedNow = shown.filter((x) => x.read && !mine.includes(x) && source.level === 'read' && granted.has(x.name))
+  const readRest = shown.filter((x) => x.read && !mine.includes(x) && !grantedNow.includes(x))
+  const out = shown.filter((x) => !x.read && !mine.includes(x))
+  const override = async (tool: string, how: 'allow' | 'deny' | 'clear') => {
+    if (how === 'allow' && !(await confirm(t('{tool} trotzdem erlauben?', { tool }), t('Die Regel hat dieses Tool ausgeschlossen. {bot} darf es dann nutzen, als wäre es nur lesend. Erlaube es nur, wenn der Server es so konfiguriert hat, dass es nichts ändern kann.', { bot }), t('Erlauben')))) return
+    const allow = ov.allow.filter((n) => n !== tool)
+    const deny = ov.deny.filter((n) => n !== tool)
+    if (how === 'allow') allow.push(tool)
+    if (how === 'deny') deny.push(tool)
+    onOverrides({ allow, deny, readOnlyServer: ov.readOnlyServer })
+  }
+  const serverSwitch = async (v: boolean) => {
+    if (v && !(await confirm(t('Alle Tools von {name} erlauben?', { name: source.name }), t('Nur, wenn der Server selbst read-only konfiguriert ist (z. B. eine Datenbank mit Lese-Rechten). Dann darf {bot} alle Tools außer zerstörerischen und solchen mit Geheimnissen nutzen.', { bot }), t('Alle erlauben')))) return
+    onOverrides({ ...ov, readOnlyServer: v })
+  }
+  const group = (title: string, list: BotSourceTool[], id: string) => !!list.length && (
+    <View className="gap-1 pt-1" testID={`bot-source-group-${id}-${source.name}`}>
+      <Text className="text-xs font-medium text-muted-foreground">{t(title, { n: list.length })}</Text>
+      {list.map((x) => <ToolRow key={x.name} x={x} source={source} edit={edit} picked={picked.has(x.name)} onPick={(v) => toggle(x.name, v)} onOverride={override} busy={busy} />)}
+    </View>
+  )
   const title = !source.tools
     ? t('Die Tools von {name} sind noch nicht bekannt', { name: source.name })
-    : none ? t('{name} kann nicht freigegeben werden', { name: source.name })
-    : edit ? t('Welche Lese-Tools {bot} nutzen darf', { bot })
-      : source.level === 'read' ? t('Freigegeben: {n} von {r} Lese-Tools', { n: source.granted.length, r: read.length })
-        : t('Würde freigeben: {r} von {n} Tools, nur lesend', { r: read.length, n: source.tools.length })
+    : none ? t('{name}: kein Tool erkennbar nur lesend', { name: source.name })
+      : edit ? t('Welche Lese-Tools {bot} nutzen darf', { bot })
+        : source.level === 'read' ? t('Freigegeben: {n} von {r} Lese-Tools', { n: source.granted.length, r: read.length })
+          : t('Würde freigeben: {r} von {n} Tools, nur lesend', { r: read.length, n: all.length })
   return (
     <View className="mx-4 mb-3" testID={`bot-source-${edit ? 'review' : 'tools'}-${source.name}`}>
       <Notice
@@ -87,30 +141,24 @@ function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel
         )}
         {!!source.tools && (
           <>
-            {!!none && <Text className={cn('text-muted-foreground', small)} testID={`bot-source-none-${source.name}`}>{t(none)}{'. '}{t('Diese Quelle kann nicht freigegeben werden.')}</Text>}
-            {read.map((x) => (
-              <View key={x.name} className="flex-row items-center gap-2" testID={`bot-source-tool-${source.name}-${x.name}`}>
-                {edit
-                  ? <Checkbox checked={picked.has(x.name)} onCheckedChange={(v) => toggle(x.name, v)} accessibilityLabel={x.name} testID={`bot-source-pick-${source.name}-${x.name}`} />
-                  : <Icon as={source.level === 'read' && !granted.has(x.name) ? Minus : Check} size={14} tone={source.level === 'read' && !granted.has(x.name) ? 'muted-foreground' : 'success'} />}
-                <ToolName name={x.name} reason={x.reason} muted={!edit && source.level === 'read' && !granted.has(x.name)} />
+            {!!none && <Text className={cn('text-muted-foreground', small)} testID={`bot-source-none-${source.name}`}>{t(none)}{'. '}{t('Ist der Server selbst read-only konfiguriert, kannst du ihn unten trotzdem freigeben.')}</Text>}
+            <View className="flex-row items-center justify-between gap-3" testID={`bot-source-server-ro-${source.name}`}>
+              <View className="min-w-0 flex-1">
+                <Text className={cn('font-medium', small)}>{t('Server ist read-only konfiguriert – alle Tools erlauben')}</Text>
+                <Text className="text-xs text-muted-foreground">{t('Außer zerstörerischen und solchen mit Geheimnissen. Nur für Server, die selbst nichts ändern können.')}</Text>
               </View>
-            ))}
-            {!!out.length && (
-              <View className="gap-1 pt-1" testID={`bot-source-excluded-${source.name}`}>
-                <Text className="text-xs font-medium text-muted-foreground">{t('Nie freigegeben ({n})', { n: out.length })}</Text>
-                {out.map((x) => (
-                  <View key={x.name} className="flex-row items-center gap-2">
-                    <Icon as={X} size={14} tone="muted-foreground" />
-                    <ToolName name={x.name} reason={x.reason} muted />
-                  </View>
-                ))}
-              </View>
-            )}
+              <Switch value={ov.readOnlyServer} onValueChange={serverSwitch} disabled={busy} testID={`bot-source-server-ro-switch-${source.name}`} />
+            </View>
+            {all.length > 12 && <Input value={query} onChangeText={setQuery} placeholder={t('Tools suchen')} testID={`bot-source-search-${source.name}`} />}
+            {group('Deine Ausnahmen ({n})', mine, 'mine')}
+            {group('Freigegeben ({n})', grantedNow, 'granted')}
+            {group(source.level === 'read' ? 'Lesend, nicht freigegeben ({n})' : 'Lesend ({n})', readRest, 'read')}
+            {group('Ausgeschlossen ({n})', out, 'excluded')}
             <Text className="text-xs text-muted-foreground">{source.toolsFrom === 'cache' ? t('Toolliste aus dem Cache von Hermes{at}', { at: source.toolsAt ? ` · ${relTime(Date.parse(source.toolsAt) / 1000)}` : '' }) : t('Toolliste gerade abgefragt')}</Text>
             {edit && (
               <View className="flex-row flex-wrap gap-2">
                 <Button size="sm" onPress={() => onConfirm([...picked])} disabled={busy || !picked.size} testID={`bot-source-confirm-${source.name}`}><Text>{t('Freigeben ({n} Tools)', { n: picked.size })}</Text></Button>
+                <Button size="sm" variant="outline" onPress={() => setPicked(new Set(read.map((x) => x.name)))} disabled={busy} testID={`bot-source-all-${source.name}`}><Text>{t('Alle lesenden auswählen')}</Text></Button>
                 <Button size="sm" variant="ghost" onPress={onCancel} testID={`bot-source-cancel-${source.name}`}><Text>{t('Abbrechen')}</Text></Button>
               </View>
             )}
@@ -137,6 +185,16 @@ export function BotDataSources({ name }: { name: string }) {
     return p.then((v) => { setView((old) => ({ ...old, ...v })); if (close) setOpen(null) }).catch((e) => setError(String(e?.message || e))).finally(() => setBusy(null))
   }
   const sources = view?.sources || []
+  // "Empfohlen": count first, say what it grants, then grant.
+  const recommend = async () => {
+    setBusy('*'); setError('')
+    try {
+      const { summary } = await recommendedBotSources(false)
+      if (!summary?.servers.length) return
+      const ok = await confirm(t('Empfohlene Datenquellen freigeben?'), t('{n} Server mit zusammen {r} lesenden von {all} Tools: {list}. Alles nur lesend; du kannst jede Quelle danach einzeln ändern.', { n: summary.servers.length, r: summary.read, all: summary.total, list: summary.servers.map((x) => `${x.name} (${x.read})`).join(', ') }), t('Freigeben'))
+      if (ok) { const v = await recommendedBotSources(true); setView((old) => ({ ...old, ...v })) }
+    } catch (e) { setError(String((e as Error)?.message || e)) } finally { setBusy(null) }
+  }
   return (
     <SettingsGroup
       title={t('Datenquellen')}
@@ -147,6 +205,11 @@ export function BotDataSources({ name }: { name: string }) {
       {!view && !error && <SettingRow label={t('Lädt …')} />}
       {view && view.own === false && <SettingRow label={t('Noch kein eigenes Profil')} description={t('Datenquellen lassen sich freigeben, sobald {name} eingeschaltet ist und sein Profil angelegt hat.', { name })} />}
       {view && !sources.length && <SettingRow label={t('Dein Profil hat keine MCP-Server')} />}
+      {view && view.own !== false && sources.some((s) => s.tools?.some((x) => x.read)) && (
+        <SettingRow label={t('Empfohlen')} description={t('Alle lesenden Tools aller bekannten Server auf einmal freigeben – statt 200 Tools einzeln durchzugehen. Schreibende, zerstörerische und Tools mit Geheimnissen bleiben aus.')} testID="bot-sources-recommended" stack>
+          <Button size="sm" variant="outline" disabled={!!busy} onPress={recommend} testID="bot-sources-recommended-apply"><Text>{t('Empfohlene freigeben …')}</Text></Button>
+        </SettingRow>
+      )}
       {sources.map((s) => {
         const readN = s.tools?.filter((x) => x.read).length
         const none = noReadReason(s)
@@ -181,7 +244,8 @@ export function BotDataSources({ name }: { name: string }) {
                 onLoad={() => run(s.name, probeBotSource(s.name))}
                 onEdit={() => setOpen({ name: s.name, edit: true })}
                 onConfirm={(tools) => run(s.name, setBotSource(s.name, 'read', tools), true)}
-                onCancel={() => setOpen(s.level === 'read' ? { name: s.name, edit: false } : null)} />
+                onCancel={() => setOpen(s.level === 'read' ? { name: s.name, edit: false } : null)}
+                onOverrides={(o) => run(s.name, setBotSourceOverrides(s.name, o))} />
             )}
           </View>
         )

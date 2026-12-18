@@ -1,0 +1,192 @@
+// Mat's local Hermes administration (ADR 0037): the backend runs Hermes' own CLI for him, never a shell and never
+// a free command line. Every operation is a fixed argv built here from validated values, run with the
+// HERMES_HOME of the profile it is about (the served profile, or Mat's own), with a before/after snapshot and an
+// undo where one exists. Reads come from Hermes' own files (cron/jobs.json, config.yaml) or `hermes config get`.
+//
+//   cron     list · pause · resume · edit (deliver, schedule, name) · remove (undo: created again, new id)
+//   config   get · set · unset of one key (served profile or Mat's own); keys that hold secrets or Mat's own
+//            guardrails (approvals, disabled toolsets, his MCP servers) are refused
+//   plugins  enable · disable
+//   mcp      a served-profile server entry on/off (Mat's own servers are his data sources: Settings only)
+//
+// Why the CLI and not Hermes' `cronjob` toolset in Mat's profile: that toolset acts on the profile it runs in
+// (Mat's own home, which has no jobs), it would give Mat a create tool for jobs that run with the full tool set,
+// and its calls would not pass through the backend's log, autonomy check and undo.
+
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import YAML from 'yaml';
+
+const JOB_ID = /^[\w-]{1,80}$/;
+const KEY = /^[A-Za-z_][\w-]*(\.[\w-]+){0,6}$/;
+const NAME = /^[\w.@/-]{1,120}$/;
+// Keys whose value is or leads to a credential, or that would widen what runs unattended.
+const SECRET_KEY = /(^|[._-])(api[_-]?keys?|keys?|tokens?|secrets?|passwords?|passwd|credentials?|auth|headers?|env|oauth|cookies?|private)([._-]|$)/i;
+// Mat's own guardrails (system-bot-profile.mjs BOT_CONFIG, BOT_DISABLED_TOOLSETS; data sources): Settings only.
+const OWN_LOCKED = [/^approvals(\.|$)/, /^agent\.disabled_toolsets$/, /^mcp_servers(\.|$)/, /^memory\.write_approval$/, /^skills\.write_approval$/, /^toolsets?(\.|$)/, /^terminal(\.|$)/];
+// The served profile: things that would make every chat run without asking.
+const SERVED_LOCKED = [/^approvals\.mode$/, /^security(\.|$)/];
+
+export class AdminError extends Error {
+  constructor(message, status = 400) { super(message); this.status = status; }
+}
+
+/** Why a config key may not be changed (null: it may). */
+export function lockedKey(key, profile) {
+  if (!KEY.test(String(key || ''))) return 'not a config key';
+  if (SECRET_KEY.test(key)) return 'keys that hold credentials are never changed by the bot';
+  if (profile === 'own' && OWN_LOCKED.some((re) => re.test(key))) return 'the bot\'s own guardrails are set in Settings only';
+  if (profile === 'served' && SERVED_LOCKED.some((re) => re.test(key))) return 'approval and security settings are the user\'s';
+  return null;
+}
+
+const plainJob = (j) => (j ? {
+  id: j.id, name: j.name || null, enabled: j.enabled !== false, state: j.state || null,
+  schedule: j.schedule?.display || j.schedule?.expr || (typeof j.schedule === 'string' ? j.schedule : null),
+  deliver: j.deliver ?? null, paused: !!j.paused_at || j.state === 'paused',
+  lastStatus: j.last_status || null, lastError: j.last_error ? String(j.last_error).slice(0, 300) : null,
+  lastDeliveryError: j.last_delivery_error ? String(j.last_delivery_error).slice(0, 300) : null,
+  nextRunAt: j.next_run_at || null, skills: Array.isArray(j.skills) ? j.skills : j.skill ? [j.skill] : [],
+  prompt: typeof j.prompt === 'string' ? j.prompt : null, timezone: j.timezone || null,
+} : null);
+
+export class HermesAdmin {
+  /**
+   * @param {{ bin: string, homes: () => { served: string, own: string|null }, exec?: Function, timeoutMs?: number }} o
+   */
+  constructor({ bin, homes, exec = execFile, timeoutMs = 60000 }) {
+    Object.assign(this, { bin, homes, exec, timeoutMs });
+  }
+
+  home(profile) {
+    const h = this.homes();
+    const home = profile === 'own' ? h.own : profile === 'served' || !profile ? h.served : null;
+    if (!home) throw new AdminError(profile === 'own' ? 'the bot has no profile of its own yet' : 'profile: served or own', 409);
+    return home;
+  }
+
+  /** Runs `hermes <args>` with the profile's HERMES_HOME; resolves with stdout, rejects with Hermes' message. */
+  run(profile, args) {
+    if (!this.bin) return Promise.reject(new AdminError('the hermes CLI is switched off (AGENTBOX_UI_HERMES_BIN=off)', 503));
+    const env = { ...process.env, HERMES_HOME: this.home(profile), NO_COLOR: '1', HERMES_NONINTERACTIVE: '1' };
+    return new Promise((resolve, reject) => {
+      this.exec(this.bin, args, { env, timeout: this.timeoutMs, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
+        if (err) reject(new AdminError(`hermes ${args.slice(0, 3).join(' ')}: ${String(stderr || err.message).trim().split('\n').slice(-3).join(' ').slice(0, 400)}`, 502));
+        else resolve(String(stdout || ''));
+      });
+    });
+  }
+
+  // ---------- cron ----------
+
+  jobs(profile = 'served') {
+    let d;
+    try { d = JSON.parse(fs.readFileSync(path.join(this.home(profile), 'cron', 'jobs.json'), 'utf8')); } catch { return []; }
+    const list = Array.isArray(d) ? d : Array.isArray(d?.jobs) ? d.jobs : Object.values(d?.jobs || {});
+    return list.map(plainJob).filter((j) => j?.id);
+  }
+
+  job(id, profile = 'served') {
+    if (!JOB_ID.test(String(id || ''))) throw new AdminError('job: a cron job id');
+    const j = this.jobs(profile).find((x) => x.id === id);
+    if (!j) throw new AdminError(`no cron job ${id}`, 404);
+    return j;
+  }
+
+  /**
+   * One change of a cron job. `op`: pause | resume | edit ({ deliver?, schedule?, name? }) | remove.
+   * Returns { kind, target, before, after, undo } (undo: the operation that restores `before`, or null).
+   */
+  async cron(op, id, fields = {}, profile = 'served') {
+    const before = this.job(id, profile);
+    const target = `cron ${before.name || id}`;
+    if (op === 'pause' || op === 'resume') {
+      await this.run(profile, ['cron', op, id]);
+      return { kind: `cron.${op}`, target, before, after: this.job(id, profile), undo: { op: 'cron', args: [op === 'pause' ? 'resume' : 'pause', id, {}, profile] } };
+    }
+    if (op === 'edit') {
+      const args = ['cron', 'edit', id];
+      const back = {};
+      if (fields.deliver != null) { args.push('--deliver', String(fields.deliver).slice(0, 200)); back.deliver = before.deliver ?? 'local'; }
+      if (fields.schedule != null) { args.push('--schedule', String(fields.schedule).slice(0, 100)); back.schedule = before.schedule; }
+      if (fields.name != null) { args.push('--name', String(fields.name).slice(0, 120)); back.name = before.name || id; }
+      if (args.length === 3) throw new AdminError('edit: deliver, schedule or name');
+      await this.run(profile, args);
+      return { kind: 'cron.edit', target, before, after: this.job(id, profile), undo: { op: 'cron', args: ['edit', id, back, profile] } };
+    }
+    if (op === 'remove') {
+      await this.run(profile, ['cron', 'remove', id]);
+      // Undo creates it again from what it was (a new id; Hermes keeps no trash for jobs).
+      const undo = before.schedule ? { op: 'cronCreate', args: [before, profile] } : null;
+      return { kind: 'cron.remove', target, before, after: null, undo };
+    }
+    throw new AdminError('op: pause, resume, edit or remove');
+  }
+
+  /** Undo of a removed job: created again with its schedule, prompt, name, delivery and skills (paused if it was). */
+  async cronCreate(job, profile = 'served') {
+    const args = ['cron', 'create'];
+    if (job.name) args.push('--name', job.name);
+    if (job.deliver) args.push('--deliver', String(job.deliver));
+    for (const s of job.skills || []) args.push('--skill', String(s));
+    if (job.timezone) args.push('--timezone', job.timezone);
+    if (job.paused) args.push('--paused');
+    args.push(job.schedule);
+    if (job.prompt) args.push(job.prompt);
+    const out = await this.run(profile, args);
+    const after = this.jobs(profile).find((x) => x.name === job.name && x.schedule === job.schedule) || null;
+    return { kind: 'cron.create', target: `cron ${job.name || job.id}`, before: null, after, undo: after ? { op: 'cron', args: ['remove', after.id, {}, profile] } : null, output: out.slice(0, 200) };
+  }
+
+  // ---------- config ----------
+
+  async configGet(key, profile = 'served') {
+    if (!KEY.test(String(key || ''))) throw new AdminError('key: a dotted config key');
+    if (SECRET_KEY.test(key)) throw new AdminError('keys that hold credentials are not read by the bot', 403);
+    try {
+      const doc = YAML.parse(fs.readFileSync(path.join(this.home(profile), 'config.yaml'), 'utf8')) || {};
+      let v = doc;
+      for (const k of key.split('.')) v = v && typeof v === 'object' ? v[k] : undefined;
+      return v === undefined ? null : v;
+    } catch { return null; }
+  }
+
+  async config(op, key, value, profile = 'served') {
+    const why = lockedKey(key, profile);
+    if (why) throw new AdminError(`${key}: ${why}`, 403);
+    const before = await this.configGet(key, profile);
+    if (op === 'set') {
+      if (value == null || (typeof value === 'object')) throw new AdminError('value: a string, number or boolean');
+      await this.run(profile, ['config', 'set', key, String(value)]);
+    } else if (op === 'unset') await this.run(profile, ['config', 'unset', key]);
+    else throw new AdminError('op: set or unset');
+    const after = await this.configGet(key, profile);
+    const undo = before === null || before === undefined ? { op: 'config', args: ['unset', key, null, profile] }
+      : typeof before === 'object' ? null : { op: 'config', args: ['set', key, before, profile] };
+    return { kind: `config.${op}`, target: `${profile === 'own' ? 'own ' : ''}config ${key}`, before, after, undo };
+  }
+
+  // ---------- plugins, MCP entries ----------
+
+  async plugin(name, enabled, profile = 'served') {
+    if (!NAME.test(String(name || ''))) throw new AdminError('name: a plugin name');
+    await this.run(profile, ['plugins', enabled ? 'enable' : 'disable', name]);
+    return { kind: enabled ? 'plugin.enable' : 'plugin.disable', target: `plugin ${name}`, before: { enabled: !enabled }, after: { enabled }, undo: { op: 'plugin', args: [name, !enabled, profile] } };
+  }
+
+  async mcpServer(name, enabled) {
+    if (!NAME.test(String(name || '')) || name.includes('.')) throw new AdminError('name: an MCP server name');
+    const servers = (await this.configGet('mcp_servers', 'served')) || {};
+    if (!servers[name]) throw new AdminError(`no MCP server ${name} in the served profile`, 404);
+    const before = servers[name].enabled !== false;
+    await this.run('served', ['config', 'set', `mcp_servers.${name}.enabled`, enabled ? 'true' : 'false']);
+    return { kind: enabled ? 'mcp.enable' : 'mcp.disable', target: `MCP server ${name}`, before: { enabled: before }, after: { enabled }, undo: { op: 'mcpServer', args: [name, before] } };
+  }
+
+  /** Runs an undo recorded with a change. */
+  async undo(u) {
+    if (!u || !['cron', 'cronCreate', 'config', 'plugin', 'mcpServer'].includes(u.op)) throw new AdminError('nothing to undo', 409);
+    return this[u.op](...u.args);
+  }
+}

@@ -6,7 +6,7 @@
 // (GET/PUT /api/settings, /api/system-bot/*), so every device shows the same.
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { ChevronRight, PauseCircle, Plus, Trash2, Undo2, X } from 'lucide-react-native'
+import { ChevronRight, Lock, PauseCircle, Plus, Trash2, Undo2, X } from 'lucide-react-native'
 import type { BotEventKind, BotLogEntry, BotSkill, HermesSettings, ModelOptions, SettingsView, SystemBotStatus } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
@@ -56,7 +56,15 @@ const EVENTS: { key: BotEventKind; label: string; hint: string }[] = [
 const OUTCOME: Record<string, string> = {
   posted: 'Gepostet', silent: 'Still', unchanged: 'Unverändert', budget: 'Tagesbudget', pause: 'Pause', duplicate: 'Doppelt',
   'bad-answer': 'Unklare Antwort', error: 'Fehler', stale: 'Veraltet', refused: 'Abgelehnt', declined: 'Nicht erlaubt',
-  paused: 'Pausiert', resumed: 'Fortgesetzt',
+  paused: 'Pausiert', resumed: 'Fortgesetzt', acted: 'Selbst erledigt', muted: 'Stumm (Regel)', resolved: 'Erledigt sich', withdrawn: 'Zurückgezogen',
+  restored: 'Wiederhergestellt', learned: 'Gelernt', migrated: 'Migriert', conversation: 'Gespräch', review: 'Rückblick',
+}
+/** Why the post policy did not post (server/src/mat-policy.mjs judge), in German. */
+const DOWNGRADED: Record<string, string> = {
+  'FYI/status ("no action needed") is never a post': 'FYI/Status ist nie ein Post',
+  'acted within autonomy: logged, not posted': 'selbst erledigt, nur im Log',
+  'a proposal without concrete actions is not a post': 'Vorschlag ohne konkrete Aktion',
+  'feedback runs never post': 'Feedback wird nie gepostet',
 }
 /** What a refusal of Hermes' gateway means (its reason code; the backend's log line says the same in English). */
 const REFUSAL: Record<string, string> = {
@@ -66,9 +74,9 @@ const REFUSAL: Record<string, string> = {
   runtime_draining: 'Gateway oder Profil starten gerade neu',
 }
 /** A log line's text: a refusal readable, with Hermes' code; everything else as the backend wrote it. */
-export function logText(e: Pick<BotLogEntry, 'outcome' | 'reason' | 'message' | 'refusal'>, name: string) {
+export function logText(e: Pick<BotLogEntry, 'outcome' | 'reason' | 'message' | 'refusal' | 'downgraded'>, name: string) {
   const r = e.refusal
-  if (!r) return e.reason || e.message || ''
+  if (!r) return [e.downgraded ? t(DOWNGRADED[e.downgraded] || e.downgraded) : '', e.reason || e.message || ''].filter(Boolean).join(' – ')
   const why = [r.detail, REFUSAL[r.code] ? t(REFUSAL[r.code]) : ''].filter(Boolean).join(' – ')
   if (e.outcome === 'paused') return t('Läufe von {name} pausiert: Hermes hat sie mehrmals nacheinander abgelehnt ({code})', { name, code: r.code })
   return why ? t('Hermes hat den Lauf abgelehnt ({code}): {why}', { code: r.code, why }) : t('Hermes hat den Lauf abgelehnt ({code})', { code: r.code })
@@ -106,13 +114,17 @@ function SkillRow({ skill, onToggle, onRemove }: { skill: BotSkill; onToggle: (v
           <Pressable onPress={open} accessibilityRole="button" accessibilityLabel={t('Skill „{name}“ lesen', { name: skill.name })} className="flex-row items-center gap-1.5" testID={`bot-skill-open-${skill.name}`}>
             <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: text != null ? '90deg' : '0deg' }] }} />
             <Text className={cn('font-mono font-medium', D ? 'text-dense' : 'text-touch', !skill.enabled && 'text-muted-foreground line-through')} numberOfLines={1}>{skill.name}</Text>
-            <Badge variant={skill.origin === 'created' ? 'info' : 'muted'} size="sm"><Text>{skill.origin === 'created' ? t('angelegt') : skill.origin === 'bundled' ? t('mitgeliefert') : t('geerbt, angepasst')}</Text></Badge>
+            <Badge variant={skill.origin === 'created' ? 'info' : 'muted'} size="sm"><Text>{skill.origin === 'created' ? t('angelegt') : skill.origin === 'bundled' ? t('eingebaut') : t('geerbt, angepasst')}</Text></Badge>
           </Pressable>
         )}
         description={[skill.description, skill.at ? relTime(Date.parse(skill.at) / 1000) : ''].filter(Boolean).join(' · ')}
       >
-        <Switch value={skill.enabled} onValueChange={onToggle} accessibilityLabel={t('Skill „{name}“ an', { name: skill.name })} testID={`bot-skill-enabled-${skill.name}`} />
-        <Button variant="ghost" size="icon" onPress={onRemove} accessibilityLabel={t('Skill entfernen')} testID={`bot-skill-remove-${skill.name}`}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
+        {skill.origin === 'bundled'
+          ? <Icon as={Lock} size={14} tone="muted-foreground" accessibilityLabel={t('Eingebaut')} testID={`bot-skill-locked-${skill.name}`} />
+          : <>
+            <Switch value={skill.enabled} onValueChange={onToggle} accessibilityLabel={t('Skill „{name}“ an', { name: skill.name })} testID={`bot-skill-enabled-${skill.name}`} />
+            <Button variant="ghost" size="icon" onPress={onRemove} accessibilityLabel={t('Skill entfernen')} testID={`bot-skill-remove-${skill.name}`}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
+          </>}
       </SettingRow>
       {text != null && <View className="mx-4 mb-3 rounded-md border border-border bg-muted/40 p-3" testID={`bot-skill-text-${skill.name}`}><Markdown text={text.replace(/^---\n[\s\S]*?\n---\n?/, '').trim()} /></View>}
     </View>
@@ -256,9 +268,17 @@ export function SystemBotSection() {
         ))}
       </SettingsGroup>
 
-      <SettingsGroup title={t('Regeln')} description={t('Ausdrückliche Regeln, die in jedem Lauf von {name} stehen: deine eigenen und die, die er aus deinem Feedback ableitet. Bearbeite oder lösche, was nicht stimmt. Sein eigentliches Lernen steckt in seinen Skills und seinem Gedächtnis.', { name: bot.name })} testID="bot-rules">
+      <SettingsGroup title={t('Grundregeln (eingebaut)')} description={t('Gehören zu Agentbox UI und gelten in jedem Lauf von {name}. Sie stehen in seiner SOUL und seinem Skill mat-basics und werden bei jedem Start wiederhergestellt; ändern lassen sie sich nicht. Deine eigenen Regeln kommen darunter dazu.', { name: bot.name })} testID="bot-builtin">
+        {(status.builtin || []).map((r) => (
+          <SettingRow key={r.id} testID={`bot-builtin-${r.id}`}
+            label={<View className="flex-row items-center gap-1.5"><Icon as={Lock} size={13} tone="muted-foreground" /><Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')}>{t(r.title)}</Text></View>}
+            description={r.text} stack />
+        ))}
+      </SettingsGroup>
+
+      <SettingsGroup title={t('Deine Regeln')} description={t('Kommen zu den Grundregeln dazu: deine eigenen und die, die {name} aus deinem Feedback ableitet. „Stumm“-Regeln entstehen aus „Nein“ oder „brauchst du mir nicht melden“: ähnliche Ereignisse bleiben dann still. Bearbeite oder lösche, was nicht stimmt.', { name: bot.name })} testID="bot-rules">
         {rules.map((r) => (
-          <SettingRow key={r.id} label={<TextField value={r.text} onSave={(text) => editRule(r.id, text)} className="flex-1" testID={`bot-rule-${r.id}`} />} description={`${r.by === 'user' ? t('von dir') : t('gelernt')} · ${relTime(r.at / 1000)}`}>
+          <SettingRow key={r.id} label={<TextField value={r.text} onSave={(text) => editRule(r.id, text)} className="flex-1" testID={`bot-rule-${r.id}`} />} description={[r.match ? t('stumm') : '', r.by === 'user' ? t('von dir') : t('gelernt'), relTime(r.at / 1000)].filter(Boolean).join(' · ')}>
             <Button variant="ghost" size="icon" onPress={() => dropRule(r.id)} accessibilityLabel={t('Regel löschen')} testID={`bot-rule-delete-${r.id}`}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
           </SettingRow>
         ))}
@@ -271,7 +291,7 @@ export function SystemBotSection() {
         {status.actions.length === 0 && <SettingRow label={t('Noch nichts')} />}
         {status.actions.slice(0, 30).map((a) => (
           <SettingRow key={a.id} label={<Text className={cn('font-medium', D ? 'text-dense' : 'text-touch', a.undone && 'text-muted-foreground line-through')} numberOfLines={1}>{actionText(a)}{a.title ? ` · ${a.title}` : ''}</Text>}
-            description={a.undone ? t('Rückgängig gemacht {when}', { when: relTime(a.undone.at / 1000) }) : relTime(a.at / 1000)}>
+            description={[a.kind === 'hermes' && a.before ? t('vorher {was} → jetzt {now}', { was: JSON.stringify(a.before.was ?? null).slice(0, 120), now: JSON.stringify(a.before.now ?? null).slice(0, 120) }) : '', a.by && a.by !== 'system-bot' ? t('per Knopf von {by}', { by: a.by }) : '', a.undone ? t('Rückgängig gemacht {when}', { when: relTime(a.undone.at / 1000) }) : relTime(a.at / 1000)].filter(Boolean).join(' · ')}>
             {a.undoable && !a.undone && (
               <Button variant="outline" size="sm" onPress={() => withStatus(undoBotAction(a.id))} testID={`bot-action-undo-${a.id}`}><Icon as={Undo2} size={14} /><Text>{t('Rückgängig')}</Text></Button>
             )}

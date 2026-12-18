@@ -32,7 +32,8 @@ import { Automations } from './src/automations.mjs';
 import { BOT_REPLY_CLOSE, BOT_REPLY_OPEN, parseUserMessage, previewOf } from './src/user-markers.mjs';
 import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
-import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt } from './src/system-bot.mjs';
+import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, NO_REPORT, parseAction } from './src/system-bot.mjs';
+import { HermesAdmin } from './src/hermes-admin.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
 import { Outbox, queuedRow } from './src/outbox.mjs';
 import { callsOf } from './src/tool-calls.mjs';
@@ -52,8 +53,8 @@ import { LiveStream, buildReader } from './src/live.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
 import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
-import { archiveBotSkill, ensureBotConfig, listBotSkills, memoryEntries, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
-import { grantedSources, listDataSources, readState as readBotState, reduceBotMcp, setDataSource, writeState as writeBotState } from './src/system-bot-sources.mjs';
+import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureMatBasics, listBotSkills, memoryEntries, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
+import { grantedSources, listDataSources, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, writeState as writeBotState } from './src/system-bot-sources.mjs';
 import { listToolsForGrant } from './src/library/probe.mjs';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
@@ -137,6 +138,8 @@ const isBotPost = (id) => typeof id === 'string' && id.startsWith(BOT_POST);
 const botWaiters = new Map();
 // The bot's own Hermes profile, <profile>-mat next to the served one (created on first use, ADR 0032).
 const botProfile = { name: botProfileName(profileOf(HERMES_HOME)), home: path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME))), mode: 'off', error: null, failedAt: 0 };
+// Mat's local Hermes administration (ADR 0037): Hermes' own CLI, fixed argv, the profile's HERMES_HOME.
+const hermesAdmin = new HermesAdmin({ bin: cfg.library.hermesBin, homes: () => ({ served: HERMES_HOME, own: fs.existsSync(botProfile.home) ? botProfile.home : null }) });
 // Snoozed board cards (ADR 0026) and Chat-tab entries (ADR 0027): hidden until their time or new activity.
 // A card's snooze is kept in board.json, a feed entry's in quick-chat.json; one timer for both.
 const snoozes = new Snoozes([board, quick], { storeOf: (id) => (quick.has(id) ? quick : board) });
@@ -991,9 +994,21 @@ function botView(q) {
     involve: b.involve || 'report',
     ...(b.cardId ? { cardId: b.cardId, cardTitle: b.cardTitle || sessionTitle(b.cardId) || null } : {}),
     proposal: b.proposal || null,
+    choices: postChoices(b),
+    ...(b.details ? { details: b.details } : {}),
+    ...(b.done ? { done: b.done } : {}),
+    ...(b.withdrawn ? { withdrawn: b.withdrawn } : {}),
+    laterMinutes: LATER_MINUTES,
     actions,
     state: b.state || null,
   };
+}
+
+/** A post's action buttons (ADR 0037); a pre-0.12 proposal is one button. */
+function postChoices(b) {
+  if (Array.isArray(b.choices) && b.choices.length) return b.choices;
+  if (b.proposal && b.cardId) { const a = parseAction({ do: b.proposal.action, ...b.proposal, label: b.proposal.action === 'move' ? `Nach ${b.proposal.column} verschieben` : b.proposal.action === 'archive' ? 'Archivieren' : `Snoozen (${Math.round((b.proposal.minutes || LATER_MINUTES) / 60)} h)` }, 0, b.cardId); return a ? [a] : []; }
+  return [];
 }
 
 /** A post of the system bot without a reply yet: a feed entry of its own, no Hermes session behind it. */
@@ -1260,6 +1275,7 @@ const busyState = new Map(); // sessionId -> boolean
 const columnSeen = new Map(); // sessionId -> the column last seen (column events)
 function observeCard(card) {
   if (card.system || card.draft) return;
+  botWithdrawCheck(card);
   // A board card that changed column: an event for the system bot (src/events.mjs).
   if (!card.quick) {
     const prevCol = columnSeen.get(card.id);
@@ -1307,13 +1323,25 @@ function prepareBotProfile({ fresh = false } = {}) {
     }
     const leftover = resetLeftoverUser(botProfile.home);
     if (leftover != null) console.log(`${tag} USER.md: ${leftover ? `${leftover} entries left from the clone removed (backup in backup-0.11.1/)` : 'nothing left from the clone'} (0.11.2)`);
-    for (const c of reduceBotMcp(botProfile.home)) console.log(`${tag} mcp_servers.${c.server}: ${c.change}`);
+    for (const c of reduceBotMcp(botProfile.home, HERMES_HOME)) console.log(`${tag} mcp_servers.${c.server}: ${c.change}`);
     const changed = ensureBotConfig(botProfile.home);
     if (changed.length) console.log(`${tag} set ${changed.join(', ')} in config.yaml`);
+    assertBuiltins();
     botConfigDone = true;
   } catch (err) { console.warn(`${tag} could not prepare the profile: ${err.message}`); }
 }
 prepareBotProfile();
+
+// The built-in rules (ADR 0037) in Mat's profile: the managed block of SOUL.md and the bundled mat-basics skill,
+// put back on every start and before every run when they were edited, switched off or removed.
+function assertBuiltins() {
+  if (!fs.existsSync(botProfile.home)) return;
+  const tag = `system-bot: ${botProfile.name}:`;
+  try {
+    if (ensureMatBasics(botProfile.home)) console.log(`${tag} built-in skill mat-basics restored`);
+    if (ensureBotSoul(botProfile.home, settings.systemBot.name)) console.log(`${tag} built-in rules in SOUL.md restored`);
+  } catch (err) { console.warn(`${tag} built-in rules: ${err.message}`); }
+}
 
 async function ensureBotProfile() {
   if (fs.existsSync(botProfile.home)) {
@@ -1355,6 +1383,7 @@ async function ensureBotProfile() {
 async function botRun({ prompt, title, model, provider }) {
   if (!gateway.connected) throw new Error('Hermes gateway not connected');
   const profile = await ensureBotProfile();
+  assertBuiltins();
   // In its own profile the model is the profile's (Settings write it there); the per-run pick is the fallback's.
   const { id } = await gateway.createSession({ title, hidden: true, ...(profile ? { profile } : { model, provider }) });
   systemBot.addSession(id);
@@ -1455,8 +1484,11 @@ async function botContext(key, evs) {
         limited: !!card.limit, archived: !!card.archivedAt, snoozedUntil: card.snoozedUntil ? new Date(card.snoozedUntil * 1000).toISOString() : null,
         agents: card.agents.map((a) => ({ title: a.title, state: a.state, status: a.status, ...(a.providerLabel ? { provider: a.providerLabel } : {}) })),
       };
-      context.thread = threadMessages(cardId).filter((m) => ['user', 'assistant', 'event'].includes(m.role)).slice(-8)
-        .map((m) => ({ role: m.role, text: clip(m.text, 500), at: m.ts ? new Date(m.ts * 1000).toISOString() : null }));
+      // The newest messages, the user's own marked (the built-in freshness rule: read them before posting).
+      const msgs = threadMessages(cardId).filter((m) => ['user', 'assistant', 'event'].includes(m.role));
+      context.thread = msgs.slice(-12).map((m) => ({ role: m.role, text: clip(m.text, 800), at: m.ts ? new Date(m.ts * 1000).toISOString() : null }));
+      const lastUser = msgs.filter((m) => m.role === 'user').at(-1);
+      if (lastUser) context.userSaidLast = { text: clip(lastUser.text, 800), at: lastUser.ts ? new Date(lastUser.ts * 1000).toISOString() : null };
       const row = store.getSession(cardId);
       // The card's state plus what the events say (not their ids): the same notice about an unchanged card
       // again is no reason to ask the model again.
@@ -1468,8 +1500,51 @@ async function botContext(key, evs) {
   return { sig, context, cardId, title };
 }
 
+/**
+ * Why a post about a card is no longer needed since `since` (ms), or null (the built-in freshness rule, ADR 0037):
+ * the user wrote in the card, the agent goes on, the card is done or archived.
+ */
+function botResolved(cardId, since) {
+  if (!cardId || isBotPost(cardId) || String(cardId).startsWith('draft:')) return null;
+  const card = cardById(cardId);
+  if (!card) return null;
+  if (card.archivedAt) return 'the card was archived';
+  if (card.column === 'done') return 'the card is done';
+  const lastUser = threadMessages(cardId).filter((m) => m.role === 'user').at(-1);
+  if (lastUser?.ts && lastUser.ts * 1000 > since) return 'the user wrote in the card';
+  if (card.running) return 'the agent goes on';
+  return null;
+}
+
+/** On every card change: Mat's open posts about it are withdrawn once it is resolved (ADR 0037). */
+function botWithdrawCheck(card) {
+  if (!systemBot?.hasOpen(card.id)) return;
+  for (const p of systemBot.openPosts(card.id)) {
+    const why = botResolved(card.id, p.at);
+    if (why) systemBot.withdrawFor(card.id, why).catch((err) => console.warn(`system-bot: withdraw: ${err.message}`));
+    break;
+  }
+}
+
+/** Archives one of Mat's posts because it was resolved (state 'withdrawn', with why); undone by restoring it. */
+function botWithdrawPost(postId, reason) {
+  const q = quick.get(postId);
+  if (!q || q.author !== BOT_ACTOR || archives.get(postId) || (q.bot?.state && q.bot.state !== 'later')) return false;
+  quick.update(postId, { bot: { ...(q.bot || {}), state: 'withdrawn', withdrawn: { at: Date.now(), reason } } });
+  snoozes.clear(postId);
+  archives.archive(postId, { msgId: 0 });
+  broadcast('quick', botPostItem(postId));
+  return true;
+}
+
 /** Undoes one recorded action of the bot from what it stored before. */
-function botUndo(a) {
+async function botUndo(a) {
+  if (a.kind === 'hermes') {
+    if (!a.before?.undo) return false;
+    const r = await hermesAdmin.undo(a.before.undo);
+    console.log(`system-bot: undone ${a.title} (${r.kind})`);
+    return true;
+  }
   const id = a.cardId;
   if (!id) return false;
   const b = a.before || {};
@@ -1494,9 +1569,10 @@ function botUndo(a) {
 }
 
 /** A post in the Chat tab: a feed entry of its own (no session until the user replies), and a push. */
-function botPost({ name, involve, message, cardId, cardTitle, proposal, actions, push, runId, reason }) {
+function botPost({ name, involve, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason }) {
   const id = `${BOT_POST}${crypto.randomUUID()}`;
-  quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, actions, runId, reason, state: null } });
+  // The full text, never cut (0.12.0); the feed shows it collapsed with "Mehr anzeigen".
+  quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), actions, runId, reason, state: null } });
   broadcast('quick', botPostItem(id));
   if (push) notify({ category: 'systemBot', source: 'hermes', urgent: involve === 'ask', title: name, body: truncate(message, 160), tag: `sysbot:${id}`, url: `#/chat/${encodeURIComponent(id)}`, ttl: 86400 });
   console.log(`system-bot: ${name} ${involve}: "${truncate(message, 100)}"${push ? '' : ' (quiet)'}`);
@@ -1576,6 +1652,8 @@ systemBot = new SystemBot(cfg.dataDir, {
   talk: botTalk,
   review: botReview,
   sources: () => botSources(),
+  fresh: ({ cardId, since }) => botResolved(cardId, since),
+  withdraw: (postId, reason) => botWithdrawPost(postId, reason),
   // Runs paused after gateway refusals in a row: one inbox entry per streak (the note is in Settings → Mat).
   paused: (pz) => {
     const name = settings.systemBot.name;
@@ -1617,6 +1695,42 @@ function trackBotAction(req, res, p) {
   });
 }
 
+/**
+ * What botAllowed needs to know about the bot's request: whether the user asked for it (a conversation turn
+ * with the user), and whether a message into a card relays the user's own instruction (the card waits for an
+ * answer and its thread holds the user's own words).
+ */
+function botAllowCtx(p) {
+  const userAsked = !!systemBot?.running?.convo;
+  let relay = false;
+  const m = p.match(/^\/api\/sessions\/([^/]+)\/messages$/);
+  if (m) {
+    const id = decodeURIComponent(m[1]);
+    const card = !isBotPost(id) && !quick.has(id) ? cardById(id) : null;
+    // The agent spoke last (it waits for an answer) and the user's own words are in the thread.
+    const msgs = card && !card.running ? threadMessages(id).filter((x) => x.role === 'user' || x.role === 'assistant') : [];
+    relay = msgs.at(-1)?.role === 'assistant' && msgs.some((x) => x.role === 'user' && !(botSent.get(id) && x.ts * 1000 >= botSent.get(id)));
+  }
+  return { userAsked, relay };
+}
+
+/** The Hermes administration routes of the bot's token (src/hermes-admin.mjs); writes go into its action log. */
+async function hermesAdminRoute(req, p, url) {
+  const body = req.method === 'POST' ? (req.jsonBody || {}) : {};
+  const profile = (req.method === 'GET' ? url.searchParams.get('profile') : body.profile) === 'own' ? 'own' : 'served';
+  let m;
+  if (p === '/api/admin/hermes/cron') return { profile, jobs: hermesAdmin.jobs(profile) };
+  if (p === '/api/admin/hermes/config' && req.method === 'GET') return { profile, key: url.searchParams.get('key'), value: await hermesAdmin.configGet(url.searchParams.get('key'), profile) };
+  let r;
+  if ((m = p.match(/^\/api\/admin\/hermes\/cron\/([\w-]+)$/))) r = await hermesAdmin.cron(String(body.op || ''), m[1], body, profile);
+  else if (p === '/api/admin/hermes/config') r = await hermesAdmin.config(String(body.op || 'set'), String(body.key || ''), body.value, profile);
+  else if ((m = p.match(/^\/api\/admin\/hermes\/plugins\/([^/]+)$/))) r = await hermesAdmin.plugin(decodeURIComponent(m[1]), body.enabled !== false, profile);
+  else if ((m = p.match(/^\/api\/admin\/hermes\/mcp\/([^/]+)$/))) { r = await hermesAdmin.mcpServer(decodeURIComponent(m[1]), body.enabled !== false); mcpReloadDue = true; }
+  else throw Object.assign(new Error('not found'), { status: 404 });
+  const a = recordAdmin(r, BOT_ACTOR);
+  return { ok: true, change: r.kind, target: r.target, before: r.before ?? null, after: r.after ?? null, undoable: !!r.undo, actionId: a.id };
+}
+
 /** Yes on a proposal: the user does it (the override is theirs, not the bot's). */
 function applyProposal(cardId, proposal, actor) {
   const row = store.getSession(cardId);
@@ -1636,31 +1750,126 @@ function applyProposal(cardId, proposal, actor) {
   return true;
 }
 
-const POST_CHOICES = ['undo', 'yes', 'no', 'later'];
-/** A button of a post: undo the run's actions, yes / no on the proposal, later (snoozed 3 h). Feedback to the bot. */
-async function botPostChoice(id, choice, actor) {
+const POST_CHOICES = ['undo', 'yes', 'no', 'later', 'act', 'restore'];
+
+/** A card's board state before a change (what undo restores). */
+function cardBefore(cardId) {
+  const ov = board.data.overrides[cardId];
+  const sn = snoozes.get(cardId);
+  return { override: ov ? { ...ov } : null, snooze: sn ? { ...sn } : null, archived: !!archives.get(cardId) };
+}
+
+/**
+ * One action button of a post, done for the user (ADR 0037): the user asked for it by tapping it, so it runs
+ * whatever the autonomy level; recorded in Mat's action log (by the user's tap) with undo where there is one.
+ * Returns a short text of what happened.
+ */
+async function executePostAction(postId, act, actor) {
+  const rec = (o) => { const r = systemBot.recordAction({ ...o, detail: o.detail || '' }); r.postId = postId; r.by = actor; systemBot.save(); return r; };
+  const title = act.cardId ? sessionTitle(act.cardId) || cardById(act.cardId)?.title || act.cardId : '';
+  switch (act.do) {
+    case 'move': case 'archive': case 'snooze': {
+      const before = cardBefore(act.cardId);
+      if (!applyProposal(act.cardId, { action: act.do, column: act.column, minutes: act.minutes }, actor)) throw Object.assign(new Error('the card could not be changed'), { status: 409 });
+      rec({ kind: act.do, cardId: act.cardId, title, column: act.column, before, undoable: true });
+      return act.label;
+    }
+    case 'start': {
+      if (String(act.cardId).startsWith('draft:')) {
+        const id = await startDraft(act.cardId);
+        rec({ kind: 'start', cardId: id, title, undoable: false });
+      } else {
+        await sendPrompt(act.cardId, { text: 'Go on.' });
+        botSent.set(act.cardId, Date.now());
+        rec({ kind: 'send', cardId: act.cardId, title, undoable: false, detail: 'Go on.' });
+      }
+      return act.label;
+    }
+    case 'send': {
+      if (!store.getSession(act.cardId)) throw Object.assign(new Error('the card is gone'), { status: 404 });
+      await sendPrompt(act.cardId, { text: act.text });
+      botSent.set(act.cardId, Date.now());
+      rec({ kind: 'send', cardId: act.cardId, title, undoable: false, detail: act.text });
+      return act.label;
+    }
+    case 'create': {
+      const id = await startSession({ title: act.title || '', text: act.prompt });
+      rec({ kind: 'create', cardId: id, title: act.title || clip(act.prompt, 80), undoable: false, detail: act.prompt });
+      return act.label;
+    }
+    default: {
+      if (!act.do.startsWith('cron_')) throw Object.assign(new Error('unknown action'), { status: 400 });
+      const op = act.do.slice(5);
+      const r = await hermesAdmin.cron(op, act.job, { deliver: act.deliver, schedule: act.schedule });
+      recordAdmin(r, actor, postId);
+      return act.label;
+    }
+  }
+}
+
+/** A change of Hermes (ADR 0037) in Mat's action log: before/after, with its undo. */
+function recordAdmin(r, actor, postId = null) {
+  const a = systemBot.recordAction({ kind: 'hermes', cardId: null, title: `${r.kind} · ${r.target}`, before: { op: r.kind, target: r.target, was: r.before ?? null, now: r.after ?? null, undo: r.undo || null }, undoable: !!r.undo, detail: adminDetail(r) });
+  if (postId) a.postId = postId;
+  a.by = actor;
+  systemBot.save();
+  console.log(`system-bot: hermes ${r.kind} ${r.target} (${actor})`);
+  return a;
+}
+const adminDetail = (r) => clip(`${JSON.stringify(r.before ?? null)} → ${JSON.stringify(r.after ?? null)}`, 200);
+
+/**
+ * A button of a post: one of its actions (`act` with the action's id), later (asked again in 3 h), no (dropped,
+ * and similar events are muted), undo of the run's actions, restore of a withdrawn post; `yes` is the pre-0.12
+ * proposal. Feedback to the bot.
+ */
+async function botPostChoice(id, choice, actor, arg = null) {
   const q = quick.get(id);
   if (!q || q.author !== BOT_ACTOR) return { status: 404, error: 'not a post of the system bot' };
   const b = q.bot || {};
   let state = b.state || null;
+  let done = b.done || null;
+  let reaction = choice;
+  if (choice === 'restore') {
+    if (b.state !== 'withdrawn') return { status: 409, error: 'not withdrawn' };
+    archives.unarchive(id);
+    systemBot.reopenPost(id);
+    const { withdrawn: _w, ...rest } = b;
+    quick.update(id, { bot: { ...rest, state: null } });
+    const item = botPostItem(id);
+    broadcast('quick', item);
+    return { status: 200, item };
+  }
   if (choice === 'undo') {
     if (b.state === 'undone') return { status: 409, error: 'already undone' };
     let n = 0;
     for (const aid of b.actions || []) if (await systemBot.undoAction(aid, { by: 'user' })) n++;
     if (!n && !(b.actions || []).some((aid) => systemBot.action(aid)?.undone)) return { status: 409, error: 'nothing to undo' };
     state = 'undone';
-  } else if (choice === 'yes') {
-    if (!b.proposal || !b.cardId) return { status: 409, error: 'no proposal' };
-    if (!applyProposal(b.cardId, b.proposal, actor)) return { status: 409, error: 'the proposal could not be applied' };
+  } else if (choice === 'yes' || choice === 'act') {
+    const list = postChoices(b);
+    const act = choice === 'yes' ? list[0] : list.find((x) => x.id === arg);
+    if (!act) return { status: 409, error: 'no such action' };
+    if (b.state && b.state !== 'later') return { status: 409, error: 'already answered' };
+    // Answered now: what the action changes on the card must not withdraw the post.
+    systemBot.closePost(id, 'answering');
+    try {
+      done = { id: act.id, label: await executePostAction(id, act, actor), at: Date.now() };
+    } catch (err) { return { status: err.status || 502, error: err.message }; }
     state = 'yes';
-  } else if (choice === 'no') state = 'no';
-  else if (choice === 'later') {
-    const row = isBotPost(id) ? null : store.getSession(id);
+    reaction = `did: ${act.label}`;
+  } else if (choice === 'no') {
+    state = 'no';
+    // "No = drop it and learn from it": similar events are muted (a user rule, editable in Settings).
+    systemBot.mute(id, 'no');
+  } else if (choice === 'later') {
     archives.unarchive(id);
-    snoozes.snooze(id, Date.now() / 1000 + 3 * 3600, { msgId: row?.last_msg_id ?? 0 });
+    snoozes.snooze(id, Date.now() / 1000 + LATER_MINUTES * 60, { msgId: 0 });
+    state = 'later';
   }
-  quick.update(id, { bot: { ...b, state } });
-  publishFeedback({ reaction: choice, cardId: b.cardId, title: b.cardTitle, message: q.text, ...(b.proposal ? { proposal: b.proposal } : {}) });
+  if (state && state !== 'later') systemBot.closePost(id, state);
+  quick.update(id, { bot: { ...b, state, ...(done ? { done } : {}) } });
+  publishFeedback({ reaction, cardId: b.cardId, title: b.cardTitle, message: q.text, ...(b.proposal ? { proposal: b.proposal } : {}) });
   const card = cardById(id);
   const item = card ? quickItem(card) : null;
   if (item) broadcast('quick', item);
@@ -1685,6 +1894,10 @@ async function replyToBotPost(id, body) {
     try { about.context = (await botContext(`card:${b.cardId}`, [{ cardId: b.cardId }])).context; } catch { /* the card is gone */ }
   }
   snoozes.clear(id);
+  // An own answer closes the post (it is no longer withdrawn by itself); "you do not need to tell me this" mutes
+  // similar events like "no" does (ADR 0037).
+  systemBot.closePost(id, 'replied');
+  if (NO_REPORT.test(text)) systemBot.mute(id, clip(text, 120));
   const done = systemBot.converse(id, text, about).catch((err) => console.warn(`system-bot: conversation ${id}: ${err.message}`));
   // The user's message is in before converse awaits anything (it is synchronous up to there).
   void done;
@@ -1743,7 +1956,8 @@ async function handoffBotPost(id, body) {
 
 /** The bot's message as the first item of its thread (an entry without session, or one a reply continued). */
 function botThreadMessage(q) {
-  return { key: 'system-bot', role: 'event', text: q.text, ts: q.createdAt, event: { source: BOT_ACTOR, title: q.bot?.name || settings.systemBot.name } };
+  // The whole post, with its details (never cut, 0.12.0).
+  return { key: 'system-bot', role: 'event', text: q.bot?.details ? `${q.text}\n\n${q.bot.details}` : q.text, ts: q.createdAt, event: { source: BOT_ACTOR, title: q.bot?.name || settings.systemBot.name } };
 }
 
 /** The data sources granted to the bot read-only (for its prompts); none without a profile of its own. */
@@ -2011,7 +2225,7 @@ const server = http.createServer(async (req, res) => {
         const why = mcpBodyError(req.jsonBody);
         if (why) return send(res, 400, { error: why });
       }
-      const no = botAllowed(req.method, p, settings.systemBot.autonomy, req.jsonBody);
+      const no = botAllowed(req.method, p, settings.systemBot.autonomy, req.jsonBody, botAllowCtx(p));
       if (no) {
         systemBot.note({ key: 'tools', outcome: 'refused', reason: `${req.method} ${p}: ${no}` });
         return send(res, 403, { error: no });
@@ -2020,6 +2234,13 @@ const server = http.createServer(async (req, res) => {
     }
     // The tools' tokens (chats and the system bot) never count as a person at the board.
     const toolToken = auth.via === 'mcp' || auth.via === BOT_ACTOR;
+    // Who is asking, for the MCP server's tool list: the bot gets its Hermes administration tools too.
+    if (p === '/api/mcp/info' && req.method === 'GET') return send(res, 200, { bot: auth.via === BOT_ACTOR, profile: PROFILE });
+    // ---- Mat's local Hermes administration (ADR 0037): his token only, logged with before/after and undo ----
+    if (p.startsWith('/api/admin/hermes/')) {
+      if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers Hermes through this route' });
+      try { return send(res, 200, await hermesAdminRoute(req, p, url)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+    }
 
     // ---- plugins: catalog, settings, views and actions (src/plugins/host.mjs) ----
     if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return plugins.http(req, res, { url, path: p, actor, send });
@@ -2318,6 +2539,26 @@ const server = http.createServer(async (req, res) => {
         reloadMcp();
         return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
       }
+      // Per-tool overrides and the server's "read-only configured" switch (ADR 0037).
+      if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)\/overrides$/)) && req.method === 'PUT') {
+        if (!fs.existsSync(botProfile.home)) return send(res, 409, { error: `${settings.systemBot.name} has no profile of his own yet` });
+        const name = decodeURIComponent(m[1]);
+        const b = await readJson(req);
+        let r;
+        try { r = setSourceOverrides({ botHome: botProfile.home, servedHome: HERMES_HOME, name, allow: b?.allow, deny: b?.deny, readOnlyServer: !!b?.readOnlyServer, known: botProbed[name] || null }); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+        console.log(`system-bot: data source ${name} overrides: allow ${r.overrides.allow.length}, deny ${r.overrides.deny.length}, read-only server ${r.overrides.readOnlyServer ? 'on' : 'off'}${r.regranted ? ` (granted again: ${r.level === 'read' ? `${r.tools.length} tools` : 'off'})` : ''} (${actor})`);
+        if (r.regranted) { systemBot.resume('profile'); mcpReloadDue = true; reloadMcp(); }
+        return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
+      }
+      // "Empfohlen": every known server's read tools at once (GET counts, POST grants).
+      if (p === '/api/system-bot/sources-recommended' && (req.method === 'GET' || req.method === 'POST')) {
+        if (!fs.existsSync(botProfile.home)) return send(res, 409, { error: `${settings.systemBot.name} has no profile of his own yet` });
+        const apply = req.method === 'POST';
+        let r;
+        try { r = recommendedSources({ botHome: botProfile.home, servedHome: HERMES_HOME, probed: botProbed, apply }); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+        if (apply) { console.log(`system-bot: recommended data sources granted: ${r.servers.length} servers, ${r.read} read tools (${actor})`); systemBot.resume('profile'); mcpReloadDue = true; reloadMcp(); }
+        return send(res, 200, { summary: r, sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
+      }
       if (p === '/api/system-bot/migration-note' && req.method === 'DELETE') {
         if (fs.existsSync(botProfile.home)) writeBotState(botProfile.home, { ...readBotState(botProfile.home), migrationNoteDismissed: true });
         return send(res, 200, botStatusView());
@@ -2336,12 +2577,16 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'PUT') {
           const { enabled } = await readJson(req);
           if (typeof enabled !== 'boolean') return send(res, 400, { error: 'enabled: true or false' });
-          if (!setBotSkillEnabled(botProfile.home, name, enabled)) return send(res, 404, { error: 'not found' });
+          let ok;
+          try { ok = setBotSkillEnabled(botProfile.home, name, enabled); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+          if (!ok) return send(res, 404, { error: 'not found' });
           console.log(`system-bot: skill ${name} ${enabled ? 'on' : 'off'} (${actor})`);
           return send(res, 200, botStatusView());
         }
         if (req.method === 'DELETE') {
-          if (!archiveBotSkill(botProfile.home, name)) return send(res, 404, { error: 'not found' });
+          let ok;
+          try { ok = archiveBotSkill(botProfile.home, name); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+          if (!ok) return send(res, 404, { error: 'not found' });
           console.log(`system-bot: skill ${name} archived (${actor})`);
           return send(res, 200, botStatusView());
         }
@@ -2359,9 +2604,9 @@ const server = http.createServer(async (req, res) => {
         if (a.postId && quick.has(a.postId)) { const c = cardById(a.postId); if (c) broadcast('quick', quickItem(c)); broadcast('reload', { id: a.postId, final: true }); }
         return send(res, 200, botStatusView());
       }
-      if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z]+)$/)) && req.method === 'POST') {
+      if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z]+)(?:\/([\w-]{1,20}))?$/)) && req.method === 'POST') {
         if (!POST_CHOICES.includes(m[2])) return send(res, 400, { error: `choice: one of ${POST_CHOICES.join(', ')}` });
-        const r = await botPostChoice(decodeURIComponent(m[1]), m[2], actor);
+        const r = await botPostChoice(decodeURIComponent(m[1]), m[2], actor, m[3] || null);
         return r.status === 200 ? send(res, 200, { item: r.item }) : send(res, r.status, { error: r.error });
       }
       return send(res, 404, { error: 'not found' });

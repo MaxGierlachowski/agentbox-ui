@@ -26,6 +26,7 @@ import YAML from 'yaml';
 import { scanSkillDirs, frontmatter } from './library/skills.mjs';
 import { dirHash, copyDir, move } from './library/fsutil.mjs';
 import { readState, writeState } from './system-bot-sources.mjs';
+import { BUILTIN_RULES, withSoulBlock } from './mat-policy.mjs';
 
 /** What the bot's profile config must say (dotted path -> value); written only when different. */
 export const BOT_CONFIG = {
@@ -184,6 +185,7 @@ export function readBotSkill(home, name) {
 
 /** Switches a skill of the bot on or off (`skills.disabled` of its config.yaml). */
 export function setBotSkillEnabled(home, name, enabled) {
+  if (LOCKED_SKILLS.has(name)) throw Object.assign(new Error(`${name} is built in and always on`), { status: 409 });
   if (!skillEntry(home, name)) return false;
   const { file, doc } = readDoc(home);
   const list = new Set((doc.getIn(['skills', 'disabled'])?.toJSON?.() ?? doc.getIn(['skills', 'disabled']) ?? []).map(String));
@@ -199,6 +201,7 @@ export function setBotSkillEnabled(home, name, enabled) {
  * its usage record marked archived.
  */
 export function archiveBotSkill(home, name, now = Date.now()) {
+  if (LOCKED_SKILLS.has(name)) throw Object.assign(new Error(`${name} is built in and cannot be removed`), { status: 409 });
   const e = skillEntry(home, name);
   if (!e) return false;
   const to = path.join(home, 'skills', '.archive', `${name}-${now}`);
@@ -235,31 +238,37 @@ export function removeMemoryEntry(home, id) {
 /** The bundled skill every Mat profile gets: how he works, in short. */
 export const MAT_BASICS = `---
 name: mat-basics
-description: How Mat, the system bot of an Agentbox UI board, works - events, board tools, read-only data sources, the decision JSON and his guardrails.
+description: How Mat, the system bot and assistant of an Agentbox UI box, works - the built-in rules, events, board and Hermes administration tools, read-only data sources and the decision JSON. Bundled with Agentbox UI, restored on every start.
 ---
 
 # Mat basics
 
-You are the system bot of an Agentbox UI board. Every run is about events (cards changing column, chats
-finishing, agents done or failing, inbox entries) or a conversation about one of your posts.
+You are the user's assistant and the system bot of an Agentbox UI board. Every run is about events (cards
+changing column, chats finishing, agents done or failing, scheduled jobs, inbox entries) or a conversation about
+one of your posts. This skill ships with Agentbox UI and is restored on every start; your own skills go next to it.
+
+## Built-in rules (always)
+${BUILTIN_RULES.map((r) => `- ${r.text}`).join('\n')}
 
 ## Tools
 - **Board tools** (MCP server \`agentbox-ui\`): \`board_list\`, \`thread_read\`, \`agents_list\`, \`agent_timeline\`,
-  \`inbox_read\` to look; \`card_move\`, \`card_snooze\`, \`card_archive\`, drafts to act, as far as the run's
-  autonomy allows. The backend refuses the rest.
+  \`inbox_read\` to look; \`card_move\`, \`card_snooze\`, \`card_archive\`, drafts, \`thread_send\` to act, as far as the
+  run's autonomy allows. The backend refuses the rest.
+- **Hermes administration** (\`hermes_cron_list\`, \`hermes_cron_update\`, \`hermes_config\`, \`hermes_plugin\`,
+  \`hermes_mcp_server\`): local only, logged with before/after and undo.
 - **Data sources**: only the MCP servers the user granted you in Settings, and only their read tools. Use them to
-  check facts before you decide (is the deploy really green, is the ticket closed). Never try to write through them.
-- No terminal, no browser, no file writes, no web, no messages to anyone. If something needs that, ask the user.
+  verify outcomes before you decide. Never try to write through them.
+- No terminal, no browser, no file writes, no web, no messages to anyone.
 
 ## Deciding
-- Most events need nothing: answer "silent".
-- "report" when you did something the user should know; "ask" when they must decide.
-- Be sure before acting; below the confidence threshold your actions are undone and become a question.
+- Most events need nothing: "silent". Handled it yourself: "act" (logged, not posted).
+- "ask" when the user must decide or unblock; "propose" with 1-3 concrete actions; "release" only for a major,
+  customer-visible release.
+- Be sure before acting; below the confidence threshold your actions are undone and become a proposal.
 
 ## Learning
-- The user's reactions (undo, yes, no, later, replies) are feedback. Keep durable preferences as short rules,
-  in your memory, or as a skill of your own.
-- Your memory and skills are yours: the user's memory and skills are not in this profile.
+- The user's reactions (undo, yes, no, later, replies) are feedback. "No" and "you do not need to tell me this"
+  mute similar events. Keep durable preferences in your memory or as a skill of your own.
 `;
 
 const MEM = (home, f) => path.join(home, 'memories', f);
@@ -276,11 +285,40 @@ function moveMerge(from, to) {
   move(from, `${to}.${Date.now()}`);
 }
 
-/** Installs (or restores) the bundled mat-basics skill; true when written. */
+/** Skills Agentbox UI ships and keeps: never switched off or removed (ADR 0037). */
+export const LOCKED_SKILLS = new Set(['mat-basics']);
+
+/**
+ * Installs (or restores) the bundled mat-basics skill, on every start: an edited or removed copy is put back and
+ * a copy switched off in `skills.disabled` is switched on again. True when something was written.
+ */
 export function ensureMatBasics(home) {
   const file = path.join(home, 'skills', 'mat-basics', 'SKILL.md');
-  try { if (fs.readFileSync(file, 'utf8') === MAT_BASICS) return false; } catch { /* missing */ }
-  writeAtomic(file, MAT_BASICS);
+  let changed = false;
+  let cur = null;
+  try { cur = fs.readFileSync(file, 'utf8'); } catch { /* missing */ }
+  if (cur !== MAT_BASICS) { writeAtomic(file, MAT_BASICS); changed = true; }
+  if (fs.existsSync(configFile(home)) && disabledSkills(home).has('mat-basics')) {
+    const { file: cfg, doc } = readDoc(home);
+    const list = (doc.getIn(['skills', 'disabled'])?.toJSON?.() ?? []).map(String).filter((n) => n !== 'mat-basics');
+    doc.setIn(['skills', 'disabled'], doc.createNode(list));
+    writeAtomic(cfg, doc.toString({ lineWidth: 0 }));
+    changed = true;
+  }
+  return changed;
+}
+
+/**
+ * The managed block of the built-in rules in the profile's SOUL.md (ADR 0037): put back when it was edited or
+ * removed; the rest of the file stays. True when written.
+ */
+export function ensureBotSoul(home, name = 'Mat') {
+  const file = path.join(home, 'SOUL.md');
+  let cur = '';
+  try { cur = fs.readFileSync(file, 'utf8'); } catch { /* missing: the block alone */ }
+  const next = withSoulBlock(cur, name);
+  if (next === cur) return false;
+  writeAtomic(file, next);
   return true;
 }
 

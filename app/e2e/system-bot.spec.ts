@@ -19,6 +19,7 @@ const FORMS = {
 const REPORT = 'sysbot:demo-1'
 const ASK = 'sysbot:demo-2'
 const CONVO = 'sysbot:demo-3'
+const DIGEST = 'sysbot:demo-4'
 
 async function open(page: Page, query = 'tab=chat') {
   await page.clock.setFixedTime(FIXED)
@@ -43,9 +44,13 @@ test('Chat tab: Mat posts under his own name and tile, with what he did and the 
   await expect(page.getByTestId(`bot-card-${REPORT}`)).toContainText('Wochenbericht')
   const ask = row(page, ASK)
   await expect(ask.getByTestId(`bot-badge-${ASK}`)).toHaveText('Frage')
-  await expect(page.getByTestId(`bot-yes-${ASK}`)).toHaveText('Auf Done')
-  await expect(page.getByTestId(`bot-no-${ASK}`)).toHaveText('Behalten')
-  await expect(page.getByTestId(`bot-later-${ASK}`)).toBeVisible()
+  // 0.12.0: concrete actions as buttons, then own answer / later / no.
+  await expect(page.getByTestId(`bot-act-${ASK}-a1`)).toHaveText('Auf Done')
+  await expect(page.getByTestId(`bot-act-${ASK}-a2`)).toHaveText('Agent: Smoke-Test laufen lassen')
+  await expect(page.getByTestId(`bot-reply-${ASK}`)).toHaveText('Eigene Antwort')
+  await expect(page.getByTestId(`bot-later-${ASK}`)).toHaveText('Später')
+  await expect(page.getByTestId(`bot-no-${ASK}`)).toHaveText('Nein')
+  await expect(page.getByTestId(`bot-hints-${ASK}`)).toContainText('Später = in 3 h nochmal · Nein = verwerfen und daraus lernen')
   // Not a board card.
   await page.getByTestId('tab-board').click()
   await expect(board(page).getByText('Der Wochenbericht ist vollständig')).toHaveCount(0)
@@ -62,9 +67,9 @@ test('undo on a report puts the card back and marks the post', async ({ page }) 
   await expect(board(page).getByTestId('board-column-waiting').getByText('Wochenbericht', { exact: false }).first()).toBeVisible()
 })
 
-test('a question: yes does the proposal; later snoozes it', async ({ page }) => {
+test('a question: an action button does it; later snoozes it', async ({ page }) => {
   await open(page)
-  await page.getByTestId(`bot-yes-${ASK}`).click()
+  await page.getByTestId(`bot-act-${ASK}-a1`).click()
   await expect(page.getByTestId(`bot-state-${ASK}`)).toHaveText('Erledigt: Auf Done')
   await page.getByTestId('tab-board').click()
   await expect(board(page).getByTestId('board-column-done').getByText('Logs vom Staging-Deploy prüfen').first()).toBeVisible()
@@ -72,6 +77,79 @@ test('a question: yes does the proposal; later snoozes it', async ({ page }) => 
   await open(page)
   await page.getByTestId(`bot-later-${ASK}`).click()
   await expect(page.getByText('Kommt in 3 Stunden wieder')).toBeVisible()
+})
+
+test('0.12.0: a long post is collapsed, never cut; expanding shows all and the details', async ({ page }) => {
+  await open(page)
+  const post = row(page, DIGEST)
+  await expect(post).toBeVisible({ timeout: 20_000 })
+  await expect(post.getByTestId(`bot-badge-${DIGEST}`)).toHaveText('Vorschlag')
+  await expect(page.getByTestId(`bot-details-${DIGEST}`)).toHaveCount(0)
+  await page.getByTestId(`bot-more-${DIGEST}`).click()
+  await expect(page.getByTestId(`bot-more-${DIGEST}`)).toHaveText('Weniger anzeigen')
+  // The whole text, to its last sentence, and the background.
+  await expect(page.getByTestId(`bot-text-${DIGEST}`)).toContainText('den ich pausiert habe.')
+  await expect(page.getByTestId(`bot-details-${DIGEST}`)).toContainText('Geprüft: Tickets')
+  // At most three actions; what he already did (the paused cron job) above them, with undo.
+  await expect(page.getByTestId(`bot-choices-${DIGEST}`).getByRole('button')).toHaveCount(3)
+  await expect(page.getByTestId(`bot-post-${DIGEST}`)).toContainText('Hermes geändert')
+  await expect(page.getByTestId(`bot-undo-${DIGEST}`)).toBeVisible()
+})
+
+test('0.12.0: "Nein" drops a post', async ({ page }) => {
+  await open(page)
+  await page.getByTestId(`bot-no-${DIGEST}`).click()
+  await expect(page.getByTestId(`bot-state-${DIGEST}`)).toBeVisible()
+  await expect(page.getByTestId(`bot-choices-${DIGEST}`)).toHaveCount(0)
+})
+
+test('0.12.0: Settings → Mat shows the built-in rules locked, the user rules on top, and a Hermes change with before → after', async ({ page }) => {
+  await open(page, 'settings=bot')
+  const section = page.getByTestId('settings-section-bot')
+  const builtin = section.getByTestId('bot-builtin')
+  await expect(builtin).toContainText('Grundregeln (eingebaut)', { timeout: 20_000 })
+  await expect(builtin).toContainText('Der Nutzer ist root')
+  await expect(builtin).toContainText('Posten nur, wenn du handeln oder entscheiden musst')
+  await expect(builtin.locator('input')).toHaveCount(0)
+  await expect(section.getByTestId('bot-rules')).toContainText('Deine Regeln')
+  const actions = section.getByTestId('bot-actions')
+  await expect(actions).toContainText('Cron-Job „Nightly report“: pausiert')
+  await expect(actions).toContainText('vorher {"enabled":true,"state":"scheduled"} → jetzt {"enabled":false,"state":"paused"}')
+  await section.getByTestId('bot-action-undo-demo-act-3').click()
+  await expect(section.getByTestId('bot-action-undo-demo-act-3')).toHaveCount(0)
+  // The bundled skill is locked: no switch, no delete.
+  await expect(section.getByTestId('bot-skill-locked-mat-basics')).toBeVisible()
+  await expect(section.getByTestId('bot-skill-enabled-mat-basics')).toHaveCount(0)
+  await expect(section.getByTestId('bot-skill-remove-mat-basics')).toHaveCount(0)
+})
+
+test('0.12.0: Datenquellen: exclude a read tool, allow a left-out one after a warning, reset; server read-only; Empfohlen', async ({ page }) => {
+  await open(page, 'settings=bot')
+  await expect(page.getByTestId('bot-source-tickets')).toContainText('Nur lesen: 3 Tools', { timeout: 20_000 })
+  await page.getByTestId('bot-source-open-tickets').click()
+  const tools = page.getByTestId('bot-source-tools-tickets')
+  await expect(page.getByTestId('bot-source-group-granted-tickets')).toContainText('search_issues')
+  await page.getByTestId('bot-source-deny-tickets-search_issues').click()
+  await expect(page.getByTestId('bot-source-group-mine-tickets')).toContainText('von dir ausgeschlossen')
+  await expect(page.getByTestId('bot-source-tickets')).toContainText('Nur lesen: 2 Tools')
+  // The web confirmation is the browser's: it says what allowing means.
+  const said: string[] = []
+  page.on('dialog', (d) => { said.push(d.message()); void d.accept() })
+  await page.getByTestId('bot-source-allow-tickets-update_issue').click()
+  await expect.poll(() => said.join('\n')).toContain('Erlaube es nur, wenn der Server es so konfiguriert hat')
+  await expect(page.getByTestId('bot-source-group-mine-tickets')).toContainText('update_issue')
+  await page.getByTestId('bot-source-clear-tickets-search_issues').click()
+  await expect(page.getByTestId('bot-source-group-granted-tickets')).toContainText('search_issues')
+  // Destructive tools stay out even with the server switch.
+  await page.getByTestId('bot-source-server-ro-switch-tickets').click()
+  await expect.poll(() => said.join('\n')).toContain('Alle Tools von tickets erlauben?')
+  await expect(page.getByTestId('bot-source-group-excluded-tickets')).toContainText('delete_issue')
+  await expect(page.getByTestId('bot-source-group-excluded-tickets')).not.toContainText('create_issue')
+  await expect(tools).toContainText('Server read-only konfiguriert')
+  // Empfohlen: counts first, then grants.
+  await page.getByTestId('bot-sources-recommended-apply').click()
+  await expect.poll(() => said.join('\n')).toContain('Empfohlene Datenquellen freigeben?')
+  await expect(page.getByTestId('bot-source-database')).toContainText('Nur lesen')
 })
 
 test('his thread opens with his message, under his name', async ({ page }) => {
@@ -121,7 +199,7 @@ test('phone: Mat in the Chat tab and Settings → Mat', async ({ browser }, info
   const { ctx, page } = await context(browser, info.project.use.baseURL, 'light', 'phone')
   await open(page)
   await expect(row(page, ASK)).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByTestId(`bot-yes-${ASK}`)).toBeVisible()
+  await expect(page.getByTestId(`bot-act-${ASK}-a1`)).toBeVisible()
   await page.goto('/demo?bot=1&settings=bot')
   await expect(page.getByTestId('settings-section-bot')).toBeVisible({ timeout: 20_000 })
   await expect(page.getByTestId('bot-log').filter({ visible: true })).toContainText('Gepostet')
@@ -160,7 +238,7 @@ test('Settings → Mat: his skills (read, off, remove) and his memory (remove an
   await expect(skills).toContainText('judging-board-events', { timeout: 20_000 })
   await expect(skills).toContainText('angelegt')
   await expect(skills).toContainText('angepasst')
-  await expect(skills).toContainText('mitgeliefert')
+  await expect(skills).toContainText('eingebaut')
   await expect(skills).toContainText('Dazu 1 geerbte Skills')
   await page.getByTestId('bot-skill-open-judging-board-events').click()
   await expect(page.getByTestId('bot-skill-text-judging-board-events')).toContainText('Exporte und Berichte ohne Fehler')
@@ -185,9 +263,9 @@ test('Settings → Mat → Datenquellen: off by default, read-only only after co
   await page.getByTestId('bot-source-read-database').click()
   const review = page.getByTestId('bot-source-review-database')
   await expect(review).toContainText('list_schemas')
-  await expect(page.getByTestId('bot-source-excluded-database')).toContainText('execute_sql')
-  await expect(page.getByTestId('bot-source-excluded-database')).toContainText('führt Code oder Abfragen aus')
-  await expect(page.getByTestId('bot-source-excluded-database')).toContainText('zerstörerisch')
+  await expect(page.getByTestId('bot-source-group-excluded-database')).toContainText('execute_sql')
+  await expect(page.getByTestId('bot-source-group-excluded-database')).toContainText('führt Code oder Abfragen aus')
+  await expect(page.getByTestId('bot-source-group-excluded-database')).toContainText('zerstörerisch')
   await page.getByTestId('bot-source-pick-database-describe_table').click()
   await expect(page.getByTestId('bot-source-confirm-database')).toHaveText('Freigeben (1 Tools)')
   await page.getByTestId('bot-source-confirm-database').click()
@@ -195,8 +273,8 @@ test('Settings → Mat → Datenquellen: off by default, read-only only after co
   await expect(page.getByTestId('bot-source-database')).toContainText('Nur lesen: 1 Tools')
   // Secrets are never offered.
   await page.getByTestId('bot-source-read-secrets').click()
-  await expect(page.getByTestId('bot-source-excluded-secrets')).toContainText('get_secret')
-  await expect(page.getByTestId('bot-source-excluded-secrets')).toContainText('berührt Geheimnisse')
+  await expect(page.getByTestId('bot-source-group-excluded-secrets')).toContainText('get_secret')
+  await expect(page.getByTestId('bot-source-group-excluded-secrets')).toContainText('berührt Geheimnisse')
   await expect(page.getByTestId('bot-source-pick-secrets-get_secret')).toHaveCount(0)
   await page.getByTestId('bot-source-cancel-secrets').click()
   await expect(page.getByTestId('bot-source-secrets')).toContainText('Aus')
@@ -205,7 +283,7 @@ test('Settings → Mat → Datenquellen: off by default, read-only only after co
   await expect(page.getByTestId('bot-source-review-mail')).toContainText('noch nicht bekannt')
   await page.getByTestId('bot-source-load-mail').click()
   await expect(page.getByTestId('bot-source-review-mail')).toContainText('search_threads')
-  await expect(page.getByTestId('bot-source-excluded-mail')).toContainText('send_message')
+  await expect(page.getByTestId('bot-source-group-excluded-mail')).toContainText('send_message')
   await page.getByTestId('bot-source-confirm-mail').click()
   await expect(page.getByTestId('bot-source-mail')).toContainText('Nur lesen: 2 Tools')
   // Taking one away saves at once.
@@ -221,7 +299,7 @@ test('Datenquellen: every row shows its tools in every state; a server marking a
   const list = page.getByTestId('bot-source-tools-database')
   await expect(list).toContainText('Würde freigeben: 2 von 4 Tools')
   await expect(list).toContainText('list_schemas')
-  await expect(page.getByTestId('bot-source-excluded-database')).toContainText('execute_sql')
+  await expect(page.getByTestId('bot-source-group-excluded-database')).toContainText('execute_sql')
   await expect(page.getByTestId('bot-source-pick-database-list_schemas')).toHaveCount(0)
   await expect(list).toContainText('Toolliste aus dem Cache von Hermes')
   await expect(page.getByTestId('bot-source-database')).toContainText('Aus')
@@ -242,8 +320,8 @@ test('Datenquellen: every row shows its tools in every state; a server marking a
   // All tools annotated as writing (readOnlyHint: false): the row says it.
   await expect(page.getByTestId('bot-source-warehouse')).toContainText('Server markiert alle Tools als schreibend')
   await page.getByTestId('bot-source-toggle-warehouse').click()
-  await expect(page.getByTestId('bot-source-none-warehouse')).toContainText('kann nicht freigegeben werden')
-  await expect(page.getByTestId('bot-source-excluded-warehouse')).toContainText('vom Server als schreibend markiert')
+  await expect(page.getByTestId('bot-source-none-warehouse')).toContainText('kannst du ihn unten trotzdem freigeben')
+  await expect(page.getByTestId('bot-source-group-excluded-warehouse')).toContainText('vom Server als schreibend markiert')
 })
 
 test('paused after refusals: the note, the readable log; a settings change resumes (0.11.2)', async ({ page }) => {
@@ -288,6 +366,12 @@ for (const scheme of SCHEMES) {
       await shot('chat-report-undo')
       await row(page, ASK).scrollIntoViewIfNeeded()
       await shot('chat-question')
+      // 0.12.0: a post with three actions, then expanded to its full text and details.
+      await row(page, DIGEST).scrollIntoViewIfNeeded()
+      await shot('chat-post-actions')
+      await page.getByTestId(`bot-more-${DIGEST}`).filter({ visible: true }).click()
+      await row(page, DIGEST).scrollIntoViewIfNeeded()
+      await shot('chat-post-expanded')
       await open(page, `tab=chat&thread=${CONVO}`)
       await expect(page.getByTestId('bot-note').filter({ visible: true })).toHaveCount(2, { timeout: 20_000 })
       await shot('chat-conversation')
@@ -308,6 +392,19 @@ for (const scheme of SCHEMES) {
       await page.getByTestId('bot-source-tools-warehouse').filter({ visible: true }).scrollIntoViewIfNeeded()
       await shot('settings-mat-sources-none')
       await page.getByTestId('bot-source-toggle-warehouse').filter({ visible: true }).click()
+      // 0.12.0: overrides on a source (one excluded, one allowed anyway), the built-in rules, a Hermes change.
+      page.on('dialog', (d) => { void d.accept() })
+      await page.getByTestId('bot-source-open-tickets').filter({ visible: true }).click()
+      await page.getByTestId('bot-source-deny-tickets-search_issues').filter({ visible: true }).click()
+      await page.getByTestId('bot-source-allow-tickets-update_issue').filter({ visible: true }).click()
+      await expect(page.getByTestId('bot-source-group-mine-tickets').filter({ visible: true })).toContainText('update_issue')
+      await page.getByTestId('bot-source-tools-tickets').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-sources-overrides')
+      await page.getByTestId('bot-source-open-tickets').filter({ visible: true }).click()
+      await page.getByTestId('bot-builtin').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-builtin')
+      await page.getByTestId('bot-actions').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-hermes-admin')
       await page.getByTestId('bot-profile-group').filter({ visible: true }).scrollIntoViewIfNeeded()
       await shot('settings-mat-migration-note')
       await page.getByTestId('bot-skill-open-judging-board-events').filter({ visible: true }).click()

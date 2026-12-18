@@ -1,10 +1,13 @@
-// A post of the system bot in the Chat tab (ADR 0032), shown under its name (default "Mat"): its avatar, what
-// it did (each action, undone ones struck out), the card it is about (a tap opens it on the board) and its
-// buttons: undo on a report, the proposal / keep / later on a question. Once answered, the answer shows
-// instead of the buttons. A reply in its thread continues it as a regular Chat-tab session.
+// A post of the system bot in the Chat tab (ADR 0032, 0037), shown under its name (default "Mat"): its avatar, its
+// short message (long ones collapsed, "Mehr anzeigen" opens the full text and the details), what it did (each
+// action, undone ones struck out), the card it is about, and its buttons: 1-3 concrete actions whose labels say
+// what happens, "Eigene Antwort" (its thread), "Später" (asked again in 3 h) and "Nein" (dropped; similar events
+// muted). Once answered, the answer shows instead of the buttons; a post withdrawn because it was resolved says
+// why and can be restored.
+import { useState } from 'react'
 import { View, Pressable } from 'react-native'
-import { AlarmClock, ArrowRight, Check, LayoutGrid, Undo2, X } from 'lucide-react-native'
-import { COLUMNS, type BotAction, type BotProposal, type QuickChat } from '@shared/types'
+import { AlarmClock, ArrowRight, Check, CornerDownRight, LayoutGrid, MessageSquare, RotateCcw, Undo2, X } from 'lucide-react-native'
+import { COLUMNS, type BotAction, type BotChoice, type QuickChat } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
@@ -26,7 +29,7 @@ export function BotAvatar({ name, size }: { name: string; size: number }) {
 }
 
 /** One action in words: "Moved to Done", "Archived", … */
-export function actionText(a: Pick<BotAction, 'kind' | 'column'>) {
+export function actionText(a: Pick<BotAction, 'kind' | 'column' | 'title'>) {
   switch (a.kind) {
     case 'move': return t('Nach {column} verschoben', { column: columnLabel(a.column) })
     case 'start': return t('Gestartet')
@@ -39,17 +42,63 @@ export function actionText(a: Pick<BotAction, 'kind' | 'column'>) {
     case 'draft': return t('Entwurf angelegt')
     case 'create': return t('Karte angelegt und gestartet')
     case 'chat': return t('Chat gestartet')
+    case 'hermes': return t('Hermes geändert')
   }
 }
 
-const proposalLabel = (p: BotProposal) => (p.action === 'move' ? t('Auf {column}', { column: columnLabel(p.column) }) : p.action === 'archive' ? t('Archivieren') : t('Snoozen'))
+/** Where a long post is cut in the feed (the whole text opens with "Mehr anzeigen"). */
+export const BOT_PREVIEW_CHARS = 280
+const BOT_PREVIEW_LINES = 4
 
-/** Under the message: what it did, the card, the buttons or the answer. */
+/** The post's text: short ones whole; long ones (or with details) collapsed with "Mehr anzeigen". */
+export function BotMessage({ item }: { item: QuickChat }) {
+  const [open, setOpen] = useState(false)
+  const text = item.message.text || ''
+  const details = item.bot?.details || ''
+  const long = text.length > BOT_PREVIEW_CHARS || text.split('\n').length > BOT_PREVIEW_LINES || !!details
+  return (
+    <View className="gap-1" testID={`bot-message-${item.id}`}>
+      <Text selectable={D} className={D ? 'text-sm leading-5' : 'text-touch leading-6'} numberOfLines={long && !open ? BOT_PREVIEW_LINES : undefined} testID={`bot-text-${item.id}`}>{text}</Text>
+      {open && !!details && <Text selectable={D} className={cn('text-muted-foreground', D ? 'text-xs leading-5' : 'text-sm leading-6')} testID={`bot-details-${item.id}`}>{details}</Text>}
+      {long && (
+        <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" className="self-start" testID={`bot-more-${item.id}`}>
+          <Text className="text-label font-medium text-primary">{open ? t('Weniger anzeigen') : t('Mehr anzeigen')}</Text>
+        </Pressable>
+      )}
+    </View>
+  )
+}
+
+/** The answer of an answered post, in words. */
+function stateText(item: QuickChat) {
+  const bot = item.bot!
+  switch (bot.state) {
+    case 'undone': return t('Rückgängig gemacht')
+    case 'yes': return t('Erledigt: {what}', { what: bot.done?.label || bot.choices?.[0]?.label || '' })
+    case 'no': return t('Verworfen – ähnliches meldet {name} nicht mehr', { name: bot.name })
+    case 'withdrawn': return t('Von selbst zurückgezogen: {why}', { why: t(WITHDRAWN[bot.withdrawn?.reason || ''] || bot.withdrawn?.reason || '') })
+    default: return ''
+  }
+}
+/** Why a post was withdrawn (server/server.mjs botResolved). */
+const WITHDRAWN: Record<string, string> = {
+  'the user wrote in the card': 'du hast in der Karte geantwortet',
+  'the agent goes on': 'der Agent macht weiter',
+  'the card is done': 'die Karte ist erledigt',
+  'the card was archived': 'die Karte ist archiviert',
+}
+
+/** Under the message: what it did, the card, the action buttons or the answer. */
 export function BotPostBody({ item }: { item: QuickChat }) {
   const bot = item.bot!
+  const [busy, setBusy] = useState<string | null>(null)
   const undoable = bot.actions.some((a) => a.undoable && !a.undone)
-  const open = !bot.state
+  const open = !bot.state || bot.state === 'later'
+  const choices: BotChoice[] = bot.choices || []
+  const asks = bot.involve === 'ask' || bot.involve === 'propose' || choices.length > 0
+  const hours = Math.round((bot.laterMinutes || 180) / 60)
   const openCard = () => { if (!bot.cardId) return; showTab('board'); showThread(bot.cardId) }
+  const press = (key: string, f: () => Promise<unknown>) => { setBusy(key); f().finally(() => setBusy(null)) }
   return (
     <View className="gap-2" testID={`bot-post-${item.id}`}>
       {bot.actions.length > 0 && (
@@ -70,34 +119,56 @@ export function BotPostBody({ item }: { item: QuickChat }) {
           <Icon as={ArrowRight} size={12} tone="muted-foreground" />
         </Pressable>
       )}
-      {open && (undoable || bot.proposal || bot.involve === 'ask') && (
-        <View className="flex-row flex-wrap items-center gap-2">
-          {undoable && (
-            <Button variant="outline" size="sm" onPress={() => botPostChoice(item.id, 'undo')} testID={`bot-undo-${item.id}`}>
-              <Icon as={Undo2} size={14} /><Text>{t('Rückgängig')}</Text>
+      {open && choices.length > 0 && (
+        <View className={cn('gap-2', D ? 'flex-row flex-wrap' : 'items-stretch')} testID={`bot-choices-${item.id}`}>
+          {choices.map((c, i) => (
+            <Button key={c.id} size="sm" variant={i === 0 ? 'default' : 'outline'} disabled={!!busy} className={cn(!D && 'justify-start')}
+              onPress={() => press(c.id, () => botPostChoice(item.id, 'act', c.id))} testID={`bot-act-${item.id}-${c.id}`}>
+              <Icon as={CornerDownRight} size={14} tone={i === 0 ? 'primary-foreground' : undefined} /><Text numberOfLines={2}>{c.label}</Text>
             </Button>
-          )}
-          {!!bot.proposal && (
-            <Button size="sm" onPress={() => botPostChoice(item.id, 'yes')} testID={`bot-yes-${item.id}`}>
-              <Icon as={Check} size={14} tone="primary-foreground" /><Text>{proposalLabel(bot.proposal)}</Text>
-            </Button>
-          )}
-          {bot.involve === 'ask' && (
-            <Button variant="outline" size="sm" onPress={() => botPostChoice(item.id, 'no')} testID={`bot-no-${item.id}`}>
-              <Icon as={X} size={14} /><Text>{bot.proposal ? t('Behalten') : t('Nein')}</Text>
-            </Button>
-          )}
-          {bot.involve === 'ask' && !item.snoozedUntil && (
-            <Button variant="ghost" size="sm" onPress={() => botPostChoice(item.id, 'later')} testID={`bot-later-${item.id}`}>
-              <Icon as={AlarmClock} size={14} tone="muted-foreground" /><Text>{t('Später')}</Text>
-            </Button>
+          ))}
+        </View>
+      )}
+      {open && (undoable || asks) && (
+        <View className="gap-1">
+          <View className="flex-row flex-wrap items-center gap-2">
+            {undoable && (
+              <Button variant="outline" size="sm" disabled={!!busy} onPress={() => press('undo', () => botPostChoice(item.id, 'undo'))} testID={`bot-undo-${item.id}`}>
+                <Icon as={Undo2} size={14} /><Text>{t('Rückgängig')}</Text>
+              </Button>
+            )}
+            {asks && (
+              <Button variant="outline" size="sm" onPress={() => showThread(item.id)} testID={`bot-reply-${item.id}`}>
+                <Icon as={MessageSquare} size={14} /><Text>{t('Eigene Antwort')}</Text>
+              </Button>
+            )}
+            {asks && !item.snoozedUntil && (
+              <Button variant="ghost" size="sm" disabled={!!busy} onPress={() => press('later', () => botPostChoice(item.id, 'later'))} testID={`bot-later-${item.id}`}>
+                <Icon as={AlarmClock} size={14} tone="muted-foreground" /><Text>{t('Später')}</Text>
+              </Button>
+            )}
+            {asks && (
+              <Button variant="ghost" size="sm" disabled={!!busy} onPress={() => press('no', () => botPostChoice(item.id, 'no'))} testID={`bot-no-${item.id}`}>
+                <Icon as={X} size={14} tone="muted-foreground" /><Text>{t('Nein')}</Text>
+              </Button>
+            )}
+          </View>
+          {asks && (
+            <Text className="text-xs text-muted-foreground" testID={`bot-hints-${item.id}`}>
+              {t('Eigene Antwort = du schreibst {name} im Thread · Später = in {h} h nochmal · Nein = verwerfen und daraus lernen', { name: bot.name, h: hours })}
+            </Text>
           )}
         </View>
       )}
       {!open && (
-        <Text className="text-label text-muted-foreground" testID={`bot-state-${item.id}`}>
-          {bot.state === 'undone' ? t('Rückgängig gemacht') : bot.state === 'yes' ? t('Erledigt: {what}', { what: bot.proposal ? proposalLabel(bot.proposal) : '' }) : t('Behalten')}
-        </Text>
+        <View className="flex-row flex-wrap items-center gap-2">
+          <Text className="text-label text-muted-foreground" testID={`bot-state-${item.id}`}>{stateText(item)}</Text>
+          {bot.state === 'withdrawn' && (
+            <Button variant="ghost" size="sm" onPress={() => press('restore', () => botPostChoice(item.id, 'restore'))} testID={`bot-restore-${item.id}`}>
+              <Icon as={RotateCcw} size={14} tone="muted-foreground" /><Text>{t('Wiederherstellen')}</Text>
+            </Button>
+          )}
+        </View>
       )}
     </View>
   )

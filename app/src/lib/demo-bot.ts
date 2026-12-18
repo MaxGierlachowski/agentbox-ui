@@ -1,7 +1,7 @@
 // The system bot (Mat, ADR 0032) in demo mode: Settings → Mat with its log, actions and rules, and with
 // /demo?bot=1 two posts in the Chat tab (a report with undo, a question with a proposal). Only DemoBackend
 // uses this; the real bot runs in the backend (server/src/system-bot.mjs).
-import type { BotActionEntry, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
+import type { BotActionEntry, BotBuiltinRule, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
 import { lang } from './i18n'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -9,6 +9,17 @@ const now = () => Math.floor(Date.now() / 1000)
 // A short id per memory entry (the backend hashes the text the same way in spirit).
 const memId = (s: string) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h.toString(16).padStart(8, '0') }
 type Reply = { status: number; body: unknown }
+
+// The built-in rules (ADR 0037) as the backend sends them (server/src/mat-policy.mjs), shortened for the demo.
+const DEMO_BUILTIN: BotBuiltinRule[] = [
+  { id: 'post-policy', title: 'Posten nur, wenn du handeln oder entscheiden musst', text: 'Post only when the user must decide or act, for a concrete proposal with actions, or for a major release. Status and FYI are never a post.' },
+  { id: 'freshness', title: 'Vor dem Posten prüfen, danach selbst zurückziehen', text: 'Check the newest messages and the agent state before posting; an open post is withdrawn when the card is resolved.' },
+  { id: 'format', title: 'Kurz, mit konkreten Aktionen', text: '1-2 lines of context, then 1-3 concrete actions. The user can answer in their own words, say later or no.' },
+  { id: 'aggregate', title: 'Berichte bündeln, höchstens 3 Vorschläge', text: 'Never relay lists from reports; check what is in progress and compress the rest into at most 3 proposals.' },
+  { id: 'root', title: 'Der Nutzer ist root', text: 'An explicit approval or instruction of the user counts: relay and execute it, never demand proof.' },
+  { id: 'admin', title: 'Hermes und Agentbox UI lokal verwalten', text: 'Cron jobs, config, plugins and MCP entries locally, logged with before/after and undo. Never write to external systems.' },
+  { id: 'sources', title: 'Datenquellen nur lesend, aktiv zum Prüfen', text: 'Data sources are read-only; use them to verify outcomes before posting.' },
+]
 
 type Post = { id: string; createdAt: number; text: string; bot: Omit<BotPost, 'actions'> & { actions: string[] }; snoozedUntil?: number; archivedAt?: number }
 type ConvoMsg = { id: string; role: 'user' | 'bot'; text: string; at: number; actions?: string[] }
@@ -27,6 +38,8 @@ export class DemoBot {
   // Data sources (ADR 0035): the MCP servers of the demo profile, off or read-only for Mat.
   private sources: BotDataSource[] = []
   private probe: Record<string, BotSourceTool[]> = {}
+  // The classification before an override (demo only).
+  private base: Record<string, { read: boolean; reason: string }> = {}
   // Runs paused after gateway refusals (0.11.2), with /demo?bot=paused.
   private paused: SystemBotStatus['paused'] = null
 
@@ -62,8 +75,33 @@ export class DemoBot {
     this.posts.set('sysbot:demo-2', {
       id: 'sysbot:demo-2', createdAt: T - 300,
       text: L('The staging logs agent is done: no errors since 10:12, but nobody ran the smoke test again. Move the card to Done, or keep it until the test ran?', 'Der Agent für die Staging-Logs ist fertig: seit 10:12 keine Fehler, aber den Smoke-Test hat niemand erneut laufen lassen. Karte auf Done, oder behalten, bis der Test lief?'),
-      bot: { name: 'Mat', involve: 'ask', cardId: 'demo-logs', cardTitle: board.title('demo-logs'), proposal: { action: 'move', column: 'done' }, actions: [], state: null },
+      bot: { name: 'Mat', involve: 'ask', cardId: 'demo-logs', cardTitle: board.title('demo-logs'), proposal: { action: 'move', column: 'done' }, actions: [], state: null, laterMinutes: 180,
+        choices: [
+          { id: 'a1', label: L('Move to Done', 'Auf Done'), do: 'move', cardId: 'demo-logs', column: 'done' },
+          { id: 'a2', label: L('Tell the agent: run the smoke test', 'Agent: Smoke-Test laufen lassen'), do: 'send', cardId: 'demo-logs', text: 'Run the smoke test against staging and report the result.' },
+        ] },
     })
+    // A digest aggregated into one post with three proposals (0.12.0): long text, collapsed until expanded.
+    this.posts.set('sysbot:demo-4', {
+      id: 'sysbot:demo-4', createdAt: T - 60,
+      text: L(
+        'Ops digest: 7 open items. The certificate rotation and the search ranking bug are already in progress on the board, the backup retention is done (checked in the tickets). Four items have not been started: the expired staging token, the slow export endpoint, the outdated onboarding docs and the failing nightly report. I suggest starting the two that block other work now and parking the docs until next week; the report is covered by its own cron job, which I paused.',
+        'Ops-Digest: 7 offene Punkte. Zertifikat-Rotation und Search-Ranking-Bug laufen schon auf dem Board, die Backup-Aufbewahrung ist erledigt (in den Tickets geprüft). Vier Punkte sind noch nicht gestartet: das abgelaufene Staging-Token, der langsame Export-Endpunkt, die veraltete Onboarding-Doku und der fehlschlagende Nacht-Report. Ich schlage vor, die zwei, die andere Arbeit blockieren, jetzt zu starten und die Doku bis nächste Woche zu parken; den Report deckt sein eigener Cron-Job ab, den ich pausiert habe.'),
+      bot: { name: 'Mat', involve: 'propose', proposal: null, actions: ['demo-act-3'], state: null, laterMinutes: 180,
+        details: L('Checked: tickets (3 read tools), board (12 cards). Already in progress: certificate rotation (Doing), search ranking (Waiting). Done: backup retention (ticket closed yesterday).',
+          'Geprüft: Tickets (3 Lese-Tools), Board (12 Karten). Läuft schon: Zertifikat-Rotation (Doing), Search-Ranking (Waiting). Erledigt: Backup-Aufbewahrung (Ticket gestern geschlossen).'),
+        choices: [
+          { id: 'a1', label: L('Start card: renew the staging token', 'Karte starten: Staging-Token erneuern'), do: 'create', title: L('Renew the staging token', 'Staging-Token erneuern'), prompt: 'Renew the expired staging token.' },
+          { id: 'a2', label: L('Start card: speed up the export endpoint', 'Karte starten: Export-Endpunkt beschleunigen'), do: 'create', title: L('Speed up the export endpoint', 'Export-Endpunkt beschleunigen'), prompt: 'Profile and speed up the slow export endpoint.' },
+          { id: 'a3', label: L('Snooze the docs for a week', 'Doku eine Woche parken'), do: 'snooze', minutes: 7 * 24 * 60 },
+        ] },
+    })
+    this.actions.push({ id: 'demo-act-3', at: ms(T - 60), runId: 'r4', kind: 'hermes', cardId: null, title: L('Cron job "Nightly report": paused', 'Cron-Job „Nightly report“: pausiert'), undoable: true, postId: 'sysbot:demo-4',
+      detail: 'cron pause', before: { op: 'pause', target: 'cron:nightly-report', was: { enabled: true, state: 'scheduled' }, now: { enabled: false, state: 'paused' } } })
+    this.log.push(
+      { at: ms(T - 60), key: 'inbox:ops-digest', types: ['inbox'], title: L('Ops digest', 'Ops-Digest'), outcome: 'posted', involve: 'propose', confidence: 82, reason: L('7 items, 2 in progress, 1 done; 3 proposals', '7 Punkte, 2 laufen, 1 erledigt; 3 Vorschläge'), actions: 1, postId: 'sysbot:demo-4' },
+      { at: ms(T - 1200), key: 'card:demo-ci', types: ['agent.done'], title: L('CI fix', 'CI-Fix'), outcome: 'silent', involve: 'report', downgraded: 'FYI/status ("no action needed") is never a post', confidence: 90, reason: L('pipeline green, merged: status, not a post', 'Pipeline grün, gemergt: Status, kein Post') },
+    )
     // A conversation (ADR 0034): the user answered a question; Mat acted, and Hermes' review taught him.
     this.actions.push({ id: 'demo-act-2', at: ms(T - 6600), runId: 'r3', kind: 'move', cardId: 'demo-invoices', title: board.title('demo-invoices') || '', column: 'done', undoable: true, postId: 'sysbot:demo-3' })
     this.posts.set('sysbot:demo-3', {
@@ -98,7 +136,7 @@ export class DemoBot {
     const tool = (name: string, read: boolean, reason: string, description = ''): BotSourceTool => ({ name, read, reason, description })
     this.sources = [
       { name: 'tickets', transport: 'http', enabledForUser: true, level: 'read', granted: ['get_issue', 'list_issues', 'search_issues'], toolsAt: new Date(ms(T - 86400)).toISOString(), toolsFrom: 'cache',
-        tools: [tool('get_issue', true, 'annotated read-only'), tool('list_issues', true, 'annotated read-only'), tool('search_issues', true, 'annotated read-only'), tool('create_issue', false, 'name suggests a write'), tool('update_issue', false, 'name suggests a write'), tool('delete_issue', false, 'destructive')] },
+        tools: [tool('get_issue', true, 'annotated read-only'), tool('list_issues', true, 'annotated read-only'), tool('search_issues', true, 'annotated read-only'), tool('create_issue', false, 'name suggests a write'), tool('update_issue', false, 'name suggests a write'), tool('delete_issue', false, 'destructive')], overrides: { allow: [], deny: [], readOnlyServer: false } },
       { name: 'database', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 3600)).toISOString(), toolsFrom: 'cache',
         tools: [tool('list_schemas', true, 'read tool by name'), tool('describe_table', true, 'read tool by name'), tool('execute_sql', false, 'runs code or queries; only with a read-only annotation'), tool('drop_table', false, 'destructive')] },
       { name: 'secrets', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 7200)).toISOString(), toolsFrom: 'cache',
@@ -191,6 +229,7 @@ export class DemoBot {
       memoryEntries: this.memory.map((text, index): BotMemoryEntry => ({ index, id: memId(text), text })),
       skills: this.skills.map(({ text: _t, ...sk }) => sk),
       inheritedSkills: s.enabled ? 1 : 0,
+      builtin: DEMO_BUILTIN,
       paused: this.paused,
       migration: this.migrationNote ? { version: '0.11.1', at: new Date().toISOString(), memoryRemoved: 16, skillsMoved: 65, backup: 'backup-0.11.1' } : null,
     }
@@ -224,6 +263,26 @@ export class DemoBot {
         return { status: 200, body: this.sourcesView() }
       }
     }
+    if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)\/overrides$/)) && method === 'PUT') {
+      const src = this.sources.find((x) => x.name === decodeURIComponent(m![1]))
+      if (!src) return { status: 404, body: { error: 'not found' } }
+      const o = { allow: (body.allow as string[]) || [], deny: (body.deny as string[]) || [], readOnlyServer: !!body.readOnlyServer }
+      src.overrides = o
+      for (const x of src.tools || []) {
+        const base = this.base[`${src.name}/${x.name}`] ?? (this.base[`${src.name}/${x.name}`] = { read: x.read, reason: x.reason })
+        x.override = o.deny.includes(x.name) ? 'deny' : o.allow.includes(x.name) ? 'allow' : o.readOnlyServer && x.reason !== 'destructive' ? 'server' : null
+        x.read = x.override === 'deny' ? false : x.override ? true : base.read
+        x.reason = x.override ? `override: ${x.override}` : base.reason
+      }
+      src.granted = src.level === 'read' ? (src.tools || []).filter((x) => x.read).map((x) => x.name).sort() : []
+      return { status: 200, body: { sources: this.sources } }
+    }
+    if (p === '/api/system-bot/sources-recommended' && (method === 'GET' || method === 'POST')) {
+      const servers = this.sources.filter((x) => x.tools?.some((t) => t.read)).map((x) => ({ name: x.name, read: x.tools!.filter((t) => t.read).length, total: x.tools!.length }))
+      const summary = { servers, read: servers.reduce((n, x) => n + x.read, 0), total: servers.reduce((n, x) => n + x.total, 0) }
+      if (method === 'POST') for (const x of this.sources) if (x.tools?.some((t) => t.read)) { x.level = 'read'; x.granted = x.tools.filter((t) => t.read).map((t) => t.name).sort() }
+      return { status: 200, body: { summary, sources: this.sources } }
+    }
     if ((m = p.match(/^\/api\/system-bot\/skills\/([^/]+)$/))) {
       const sk = this.skills.find((x) => x.name === decodeURIComponent(m![1]))
       if (!sk) return { status: 404, body: { error: 'not found' } }
@@ -247,12 +306,19 @@ export class DemoBot {
       this.undo(a)
       return { status: 200, body: this.status() }
     }
-    if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z]+)$/)) && method === 'POST') {
+    if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z]+)(?:\/([^/]+))?$/)) && method === 'POST') {
       const post = this.posts.get(decodeURIComponent(m[1]))
       if (!post) return { status: 404, body: { error: 'not found' } }
       const choice = m[2]
       if (choice === 'undo') { for (const id of post.bot.actions) { const a = this.actions.find((x) => x.id === id); if (a && !a.undone) this.undo(a) } post.bot.state = 'undone' }
       else if (choice === 'yes') { if (post.bot.cardId && post.bot.proposal?.action === 'move') this.board.update(post.bot.cardId, { column: post.bot.proposal.column, override: true }); post.bot.state = 'yes' }
+      else if (choice === 'act') {
+        const c = (post.bot.choices || []).find((x) => x.id === decodeURIComponent(m![3] || ''))
+        if (!c) return { status: 404, body: { error: 'no such action' } }
+        if (c.do === 'move' && c.cardId && c.column) this.board.update(c.cardId, { column: c.column as Session['column'], override: true })
+        post.bot.state = 'yes'; post.bot.done = { id: c.id, label: c.label, at: Date.now() }
+      }
+      else if (choice === 'restore') { delete post.archivedAt; post.bot.state = null; delete post.bot.withdrawn }
       else if (choice === 'no') post.bot.state = 'no'
       else if (choice === 'later') post.snoozedUntil = now() + 3 * 3600
       else return { status: 400, body: { error: 'bad choice' } }
