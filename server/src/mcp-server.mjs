@@ -214,6 +214,62 @@ function messageLine(m, max) {
   return `${head}\n${body}${extra.length ? `\n${extra.join(' ')}` : ''}`;
 }
 
+/**
+ * The system bot's local Hermes administration (ADR 0037): listed only to the bot's token (GET /api/mcp/info),
+ * reached only with it (BOT_SCOPE in mcp-access.mjs). Every change is logged by the backend with before/after and
+ * an undo; with autonomy "normal" changes need the user's word.
+ */
+const PROFILE_ARG = { type: 'string', enum: ['served', 'own'], description: 'served = the user\'s profile this board serves (default); own = your own profile.' };
+export const ADMIN_TOOLS = [
+  {
+    name: 'hermes_cron_list',
+    description: 'List the Hermes cron jobs (scheduled tasks): id, name, state, schedule, delivery target, last status and errors (also delivery errors).',
+    inputSchema: { type: 'object', properties: { profile: PROFILE_ARG } },
+    annotations: { title: 'List cron jobs', readOnlyHint: true },
+  },
+  {
+    name: 'hermes_cron_update',
+    description: 'Change one Hermes cron job: pause, resume, edit (deliver, schedule, name) or remove. Logged with before/after; undo is possible (a removed job is created again with a new id).',
+    inputSchema: {
+      type: 'object',
+      required: ['job_id', 'op'],
+      properties: {
+        job_id: { type: 'string' },
+        op: { type: 'string', enum: ['pause', 'resume', 'edit', 'remove'] },
+        deliver: { type: 'string', description: 'edit: the new delivery target (e.g. local, or a connected platform).' },
+        schedule: { type: 'string', description: 'edit: the new schedule.' },
+        name: { type: 'string', description: 'edit: the new name.' },
+        profile: PROFILE_ARG,
+      },
+    },
+    annotations: { title: 'Change a cron job', destructiveHint: false },
+  },
+  {
+    name: 'hermes_config',
+    description: 'Read (op get) or change (op set / unset) one key of a Hermes profile\'s config.yaml, e.g. model.default or display.skin. Keys holding credentials and your own guardrails (approvals, disabled toolsets, your MCP servers) are refused.',
+    inputSchema: {
+      type: 'object',
+      required: ['key'],
+      properties: { op: { type: 'string', enum: ['get', 'set', 'unset'] }, key: { type: 'string' }, value: { type: ['string', 'number', 'boolean'] }, profile: PROFILE_ARG },
+    },
+    annotations: { title: 'Hermes config', destructiveHint: false },
+  },
+  {
+    name: 'hermes_plugin',
+    description: 'Switch a Hermes plugin on or off.',
+    inputSchema: { type: 'object', required: ['name', 'enabled'], properties: { name: { type: 'string' }, enabled: { type: 'boolean' }, profile: PROFILE_ARG } },
+    annotations: { title: 'Plugin on/off', destructiveHint: false },
+  },
+  {
+    name: 'hermes_mcp_server',
+    description: 'Switch an MCP server entry of the user\'s profile on or off (your own MCP servers are your data sources: the user grants them in Settings).',
+    inputSchema: { type: 'object', required: ['name', 'enabled'], properties: { name: { type: 'string' }, enabled: { type: 'boolean' } } },
+    annotations: { title: 'MCP server on/off', destructiveHint: false },
+  },
+];
+
+const changeText = (r) => `${r.change} ${r.target}: ${JSON.stringify(r.before)} → ${JSON.stringify(r.after)}${r.undoable ? ' (undo in Settings → Mat)' : ''}`;
+
 // ---------- the tools ----------
 const str = (v, name) => { if (typeof v !== 'string' || !v.trim()) throw new Error(`${name} is required`); return v.trim(); };
 const enc = encodeURIComponent;
@@ -371,6 +427,29 @@ export async function runTool(name, args, api) {
       items = items.slice(0, limit).map((i) => `${i.read ? '' : '[unread] '}${iso(i.at)} | ${i.group || i.source || i.kind || ''} | ${one(i.title, 100)}${i.sessionId ? ` | ${i.sessionId}` : ''}${i.text ? ` | ${one(i.text, 160)}` : ''}`);
       return `${open.length} open request(s), ${r.unread ?? 0} unread.\n${[...open, ...items].join('\n') || '(nothing)'}`;
     }
+    case 'hermes_cron_list': {
+      const r = await api('GET', `/api/admin/hermes/cron${args.profile === 'own' ? '?profile=own' : ''}`);
+      if (!r.jobs.length) return `No cron jobs in the ${r.profile} profile.`;
+      return `${r.jobs.length} cron job(s) (${r.profile} profile). Fields: id | name | state | schedule | deliver | last | errors\n${r.jobs.map((j) => `${j.id} | ${j.name || '-'} | ${j.paused ? 'paused' : j.state || (j.enabled ? 'active' : 'off')} | ${j.schedule || '?'} | ${j.deliver || '-'} | ${j.lastStatus || '-'} | ${[j.lastError, j.lastDeliveryError && `delivery: ${j.lastDeliveryError}`].filter(Boolean).map((x) => one(x, 160)).join('; ') || '-'}`).join('\n')}`;
+    }
+    case 'hermes_cron_update': {
+      const id = str(args.job_id, 'job_id');
+      const r = await api('POST', `/api/admin/hermes/cron/${enc(id)}`, { op: str(args.op, 'op'), ...(args.deliver != null ? { deliver: String(args.deliver) } : {}), ...(args.schedule != null ? { schedule: String(args.schedule) } : {}), ...(args.name != null ? { name: String(args.name) } : {}), profile: args.profile === 'own' ? 'own' : 'served' });
+      return changeText(r);
+    }
+    case 'hermes_config': {
+      const key = str(args.key, 'key');
+      const profile = args.profile === 'own' ? 'own' : 'served';
+      if (!args.op || args.op === 'get') {
+        const r = await api('GET', `/api/admin/hermes/config?key=${enc(key)}&profile=${profile}`);
+        return `${key} (${profile}) = ${JSON.stringify(r.value)}`;
+      }
+      return changeText(await api('POST', '/api/admin/hermes/config', { op: args.op, key, value: args.value, profile }));
+    }
+    case 'hermes_plugin':
+      return changeText(await api('POST', `/api/admin/hermes/plugins/${enc(str(args.name, 'name'))}`, { enabled: args.enabled !== false, profile: args.profile === 'own' ? 'own' : 'served' }));
+    case 'hermes_mcp_server':
+      return changeText(await api('POST', `/api/admin/hermes/mcp/${enc(str(args.name, 'name'))}`, { enabled: args.enabled !== false }));
     default:
       throw new Error(`unknown tool: ${name}`);
   }
@@ -379,7 +458,12 @@ export async function runTool(name, args, api) {
 /** The MCP server over `api`. */
 export function createMcpServer({ api, version = '0.0.0' }) {
   const server = new Server({ name: 'agentbox-ui', version }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
-  server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
+  // The bot's token gets its Hermes administration tools too (asked once; a backend that is not up yet: later).
+  let bot = null;
+  server.setRequestHandler(ListToolsRequestSchema, async () => {
+    if (bot === null) { try { bot = !!(await api('GET', '/api/mcp/info')).bot; } catch { return { tools: TOOLS }; } }
+    return { tools: bot ? [...TOOLS, ...ADMIN_TOOLS] : TOOLS };
+  });
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const { name, arguments: args } = req.params;
     try {

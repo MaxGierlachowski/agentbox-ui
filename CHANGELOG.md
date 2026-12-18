@@ -5,6 +5,61 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.12.0 – 2026-12-18
+
+**Backend changed** (deploy the backend). Phone app 0.12.0 (build 20).
+
+In short:
+- **Mat is an assistant, not a status feed.** He posts only when you must decide or act, with 1–3 buttons that
+  do the thing. Status and FYI are never a post, enforced in code.
+- **Built-in ground rules** for every setup (post policy, "the user is root", local Hermes administration,
+  read-only data sources). They are restored on every start and shown locked in Settings → Mat.
+- **Mat can fix local Hermes problems** (cron jobs, config, plugins, MCP entries), logged with before → after and undo.
+- **Datenquellen:** exclude or allow single tools, a "server is read-only" switch, and "Empfohlen" in one step.
+
+### Posts (ADR 0037)
+- A post is short context plus up to 3 action buttons (start a card, tell the agent, create, move, archive,
+  snooze, pause or change a cron job), then **Eigene Antwort**, **Später** (asks again in 3 h) and **Nein**
+  (drops it; similar events stay silent from then on).
+- **No more cut-off posts:** the full text is stored (the 500-character cut is gone). Long posts are collapsed
+  with "Mehr anzeigen" and show their background when expanded.
+- **Freshness:** before posting about a card, Mat checks whether you already answered, the agent goes on or the
+  card is done. An open post **withdraws itself** when that happens later. It is archived and logged, and
+  "Wiederherstellen" brings it back.
+- Digests and reports become one post with at most 3 proposals, after checking what is already in progress.
+- "So etwas brauchst du mir nicht melden" in a reply becomes a mute rule; it shows in "Deine Regeln" as "stumm".
+
+### Built-in rules
+- Seven rules in code (`server/src/mat-policy.mjs`), in a managed block of Mat's SOUL.md and in the bundled skill
+  `mat-basics`. All three are re-asserted on every backend start and before every run. The skill can no longer
+  be switched off or deleted (409).
+- Settings → Mat: **"Grundregeln (eingebaut)"** (locked), then **"Deine Regeln"** (editable).
+- **Migration:** six known stopgap rules that the built-in rules now cover are removed from the user rules once
+  (exact text match); all other rules stay.
+
+### Authority and Hermes administration
+- An explicit approval or instruction from you counts: Mat relays it to the agent or does it, and never asks
+  for proof. With autonomy "Normal" this holds in a conversation with you and when he relays your words from
+  the card.
+- New `hermes_*` tools for Mat only: cron jobs (list, pause, resume, change delivery or schedule, remove),
+  config, plugins, MCP server entries. The backend runs the Hermes CLI (fixed arguments, no shell); every change
+  is in "Was Mat getan hat" with before → after and Rückgängig. Credentials and Mat's own guardrails are locked.
+  "Normal": only on your word or a button; "Vorsichtig": never; "Voll": also on his own for clearly broken
+  things. External writes stay off.
+
+### Datenquellen
+- Per tool: **Ausschließen** and **Trotzdem erlauben (lesend)** (with a warning). Per server: **Server ist
+  read-only konfiguriert – alle Tools erlauben**. Secrets and destructive tools are never allowed.
+- The list is grouped (Deine Ausnahmen, Freigegeben, Lesend, Ausgeschlossen), searchable, with "Alle lesenden
+  auswählen"; **Empfohlen** grants every known server's read tools after showing the counts.
+- Granted servers whose tools are not all annotated read-only get `trust: full` (the `tools.include` list
+  stays the boundary). Otherwise Hermes would gate them behind approvals that Mat's sessions decline.
+  Grants from before 0.12 are migrated on start.
+
+### Tools
+- `scripts/mat-replay.mjs`: replays generic situations against the real model in Mat's profile, dry-run
+  (no tools, hidden sessions deleted afterwards). The fixtures are in `server/test/fixtures/mat-replay.json`.
+
 ## 0.11.2 – 2026-12-18
 
 **Backend changed** (deploy the backend). Phone app 0.11.2 (build 19).

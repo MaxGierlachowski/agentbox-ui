@@ -148,17 +148,37 @@ export type QuickChat = Session & {
 /** What the system bot proposes; the user accepts it with one tap ("yes"). */
 export type BotProposal = { action: 'move'; column: 'new' | 'doing' | 'waiting' | 'done' } | { action: 'archive' } | { action: 'snooze'; minutes: number }
 /** One write of the system bot through its board tools (server/src/system-bot.mjs recordAction). */
-export type BotAction = { id: string; kind: 'move' | 'start' | 'archive' | 'unarchive' | 'snooze' | 'unsnooze' | 'send' | 'interrupt' | 'draft' | 'create' | 'chat'; column?: string; title: string; undoable: boolean; undone: boolean }
-/** A post of the system bot in the Chat tab: report = it did something; ask = the user decides. */
+export type BotAction = { id: string; kind: 'move' | 'start' | 'archive' | 'unarchive' | 'snooze' | 'unsnooze' | 'send' | 'interrupt' | 'draft' | 'create' | 'chat' | 'hermes'; column?: string; title: string; undoable: boolean; undone: boolean }
+/** One action button of a post (0.12.0, ADR 0037): the backend does it when the user taps it. */
+export type BotChoice = {
+  id: string
+  label: string
+  do: 'start' | 'send' | 'create' | 'move' | 'archive' | 'snooze' | 'cron_pause' | 'cron_resume' | 'cron_edit' | 'cron_remove'
+  cardId?: string; text?: string; prompt?: string; title?: string; column?: string; minutes?: number; job?: string; deliver?: string; schedule?: string
+}
+/**
+ * A post of the system bot in the Chat tab: ask = the user decides or unblocks; propose = concrete actions;
+ * release = a major release; report = a pre-0.12 post.
+ */
 export type BotPost = {
   name: string
-  involve: 'report' | 'ask'
+  involve: 'report' | 'ask' | 'propose' | 'release'
   cardId?: string
   cardTitle?: string | null
   proposal: BotProposal | null
+  /** The action buttons (at most 3). */
+  choices?: BotChoice[]
+  /** Longer background, shown expanded on demand. */
+  details?: string
+  /** The action the user tapped and when. */
+  done?: { id: string; label: string; at: number }
+  /** Withdrawn by itself because it was resolved (archived; restorable). */
+  withdrawn?: { at: number; reason: string }
+  /** "Later" asks again after this many minutes. */
+  laterMinutes?: number
   actions: BotAction[]
-  /** The user's answer: undone (its actions), yes / no (the proposal); null = open. */
-  state: 'undone' | 'yes' | 'no' | null
+  /** The user's answer: undone (its actions), yes (an action) / no / later; withdrawn = resolved by itself; null = open. */
+  state: 'undone' | 'yes' | 'no' | 'later' | 'withdrawn' | null
 }
 /** The Hermes profile the feed belongs to (this backend's HERMES_HOME): "default" → label "Default". */
 export type QuickProfile = { id: string; label: string }
@@ -259,10 +279,12 @@ export type BotLogEntry = {
   key: string
   types?: string[]
   title?: string
-  outcome: 'posted' | 'silent' | 'unchanged' | 'budget' | 'pause' | 'duplicate' | 'bad-answer' | 'error' | 'stale' | 'refused' | 'declined' | 'conversation' | 'review' | 'paused' | 'resumed'
+  outcome: 'posted' | 'silent' | 'acted' | 'muted' | 'resolved' | 'withdrawn' | 'restored' | 'learned' | 'migrated' | 'unchanged' | 'budget' | 'pause' | 'duplicate' | 'bad-answer' | 'error' | 'stale' | 'refused' | 'declined' | 'conversation' | 'review' | 'paused' | 'resumed'
+  /** Why the post policy turned a decision into no post (FYI, acted, no actions). */
+  downgraded?: string
   /** Hermes' gateway refused the run (its reason code, e.g. permission_denied); `reason` says it in English. */
   refusal?: BotRefusal
-  involve?: 'silent' | 'report' | 'ask'
+  involve?: 'silent' | 'act' | 'report' | 'ask' | 'propose' | 'release'
   confidence?: number
   reason?: string
   message?: string
@@ -272,8 +294,13 @@ export type BotLogEntry = {
 }
 /** A refusal of Hermes' gateway: its reason code (permission_denied, profile_mismatch, …) and detail. */
 export type BotRefusal = { code: string; detail?: string }
-export type BotActionEntry = Omit<BotAction, 'undone'> & { at: number; cardId: string | null; runId: string | null; postId?: string; detail?: string; undone?: { at: number; by: string } }
-export type BotRule = { id: string; text: string; at: number; by: 'bot' | 'user' }
+export type BotActionEntry = Omit<BotAction, 'undone'> & { at: number; cardId: string | null; runId: string | null; postId?: string; detail?: string; by?: string; undone?: { at: number; by: string }
+  /** kind 'hermes': the change of Hermes (ADR 0037), what it was and what it is now. */
+  before?: { op?: string; target?: string; was?: unknown; now?: unknown } | null }
+/** `match`: a mute ("you do not need to tell me this"): similar events stay silent. */
+export type BotRule = { id: string; text: string; at: number; by: 'bot' | 'user'; match?: { types: string[]; source?: string; group?: string; words?: string[] } }
+/** A built-in rule (ADR 0037): part of the product, shown read-only. */
+export type BotBuiltinRule = { id: string; title: string; text: string }
 export type SystemBotStatus = {
   enabled: boolean
   name: string
@@ -283,6 +310,8 @@ export type SystemBotStatus = {
   log: BotLogEntry[]
   actions: BotActionEntry[]
   rules: BotRule[]
+  /** The built-in rules (locked). */
+  builtin?: BotBuiltinRule[]
   /** Its Hermes profile: profile = its own; fallback = runs in the served profile (error says why); off = bot off. */
   profile: { name: string; mode: 'profile' | 'fallback' | 'off' | 'pending'; error: string | null }
   /** Its Hermes memory (memories/MEMORY.md of its profile), read only. */
@@ -300,7 +329,8 @@ export type SystemBotStatus = {
 export type BotMemoryEntry = { index: number; id: string; text: string }
 export type BotSkill = { name: string; description: string; origin: 'created' | 'patched' | 'bundled'; enabled: boolean; patches: number; at: string | null }
 /** One tool of a data source and whether it may be granted (read) and why (ADR 0035). */
-export type BotSourceTool = { name: string; read: boolean; reason: string; description: string }
+export type BotSourceTool = { name: string; read: boolean; reason: string; description: string; override?: 'allow' | 'deny' | 'server' | null; annotated?: boolean }
+export type BotSourceOverrides = { allow: string[]; deny: string[]; readOnlyServer: boolean }
 /** An MCP server of the served profile as a data source of the bot: off or read-only in its profile. */
 export type BotDataSource = {
   name: string
@@ -312,8 +342,10 @@ export type BotDataSource = {
   tools: BotSourceTool[] | null
   toolsAt: string | null
   toolsFrom: 'cache' | 'probe' | null
+  overrides?: BotSourceOverrides
 }
-export type BotSourcesView = { profile?: string; own?: boolean; sources: BotDataSource[] }
+export type BotSourcesSummary = { servers: { name: string; read: number; total: number }[]; read: number; total: number }
+export type BotSourcesView = { profile?: string; own?: boolean; sources: BotDataSource[]; summary?: BotSourcesSummary }
 export type SettingsView = { settings: HermesSettings; systemBot: SystemBotStatus }
 /** `limited`: rate-limited models of the provider -> ISO time they free up (null = unknown). */
 export type ModelOptions = { current: { model: string; provider: string | null } | null; providers: { slug: string; name: string; models: string[]; limited?: Record<string, string | null> }[] }

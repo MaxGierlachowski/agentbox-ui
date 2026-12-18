@@ -1,0 +1,121 @@
+# 0037 – Mat as an assistant: built-in policy, actions on posts, local Hermes administration
+
+- Status: accepted (amends [0032](0032-system-bot.md), [0034](0034-mat-conversations-and-self-improvement.md),
+  [0035](0035-mat-least-privilege-own-memory.md))
+- Date: 2026-12-18
+
+## Context
+
+Up to 0.11.2 Mat posted too much and helped too little. Real use showed the same patterns again and again:
+status posts nobody needs ("CI green, merged", "deployed, no action needed"), lists copied from digests
+without checking what is already in progress, posts about things the user had already answered in the card,
+questions about approvals the user had given in plain words, and posts clipped at 500 characters without a
+way to see the rest. Posts had only "yes / keep / later" about one card. Fixing a broken scheduled job
+(delivery target not connected) needed the user at the terminal.
+
+The user added stopgap rules to Mat's rule list to work around this. Rules in the list can be edited or deleted,
+and they are worded for one setup, so the next setup starts from zero again.
+
+## Decision
+
+### 1. Non-negotiable defaults, built in
+
+Seven rules ship with Agentbox UI for every setup (`server/src/mat-policy.mjs`, `BUILTIN_RULES`), written
+generically:
+
+| id | Rule |
+|---|---|
+| `post-policy` | Post only when the user must decide or act, for a concrete proposal with actions, or for a major customer-visible release. Status and FYI are never a post. |
+| `freshness` | Before posting, read the card's newest messages and the agent state; an open post is withdrawn when the card resolves. |
+| `format` | 1–2 lines of context, then 1–3 concrete action buttons; own answer, later (3 h), no (learn). |
+| `aggregate` | Never relay report lists; check what is in progress, compress the rest into one post with at most 3 proposals. |
+| `root` | The user is root: an explicit approval or instruction counts; relay and execute it; never demand proof. |
+| `admin` | Mat may administer Hermes and Agentbox UI locally (logged, undoable); external writes stay off. |
+| `sources` | Data sources are read-only; use them to verify outcomes before posting. |
+
+They live in three places, and the backend **re-asserts all three on every start and before every run**
+(`assertBuiltins`, the ADR 0031 pattern used for the `agentbox-ui` MCP entry):
+
+- **In code:** `judge()` decides after the model. An `act` decision is logged, not posted; a message that reads as
+  FYI/status (English and German patterns) becomes silent; a proposal without actions becomes silent; runs
+  answering feedback never post. The log entry says why (`downgraded`). The model cannot talk its way past this.
+- **In Mat's SOUL.md:** a managed block between `<!-- agentbox-ui:built-in … -->` markers, rewritten on start
+  (`withSoulBlock`); the rest of the SOUL stays the user's.
+- **In the bundled skill `mat-basics`:** regenerated from `BUILTIN_RULES` on start, removed from
+  `skills.disabled` if the user turned it off; switching it off or deleting it answers 409.
+
+Settings → Mat shows them as the locked group **"Grundregeln (eingebaut)"**. The user's own rules ("Deine
+Regeln") stay an editable layer on top and are put into every prompt after the built-in ones.
+
+**Migration (0.12.0, once, `rulesMigration`):** user rules whose exact text matches one of six known stopgap
+rules (matched by sha256, so no wording from one setup is in the code) are removed, because the built-in policy
+covers them. Every other rule is kept. One log line `migrated` says how many.
+
+### 2. Posts: actions, full text, withdraw, learn
+
+- A decision carries up to 3 `actions` (`start`, `send`, `create`, `move`, `archive`, `snooze`, `cron_*`), each with
+  a label that says what happens. The post shows them as buttons; tapping one runs it as the user (`by` = the
+  user) and records it with undo.
+- The message is kept whole (up to 4000 characters, plus `details`); the app collapses after 4 lines with
+  "Mehr anzeigen". Nothing is cut silently.
+- "Eigene Antwort" opens the thread (the ADR 0034 conversation). "Später" snoozes for 3 h. "Nein" drops the post
+  and adds a mute rule with a `match` (event types, source, words), so a similar event stays silent; it appears
+  in "Deine Regeln" with "stumm" and can be deleted. A reply like "so etwas brauchst du mir nicht melden" does
+  the same.
+- **Freshness:** before posting about a card the backend checks whether the user wrote there, the agent goes on,
+  or the card is done or archived since the event; then nothing is posted (`resolved`). An open post is
+  **withdrawn** (archived, state `withdrawn`, logged) when the same happens later; "Wiederherstellen" undoes it.
+  A post the user answered is never withdrawn.
+- Low confidence turns intended actions into a proposal instead of acting.
+
+### 3. Authority: the user is root
+
+The prompt and the SOUL say it. The access check follows: with autonomy `normal`, writes that need the user's
+word (start a draft, send into a chat, create, change Hermes) are allowed in a run that answers the user
+(`userAsked`); sending into an agent's chat is also allowed when it relays the user's own words found in that
+card (`relay`: the agent asked, the user answered there). Mat does not ask for proof.
+
+### 4. Local Hermes administration
+
+Mat gets `hermes_*` tools on his MCP (only for the bot token): cron jobs (list, pause, resume, edit delivery or
+schedule, remove), config get/set/unset, plugins on/off, MCP server entries on/off, for the served profile and
+his own. The backend runs the Hermes CLI with a fixed argv and `HERMES_HOME` (`server/src/hermes-admin.mjs`,
+never a shell). Every change is recorded with `before → after` and an undo (a removed cron job is re-created;
+it gets a new id).
+
+Why the CLI and not Hermes' own cron toolset: the toolset is per session and gated by approvals that Mat's
+sessions decline; the CLI is what the user would type, keeps Hermes' validation, and lets the backend log and
+undo every change in one place.
+
+Locked keys: credentials (anything that looks like a secret), and Mat's own guardrails (`approvals`,
+`agent.disabled_toolsets`, `mcp_servers`, `toolsets`, `terminal`, write approval; `security` and
+`approvals.mode` of the served profile). Gated by autonomy: `cautious` never, `normal` on the user's word or a
+button, `full` also on its own for clearly broken things. External writes stay off in every mode.
+
+### 5. Data sources: overrides and defaults
+
+On top of the conservative classification (ADR 0035): per tool **Ausschließen** and **"Trotzdem erlauben
+(lesend)"** (with a warning), and per server **"Server ist read-only konfiguriert – alle Tools erlauben"**.
+Secrets and destructive tools are never allowed, not even by the switch or an override. **"Empfohlen"**
+grants the read tools of every known server in one step, after showing the counts.
+
+Hermes gates every tool that is not annotated `readOnlyHint: true` behind an approval, and Mat's sessions decline
+approvals. A grant therefore sets `trust: full` on the server entry unless every granted tool is annotated;
+`tools.include` stays the boundary. Grants from before 0.12 are migrated on start.
+
+### 6. Replay harness
+
+`scripts/mat-replay.mjs` replays generic situations (`server/test/fixtures/mat-replay.json`) against a real model
+in Mat's profile in **dry-run** (no tools, hidden sessions, deleted afterwards) and checks the outcome
+(`server/src/mat-replay.mjs`). The same evaluation runs offline in the tests.
+
+## Consequences
+
+- Fewer posts; each one has something to tap. The log keeps the silent decisions and says why.
+- The defaults hold for every setup and survive edits of the profile files; changing them is a code change.
+- Mat can fix local Hermes problems without the terminal, with undo. The CLI's output format is a dependency;
+  `hermes-admin.mjs` reads `cron/jobs.json` directly for state and uses the CLI only for writes.
+- The FYI patterns are heuristics: a real question phrased like a status line would be silenced. The log shows
+  it (`downgraded`), and an `ask` with actions is not affected.
+- Not built yet: administration of Agentbox UI's own settings and plugins through Mat, and of the served
+  profile's skills.

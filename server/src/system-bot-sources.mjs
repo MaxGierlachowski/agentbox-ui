@@ -82,8 +82,42 @@ export function classifyTool(tool, { server = '' } = {}) {
   return { name, read: false, reason: 'not recognisably read-only' };
 }
 
-/** The read tools of a tool list (names, sorted). */
-export const readTools = (tools, o) => tools.map((t) => classifyTool(t, o)).filter((c) => c.read).map((c) => c.name).sort();
+/**
+ * A tool with the user's overrides (0.12.0, ADR 0037): `allow` grants a tool the rule left out ("trotzdem
+ * erlauben (lesend)"), `deny` keeps a read tool out, `readOnlyServer` ("Server ist read-only konfiguriert")
+ * grants every tool of the server but destructive ones. Tools that handle secrets stay out whatever the override.
+ * @returns {{ name: string, read: boolean, reason: string, override: 'allow'|'deny'|'server'|null, annotated: boolean }}
+ */
+export function effectiveTool(tool, { server = '', overrides = {} } = {}) {
+  const c = classifyTool(tool, { server });
+  const annotated = hint(tool?.annotations, 'readOnlyHint', 'read_only_hint') === true;
+  const allow = new Set(overrides.allow || []);
+  const deny = new Set(overrides.deny || []);
+  if (c.reason === 'handles secrets') return { ...c, override: null, annotated };
+  if (deny.has(c.name)) return { ...c, read: false, override: 'deny', annotated };
+  // Destructive tools can be excluded but never allowed (0.12.0: conservative, like secrets).
+  if (allow.has(c.name) && c.reason !== 'destructive') return { ...c, read: true, override: c.read ? null : 'allow', annotated };
+  if (overrides.readOnlyServer && !c.read && c.reason !== 'destructive') return { ...c, read: true, override: 'server', annotated };
+  return { ...c, override: null, annotated };
+}
+
+/** The read tools of a tool list (names, sorted), with the user's overrides when given. */
+export const readTools = (tools, o = {}) => tools.map((t) => effectiveTool(t, o)).filter((c) => c.read).map((c) => c.name).sort();
+
+const overridesOf = (state, name) => {
+  const o = state.overrides && typeof state.overrides === 'object' ? state.overrides[name] : null;
+  return o && typeof o === 'object' ? { allow: (o.allow || []).map(String), deny: (o.deny || []).map(String), readOnlyServer: !!o.readOnlyServer } : { allow: [], deny: [], readOnlyServer: false };
+};
+
+/**
+ * Hermes' trust tier for a grant: `untrusted` asks before every tool not annotated read-only, and nobody can
+ * answer in Mat's sessions (the backend declines), so a granted tool without the annotation would never run.
+ * The grant's include list is the boundary either way; `untrusted` stays when every granted tool is annotated.
+ */
+export const trustFor = (granted, known = []) => {
+  const ro = new Set(known.filter((t) => hint(t.annotations, 'readOnlyHint', 'read_only_hint') === true).map((t) => t.name));
+  return granted.every((t) => ro.has(t)) ? 'untrusted' : 'full';
+};
 
 // ---------- state ----------
 
@@ -143,9 +177,11 @@ export function listDataSources({ servedHome, botHome, probed = {} }) {
   const grants = grantsOf(readState(botHome));
   const cache = cachedTools(servedHome);
   const out = [];
+  const state = readState(botHome);
   for (const [name, c] of Object.entries(served)) {
     if (name === BOARD_SERVER || !c || typeof c !== 'object') continue;
     const known = probed[name] || cache[name] || null;
+    const overrides = overridesOf(state, name);
     const g = grants[name];
     const inBot = bot[name];
     const level = g && inBot && isOn(inBot) ? 'read' : 'off';
@@ -155,7 +191,8 @@ export function listDataSources({ servedHome, botHome, probed = {} }) {
       enabledForUser: isOn(c),
       level,
       granted: level === 'read' ? (plain(inBot?.tools)?.include || []).map(String).sort() : [],
-      tools: known ? known.tools.map((t) => ({ ...classifyTool(t, { server: name }), description: t.description || '' })) : null,
+      tools: known ? known.tools.map((t) => ({ ...effectiveTool(t, { server: name, overrides }), description: t.description || '' })) : null,
+      overrides,
       toolsAt: known?.at || null,
       toolsFrom: probed[name] ? 'probe' : cache[name] ? 'cache' : null,
     });
@@ -187,7 +224,7 @@ export function setDataSource({ botHome, servedHome, name, level, tools = [], kn
   if (!servedCfg || typeof servedCfg !== 'object') throw Object.assign(new Error(`${name} is not an MCP server of the served profile`), { status: 404 });
   const list = known?.tools || cachedTools(servedHome)[name]?.tools;
   if (!list?.length) throw Object.assign(new Error(`the tools of ${name} are not known yet: load them first`), { status: 409 });
-  const allowed = new Set(readTools(list, { server: name }));
+  const allowed = new Set(readTools(list, { server: name, overrides: overridesOf(state, name) }));
   const want = [...new Set((Array.isArray(tools) ? tools : []).map(String))];
   const refused = want.filter((t) => !allowed.has(t));
   if (refused.length) throw Object.assign(new Error(`not read tools: ${refused.join(', ')}`), { status: 400 });
@@ -200,11 +237,50 @@ export function setDataSource({ botHome, servedHome, name, level, tools = [], kn
   if (!final.length) throw Object.assign(new Error(`your profile's own tool filter for ${name} leaves none of these tools`), { status: 400 });
   const { enabled: _e, disabled: _d, tools: _t, trust: _tr, ...rest } = servedCfg;
   if (!YAML.isMap(doc.get('mcp_servers', true))) doc.set('mcp_servers', doc.createNode({}));
-  doc.setIn(['mcp_servers', name], doc.createNode({ ...rest, tools: { include: final }, trust: 'untrusted' }));
-  grants[name] = { tools: final, at: new Date(now).toISOString() };
+  const trust = trustFor(final, list);
+  doc.setIn(['mcp_servers', name], doc.createNode({ ...rest, tools: { include: final }, trust }));
+  grants[name] = { tools: final, at: new Date(now).toISOString(), trust };
   writeDoc(file, doc);
   writeState(botHome, { ...state, grants });
-  return { name, level: 'read', tools: final };
+  return { name, level: 'read', tools: final, trust };
+}
+
+/**
+ * The user's overrides of one server (Settings → Datenquellen): `allow` / `deny` per tool, `readOnlyServer` for
+ * the whole server. A granted server is granted again with them: denied tools leave it, allowed ones join it.
+ */
+export function setOverrides({ botHome, servedHome, name, allow = [], deny = [], readOnlyServer = false, known = null, now = Date.now() }) {
+  if (name === BOARD_SERVER) throw Object.assign(new Error('the board tools are always on'), { status: 400 });
+  const clean = (l) => [...new Set((Array.isArray(l) ? l : []).map(String).filter((x) => /^[\w.:@/-]{1,200}$/.test(x)))].sort();
+  const state = readState(botHome);
+  const prev = overridesOf(state, name);
+  const next = { allow: clean(allow), deny: clean(deny).filter((x) => !clean(allow).includes(x)), readOnlyServer: !!readOnlyServer, at: new Date(now).toISOString() };
+  writeState(botHome, { ...state, overrides: { ...(state.overrides || {}), [name]: next } });
+  const g = grantsOf(state)[name];
+  if (!g) return { name, overrides: next, regranted: false };
+  const list = known?.tools || cachedTools(servedHome)[name]?.tools || [];
+  const read = new Set(readTools(list, { server: name, overrides: next }));
+  const added = next.allow.filter((t) => !prev.allow.includes(t));
+  const tools = [...new Set([...g.tools.filter((t) => read.has(t)), ...added.filter((t) => read.has(t)), ...(next.readOnlyServer && !prev.readOnlyServer ? [...read] : [])])];
+  if (!tools.length) { setDataSource({ botHome, servedHome, name, level: 'off', now }); return { name, overrides: next, regranted: true, level: 'off' }; }
+  setDataSource({ botHome, servedHome, name, level: 'read', tools, known, now });
+  return { name, overrides: next, regranted: true, level: 'read', tools };
+}
+
+/**
+ * "Empfohlen": every server whose tools are known and that is on in the user's profile, granted with all its
+ * read tools (after the overrides). `apply: false` only counts. Returns { servers: [{ name, read, total }], read, total }.
+ */
+export function recommended({ botHome, servedHome, probed = {}, apply = false, now = Date.now() }) {
+  const out = [];
+  for (const s of listDataSources({ servedHome, botHome, probed })) {
+    if (!s.tools || !s.enabledForUser) continue;
+    const read = s.tools.filter((t) => t.read).map((t) => t.name);
+    if (!read.length) continue;
+    out.push({ name: s.name, read: read.length, total: s.tools.length });
+    if (apply) setDataSource({ botHome, servedHome, name: s.name, level: 'read', tools: read, known: probed[s.name] || null, now });
+  }
+  return { servers: out, read: out.reduce((n, x) => n + x.read, 0), total: out.reduce((n, x) => n + x.total, 0) };
 }
 
 /**
@@ -214,7 +290,7 @@ export function setDataSource({ botHome, servedHome, name, level, tools = [], kn
  *   - a granted server: `tools.include` cut down to the granted tools (empty → off), `trust: untrusted`.
  * Never switches anything on. Returns what changed, for the log: [{ server, change }].
  */
-export function reduceBotMcp(botHome) {
+export function reduceBotMcp(botHome, servedHome = null) {
   const file = path.join(botHome, 'config.yaml');
   if (!fs.existsSync(file)) return [];
   const doc = readDoc(file);
@@ -239,9 +315,12 @@ export function reduceBotMcp(botHome) {
       doc.setIn(['mcp_servers', name, 'tools', 'include'], doc.createNode(keep));
       changes.push({ server: name, change: `tools cut to ${keep.length} granted (removed ${include.filter((t) => !keep.includes(t)).join(', ')})` });
     }
-    if (c.trust !== 'untrusted') {
-      doc.setIn(['mcp_servers', name, 'trust'], 'untrusted');
-      changes.push({ server: name, change: 'trust: untrusted' });
+    // Grants from before 0.12.0 have no tier: worked out from the served profile's tool cache.
+    const tier = g.trust || (servedHome ? trustFor(keep, cachedTools(servedHome)[name]?.tools || []) : 'untrusted');
+    const want = tier === 'full' ? 'full' : 'untrusted';
+    if (c.trust !== want) {
+      doc.setIn(['mcp_servers', name, 'trust'], want);
+      changes.push({ server: name, change: `trust: ${want}` });
     }
   }
   if (changes.length) writeDoc(file, doc);
