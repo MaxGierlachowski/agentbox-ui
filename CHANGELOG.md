@@ -5,9 +5,19 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.11.0 – 2026-12-17
 
-**Backend changed** (deploy the backend and update the apps).
+**Backend changed** (deploy the backend and update the apps; Mat needs the new backend). Phone app 0.11.0
+(build 17).
+
+In short:
+- **Mat, the system bot:** watches board, chats, agents and inbox, acts within his autonomy (with undo) or
+  asks; reply to his posts to talk to him; he learns from your feedback. Off by default (*Settings → Mat*).
+- **Paseo is a bundled plugin, off by default:** switch it on in *Settings → Plugins → Paseo* after the
+  update; it can set up Hermes for Paseo by itself.
+- **Phone bottom bar with a Plugins tab:** Board, Chat, Inbox, Skills & MCPs and one *Plugins* tab with
+  every plugin tab in a sheet.
+- **Performance:** tab switches are about 3–4× faster; hidden tabs no longer re-render.
 
 ### Paseo is now a bundled plugin, off by default (ADR 0033)
 - **Migration — Paseo support is off after the update**, on every backend, also where it was used. Switch it
