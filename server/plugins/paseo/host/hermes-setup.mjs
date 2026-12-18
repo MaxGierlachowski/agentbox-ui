@@ -21,6 +21,7 @@ import { spawn } from 'node:child_process';
 import YAML from 'yaml';
 import { writeHermesServer } from '../../../src/library/mcp.mjs';
 import { hermesHomes, hermesRoot, profileName, sameEntry } from '../../../src/mcp-register.mjs';
+import { isBotProfile } from '../../../src/library/targets.mjs';
 
 export const MCP_NAME = 'paseo';
 export const BRIDGE = 'hermes-paseo-bridge';
@@ -128,10 +129,17 @@ export class HermesSetup {
     fs.renameSync(tmp, this.stateFile);
   }
 
-  /** Every home of the Hermes root, and whether it is chosen. */
+  /**
+   * Every home of the Hermes root, and whether it is chosen. A system bot's profile (ADR 0032, 0035) never is,
+   * not even when named: its tools and skills are managed in Settings → Mat, and Paseo is off there. What this
+   * module put into one before 0.11.2 is undone like in a deselected profile.
+   */
   homes() {
     const want = new Set(this.profiles);
-    return hermesHomes(this.root).map((home) => ({ home, profile: profileName(home), chosen: !want.size || want.has(profileName(home)) }));
+    return hermesHomes(this.root).map((home) => {
+      const bot = isBotProfile(home);
+      return { home, profile: profileName(home), bot, chosen: !bot && (!want.size || want.has(profileName(home))) };
+    });
   }
 
   rec(home) { return (this.state.homes[home] ||= { mcp: null, bridge: null, injection: null, skill: null, backup: false }); }

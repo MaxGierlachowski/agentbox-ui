@@ -2,6 +2,12 @@
 // (<HERMES_HOME>/gateway.sock: identify, session-ticket), the JSON-RPC WebSocket (/api/ws) and the image
 // upload. Like Hermes it writes what it is given into state.db: session.create adds a session,
 // prompt.submit the user's turn with the text exactly as submitted. Every call is recorded in `calls`.
+//
+// Profile binding as in Hermes (gateway/session_controls.py AuthorityConnection.dispatch/_sibling_for): the
+// socket's ticket is bound to the served profile ("default"); a request naming another profile (`profile`) is
+// routed to that profile's authority. A session created in another profile is only known there: a call about it
+// without its `profile` is refused like Hermes refuses it (prompt.submit: permission_denied, other verbs:
+// not_found; JSON-RPC code 4001, `data.reason`), and so is one naming a profile it does not live in.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -50,9 +56,25 @@ export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
   const sockets = new Set();
   let n = 0;
   const dbFile = path.join(hermesHome, 'state.db');
+  const owner = new Map(); // session id -> the (non-served) profile it lives in
+  const refuse = (reason) => Object.assign(new Error(reason), { code: 4001, data: { reason } });
+  const SERVED = 'default';
 
-  const rpc = (method, params) => {
+  const rpc = async (method, params) => {
     calls.push({ method, params });
+    if (method !== 'session.create' && typeof params.session_id === 'string') {
+      const lives = owner.get(params.session_id) || SERVED;
+      const named = params.profile || SERVED;
+      if (lives !== named) throw refuse(method === 'prompt.submit' ? 'permission_denied' : 'not_found');
+    }
+    const result = await answer(method, params);
+    if (method === 'session.create' && params.profile && params.profile !== SERVED) {
+      const id = result?.session_id || result?.stored_session_id;
+      if (id) owner.set(id, params.profile);
+    }
+    return result;
+  };
+  const answer = (method, params) => {
     if (handlers[method]) return handlers[method](params);
     if (method === 'session.create') {
       const id = `fake-${++n}-${crypto.randomUUID().slice(0, 8)}`;
@@ -102,7 +124,7 @@ export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
         if (f.op !== 1) continue;
         const msg = JSON.parse(f.text);
         Promise.resolve().then(() => rpc(msg.method, msg.params || {}))
-          .then((result) => ({ jsonrpc: '2.0', id: msg.id, result }), (err) => ({ jsonrpc: '2.0', id: msg.id, error: { code: -32000, message: err.message } }))
+          .then((result) => ({ jsonrpc: '2.0', id: msg.id, result }), (err) => ({ jsonrpc: '2.0', id: msg.id, error: { code: err.code ?? -32000, message: err.message, ...(err.data ? { data: err.data } : {}) } }))
           .then((reply) => { if (!socket.destroyed) socket.write(frame(JSON.stringify(reply))); });
       }
     });

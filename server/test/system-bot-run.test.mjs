@@ -196,6 +196,12 @@ test('a whole run: notice → Mat moves the card to Done through its board tools
     const [, s] = [...botSessions.entries()][0];
     assert.equal(s.params.profile, 'default-mat');
     assert.equal(s.params.hidden, true);
+    // The gateway binds the socket to the served profile: every call about Mat's session names his profile, or
+    // Hermes refuses it (prompt.submit: permission_denied, 0.11.1 on a real gateway). The fake refuses it too.
+    const about = gw.calls.filter((c) => c.method !== 'session.create' && /^mat-/.test(c.params?.session_id || ''));
+    assert.ok(about.some((c) => c.method === 'prompt.submit'));
+    assert.ok(about.every((c) => c.params.profile === 'default-mat'), JSON.stringify(about.map((c) => [c.method, c.params.profile])));
+    assert.ok(!(await api('/api/system-bot')).body.log.some((e) => e.refusal), 'no refusal in the log');
     assert.match(post.id, /^sysbot:/);
     assert.equal(post.message.author, 'system-bot');
     assert.equal(post.message.text, 'The alpha deploy is through and checked; I moved it to Done.');
@@ -363,6 +369,7 @@ test('learning: a reply is a conversation with Mat in his profile; Hermes\' revi
     // Hermes' own review of that session was asked for, and it taught him (memory + a skill of his own).
     const review = await until(() => reviews.find((x) => x.session_id === convoSid));
     assert.match(review.command, /^\/refine /);
+    assert.equal(review.profile, 'default-mat', 'the review runs in Mat\'s profile, where his session lives');
     const status = await until(async () => { const st = (await api('/api/system-bot')).body; return st.skills.length ? st : null; });
     assert.deepEqual(status.skills.filter((x) => x.origin !== 'bundled').map((x) => [x.name, x.origin, x.enabled]), [['when-to-ask-the-user', 'created', true]]);
     assert.deepEqual(status.skills.filter((x) => x.origin === 'bundled').map((x) => x.name), ['mat-basics']);

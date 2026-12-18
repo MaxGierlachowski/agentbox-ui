@@ -27,9 +27,11 @@ export class DemoBot {
   // Data sources (ADR 0035): the MCP servers of the demo profile, off or read-only for Mat.
   private sources: BotDataSource[] = []
   private probe: Record<string, BotSourceTool[]> = {}
+  // Runs paused after gateway refusals (0.11.2), with /demo?bot=paused.
+  private paused: SystemBotStatus['paused'] = null
 
   /** on: the bot switched on, with its posts and history (/demo?bot=1). `move`: the board change of its report. */
-  constructor(on: boolean, private board: Board) {
+  constructor(on: boolean, private board: Board, { paused = false }: { paused?: boolean } = {}) {
     this.settings = {
       models: { chat: null, systemBot: null },
       systemBot: {
@@ -102,9 +104,21 @@ export class DemoBot {
       { name: 'secrets', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 7200)).toISOString(), toolsFrom: 'cache',
         tools: [tool('list_projects', true, 'annotated read-only'), tool('get_secret', false, 'handles secrets'), tool('create_secret', false, 'handles secrets')] },
       { name: 'mail', transport: 'http', enabledForUser: true, level: 'off', granted: [], tools: null, toolsAt: null, toolsFrom: null },
+      // A server that annotates every tool as writing (readOnlyHint: false), even its reads: nothing can be granted.
+      { name: 'warehouse', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 5400)).toISOString(), toolsFrom: 'cache',
+        tools: [tool('list_tables', false, 'server marks it as not read-only'), tool('describe_table', false, 'server marks it as not read-only'), tool('query', false, 'server marks it as not read-only')] },
     ]
     this.probe = { mail: [tool('search_threads', true, 'annotated read-only'), tool('get_thread', true, 'annotated read-only'), tool('create_draft', false, 'name suggests a write'), tool('send_message', false, 'name suggests a write')] }
     board.update('demo-weekly', { column: 'done', override: true })
+    if (paused) {
+      const refusal = { code: 'permission_denied' }
+      this.paused = { ...refusal, at: ms(T - 120), until: ms(T + 780), count: 3, backoff: 900e3 }
+      this.log = [
+        { at: ms(T - 120), key: '*', outcome: 'paused', refusal, reason: 'runs paused for 15 min after 3 refusals of Hermes in a row (permission_denied)' },
+        ...[120, 180, 240].map((s, i): BotLogEntry => ({ at: ms(T - s), key: `card:demo-${i}`, types: ['column'], title: board.title(['demo-logs', 'demo-weekly', 'demo-research'][i]) || '', outcome: 'error', refusal, reason: "Hermes refused the run (permission_denied) – the gateway connection may not act on the bot's session" })),
+        ...this.log,
+      ]
+    }
   }
 
   private sourcesView() { return { profile: 'default-mat', own: this.settings.systemBot.enabled, sources: this.sources } }
@@ -177,6 +191,7 @@ export class DemoBot {
       memoryEntries: this.memory.map((text, index): BotMemoryEntry => ({ index, id: memId(text), text })),
       skills: this.skills.map(({ text: _t, ...sk }) => sk),
       inheritedSkills: s.enabled ? 1 : 0,
+      paused: this.paused,
       migration: this.migrationNote ? { version: '0.11.1', at: new Date().toISOString(), memoryRemoved: 16, skillsMoved: 65, backup: 'backup-0.11.1' } : null,
     }
   }
@@ -186,6 +201,8 @@ export class DemoBot {
     let m: RegExpMatchArray | null
     if (p === '/api/settings' && method === 'GET') return { status: 200, body: { settings: this.settings, systemBot: this.status() } }
     if (p === '/api/settings' && method === 'PUT') {
+      // Like the backend: a change of the settings ends a pause after refusals.
+      if (this.paused) { this.paused = null; this.log.unshift({ at: Date.now(), key: '*', outcome: 'resumed', reason: 'runs resumed (settings changed)' }) }
       const b = body as Partial<HermesSettings>
       this.settings = { models: { ...this.settings.models, ...(b.models || {}) }, systemBot: { ...this.settings.systemBot, ...(b.systemBot || {}), events: { ...this.settings.systemBot.events, ...(b.systemBot?.events || {}) } } }
       return { status: 200, body: { settings: this.settings, systemBot: this.status() } }

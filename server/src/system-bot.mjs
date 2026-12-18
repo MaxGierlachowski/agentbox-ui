@@ -38,6 +38,10 @@ const RULES_MAX = 50;
 const KEEP_DAYS = 60;
 const CONVOS_MAX = 100;
 const CONVO_MESSAGES_MAX = 200;
+// Gateway refusals in a row before the runs pause, and how long a pause lasts (doubling up to the max).
+export const REFUSALS_TO_PAUSE = 3;
+export const PAUSE_MIN = 15 * 60e3;
+export const PAUSE_MAX = 6 * 3600e3;
 
 /** What Hermes' background review should look at after a conversation turn and after feedback (`/refine <focus>`). */
 export const REVIEW_FOCUS = {
@@ -173,6 +177,30 @@ export function parseDecision(reply) {
   return { involve, message, cardId, proposal, learn, confidence, reason: clip(d.reason, 200) };
 }
 
+// What a refusal of Hermes' gateway means for the bot's runs (shown in its log; the app has the same in German).
+const REFUSAL_HINT = {
+  permission_denied: 'the gateway connection may not act on the bot\'s session',
+  profile_mismatch: 'the bot\'s profile is not served by this gateway',
+  not_found: 'the session is gone on the gateway',
+  runtime_draining: 'the gateway or the profile is restarting',
+};
+
+/**
+ * A refusal of Hermes' gateway (an authority refusal: JSON-RPC code 4001 with `data.reason`, e.g.
+ * permission_denied, profile_mismatch), as `{ code, detail }`; null for every other error.
+ */
+export function gatewayRefusal(err) {
+  if (!err || err.code !== 4001) return null;
+  const code = String(err.data?.reason || String(err.message || '').split(' – ')[0] || 'refused').slice(0, 60);
+  const detail = [err.data?.field, err.data?.detail].filter((x) => typeof x === 'string' && x).join(': ');
+  return { code, ...(detail ? { detail: clip(detail, 160) } : {}) };
+}
+
+/** The log line of a refusal: readable, with Hermes' code. */
+export function refusalText({ code, detail }) {
+  return `Hermes refused the run (${code})${detail ? `: ${detail}` : ''}${REFUSAL_HINT[code] ? ` – ${REFUSAL_HINT[code]}` : ''}`;
+}
+
 export class SystemBot {
   /**
    * @param {string} dir the data dir (system-bot.json)
@@ -185,10 +213,12 @@ export class SystemBot {
    * @param {(o: object) => Promise<string|null>|string|null} o.post  writes into the Chat tab; returns the post's id
    * @param {(id: string) => boolean} [o.isPosted] whether a post is still in the feed (dedupe)
    * @param {() => {name: string, tools: string[]}[]} [o.sources] the data sources granted read-only (ADR 0035), for the prompt
+   * @param {(p: {code: string, detail?: string, until: number, count: number}) => void} [o.paused] the runs paused
+   *        after gateway refusals in a row (called once per streak: the inbox entry)
    */
-  constructor(dir, { settings, context = async () => ({}), run, undo = () => false, post = () => null, isPosted = () => true, talk = null, review = null, changed = () => {}, sources = () => [], now = () => Date.now(), timers = true, log = (s) => console.log(s) }) {
+  constructor(dir, { settings, context = async () => ({}), run, undo = () => false, post = () => null, isPosted = () => true, talk = null, review = null, changed = () => {}, sources = () => [], paused = () => {}, now = () => Date.now(), timers = true, log = (s) => console.log(s) }) {
     this.file = path.join(dir, 'system-bot.json');
-    Object.assign(this, { settings, contextOf: context, runOne: run, undoOne: undo, postOne: post, isPosted, talkOne: talk, reviewOne: review, changed, sourcesOf: sources, now, timers, logLine: log });
+    Object.assign(this, { settings, contextOf: context, runOne: run, undoOne: undo, postOne: post, isPosted, talkOne: talk, reviewOne: review, changed, sourcesOf: sources, onPaused: paused, now, timers, logLine: log });
     fs.mkdirSync(dir, { recursive: true });
     try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { this.data = {}; }
     this.data.queue ||= {}; // key -> { events: [...], due }
@@ -200,6 +230,8 @@ export class SystemBot {
     this.data.fingerprints ||= {}; // fingerprint -> { postId, at }
     this.data.sessions ||= []; // the bot's own session ids (never cards, never in the inbox)
     this.data.convos ||= {}; // postId -> { sessionId, at, messages: [{ id, role: 'user'|'bot', text, at, actions? }] }
+    this.data.refusals ||= { count: 0, notified: false }; // gateway refusals in a row (runs)
+    this.data.paused ||= null; // { at, until, code, detail, count, backoff } while runs pause after refusals
     for (const c of Object.values(this.data.convos)) if (c.running) { c.running = false; c.error = 'interrupted by a restart'; }
     this.running = null; // { runId, key, cardId } while a run (or a conversation turn) is on its way
     this.idleWaiters = [];
@@ -280,7 +312,8 @@ export class SystemBot {
     if (!this.timers || !this.cfg.enabled || this.running) return;
     const dues = Object.values(this.data.queue).map((q) => q.due);
     if (!dues.length) return;
-    const wait = Math.max(0, Math.min(...dues) - this.now());
+    const paused = this.data.paused && this.data.paused.until > this.now() ? this.data.paused.until : 0;
+    const wait = Math.max(0, Math.min(...dues) - this.now(), paused - this.now());
     this.timer = setTimeout(() => this.tick().catch((err) => this.logLine(`system-bot: ${err.message}`)), Math.min(wait, 2 ** 31 - 1) + 50);
     this.timer.unref?.();
   }
@@ -288,8 +321,11 @@ export class SystemBot {
   /** Works through every due key, one run at a time. Returns how many keys were handled. */
   async tick() {
     if (this.running || !this.cfg.enabled) return 0;
+    if (this.data.paused && this.data.paused.until > this.now()) { this.schedule(); return 0; }
+    if (this.data.paused) this.resume('backoff');
     let n = 0;
     for (;;) {
+      if (this.data.paused) break;
       const due = Object.entries(this.data.queue).filter(([, q]) => q.due <= this.now()).sort((a, b) => a[1].due - b[1].due)[0];
       if (!due) break;
       await this.#handle(due[0]);
@@ -318,6 +354,7 @@ export class SystemBot {
       const { model, provider } = this.settings().models.systemBot || {};
       const prompt = buildPrompt({ name: c.name, autonomy: c.autonomy, events, context: ctx.context, rules: this.data.rules, feedback, sources: this.#sources() });
       const out = await this.runOne({ prompt, title: `${c.name} · ${clip(ctx.title || title, 60)}`, ...(model && provider ? { model, provider } : {}), runId });
+      if (this.data.refusals.count) this.data.refusals = { count: 0, notified: false };
       const reply = out && typeof out === 'object' ? out.text : out;
       const d = parseDecision(reply);
       if (!d) {
@@ -330,8 +367,15 @@ export class SystemBot {
       // Feedback teaches through Hermes' own review too: memory and skills of the bot's profile.
       if (feedback && out && typeof out === 'object' && out.sessionId) await this.review(out.sessionId, 'feedback', ctx.title || title);
     } catch (err) {
-      this.#log({ key, types, title, outcome: 'error', reason: clip(err.message, 200) });
-      this.logLine(`system-bot: ${key}: ${err.message}`);
+      const refusal = gatewayRefusal(err);
+      if (refusal) {
+        this.#log({ key, types, title, outcome: 'error', refusal, reason: refusalText(refusal) });
+        this.logLine(`system-bot: ${key}: ${refusalText(refusal)}`);
+        this.#refused(refusal);
+      } else {
+        this.#log({ key, types, title, outcome: 'error', reason: clip(err.message, 200) });
+        this.logLine(`system-bot: ${key}: ${err.message}`);
+      }
     } finally {
       // Handled (or failed): the events are done; new ones that came in meanwhile stay queued.
       const cur = this.data.queue[key];
@@ -343,6 +387,40 @@ export class SystemBot {
       this.save();
       this.#release();
     }
+  }
+
+  // One more refusal of the gateway in a row. From REFUSALS_TO_PAUSE on, the runs pause (events stay queued) with
+  // one log entry, the note in Settings and, once per streak, the inbox entry. A pause that ran out lets one run
+  // try again; refused again, the next pause is twice as long. A restarting gateway is no reason to pause.
+  #refused(refusal) {
+    if (refusal.code === 'runtime_draining') return;
+    const r = this.data.refusals;
+    r.count++;
+    if (r.count < REFUSALS_TO_PAUSE) return;
+    const backoff = Math.min(PAUSE_MAX, r.lastBackoff ? r.lastBackoff * 2 : PAUSE_MIN);
+    r.lastBackoff = backoff;
+    this.data.paused = { at: this.now(), until: this.now() + backoff, code: refusal.code, ...(refusal.detail ? { detail: refusal.detail } : {}), count: r.count, backoff };
+    this.#log({ key: '*', outcome: 'paused', refusal, reason: `runs paused for ${Math.round(backoff / 60e3)} min after ${r.count} refusals of Hermes in a row (${refusal.code})` });
+    this.logLine(`system-bot: runs paused for ${Math.round(backoff / 60e3)} min after ${r.count} gateway refusals in a row (${refusal.code})`);
+    if (!r.notified) {
+      r.notified = true;
+      try { this.onPaused({ ...this.data.paused }); } catch (err) { this.logLine(`system-bot: pause note: ${err.message}`); }
+    }
+  }
+
+  /**
+   * Ends a pause after refusals: `why` 'backoff' (it ran out: one run tries again, the streak goes on),
+   * 'settings' or 'profile' (something changed that may fix it: a fresh start). Returns whether it was paused.
+   */
+  resume(why = 'settings') {
+    const was = !!this.data.paused;
+    if (why !== 'backoff') this.data.refusals = { count: 0, notified: false };
+    if (!was) { if (why !== 'backoff') this.save(); return false; }
+    this.data.paused = null;
+    if (why !== 'backoff') this.#log({ key: '*', outcome: 'resumed', reason: `runs resumed (${why} changed)` });
+    this.save();
+    this.schedule();
+    return true;
   }
 
   #release() {
@@ -497,8 +575,9 @@ export class SystemBot {
       else convo.error = 'no answer (timeout or error)';
       this.#log({ key: `convo:${postId}`, title: clip(about.post?.message || '', 80), outcome: res?.text ? 'conversation' : 'error', reason: res?.text ? `answered a reply (${acted.length} action(s))` : convo.error, actions: acted.length, postId, ...(about.cardId ? { cardId: about.cardId } : {}) });
     } catch (err) {
-      convo.error = clip(err.message, 200);
-      this.#log({ key: `convo:${postId}`, outcome: 'error', reason: convo.error, postId });
+      const refusal = gatewayRefusal(err);
+      convo.error = refusal ? refusalText(refusal) : clip(err.message, 200);
+      this.#log({ key: `convo:${postId}`, outcome: 'error', reason: convo.error, ...(refusal ? { refusal } : {}), postId });
     } finally {
       convo.running = false;
       convo.at = this.now();
@@ -543,6 +622,7 @@ export class SystemBot {
       queued: Object.values(this.data.queue).reduce((n, q) => n + q.events.length, 0),
       postsToday: this.postsToday(),
       log: this.data.log,
+      paused: this.data.paused && this.data.paused.until > this.now() ? { ...this.data.paused } : null,
       actions: this.data.actions.slice(0, 100),
       rules: this.data.rules,
     };

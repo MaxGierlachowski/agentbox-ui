@@ -1,6 +1,6 @@
 # 0035 – Mat's profile: read-only data sources, his own memory and skills, his model in his profile
 
-- Status: accepted (amends [0032](0032-system-bot.md) decision 3 and its consequences, and [0034](0034-mat-conversations-and-self-improvement.md) decision 7)
+- Status: accepted; 0.11.2 changes in [0036](0036-mat-runs-in-his-profile-over-the-gateway.md) (tool lists in every state, USER.md emptied) (amends [0032](0032-system-bot.md) decision 3 and its consequences, and [0034](0034-mat-conversations-and-self-improvement.md) decision 7)
 - Date: 2026-12-18
 
 ## Context

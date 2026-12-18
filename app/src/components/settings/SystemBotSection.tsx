@@ -6,8 +6,8 @@
 // (GET/PUT /api/settings, /api/system-bot/*), so every device shows the same.
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { ChevronRight, Plus, Trash2, Undo2, X } from 'lucide-react-native'
-import type { BotEventKind, BotSkill, HermesSettings, ModelOptions, SettingsView, SystemBotStatus } from '@shared/types'
+import { ChevronRight, PauseCircle, Plus, Trash2, Undo2, X } from 'lucide-react-native'
+import type { BotEventKind, BotLogEntry, BotSkill, HermesSettings, ModelOptions, SettingsView, SystemBotStatus } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Segmented } from '@/components/ui/segmented'
 import { Badge } from '@/components/ui/badge'
+import { Notice } from '@/components/ui/notice'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { actionText } from '@/components/chat/BotPost'
 import { dismissBotMigrationNote, loadBotSettings, readBotSkill, removeBotMemory, removeBotSkill, saveBotRules, saveBotSettings, toggleBotSkill, undoBotAction } from '@/lib/store'
@@ -55,6 +56,22 @@ const EVENTS: { key: BotEventKind; label: string; hint: string }[] = [
 const OUTCOME: Record<string, string> = {
   posted: 'Gepostet', silent: 'Still', unchanged: 'Unverändert', budget: 'Tagesbudget', pause: 'Pause', duplicate: 'Doppelt',
   'bad-answer': 'Unklare Antwort', error: 'Fehler', stale: 'Veraltet', refused: 'Abgelehnt', declined: 'Nicht erlaubt',
+  paused: 'Pausiert', resumed: 'Fortgesetzt',
+}
+/** What a refusal of Hermes' gateway means (its reason code; the backend's log line says the same in English). */
+const REFUSAL: Record<string, string> = {
+  permission_denied: 'die Verbindung zum Gateway darf in seiner Session nicht handeln',
+  profile_mismatch: 'sein Profil wird von diesem Gateway nicht bedient',
+  not_found: 'die Session gibt es im Gateway nicht mehr',
+  runtime_draining: 'Gateway oder Profil starten gerade neu',
+}
+/** A log line's text: a refusal readable, with Hermes' code; everything else as the backend wrote it. */
+export function logText(e: Pick<BotLogEntry, 'outcome' | 'reason' | 'message' | 'refusal'>, name: string) {
+  const r = e.refusal
+  if (!r) return e.reason || e.message || ''
+  const why = [r.detail, REFUSAL[r.code] ? t(REFUSAL[r.code]) : ''].filter(Boolean).join(' – ')
+  if (e.outcome === 'paused') return t('Läufe von {name} pausiert: Hermes hat sie mehrmals nacheinander abgelehnt ({code})', { name, code: r.code })
+  return why ? t('Hermes hat den Lauf abgelehnt ({code}): {why}', { code: r.code, why }) : t('Hermes hat den Lauf abgelehnt ({code})', { code: r.code })
 }
 const PROFILE: Record<SystemBotStatus['profile']['mode'], string> = { profile: 'Eigenes Profil', fallback: 'Ausweichmodus', off: 'Aus', pending: 'Wird angelegt' }
 
@@ -131,6 +148,13 @@ export function SystemBotSection() {
         description={t('{name} ist der System-Bot: er sieht, was auf dem Board, in Chats, bei Agents und in der Inbox passiert, erledigt Kleines selbst und meldet sich im Chat-Tab nur, wenn du etwas wissen oder entscheiden solltest. Alles, was er tut, lässt sich rückgängig machen.', { name: bot.name })}
         testID="bot-settings"
       >
+        {!!status.paused && bot.enabled && (
+          <View className="mx-4 my-3" testID="bot-paused">
+            <Notice tone="warning" icon={PauseCircle} title={t('{name} pausiert bis {time}', { name: bot.name, time: new Date(status.paused.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}>
+              <Text className={cn('text-warning-foreground', D ? 'text-xs' : 'text-sm')}>{t('Hermes hat {n} Läufe nacheinander abgelehnt ({code}){why}. Danach versucht er es wieder; eine Änderung an seinen Einstellungen, seinem Modell oder seinen Datenquellen startet ihn sofort.', { n: status.paused.count, code: status.paused.code, why: REFUSAL[status.paused.code] ? `: ${t(REFUSAL[status.paused.code])}` : '' })}</Text>
+            </Notice>
+          </View>
+        )}
         <SettingRow label={t('{name} einschalten', { name: bot.name })} description={t('Aus: keine Läufe, keine Posts')}>
           <Switch value={bot.enabled} onValueChange={(v) => setBot({ enabled: v })} testID="bot-enabled" />
         </SettingRow>
@@ -259,8 +283,8 @@ export function SystemBotSection() {
         {status.log.length === 0 && <SettingRow label={t('Noch nichts')} />}
         {status.log.slice(0, 40).map((e, i) => (
           <SettingRow key={`${e.at}-${i}`} label={<Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')} numberOfLines={1}>{e.title || e.key}</Text>}
-            description={[e.reason || e.message, e.confidence != null ? `${e.confidence} %` : '', relTime(e.at / 1000)].filter(Boolean).join(' · ')}>
-            <Badge variant={e.outcome === 'posted' ? 'info' : e.outcome === 'error' || e.outcome === 'bad-answer' ? 'danger' : 'muted'} size="sm"><Text>{t(OUTCOME[e.outcome] || e.outcome)}</Text></Badge>
+            description={[logText(e, bot.name), e.confidence != null ? `${e.confidence} %` : '', relTime(e.at / 1000)].filter(Boolean).join(' · ')}>
+            <Badge variant={e.outcome === 'posted' ? 'info' : e.outcome === 'error' || e.outcome === 'bad-answer' ? 'danger' : e.outcome === 'paused' ? 'warning' : 'muted'} size="sm"><Text>{t(OUTCOME[e.outcome] || e.outcome)}</Text></Badge>
           </SettingRow>
         ))}
       </SettingsGroup>

@@ -259,7 +259,9 @@ export type BotLogEntry = {
   key: string
   types?: string[]
   title?: string
-  outcome: 'posted' | 'silent' | 'unchanged' | 'budget' | 'pause' | 'duplicate' | 'bad-answer' | 'error' | 'stale' | 'refused' | 'declined' | 'conversation' | 'review'
+  outcome: 'posted' | 'silent' | 'unchanged' | 'budget' | 'pause' | 'duplicate' | 'bad-answer' | 'error' | 'stale' | 'refused' | 'declined' | 'conversation' | 'review' | 'paused' | 'resumed'
+  /** Hermes' gateway refused the run (its reason code, e.g. permission_denied); `reason` says it in English. */
+  refusal?: BotRefusal
   involve?: 'silent' | 'report' | 'ask'
   confidence?: number
   reason?: string
@@ -268,6 +270,8 @@ export type BotLogEntry = {
   cardId?: string
   postId?: string
 }
+/** A refusal of Hermes' gateway: its reason code (permission_denied, profile_mismatch, …) and detail. */
+export type BotRefusal = { code: string; detail?: string }
 export type BotActionEntry = Omit<BotAction, 'undone'> & { at: number; cardId: string | null; runId: string | null; postId?: string; detail?: string; undone?: { at: number; by: string } }
 export type BotRule = { id: string; text: string; at: number; by: 'bot' | 'user' }
 export type SystemBotStatus = {
@@ -290,6 +294,8 @@ export type SystemBotStatus = {
   inheritedSkills?: number
   /** The one-time 0.11.1 migration (his memory and skills apart from yours), until the note is dismissed. */
   migration?: { version: string; at: string; memoryRemoved: number; skillsMoved: number; backup: string | null } | null
+  /** Runs paused after gateway refusals in a row (0.11.2): until when (ms), why; they resume by themselves. */
+  paused?: (BotRefusal & { at: number; until: number; count: number; backoff: number }) | null
 }
 export type BotMemoryEntry = { index: number; id: string; text: string }
 export type BotSkill = { name: string; description: string; origin: 'created' | 'patched' | 'bundled'; enabled: boolean; patches: number; at: string | null }

@@ -287,8 +287,9 @@ export function ensureMatBasics(home) {
 /**
  * Makes the bot's profile its own after a clone (new profile, `fresh`) or once for a profile made by 0.11.0
  * (migration). What came from the served profile goes; what Mat made himself stays:
- *   - memories/MEMORY.md and USER.md: fresh → emptied; migration → entries identical to the served profile's
- *     removed, Mat's own later entries kept;
+ *   - memories/MEMORY.md: fresh → emptied; migration → entries identical to the served profile's removed, Mat's
+ *     own later entries kept; USER.md (who the user is) came with the clone and is entirely the user's: emptied
+ *     in both cases (0.11.2: an exact-text comparison kept entries that differed slightly);
  *   - skills: kept are `hermes-agent`, `mat-basics`, the skills Mat created (a usage record that is not the
  *     served profile's: other `created_at`) and inherited skills Mat patched since (his `last_patched_at` newer);
  *     every other skill is moved to <home>/backup-0.11.1/skills/ (fresh: removed);
@@ -314,7 +315,7 @@ export function resetFromClone(home, servedHome, { fresh = false, dryRun = false
     const mine = entriesOf(MEM(home, f));
     if (!mine) continue;
     const theirs = new Set(entriesOf(MEM(servedHome, f)) || []);
-    const keep = fresh ? [] : mine.filter((t) => !theirs.has(t));
+    const keep = fresh || k === 'user' ? [] : mine.filter((t) => !theirs.has(t));
     report[`${k}Removed`] = mine.length - keep.length;
     report[`${k}Kept`] = keep.length;
     if (!dryRun && keep.length !== mine.length) writeAtomic(MEM(home, f), keep.join(MEMORY_DELIMITER) + (keep.length ? '\n' : ''));
@@ -381,6 +382,30 @@ export function resetFromClone(home, servedHome, { fresh = false, dryRun = false
     writeState(home, { ...state, inheritedUsage: { ...(state.inheritedUsage || {}), ...inheritedUsage }, patchedByMat: [...new Set([...(state.patchedByMat || []), ...patchedByMat])], migration: report });
   }
   return report;
+}
+
+/**
+ * 0.11.2, once, for a profile migrated by 0.11.1 (not a fresh one): what is left in its USER.md came with the
+ * clone (0.11.1 kept entries that differed slightly from the served profile's), so it is emptied, backed up to
+ * backup-0.11.1/USER.md.leftover (an existing backup there, e.g. one made by hand, is kept: USER.md.0.11.2).
+ * Idempotent, also when USER.md was emptied by hand already. Returns the entries removed (null: nothing to do).
+ */
+export const USER_RESET = '0.11.2';
+export function resetLeftoverUser(home, { dryRun = false } = {}) {
+  const state = readState(home);
+  const mig = state.migration;
+  if (!mig || mig.fresh || state.userReset === USER_RESET) return null;
+  const entries = entriesOf(MEM(home, 'USER.md')) || [];
+  if (dryRun) return entries.length;
+  if (entries.length) {
+    const dir = path.join(home, BACKUP_DIR);
+    fs.mkdirSync(dir, { recursive: true });
+    const bak = [path.join(dir, 'USER.md.leftover'), path.join(dir, `USER.md.${USER_RESET}`)].find((f) => !fs.existsSync(f)) || path.join(dir, `USER.md.${USER_RESET}.${Date.now()}`);
+    fs.copyFileSync(MEM(home, 'USER.md'), bak);
+    writeAtomic(MEM(home, 'USER.md'), '');
+  }
+  writeState(home, { ...state, userReset: USER_RESET, migration: { ...mig, userRemoved: (mig.userRemoved || 0) + entries.length } });
+  return entries.length;
 }
 
 /** Whether the profile still needs the 0.11.1 reset (made by 0.11.0, or a clone the reset did not finish). */
