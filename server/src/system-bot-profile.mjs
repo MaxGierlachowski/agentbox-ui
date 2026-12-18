@@ -11,12 +11,21 @@
 // human in a session nobody watches: off in its profile. Skills the review creates are marked
 // `created_by: "agent"` in skills/.usage.json; that is how Settings tell the bot's own skills from the ones
 // its profile was cloned with.
+//
+// Since 0.11.1 (ADR 0035) the profile is Mat's own from the start: Hermes clones the served profile (its
+// config.yaml with the model and credentials, .env, memory and skills), and the backend then resets what is the
+// user's (resetFromClone): empty memory and USER.md, none of the user's skills (a bundled `mat-basics` instead),
+// a reset skills/.usage.json and no curator ledger. Its MCP servers are off but for the board tools unless the
+// user grants a data source read-only (src/system-bot-sources.mjs); the Hermes toolsets that act outside the box
+// are off (BOT_DISABLED_TOOLSETS). An existing profile from 0.11.0 is migrated the same way once, with a backup.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import YAML from 'yaml';
 import { scanSkillDirs, frontmatter } from './library/skills.mjs';
+import { dirHash, copyDir, move } from './library/fsutil.mjs';
+import { readState, writeState } from './system-bot-sources.mjs';
 
 /** What the bot's profile config must say (dotted path -> value); written only when different. */
 export const BOT_CONFIG = {
@@ -26,7 +35,31 @@ export const BOT_CONFIG = {
   'skills.creation_nudge_interval': 6,
   'skills.write_approval': false,
   'auxiliary.background_review.enabled': true,
+  // `off` would let every MCP trust prompt and dangerous command pass without asking; with `manual` they ask, and
+  // the backend declines every approval in Mat's sessions.
+  'approvals.mode': 'manual',
 };
+
+/**
+ * Hermes toolsets that are off in Mat's profile (agent.disabled_toolsets; added to what is there, never removed):
+ * everything that acts outside the box or runs code. He keeps what he needs to reason and learn: memory, skills
+ * (skill_manage writes only inside his profile), session_search, todo, clarify (answered by the backend), vision,
+ * and his MCP servers (the board tools and read-only data sources). `file` goes too: its read_file comes bundled
+ * with write_file and patch, and what he needs to read reaches him through the board tools.
+ */
+export const BOT_DISABLED_TOOLSETS = [
+  'terminal', 'file', 'browser', 'computer_use', 'code_execution', 'delegation', 'cronjob',
+  'web', 'search', 'x_search', 'image_gen', 'video_gen', 'video', 'tts', 'connections', 'kanban',
+  'discord', 'discord_admin', 'feishu_doc', 'feishu_drive',
+];
+
+/** The version whose migration resetFromClone records; a profile without it is migrated on start. */
+export const MIGRATION = '0.11.1';
+export const BACKUP_DIR = `backup-${MIGRATION}`;
+/** Skills that stay in Mat's profile: Hermes re-seeds `hermes-agent` anyway; `mat-basics` is ours. */
+export const KEEP_SKILLS = new Set(['hermes-agent', 'mat-basics']);
+/** Written into the profile root: Hermes' `update` then seeds no bundled skills into it (tools/skills_sync.py). */
+const NO_BUNDLED_SKILLS = '.no-bundled-skills';
 
 /** The memory entry delimiter of Hermes' MemoryStore (tools/memory_tool_store.py ENTRY_DELIMITER). */
 export const MEMORY_DELIMITER = '\n§\n';
@@ -71,6 +104,15 @@ export function ensureBotConfig(home) {
     doc.setIn(keys, value);
     changed.push(dotted);
   }
+  const cur = doc.getIn(['agent', 'disabled_toolsets']);
+  const have = (cur?.toJSON?.() ?? cur);
+  const list = Array.isArray(have) ? have.map(String) : typeof have === 'string' && have.trim() ? have.split(',').map((x) => x.trim()).filter(Boolean) : [];
+  const missing = BOT_DISABLED_TOOLSETS.filter((t) => !list.includes(t));
+  if (missing.length) {
+    if (doc.get('agent', true) != null && !YAML.isMap(doc.get('agent', true))) doc.set('agent', doc.createNode({}));
+    doc.setIn(['agent', 'disabled_toolsets'], doc.createNode([...list, ...missing]));
+    changed.push(`agent.disabled_toolsets (+${missing.join(', ')})`);
+  }
   if (changed.length) writeAtomic(file, doc.toString({ lineWidth: 0 }));
   return changed;
 }
@@ -86,27 +128,43 @@ function usage(home) {
   try { const u = JSON.parse(fs.readFileSync(usageFile(home), 'utf8')); return u && typeof u === 'object' ? u : {}; } catch { return {}; }
 }
 
+/** A skill's usage record: Hermes keys it by name, or by `<category>/<name>` for a skill in a category. */
+const usageRec = (u, e) => {
+  const r = u[e.name] ?? (e.category ? u[`${e.category}/${e.name}`] : undefined);
+  return r && typeof r === 'object' ? r : {};
+};
+const usageKey = (u, e) => (e.category && u[`${e.category}/${e.name}`] && !u[e.name] ? `${e.category}/${e.name}` : e.name);
+
 /**
  * The bot's skills for Settings: the ones it created itself (`created_by` "agent", or "learn" when taught in a
- * conversation) or patched since, with whether they are switched on. `inherited` counts the other skills of its
- * profile (cloned with it).
- * @returns {{ skills: { name: string, description: string, origin: 'created'|'patched', enabled: boolean, patches: number, at: string|null }[], inherited: number }}
+ * conversation) or patched since, the bundled `mat-basics`, with whether they are switched on. A record that came
+ * with the clone (state.inheritedUsage: key → its patch count then) never counts as created; it counts as
+ * patched when Mat patched it before the migration (state.patchedByMat) or since. `inherited` counts the other
+ * skills of its profile.
+ * @returns {{ skills: { name: string, description: string, origin: 'created'|'patched'|'bundled', enabled: boolean, patches: number, at: string|null }[], inherited: number }}
  */
 export function listBotSkills(home) {
   const dir = path.join(home, 'skills');
   const off = disabledSkills(home);
   const u = usage(home);
+  const st = readState(home);
+  const baseline = st.inheritedUsage && typeof st.inheritedUsage === 'object' && !Array.isArray(st.inheritedUsage) ? st.inheritedUsage : {};
+  const patchedByMat = new Set(Array.isArray(st.patchedByMat) ? st.patchedByMat : []);
   const skills = [];
   let inherited = 0;
   for (const e of fs.existsSync(dir) ? scanSkillDirs(dir) : []) {
-    const rec = u[e.name] && typeof u[e.name] === 'object' ? u[e.name] : {};
-    const own = rec.created_by === 'agent' || rec.created_by === 'learn';
+    const rec = usageRec(u, e);
+    const key = usageKey(u, e);
+    const fromClone = Object.hasOwn(baseline, key);
+    const bundled = e.name === 'mat-basics';
+    const own = !fromClone && (rec.created_by === 'agent' || rec.created_by === 'learn');
     const patches = Number(rec.patch_count) || 0;
-    if (!own && !patches) { inherited++; continue; }
+    const patched = fromClone ? patchedByMat.has(key) || patches > Number(baseline[key] || 0) : patches > 0;
+    if (!own && !patched && !bundled) { inherited++; continue; }
     if (rec.state === 'archived') continue;
     let description = '';
     try { description = String(frontmatter(fs.readFileSync(path.join(e.dir, 'SKILL.md'), 'utf8')).data?.description || ''); } catch { /* unreadable */ }
-    skills.push({ name: e.name, description: description.slice(0, 300), origin: own ? 'created' : 'patched', enabled: !off.has(e.name), patches, at: rec.last_patched_at || rec.created_at || null });
+    skills.push({ name: e.name, description: description.slice(0, 300), origin: own ? 'created' : bundled ? 'bundled' : 'patched', enabled: !off.has(e.name), patches, at: rec.last_patched_at || rec.created_at || null });
   }
   skills.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
   return { skills, inherited };
@@ -170,4 +228,200 @@ export function removeMemoryEntry(home, id) {
   if (keep.length === parts.length) return false;
   writeAtomic(memoryFile(home), keep.join(MEMORY_DELIMITER) + (keep.length ? '\n' : ''));
   return true;
+}
+
+// ---------- 0.11.1: Mat's own memory and skills (ADR 0035) ----------
+
+/** The bundled skill every Mat profile gets: how he works, in short. */
+export const MAT_BASICS = `---
+name: mat-basics
+description: How Mat, the system bot of an Agentbox UI board, works - events, board tools, read-only data sources, the decision JSON and his guardrails.
+---
+
+# Mat basics
+
+You are the system bot of an Agentbox UI board. Every run is about events (cards changing column, chats
+finishing, agents done or failing, inbox entries) or a conversation about one of your posts.
+
+## Tools
+- **Board tools** (MCP server \`agentbox-ui\`): \`board_list\`, \`thread_read\`, \`agents_list\`, \`agent_timeline\`,
+  \`inbox_read\` to look; \`card_move\`, \`card_snooze\`, \`card_archive\`, drafts to act, as far as the run's
+  autonomy allows. The backend refuses the rest.
+- **Data sources**: only the MCP servers the user granted you in Settings, and only their read tools. Use them to
+  check facts before you decide (is the deploy really green, is the ticket closed). Never try to write through them.
+- No terminal, no browser, no file writes, no web, no messages to anyone. If something needs that, ask the user.
+
+## Deciding
+- Most events need nothing: answer "silent".
+- "report" when you did something the user should know; "ask" when they must decide.
+- Be sure before acting; below the confidence threshold your actions are undone and become a question.
+
+## Learning
+- The user's reactions (undo, yes, no, later, replies) are feedback. Keep durable preferences as short rules,
+  in your memory, or as a skill of your own.
+- Your memory and skills are yours: the user's memory and skills are not in this profile.
+`;
+
+const MEM = (home, f) => path.join(home, 'memories', f);
+const entriesOf = (file) => { try { return fs.readFileSync(file, 'utf8').split(MEMORY_DELIMITER).map((t) => t.trim()).filter(Boolean); } catch { return null; } };
+
+/** Moves `from` to `to`; a directory into an existing one is merged (an existing file there is kept, ours gets a suffix). */
+function moveMerge(from, to) {
+  if (!fs.existsSync(to)) { move(from, to); return; }
+  if (fs.statSync(from).isDirectory() && fs.statSync(to).isDirectory()) {
+    for (const n of fs.readdirSync(from)) moveMerge(path.join(from, n), path.join(to, n));
+    fs.rmSync(from, { recursive: true, force: true });
+    return;
+  }
+  move(from, `${to}.${Date.now()}`);
+}
+
+/** Installs (or restores) the bundled mat-basics skill; true when written. */
+export function ensureMatBasics(home) {
+  const file = path.join(home, 'skills', 'mat-basics', 'SKILL.md');
+  try { if (fs.readFileSync(file, 'utf8') === MAT_BASICS) return false; } catch { /* missing */ }
+  writeAtomic(file, MAT_BASICS);
+  return true;
+}
+
+/**
+ * Makes the bot's profile its own after a clone (new profile, `fresh`) or once for a profile made by 0.11.0
+ * (migration). What came from the served profile goes; what Mat made himself stays:
+ *   - memories/MEMORY.md and USER.md: fresh → emptied; migration → entries identical to the served profile's
+ *     removed, Mat's own later entries kept;
+ *   - skills: kept are `hermes-agent`, `mat-basics`, the skills Mat created (a usage record that is not the
+ *     served profile's: other `created_at`) and inherited skills Mat patched since (his `last_patched_at` newer);
+ *     every other skill is moved to <home>/backup-0.11.1/skills/ (fresh: removed);
+ *   - skills/.usage.json: the clone's records dropped (kept skills' records stay, without `created_by`, and are
+ *     remembered as inherited in agentbox-ui-bot.json); skills/.curator_ledger.jsonl moved away;
+ *   - .no-bundled-skills in the profile root, so `hermes update` does not seed the bundled skills back.
+ * Migration backs up memories/, skills/.usage.json and the ledger to backup-0.11.1/ and config.yaml to
+ * config.yaml.pre-0.11.1 (once). `dryRun` only reports. Returns the report (also kept in agentbox-ui-bot.json).
+ */
+export function resetFromClone(home, servedHome, { fresh = false, dryRun = false, now = Date.now() } = {}) {
+  const report = { version: MIGRATION, at: new Date(now).toISOString(), fresh, memoryRemoved: 0, memoryKept: 0, userRemoved: 0, userKept: 0, skillsMoved: [], skillsKept: [], usageDropped: 0, ledger: false, backup: fresh ? null : BACKUP_DIR };
+  const backup = path.join(home, BACKUP_DIR);
+  const doBackup = !fresh && !dryRun;
+  if (doBackup) {
+    fs.mkdirSync(backup, { recursive: true });
+    if (fs.existsSync(path.join(home, 'memories')) && !fs.existsSync(path.join(backup, 'memories'))) copyDir(path.join(home, 'memories'), path.join(backup, 'memories'));
+    const cfgBak = path.join(home, `config.yaml.pre-${MIGRATION}`);
+    if (fs.existsSync(configFile(home)) && !fs.existsSync(cfgBak)) fs.copyFileSync(configFile(home), cfgBak);
+  }
+
+  // memory
+  for (const [f, k] of [['MEMORY.md', 'memory'], ['USER.md', 'user']]) {
+    const mine = entriesOf(MEM(home, f));
+    if (!mine) continue;
+    const theirs = new Set(entriesOf(MEM(servedHome, f)) || []);
+    const keep = fresh ? [] : mine.filter((t) => !theirs.has(t));
+    report[`${k}Removed`] = mine.length - keep.length;
+    report[`${k}Kept`] = keep.length;
+    if (!dryRun && keep.length !== mine.length) writeAtomic(MEM(home, f), keep.join(MEMORY_DELIMITER) + (keep.length ? '\n' : ''));
+  }
+
+  // skills
+  const skillsDir = path.join(home, 'skills');
+  const u = usage(home);
+  const su = usage(servedHome);
+  const served = new Map(scanSkillDirs(path.join(servedHome, 'skills')).map((e) => [e.category ? `${e.category}/${e.name}` : e.name, e]));
+  const inheritedUsage = {};
+  const patchedByMat = [];
+  const keptKeys = new Set();
+  for (const e of fs.existsSync(skillsDir) ? scanSkillDirs(skillsDir) : []) {
+    const rel = e.category ? `${e.category}/${e.name}` : e.name;
+    const key = usageKey(u, e);
+    const rec = usageRec(u, e);
+    const theirs = su[key] && typeof su[key] === 'object' ? su[key] : null;
+    const fromClone = !!theirs && theirs.created_at === rec.created_at;
+    const own = !fromClone && (rec.created_by === 'agent' || rec.created_by === 'learn');
+    const twin = served.get(rel);
+    const patched = !fresh && fromClone && !!rec.last_patched_at && (!theirs.last_patched_at || rec.last_patched_at > theirs.last_patched_at)
+      && !(twin && dirHash(twin.dir) === dirHash(e.dir));
+    if (KEEP_SKILLS.has(e.name) || (!fresh && (own || patched))) {
+      report.skillsKept.push(rel);
+      keptKeys.add(key);
+      if (fromClone) { inheritedUsage[key] = Number(rec.patch_count) || 0; if (patched) patchedByMat.push(key); }
+      continue;
+    }
+    report.skillsMoved.push(rel);
+    if (dryRun) continue;
+    if (fresh) fs.rmSync(e.dir, { recursive: true, force: true });
+    else moveMerge(e.dir, path.join(backup, 'skills', rel));
+  }
+  if (!dryRun && fs.existsSync(skillsDir)) {
+    // Category folders left with only a DESCRIPTION.md go too.
+    for (const d of fs.readdirSync(skillsDir, { withFileTypes: true })) {
+      if (!d.isDirectory() || d.name.startsWith('.')) continue;
+      const left = fs.readdirSync(path.join(skillsDir, d.name)).filter((n) => !n.startsWith('.') && n !== 'DESCRIPTION.md');
+      if (!left.length && !fs.existsSync(path.join(skillsDir, d.name, 'SKILL.md'))) {
+        if (fresh) fs.rmSync(path.join(skillsDir, d.name), { recursive: true, force: true });
+        else moveMerge(path.join(skillsDir, d.name), path.join(backup, 'skills', d.name));
+      }
+    }
+  }
+
+  // usage and ledger
+  const nextUsage = {};
+  for (const [k, r] of Object.entries(u)) {
+    if (!keptKeys.has(k)) { report.usageDropped++; continue; }
+    if (Object.hasOwn(inheritedUsage, k) && r && typeof r === 'object') { const { created_by: _c, ...rest } = r; nextUsage[k] = rest; } else nextUsage[k] = r;
+  }
+  const ledger = path.join(skillsDir, '.curator_ledger.jsonl');
+  report.ledger = fs.existsSync(ledger);
+  if (!dryRun) {
+    if (fs.existsSync(usageFile(home))) {
+      if (doBackup && !fs.existsSync(path.join(backup, 'skills', '.usage.json'))) { fs.mkdirSync(path.join(backup, 'skills'), { recursive: true }); fs.copyFileSync(usageFile(home), path.join(backup, 'skills', '.usage.json')); }
+      writeAtomic(usageFile(home), `${JSON.stringify(nextUsage, null, 2)}\n`);
+    }
+    if (report.ledger) { if (fresh) fs.rmSync(ledger, { force: true }); else move(ledger, path.join(backup, 'skills', '.curator_ledger.jsonl')); }
+    if (!fs.existsSync(path.join(home, NO_BUNDLED_SKILLS))) writeAtomic(path.join(home, NO_BUNDLED_SKILLS), 'Mat\'s profile (Agentbox UI): no bundled skills are seeded into it. Delete this file to re-enable the sync on the next `hermes update`.\n');
+    ensureMatBasics(home);
+    const state = readState(home);
+    writeState(home, { ...state, inheritedUsage: { ...(state.inheritedUsage || {}), ...inheritedUsage }, patchedByMat: [...new Set([...(state.patchedByMat || []), ...patchedByMat])], migration: report });
+  }
+  return report;
+}
+
+/** Whether the profile still needs the 0.11.1 reset (made by 0.11.0, or a clone the reset did not finish). */
+export const needsReset = (home) => fs.existsSync(home) && readState(home).migration?.version !== MIGRATION;
+
+// ---------- Mat's model: his profile's model.default / model.provider (single source of truth) ----------
+
+/** The model of the bot's profile ({ model, provider }), null when its config names none. */
+export function readBotModel(home) {
+  try {
+    const m = YAML.parse(fs.readFileSync(configFile(home), 'utf8'))?.model;
+    if (typeof m === 'string' && m.trim()) return { model: m.trim(), provider: null };
+    const model = typeof m?.default === 'string' ? m.default.trim() : typeof m?.model === 'string' ? m.model.trim() : '';
+    return model ? { model, provider: typeof m?.provider === 'string' && m.provider.trim() ? m.provider.trim() : null } : null;
+  } catch { return null; }
+}
+
+/**
+ * Writes the bot's model into its profile: `model.default` and `model.provider`. A provider change drops
+ * `base_url` and `api_mode` (Hermes resolves them from the provider, as `hermes model` does). `choice` null =
+ * the served profile's model section, copied whole. Returns the model now in the profile.
+ */
+export function writeBotModel(home, choice, servedHome) {
+  const { file, doc } = readDoc(home);
+  if (!choice) {
+    const theirs = (() => { try { return YAML.parse(fs.readFileSync(configFile(servedHome), 'utf8'))?.model; } catch { return null; } })();
+    if (theirs == null) doc.delete('model'); else doc.set('model', doc.createNode(theirs));
+  } else {
+    let sect = doc.get('model', true);
+    if (!YAML.isMap(sect)) {
+      const prev = typeof doc.get('model') === 'string' ? doc.get('model') : null;
+      doc.set('model', doc.createNode(prev ? { default: prev } : {}));
+      sect = doc.get('model', true);
+    }
+    const before = doc.getIn(['model', 'provider']);
+    doc.setIn(['model', 'default'], choice.model);
+    if (choice.provider) {
+      if (before !== choice.provider) { doc.deleteIn(['model', 'base_url']); doc.deleteIn(['model', 'api_mode']); }
+      doc.setIn(['model', 'provider'], choice.provider);
+    }
+  }
+  writeAtomic(file, doc.toString({ lineWidth: 0 }));
+  return readBotModel(home);
 }

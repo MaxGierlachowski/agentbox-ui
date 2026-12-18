@@ -172,6 +172,22 @@ test('a whole run: notice → Mat moves the card to Done through its board tools
   const disco = JSON.parse(fs.readFileSync(path.join(hermesHome, 'profiles', 'default-mat', 'agentbox-ui-mcp.json'), 'utf8'));
   assert.equal(disco.tokenFile, path.join(srv.dataDir, 'system-bot-token'));
   assert.equal(disco.profile, 'default');
+  // The new profile is Mat's own (ADR 0035): reset after the clone, its model written by Settings.
+  const matHome = path.join(hermesHome, 'profiles', 'default-mat');
+  await until(() => fs.existsSync(path.join(matHome, 'agentbox-ui-bot.json')));
+  assert.equal(JSON.parse(fs.readFileSync(path.join(matHome, 'agentbox-ui-bot.json'), 'utf8')).migration.fresh, true);
+  assert.ok(fs.existsSync(path.join(matHome, 'skills', 'mat-basics', 'SKILL.md')));
+  assert.equal(YAML.parse(fs.readFileSync(path.join(matHome, 'config.yaml'), 'utf8')).approvals.mode, 'manual');
+  const modelSet = await api('/api/settings', { method: 'PUT', json: { models: { systemBot: { model: 'mat-model', provider: 'mat-provider' } } } });
+  assert.deepEqual(YAML.parse(fs.readFileSync(path.join(matHome, 'config.yaml'), 'utf8')).model, { default: 'mat-model', provider: 'mat-provider' });
+  assert.deepEqual(modelSet.body.settings.models.systemBot, { model: 'mat-model', provider: 'mat-provider' });
+  const cfgNow = YAML.parse(fs.readFileSync(path.join(matHome, 'config.yaml'), 'utf8'));
+  cfgNow.model.default = 'by-hand';
+  fs.writeFileSync(path.join(matHome, 'config.yaml'), YAML.stringify(cfgNow));
+  assert.deepEqual((await api('/api/settings')).body.settings.models.systemBot, { model: 'by-hand', provider: 'mat-provider' }, 'a change in the profile shows in Settings');
+  const src = await api('/api/system-bot/sources');
+  assert.equal(src.status, 200);
+  assert.equal(src.body.profile, 'default-mat');
 
   const n = await api('/api/notify', { method: 'POST', json: { title: 'Deploy agent finished', group: 'deploys', sessionId: 's-deploy' } });
   assert.equal(n.status, 201);
@@ -348,7 +364,8 @@ test('learning: a reply is a conversation with Mat in his profile; Hermes\' revi
     const review = await until(() => reviews.find((x) => x.session_id === convoSid));
     assert.match(review.command, /^\/refine /);
     const status = await until(async () => { const st = (await api('/api/system-bot')).body; return st.skills.length ? st : null; });
-    assert.deepEqual(status.skills.map((x) => [x.name, x.origin, x.enabled]), [['when-to-ask-the-user', 'created', true]]);
+    assert.deepEqual(status.skills.filter((x) => x.origin !== 'bundled').map((x) => [x.name, x.origin, x.enabled]), [['when-to-ask-the-user', 'created', true]]);
+    assert.deepEqual(status.skills.filter((x) => x.origin === 'bundled').map((x) => x.name), ['mat-basics']);
     assert.match(status.memoryEntries[0].text, /never ask the user/);
     assert.ok(status.log.some((l) => l.outcome === 'conversation'));
     assert.ok(status.log.some((l) => l.outcome === 'review'));
@@ -373,7 +390,7 @@ test('learning: a reply is a conversation with Mat in his profile; Hermes\' revi
     assert.equal(off.body.skills[0].enabled, false);
     assert.deepEqual(YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8')).skills.disabled, ['when-to-ask-the-user']);
     const del = await api('/api/system-bot/skills/when-to-ask-the-user', { method: 'DELETE' });
-    assert.equal(del.body.skills.length, 0);
+    assert.deepEqual(del.body.skills.map((x) => x.name), ['mat-basics']);
     assert.ok(fs.readdirSync(path.join(home, 'skills', '.archive')).some((d) => d.startsWith('when-to-ask-the-user-')));
     const mem = await api(`/api/system-bot/memory/${status.memoryEntries[0].id}`, { method: 'DELETE' });
     assert.equal(mem.body.memoryEntries.length, 0);

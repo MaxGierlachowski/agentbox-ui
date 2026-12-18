@@ -1,6 +1,6 @@
 # 0034 – Talking to Mat, and Mat improving himself through Hermes' background review
 
-- Status: accepted (extends [0032](0032-system-bot.md); keeps [0022](0022-chat-tab-apart-from-the-board.md))
+- Status: accepted, amended by [0035](0035-mat-least-privilege-own-memory.md) (extends [0032](0032-system-bot.md); keeps [0022](0022-chat-tab-apart-from-the-board.md))
 - Date: 2026-12-17
 
 ## Context

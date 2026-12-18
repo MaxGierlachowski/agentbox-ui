@@ -28,6 +28,16 @@ function writable(p) {
   try { fs.accessSync(probe, fs.constants.W_OK); return true; } catch { return false; }
 }
 
+/**
+ * A system bot's profile (ADR 0032, 0035): its MCP servers and skills are managed in Settings → Mat (read-only
+ * grants, its own skills), so the library never lists or syncs into it — a sync would bring back servers and
+ * write tools the bot must not have. Known by its agentbox-ui-bot.json or a discovery file naming a bot.
+ */
+export function isBotProfile(dir) {
+  if (exists(path.join(dir, 'agentbox-ui-bot.json'))) return true;
+  try { return !!JSON.parse(fs.readFileSync(path.join(dir, 'agentbox-ui-mcp.json'), 'utf8'))?.bot; } catch { return false; }
+}
+
 const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'x';
 
 function hermesTarget(home, { id, label, profile = null }) {
@@ -90,7 +100,7 @@ export function discoverTargets({ home = os.homedir(), hermesHome, providers = {
     add(hermesTarget(hermesHome, { id: 'hermes', label: 'Hermes' }));
     const profiles = path.join(hermesHome, 'profiles');
     let names = [];
-    try { names = fs.readdirSync(profiles).filter((n) => !n.startsWith('.') && isDir(path.join(profiles, n))).sort(); } catch { /* none */ }
+    try { names = fs.readdirSync(profiles).filter((n) => !n.startsWith('.') && isDir(path.join(profiles, n)) && !isBotProfile(path.join(profiles, n))).sort(); } catch { /* none */ }
     for (const n of names) add(hermesTarget(path.join(profiles, n), { id: `hermes:${slug(n)}`, label: `Hermes · ${n}`, profile: n }));
   }
 

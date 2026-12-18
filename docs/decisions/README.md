@@ -40,6 +40,7 @@ supersedes it and says so.
 | [0032](0032-system-bot.md) | The system bot "Mat": every event through one bus, its own learning Hermes profile, acts under autonomy limits with an action log and undo, posts in the Chat tab only when needed | Accepted |
 | [0033](0033-paseo-as-a-bundled-plugin.md) | Paseo as a bundled plugin, off by default: host parts of bundled plugins, agent sources, generic agent wire contract, Hermes setup (paseo-mcp, bridge, skill) with ownership | Accepted |
 | [0034](0034-mat-conversations-and-self-improvement.md) | Talking to Mat: a reply is a conversation in his profile where he can act; Hermes' background review writes his memory and skills, shown and editable in Settings | Accepted |
+| [0035](0035-mat-least-privilege-own-memory.md) | Mat's profile: read-only data sources, his own memory and skills, his model in his profile | Accepted |
 
 ## Adding a record
 

@@ -1,6 +1,6 @@
 # 0032 – The system bot "Mat": hears every event, has its own learning profile, acts with undo
 
-- Status: accepted, extended by [0034](0034-mat-conversations-and-self-improvement.md) (extends [0031](0031-board-tools-for-chats.md); keeps [0020](0020-other-profiles-on-the-board.md), [0022](0022-chat-tab-apart-from-the-board.md), [0026](0026-snooze-and-archive.md), [0028](0028-archive-on-the-board.md))
+- Status: accepted, extended by [0034](0034-mat-conversations-and-self-improvement.md), amended by [0035](0035-mat-least-privilege-own-memory.md) (his profile: read-only data sources, own memory and skills) (extends [0031](0031-board-tools-for-chats.md); keeps [0020](0020-other-profiles-on-the-board.md), [0022](0022-chat-tab-apart-from-the-board.md), [0026](0026-snooze-and-archive.md), [0028](0028-archive-on-the-board.md))
 - Date: 2026-12-17
 
 ## Context
@@ -90,6 +90,8 @@ person with a name (default **Mat**); internally neutral (`system-bot`).
   log still has them.
 - The profile's other tools (its skills, other MCP servers it was cloned with) are bounded by its prompt and
   the auto-denied approvals, not by the backend. The board is the only place the backend enforces limits.
+  *Superseded by [0035](0035-mat-least-privilege-own-memory.md): only granted read tools, outward toolsets off,
+  his own memory and skills.*
 - If another backend serves the same bot profile, the last one to start owns its discovery file.
 
 ## Alternatives considered

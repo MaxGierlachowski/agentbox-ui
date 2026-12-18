@@ -4,7 +4,8 @@
 // never the user's; undo, yes, keep and later answer them; its thread opens with its message; Settings show
 // and edit it. With SHOTS_DIR set, the last tests write $SHOTS_DIR/<project>/<scheme>-<form>-<view>.png
 // (desktop 1440×900, phone 390×844, light and dark; docs/images/system-bot/). ADR 0034: a reply is a conversation
-// with Mat (demo post sysbot:demo-3 has one, with what he did); Settings show his skills and memory.
+// with Mat (demo post sysbot:demo-3 has one, with what he did); Settings show his skills and memory. ADR 0035:
+// Datenquellen (off / read-only after confirming the tools), the migration note, his model from his profile.
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
 const FIXED = new Date('2026-12-14T10:20:00+01:00')
@@ -157,7 +158,8 @@ test('Settings → Mat: his skills (read, off, remove) and his memory (remove an
   await expect(skills).toContainText('judging-board-events', { timeout: 20_000 })
   await expect(skills).toContainText('angelegt')
   await expect(skills).toContainText('angepasst')
-  await expect(skills).toContainText('Dazu 24 Skills aus dem geklonten Profil')
+  await expect(skills).toContainText('mitgeliefert')
+  await expect(skills).toContainText('Dazu 1 geerbte Skills')
   await page.getByTestId('bot-skill-open-judging-board-events').click()
   await expect(page.getByTestId('bot-skill-text-judging-board-events')).toContainText('Exporte und Berichte ohne Fehler')
   await page.getByTestId('bot-skill-enabled-when-to-ask-the-user').click()
@@ -169,6 +171,54 @@ test('Settings → Mat: his skills (read, off, remove) and his memory (remove an
   await memory.getByTestId(/^bot-memory-remove-/).first().click()
   await expect(memory).not.toContainText('Fehlerfreie Exporte')
   await expect(memory).toContainText('Backup-Meldungen')
+})
+
+test('Settings → Mat → Datenquellen: off by default, read-only only after confirming the tool list; secrets and writes never (ADR 0035)', async ({ page }) => {
+  await open(page, 'settings=bot')
+  const sources = page.getByTestId('bot-sources').filter({ visible: true })
+  await expect(sources).toContainText('Datenquellen', { timeout: 20_000 })
+  await expect(page.getByTestId('bot-source-tickets')).toContainText('Nur lesen: 3 Tools')
+  await expect(page.getByTestId('bot-source-database')).toContainText('2 von 4 Tools wären lesend')
+  // Read-only shows the tools first; nothing is saved before the confirmation.
+  await page.getByTestId('bot-source-read-database').click()
+  const review = page.getByTestId('bot-source-review-database')
+  await expect(review).toContainText('list_schemas')
+  await expect(page.getByTestId('bot-source-excluded-database')).toContainText('execute_sql')
+  await expect(page.getByTestId('bot-source-excluded-database')).toContainText('führt Code oder Abfragen aus')
+  await expect(page.getByTestId('bot-source-excluded-database')).toContainText('zerstörerisch')
+  await page.getByTestId('bot-source-pick-database-describe_table').click()
+  await expect(page.getByTestId('bot-source-confirm-database')).toHaveText('Freigeben (1 Tools)')
+  await page.getByTestId('bot-source-confirm-database').click()
+  await expect(review).toHaveCount(0)
+  await expect(page.getByTestId('bot-source-database')).toContainText('Nur lesen: 1 Tools')
+  // Secrets are never offered.
+  await page.getByTestId('bot-source-read-secrets').click()
+  await expect(page.getByTestId('bot-source-excluded-secrets')).toContainText('get_secret')
+  await expect(page.getByTestId('bot-source-excluded-secrets')).toContainText('berührt Geheimnisse')
+  await expect(page.getByTestId('bot-source-pick-secrets-get_secret')).toHaveCount(0)
+  await page.getByTestId('bot-source-cancel-secrets').click()
+  await expect(page.getByTestId('bot-source-secrets')).toContainText('Aus')
+  // Unknown tools are loaded first.
+  await page.getByTestId('bot-source-read-mail').click()
+  await expect(page.getByTestId('bot-source-review-mail')).toContainText('noch nicht bekannt')
+  await page.getByTestId('bot-source-load-mail').click()
+  await expect(page.getByTestId('bot-source-review-mail')).toContainText('search_threads')
+  await expect(page.getByTestId('bot-source-excluded-mail')).toContainText('send_message')
+  await page.getByTestId('bot-source-confirm-mail').click()
+  await expect(page.getByTestId('bot-source-mail')).toContainText('Nur lesen: 2 Tools')
+  // Taking one away saves at once.
+  await page.getByTestId('bot-source-off-tickets').click()
+  await expect(page.getByTestId('bot-source-tickets')).toContainText('Aus')
+})
+
+test('Settings → Mat: the note after the 0.11.1 migration, dismissible; the model lives in his profile', async ({ page }) => {
+  await open(page, 'settings=bot')
+  const note = page.getByTestId('bot-migration-note').filter({ visible: true })
+  await expect(note).toContainText('eigenes Gedächtnis und eigene Skills', { timeout: 20_000 })
+  await expect(note).toContainText('backup-0.11.1')
+  await expect(page.getByTestId('bot-settings').filter({ visible: true })).toContainText('Steht in seinem Hermes-Profil (default-mat)')
+  await page.getByTestId('bot-migration-dismiss').filter({ visible: true }).click()
+  await expect(note).toHaveCount(0)
 })
 
 for (const scheme of SCHEMES) {
@@ -195,6 +245,14 @@ for (const scheme of SCHEMES) {
       await open(page, 'settings=bot')
       await expect(page.getByTestId('bot-settings').filter({ visible: true })).toBeVisible({ timeout: 20_000 })
       await shot('settings-mat')
+      await page.getByTestId('bot-sources').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-sources')
+      await page.getByTestId('bot-source-read-database').filter({ visible: true }).click()
+      await page.getByTestId('bot-source-review-database').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-sources-review')
+      await page.getByTestId('bot-source-cancel-database').filter({ visible: true }).click()
+      await page.getByTestId('bot-profile-group').filter({ visible: true }).scrollIntoViewIfNeeded()
+      await shot('settings-mat-migration-note')
       await page.getByTestId('bot-skill-open-judging-board-events').filter({ visible: true }).click()
       await page.getByTestId('bot-skills').filter({ visible: true }).scrollIntoViewIfNeeded()
       await shot('settings-mat-skills')

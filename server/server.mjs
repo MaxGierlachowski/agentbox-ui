@@ -52,7 +52,9 @@ import { LiveStream, buildReader } from './src/live.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
 import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
-import { archiveBotSkill, ensureBotConfig, listBotSkills, memoryEntries, readBotSkill, removeMemoryEntry, setBotSkillEnabled } from './src/system-bot-profile.mjs';
+import { archiveBotSkill, ensureBotConfig, listBotSkills, memoryEntries, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
+import { grantedSources, listDataSources, readState as readBotState, reduceBotMcp, setDataSource, writeState as writeBotState } from './src/system-bot-sources.mjs';
+import { listToolsForGrant } from './src/library/probe.mjs';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
 
@@ -1288,22 +1290,32 @@ function observeCard(card) {
 const BOT_RUN_TIMEOUT = 10 * 60e3;
 let botProfileBusy = null;
 /** The bot's profile name once it exists (created through the gateway on first use), null in fallback. */
-// Learning in the bot's profile (ADR 0034): Hermes' background review on, the nudges low enough for its short
-// sessions, no write approval gate nobody would answer. Once per process and after the profile is created.
+// The bot's profile, made Mat's own (ADR 0034, 0035), once per process and after the profile is created:
+//   1. a profile from 0.11.0 (or a clone whose reset did not finish) is reset once: the user's memory and skills
+//      out (backup-0.11.1/), see resetFromClone;
+//   2. its MCP servers reduced to the read-only grants (every other server off; never one switched on);
+//   3. the learning switches, approvals and the toolsets that are off (ensureBotConfig).
 let botConfigDone = false;
-function ensureBotLearning() {
-  if (botConfigDone || !fs.existsSync(botProfile.home)) return;
+function prepareBotProfile({ fresh = false } = {}) {
+  if ((botConfigDone && !fresh) || !fs.existsSync(botProfile.home)) return;
+  const tag = `system-bot: ${botProfile.name}:`;
   try {
+    if (fresh || needsReset(botProfile.home)) {
+      const r = resetFromClone(botProfile.home, HERMES_HOME, { fresh });
+      console.log(`${tag} ${fresh ? 'new profile made Mat\'s own' : 'migrated to 0.11.1 (backup in backup-0.11.1/, config.yaml.pre-0.11.1)'}: memory ${r.memoryRemoved} removed / ${r.memoryKept} kept, USER.md ${r.userRemoved} removed, skills ${r.skillsMoved.length} ${fresh ? 'removed' : 'moved'} / ${r.skillsKept.length} kept (${r.skillsKept.join(', ') || '-'}), ${r.usageDropped} usage records dropped${r.ledger ? ', curator ledger moved' : ''}`);
+    }
+    for (const c of reduceBotMcp(botProfile.home)) console.log(`${tag} mcp_servers.${c.server}: ${c.change}`);
     const changed = ensureBotConfig(botProfile.home);
-    if (changed.length) console.log(`system-bot: set ${changed.join(', ')} in ${botProfile.name}/config.yaml`);
+    if (changed.length) console.log(`${tag} set ${changed.join(', ')} in config.yaml`);
     botConfigDone = true;
-  } catch (err) { console.warn(`system-bot: could not set up learning in ${botProfile.name}: ${err.message}`); }
+  } catch (err) { console.warn(`${tag} could not prepare the profile: ${err.message}`); }
 }
+prepareBotProfile();
 
 async function ensureBotProfile() {
   if (fs.existsSync(botProfile.home)) {
     if (botProfile.mode !== 'profile') { Object.assign(botProfile, { mode: 'profile', error: null }); ensureMcp(); }
-    ensureBotLearning();
+    prepareBotProfile();
     return botProfile.name;
   }
   if (botProfile.mode === 'fallback' && Date.now() - botProfile.failedAt < 3600e3) return null;
@@ -1313,7 +1325,7 @@ async function ensureBotProfile() {
     const base = { name: botProfile.name, no_alias: true, description: `${name}, the system bot of the Agentbox UI board of Hermes profile ${PROFILE}`, soul: botSoul(name, PROFILE) };
     try {
       try {
-        // The served profile's config (its tools and MCP servers, for the double check), but its own memory.
+        // The served profile's config (model, credentials); what is the user's is reset right after (ADR 0035).
         await gateway.call('profiles.create', { ...base, clone_from: PROFILE, clone_config: true }, 180000);
       } catch (err) {
         if (fs.existsSync(botProfile.home)) throw err;
@@ -1322,8 +1334,10 @@ async function ensureBotProfile() {
       }
       Object.assign(botProfile, { mode: 'profile', error: null });
       console.log(`system-bot: created Hermes profile ${botProfile.name}`);
+      prepareBotProfile({ fresh: true });
+      // The model the user picked for Mat before the profile existed goes into it.
+      if (settings.models.systemBot) try { writeBotModel(botProfile.home, settings.models.systemBot, HERMES_HOME); } catch (err) { console.warn(`system-bot: model: ${err.message}`); }
       ensureMcp();
-      ensureBotLearning();
     } catch (err) {
       Object.assign(botProfile, { mode: 'fallback', error: err.message, failedAt: Date.now() });
       console.warn(`system-bot: no profile of its own (${err.message}); its runs use profile ${PROFILE}`);
@@ -1337,7 +1351,8 @@ async function ensureBotProfile() {
 async function botRun({ prompt, title, model, provider }) {
   if (!gateway.connected) throw new Error('Hermes gateway not connected');
   const profile = await ensureBotProfile();
-  const { id } = await gateway.createSession({ title, model, provider, hidden: true, ...(profile ? { profile } : {}) });
+  // In its own profile the model is the profile's (Settings write it there); the per-run pick is the fallback's.
+  const { id } = await gateway.createSession({ title, hidden: true, ...(profile ? { profile } : { model, provider }) });
   systemBot.addSession(id);
   const reply = new Promise((resolve) => {
     const timer = setTimeout(() => { botWaiters.delete(id); resolve(null); }, BOT_RUN_TIMEOUT);
@@ -1375,12 +1390,12 @@ async function botTalk({ sessionId, prompt, transcript, about, title, model, pro
     }
   }
   const profile = await ensureBotProfile();
-  const { id } = await gateway.createSession({ title, model, provider, hidden: true, ...(profile ? { profile } : {}) });
+  const { id } = await gateway.createSession({ title, hidden: true, ...(profile ? { profile } : { model, provider }) });
   systemBot.addSession(id);
   const name = settings.systemBot.name;
   const history = sessionId ? transcript.slice(0, -1).map((m) => `${m.role === 'bot' ? name : 'User'}: ${m.text}`).join('\n\n') : '';
   const text = sessionId
-    ? buildConversationPrompt({ name, autonomy: settings.systemBot.autonomy, post: about.post, context: { ...about.context, conversationSoFar: clip(history, 6000) }, rules: systemBot.data.rules, text: transcript.at(-1)?.text })
+    ? buildConversationPrompt({ name, autonomy: settings.systemBot.autonomy, post: about.post, context: { ...about.context, conversationSoFar: clip(history, 6000) }, rules: systemBot.data.rules, text: transcript.at(-1)?.text, sources: botSources() })
     : prompt;
   const reply = botReply(id);
   try { await gateway.submit(id, { text }); } catch (err) { botWaiters.get(id)?.resolve(null); throw err; }
@@ -1556,6 +1571,7 @@ systemBot = new SystemBot(cfg.dataDir, {
   isPosted: (id) => quick.has(id) && !archives.get(id),
   talk: botTalk,
   review: botReview,
+  sources: () => botSources(),
   // A conversation changed: its feed entry, and the open thread refetches.
   changed: (postId) => { if (quick.has(postId)) { broadcast('quick', botPostItem(postId)); broadcast('reload', { id: postId, final: !systemBot?.convo(postId)?.running }); } },
 });
@@ -1714,20 +1730,39 @@ function botThreadMessage(q) {
   return { key: 'system-bot', role: 'event', text: q.text, ts: q.createdAt, event: { source: BOT_ACTOR, title: q.bot?.name || settings.systemBot.name } };
 }
 
+/** The data sources granted to the bot read-only (for its prompts); none without a profile of its own. */
+function botSources() {
+  try { return fs.existsSync(botProfile.home) ? grantedSources(botProfile.home) : []; } catch { return []; }
+}
+
 /** Settings → Mat: status, log, actions, rules, the profile and what its Hermes memory holds. */
 function botStatusView() {
   const own = fs.existsSync(botProfile.home);
   const entries = own ? memoryEntries(botProfile.home) : [];
   const { skills, inherited } = own ? listBotSkills(botProfile.home) : { skills: [], inherited: 0 };
+  const state = own ? readBotState(botProfile.home) : {};
+  const mig = state.migration;
   return {
     ...systemBot.status(),
     profile: { name: botProfile.name, mode: !settings.systemBot.enabled ? 'off' : botProfile.mode === 'off' ? 'pending' : botProfile.mode, error: botProfile.error },
     memory: entries.length ? entries.map((e) => e.text).join('\n§\n').slice(0, 8000) : null,
     memoryEntries: entries,
     skills, inheritedSkills: inherited,
+    // The one-line note after the 0.11.1 migration (not after a fresh profile), until dismissed.
+    migration: mig && !mig.fresh && !state.migrationNoteDismissed ? { version: mig.version, at: mig.at, memoryRemoved: mig.memoryRemoved + (mig.userRemoved || 0), skillsMoved: mig.skillsMoved.length, backup: mig.backup } : null,
   };
 }
-const settingsView = () => ({ settings: settings.data, systemBot: botStatusView() });
+/** The settings as the app sees them: Mat's model is the one in his profile once it exists (ADR 0035). */
+function settingsData() {
+  const own = fs.existsSync(botProfile.home) ? readBotModel(botProfile.home) : null;
+  return own ? { ...settings.data, models: { ...settings.data.models, systemBot: { model: own.model, provider: own.provider || '' } } } : settings.data;
+}
+const settingsView = () => ({ settings: settingsData(), systemBot: botStatusView() });
+
+// Tool lists from a connection test (Settings → Mat → Datenquellen → "Tools laden"), per served-profile server.
+const botProbed = {};
+/** The served profile's library target (for the connection test of one of its MCP servers). */
+const servedTarget = () => library?.targets?.find((t) => t.kind === 'hermes' && (() => { try { return fs.realpathSync(t.root) === fs.realpathSync(HERMES_HOME); } catch { return false; } })()) || null;
 
 // ---------- http ----------
 // CORS for the desktop app (its pages come from tauri://localhost) and AGENTBOX_UI_CORS_ORIGINS. Only the
@@ -2227,11 +2262,49 @@ const server = http.createServer(async (req, res) => {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });
       if (p === '/api/settings' && req.method === 'GET') return send(res, 200, settingsView());
       if (p === '/api/settings' && req.method === 'PUT') {
-        settings.update(await readJson(req));
+        const patch = await readJson(req);
+        // Mat's model lives in his profile (ADR 0035): written there; settings keep it for the fallback mode.
+        if (patch?.models && typeof patch.models === 'object' && 'systemBot' in patch.models && fs.existsSync(botProfile.home)) {
+          try {
+            const m = writeBotModel(botProfile.home, patch.models.systemBot || null, HERMES_HOME);
+            console.log(`system-bot: model of ${botProfile.name} set to ${m ? `${m.model}${m.provider ? ` (${m.provider})` : ''}` : 'none'} (${actor})`);
+          } catch (err) { return send(res, 500, { error: `could not write the model into ${botProfile.name}: ${err.message}` }); }
+        }
+        settings.update(patch);
         console.log(`settings changed by ${actor} (system bot ${settings.systemBot.enabled ? 'on' : 'off'}, ${settings.systemBot.autonomy})`);
         return send(res, 200, settingsView());
       }
       if (p === '/api/system-bot' && req.method === 'GET') return send(res, 200, botStatusView());
+      // ---- Datenquellen: the served profile's MCP servers, off or read-only in Mat's profile (ADR 0035) ----
+      if (p === '/api/system-bot/sources' && req.method === 'GET') {
+        return send(res, 200, { profile: botProfile.name, own: fs.existsSync(botProfile.home), sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
+      }
+      if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)\/tools$/)) && req.method === 'POST') {
+        const name = decodeURIComponent(m[1]);
+        const t = servedTarget();
+        const model = t && library?.serversOf(t)[name];
+        if (!model) return send(res, 404, { error: `${name} is not an MCP server of profile ${PROFILE}` });
+        const r = await listToolsForGrant(t, model, { hermesBin: cfg.library.hermesBin });
+        if (!r.ok) return send(res, 502, { error: r.error || 'the server did not list its tools' });
+        botProbed[name] = { tools: r.tools, at: new Date().toISOString() };
+        console.log(`system-bot: listed ${r.tools.length} tools of ${name} for a data source grant (${r.via}, ${actor})`);
+        return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
+      }
+      if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)$/)) && req.method === 'PUT') {
+        if (!fs.existsSync(botProfile.home)) return send(res, 409, { error: `${settings.systemBot.name} has no profile of his own yet` });
+        const name = decodeURIComponent(m[1]);
+        const b = await readJson(req);
+        let r;
+        try { r = setDataSource({ botHome: botProfile.home, servedHome: HERMES_HOME, name, level: b?.level, tools: b?.tools, known: botProbed[name] || null }); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+        console.log(`system-bot: data source ${name} for ${botProfile.name}: ${r.level === 'read' ? `read-only, ${r.tools.length} tools (${r.tools.join(', ')})` : 'off'} (${actor})`);
+        mcpReloadDue = true;
+        reloadMcp();
+        return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
+      }
+      if (p === '/api/system-bot/migration-note' && req.method === 'DELETE') {
+        if (fs.existsSync(botProfile.home)) writeBotState(botProfile.home, { ...readBotState(botProfile.home), migrationNoteDismissed: true });
+        return send(res, 200, botStatusView());
+      }
       if (p === '/api/system-bot/rules' && req.method === 'PUT') {
         const { rules } = await readJson(req);
         if (!Array.isArray(rules)) return send(res, 400, { error: 'rules: a list' });

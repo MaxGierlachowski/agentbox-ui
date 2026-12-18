@@ -1,7 +1,7 @@
 // The system bot (Mat, ADR 0032) in demo mode: Settings → Mat with its log, actions and rules, and with
 // /demo?bot=1 two posts in the Chat tab (a report with undo, a question with a proposal). Only DemoBackend
 // uses this; the real bot runs in the backend (server/src/system-bot.mjs).
-import type { BotActionEntry, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, HermesSettings, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
+import type { BotActionEntry, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
 import { lang } from './i18n'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -23,6 +23,10 @@ export class DemoBot {
   private convos = new Map<string, { messages: ConvoMsg[]; running: boolean }>()
   private skills: (BotSkill & { text: string })[] = []
   private memory: string[] = []
+  private migrationNote = false
+  // Data sources (ADR 0035): the MCP servers of the demo profile, off or read-only for Mat.
+  private sources: BotDataSource[] = []
+  private probe: Record<string, BotSourceTool[]> = {}
 
   /** on: the bot switched on, with its posts and history (/demo?bot=1). `move`: the board change of its report. */
   constructor(on: boolean, private board: Board) {
@@ -78,6 +82,8 @@ export class DemoBot {
       { name: 'judging-board-events', description: L('How Mat judges board events: when to act and report, when to ask', 'Wie Mat Board-Ereignisse beurteilt: wann handeln und melden, wann fragen'), origin: 'created', enabled: true, patches: 1, at: new Date(ms(T - 6590)).toISOString(),
         text: L('---\nname: judging-board-events\ndescription: How I judge board events\n---\n\n# Judging board events\n\n- **Exports and reports without errors:** move the card to Done myself, report it in one sentence.\n- **Release cards:** never move them to Done for the user; ask.\n- **Backups:** only failures are worth a message.\n',
           '---\nname: judging-board-events\ndescription: Wie ich Board-Ereignisse beurteile\n---\n\n# Board-Ereignisse beurteilen\n\n- **Exporte und Berichte ohne Fehler:** Karte selbst auf Done, in einem Satz melden.\n- **Release-Karten:** nie für den Nutzer auf Done, fragen.\n- **Backups:** nur Fehler sind eine Meldung wert.\n') },
+      { name: 'mat-basics', description: L('How Mat works: events, board tools, read-only data sources, the decision and his guardrails', 'Wie Mat arbeitet: Ereignisse, Board-Tools, Datenquellen nur lesend, die Entscheidung und seine Grenzen'), origin: 'bundled', enabled: true, patches: 0, at: null,
+        text: '---\nname: mat-basics\ndescription: How Mat works\n---\n\n# Mat basics\n\n- Board tools to look and act, as far as the autonomy allows.\n- Data sources: only the granted read tools.\n- No terminal, browser, file writes, web or messages.\n' },
       { name: 'when-to-ask-the-user', description: L('Which decisions stay with the user', 'Welche Entscheidungen beim Nutzer bleiben'), origin: 'patched', enabled: true, patches: 2, at: new Date(ms(T - 86400)).toISOString(),
         text: L('---\nname: when-to-ask-the-user\ndescription: Which decisions stay with the user\n---\n\n# When to ask\n\n- Anything that leaves the board (mails, deploys): ask.\n- A card that waits for the user: remind once, then leave it.\n', '---\nname: when-to-ask-the-user\ndescription: Welche Entscheidungen beim Nutzer bleiben\n---\n\n# Wann fragen\n\n- Alles, was das Board verlässt (Mails, Deploys): fragen.\n- Eine Karte, die auf den Nutzer wartet: einmal erinnern, dann liegen lassen.\n') },
     ]
@@ -86,8 +92,22 @@ export class DemoBot {
       L('Deploy cards get a manual check before they go to Done.', 'Deploy-Karten werden von Hand geprüft, bevor sie auf Done gehen.'),
       L('Backup reports matter only when they fail.', 'Backup-Meldungen zählen nur, wenn sie fehlschlagen.'),
     ]
+    this.migrationNote = true
+    const tool = (name: string, read: boolean, reason: string, description = ''): BotSourceTool => ({ name, read, reason, description })
+    this.sources = [
+      { name: 'tickets', transport: 'http', enabledForUser: true, level: 'read', granted: ['get_issue', 'list_issues', 'search_issues'], toolsAt: new Date(ms(T - 86400)).toISOString(), toolsFrom: 'cache',
+        tools: [tool('get_issue', true, 'annotated read-only'), tool('list_issues', true, 'annotated read-only'), tool('search_issues', true, 'annotated read-only'), tool('create_issue', false, 'name suggests a write'), tool('update_issue', false, 'name suggests a write'), tool('delete_issue', false, 'destructive')] },
+      { name: 'database', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 3600)).toISOString(), toolsFrom: 'cache',
+        tools: [tool('list_schemas', true, 'read tool by name'), tool('describe_table', true, 'read tool by name'), tool('execute_sql', false, 'runs code or queries; only with a read-only annotation'), tool('drop_table', false, 'destructive')] },
+      { name: 'secrets', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 7200)).toISOString(), toolsFrom: 'cache',
+        tools: [tool('list_projects', true, 'annotated read-only'), tool('get_secret', false, 'handles secrets'), tool('create_secret', false, 'handles secrets')] },
+      { name: 'mail', transport: 'http', enabledForUser: true, level: 'off', granted: [], tools: null, toolsAt: null, toolsFrom: null },
+    ]
+    this.probe = { mail: [tool('search_threads', true, 'annotated read-only'), tool('get_thread', true, 'annotated read-only'), tool('create_draft', false, 'name suggests a write'), tool('send_message', false, 'name suggests a write')] }
     board.update('demo-weekly', { column: 'done', override: true })
   }
+
+  private sourcesView() { return { profile: 'default-mat', own: this.settings.systemBot.enabled, sources: this.sources } }
 
   /** A reply to a post: the conversation with Mat (ADR 0034), answered after a moment; `handoff` needs a real backend. */
   reply(id: string, body: { text?: string; handoff?: boolean }): Reply {
@@ -156,7 +176,8 @@ export class DemoBot {
       memory: this.memory.length ? this.memory.join('\n§\n') : null,
       memoryEntries: this.memory.map((text, index): BotMemoryEntry => ({ index, id: memId(text), text })),
       skills: this.skills.map(({ text: _t, ...sk }) => sk),
-      inheritedSkills: s.enabled ? 24 : 0,
+      inheritedSkills: s.enabled ? 1 : 0,
+      migration: this.migrationNote ? { version: '0.11.1', at: new Date().toISOString(), memoryRemoved: 16, skillsMoved: 65, backup: 'backup-0.11.1' } : null,
     }
   }
 
@@ -170,6 +191,22 @@ export class DemoBot {
       return { status: 200, body: { settings: this.settings, systemBot: this.status() } }
     }
     if (p === '/api/system-bot' && method === 'GET') return { status: 200, body: this.status() }
+    if (p === '/api/system-bot/migration-note' && method === 'DELETE') { this.migrationNote = false; return { status: 200, body: this.status() } }
+    if (p === '/api/system-bot/sources' && method === 'GET') return { status: 200, body: this.sourcesView() }
+    if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)(\/tools)?$/))) {
+      const src = this.sources.find((x) => x.name === decodeURIComponent(m![1]))
+      if (!src) return { status: 404, body: { error: 'not found' } }
+      if (m[2] && method === 'POST') { src.tools = this.probe[src.name] || []; src.toolsFrom = 'probe'; src.toolsAt = new Date().toISOString(); return { status: 200, body: this.sourcesView() } }
+      if (!m[2] && method === 'PUT') {
+        if (body.level === 'off') { src.level = 'off'; src.granted = []; return { status: 200, body: this.sourcesView() } }
+        const allowed = new Set((src.tools || []).filter((x) => x.read).map((x) => x.name))
+        const want = Array.isArray(body.tools) ? (body.tools as string[]) : []
+        const bad = want.filter((x) => !allowed.has(x))
+        if (bad.length || !want.length) return { status: 400, body: { error: bad.length ? `not read tools: ${bad.join(', ')}` : 'no tools confirmed' } }
+        src.level = 'read'; src.granted = [...want].sort()
+        return { status: 200, body: this.sourcesView() }
+      }
+    }
     if ((m = p.match(/^\/api\/system-bot\/skills\/([^/]+)$/))) {
       const sk = this.skills.find((x) => x.name === decodeURIComponent(m![1]))
       if (!sk) return { status: 404, body: { error: 'not found' } }
