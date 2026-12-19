@@ -139,6 +139,17 @@ export class HermesAdmin {
     return { kind: 'cron.create', target: `cron ${job.name || job.id}`, before: null, after, undo: after ? { op: 'cron', args: ['remove', after.id, {}, profile] } : null, output: out.slice(0, 200) };
   }
 
+  // ---------- Hermes Kanban (Heute view, read-only) ----------
+
+  /** `hermes kanban stats --json` by_status counts for the served profile; null on any failure (CLI off, no board). */
+  async kanbanStats(profile = 'served') {
+    try {
+      const out = await this.run(profile, ['kanban', 'stats', '--json']);
+      const by = JSON.parse(out)?.by_status || {};
+      return { running: by.running || 0, blocked: by.blocked || 0, todo: by.todo || 0, triage: by.triage || 0, done: by.done || 0 };
+    } catch { return null; }
+  }
+
   // ---------- config ----------
 
   async configGet(key, profile = 'served') {

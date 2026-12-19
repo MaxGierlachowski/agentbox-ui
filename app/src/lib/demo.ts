@@ -761,6 +761,8 @@ export class DemoBackend implements Backend {
       return reply(200, {})
     }
     if (p === '/api/inbox') return reply(200, { open: d.open, items: d.items, unread: this.unread(), agentSources: this.agentSources() })
+    // Hermes Kanban counts (Heute view, 14 §7.2): fixed demo numbers.
+    if (p === '/api/kanban/stats') return reply(200, { stats: { running: 3, blocked: 1, todo: 5, triage: 0, done: 42 } })
     if (p === '/api/push' && method === 'GET') return reply(200, { subscriptions: [], agentSources: this.agentSources() })
     if (p === '/api/inbox/read') {
       const ids = body.ids as string[] | 'all'
