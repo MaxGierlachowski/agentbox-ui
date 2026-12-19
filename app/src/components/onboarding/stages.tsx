@@ -2,7 +2,7 @@
 // drifting glow behind glass cards, and one animated scene per step. Every scene fits a 360 × 420 box; the
 // screen scales it (phone ≈ 1, desktop ≈ 1.3). Loops stand still when the system asks for less motion.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Animated, Easing, Pressable, View, type ViewStyle } from 'react-native'
+import { Animated, Easing, Platform, Pressable, View, type ViewStyle } from 'react-native'
 import { Bell, Bot, CalendarClock, Check, Laptop, LayoutGrid, Mail, MessageSquare, Puzzle, Server, Smartphone, Sparkles, type LucideIcon } from 'lucide-react-native'
 import type { LabelColor } from '@shared/types'
 import { Text } from '@/components/ui/text'
@@ -59,23 +59,31 @@ function Bob({ ms = 2600, px = 5, children, style }: { ms?: number; px?: number;
 // ---------- surfaces ----------
 
 /** The stage behind every scene: a faint grid, a slowly drifting glow, a vignette. */
+// On the web the grid and glows are CSS gradients: blurred layers and dozens of line views make WebKit crawl.
+const WEB_GRID = 'web:bg-[linear-gradient(rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.035)_1px,transparent_1px)] web:bg-[length:48px_48px]'
+const web = Platform.OS === 'web'
+
 export function Backdrop({ className }: { className?: string }) {
   const drift = useLoop(9000, true)
   const x = drift.interpolate({ inputRange: [0, 1], outputRange: [-60, 60] })
   const y = drift.interpolate({ inputRange: [0, 1], outputRange: [30, -30] })
   return (
-    <View pointerEvents="none" className={cn('absolute inset-0 overflow-hidden', className)}>
-      {Array.from({ length: 40 }, (_, i) => <View key={`v${i}`} className="absolute bottom-0 top-0 w-px bg-white/[0.035]" style={{ left: i * 48 }} />)}
-      {Array.from({ length: 30 }, (_, i) => <View key={`h${i}`} className="absolute left-0 right-0 h-px bg-white/[0.035]" style={{ top: i * 48 }} />)}
-      <Animated.View style={{ position: 'absolute', left: '50%', top: '45%', width: 560, height: 560, marginLeft: -280, marginTop: -280, borderRadius: 280, backgroundColor: '#4f46e5', opacity: 0.32, filter: 'blur(90px)', transform: [{ translateX: x }, { translateY: y }] }} />
-      <Animated.View style={{ position: 'absolute', left: '30%', top: '20%', width: 300, height: 300, borderRadius: 150, backgroundColor: GLOW, opacity: 0.14, filter: 'blur(80px)', transform: [{ translateX: y }, { translateY: x }] }} />
+    <View pointerEvents="none" className={cn('absolute inset-0 overflow-hidden', WEB_GRID, className)}>
+      {!web && Array.from({ length: 40 }, (_, i) => <View key={`v${i}`} className="absolute bottom-0 top-0 w-px bg-white/[0.035]" style={{ left: i * 48 }} />)}
+      {!web && Array.from({ length: 30 }, (_, i) => <View key={`h${i}`} className="absolute left-0 right-0 h-px bg-white/[0.035]" style={{ top: i * 48 }} />)}
+      <Animated.View style={{ position: 'absolute', left: '50%', top: '45%', width: 720, height: 720, marginLeft: -360, marginTop: -360, transform: [{ translateX: x }, { translateY: y }] }}>
+        <View className="h-full w-full rounded-full web:bg-[radial-gradient(circle,rgba(79,70,229,0.4),transparent_65%)]" style={web ? undefined : { backgroundColor: '#4f46e5', opacity: 0.32, filter: 'blur(90px)' }} />
+      </Animated.View>
+      <Animated.View style={{ position: 'absolute', left: '30%', top: '20%', width: 420, height: 420, transform: [{ translateX: y }, { translateY: x }] }}>
+        <View className="h-full w-full rounded-full web:bg-[radial-gradient(circle,rgba(139,137,255,0.2),transparent_65%)]" style={web ? undefined : { backgroundColor: GLOW, opacity: 0.14, filter: 'blur(80px)' }} />
+      </Animated.View>
     </View>
   )
 }
 
 /** Frosted glass: translucent fill, a light edge, the stage blurred behind it (web). */
 function Glass({ className, children, style }: { className?: string; children: ReactNode; style?: ViewStyle }) {
-  return <View className={cn('rounded-2xl border border-white/10 bg-white/[0.06] web:backdrop-blur-xl', className)} style={[{ boxShadow: '0 20px 60px rgba(0,0,0,0.45)' }, style]}>{children}</View>
+  return <View className={cn('rounded-2xl border border-white/10 bg-white/[0.06] web:backdrop-blur-md', className)} style={[{ boxShadow: '0 12px 32px rgba(0,0,0,0.4)' }, style]}>{children}</View>
 }
 
 function Chip({ text, dot, icon }: { text: string; dot?: string; icon?: LucideIcon }) {
