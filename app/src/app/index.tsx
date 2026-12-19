@@ -23,6 +23,7 @@ import { BottomSheet, SheetItem, SheetTitle } from '@/components/ui/bottom-sheet
 import { PluginTab } from '@/components/plugins/PluginTab'
 import { QuickChat } from '@/components/chat/QuickChat'
 import { archivable, groupSessions, snoozedCount } from '@/lib/board'
+import { useBoardFilter } from '@/lib/places'
 import { SnoozedFilter } from '@/components/snooze/Snooze'
 import { ArchiveAllButton, ArchivedFilter, openItemActions } from '@/components/archive/Archive'
 import { layoutFor, showNewChat, showSearch, showSettings, showThread } from '@/lib/nav'
@@ -34,6 +35,7 @@ import { haptic } from '@/lib/haptics'
 import { perfStart } from '@/lib/perf'
 import { shadow } from '@/lib/shadow'
 import { COLUMN_COLOR } from '@/components/status'
+import { LabelFilterBar, ProjectSwitcher } from '@/components/places/Places'
 
 function Header() {
   const demo = useStore((s) => s.demo)
@@ -46,6 +48,7 @@ function Header() {
   const showSnoozed = useStore((s) => s.showSnoozed)
   const archived = useStore((s) => s.boardArchive.count)
   const showArchived = useStore((s) => s.showBoardArchived)
+  const places = useStore((s) => !!s.places)
   return (
     <View className="flex-row items-center gap-1 border-b border-border bg-background px-2 pb-1" style={{ paddingTop: insets.top + 4 }}>
       <View className="min-w-0 flex-1 flex-row items-center gap-2 overflow-hidden pl-2">
@@ -54,7 +57,8 @@ function Header() {
           ? <Text className="text-title font-semibold" numberOfLines={1}>{tab === 'inbox' ? 'Inbox' : tabs.find((x) => x.id === tab)?.label || 'Plugin'}</Text>
           : <>
             <View className="h-7 w-7 items-center justify-center rounded-lg bg-primary"><Text className="text-dense font-bold text-primary-foreground">H</Text></View>
-            <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Agentbox UI</Text>
+            {/* With projects (ADR 0038) the board's title is its project, and a tap switches it. */}
+            {places ? <ProjectSwitcher wide={false} /> : <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Agentbox UI</Text>}
           </>}
         <View className={cn('h-2 w-2 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (
@@ -119,7 +123,8 @@ const TwoColumnBoard = memo(function TwoColumnBoard() {
   const showSnoozed = useStore((s) => s.showSnoozed)
   const archive = useStore((s) => s.boardArchive)
   const showArchived = useStore((s) => s.showBoardArchived)
-  const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null), [sessions, showSnoozed, showArchived, archive.items])
+  const filter = useBoardFilter()
+  const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null, filter), [sessions, showSnoozed, showArchived, archive.items, filter])
   return <><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={2} selection={null} openId={openId} /></>
 })
 
@@ -138,7 +143,8 @@ const Board = memo(function Board() {
   const showSnoozed = useStore((s) => s.showSnoozed)
   const archive = useStore((s) => s.boardArchive.items)
   const showArchived = useStore((s) => s.showBoardArchived)
-  const { lists, counts, pending } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive : null), [sessions, showSnoozed, showArchived, archive])
+  const filter = useBoardFilter()
+  const { lists, counts, pending } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive : null, filter), [sessions, showSnoozed, showArchived, archive, filter])
 
   // Column changed elsewhere (first load picks the first non-empty one): follow without animation.
   useEffect(() => {
@@ -151,6 +157,7 @@ const Board = memo(function Board() {
   return (
     <View className="flex-1" testID="board-pager">
       <ColumnTabs columns={BOARD_TABS} counts={counts} pending={pending} page={shown} progress={progress} onPick={(i) => { haptic('select'); pager.current?.setPage(i) }} />
+      <LabelFilterBar className="border-b border-border" />
       <Pager
         ref={pager}
         initialPage={index}

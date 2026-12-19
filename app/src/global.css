@@ -36,6 +36,16 @@
     --neutral: 240.0 5.0% 64.9%;
     /* The dimmed backdrop behind a bottom sheet (used at /40), the same in both schemes. */
     --scrim: 0 0% 0%;
+    /* Label palette (ADR 0038): dots at full strength, chip tints at /15; the same in both schemes. */
+    --label-gray: 240.0 5.0% 64.9%;
+    --label-red: 0.0 84.2% 60.2%;
+    --label-orange: 24.6 95.0% 53.1%;
+    --label-amber: 37.7 92.1% 50.2%;
+    --label-green: 142.1 70.6% 45.3%;
+    --label-teal: 173.4 80.4% 40.0%;
+    --label-blue: 217.2 91.2% 59.8%;
+    --label-violet: 258.3 89.5% 66.3%;
+    --label-pink: 330.4 81.2% 60.4%;
   }
 
   .dark:root {

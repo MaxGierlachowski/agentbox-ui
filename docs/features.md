@@ -83,6 +83,22 @@ For a question that needs one answer, not a card ([ADR 0022](decisions/0022-chat
   `snoozedUntil` / `returnedAt`; marks in `quick-chat.json` (`snoozed`, `returned`). Tests:
   `server/test/snooze.test.mjs`, `app/e2e/snooze-archive.spec.ts`; screenshots: `docs/images/chat-snooze/`.
 
+## Projects and labels
+
+Two ways to split work ([ADR 0038](decisions/0038-projects-and-labels.md)).
+
+- **Projects** (switcher at the top left of the board; a sheet on a phone): each project has its own board and a
+  folder, and its chats run in that folder. It is a Hermes Project of your main profile, so every project shares
+  your assistant's SOUL and memory. *Standard* holds everything else. Make, rename and archive projects in
+  Settings → Projekte & Labels; a new one gets `~/projects/<name>` unless you give a folder.
+- **Labels** (one per card, per project): pick one in *Neuer Chat*, change it in the thread header, and filter the
+  board by labels (the chips under the toolbar). A label may name a **bot**, another Hermes profile with its own
+  SOUL and skills. The card stays with your assistant: it reads the task first and then hands it to the bot with
+  `delegate_task`, with the context the bot needs. The thread shows "Label Frontend: an den Bot übergeben".
+- The backend wires the handoff once a label has a bot: it installs and enables the `agentbox-labels` delegation
+  plugin and sets `delegation.backend` in the profile's `config.yaml`. If you chose another delegation backend,
+  it is left alone and Settings says so.
+
 ## Snooze (board)
 
 Like Gmail's snooze, for cards you want to take up later ([ADR 0026](decisions/0026-snooze-and-archive.md)).

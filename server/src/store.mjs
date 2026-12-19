@@ -42,6 +42,7 @@ export class Store {
   // started. Until it exists every query answers from an empty stand-in (empty board, nothing crashes).
   get db() {
     if (this.handle) return this.handle;
+    this.cwdCol = null;
     if (!fs.existsSync(this.path)) {
       if (!this.warned) { console.log(`Hermes state not found yet: ${this.path} (the board stays empty until Hermes creates it)`); this.warned = true; }
       return NO_DB;
@@ -51,15 +52,33 @@ export class Store {
     return this.handle;
   }
 
+  // The session's working directory (projects, ADR 0038); NULL for a state.db from before Hermes stored it.
+  get cwd() {
+    const db = this.db;
+    if (db === NO_DB) return 'NULL';
+    this.cwdCol ??= db.prepare('SELECT 1 FROM pragma_table_info(\'sessions\') WHERE name = \'cwd\'').get() ? 's.cwd' : 'NULL';
+    return this.cwdCol;
+  }
+
+  // A project's sessions (ADR 0038): `in` their folders (the folder itself or below), or (the default project)
+  // `notIn` any project's folder.
+  folderWhere(folders, params) {
+    const below = `EXISTS (SELECT 1 FROM json_each(?) f WHERE ${this.cwd} = f.value OR substr(${this.cwd}, 1, length(f.value) + 1) = f.value || '/')`;
+    if (folders.in) { params.push(JSON.stringify(folders.in)); return below; }
+    params.push(JSON.stringify(folders.notIn || []));
+    return `(${this.cwd} IS NULL OR NOT ${below})`;
+  }
+
   // One page of the board, newest activity first. Filters run in SQL before the LIMIT, so a busy cron
   // schedule can no longer push real chats out of the page. Keyset pagination on
   // (COALESCE(last_activity_at, started_at), id): `before` is the last row of the previous page.
   //  - systemSources: left out unless `system` is set (as are cron deliveries mirrored into a chat)
   //  - empty cron shells (no message, not ended, older than 90 s) are left out with `system` too
   //  - excludeIds: rows the caller serves separately (pinned cards), never paged
-  listSessions({ limit = 50, before = null, sinceTs = null, system = false, systemSources = [], excludeIds = [], now = Date.now() / 1000 } = {}) {
+  listSessions({ limit = 50, before = null, sinceTs = null, system = false, systemSources = [], excludeIds = [], folders = null, now = Date.now() / 1000 } = {}) {
     const where = ['s.hidden = 0', 's.archived = 0', 's.parent_session_id IS NULL'];
     const params = [];
+    if (folders) where.push(this.folderWhere(folders, params));
     if (excludeIds.length) { where.push('s.id NOT IN (SELECT value FROM json_each(?))'); params.push(JSON.stringify(excludeIds)); }
     if (sinceTs != null) { where.push(`${EFFECTIVE} >= ?`); params.push(sinceTs); }
     if (before) { where.push(`(${EFFECTIVE} < ? OR (${EFFECTIVE} = ? AND s.id < ?))`); params.push(before.ts, before.ts, before.id); }
@@ -85,14 +104,14 @@ export class Store {
   sessionsByIds(ids) {
     if (!ids.length) return [];
     return this.db.prepare(`
-      SELECT ${SESSION_COLS}, ${EFFECTIVE} AS effective_at, ${CARD_FACTS}
+      SELECT ${SESSION_COLS}, ${this.cwd} AS cwd, ${EFFECTIVE} AS effective_at, ${CARD_FACTS}
       FROM sessions s
       WHERE s.id IN (SELECT value FROM json_each(?)) AND s.hidden = 0 AND s.archived = 0 AND s.parent_session_id IS NULL
       ORDER BY ${EFFECTIVE} DESC, s.id DESC`).all(JSON.stringify(ids));
   }
 
   getSession(id) {
-    return this.db.prepare(`SELECT ${SESSION_COLS}, ${CARD_FACTS} FROM sessions s WHERE s.id = ?`).get(id);
+    return this.db.prepare(`SELECT ${SESSION_COLS}, ${this.cwd} AS cwd, ${CARD_FACTS} FROM sessions s WHERE s.id = ?`).get(id);
   }
 
   // Only the live transcript: active = 0 rows were taken back (/undo, refused turns) or replaced

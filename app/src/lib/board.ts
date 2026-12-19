@@ -7,12 +7,20 @@ import { COLUMNS, type Column, type Session } from '@shared/types'
 const recent = (s: Session) => Math.max(s.updatedAt, s.returnedAt || 0)
 export const sortCards = (a: Session, b: Session) => (b.pending?.length || 0) - (a.pending?.length || 0) || recent(b) - recent(a)
 
-/** `archived`: the archive's cards to show (filter on), or none. `counts` and `pending` count the board's own cards. */
-export function groupSessions(sessions: Record<string, Session>, showSnoozed = false, archived?: Record<string, Session> | null) {
+/** What the board shows (ADR 0038): one project's cards, and with a label filter only cards with one of those labels (OR). */
+export type BoardFilter = { project?: string; labels?: string[] }
+export const matchesFilter = (s: Session, f: BoardFilter = {}) => (!f.project || !s.project || s.project === f.project) && (!f.labels?.length || (!!s.label && f.labels.includes(s.label)))
+
+/**
+ * `archived`: the archive's cards to show (filter on), or none. `counts` and `pending` count the board's own cards.
+ * `filter`: project and label filter (the archive's cards too).
+ */
+export function groupSessions(sessions: Record<string, Session>, showSnoozed = false, archived?: Record<string, Session> | null, filter: BoardFilter = {}) {
   const lists = { new: [], doing: [], waiting: [], done: [] } as Record<Column, Session[]>
   const pending = { new: false, doing: false, waiting: false, done: false } as Record<Column, boolean>
   let snoozed = 0
   for (const s of Object.values(sessions)) {
+    if (!matchesFilter(s, filter)) continue
     if (s.snoozedUntil) { snoozed++; if (!showSnoozed) continue }
     lists[s.column].push(s)
     if (s.pending?.length) pending[s.column] = true
@@ -20,7 +28,7 @@ export function groupSessions(sessions: Record<string, Session>, showSnoozed = f
   for (const c of COLUMNS) lists[c.id].sort(sortCards)
   const counts = Object.fromEntries(COLUMNS.map((c) => [c.id, lists[c.id].length])) as Record<Column, number>
   if (archived) {
-    const arch = Object.values(archived).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0))
+    const arch = Object.values(archived).filter((s) => matchesFilter(s, filter)).sort((a, b) => (b.archivedAt || 0) - (a.archivedAt || 0))
     for (const s of arch) lists[s.column].push(s)
   }
   return { lists, counts, pending, snoozed }

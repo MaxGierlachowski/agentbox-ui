@@ -1,8 +1,8 @@
 # Builds the self-contained release tarball (npm run release:tarball: backend + the web app) and a zip of
 # the static web app on a version tag (vX.Y.Z) or by hand, keeps both as workflow artifacts and, for a
 # tag, attaches them to the GitHub Release of that tag (created as a draft pre-release if missing). The
-# desktop app (macOS, ad-hoc signed) is built on a Mac and attached by hand (docs/releasing.md).
-name: Release tarball
+# dmg job builds the macOS desktop app (Apple silicon, ad-hoc signed) and attaches its DMG as well.
+name: Release
 
 on:
   push:
@@ -48,3 +48,36 @@ jobs:
           tag=${GITHUB_REF#refs/tags/}
           gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --draft --prerelease --title "Agentbox UI $tag" --notes "See CHANGELOG.md."
           gh release upload "$tag" dist/agentbox-ui-*.tgz dist/agentbox-ui-*.tgz.sha256 dist/agentbox-ui-web-*.zip dist/agentbox-ui-web-*.zip.sha256 --clobber
+
+  dmg:
+    needs: tarball
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-app/src-tauri
+      - run: npm ci --no-audit --no-fund
+      - run: npm ci --no-audit --no-fund
+        working-directory: app
+      # Web export, backend sidecar, tauri build, sign-adhoc.sh (ad-hoc signature and the DMG).
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: desktop-app
+      - name: DMG with the asset name agentbox's installer pins
+        run: |
+          v=$(node -p "require('./package.json').version")
+          f=Agentbox-UI-v$v-aarch64.dmg
+          mkdir -p dist && cp "desktop-app/src-tauri/target/release/bundle/dmg/Agentbox UI_${v}_aarch64.dmg" "dist/$f"
+          (cd dist && shasum -a 256 "$f" > "$f.sha256" && cat "$f.sha256")
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentbox-ui-dmg
+          path: dist/Agentbox-UI-*.dmg*
+      - name: Attach to the GitHub Release of the tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${GITHUB_REF#refs/tags/}" dist/Agentbox-UI-*.dmg dist/Agentbox-UI-*.dmg.sha256 --clobber

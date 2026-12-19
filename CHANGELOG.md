@@ -5,6 +5,32 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.13.0 – 2026-12-19
+
+**Backend changed** (deploy the backend). Hermes with Projects (v0.23 or later) for projects; without it the board
+stays one list.
+
+In short:
+- **Projects:** a switcher at the top left swaps the board. Each project is a Hermes Project of your main
+  assistant, with its own folder where its chats run. All projects share the assistant's SOUL and memory.
+- **Labels:** one per card, per project, with a color. Filter the board by labels, pick one in *Neuer Chat*,
+  change it in the thread header.
+- **Bots on labels:** a label can name another Hermes profile. Your assistant reads such a card first and then
+  hands it to that bot with `delegate_task`, with the context it needs. The backend installs and wires the
+  `agentbox-labels` delegation plugin for that.
+- **Desktop app in every release:** the release workflow builds the macOS DMG (Apple silicon, ad-hoc signed) and
+  attaches it next to the tarball.
+
+Thanks to Julian Pomper for the first take on labels (PR 26).
+
+### Details
+- ADR 0038. New API: `GET|POST /api/projects`, `PATCH|DELETE /api/projects/:id`, `POST /api/labels`,
+  `PATCH|DELETE /api/labels/:id`, `PUT /api/sessions/:id/label`, `GET /api/sessions?project=`, SSE `places`. Cards
+  carry `project` and `label`. New chats in a project start with `cwd` = the project folder.
+- Settings → Projekte & Labels: projects (new, rename, archive) and labels (name, color, bot, delete).
+- The release tarball includes `server/hermes-plugin/`.
+- Demo: `/demo?places=1`.
+
 ## 0.12.1 – 2026-12-18
 
 **Backend changed** (deploy the backend). Phone app 0.12.1 (build 21).

@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Bot, Info, LayoutGrid, Palette, Smartphone, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, Bot, FolderKanban, Info, LayoutGrid, Palette, Smartphone, type LucideIcon } from 'lucide-react-native'
 import type { Device } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
@@ -28,11 +28,13 @@ import { relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
 import { PluginsSection } from './PluginsSection'
+import { ProjectsSection } from './ProjectsSection'
 import { SystemBotSection, botName } from './SystemBotSection'
 
 export const SECTION_META: Record<SettingsSection, { label: string; description: string; icon: LucideIcon }> = {
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
   board: { label: 'Board', description: 'Welche Chats das Board zeigt', icon: LayoutGrid },
+  projects: { label: 'Projekte & Labels', description: 'Projekte, Labels und welcher Bot eine Karte übernimmt', icon: FolderKanban },
   // The system bot (ADR 0032): titled with its name (default "Mat", changeable in the section).
   bot: { get label() { return botName() }, description: 'Der System-Bot: was er beachtet, darf und gelernt hat', icon: Bot },
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
@@ -259,6 +261,7 @@ export function SectionContent({ section }: { section: SettingsSection }) {
       {D && <SectionHead title={t(meta.label)} description={t(meta.description)} />}
       {section === 'general' && <GeneralSection />}
       {section === 'board' && <BoardSection />}
+      {section === 'projects' && <ProjectsSection />}
       {section === 'bot' && <SystemBotSection />}
       {section === 'notifications' && <NotificationsSection />}
       {section === 'connection' && <ConnectionSection />}

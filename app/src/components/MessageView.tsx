@@ -158,9 +158,12 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
     const bad = o && (o.status === 'lost' || o.status === 'failed')
     const reply = m.meta?.find((x) => x.kind === 'reply')
     const origin = m.meta?.find((x) => x.kind === 'origin')
+    // The handoff note of a bot label (ADR 0038): one line, the note itself went to Hermes only.
+    const handoff = m.meta?.find((x) => x.kind === 'label')
     return (
       <View className="items-end">
         {(reply || origin) && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1}>{reply ? `↳ ${reply.text}` : t('via {where}', { where: origin!.text })}</Text>}
+        {handoff && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="handoff-note">{t('Label {name}: an den Bot übergeben', { name: handoff.text })}</Text>}
         <View className={cn('max-w-[85%] rounded-2xl rounded-br-md border border-border/60 bg-muted px-3.5 py-2', o && !bad && 'opacity-60', bad && 'border-destructive/50')}>
           {!!m.text && <Text selectable className={D ? 'text-sm leading-5' : 'text-touch leading-[21px]'}>{m.text}</Text>}
           <Attachments atts={atts} onImage={onImage} />

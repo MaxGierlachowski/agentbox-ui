@@ -36,6 +36,7 @@ import { openMenu } from '@/lib/menu'
 import { cn } from '@/lib/utils'
 import { atTime, clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
+import { LabelButton } from '@/components/places/Places'
 
 function ColumnSheet({ open, onClose, current, onPick }: { open: boolean; onClose: () => void; current: Column; onPick: (c: Column | 'auto') => void }) {
   return (
@@ -233,6 +234,8 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
             </Button>
           </View>
         )}
+        {/* The card's label (ADR 0038): board chats only, not drafts' local placeholders. */}
+        {!quick && session && !session.id.startsWith('local:') && <LabelButton sessionId={sessionId} labelId={session.label} embedded={embedded} />}
         {!quick && (
           <View ref={columnButton} collapsable={false}>
             <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={columnMenu} accessibilityLabel={t('Spalte')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
