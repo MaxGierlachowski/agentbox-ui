@@ -15,6 +15,7 @@ import { Icon } from '@/components/ui/icon'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
+import { afterConnect } from '@/lib/onboarding'
 
 /**
  * Pairing: scan the QR code of `agentbox-ui pair` (or Remote access → Pair device), open the link,
@@ -35,7 +36,7 @@ export default function PairScreen() {
     try {
       await pair(value)
       haptic('success')
-      router.replace('/')
+      await afterConnect()
     } catch (e) {
       haptic('warning')
       setError(e instanceof Error ? e.message : String(e))
@@ -116,7 +117,7 @@ function SignInHere({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) =>
   const submit = async () => {
     setError('')
     setBusy(true)
-    try { await signInHere(token.trim()); router.replace('/') } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    try { await signInHere(token.trim()); await afterConnect() } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   return (
     <View className="gap-2 border-b border-border pb-5" testID="sign-in-token">
@@ -136,12 +137,12 @@ function LocalBackend({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
   const submit = async () => {
     setError('')
     setBusy(true)
-    try { await connectLocal(url.trim(), token.trim()); router.replace('/') } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    try { await connectLocal(url.trim(), token.trim()); await afterConnect() } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   const builtIn = async () => {
     setError('')
     setBusy(true)
-    try { const b = await startBuiltInBackend(); if (b.kind === 'http') await connectLocal(b.baseUrl, b.token); router.replace('/') } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
+    try { const b = await startBuiltInBackend(); if (b.kind === 'http') await connectLocal(b.baseUrl, b.token); await afterConnect() } catch (e) { setError(e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
   return (
     <View className="gap-2 border-t border-border pt-5">

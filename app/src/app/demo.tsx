@@ -10,7 +10,7 @@ import { enablePerf } from '@/lib/perf'
 /**
  * <scheme>://demo starts the demo mode without the pairing screen (for reviewers and screenshots).
  * Optional: ?oauth=none|reconnect (Mails' Google connection not made yet, or revoked; else connected to the fake Gmail), ?plane=setup|reconnect (Plane without an API token, or with a revoked one; else connected to the fake Plane), ?paseo=on (the bundled agent-runner plugin switched on from the start: its agents on the cards, their pane and timelines, a permission and events in the inbox, its Skills & MCPs targets; off by default like on a backend; with ?plugins=off the only plugin), ?tab=chat|inbox|library|plugin:<id>, ?quick=0 (an empty Chat tab), ?open=<plugin item> (with a plugin tab), ?plugins=off (no plugins), ?enable=<plugin,…> (switch on plugins the demo leaves off), ?thread=<demo chat id>, ?item=<inbox entry id> (the inbox at that entry, like a notification's tap), ?long=<n> (adds a chat with n messages, id demo-long, and a Chat-tab thread as long, id demo-q-long; paged like the server: 60 per window), ?board=<n> (n chats in Done), ?limits=1 (chats blocked by a usage limit: Hermes itself, and with ?paseo=on an agent waiting and one being continued), ?settings=<section>[/<plugin>] (Settings at a section or a plugin's settings, e.g. plugins/example), ?models=off (the backend cannot list models: no model picker in New chat), ?snooze=1 (snoozed cards, one back from a snooze, an archived card and Chat-tab entry), ?places=1 (projects and labels, ADR 0038: Default, Bunny Zip with two cards and the labels Frontend (bot) and Backend, Carrot Tracker), ?bot=1 (the system bot Mat switched on: a report with undo and a question with a proposal in the Chat tab, its log in Settings → Mat; ?bot=paused: the same, its runs paused after Hermes refused them), ?perf=1 (a heavy account: 200 chats, 300 inbox entries, 100 Chat-tab entries, a 300-message thread; tab-switch timings in lib/perf.ts, docs/performance.md),
- * ?selftest=microphone|camera (asks for the device at once; checks a build's permission setup). Ignored while the app is paired with a backend.
+ * ?onboarding=1 (the first-start onboarding on top of the demo), ?selftest=microphone|camera (asks for the device at once; checks a build's permission setup). Ignored while the app is paired with a backend.
  */
 async function selfTest(kind: 'microphone' | 'camera') {
   const granted = kind === 'microphone'
@@ -20,7 +20,7 @@ async function selfTest(kind: 'microphone' | 'camera') {
 }
 
 export default function DemoRoute() {
-  const { perf, tab, thread, item, long, board, limits, selftest, plugins, open, enable, settings, quick, models, oauth, snooze, places, plane, paseo, bot } = useLocalSearchParams<{ perf?: string; tab?: string; thread?: string; item?: string; long?: string; board?: string; limits?: string; selftest?: string; plugins?: string; open?: string; enable?: string; settings?: string; quick?: string; models?: string; oauth?: string; snooze?: string; places?: string; plane?: string; paseo?: string; bot?: string }>()
+  const { perf, tab, thread, item, long, board, limits, selftest, plugins, open, enable, settings, quick, models, oauth, snooze, places, plane, paseo, bot, onboarding } = useLocalSearchParams<{ perf?: string; tab?: string; thread?: string; item?: string; long?: string; board?: string; limits?: string; selftest?: string; plugins?: string; open?: string; enable?: string; settings?: string; quick?: string; models?: string; oauth?: string; snooze?: string; places?: string; plane?: string; paseo?: string; bot?: string; onboarding?: string }>()
   const auth = useStore((s) => s.auth)
   const demo = useStore((s) => s.demo)
   useEffect(() => {
@@ -30,7 +30,7 @@ export default function DemoRoute() {
       if (!demo && auth !== 'ok') await startDemo({ perf: perf === '1', longThread: Number(long) || (perf === '1' ? 300 : undefined), board: Number(board) || undefined, limits: limits === '1', plugins: plugins !== 'off', enable: enable ? String(enable).split(',') : undefined, quick: quick !== '0', models: models !== 'off', oauth: oauth ? String(oauth) : undefined, snooze: snooze === '1', places: places === '1', bot: bot === '1' || bot === 'paused' || bot === 'held', botPaused: bot === 'paused', botHeld: bot === 'held', ...(plane || paseo ? { variants: { ...(plane ? { plane: String(plane) } : {}), ...(paseo ? { paseo: String(paseo) } : {}) } } : {}) })
       const pluginTab = parsePluginTab(tab)
       setTab(tab === 'chat' || tab === 'inbox' || tab === 'library' ? tab : pluginTab ? (tab as `plugin:${string}`) : 'board')
-      router.replace('/')
+      router.replace(onboarding === '1' ? '/onboarding' : '/')
       if (pluginTab && open) showPluginItem(pluginTab.plugin, open)
       if (thread) showThread(thread)
       if (item) showInboxItem(item)

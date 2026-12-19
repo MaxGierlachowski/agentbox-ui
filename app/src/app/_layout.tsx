@@ -103,6 +103,7 @@ export default function RootLayout() {
                 <Stack.Screen name="agents/[id]" />
                 <Stack.Screen name="plugin/[id]/[item]" />
                 <Stack.Screen name="plugins/[id]" />
+                <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
                 <Stack.Screen name="demo" options={{ animation: 'none' }} />
               </Stack>
               <SnoozeHost />

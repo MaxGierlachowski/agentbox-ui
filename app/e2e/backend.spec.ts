@@ -84,6 +84,9 @@ test.afterAll(async () => {
   await plain?.stop(); await proxy?.stop()
 })
 
+// The first-start onboarding after a sign-in is onboarding.spec.ts' subject; here the board right away.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('hk_onboarded', '1')))
+
 const signIn = async (page: Page) => {
   await page.getByPlaceholder(/AGENTBOX_UI_TOKEN/).fill(TOKEN)
   await page.getByRole('button', { name: 'Sign in' }).click()

@@ -28,6 +28,8 @@ module.exports = {
         // The backdrop behind a bottom sheet (bg-scrim/40).
         scrim: token('scrim'),
         // Label colours (ADR 0038, lib/places.ts): bg-label-<name> for dots, /15 for chip tints.
+        // The onboarding's dark stage (app/onboarding.tsx), the same in both schemes: Doop tokens --color-onb-*.
+        onb: { stage: '#07070c', glow: '#8b89ff' },
         label: Object.fromEntries(['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink'].map((c) => [c, token(`label-${c}`)])),
       },
       // The app's in-between sizes (Tailwind has xs 12, sm 14, base 16): meta lines, chips and badges 11;

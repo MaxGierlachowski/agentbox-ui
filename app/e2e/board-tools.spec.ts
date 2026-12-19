@@ -53,6 +53,8 @@ test.beforeAll(async () => {
   mcp = await mcpClient(path.join(srv.home, 'hermes'))
 })
 test.afterAll(async () => { await mcp?.close(); await gw?.close(); await srv?.stop() })
+// The first-start onboarding after a sign-in is onboarding.spec.ts' subject; here the board right away.
+test.beforeEach(({ page }) => page.addInitScript(() => localStorage.setItem('hk_onboarded', '1')))
 
 test('cards created and moved through the MCP tools show up on the open board, live', async ({ page }, info) => {
   await page.goto(`${srv.base}/`)
