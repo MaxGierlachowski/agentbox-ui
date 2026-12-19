@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import YAML from 'yaml';
 import * as TOML from 'smol-toml';
-import { sha256, writeAtomic } from './fsutil.mjs';
+import { sha256, writeAtomic, parseHermesYaml, parseHermesDoc } from './fsutil.mjs';
 
 export const MASK = '••••••';
 const SECRET_KEY = /token|secret|passw|pwd|api[-_]?key|apikey|auth|bearer|credential|private|session|cookie|signature|^key$|[-_]key$/i;
@@ -126,7 +126,7 @@ export function readServers(target, stash = {}) {
   const text = readText(target.mcpFile);
   const out = {};
   if (target.mcpFormat === 'hermes-yaml') {
-    const data = text ? YAML.parse(text) : null;
+    const data = text ? parseHermesYaml(text) : null;
     for (const [n, c] of Object.entries(obj(data?.mcp_servers))) out[n] = fromHermes(n, c);
   } else if (target.mcpFormat === 'claude-json') {
     const data = text ? JSON.parse(text) : null;
@@ -155,7 +155,7 @@ const YAML_OPTS = { lineWidth: 0 };
 /** Hermes config.yaml: sets (or with `entry` null removes) mcp_servers.<name>; comments elsewhere stay. */
 export function writeHermesServer(file, name, entry) {
   const text = readText(file) ?? '';
-  const doc = YAML.parseDocument(text, { keepSourceTokens: true });
+  const doc = parseHermesDoc(text, { keepSourceTokens: true });
   if (doc.errors.length) throw bad(`config.yaml does not parse: ${doc.errors[0].message}`, 409);
   if (entry == null) {
     if (!doc.hasIn(['mcp_servers', name])) return null;
