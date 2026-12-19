@@ -23,7 +23,8 @@ const googleServicesPlist = env('GOOGLE_SERVICES_PLIST')
 const easProjectId = env('EAS_PROJECT_ID')
 
 const CAMERA = 'Scan the pairing QR code and take photos for a chat.'
-const MICROPHONE = 'Record voice messages for your agent.'
+const MICROPHONE = 'Dictate messages and record voice messages for your agent.'
+const SPEECH = 'Show your words in the message field while you dictate.'
 const PHOTOS = 'Attach images to a chat.'
 
 const config: ExpoConfig = {
@@ -45,6 +46,7 @@ const config: ExpoConfig = {
     infoPlist: {
       NSCameraUsageDescription: CAMERA,
       NSMicrophoneUsageDescription: MICROPHONE,
+      NSSpeechRecognitionUsageDescription: SPEECH,
       NSPhotoLibraryUsageDescription: PHOTOS,
       // iroh connects directly (UDP) when the backend is on the same network; iOS asks once.
       NSLocalNetworkUsageDescription: 'Connect directly to your own Agentbox UI backend when it is on the same network.',
@@ -100,6 +102,8 @@ const config: ExpoConfig = {
     ['expo-camera', { cameraPermission: CAMERA, recordAudioAndroid: false }],
     // Voice messages are recorded in the foreground and played in the app: no background audio mode.
     ['expo-audio', { microphonePermission: MICROPHONE, enableBackgroundPlayback: false, enableBackgroundRecording: false }],
+    // Live dictation in the composer: the system recognizer (Siri & Dictation on iOS, Google on Android).
+    ['expo-speech-recognition', { microphonePermission: MICROPHONE, speechRecognitionPermission: SPEECH, androidSpeechServicePackages: ['com.google.android.googlequicksearchbox', 'com.google.android.tts'] }],
     ['expo-image-picker', { photosPermission: PHOTOS, cameraPermission: CAMERA }],
     ['expo-notifications', { icon: './assets/images/notification-icon.png', color: '#615fff' }],
     // No Face ID: the keystore entries are not behind biometrics.
