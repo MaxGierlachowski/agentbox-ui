@@ -178,13 +178,16 @@ export class HermesGateway extends EventEmitter {
   // `profile` (a Hermes profile name): the gateway hosts the session in that profile's home (its own state.db,
   // memory and skills); the system bot's runs use it (ADR 0032). `hidden`: left out of Hermes' own lists.
   /**
+   * `cwd`: the session's working directory (a project's folder, ADR 0038); else the home directory.
    * `toolsets`: an explicit list of toolsets for the session; `[]` = no tools at all, no MCP servers either
    * (Hermes: an explicitly empty list means zero toolsets, gateway/session_policy.py _resolve_toolsets).
    */
-  async createSession({ title, model, provider, profile, hidden = false, toolsets } = {}) {
+  async createSession({ title, model, provider, profile, hidden = false, toolsets, cwd } = {}) {
     const snap = await this.call('session.create', {
       source: 'gui',
-      cwd: os.homedir(),
+      // A project's chat runs in the project's folder (ADR 0038): an explicit pick, so it wins over a profile's terminal.cwd.
+      cwd: cwd || os.homedir(),
+      ...(cwd ? { cwd_explicit: true } : {}),
       ...(title ? { title } : {}),
       ...(model && provider ? { model, provider } : {}),
       ...(profile ? { profile } : {}),

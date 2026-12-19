@@ -14,6 +14,7 @@ import { DEMO_FILES_SESSION, demoFileBytes, demoFileMessages, demoFileText, demo
 import { DemoLibrary } from './demo-library'
 import { createDemoPlugins, type DemoPlugins } from './demo-plugins'
 import { DemoBot } from './demo-bot'
+import { DemoPlaces } from './demo-places'
 import { pageOf } from './thread-window'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -464,13 +465,15 @@ export class DemoBackend implements Backend {
   /** `models: false`: GET /api/models answers 503 like a backend whose gateway is offline (no model picker). */
   private models: boolean
   private bot: DemoBot
+  private places: DemoPlaces | null = null
 
-  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; variants?: Record<string, string> } = {}) {
+  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; variants?: Record<string, string> } = {}) {
     this.data = build()
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
     if (opts.limits) addLimits(this.data)
     if (opts.snooze) addSnoozes(this.data)
+    if (opts.places) this.places = new DemoPlaces({ sessions: this.data.sessions, update: (id, patch) => this.update(id, patch, false), emit: (event, data) => this.emit(event, data) })
     if (opts.longThread) addLongThread(this.data, opts.longThread)
     if (opts.board) addBoard(this.data, opts.board)
     if (opts.perf) addPerf(this.data)
@@ -608,6 +611,11 @@ export class DemoBackend implements Backend {
     }
     const fileText = demoFileText(path)
     if (fileText) return reply(fileText.status, fileText.body)
+    // Without ?places=1 an older backend: no projects (404), one board.
+    if (this.places) {
+      const r = this.places.handle(p, method, body, params)
+      if (r) return reply(r.status, r.body)
+    } else if (p === '/api/projects') return reply(404, { error: 'not found' })
     const botReply = this.bot.handle(method, p, body)
     if (botReply) return reply(botReply.status, botReply.body)
     // A post of the system bot: a feed entry of its own (its thread is its message; snooze and archive in memory).
@@ -663,7 +671,7 @@ export class DemoBackend implements Backend {
       const session: Session = {
         ...[...d.sessions.values()][0], id, title: String(body.title || '') || (text || (body.files as Upload[] | undefined)?.[0]?.name || '').slice(0, 60), source: 'kanban', column: draft ? 'new' : 'doing', autoColumn: draft ? 'new' : 'doing',
         running: !draft, draft, activity: '', initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, pending: [], agents: [], override: false,
-        ...(model ? { model } : {}),
+        ...(model ? { model } : {}), project: undefined, label: undefined, ...this.places?.forNew(body),
       }
       d.sessions.set(id, session)
       d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: uploads(id) }])

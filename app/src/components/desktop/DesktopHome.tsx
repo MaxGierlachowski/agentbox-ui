@@ -30,11 +30,13 @@ import { AgentPane } from '@/components/agents/AgentPane'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { QuickChat } from '@/components/chat/QuickChat'
 import { BoardBar, BoardColumns, cardMenu } from './BoardColumns'
-import { badgeCount, createChat, exitDemo, isQuick, toast, useStore, type Tab as TabId } from '@/lib/store'
+import { LabelPicker } from '@/components/places/Places'
+import { badgeCount, createChat, exitDemo, isQuick, setPrefs, toast, useStore, type Tab as TabId } from '@/lib/store'
 import { useTabs, type TabDef } from '@/lib/tabs'
 import { PluginTab } from '@/components/plugins/PluginTab'
 import { PluginDetail } from '@/components/plugins/PluginDetail'
 import { groupSessions } from '@/lib/board'
+import { useBoardFilter } from '@/lib/places'
 import { closePluginItem, closeSettings, closeThread, hasLayer, setOverlay, setPane, showNewChat, showSearch, showSettings, showTab, showThread, useNav } from '@/lib/nav'
 import { SettingsShell } from '@/components/settings/SettingsShell'
 import { useKeydown, useSplitResize } from '@/lib/web-input'
@@ -111,6 +113,7 @@ function NewChatDialog() {
   const [initial] = useState(() => { const d = takeSharedDraft(); return d?.text ? { text: d.text } : undefined })
   // The dialog unmounts when it closes: a choice made without sending is gone the next time (default again).
   const [model, setModel] = useState(DEFAULT_MODEL)
+  const [label, setLabel] = useState<string | null>(null)
   const models = useModelOptions()
   return (
     // The web UI's dialog: popover surface, hairline ring, 16 px padding, title 16 px medium.
@@ -125,11 +128,12 @@ function NewChatDialog() {
         draftKey="new-chat"
         placeholder={t('Worum geht es?')}
         onSend={async (msg) => {
-          const s = await createChat({ ...msg, title: title.trim() || undefined, draft, ...decodeChoice(model) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
+          const s = await createChat({ ...msg, title: title.trim() || undefined, draft, ...decodeChoice(model), ...(label ? { label } : {}) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
           if (!s) return false
           showThread(s.id)
         }}
       />
+      <View className="px-4 pt-1"><LabelPicker value={label} onChange={setLabel} /></View>
       <View className="flex-row flex-wrap items-center gap-4 px-4 pb-4 pt-1">
         {models && <ModelPicker wide options={models} value={model} onChange={setModel} />}
         <View className="flex-row items-center gap-2">
@@ -159,6 +163,8 @@ function Overlay() {
               if (id === 'new-chat') showNewChat()
               else if (id === 'board' || id === 'chat' || id === 'inbox' || id === 'library' || id.startsWith('plugin:')) showTab(id as TabId)
               else if (id === 'settings') showSettings()
+              else if (id === 'projects') showSettings('projects')
+              else if (id.startsWith('project:')) { showTab('board'); setPrefs({ project: id.slice(8) }) }
             }}
           />
         </View>
@@ -192,7 +198,8 @@ export function DesktopHome() {
   const showSnoozed = useStore((s) => s.showSnoozed)
   const archive = useStore((s) => s.boardArchive)
   const showArchived = useStore((s) => s.showBoardArchived)
-  const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null), [sessions, showSnoozed, showArchived, archive.items])
+  const filter = useBoardFilter()
+  const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null, filter), [sessions, showSnoozed, showArchived, archive.items, filter])
   const [sel, setSel] = useState<{ col: number; idx: number } | null>(null)
   // Plugin tabs mount on their first visit and stay mounted, like the inbox.
   const tabs = useTabs()

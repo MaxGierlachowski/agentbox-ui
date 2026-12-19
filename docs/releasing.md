@@ -36,14 +36,17 @@ One version for everything in the repository (semver; pre-releases `X.Y.Z-rc.N`)
      [agentbox.md](agentbox.md#release-tarball);
    - `agentbox-ui-web-X.Y.Z.zip` + `.sha256`: the static web app for any host, base path `/` (another
      path: `node app/scripts/web-base.mjs <dir> /path`).
-5. **Desktop app** (on a Mac with Node 24, Rust and Xcode's command line tools; CI does not build it):
+5. **Desktop app:** the `dmg` job of `release.yml` builds it on a macOS runner (Apple silicon, ad-hoc
+   signed) and attaches `Agentbox-UI-vX.Y.Z-aarch64.dmg` and its `.sha256` to the same draft, the asset
+   name agentbox's installer pins. To build it by hand on a Mac with Node 24, Rust and Xcode's command
+   line tools:
 
    ```bash
    cd desktop-app && npm ci && npm run build     # web export, sidecar, tauri build, sign-adhoc.sh → DMG
-   f=Agentbox-UI-vX.Y.Z-aarch64.dmg   # the asset name agentbox's installer pins
+   f=Agentbox-UI-vX.Y.Z-aarch64.dmg
    cp "src-tauri/target/release/bundle/dmg/Agentbox UI_X.Y.Z_aarch64.dmg" "$f"
    shasum -a 256 "$f" > "$f.sha256"
-   gh release upload vX.Y.Z "$f" "$f.sha256"
+   gh release upload vX.Y.Z "$f" "$f.sha256" --clobber
    ```
 
    Install it once from the DMG and check pairing, the built-in backend, a voice message and a

@@ -127,7 +127,28 @@ export type Session = {
    * entry (ADR 0026) hidden in the feed; the filter "Archived" shows them dimmed. New activity clears it.
    */
   archivedAt?: number
+  /** The project the card belongs to (ADR 0038): a Hermes Project's id, or 'default'. Older backends send none. */
+  project?: string
+  /** The card's label (ADR 0038), one at most: a Label id of its project. */
+  label?: string
 }
+
+/** Colors a label can have: names of the theme's label palette (tailwind `label-<name>`). */
+export const LABEL_COLORS = ['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink'] as const
+export type LabelColor = (typeof LABEL_COLORS)[number]
+/** A project (ADR 0038): a Hermes Project of the served profile (name, folder); 'default' is everything else. */
+export type Project = { id: string; name: string; color: string | null; folder: string | null }
+/** A label inside a project (ADR 0038). `profile`: the Hermes profile (bot) the main assistant delegates the card to. */
+export type Label = { id: string; project: string; name: string; color: LabelColor; profile: string | null; createdAt: number }
+/** GET /api/projects, SSE `places`. handoff: whether bot labels reach Hermes (the agentbox-labels delegation backend). */
+export type Places = {
+  supported: boolean
+  projects: Project[]
+  labels: Label[]
+  profiles: string[]
+  handoff: { status: 'off' | 'ok' | 'other-backend' | 'error'; error?: string; backend?: string }
+}
+export const DEFAULT_PROJECT = 'default'
 
 /**
  * One entry of the Chat tab's feed (GET /api/quick, SSE `quick`; ADR 0022): a message that started its
@@ -212,7 +233,7 @@ export type ThreadMessage = {
   files?: FileInfo[]
   /** source 'system-bot': a message of the system bot (title = its name), with what it did in that turn. */
   event?: { source: string; route?: string; title: string; actions?: BotAction[] }
-  meta?: { kind: 'reply' | 'origin'; text: string }[]
+  meta?: { kind: 'reply' | 'origin' | 'label'; text: string }[]
   steer?: boolean
   threadContext?: string
   outbox?: OutboxState
@@ -246,7 +267,7 @@ export type Upload = { name?: string; type: string; data: string }
  * `files`: documents of any type (PDF, Office, text, archives …), up to MAX_FILE_BYTES each; the backend
  * stores them where Hermes can read them and adds Hermes' document marker to the text (server/src/documents.mjs).
  */
-export type OutgoingMessage = { text: string; title?: string; /** A reply to a post of the system bot that goes to Hermes as a normal Chat-tab chat (ADR 0034). */ handoff?: boolean; test?: boolean; draft?: boolean; model?: string; provider?: string; images: Upload[]; audio: Upload | null; files?: Upload[] }
+export type OutgoingMessage = { text: string; title?: string; /** ADR 0038: the project and label of a new chat. */ project?: string; label?: string; /** A reply to a post of the system bot that goes to Hermes as a normal Chat-tab chat (ADR 0034). */ handoff?: boolean; test?: boolean; draft?: boolean; model?: string; provider?: string; images: Upload[]; audio: Upload | null; files?: Upload[] }
 /** Largest file the composer attaches (decoded size; the backend refuses larger ones too). */
 export const MAX_FILE_BYTES = 25 * 1024 * 1024
 /** Files per message. */

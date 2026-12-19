@@ -15,7 +15,8 @@ import { Archive, ArchiveRestore, LayoutGrid } from 'lucide-react-native'
 import { Button } from '@/components/ui/button'
 import { LoadMoreFooter, onColumnScroll } from '@/components/LoadMore'
 import { COLUMN_COLOR } from '@/components/status'
-import { archiveCard, setColumn, prefetchThread } from '@/lib/store'
+import { archiveCard, setColumn, prefetchThread, useStore } from '@/lib/store'
+import { LabelFilterBar, ProjectSwitcher } from '@/components/places/Places'
 import { useCardDrag, useColumnDrop } from '@/lib/web-input'
 import { openMenu } from '@/lib/menu'
 import { showThread } from '@/lib/nav'
@@ -112,13 +113,16 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
   )
 })
 
-/** The board's toolbar (desktop, tablet): the filters for snoozed (ADR 0026) and archived cards (ADR 0028). */
+/**
+ * The board's toolbar (desktop, tablet): the project switcher and label filter (ADR 0038), the filters for snoozed
+ * (ADR 0026) and archived cards (ADR 0028).
+ */
 function BoardBarRoot({ snoozed, archived }: { snoozed: number; archived: number }) {
+  const places = useStore((s) => !!s.places)
   return (
     <TabBar className="flex-row items-center">
-      <Icon as={LayoutGrid} size={16} tone="muted-foreground" />
-      <Text className="text-dense font-semibold">{t('Board')}</Text>
-      <View className="flex-1" />
+      {places ? <ProjectSwitcher wide /> : <><Icon as={LayoutGrid} size={16} tone="muted-foreground" /><Text className="text-dense font-semibold">{t('Board')}</Text></>}
+      <View className="min-w-0 flex-1"><LabelFilterBar inset={false} /></View>
       <SnoozedFilter count={snoozed} />
       <ArchivedFilter count={archived} />
     </TabBar>

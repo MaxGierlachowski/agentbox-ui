@@ -13,6 +13,7 @@ import { agentIcon } from '@/lib/agents'
 import { LimitBadge } from './LimitIndicator'
 import { SnoozeBadge } from './snooze/Snooze'
 import { ArchivedBadge } from './archive/Archive'
+import { CardLabel } from './places/Places'
 
 // Desktop: the web UI's card density (13 px title, 12 px text, 11 px meta); phones: a size up for touch.
 const ICON = D ? 12 : 13
@@ -40,6 +41,7 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
         <StatusDot column={s.column} running={s.running} pending={!!pending} className={D ? 'mt-[5px]' : 'mt-1.5'} />
         <Text className={cn('flex-1 font-medium', D ? 'text-dense leading-[18px]' : 'text-touch leading-snug')} numberOfLines={2}>{s.title || t('Ohne Titel')}</Text>
       </View>
+      <CardLabel id={s.label} />
       {pending ? (
         <View className="flex-row items-start gap-1.5 rounded-md bg-warning/10 px-2 py-1.5">
           <Icon as={pending.kind === 'approval' ? ShieldAlert : CircleHelp} size={D ? 14 : 15} tone="warning-foreground" style={{ marginTop: 1 }} />

@@ -17,6 +17,9 @@ import { t, setLang, getLang } from './src/i18n.mjs';
 import { Store } from './src/store.mjs';
 import { sessionPage } from './src/session-page.mjs';
 import { Board } from './src/board.mjs';
+import { DEFAULT_PROJECT, Projects } from './src/projects.mjs';
+import { Labels } from './src/labels.mjs';
+import { botProfiles, ensureHandoff } from './src/handoff.mjs';
 import { HermesGateway } from './src/hermes-ws.mjs';
 import { Remote } from './src/remote.mjs';
 import { Devices } from './src/devices.mjs';
@@ -117,6 +120,10 @@ const syncIrohAccess = () => {
 };
 setInterval(syncIrohAccess, 30000);
 const board = new Board(cfg.dataDir);
+// Projects and labels (ADR 0038): projects are Hermes Projects (projects.db, written through the gateway), labels
+// live in board.json. cardProject: the project a card was started in, until its session row carries the folder.
+const labels = new Labels(board);
+board.data.cardProject ||= {};
 // The built-in MCP server's own token (ADR 0031, src/mcp-access.mjs): data/mcp-token, scoped to the board tools.
 const MCP_TOKEN_PATH = path.join(cfg.dataDir, MCP_TOKEN_FILE);
 const MCP_TOKEN = ensureMcpToken(MCP_TOKEN_PATH);
@@ -159,6 +166,7 @@ const library = cfg.library.enabled
   : null;
 const outbox = new Outbox(board);
 const gateway = new HermesGateway({ hermesHome: HERMES_HOME });
+const projects = new Projects({ home: HERMES_HOME, call: (method, params) => gateway.call(method, params) });
 
 // ---------- live state from gateway events ----------
 const live = new Map(); // sessionId -> { running, activity, prompts: Map<prompt_id, prompt>, generation, at }
@@ -418,7 +426,56 @@ function toCard(row) {
     ...snoozeFields(row.id),
     ...(archives.get(row.id) ? { archivedAt: archives.get(row.id).at } : {}),
     ...(quick.has(row.id) ? { quick: true } : {}),
+    ...placeFields(row.id, row.cwd),
   };
+}
+
+/** The card's project (ADR 0038: by its folder, else where it was started) and label. */
+function placeFields(id, cwd) {
+  // The folder decides once the row has one; before that (a draft, an older Hermes) the project it was started in.
+  const started = board.data.cardProject[id] || board.data.drafts[id]?.project;
+  const project = cwd ? projects.forPath(cwd) : (started && projects.get(started) ? started : DEFAULT_PROJECT);
+  const label = board.data.cardLabels[id];
+  return { project, ...(label && labels.get(label) ? { label } : {}) };
+}
+
+// ---------- projects and labels (ADR 0038) ----------
+// What the app needs to show both: the projects (Hermes Projects; `supported` false on a Hermes without them),
+// every label, the Hermes profiles a label can name, and whether the handoff to them is wired (src/handoff.mjs).
+let handoffState = { status: 'off' };
+function placesView() {
+  const list = projects.list().map(({ id, name, color, folder }) => ({ id, name, color, folder }));
+  return {
+    supported: fs.existsSync(path.join(HERMES_HOME, 'projects.db')) || gateway.connected,
+    projects: [{ id: DEFAULT_PROJECT, name: 'Default', color: null, folder: null }, ...list],
+    labels: labels.list(),
+    profiles: botProfiles(hermesRoot(HERMES_HOME), [botProfile.name, profileOf(HERMES_HOME)]),
+    handoff: handoffState,
+  };
+}
+const broadcastPlaces = () => broadcast('places', placesView());
+// Labels changed: tell the clients, and bring the delegation backend's profile list up to date (one run at a time).
+let handoffRun = Promise.resolve();
+function labelsChanged() {
+  broadcastPlaces();
+  handoffRun = handoffRun.then(wireHandoff);
+}
+async function wireHandoff() {
+  try {
+    const r = await ensureHandoff({ home: HERMES_HOME, profiles: labels.profiles(), run: (args) => hermesAdmin.run('served', args) });
+    if (r.status === 'error') console.warn(`labels: delegation backend not wired: ${r.error}`);
+    else if (r.status === 'other-backend') console.warn(`labels: delegation.backend is ${r.backend}; bot labels need agentbox-labels`);
+    else if (r.changed) console.log('labels: delegation backend agentbox-labels wired');
+    const next = { status: r.status, ...(r.error ? { error: r.error } : {}), ...(r.backend ? { backend: r.backend } : {}) };
+    if (JSON.stringify(next) !== JSON.stringify(handoffState)) { handoffState = next; broadcastPlaces(); }
+  } catch (err) { console.warn(`labels: ${err.message}`); }
+}
+
+/** A label for a new card: it must exist and belong to the card's project. */
+function checkLabel(id, project) {
+  const l = labels.get(id);
+  if (!l) throw Object.assign(new Error('unknown label'), { status: 404 });
+  if (l.project !== (project || DEFAULT_PROJECT)) throw Object.assign(new Error('the label belongs to another project'), { status: 400 });
 }
 
 /** snoozedUntil while a card is snoozed, returnedAt once it came back (until it is opened). */
@@ -451,6 +508,7 @@ function draftCard(d) {
     agents: [],
     agentNote: '',
     ...snoozeFields(d.id),
+    ...placeFields(d.id, null),
   };
 }
 
@@ -881,13 +939,16 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   lv.at = Date.now();
   // A new turn always releases a manual column (incl. Done).
   delete board.data.overrides[id];
-  const sent = body || t('seeAttachment');
+  // A card whose label names a bot: the main assistant is told once to read the task and delegate it (ADR 0038).
+  const note = labels.handoffNote(id);
+  const sent = `${note ? note.text : ''}${body || t('seeAttachment')}`;
   // Kept until Hermes writes the message to the transcript (mid-turn messages land there late, or never).
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
   const entry = outbox.add(id, { text: sent, afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
   let admission;
   try {
     admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio });
+    if (note) labels.markSent(id, note.key);
   } catch (err) {
     outbox.update(entry.id, { status: 'failed', error: err.message });
     broadcast('reload', { id, final: false });
@@ -927,12 +988,16 @@ setInterval(() => {
 // concurrent requests share one gateway call (models.mjs).
 const modelOptionsCached = cachedModelOptions(async () => pickerOptions(await gateway.modelOptions()));
 
-async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider }) {
+async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider, project = DEFAULT_PROJECT, label = null }) {
   const stamp = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const base = clip(String(title || text || files?.[0]?.name || t('voiceTitle')).replace(/^TEST\b\s*[·:]?\s*/i, ''), 40);
   const finalTitle = test ? `TEST · ${base} · ${stamp}` : title || undefined;
-  const { id } = await gateway.createSession({ title: finalTitle, ...chatModel({ model, provider }) });
+  const cwd = projects.cwdFor(project);
+  if (label) checkLabel(label, project);
+  const { id } = await gateway.createSession({ title: finalTitle, ...chatModel({ model, provider }), ...(cwd ? { cwd } : {}) });
   board.data.created[id] = Date.now();
+  if (project && project !== DEFAULT_PROJECT) board.data.cardProject[id] = project;
+  if (label) labels.setCard(id, label, project);
   if (test) board.data.test[id] = true;
   board.save();
   pushCard(id, true); // shows up in "New Task" first
@@ -947,9 +1012,12 @@ async function startSession({ title, text, images = [], audio = null, files = []
 
 // A chat that is only created (New Task): it starts when the user sends it. Also what plugins get
 // (ctx.hermes.chat), so text built from outside content reaches an agent only after the user saw it.
-function createDraft({ title = '', text = '', test = false, images = [], audio = null, files = [], model, provider }) {
+function createDraft({ title = '', text = '', test = false, images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT, label = null }) {
+  if (project !== DEFAULT_PROJECT) projects.cwdFor(project); // throws for an unknown project
+  if (label) checkLabel(label, project);
   const id = `draft:${crypto.randomUUID()}`;
-  const d = { id, title, text, test, ...modelChoice({ model, provider }), createdAt: Date.now() / 1000, images: [], audio: null, files: [] };
+  const d = { id, title, text, test, ...modelChoice({ model, provider }), ...(project !== DEFAULT_PROJECT ? { project } : {}), createdAt: Date.now() / 1000, images: [], audio: null, files: [] };
+  if (label) labels.setCard(id, label, project);
   for (const img of images) d.images.push({ type: img.type, name: img.name, url: board.saveMedia(id, img) });
   // Stored now under the draft's name; the note goes into the text when the draft is started.
   // `rel`: below the media dir, so a moved data dir keeps its drafts.
@@ -1074,7 +1142,8 @@ async function startDraft(draftId) {
   if (!d) throw new Error('draft not found');
   const loadMedia = (m) => m && { type: m.type, name: m.name, data: fs.readFileSync(board.mediaPath(...m.url.split('/').slice(-2).map(decodeURIComponent))).toString('base64') };
   const files = (d.files || []).map((f) => ({ name: f.name, type: f.type, path: path.join(board.mediaDir, f.rel) }));
-  const id = await startSession({ title: d.title, text: d.text, test: d.test, ...modelChoice(d), images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio), files });
+  const id = await startSession({ title: d.title, text: d.text, test: d.test, ...modelChoice(d), project: d.project || DEFAULT_PROJECT, images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio), files });
+  labels.move(draftId, id);
   delete board.data.drafts[draftId];
   snoozes.clear(draftId);
   // Remembered so a plugin that opened the draft finds its chat again (ctx.hermes.findChat); the newest 500.
@@ -2477,7 +2546,10 @@ const server = http.createServer(async (req, res) => {
       // Chat-tab sessions are never board cards (ADR 0022), archived cards come with GET /api/board/archive
       // (ADR 0028): both left out in SQL, before the LIMIT. `archivedCount` for the board's filter.
       const excludeIds = [...quick.ids(), ...archives.ids(board), ...systemBot.data.sessions];
-      try { page = sessionPage(url.searchParams, { store, systemSources: SYSTEM_SOURCES, pinnedIds, excludeIds, drafts, toCard, isEmptyShell }); }
+      // ?project=<id> (ADR 0038): one project's cards; without it every card (clients from before projects).
+      const project = url.searchParams.get('project');
+      const place = project ? { project, folders: projects.filter(project) } : {};
+      try { page = sessionPage(url.searchParams, { store, systemSources: SYSTEM_SOURCES, pinnedIds, excludeIds, drafts, toCard, isEmptyShell, ...place }); }
       catch (err) { if (err.status === 400) return send(res, 400, { error: err.message }); throw err; }
       return send(res, 200, { ...page, archivedCount: archives.count(board), gateway: gateway.connected });
     }
@@ -2689,6 +2761,46 @@ const server = http.createServer(async (req, res) => {
     }
 
     // The "new chat" model picker: Hermes' model.options for this backend's profile (models.mjs).
+    // ---- Projects and labels (ADR 0038) ----
+    if (p === '/api/projects' && req.method === 'GET') return send(res, 200, placesView());
+    if (p === '/api/projects' && req.method === 'POST') {
+      const body = await readJson(req);
+      const project = await projects.create({ name: body.name, folder: body.folder });
+      broadcastPlaces();
+      return send(res, 200, { project, ...placesView() });
+    }
+    if ((m = p.match(/^\/api\/projects\/([^/]+)$/)) && (req.method === 'PATCH' || req.method === 'DELETE')) {
+      const id = decodeURIComponent(m[1]);
+      if (req.method === 'PATCH') await projects.rename(id, (await readJson(req)).name);
+      else await projects.archive(id);
+      broadcastPlaces();
+      if (req.method === 'DELETE') broadcast('reload', { board: true });
+      return send(res, 200, placesView());
+    }
+    if (p === '/api/labels' && req.method === 'POST') {
+      const body = await readJson(req);
+      if (body.project !== DEFAULT_PROJECT && !projects.get(body.project)) return send(res, 404, { error: 'unknown project' });
+      const label = labels.create(body);
+      labelsChanged();
+      return send(res, 200, { label, ...placesView() });
+    }
+    if ((m = p.match(/^\/api\/labels\/([0-9a-f-]{36})$/)) && (req.method === 'PATCH' || req.method === 'DELETE')) {
+      const id = decodeURIComponent(m[1]);
+      const cards = req.method === 'PATCH' ? (labels.update(id, await readJson(req)), Object.keys(board.data.cardLabels).filter((c) => board.data.cardLabels[c] === id)) : labels.remove(id);
+      labelsChanged();
+      for (const c of cards) pushCard(c, true);
+      return send(res, 200, placesView());
+    }
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/label$/)) && req.method === 'PUT') {
+      const id = decodeURIComponent(m[1]);
+      const card = cardById(id);
+      if (!card) return send(res, 404, { error: 'not found' });
+      const body = await readJson(req);
+      labels.setCard(id, typeof body.label === 'string' && body.label ? body.label : null, card.project);
+      pushCard(id, true);
+      return send(res, 200, { session: cardById(id) });
+    }
+
     if (p === '/api/models' && req.method === 'GET') {
       if (!gateway.connected) return send(res, 503, { error: 'Hermes gateway not connected' });
       try { return send(res, 200, await modelOptionsCached()); } catch (err) { return send(res, 502, { error: err.message }); }
@@ -2698,8 +2810,9 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const bad = checkFiles(body.files);
       if (bad) return send(res, bad.status, { error: bad.message });
-      if (body.draft) return send(res, 200, { session: createDraft({ title: body.title || '', text: body.text || '', test: !!body.test, images: body.images || [], audio: body.audio || null, files: body.files || [], ...modelChoice(body) }) });
-      const id = await startSession(body);
+      const place = { project: typeof body.project === 'string' && body.project ? body.project : DEFAULT_PROJECT, label: typeof body.label === 'string' && body.label ? body.label : null };
+      if (body.draft) return send(res, 200, { session: createDraft({ title: body.title || '', text: body.text || '', test: !!body.test, images: body.images || [], audio: body.audio || null, files: body.files || [], ...modelChoice(body), ...place }) });
+      const id = await startSession({ ...body, ...place });
       return send(res, 200, { session: cardById(id) });
     }
 
@@ -2952,6 +3065,9 @@ server.listen(PORT, HOST, () => {
   snoozes.start();
   if (library) { library.on('change', (d) => broadcast('library', d)); library.start(); }
   plugins.startAll().catch((err) => console.error('plugins', err));
+  // Labels (ADR 0038): links of cards that are gone, and the delegation backend for bot labels.
+  if (fs.existsSync(store.path)) labels.prune((id) => (id.startsWith('draft:') ? !!board.data.drafts[id] : !!store.getSession(id)));
+  labelsChanged();
 });
 // ---------- the built-in MCP server in Hermes (ADR 0031) ----------
 // mcp_servers.agentbox-ui in every Hermes profile's config.yaml, always: put back on start and on every library

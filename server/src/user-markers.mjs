@@ -18,6 +18,8 @@ const SKILL_RE = /^\[IMPORTANT: The user has invoked the "([^"]+)" skill/;
 // as the reply's quote, not as text the user typed.
 export const BOT_REPLY_OPEN = (name) => `[Agentbox UI: reply to ${name}, the system bot]`;
 export const BOT_REPLY_CLOSE = '[/Agentbox UI context]';
+// The handoff note in front of a message of a card whose label names a bot (ADR 0038, src/labels.mjs handoffText).
+const LABEL_NOTE_RE = /^\[Agentbox UI: label "([^"\n]{1,60})", bot "[^"\n]{1,64}"\]\n[\s\S]*?\n\[\/Agentbox UI context\]\s*/;
 const BOT_REPLY_RE = /^\[Agentbox UI: reply to [^\]\n]{1,60}, the system bot\]\n([\s\S]*?)\n\[\/Agentbox UI context\]\s*/;
 
 // Notices Hermes delivers as a user turn (display_kind, or the text prefix for older rows).
@@ -98,6 +100,12 @@ export function parseUserMessage(content, { kind = null, meta = null } = {}) {
   if (kind === 'steer' || STEER_OPEN_RE.test(t)) {
     out.steer = true;
     t = t.replace(STEER_OPEN_RE, '').replace(STEER_CLOSE_RE, '');
+  }
+
+  const labelNote = t.match(LABEL_NOTE_RE);
+  if (labelNote) {
+    out.meta.push({ kind: 'label', text: labelNote[1] });
+    t = t.slice(labelNote[0].length);
   }
 
   const botReply = t.match(BOT_REPLY_RE);

@@ -27,6 +27,8 @@ module.exports = {
         neutral: token('neutral'),
         // The backdrop behind a bottom sheet (bg-scrim/40).
         scrim: token('scrim'),
+        // Label colours (ADR 0038, lib/places.ts): bg-label-<name> for dots, /15 for chip tints.
+        label: Object.fromEntries(['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink'].map((c) => [c, token(`label-${c}`)])),
       },
       // The app's in-between sizes (Tailwind has xs 12, sm 14, base 16): meta lines, chips and badges 11;
       // column and section headers 12.5 (desktop); dense titles and text with a mouse 13; text on touch

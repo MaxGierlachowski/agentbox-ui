@@ -9,6 +9,7 @@ import { Icon } from '@/components/ui/icon'
 import { Composer, fileUpload, type Picked } from '@/components/Composer'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
+import { LabelPicker } from '@/components/places/Places'
 import { createChat, toast } from '@/lib/store'
 import { DEFAULT_MODEL, decodeChoice } from '@/lib/models'
 import { showThread } from '@/lib/nav'
@@ -21,6 +22,7 @@ export default function NewChat() {
   const [initial, setInitial] = useState<{ text?: string; images?: Picked[] } | undefined>()
   // The screen unmounts when it closes: a choice made without sending is gone the next time (default again).
   const [model, setModel] = useState(DEFAULT_MODEL)
+  const [label, setLabel] = useState<string | null>(null)
   const models = useModelOptions()
   useEffect(() => {
     const d = takeSharedDraft()
@@ -42,6 +44,7 @@ export default function NewChat() {
       </View>
       <View className="flex-1 justify-end gap-3 p-4">
         <Text className="text-sm text-muted-foreground">{t('Hermes startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')}</Text>
+        <LabelPicker value={label} onChange={setLabel} />
         {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
       </View>
       <View>
@@ -50,7 +53,7 @@ export default function NewChat() {
           initial={initial}
           placeholder={t('Worum geht es?')}
           onSend={async (msg) => {
-            const s = await createChat({ ...msg, ...decodeChoice(model) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
+            const s = await createChat({ ...msg, ...decodeChoice(model), ...(label ? { label } : {}) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
             if (!s) return false
             showThread(s.id, { replace: true })
           }}

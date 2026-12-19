@@ -43,6 +43,7 @@ supersedes it and says so.
 | [0035](0035-mat-least-privilege-own-memory.md) | Mat's profile: read-only data sources, his own memory and skills, his model in his profile | Accepted |
 | [0036](0036-mat-runs-in-his-profile-over-the-gateway.md) | Mat's runs over the gateway: every call names his profile; refusals pause the runs; tool lists in every state | Accepted |
 | [0037](0037-mat-as-an-assistant-built-in-policy.md) | Mat as an assistant: built-in non-negotiable post policy and authority, action buttons on posts, local Hermes administration, data-source overrides; addendum 0.12.1: questions bypass the budget, learned rules checked, verbatim relay, Agentbox UI administration, rules in the UI language, tool-less dry runs | Accepted |
+| [0038](0038-projects-and-labels.md) | Projects and labels: Hermes Projects of the main profile split the board (chats run in the project folder), one label per card, a label's bot profile gets the card by `delegate_task` through the agentbox-labels delegation backend | Accepted |
 
 ## Adding a record
 

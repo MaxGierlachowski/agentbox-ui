@@ -106,6 +106,19 @@ the backend writes:
 
 Claude Code and Codex configs are never written. The entry is locked in the library tab.
 
+## Projects and labels
+
+Nothing to configure ([ADR 0038](decisions/0038-projects-and-labels.md)). Projects live in Hermes
+(`<HERMES_HOME>/projects.db`, written through the gateway); new project folders go to `~/projects/<slug>`. Labels
+live in `board.json` (`labels`, `cardLabels`, `labelSent`). Once a label names a bot, the backend writes to the
+served profile:
+
+- `<HERMES_HOME>/plugins/agentbox-labels/` (`plugin.yaml`, `__init__.py`), enabled with
+  `hermes plugins enable agentbox-labels` (`plugins.enabled` in `config.yaml`).
+- `delegation.backend: agentbox-labels` and `delegation.backends.agentbox-labels.profiles` (the bot profiles and
+  their labels) in `config.yaml`. A `delegation.backend` other than `default` is never replaced. Remove both
+  keys and disable the plugin to undo it; the backend wires it again only while a label has a bot.
+
 ## The system bot "Mat"
 
 Runtime settings, not environment variables: **Settings → Mat** in the app, stored in
