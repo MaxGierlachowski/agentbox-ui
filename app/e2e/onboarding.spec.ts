@@ -21,6 +21,7 @@ for (const form of ['desktop', 'phone'] as const) {
     test.skip(info.project.name !== 'chromium' && !!process.env.SHOTS_DIR, 'screenshots once')
     const { ctx, page } = await open(browser, baseURL, form)
     const shots = process.env.SHOTS_DIR
+    if (shots) test.setTimeout(90_000)
     for (const [n, step] of STEPS.entries()) {
       await expect(page.getByTestId(`onboarding-${step}`)).toBeVisible({ timeout: 20_000 })
       if (step === 'autonomy') await page.getByTestId('onb-autonomy-cautious').click()
