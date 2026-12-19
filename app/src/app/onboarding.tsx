@@ -6,13 +6,14 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
-import { ArrowLeft, Bell, Blocks, Bot, CheckCircle2, Inbox, LayoutGrid, Lock, MessagesSquare, MonitorSmartphone, Puzzle, ShieldCheck, Smartphone, Sparkles } from 'lucide-react-native'
+import { ArrowLeft, Bell, Blocks, Inbox, LayoutGrid, Lock, MessagesSquare, MonitorSmartphone, Puzzle, ShieldCheck, Sparkles } from 'lucide-react-native'
 import type { HermesSettings, LabelColor } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { Banner, Chip, Choice, Feature, Orb, Progress, Rise, useCycle } from '@/components/onboarding/parts'
+import { Chip, Choice, Feature, Progress, Rise, useCycle } from '@/components/onboarding/parts'
+import { AutonomyScene, Backdrop, ConnectScene, DevicesScene, HowScene, MatScene, NotifyScene, ProjectScene, ReadyScene, SCENE, ToolsScene, TourScene, WelcomeScene } from '@/components/onboarding/stages'
 import { createLabel, createProject, getState, loadBotSettings, saveBotSettings, setPrefs, toast, useStore } from '@/lib/store'
 import { capabilityLabel, updatePlugin } from '@/lib/plugins'
 import { setupNotifications } from '@/lib/notify'
@@ -37,6 +38,7 @@ const TOUR = [
   { icon: Blocks, label: 'Skills & MCPs', text: 'Was dein Assistent kann und womit er arbeitet.' },
   { icon: Puzzle, label: 'Plugins', text: 'Zusätze wie Mail oder Kalender, jeweils als eigener Tab.' },
 ]
+const AUTONOMY_LABEL = { cautious: 'Vorsichtig', normal: 'Normal', full: 'Voll' } as const
 const FIRST_TASKS = ['Plan unser Wochenende in Lissabon', 'Erinnere mich jeden Freitag an den Wochenrückblick', 'Fasse meine Woche zusammen']
 
 /** What the user picked so far; saved step by step when they go on. */
@@ -66,7 +68,8 @@ type Step = {
 }
 
 export default function Onboarding() {
-  const desktop = layoutFor(useWindowDimensions().width) === 'desktop'
+  const { width, height } = useWindowDimensions()
+  const desktop = layoutFor(width) === 'desktop'
   const plugins = useStore((s) => s.plugins)
   const hasPlaces = useStore((s) => !!s.places)
   const [d, setD] = useState<Draft>({
@@ -85,19 +88,12 @@ export default function Onboarding() {
     {
       id: 'welcome', title: t('Dein Assistent, der mitdenkt.'), next: t("Los geht's"),
       text: t('Agentbox erledigt Aufgaben für dich, behält den Überblick und meldet sich, wenn es dich braucht.'),
-      visual: (
-        <View className="items-center gap-3">
-          <Orb label="A" />
-          <View className="flex-row flex-wrap justify-center gap-2">
-            {['Tisch für Samstag wartet', '3 Aufgaben laufen', 'Wochenrückblick fertig'].map((c, i) => <Rise key={c} index={i + 2}><Chip text={t(c)} dot={['bg-warning', 'bg-info', 'bg-success'][i]} /></Rise>)}
-          </View>
-        </View>
-      ),
+      visual: <WelcomeScene />,
     },
     {
       id: 'connected', title: t('Verbunden mit deiner Agentbox'), next: t('Fortfahren'),
       text: t('Alles läuft auf deiner eigenen Box. Die Verbindung ist verschlüsselt, ohne Einrichtung.'),
-      visual: <View className="h-24 w-24 items-center justify-center rounded-3xl border border-white/15 bg-white/10"><Icon as={ShieldCheck} size={44} color="#8b89ff" /></View>,
+      visual: <ConnectScene phone={!desktop} />,
       body: (
         <View className="gap-4">
           <Feature icon={Lock} title={t('Ende zu Ende verschlüsselt')} />
@@ -108,16 +104,7 @@ export default function Onboarding() {
     },
     {
       id: 'how', title: t('So arbeitet Agentbox'), next: t('Fortfahren'),
-      visual: (
-        <View className="w-full max-w-sm gap-3">
-          <View className="self-end rounded-2xl rounded-br-sm bg-primary px-4 py-2.5"><Text className="text-white">{t('Plan unser Wochenende in Lissabon')}</Text></View>
-          <View className="gap-2 rounded-xl border border-white/10 bg-white/5 p-3">
-            <Text className="text-xs font-medium uppercase text-white/50">{t('Läuft')}</Text>
-            <Text className="font-medium text-white">{t('Wochenende Lissabon')}</Text>
-            <View className="flex-row flex-wrap gap-2"><Chip text={t('Hotels vergleichen')} /><Chip text={t('Flug buchen?')} dot="bg-warning" /></View>
-          </View>
-        </View>
-      ),
+      visual: <HowScene />,
       body: (
         <View className="gap-4">
           <Feature icon={MessagesSquare} title={t('Du schreibst, was du brauchst')} text={t('Ganz normal, wie an einen Menschen.')} />
@@ -129,11 +116,11 @@ export default function Onboarding() {
     {
       id: 'mat', title: t('Das ist {name}', { name }), next: t('{name} einschalten', { name }), skip: t('Ohne {name} weiter', { name }), hidden: !d.bot,
       text: t('{name} behält dein Board im Blick, räumt auf und fragt nach, bevor etwas Wichtiges passiert.', { name }),
-      visual: <Orb label={name.slice(0, 1)} size={84} />,
+      visual: <MatScene name={name} />,
     },
     {
       id: 'autonomy', title: t('Wie selbstständig soll {name} sein?', { name }), next: t('Fortfahren'), hidden: !d.bot || !d.botOn,
-      visual: <Orb label={name.slice(0, 1)} size={64} />,
+      visual: <AutonomyScene name={name} level={d.autonomy} levelLabel={t(AUTONOMY_LABEL[d.autonomy])} />,
       body: (
         <View className="gap-3">
           {([
@@ -159,14 +146,7 @@ export default function Onboarding() {
     {
       id: 'project', title: t('Ordnung von Anfang an'), next: t('Projekt anlegen'), skip: t('Überspringen'), hidden: !hasPlaces,
       text: t('Ein Projekt ist ein eigenes Board. Labels sortieren die Karten darin.'),
-      visual: (
-        <View className="w-full max-w-sm gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
-          <Text className="font-semibold text-white">{d.project || t('Projekt')}</Text>
-          <View className="flex-row flex-wrap gap-2">
-            {LABELS.filter((l) => d.labels.includes(l.name)).map((l) => <Chip key={l.name} text={t(l.name)} dot={LABEL_DOT[l.color]} />)}
-          </View>
-        </View>
-      ),
+      visual: <ProjectScene project={d.project} labels={LABELS} on={d.labels} />,
       body: (
         <View className="gap-4">
           <Input value={d.project} onChangeText={(v) => patch({ project: v })} placeholder={t('Name des Projekts')} testID="onb-project-name" />
@@ -188,15 +168,7 @@ export default function Onboarding() {
       id: 'tools', title: t('Was soll dein Assistent noch können?'), skip: d.plugins.length ? t('Ohne Zusätze weiter') : undefined,
       next: d.plugins.length ? t('{n} einschalten', { n: d.plugins.length }) : t('Fortfahren'),
       text: offered.length ? t('Zusätze bringen eigene Tabs und Fähigkeiten mit. Du kannst sie jederzeit in den Einstellungen ändern.') : t('Alle Zusätze sind schon eingeschaltet. Neue findest du unter Einstellungen → Plugins.'),
-      visual: (
-        <View className="flex-row flex-wrap justify-center gap-3">
-          {(offered.length ? offered : plugins).slice(0, 6).map((p) => (
-            <View key={p.id} className={cn('h-14 w-14 items-center justify-center rounded-2xl border web:transition-colors', d.plugins.includes(p.id) || p.enabled ? 'border-onb-glow bg-onb-glow/20' : 'border-white/10 bg-white/5')}>
-              <Icon as={Puzzle} size={22} color="#fff" />
-            </View>
-          ))}
-        </View>
-      ),
+      visual: <ToolsScene name={name} tools={(offered.length ? offered : plugins).map((p) => ({ id: p.id, name: p.name, on: p.enabled || d.plugins.includes(p.id) }))} />,
       body: (
         <View className="gap-3">
           {offered.map((p) => (
@@ -218,13 +190,7 @@ export default function Onboarding() {
     {
       id: 'notifications', title: t('Nichts verpassen'), next: t('Mitteilungen erlauben'), skip: t('Später'),
       text: t('Agentbox meldet sich nur, wenn es wirklich etwas für dich gibt.'),
-      visual: (
-        <View className="w-full max-w-sm gap-2">
-          {[['Tisch für Samstag', 'Reserviert für 19:30, vier Personen.'], ['Erinnerung', 'Herr Berger zurückrufen.'], ['Fertig: Wochenrückblick', 'Fünf Punkte für deine Woche.']].map(([a, b], i) => (
-            <Rise key={a} index={i + 1}><Banner title={t(a)} text={t(b)} /></Rise>
-          ))}
-        </View>
-      ),
+      visual: <NotifyScene items={[['Tisch für Samstag', 'Reserviert für 19:30, vier Personen.'], ['Erinnerung', 'Herr Berger zurückrufen.'], ['Fertig: Wochenrückblick', 'Fünf Punkte für deine Woche.']]} />,
       body: (
         <View className="gap-1">
           {([['automations', 'Erinnerungen und Ergebnisse'], ['agents', 'Fragen und Freigaben'], ['systemBot', 'Hinweise von {name}']] as const).map(([key, label]) => (
@@ -246,18 +212,12 @@ export default function Onboarding() {
       text: desktop || isDesktop
         ? t('Öffne auf deiner Agentbox „Gerät koppeln“ oder starte {cmd}, und scanne den QR-Code mit der Agentbox-App.', { cmd: 'agentbox-ui pair' })
         : t('Mit der Desktop-App für Mac und Windows hast du dein Board auch am Rechner. Koppeln geht dort mit einem QR-Code.'),
-      visual: (
-        <View className="flex-row items-center gap-6">
-          <View className="h-20 w-28 items-center justify-center rounded-xl border border-white/15 bg-white/5"><Icon as={MonitorSmartphone} size={30} color="#fff" /></View>
-          <View className="h-px w-10 bg-onb-glow" />
-          <View className="h-24 w-14 items-center justify-center rounded-2xl border border-white/15 bg-white/5"><Icon as={Smartphone} size={24} color="#fff" /></View>
-        </View>
-      ),
+      visual: <DevicesScene />,
     },
     {
       id: 'ready', title: t('Startklar.'), next: t('Aufgabe starten'), skip: t('Zum Board'),
       text: t('Womit soll dein Assistent anfangen?'),
-      visual: <View className="h-24 w-24 items-center justify-center rounded-full bg-success/20"><Icon as={CheckCircle2} size={48} color="#34d399" /></View>,
+      visual: <ReadyScene name={name} />,
       body: (
         <View className="gap-3">
           {FIRST_TASKS.map((x) => <Choice key={x} icon={Sparkles} title={t(x)} selected={d.task === x} onPress={() => patch({ task: x })} />)}
@@ -320,55 +280,53 @@ export default function Onboarding() {
     </View>
   )
 
+  // The scene keeps its 360 × 420 design; it grows on a desktop and shrinks on a phone with a form below.
+  const scale = desktop ? Math.min(1.35, (height - 120) / SCENE.height) : Math.min((width - 40) / SCENE.width, step.body ? 0.6 : 0.85)
+  const scene = (
+    <Rise key={`${step.id}-visual`} index={1}>
+      <View style={{ width: SCENE.width * scale, height: SCENE.height * scale }} className="items-center justify-center">
+        <View style={{ transform: [{ scale }] }}>{step.visual}</View>
+      </View>
+    </Rise>
+  )
+
   return (
     <SafeAreaView className="flex-1 bg-onb-stage" testID={`onboarding-${step.id}`}>
-      <View className={cn('flex-1', desktop ? 'px-10 py-6' : 'px-5 py-3')}>
-        {top}
-        {desktop ? (
-          <View className="flex-1 flex-row gap-12 pt-6">
-            <ScrollView className="max-w-[520px] flex-1" contentContainerClassName="flex-grow justify-center gap-8 py-6">
+      {desktop ? (
+        <View className="flex-1 flex-row">
+          <View className="w-[600px] border-r border-white/10 px-14 py-6">
+            {top}
+            <ScrollView className="flex-1" contentContainerClassName="flex-grow justify-center gap-8 py-6">
               {head}
               {body}
               {actions}
             </ScrollView>
-            <View className="flex-1 items-center justify-center rounded-3xl border border-white/10 bg-white/[0.03] p-10">
-              <Rise key={`${step.id}-visual`} index={1}><View style={{ transform: [{ scale: 1.4 }] }}>{step.visual}</View></Rise>
-            </View>
           </View>
-        ) : (
-          <>
-            <ScrollView className="flex-1" contentContainerClassName="flex-grow justify-center gap-8 py-6" keyboardShouldPersistTaps="handled">
-              <Rise key={`${step.id}-visual`} className="items-center">{step.visual}</Rise>
-              {head}
-              {body}
-            </ScrollView>
-            {actions}
-          </>
-        )}
-      </View>
+          <View className="flex-1 items-center justify-center overflow-hidden">
+            <Backdrop />
+            {scene}
+          </View>
+        </View>
+      ) : (
+        <View className="flex-1 px-5 py-3">
+          {top}
+          <ScrollView className="flex-1" contentContainerClassName="flex-grow justify-center gap-6 py-4" keyboardShouldPersistTaps="handled">
+            <View className="items-center overflow-hidden rounded-3xl">
+              <Backdrop />
+              {scene}
+            </View>
+            {head}
+            {body}
+          </ScrollView>
+          {actions}
+        </View>
+      )}
     </SafeAreaView>
   )
 }
 
 /** The header tabs, one after another highlighted with what each is for (tap one to stop the cycle). */
 function Tour() {
-  const [i, pick] = useCycle(TOUR.length)
-  const tab = TOUR[i]
-  return (
-    <View className="w-full max-w-md gap-4">
-      <View className="flex-row flex-wrap justify-center gap-1 rounded-xl border border-white/10 bg-white/5 p-1">
-        {TOUR.map((x, n) => (
-          <Pressable key={x.label} testID={`onb-tour-${n}`} onPress={() => pick(n)} className={cn('flex-row items-center gap-1.5 rounded-lg px-2.5 py-1.5 web:transition-colors', n === i ? 'bg-onb-glow/25' : 'web:hover:bg-white/10')}>
-            <Icon as={x.icon} size={14} color={n === i ? '#fff' : 'rgba(255,255,255,0.6)'} />
-            <Text className={cn('text-sm', n === i ? 'font-medium text-white' : 'text-white/60')}>{t(x.label)}</Text>
-          </Pressable>
-        ))}
-      </View>
-      <Rise key={i} className="flex-row items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-4">
-        <Icon as={tab.icon} size={22} color="#8b89ff" />
-        <Text className="flex-1 leading-5 text-white/80">{t(tab.text)}</Text>
-      </Rise>
-      <View className="flex-row items-center justify-center gap-1.5"><Icon as={Bot} size={14} color="rgba(255,255,255,0.5)" /><Text className="text-xs text-white/50">{t('Tippe auf einen Tab')}</Text></View>
-    </View>
-  )
+  const [at, pick] = useCycle(TOUR.length)
+  return <TourScene tabs={TOUR} at={at} onPick={pick} />
 }

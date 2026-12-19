@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils'
 const GLOW = '#8b89ff'
 export const EASE = Easing.bezier(0.2, 0.8, 0.2, 1)
 let reduceMotion = false
+/** The system asks for less motion: loops stay still, entrances are instant. */
+export const lessMotion = () => reduceMotion
 AccessibilityInfo.isReduceMotionEnabled?.().then((v) => { reduceMotion = v }).catch(() => {})
 
 /** Fades in and rises 12 px, after `index` × 60 ms. */
@@ -42,8 +44,9 @@ export function Orb({ size = 96, label }: { size?: number; label?: string }) {
   return (
     <View style={{ width: size * 1.6, height: size * 1.6 }} className="items-center justify-center">
       <Animated.View style={{ position: 'absolute', borderRadius: size, backgroundColor: GLOW, width: size * 1.5, height: size * 1.5, opacity: glow, transform: [{ scale }] }} />
-      <View className="items-center justify-center rounded-full border border-white/20 bg-primary" style={{ width: size, height: size }}>
-        {!!label && <Text className="font-semibold text-white" style={{ fontSize: size * 0.36 }}>{label}</Text>}
+      <View className="items-center justify-center overflow-hidden rounded-full border border-white/25 bg-primary" style={{ width: size, height: size, boxShadow: `0 0 ${size * 0.6}px ${GLOW}99` }}>
+        <View className="absolute rounded-full bg-white/25" style={{ width: size * 0.9, height: size * 0.9, top: -size * 0.35, left: -size * 0.2 }} />
+        {!!label && <Text className="font-bold text-white" style={{ fontSize: size * 0.4 }}>{label}</Text>}
       </View>
     </View>
   )

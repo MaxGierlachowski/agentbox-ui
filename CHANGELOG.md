@@ -5,6 +5,18 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.14.1 – 2026-12-19
+
+**App only** (no backend change; works with the 0.13.0 backend).
+
+In short:
+- **Onboarding with more life:** the right half of every step is now an animated scene in the style of the Doop
+  frames: a dark stage with grid, drifting glow and glass cards; Mat as a glowing orb with orbit rings and floating
+  status chips, a beam from this device to the box, the path from your message to the agents, Mat typing its hello,
+  a live preview of how Mat reaches out at the chosen autonomy, a clickable app window for the tour, the new board
+  whose cards fade with their labels, add-ons linked to Mat by running beams, notifications sliding in onto a dock
+  badge, and confetti at the end. Respects reduced motion.
+
 ## 0.14.0 – 2026-12-19
 
 **App only** (no backend change; works with the 0.13.0 backend).
