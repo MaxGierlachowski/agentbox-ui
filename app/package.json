@@ -77,7 +77,8 @@
     "aab": "cd android && ./gradlew app:bundleRelease",
     "release:android": "scripts/release-android.sh",
     "eas-build-post-install": "scripts/eas-build-post-install.sh",
-    "test:ui": "playwright test"
+    "test:ui": "playwright test",
+    "onboarding:scene": "node scripts/onboarding-scene.mjs"
   },
   "private": true
 }
