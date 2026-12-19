@@ -1180,4 +1180,12 @@ export const EN: Record<string, string> = {
   "Türkis": "Teal",
   "Blau": "Blue",
   "Violett": "Violet",
+  "Nichts läuft gerade.": "Nothing running right now.",
+  "Heute gemeldet": "Reported today",
+  "Heute noch nichts gemeldet.": "Nothing reported today yet.",
+  "Gut": "Good",
+  "Schlecht": "Bad",
+  "blockiert": "blocked",
+  "Hermes Kanban": "Hermes Kanban",
+  "{n} offene Freigaben oder Rückfragen": "{n} open approvals or questions",
 }
