@@ -26,7 +26,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { inQuietHours } from './settings.mjs';
-import { BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, judge, LEARNED_CHECK, parseRuleJudge, policyLines, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './mat-policy.mjs';
+import { BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './mat-policy.mjs';
 
 export const ACTOR = 'system-bot';
 // 0.12.0 (ADR 0037): silent | act (did it within autonomy: logged) | ask | propose | release; 'report' is the old 'act'.
@@ -51,6 +51,7 @@ const CONVO_MESSAGES_MAX = 200;
 export const PENDING_DAYS = 7;
 const PENDING_MAX = 30;
 const REJECTED_MAX = 20;
+const IGNORE_CHECK_MS = 3600e3; // how often the ignored-post sweep runs (0.13)
 // Gateway refusals in a row before the runs pause, and how long a pause lasts (doubling up to the max).
 export const REFUSALS_TO_PAUSE = 3;
 export const PAUSE_MIN = 15 * 60e3;
@@ -346,6 +347,7 @@ export class SystemBot {
     this.data.paused ||= null; // { at, until, code, detail, count, backoff } while runs pause after refusals
     this.data.pending ||= []; // posts the daily budget held back (0.12.1), oldest first
     this.data.rejected ||= []; // rules Mat wanted to learn that the check refused (0.12.1), newest first
+    this.data.reactions ||= {}; // postId -> { reaction: 'up'|'down', at } (0.13 swipe ratings)
     for (const c of Object.values(this.data.convos)) if (c.running) { c.running = false; c.error = 'interrupted by a restart'; }
     this.#migrateRules();
     this.#checkLearned();
@@ -354,6 +356,12 @@ export class SystemBot {
     this.timer = null;
     this.#dropStale();
     this.schedule();
+    // The ignored-post sweep runs on its own hourly clock (not the event-driven queue): a card can go quiet for
+    // days with no new event ever arriving to trigger `tick()`.
+    if (timers) {
+      this.ignoreTimer = setInterval(() => this.checkIgnored().catch((err) => this.logLine(`system-bot: ignored-post check: ${err.message}`)), IGNORE_CHECK_MS);
+      this.ignoreTimer.unref?.();
+    }
   }
 
   // 0.12.0: user rules that only repeated the built-in policy (set as a stopgap before it existed) go, matched by
@@ -781,6 +789,73 @@ export class SystemBot {
   }
 
   post(postId) { return this.data.posts.find((x) => x.postId === postId) || null; }
+
+  // ---------- swipe ratings: 👍/👎 and the ignored-post signal (0.13, ADR 0037 extension) ----------
+
+  /**
+   * Records a one-tap reaction to one of Mat's own posts: 👍/👎, independent of how (or whether) the post was
+   * answered (yes/no/later/act keep working the same; a reaction is an extra signal, never exclusive with them).
+   * Feeds the same feedback loop as every other reaction (the caller publishes a `feedback` event). Returns
+   * whether it was recorded (false for an unknown post or reaction).
+   */
+  react(postId, reaction) {
+    if (!REACTIONS.includes(reaction)) return false;
+    const p = this.post(postId);
+    if (!p) return false;
+    this.data.reactions[postId] = { reaction, at: this.now() };
+    this.#log({ key: p.key, ...(p.cardId ? { cardId: p.cardId } : {}), outcome: 'reaction', postId, reaction, reason: `the user tapped ${reaction === 'up' ? '👍' : '👎'}` });
+    this.save();
+    return true;
+  }
+
+  /** The reaction on one post ('up'/'down'), or null when there is none. */
+  reactionOf(postId) { return this.data.reactions[postId]?.reaction || null; }
+
+  /**
+   * The soft "Nein" candidate sweep (design doc §7): a post that sat `IGNORE_AFTER_MS` or longer with no
+   * reaction, still open (not answered, not withdrawn) offers "Seltener so etwas?" once — never again for the
+   * same post, and the offer itself is excluded from being swept a second time. Deterministic, no model call:
+   * the question is canned and goes through the normal post pipeline (dedupe, budget; 'ask' is budget-exempt).
+   * Returns how many nudges were posted.
+   */
+  async checkIgnored() {
+    const cutoff = this.now() - IGNORE_AFTER_MS;
+    const due = this.data.posts.filter((p) => !p.ignoredAt && !p.nudge && !p.closed && !this.data.reactions[p.postId] && p.at <= cutoff && this.isPosted(p.postId));
+    for (const p of due) {
+      p.ignoredAt = this.now();
+      const message = 'Das hast du länger nicht beantwortet oder bewertet. Seltener so etwas?';
+      const reason = 'ignored-post nudge (48h+, no reaction, no answer)';
+      const fingerprint = hash(['ignored', p.postId]);
+      const base = { key: p.key, types: ['ignored'], title: p.key, involve: 'ask', confidence: 100, reason, actions: 0, ...(p.cardId ? { cardId: p.cardId } : {}) };
+      const limit = this.limit({ key: p.key, fingerprint, involve: 'ask' });
+      if (limit.action === 'refuse') { this.#log({ ...base, outcome: limit.reason, message }); continue; }
+      const item = { key: p.key, title: p.key, involve: 'ask', message, cardId: p.cardId || null, cardTitle: null, choices: [], acted: [], runId: null, reason, match: p.match, fingerprint };
+      const postId = await this.#publish(item, base, limit);
+      const np = postId && this.post(postId);
+      if (np) np.nudge = true; // never itself swept again
+    }
+    if (due.length) this.save();
+    return due.length;
+  }
+
+  /**
+   * The export for EVE's own learning loop (design doc §7, `GET /api/feedback`): one entry per post of Mat's
+   * own (the ignored-post nudges themselves are excluded — they are about a post, not a post to react to),
+   * with its 👍/👎 (or none) and whether it was ever offered the ignored-post nudge.
+   */
+  feedback() {
+    return this.data.posts.filter((p) => !p.nudge).map((p) => ({
+      postId: p.postId,
+      cardId: p.cardId || null,
+      key: p.key,
+      involve: p.involve,
+      at: p.at,
+      reaction: this.data.reactions[p.postId]?.reaction || null,
+      reactedAt: this.data.reactions[p.postId]?.at || null,
+      ignored: !!p.ignoredAt,
+      ignoredAt: p.ignoredAt || null,
+    }));
+  }
 
   // ---------- muting: "you do not need to tell me this" ----------
 
