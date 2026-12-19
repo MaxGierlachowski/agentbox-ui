@@ -1,7 +1,7 @@
 // Live dictation in the composer (lib/dictation.web.ts): the words appear in the field while they are
 // spoken and stay there to be edited and sent. Where the recognizer refuses or does not exist, the
 // microphone records a voice message as before. The browser's recognizer is replaced by a fake that the
-// test speaks through; getUserMedia gives a silent stream. With SHOTS_DIR set, screenshots while
+// test speaks through; microphone and recorder are fakes too. With SHOTS_DIR set, screenshots while
 // dictating at 1440×900 and 390×844: $SHOTS_DIR/<project>-<size>-dictation.png.
 import { expect, test, type Page } from '@playwright/test'
 
@@ -12,14 +12,24 @@ type Speak = { results: [string, boolean][] }
 async function fakeSpeech(page: Page, mode: 'works' | 'refused' | 'missing') {
   await page.addInitScript((mode) => {
     const w = window as unknown as Record<string, unknown>
-    navigator.mediaDevices.getUserMedia = async () => {
-      const ctx = new AudioContext()
-      const osc = ctx.createOscillator()
-      const dest = ctx.createMediaStreamDestination()
-      osc.connect(dest)
-      osc.start()
-      return dest.stream
+    // A microphone and a recorder that need no audio device (WebKit's test build has none).
+    const stream = { getTracks: () => [{ stop() {} }] }
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => stream } })
+    class FakeMediaRecorder {
+      static isTypeSupported = (type: string) => type.startsWith('audio/webm')
+      state = 'inactive'
+      mimeType = 'audio/webm'
+      ondataavailable: ((e: unknown) => void) | null = null
+      onstop: (() => void) | null = null
+      onerror: ((e: unknown) => void) | null = null
+      start() { this.state = 'recording' }
+      stop() {
+        this.state = 'inactive'
+        this.ondataavailable?.({ data: new Blob([new Uint8Array(2000)], { type: 'audio/webm' }) })
+        this.onstop?.()
+      }
     }
+    w.MediaRecorder = FakeMediaRecorder
     delete w.SpeechRecognition
     delete w.webkitSpeechRecognition
     if (mode === 'missing') return
