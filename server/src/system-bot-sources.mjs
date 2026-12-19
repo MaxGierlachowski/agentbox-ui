@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { SERVER_NAME as BOARD_SERVER } from './mcp-register.mjs';
+import { parseHermesYaml, parseHermesDoc } from './library/fsutil.mjs';
 
 export const STATE_FILE = 'agentbox-ui-bot.json';
 const CACHE_FILE = path.join('cache', 'mcp_schema_cache.json');
@@ -137,7 +138,7 @@ const grantsOf = (state) => (state.grants && typeof state.grants === 'object' ? 
 
 function readDoc(file) {
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const doc = YAML.parseDocument(text, { keepSourceTokens: true });
+  const doc = parseHermesDoc(text, { keepSourceTokens: true });
   if (doc.errors.length) throw new Error(`${file} does not parse: ${doc.errors[0].message}`);
   if (!YAML.isMap(doc.contents)) doc.contents = doc.createNode({});
   return doc;
@@ -149,7 +150,7 @@ function writeDoc(file, doc) {
 }
 const plain = (n) => (n && typeof n.toJSON === 'function' ? n.toJSON() : n);
 const isOn = (c) => !(c && typeof c === 'object' && (c.enabled === false || String(c.enabled).toLowerCase() === 'false' || c.disabled === true));
-const servers = (file) => { try { return YAML.parse(fs.readFileSync(file, 'utf8'))?.mcp_servers || {}; } catch { return {}; } };
+const servers = (file) => { try { return parseHermesYaml(fs.readFileSync(file, 'utf8'))?.mcp_servers || {}; } catch { return {}; } };
 
 /** Tools Hermes listed for each server of a home (its schema cache): { [server]: { tools, at } }. */
 export function cachedTools(home) {
