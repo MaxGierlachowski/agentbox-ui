@@ -101,6 +101,15 @@ const FYI = [
 export const isFyi = (text) => FYI.some((re) => re.test(String(text || '')));
 
 /**
+ * Mat swipe ratings (0.13 extension, ADR 0037): a post sitting unanswered and unreacted this long is a soft
+ * "Nein" candidate (`SystemBot#checkIgnored`); offered once, never repeat-nagged for the same post.
+ */
+export const IGNORE_AFTER_MS = 48 * 3600e3;
+
+/** One-tap reactions a post of Mat's can carry, independent of how (or whether) it was answered. */
+export const REACTIONS = ['up', 'down'];
+
+/**
  * The built-in post policy on one parsed decision (pure): what happens to it.
  * @param {{ involve: string, message?: string, actions?: object[] }} d
  * @param {{ feedback?: boolean }} [o]
