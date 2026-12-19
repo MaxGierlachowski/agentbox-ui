@@ -241,6 +241,9 @@ function AboutSection() {
         <InfoRow label={t('Version')} value={String(Constants.expoConfig?.version || '–')} />
         <InfoRow label={t('Lizenz')} value="MIT" />
         <InfoRow label={t('Laufzeit')} value={libraryInfo()} />
+        <SettingRow label={t('Einführung')}>
+          <Button variant="outline" size="sm" testID="settings-onboarding" onPress={() => router.push('/onboarding')}><Text>{t('Noch einmal ansehen')}</Text></Button>
+        </SettingRow>
       </SettingsGroup>
       {D && (
         <SettingsGroup title={t('Tastenkürzel')}>

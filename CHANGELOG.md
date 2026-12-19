@@ -5,6 +5,23 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.14.0 – 2026-12-19
+
+**App only** (no backend change; works with the 0.13.0 backend).
+
+In short:
+- **First-start onboarding:** after the first connection, eleven steps on phone, web and desktop introduce
+  Agentbox for everyone, not only developers: what it does, Mat and how independent it may be, the tabs, a first
+  project with labels, add-ons, notifications, the second device and a first task. Every choice is saved for real
+  (Mat on or off and its autonomy, the project and its labels, plugins switched on, push categories and the system
+  permission); the first task opens *Neuer Chat* with its text. Skip at any time; Settings → About shows it again.
+
+### Details
+- Designed in Doop (`feature/agentbox-ui-onboarding`), handoff in `design-changes/agentbox-ui-onboarding.md`.
+- `app/onboarding.tsx`, `components/onboarding/parts.tsx`, `lib/onboarding.ts` (flag `hk_onboarded`); new Tailwind
+  colours `onb.stage` and `onb.glow`. Demo: `/demo?onboarding=1`.
+- UI test `e2e/onboarding.spec.ts` (all steps on phone and desktop, Mat off skips its autonomy step, skip).
+
 ## 0.13.0 – 2026-12-19
 
 **Backend changed** (deploy the backend). Hermes with Projects (v0.23 or later) for projects; without it the board
