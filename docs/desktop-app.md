@@ -28,6 +28,13 @@ Coming from *Hermes UI.app* (up to 0.8.0): install *Agentbox UI.app* and delete 
 the same bundle id, so pairing, settings, data and permissions carry over
 ([legacy-identifiers.md](legacy-identifiers.md)); quit the old app first, it uses the same port.
 
+## Updates
+
+No in-app updater yet: install the new DMG over the old app (same bundle id, so pairing, settings and permissions
+stay). The built-in backend is part of the app and updates with it; a backend the app connects to updates on its
+own ([self-hosting.md](self-hosting.md#updating)). Plan for an in-app updater:
+[ADR 0039, Later](decisions/0039-updating-a-self-hosted-backend.md#later).
+
 ## Permissions (microphone, camera, notifications)
 
 macOS asks once per permission, the first time the app needs it:

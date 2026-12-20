@@ -5,6 +5,18 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.**
+
+- **Updates without GitHub by hand** ([ADR 0039](docs/decisions/0039-updating-a-self-hosted-backend.md)):
+  `agentbox-ui update` brings a git checkout to the newest published release (fast-forward to its tag, `npm ci`,
+  build, restart of the LaunchAgent / systemd user unit; refuses local changes, rolls back a failed build);
+  `--check` only reports. A backend running from a checkout looks once a day and puts "Agentbox UI X.Y.Z is
+  available" into the inbox (`AGENTBOX_UI_UPDATE_CHECK=off`). `server/scripts/update-schedule.mjs` prints a nightly
+  LaunchAgent or systemd timer for unattended updates. New settings `AGENTBOX_UI_UPDATE_CHECK`,
+  `AGENTBOX_UI_UPDATE_REPO`, `AGENTBOX_UI_UPDATE_PRERELEASE`.
+
 ## 0.16.2 – 2026-12-20
 
 **App only** (no backend change; works with the 0.13.0 backend). New phone build (0.16.2, build 27).

@@ -2,7 +2,7 @@
 // agentbox-ui CLI: `serve` runs the headless backend (API + live stream on 127.0.0.1, optional UI and
 // remote access); `pair` prints a one-time pairing link + QR for a phone/tablet; `status` shows state;
 // `notify` puts a message from a script into the inbox (POST /api/notify); `mcp` is the built-in MCP server
-// (stdio) that lets chats manage the board (ADR 0031).
+// (stdio) that lets chats manage the board (ADR 0031); `update` brings a git checkout to the newest release (ADR 0039).
 
 import QRCode from 'qrcode';
 import { loadConfig } from '../src/config.mjs';
@@ -21,6 +21,10 @@ Usage:
                               AGENTBOX_UI_NOTIFY_TOKEN if set, else AGENTBOX_UI_TOKEN
   agentbox-ui mcp               MCP server on stdin/stdout: board tools for Hermes chats (built into every
                               Hermes profile's config.yaml; see docs/features.md "Board tools for chats")
+  agentbox-ui update [--check] [--yes] [--pre] [--no-restart] [--service <name>]
+                              update this git checkout to the newest release: fast-forward to its tag,
+                              npm ci, build, restart the LaunchAgent / systemd user unit (docs/self-hosting.md)
+                              --check: only report; --yes: no question (scheduled runs); --pre: rc versions too
   agentbox-ui help
 
 Options (each also as env var, see README):
@@ -109,6 +113,9 @@ if (cmd === 'serve') {
     const { version } = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
     await runStdio({ target, version });
   } catch (err) { console.error(`mcp: ${err.message}`); process.exit(1); }
+} else if (cmd === 'update') {
+  const { runUpdateCommand } = await import('../src/update-cli.mjs');
+  process.exitCode = await runUpdateCommand(rest);
 } else {
   console.log(HELP);
 }

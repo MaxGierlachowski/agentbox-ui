@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { envValue } from './env.mjs';
+import { DEFAULT_REPO } from './update.mjs';
 
 // The backend package (server/). In a checkout of the repository, ROOT is the repository root: `.env`,
 // `data/` and the built UI (`app/dist-web`, the app's web export) live there, next to server/ and app/.
@@ -192,6 +193,13 @@ export function loadConfig(argv = []) {
       // A plugin's server address from a URL setting (net:setting:<key>, ADR 0029) may be plain http to localhost /
       // 127.0.0.1 / [::1]: for a provider running on this machine (a local test instance). Off = https only.
       httpLocalhost: get('AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST', 'plugins-http-localhost', 'off') === 'on',
+    },
+    // Updates of a git checkout (src/update.mjs, ADR 0039): a daily check that puts "version X is available" into
+    // the inbox, and the repository whose GitHub Releases `agentbox-ui update` follows. prerelease: rc versions too.
+    update: {
+      check: get('AGENTBOX_UI_UPDATE_CHECK', 'update-check', 'on') !== 'off',
+      repo: get('AGENTBOX_UI_UPDATE_REPO', 'update-repo', DEFAULT_REPO),
+      prerelease: get('AGENTBOX_UI_UPDATE_PRERELEASE', 'update-prerelease', 'off') === 'on',
     },
     tailscale: { authKey: get('TS_AUTHKEY', 'ts-authkey', ''), hostname: get('TS_HOSTNAME', 'ts-hostname', 'hermes-ui') },
     // Any other key, for a bundled plugin's settings that fall back to the environment (ADR 0033): '' when unset.
