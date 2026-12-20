@@ -244,6 +244,22 @@ export class HermesGateway extends EventEmitter {
     });
   }
 
+  // Mid-turn correction into the running turn (gateway/session_busy_controls.py `session.steer`),
+  // delivered after the current tool batch finishes. `generation` is the live execution_generation this
+  // text targets (tracked from the session's events/snapshot); a stale generation, no live turn, or a
+  // managed worker answers `{ status: 'rejected', delivered: false }` instead of throwing. `timeoutMs`:
+  // the caller's own steer-timeout config (cfg.steerTimeoutMs), longer than a plain call's default — see
+  // that config's comment for why a timed-out steer must not be retried as prompt.submit.
+  async steer(id, { text, generation, attachments = [] }, timeoutMs = 30000) {
+    if (!this.subscribed.has(id)) await this.resume(id);
+    return this.call('session.steer', {
+      session_id: id,
+      text,
+      execution_generation: generation,
+      ...(attachments.length ? { attachments } : {}),
+    }, timeoutMs);
+  }
+
   async interrupt(id, executionGeneration) {
     return this.call('session.interrupt', { session_id: id, execution_generation: executionGeneration });
   }

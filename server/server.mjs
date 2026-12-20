@@ -932,8 +932,10 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   }
   board.save();
   const lv = getLive(id);
-  // Mid-turn the message waits in Hermes' queue: keep showing what the running turn does.
-  if (!sessionRunning(id, row)) {
+  const busy = sessionRunning(id, row);
+  // Mid-turn the message waits in Hermes' queue (or joins the turn via steer): keep showing what the
+  // running turn does.
+  if (!busy) {
     lv.running = true;
     lv.activity = t('started');
   }
@@ -947,18 +949,42 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
   const entry = outbox.add(id, { text: sent, afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
   let admission;
+  let steered = false;
+  let steerUnknown = false; // the steer call itself timed out: Hermes may still apply it later, never resend
+  // cfg.midTurnInput: busy + a known live generation + no voice turn (its admission shape differs) tries
+  // session.steer first; a rejection (turn ended just before delivery, a managed worker, unsupported) falls
+  // back to prompt.submit below so the message is never lost. A slash command ('/...') is never steered: it
+  // is a structured command for the next turn, not a correction to inject into the one running right now, so
+  // it always waits in the FIFO like the pre-0.17 behaviour. A steer TIMEOUT is different from a rejection:
+  // Hermes answers rejected/throws synchronously when it truly did not take the message, but a timeout only
+  // means no answer arrived in time — the steer may still land a moment later. Falling back to prompt.submit
+  // on a timeout would risk delivering it twice, so it is left 'unknown' instead and resolved later by
+  // reconcileOutbox's transcript match (src/outbox.mjs reconcile(), which does not depend on admissions at all).
+  const isSlashCommand = sent.trimStart().startsWith('/');
+  const trySteer = busy && cfg.midTurnInput === 'steer' && !audio && !isSlashCommand && typeof lv.generation === 'number';
   try {
-    admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio });
+    if (trySteer) {
+      try {
+        const res = await gateway.steer(id, { text: sent, generation: lv.generation, attachments }, cfg.steerTimeoutMs);
+        if (res?.status !== 'rejected') { admission = res; steered = true; }
+      } catch (err) {
+        if (/: timeout$/.test(err.message)) steerUnknown = true;
+        // else: unsupported_control, invalid_params, a stale claim, … : fall back to the FIFO
+      }
+    }
+    if (!steered && !steerUnknown) admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio });
     if (note) labels.markSent(id, note.key);
   } catch (err) {
     outbox.update(entry.id, { status: 'failed', error: err.message });
     broadcast('reload', { id, final: false });
     throw err;
   }
-  // queued (+ admission_id) = after the running turn, in Hermes' FIFO; streaming = started a turn now;
-  // redirected / steered = into the running turn (sessions the desktop backend runs itself).
-  outbox.update(entry.id, { status: 'waiting', mode: admission?.status || null, ...(admission?.admission_id ? { admissionId: admission.admission_id } : {}) });
-  if (admission?.execution_generation != null) lv.generation = admission.execution_generation;
+  // steered = joined the running turn (session.steer, Claude-Code-like); queued (+ admission_id) = after the
+  // running turn, in Hermes' FIFO; streaming = started a turn now; redirected = into the running turn
+  // (sessions the desktop backend runs itself); unknown = a steer call that itself timed out, not resent,
+  // waiting for reconcileOutbox's transcript match to say what actually happened.
+  outbox.update(entry.id, { status: steerUnknown ? 'unknown' : 'waiting', mode: steered ? 'steered' : (admission?.status || null), ...(admission?.admission_id ? { admissionId: admission.admission_id } : {}) });
+  if (!steered && admission?.execution_generation != null) lv.generation = admission.execution_generation;
   reconcileOutbox(id);
   pushCard(id, true);
   broadcast('reload', { id, final: false });
