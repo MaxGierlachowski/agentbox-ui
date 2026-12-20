@@ -24,7 +24,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import YAML from 'yaml';
 import { scanSkillDirs, frontmatter } from './library/skills.mjs';
-import { dirHash, copyDir, move } from './library/fsutil.mjs';
+import { dirHash, copyDir, move, parseHermesYaml, parseHermesDoc } from './library/fsutil.mjs';
 import { readState, writeState } from './system-bot-sources.mjs';
 import { BUILTIN_RULES, withSoulBlock } from './mat-policy.mjs';
 
@@ -79,7 +79,7 @@ function writeAtomic(file, text) {
 function readDoc(home) {
   const file = configFile(home);
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const doc = YAML.parseDocument(text, { keepSourceTokens: true });
+  const doc = parseHermesDoc(text, { keepSourceTokens: true });
   if (doc.errors.length) throw new Error(`${file} does not parse: ${doc.errors[0].message}`);
   if (!YAML.isMap(doc.contents)) doc.contents = doc.createNode({});
   return { file, doc };
@@ -118,9 +118,9 @@ export function ensureBotConfig(home) {
   return changed;
 }
 
-function disabledSkills(home) {
+export function disabledSkills(home) {
   try {
-    const list = YAML.parse(fs.readFileSync(configFile(home), 'utf8'))?.skills?.disabled;
+    const list = parseHermesYaml(fs.readFileSync(configFile(home), 'utf8'))?.skills?.disabled;
     return new Set(Array.isArray(list) ? list.map(String) : []);
   } catch { return new Set(); }
 }
@@ -457,7 +457,7 @@ export const needsReset = (home) => fs.existsSync(home) && readState(home).migra
 /** The model of the bot's profile ({ model, provider }), null when its config names none. */
 export function readBotModel(home) {
   try {
-    const m = YAML.parse(fs.readFileSync(configFile(home), 'utf8'))?.model;
+    const m = parseHermesYaml(fs.readFileSync(configFile(home), 'utf8'))?.model;
     if (typeof m === 'string' && m.trim()) return { model: m.trim(), provider: null };
     const model = typeof m?.default === 'string' ? m.default.trim() : typeof m?.model === 'string' ? m.model.trim() : '';
     return model ? { model, provider: typeof m?.provider === 'string' && m.provider.trim() ? m.provider.trim() : null } : null;
@@ -472,7 +472,7 @@ export function readBotModel(home) {
 export function writeBotModel(home, choice, servedHome) {
   const { file, doc } = readDoc(home);
   if (!choice) {
-    const theirs = (() => { try { return YAML.parse(fs.readFileSync(configFile(servedHome), 'utf8'))?.model; } catch { return null; } })();
+    const theirs = (() => { try { return parseHermesYaml(fs.readFileSync(configFile(servedHome), 'utf8'))?.model; } catch { return null; } })();
     if (theirs == null) doc.delete('model'); else doc.set('model', doc.createNode(theirs));
   } else {
     let sect = doc.get('model', true);

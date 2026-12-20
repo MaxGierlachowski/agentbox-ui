@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
+import { parseHermesDoc } from './library/fsutil.mjs';
 
 export const PLUGIN = 'agentbox-labels';
 export const PLUGIN_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hermes-plugin', PLUGIN);
@@ -38,7 +39,7 @@ const enabledIn = (cfg) => [].concat(cfg?.plugins?.enabled || []).includes(PLUGI
 export async function ensureHandoff({ home, profiles, run, src = PLUGIN_SRC, retryMs = 1500 }) {
   const file = path.join(home, 'config.yaml');
   const text = read(file) ?? '';
-  const doc = YAML.parseDocument(text, { keepSourceTokens: true });
+  const doc = parseHermesDoc(text, { keepSourceTokens: true });
   if (doc.errors.length) return { status: 'error', error: `config.yaml does not parse: ${doc.errors[0].message}`, changed: false };
   const cfg = doc.toJSON() || {};
   const wired = cfg.delegation?.backend === PLUGIN;
@@ -58,7 +59,7 @@ export async function ensureHandoff({ home, profiles, run, src = PLUGIN_SRC, ret
     changed = true;
   }
   // Read again: `hermes plugins enable` rewrote config.yaml.
-  const after = YAML.parseDocument(read(file) ?? '', { keepSourceTokens: true });
+  const after = parseHermesDoc(read(file) ?? '', { keepSourceTokens: true });
   if (after.errors.length) return { status: 'error', error: `config.yaml does not parse: ${after.errors[0].message}`, changed };
   if (!enabledIn(after.toJSON())) return { status: 'error', error: `${PLUGIN} is not enabled in config.yaml`, changed };
 

@@ -22,6 +22,8 @@ import YAML from 'yaml';
 import { writeHermesServer } from '../../../src/library/mcp.mjs';
 import { hermesHomes, hermesRoot, profileName, sameEntry } from '../../../src/mcp-register.mjs';
 import { isBotProfile } from '../../../src/library/targets.mjs';
+import { parseHermesDoc } from '../../../src/library/fsutil.mjs';
+import { disabledSkills } from '../../../src/system-bot-profile.mjs';
 
 export const MCP_NAME = 'paseo';
 export const BRIDGE = 'hermes-paseo-bridge';
@@ -70,7 +72,7 @@ export function mcpEntry({ launcher, paseoHome }) {
 /** A config.yaml as a document (comments kept) and as plain data; a file that does not parse throws. */
 function readConfig(file) {
   const text = readText(file) ?? '';
-  const doc = YAML.parseDocument(text, { keepSourceTokens: true });
+  const doc = parseHermesDoc(text, { keepSourceTokens: true });
   if (doc.errors.length) throw new Error(`${file} does not parse: ${doc.errors[0].message}`);
   return { text, doc, data: doc.toJS() || {} };
 }
@@ -211,13 +213,17 @@ export class HermesSetup {
     const dest = path.join(home, 'skills', SKILL);
     const r = this.rec(home);
     const want = dirHash(this.skillDir);
+    // Disabled in Hermes itself (skills.disabled): still ours and still on disk, just not reported "ok" — a
+    // bot can run with this skill off without the plugin fighting the user over whether it is "set up".
+    const off = disabledSkills(home).has(SKILL);
+    const okDetail = (detail) => (off ? { state: 'warn', detail: `disabled in Hermes (skills.disabled); ${detail}` } : { state: 'ok', detail });
     if (!fs.existsSync(dest)) {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.cpSync(this.skillDir, dest, { recursive: true });
       r.skill = { hash: want, at: Date.now() };
       this.save();
       this.log('info', `${profileName(home)}: installed the skill ${SKILL}`);
-      st.skill = { state: 'ok', detail: 'set up by Agentbox UI' };
+      st.skill = okDetail('set up by Agentbox UI');
       return;
     }
     const have = dirHash(dest);
@@ -228,11 +234,11 @@ export class HermesSetup {
         r.skill = { hash: want, at: Date.now() };
         this.save();
       }
-      st.skill = { state: 'ok', detail: 'set up by Agentbox UI' };
+      st.skill = okDetail('set up by Agentbox UI');
       return;
     }
     if (r.skill) { r.skill = null; this.save(); this.log('info', `${profileName(home)}: the skill ${SKILL} was changed by hand; it is yours now`); }
-    st.skill = { state: 'ok', detail: 'yours (already there; left as it is)' };
+    st.skill = okDetail('yours (already there; left as it is)');
   }
 
   bridgeState(home) {

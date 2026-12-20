@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { writeHermesServer } from './library/mcp.mjs';
+import { parseHermesYaml } from './library/fsutil.mjs';
 
 export const SERVER_NAME = 'agentbox-ui';
 export const DISCOVERY_FILE = 'agentbox-ui-mcp.json';
@@ -64,7 +65,7 @@ export function ensureEntries({ homes, entryFor }) {
     try {
       if (!fs.existsSync(path.dirname(file))) continue;
       const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-      const cur = (YAML.parse(text) || {})?.mcp_servers?.[SERVER_NAME];
+      const cur = (parseHermesYaml(text) || {})?.mcp_servers?.[SERVER_NAME];
       const entry = entryFor(home);
       if (sameEntry(cur, entry)) { out.push({ home, file, status: 'unchanged' }); continue; }
       writeHermesServer(file, SERVER_NAME, entry);
@@ -97,4 +98,25 @@ export function readDiscovery(home) {
   }
   if (!info?.url || !info?.tokenFile) throw new Error(`${file} is incomplete`);
   return info;
+}
+
+const MCP_RELOAD_NOTICE_FILE = 'mcp-reload-notified.json';
+
+/**
+ * Whether the user should be told again that Hermes needs an MCP reload to pick up the board
+ * tools: once per install/version, never again just because the gateway reconnected or the
+ * earlier inbox item was marked read/dismissed. `reload.mcp` can legitimately return
+ * `confirm_required` on every single gateway reconnect until the user actually reloads, so
+ * gating on "no unread item with this title" alone re-notifies every time the old one is
+ * cleared. Persists the last-notified version in `dataDir`; returns true (and records
+ * `version`) only the first time it is asked for that version.
+ */
+export function shouldNotifyMcpReload(dataDir, version) {
+  const file = path.join(dataDir, MCP_RELOAD_NOTICE_FILE);
+  let last;
+  try { last = JSON.parse(fs.readFileSync(file, 'utf8')).version; } catch { /* never notified */ }
+  if (last === version) return false;
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({ version }));
+  return true;
 }

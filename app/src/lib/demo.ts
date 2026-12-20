@@ -645,6 +645,8 @@ export class DemoBackend implements Backend {
       const items = [...[...d.sessions.values()].filter((s) => s.quick).map((s) => quickItem(s, d.messages.get(s.id) ?? [])), ...this.bot.items()].sort((a, b) => b.createdAt - a.createdAt)
       return reply(200, { items, nextCursor: null, profile: { id: 'default', label: 'Default' }, gateway: true })
     }
+    // Live dictation through Hermes: the demo's speech to text always hears the same sentence.
+    if (p === '/api/transcribe' && method === 'POST') return reply(200, { text: L('Bitte fass den Bericht kurz zusammen', 'Please summarise the report briefly') })
     if (p === '/api/quick' && method === 'POST') {
       const id = `demo-q-${this.nextId++}`
       const text = String(body.text || '') || (Array.isArray(body.files) && body.files.length ? '' : L('(voice message)', '(Sprachnachricht)'))
@@ -761,6 +763,15 @@ export class DemoBackend implements Backend {
       return reply(200, {})
     }
     if (p === '/api/inbox') return reply(200, { open: d.open, items: d.items, unread: this.unread(), agentSources: this.agentSources() })
+    // Hermes Kanban counts (Heute view): fixed demo numbers.
+    if (p === '/api/kanban/stats') return reply(200, { stats: { running: 3, blocked: 1, todo: 5, triage: 0, done: 42 } })
+    // Heute's own running/blocked tasks by title: fixed demo titles.
+    if (p === '/api/kanban/active') return reply(200, { active: { running: [{ id: 'k1', title: 'Rechnung an Kunde X' }, { id: 'k2', title: 'Blogpost Entwurf' }, { id: 'k3', title: 'Server-Backup prüfen' }], blocked: [{ id: 'k4', title: 'Wartet auf Freigabe Reise' }] } })
+    // Heute "routines" row: fixed demo cron jobs, one with an error to exercise the status badge.
+    if (p === '/api/kanban/routines') return reply(200, { routines: [
+      { id: 'r1', purpose: 'Wochenbericht', schedule: '0 7 * * MON', lastStatus: 'ok', nextRunAt: '2099-01-05T07:00:00+01:00' },
+      { id: 'r2', purpose: 'Mailabgleich', schedule: '*/15 * * * *', lastStatus: 'error', nextRunAt: '2099-01-01T12:15:00+01:00' },
+    ] })
     if (p === '/api/push' && method === 'GET') return reply(200, { subscriptions: [], agentSources: this.agentSources() })
     if (p === '/api/inbox/read') {
       const ids = body.ids as string[] | 'all'

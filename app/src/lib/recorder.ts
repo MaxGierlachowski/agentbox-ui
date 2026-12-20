@@ -14,6 +14,8 @@ export type VoiceRecorder = {
   /** Ends the take; null when nothing was recorded. */
   stop(): Promise<Upload | null>
   cancel(): Promise<void>
+  /** The recording so far, while it runs (live dictation through Hermes); null where not possible. */
+  snapshot(): Promise<Upload | null>
 }
 
 export function useVoiceRecorder(): VoiceRecorder {
@@ -42,5 +44,7 @@ export function useVoiceRecorder(): VoiceRecorder {
       await recorder.stop()
       await setAudioModeAsync({ allowsRecording: false })
     },
+    // expo-audio writes the file only when the take ends.
+    async snapshot() { return null },
   }
 }

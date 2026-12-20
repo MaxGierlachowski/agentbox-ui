@@ -32,6 +32,9 @@ const NOTICE_PREFIXES = [
   // Agentbox UI continues a chat whose usage limit is over (server.mjs continueWork, src/agent-limit.mjs);
   // chats from before 0.9.0 carry the old product name.
   [/^\[(?:Agentbox|Hermes) UI: usage limit over/, 'limit'],
+  // The hermes-paseo-bridge plugin's wake-up notice (paseo_bridge/messages.py HEADER); inject_message
+  // has no display_kind param, so this is text-prefix matched like the other bundled-plugin notices.
+  [/^\[Paseo agent update\]/, 'paseo'],
 ];
 
 const FILE_MARKERS = [
@@ -89,11 +92,18 @@ export function parseUserMessage(content, { kind = null, meta = null } = {}) {
   }
 
   t = t.replace(SENDER_RE, '');
-  const noticeSource = NOTICE_KINDS[kind] || NOTICE_PREFIXES.find(([re]) => re.test(t))?.[1];
+  // The Paseo prefix wins over the stored kind: bridge notices are stored as 'internal_notification', the kind
+  // generic process notices use, so the kind alone would hide the agent line.
+  const prefixSource = NOTICE_PREFIXES.find(([re]) => re.test(t))?.[1];
+  const noticeSource = prefixSource === 'paseo' ? 'paseo' : NOTICE_KINDS[kind] || prefixSource;
   if (noticeSource) {
     const m = parseMeta(meta);
-    const head = t.match(/^\[([^\]\n]+)\]?/)?.[1] || t;
-    const title = oneLine(m.display_text || head.replace(/^IMPORTANT:\s*/, ''), 120);
+    // The Paseo notice's useful text is the per-agent "- …" line after the header, not the header's
+    // own bracket text (that is just the fixed "[Paseo agent update]" label). Its status ("finished its
+    // turn.", "stopped with an error.") ends the line, so it gets a wider cap than other titles.
+    const title = noticeSource === 'paseo'
+      ? oneLine(m.display_text || t.match(/^- (.+)$/m)?.[1] || t, 240)
+      : oneLine(m.display_text || (t.match(/^\[([^\]\n]+)\]?/)?.[1] || t).replace(/^IMPORTANT:\s*/, ''), 120);
     return { ...out, type: 'event', text: t.trim(), event: { source: noticeSource, title } };
   }
 

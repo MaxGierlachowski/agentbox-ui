@@ -5,6 +5,7 @@ import * as ImagePicker from 'expo-image-picker'
 import { fileUpload } from '@/lib/upload'
 import { useVoiceRecorder } from '@/lib/recorder'
 import { joinWords, useDictation } from '@/lib/dictation'
+import { useHermesDictation } from '@/lib/hermes-dictation'
 import { ArrowUp, AudioLines, Camera, FileUp, ImagePlus, Mic, Paperclip, RotateCcw, Square, X } from 'lucide-react-native'
 import { useColorScheme } from 'nativewind'
 import { MAX_FILE_BYTES, MAX_FILES, type OutgoingMessage, type Upload } from '@shared/types'
@@ -78,6 +79,9 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // no speech recognizer works (Firefox, a refused service), the microphone records a voice message.
   const dictation = useDictation()
   const [canDictate, setCanDictate] = useState(dictation.available)
+  // Otherwise Hermes' own speech to text fills the field (lib/hermes-dictation.ts).
+  const live = useHermesDictation(rec)
+  const listening = dictation.listening || live.phase === 'listening'
   // A voice message on its way: transcribed by Hermes and sent (one request; the backend transcribes
   // before it submits). failed: kept with "send again" instead of being lost.
   const [voice, setVoice] = useState<{ phase: 'sending' | 'failed'; upload: Upload; secs: number; since: number; error?: string } | null>(null)
@@ -87,7 +91,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // What a reload would lose: a new UI build does not reload by itself while this holds anything else
   // than keyed text, and asks first (lib/unsent).
   const [unsentId] = useState(composerId)
-  useEffect(() => { reportComposer(unsentId, { text, keyed: !!draftKey, other: images.length > 0 || files.length > 0 || !!voice || rec.recording || dictation.listening }) }, [unsentId, text, draftKey, images.length, files.length, voice, rec.recording, dictation.listening])
+  useEffect(() => { reportComposer(unsentId, { text, keyed: !!draftKey, other: images.length > 0 || files.length > 0 || !!voice || listening }) }, [unsentId, text, draftKey, images.length, files.length, voice, listening])
   // An insertion effect: its cleanup runs on unmount only, not while the composer's tab is hidden (<Activity>,
   // components/ui/page.tsx), so a hidden Chat tab still counts as unsent.
   useInsertionEffect(() => () => dropComposer(unsentId), [unsentId])
@@ -98,6 +102,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     if (busy || (!text.trim() && !images.length && !files.length && !audio)) return
     // Sending mid-sentence: what is in the field goes; the recognizer must not refill it afterwards.
     dictation.cancel()
+    live.cancel()
     haptic('success')
     setBusy(true)
     if (audio) setVoice({ phase: 'sending', upload: audio, secs, since: Date.now() })
@@ -114,19 +119,22 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     } finally { setBusy(false) }
   }
 
-  // Every step reports what went wrong: a voice message never fails silently.
-  const toggleRecording = async () => {
-    if (rec.recording) {
+  // Hermes dictation: live text where the recording can be read while it runs (web, desktop), else at the
+  // end. A take Hermes cannot transcribe is not lost: it goes as a voice message.
+  const toggleLive = async () => {
+    if (live.phase === 'finishing') return
+    const before = text.trimEnd()
+    const onText = (spoken: string) => setText(joinWords(before, spoken))
+    if (live.phase === 'listening') {
       haptic('select')
       const secs = Math.round(rec.millis / 1000)
-      let upload: Upload | null
-      try { upload = await rec.stop() } catch (e) { toast(`${t('Aufnahme fehlgeschlagen')}: ${errText(e)}`, 'error'); return }
-      if (!upload) { toast(t('Aufnahme ist leer – Mikrofon prüfen'), 'error'); return }
-      await send(upload, secs)
+      let audio: Upload | null
+      try { audio = await live.stop(onText) } catch (e) { toast(`${t('Aufnahme fehlgeschlagen')}: ${errText(e)}`, 'error'); return }
+      if (audio) { toast(t('Transkription nicht verfügbar, als Sprachnachricht gesendet'), 'error'); await send(audio, secs) }
       return
     }
     try {
-      if ((await rec.start()) === 'denied') { setBlocked('microphone'); return }
+      if ((await live.start(onText)) === 'denied') { setBlocked('microphone'); return }
     } catch (e) {
       toast(`${t('Mikrofon nicht verfügbar: {err}', { err: errText(e) })}`, 'error')
       return
@@ -136,18 +144,24 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   }
 
   // Dictation continues the text in the field; the field is read-only while it listens.
+  const stoppedByUser = useRef(false)
   const toggleDictation = async () => {
-    if (dictation.listening) { haptic('select'); dictation.stop(); return }
+    if (dictation.listening) { haptic('select'); stoppedByUser.current = true; dictation.stop(); return }
+    stoppedByUser.current = false
     const before = text.trimEnd()
+    const startedAt = Date.now()
     let heard = false
     const onText = (spoken: string) => { heard ||= !!spoken; setText(joinWords(before, spoken)) }
     const onEnd = (error?: string) => {
-      if (!error || error === 'aborted' || error === 'no-speech') return
-      if (heard) { toast(`${t('Diktat beendet')}: ${error}`, 'error'); return }
-      // The recognizer is not usable here (service refused, offline, language missing): voice message instead.
+      if (heard) { if (error && error !== 'aborted' && error !== 'no-speech') toast(`${t('Diktat beendet')}: ${error}`, 'error'); return }
+      if (stoppedByUser.current || error === 'aborted') return
+      // A long silence: nothing was said.
+      if (Date.now() - startedAt > 3000 && (!error || error === 'no-speech')) { toast(t('Nichts gehört – Mikrofon prüfen'), 'error'); return }
+      // Ended by itself right away without a word: the recognizer is not usable here (service refused,
+      // offline, language missing; on a Mac with Dictation off the WebView ends without any error).
+      // From now on Hermes transcribes, starting with this take.
       setCanDictate(false)
-      toast(t('Live-Diktat ist hier nicht verfügbar ({err}), Sprachnachricht wird aufgenommen', { err: error }), 'error')
-      toggleRecording()
+      toggleLive()
     }
     try {
       if ((await dictation.start(onText, onEnd)) === 'denied') { setBlocked('microphone'); return }
@@ -177,13 +191,12 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   useComposerKeys(box, { onSend: () => send(), onAttach: addAttached })
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
-  const secs = Math.floor(rec.millis / 1000)
   const round = cn('items-center justify-center rounded-full', BTN)
   const ghost = 'active:bg-accent web:transition-colors web:hover:bg-muted'
   const iconSize = isWebDesktop ? 16 : 20
 
   const attach = (
-    <Pressable disabled={rec.recording} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
+    <Pressable disabled={listening} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
       <Icon as={Paperclip} size={iconSize} tone="muted-foreground" />
     </Pressable>
   )
@@ -202,7 +215,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   )
   const camera_ = (
     <Pressable
-      disabled={rec.recording}
+      disabled={listening}
       onPress={async () => {
         // Desktop / web: the live camera preview; phones: the system camera.
         if (Platform.OS === 'web') { setCamera(true); return }
@@ -220,25 +233,24 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const fill = (bg: string) => (isWebDesktop ? bg : '')
   const actions = (
     <>
-      {canDictate && !rec.recording && (
-        <Pressable onPress={toggleDictation} className={cn(round, dictation.listening ? fill('bg-destructive') : ghost)} accessibilityLabel={dictation.listening ? t('Diktat beenden') : t('Diktieren')} {...(isWebDesktop ? ({ dataSet: { tip: dictation.listening ? t('Diktat beenden') : t('Diktieren') } } as object) : {})}>
-          {dictation.listening
+      <Pressable
+        onPress={canDictate ? toggleDictation : toggleLive}
+        disabled={voice?.phase === 'sending'}
+        className={cn(round, listening ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')}
+        accessibilityLabel={listening ? t('Diktat beenden') : t('Diktieren')}
+        {...(isWebDesktop ? ({ dataSet: { tip: listening ? t('Diktat beenden') : t('Diktieren') } } as object) : {})}
+      >
+        {live.phase === 'finishing'
+          ? <ActivityIndicator size="small" color={c['muted-foreground']} />
+          : listening
             ? filled('bg-destructive', <Icon as={Square} size={12} color="#fff" fill="#fff" />)
             : <Icon as={Mic} size={iconSize} tone="muted-foreground" />}
-        </Pressable>
-      )}
-      {!canDictate && !canSend && (
-        <Pressable onPress={toggleRecording} disabled={voice?.phase === 'sending'} className={cn(round, rec.recording ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')} accessibilityLabel={rec.recording ? t('Aufnahme senden') : t('Sprachnachricht')}>
-          {rec.recording
-            ? filled('bg-destructive', <Icon as={ArrowUp} size={iconSize} tone="primary-foreground" />)
-            : <Icon as={Mic} size={iconSize} tone="muted-foreground" />}
-        </Pressable>
-      )}
-      {running && !canSend && !rec.recording ? (
+      </Pressable>
+      {running && !canSend && !listening ? (
         <Pressable onPress={() => { haptic('warning'); onStop?.() }} className={cn(round, fill('bg-foreground'))} accessibilityLabel={t('Stopp')}>
           {filled('bg-foreground', <Icon as={Square} size={12} color={c.background} fill={c.background} />)}
         </Pressable>
-      ) : !rec.recording && (
+      ) : (
         <Pressable disabled={!canSend || busy} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy) && 'opacity-40')} accessibilityLabel={t('Senden')}>
           {filled('bg-primary', busy ? <ActivityIndicator size="small" color="#fff" /> : <Icon as={ArrowUp} size={iconSize} tone="primary-foreground" />)}
         </Pressable>
@@ -273,14 +285,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       ))}
     </ScrollView>
   )
-  const recording = rec.recording ? (
-    <View className={cn('flex-row items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-3', isWebDesktop ? 'min-h-10' : 'min-h-12 rounded-2xl px-4')}>
-      <View className="h-2.5 w-2.5 rounded-full bg-destructive" />
-      <Text className={cn('flex-1', isWebDesktop ? 'text-sm' : 'text-touch')}>{t('Aufnahme läuft …')} {mmss(secs)}</Text>
-      <Pressable onPress={() => rec.cancel().catch((e) => toast(errText(e), 'error'))} className="h-10 justify-center px-2"><Text className="text-sm text-muted-foreground">{t('Verwerfen')}</Text></Pressable>
-    </View>
-  ) : null
-  const voiceRow = voice && !rec.recording && <VoiceProgress voice={voice} onRetry={() => { const v = voice; setVoice(null); send(v.upload, v.secs) }} onDiscard={() => setVoice(null)} />
+  const voiceRow = voice && <VoiceProgress voice={voice} onRetry={() => { const v = voice; setVoice(null); send(v.upload, v.secs) }} onDiscard={() => setVoice(null)} />
 
   // Desktop: the web UI's prompt box (field and actions in one bordered box, ring on focus, hint below).
   if (isWebDesktop) {
@@ -291,19 +296,17 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
         <View {...({ dataSet: { hkBox: '' } } as object)} className="gap-1 rounded-xl border border-input bg-card p-2" style={shadow('xs', c === THEME.dark)}>
           {thumbs}
           {voiceRow}
-          {recording || (
-            <TextInput
-              value={text}
-              onChangeText={setText}
-              editable={!dictation.listening}
-              placeholder={dictation.listening ? t('Sprich jetzt …') : placeholder || t('Antworten …')}
-              placeholderTextColor={c['muted-foreground']}
-              multiline
-              {...WEB_ROWS}
-              autoFocus={autoFocus}
-              className="max-h-60 min-h-10 bg-transparent px-1.5 py-1.5 text-sm leading-5 text-foreground web:font-sans"
-            />
-          )}
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            editable={!listening && live.phase !== 'finishing'}
+            placeholder={listening ? t('Sprich jetzt …') : placeholder || t('Antworten …')}
+            placeholderTextColor={c['muted-foreground']}
+            multiline
+            {...WEB_ROWS}
+            autoFocus={autoFocus}
+            className="max-h-60 min-h-10 bg-transparent px-1.5 py-1.5 text-sm leading-5 text-foreground web:font-sans"
+          />
           <View className="flex-row items-center gap-0.5">
             {attach}
             {camera_}
@@ -323,30 +326,23 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       {attachChoice}
       {thumbs}
       {voiceRow}
-      {rec.recording ? (
-        <View className="flex-row items-center gap-1">
-          <View className="flex-1">{recording}</View>
-          {actions}
-        </View>
-      ) : (
-        <View {...({ dataSet: { hkBox: '' } } as object)} className="flex-row items-end rounded-[25px] border border-input bg-card">
-          {attach}
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            editable={!dictation.listening}
-            placeholder={dictation.listening ? t('Sprich jetzt …') : placeholder || t('Antworten …')}
-            placeholderTextColor={c['muted-foreground']}
-            multiline
-            {...WEB_ROWS}
-            autoFocus={autoFocus}
-            className="max-h-40 min-h-12 flex-1 py-3 text-touch text-foreground web:font-sans"
-            textAlignVertical="center"
-          />
-          {!canSend && camera_}
-          {actions}
-        </View>
-      )}
+      <View {...({ dataSet: { hkBox: '' } } as object)} className="flex-row items-end rounded-[25px] border border-input bg-card">
+        {attach}
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          editable={!listening && live.phase !== 'finishing'}
+          placeholder={listening ? t('Sprich jetzt …') : placeholder || t('Antworten …')}
+          placeholderTextColor={c['muted-foreground']}
+          multiline
+          {...WEB_ROWS}
+          autoFocus={autoFocus}
+          className="max-h-40 min-h-12 flex-1 py-3 text-touch text-foreground web:font-sans"
+          textAlignVertical="center"
+        />
+        {!canSend && camera_}
+        {actions}
+      </View>
     </View>
   )
 }

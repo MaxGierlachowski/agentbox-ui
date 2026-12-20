@@ -38,5 +38,37 @@ export function paseoSettings({ stored = {}, secret = () => null, env = () => ''
     accountsCmd: expand(pick('accountsCommand', ['AGENTBOX_UI_ACCOUNTS_CMD', 'accounts-cmd'])),
     paseoHome,
     profiles: Array.isArray(stored.profiles) ? stored.profiles.map((x) => String(x).trim()).filter(Boolean) : [],
+    // Label filters whose agent-done/failed/limit events skip the inbox and push (see isQuiet in source.mjs).
+    quietLabels: quietLabelsOf(stored.quietLabels, env('AGENTBOX_UI_PASEO_QUIET_LABELS', 'paseo-quiet-labels')),
   };
+}
+
+/**
+ * The stored setting (a list of `key=value,...[,unbridged]` strings) when it names any filter, else the
+ * environment fallback (a JSON array of `{ labels, unbridged }`). Default empty: nothing is quieted.
+ */
+function quietLabelsOf(stored, envJson) {
+  if (Array.isArray(stored) && stored.length) return stored.map(parseQuietFilter).filter(Boolean);
+  let raw = [];
+  if (text(envJson)) { try { raw = JSON.parse(envJson); } catch { raw = []; } }
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((f) => f && typeof f === 'object' && f.labels && typeof f.labels === 'object')
+    .map((f) => ({ labels: { ...f.labels }, unbridged: !!f.unbridged }));
+}
+
+// `origin=automation,team=ops,unbridged` → { labels: { origin: 'automation', team: 'ops' }, unbridged: true }.
+// null when the entry names no label (or a label without a value).
+function parseQuietFilter(entry) {
+  const labels = {};
+  let unbridged = false;
+  for (const part of String(entry).split(',').map((x) => x.trim()).filter(Boolean)) {
+    if (part === 'unbridged') { unbridged = true; continue; }
+    const eq = part.indexOf('=');
+    const key = eq > 0 ? part.slice(0, eq).trim() : '';
+    const value = eq > 0 ? part.slice(eq + 1).trim() : '';
+    if (!key || !value) return null;
+    labels[key] = value;
+  }
+  return Object.keys(labels).length ? { labels, unbridged } : null;
 }

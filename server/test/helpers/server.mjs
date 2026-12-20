@@ -63,6 +63,7 @@ export async function startServer(env = {}, { sessions, stateDb, data, home } = 
       AGENTBOX_UI_PASEO: 'off',
       AGENTBOX_UI_PUSH: 'off',
       AGENTBOX_UI_HERMES_BIN: 'off',
+      AGENTBOX_UI_UPDATE_CHECK: 'off', // no GitHub requests from tests
       AGENTBOX_UI_PORT: String(port),
       ...env,
     },

@@ -26,7 +26,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { inQuietHours } from './settings.mjs';
-import { BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, judge, LEARNED_CHECK, parseRuleJudge, policyLines, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './mat-policy.mjs';
+import { BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './mat-policy.mjs';
 
 export const ACTOR = 'system-bot';
 // 0.12.0 (ADR 0037): silent | act (did it within autonomy: logged) | ask | propose | release; 'report' is the old 'act'.
@@ -51,10 +51,14 @@ const CONVO_MESSAGES_MAX = 200;
 export const PENDING_DAYS = 7;
 const PENDING_MAX = 30;
 const REJECTED_MAX = 20;
+const IGNORE_CHECK_MS = 3600e3; // how often the ignored-post sweep runs
 // Gateway refusals in a row before the runs pause, and how long a pause lasts (doubling up to the max).
 export const REFUSALS_TO_PAUSE = 3;
 export const PAUSE_MIN = 15 * 60e3;
 export const PAUSE_MAX = 6 * 3600e3;
+// A repeated 'ask' for the same identity (card, or key when there is no card) is refused for this long,
+// whatever its wording. Only a user close of the prior ask lifts it (see ASK_CLOSES_THAT_LIFT_COOLDOWN).
+export const ASK_COOLDOWN_MS = 24 * 3600e3;
 
 /** What Hermes' background review should look at after a conversation turn and after feedback (`/refine <focus>`). */
 export const REVIEW_FOCUS = {
@@ -68,6 +72,13 @@ const clip = (s, n) => {
 };
 const clip2 = (s, n) => { const t = String(s ?? '').trim(); return t.length > n ? `${t.slice(0, n - 1)}…` : t; };
 const hash = (v) => crypto.createHash('sha1').update(typeof v === 'string' ? v : JSON.stringify(v)).digest('hex').slice(0, 16);
+
+// The ask cooldown keys on identity only: the card (or the key/session-topic when there is no card),
+// never the question text or the fingerprint. The fingerprint also hashes the proposed actions, so a
+// reworded ask whose actions differ slips past it, and the model rewords the question on every run.
+// The cooldown is lifted only when the user closed the prior ask (replied, answered, acted or declined).
+// A system close (withdrawn, gone) or a post the user only viewed never lifts it.
+const ASK_CLOSES_THAT_LIFT_COOLDOWN = new Set(['replied', 'answering', 'yes', 'act', 'no', 'answered', 'undone']);
 
 /** What the bot may do on its own at each autonomy level (enforced by the backend on its token, server.mjs). */
 export const AUTONOMY_TEXT = {
@@ -108,8 +119,8 @@ export function buildPrompt({ name, autonomy, events, context = {}, rules = [], 
     `You are ${name}, the user's assistant for this box. You watch the board, chats, agents, scheduled jobs and notifications. For the events below decide:`,
     '- "silent": nothing the user needs (the usual case; it goes to your log only);',
     '- "act": you handled it yourself within your autonomy (logged with undo, not posted);',
-    '- "ask": the user must decide or unblock something (a question, an approval, a failure, an error, a limit, a stuck agent); give the yes-choice as an action;',
-    '- "propose": you have a concrete proposal; 1-3 actions the user can accept with one tap;',
+    '- "ask": an agent or the board is already waiting on the user (a question, an approval, a failure, an error, a limit, a stuck agent) — this is "ask" even when the agent offered several options to choose between, not just a single yes/no; give every option its own action;',
+    '- "propose": a suggestion you came up with yourself, not something an agent already asked; 1-3 actions the user can accept with one tap;',
     '- "release": a major, customer-visible release (rare; routine deploys are silent).',
     '',
     ...policyLines(),
@@ -346,6 +357,7 @@ export class SystemBot {
     this.data.paused ||= null; // { at, until, code, detail, count, backoff } while runs pause after refusals
     this.data.pending ||= []; // posts the daily budget held back (0.12.1), oldest first
     this.data.rejected ||= []; // rules Mat wanted to learn that the check refused (0.12.1), newest first
+    this.data.reactions ||= {}; // postId -> { reaction: 'up'|'down', at } (👍/👎 on a post)
     for (const c of Object.values(this.data.convos)) if (c.running) { c.running = false; c.error = 'interrupted by a restart'; }
     this.#migrateRules();
     this.#checkLearned();
@@ -354,6 +366,12 @@ export class SystemBot {
     this.timer = null;
     this.#dropStale();
     this.schedule();
+    // The ignored-post sweep runs on its own hourly clock (not the event-driven queue): a card can go quiet for
+    // days with no new event ever arriving to trigger `tick()`.
+    if (timers) {
+      this.ignoreTimer = setInterval(() => this.checkIgnored().catch((err) => this.logLine(`system-bot: ignored-post check: ${err.message}`)), IGNORE_CHECK_MS);
+      this.ignoreTimer.unref?.();
+    }
   }
 
   // 0.12.0: user rules that only repeated the built-in policy (set as a stopgap before it existed) go, matched by
@@ -644,7 +662,7 @@ export class SystemBot {
     const fingerprint = hash([cardId || key, involve, actions.map((a) => [a.do, a.cardId, a.column, a.job]), acted.map((a) => [a.kind, a.column])]);
     const match = matchOf(events);
     const item = { key, types, title, involve, message, ...(d.details ? { details: d.details } : {}), cardId, cardTitle: ctx.title || null, choices: actions, acted: acted.filter((a) => !a.undone).map((a) => a.id), runId, reason, match, fingerprint, confidence: d.confidence, events: events.map(({ type, source, key: k, cardId: cid, title: tt }) => ({ type, source, key: k, cardId: cid, title: tt })), since: Math.min(...events.map((e) => e.at).filter(Number.isFinite), this.now()) };
-    const limit = this.limit({ key, fingerprint, involve });
+    const limit = this.limit({ key, fingerprint, involve, cardId, message });
     if (limit.action === 'refuse') {
       // Over the daily budget: held back, never lost; shown once the budget allows (or by the user in Settings).
       if (limit.reason === 'budget') { this.#hold(item, base); return; }
@@ -660,7 +678,7 @@ export class SystemBot {
     const { involve, message, cardId, choices, acted = [], runId, reason, match, fingerprint, key } = item;
     const postId = await this.postOne({ name: c.name, involve, message, ...(item.details ? { details: item.details } : {}), cardId, cardTitle: item.cardTitle, proposal: null, choices, actions: acted, push: limit.push, runId, reason, match, ...(heldAt ? { heldAt } : {}) });
     if (!postId) { this.#log({ ...base, outcome: 'error', reason: 'the post could not be written' }); return null; }
-    this.data.posts.push({ at: this.now(), key, postId, involve, fingerprint, ...(cardId ? { cardId } : {}), match });
+    this.data.posts.push({ at: this.now(), key, postId, involve, fingerprint, ...(cardId ? { cardId } : {}), match, ...(involve === 'ask' ? { message } : {}) });
     this.data.fingerprints[fingerprint] = { postId, at: this.now() };
     for (const a of this.data.actions) if (acted.includes(a.id)) a.postId = postId;
     this.#log({ ...base, outcome: 'posted', postId, message, ...(limit.push ? {} : { quiet: true }), ...(heldAt ? { held: heldAt } : {}) });
@@ -703,7 +721,7 @@ export class SystemBot {
           try { why = await this.freshOf({ cardId: p.cardId, since: p.since ?? p.at, involve: p.involve }); } catch { why = null; }
           if (why) { drop('resolved', `held-back post not needed any more: ${why}`); continue; }
         }
-        const limit = force ? { action: 'post', push: !inQuietHours(this.cfg.quietHours, new Date(this.now())) } : this.limit({ key: p.key, fingerprint: p.fingerprint, involve: p.involve });
+        const limit = force ? { action: 'post', push: !inQuietHours(this.cfg.quietHours, new Date(this.now())) } : this.limit({ key: p.key, fingerprint: p.fingerprint, involve: p.involve, cardId: p.cardId, message: p.message });
         if (limit.action === 'refuse') {
           if (limit.reason === 'budget') break;
           if (limit.reason === 'duplicate') drop('duplicate', 'held-back post: the same post is in the feed already');
@@ -782,6 +800,81 @@ export class SystemBot {
 
   post(postId) { return this.data.posts.find((x) => x.postId === postId) || null; }
 
+  // ---------- ratings: 👍/👎 and the ignored-post signal (ADR 0037 extension) ----------
+
+  /**
+   * Records a one-tap reaction to one of Mat's own posts: 👍/👎, independent of how (or whether) the post was
+   * answered (yes/no/later/act keep working the same; a reaction is an extra signal, never exclusive with them).
+   * Feeds the same feedback loop as every other reaction (the caller publishes a `feedback` event). Returns
+   * whether it was recorded (false for an unknown post or reaction).
+   */
+  react(postId, reaction) {
+    if (!REACTIONS.includes(reaction)) return false;
+    const p = this.post(postId);
+    if (!p) return false;
+    this.data.reactions[postId] = { reaction, at: this.now() };
+    this.#log({ key: p.key, ...(p.cardId ? { cardId: p.cardId } : {}), outcome: 'reaction', postId, reaction, reason: `the user tapped ${reaction === 'up' ? '👍' : '👎'}` });
+    this.save();
+    return true;
+  }
+
+  /** The reaction on one post ('up'/'down'), or null when there is none. */
+  reactionOf(postId) { return this.data.reactions[postId]?.reaction || null; }
+
+  /**
+   * The soft "Nein" candidate sweep: a post that sat `IGNORE_AFTER_MS` or longer with no reaction, still open
+   * (not answered, not withdrawn) offers "Seltener so etwas?" once (at most one such nudge a day) — never again for the
+   * same post, and the offer itself is excluded from being swept a second time. Deterministic, no model call:
+   * the question is canned and goes through the normal post pipeline (dedupe, budget; 'ask' is budget-exempt).
+   * Returns how many nudges were posted.
+   */
+  async checkIgnored() {
+    // At most one nudge a day, for the oldest due post of the last PENDING_DAYS: an upgrade (or a week away)
+    // must not turn every old open post into a question at once.
+    if (this.data.lastNudgeAt && this.now() - this.data.lastNudgeAt < 24 * 3600e3) return 0;
+    const cutoff = this.now() - IGNORE_AFTER_MS;
+    const oldest = this.now() - PENDING_DAYS * 24 * 3600e3;
+    const due = this.data.posts
+      .filter((p) => !p.ignoredAt && !p.nudge && !p.closed && !this.data.reactions[p.postId] && p.at <= cutoff && p.at > oldest && this.isPosted(p.postId))
+      .sort((a, b) => a.at - b.at)
+      .slice(0, 1);
+    if (due.length) this.data.lastNudgeAt = this.now();
+    for (const p of due) {
+      p.ignoredAt = this.now();
+      const message = 'Das hast du länger nicht beantwortet oder bewertet. Seltener so etwas?';
+      const reason = 'ignored-post nudge (48h+, no reaction, no answer)';
+      const fingerprint = hash(['ignored', p.postId]);
+      const base = { key: p.key, types: ['ignored'], title: p.key, involve: 'ask', confidence: 100, reason, actions: 0, ...(p.cardId ? { cardId: p.cardId } : {}) };
+      const limit = this.limit({ key: p.key, fingerprint, involve: 'ask' });
+      if (limit.action === 'refuse') { this.#log({ ...base, outcome: limit.reason, message }); continue; }
+      const item = { key: p.key, title: p.key, involve: 'ask', message, cardId: p.cardId || null, cardTitle: null, choices: [], acted: [], runId: null, reason, match: p.match, fingerprint };
+      const postId = await this.#publish(item, base, limit);
+      const np = postId && this.post(postId);
+      if (np) np.nudge = true; // never itself swept again
+    }
+    if (due.length) this.save();
+    return due.length;
+  }
+
+  /**
+   * The export for the assistant's own learning loop (`GET /api/feedback`): one entry per post of Mat's
+   * own (the ignored-post nudges themselves are excluded — they are about a post, not a post to react to),
+   * with its 👍/👎 (or none) and whether it was ever offered the ignored-post nudge.
+   */
+  feedback() {
+    return this.data.posts.filter((p) => !p.nudge).map((p) => ({
+      postId: p.postId,
+      cardId: p.cardId || null,
+      key: p.key,
+      involve: p.involve,
+      at: p.at,
+      reaction: this.data.reactions[p.postId]?.reaction || null,
+      reactedAt: this.data.reactions[p.postId]?.at || null,
+      ignored: !!p.ignoredAt,
+      ignoredAt: p.ignoredAt || null,
+    }));
+  }
+
   // ---------- muting: "you do not need to tell me this" ----------
 
   /** The rule that mutes these events, if any. */
@@ -826,17 +919,44 @@ export class SystemBot {
    * Whether a post may go out (the limits of the old proactive posts, ADR 0032):
    * @returns {{ action: 'post', push: boolean } | { action: 'refuse', reason: 'duplicate'|'budget'|'pause' }}
    */
-  limit({ key, fingerprint, involve }) {
+  limit({ key, fingerprint, involve, cardId, message }) {
     const c = this.cfg;
     const now = this.now();
     const seen = fingerprint && this.data.fingerprints[fingerprint];
-    if (seen && now - seen.at < c.dedupeDays * 86400e3 && this.isPosted(seen.postId)) return { action: 'refuse', reason: 'duplicate' };
+    if (seen) {
+      // The fingerprint already IS the question's substance (cardId/key + involve + the actions proposed), not
+      // its prose - a materially different question always gets a different fingerprint, a reworded-but-same
+      // one never does. Normal dedupe needs the prior post still open (isPosted).
+      if (now - seen.at < c.dedupeDays * 86400e3 && this.isPosted(seen.postId)) return { action: 'refuse', reason: 'duplicate' };
+    }
+    // 'ask' additionally gets a cooldown keyed on cardId (or key/session-topic when there is no card)
+    // alone - never the question text or the fingerprint, which also hashes the proposed actions and
+    // so lets a reworded ask with different actions through.
+    if (involve === 'ask' && this.#sameAskAskedRecently({ cardId, key, now })) {
+      return { action: 'refuse', reason: 'duplicate' };
+    }
     // Only proposals and releases count against the budget; a question, an approval or a failure always goes out.
     if (BUDGET_KINDS.includes(involve) && this.postsToday() >= c.budgetPerDay) return { action: 'refuse', reason: 'budget' };
     const last = this.data.posts.filter((p) => p.key === key).at(-1);
     // A question for the user waits for no pause; a report does.
     if (involve !== 'ask' && involve !== 'propose' && last && now - last.at < c.pauseMinutes * 60e3) return { action: 'refuse', reason: 'pause' };
     return { action: 'post', push: !inQuietHours(c.quietHours, new Date(now)) };
+  }
+
+  /** The ask cooldown for `limit()`: refuses any prior 'ask' post for the same identity (cardId,
+   * or key when there is no card - a session/topic) within ASK_COOLDOWN_MS, unless that post was
+   * closed by the user (ASK_CLOSES_THAT_LIFT_COOLDOWN). A system close or a viewed-only post (no
+   * `closed` field) never lifts it. */
+  #sameAskAskedRecently({ cardId, key, now }) {
+    const identity = cardId || key;
+    for (const p of this.data.posts) {
+      if (p.involve !== 'ask') continue;
+      if ((p.cardId || p.key) !== identity) continue;
+      if (now - p.at >= ASK_COOLDOWN_MS) continue;
+      if (ASK_CLOSES_THAT_LIFT_COOLDOWN.has(p.closed)) continue;
+      return true;
+    }
+    return false;
   }
 
   // ---------- actions (recorded by the backend for every write with the bot's token) ----------

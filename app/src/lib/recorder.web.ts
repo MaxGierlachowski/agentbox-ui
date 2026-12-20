@@ -72,5 +72,14 @@ export function useVoiceRecorder(): VoiceRecorder {
       return { name: `voice.${EXT[type] || 'webm'}`, type, data: await blobToBase64(blob) }
     },
     async cancel() { await finish(false) },
+    // The chunks so far form a playable file (WebM, or fragmented MP4 in WebKit).
+    async snapshot(): Promise<Upload | null> {
+      const cur = take.current
+      if (!cur || !cur.chunks.length) return null
+      const type = (cur.rec.mimeType || cur.chunks[0].type || 'audio/webm').split(';')[0]
+      const blob = new Blob(cur.chunks, { type })
+      if (blob.size < 1000) return null
+      return { name: `voice.${EXT[type] || 'webm'}`, type, data: await blobToBase64(blob) }
+    },
   }
 }

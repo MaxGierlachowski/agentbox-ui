@@ -52,8 +52,11 @@ One version for everything in the repository (semver; pre-releases `X.Y.Z-rc.N`)
    Install it once from the DMG and check pairing, the built-in backend, a voice message and a
    notification ([desktop-app.md](desktop-app.md)).
 6. **Publish:** edit the draft (notes from `CHANGELOG.md`; keep *pre-release* for an rc) and publish.
-   GitHub Pages already serves `main`'s web app; a backend picks up the release when it is updated
-   ([self-hosting.md](self-hosting.md#updating)).
+   GitHub Pages already serves `main`'s web app. Publishing is what backends see: git checkouts find the
+   release in their daily check (inbox entry) and `agentbox-ui update` installs it
+   ([self-hosting.md](self-hosting.md#updating), [ADR 0039](decisions/0039-updating-a-self-hosted-backend.md)); a
+   draft is invisible to them. The GitHub "pre-release" box does not matter, the version does: `X.Y.Z-rc.N`
+   reaches only backends with `AGENTBOX_UI_UPDATE_PRERELEASE=on`.
 
 The phone app keeps its own tag `app-vX.Y.Z` for store builds (below, [Version and build
 number](#3-version-and-build-number)); tag it on the same commit when the phone app is part of the
@@ -311,7 +314,8 @@ attached by hand to the `vX.Y.Z` releases ([Release vX.Y.Z](#release-vxyz)). To 
 5. **Universal binary** (Intel + Apple silicon): `rustup target add x86_64-apple-darwin`,
    `tauri build --target universal-apple-darwin`, and a universal Node binary for the sidecar
    (`lipo -create` of the arm64 and x64 builds).
-6. **Updates** (later): Tauri's updater plugin with a signed `latest.json` on GitHub Releases.
+6. **Updates** (later): Tauri's updater plugin with a signed `latest.json` on GitHub Releases; what it needs:
+   [ADR 0039, Later](decisions/0039-updating-a-self-hosted-backend.md#later).
 
 Until then: right-click → Open on first launch (see [desktop-app.md](desktop-app.md#install)).
 

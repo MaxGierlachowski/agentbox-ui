@@ -100,4 +100,25 @@ export class Inbox extends EventEmitter {
   list({ limit = 500, before = Infinity, visible = () => true } = {}) {
     return this.items.filter((x) => x.at < before && visible(x)).slice(0, limit);
   }
+
+  /**
+   * Clears history entries a person no longer wants to see (a stale automation report, a cleared-up
+   * error). `ids: 'all'` clears every entry currently visible per `visible`; otherwise only the ids given.
+   * Open requests are derived live elsewhere and are never stored here, so there is nothing to dismiss
+   * for those. Returns the ids actually removed.
+   */
+  dismiss(ids, visible = () => true) {
+    const all = ids === 'all';
+    const removed = [];
+    this.items = this.items.filter((x) => {
+      const hit = (all || ids.includes(x.id)) && visible(x);
+      if (hit) removed.push(x.id);
+      return !hit;
+    });
+    if (removed.length) {
+      for (const id of removed) this.byId.delete(id);
+      this.save();
+    }
+    return removed;
+  }
 }

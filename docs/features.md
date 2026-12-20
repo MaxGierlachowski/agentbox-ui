@@ -266,6 +266,25 @@ Config: `AGENTBOX_UI_ACCOUNTS_CMD` (default `paseo-claude-accounts` if on PATH; 
 The inbox's "Paseo agent hit a usage limit" notification is unchanged. Demo: `/demo?limits=1`; UI test
 `app/e2e/limit-indicator.spec.ts`; screenshots (both engines, light/dark, desktop/phone): `docs/images/limits/`.
 
+## Mid-turn input
+
+A message sent while the session's turn is running joins that turn instead of always waiting
+(Claude-Code-like steering). The server calls Hermes' gateway method `session.steer`
+(`gateway/session_busy_controls.py` in hermes-agent) with the live `execution_generation` it is tracking
+for the session; Hermes delivers the text as its own user row once the current tool batch finishes. The
+thread marks it "sent while working" (`ThreadMessage.steer`) instead of the usual queued-outbox label.
+
+- **Falls back to `prompt.submit`** (Hermes' FIFO, runs as the next turn) whenever steer is rejected: the
+  turn ended just before delivery, the session is a managed worker with no steer seam, or the generation
+  is stale. Nothing is lost either way.
+- **Voice turns and sessions with no live generation yet** always use `prompt.submit`; their admission
+  shape differs and there is nothing to target a steer at.
+- **Idle sessions are unchanged** — a message sent to a session with no turn in flight is a plain
+  `prompt.submit` that starts one, same as before.
+
+Config: `AGENTBOX_UI_MID_TURN_INPUT` (default `steer`; `queue` keeps the pre-0.17 behaviour, always the
+FIFO). All options: [configuration.md](configuration.md).
+
 ## Push notifications
 
 Standard Web Push with VAPID. The backend generates its key pair on first start (`<data-dir>/vapid.json`, never part of the repo) and sends outgoing HTTPS requests to whatever push service the browser uses (Apple, Google, Mozilla). No server of your own and no inbound port is needed, also not in iroh mode.
