@@ -5,9 +5,9 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.16.0 – 2026-12-20
 
-**App only** (no backend change). Phone builds need a new native build (new module `expo-speech-recognition`).
+**App only** (no backend change; works with the 0.13.0 backend). New phone build (0.16.0, build 26) with the native module `expo-speech-recognition`.
 
 In short:
 - **Live dictation in the composer:** the microphone now writes what you say into the message field while you
