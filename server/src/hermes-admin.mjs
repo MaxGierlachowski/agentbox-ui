@@ -166,13 +166,20 @@ export class HermesAdmin {
   /**
    * Hermes Kanban's own running/blocked tasks for the served profile (id + title only), so the Heute view
    * can name what is actually going on instead of just a count. Null on any CLI failure (older CLI, no board).
+   *
+   * `tenant` restricts to tasks tagged with that Hermes Kanban `tenant` field (`kanban list --tenant`,
+   * hermes_cli's own multi-tenant filter -- no title heuristics). Unset (the default, and upstream's only
+   * mode) keeps every running/blocked task, whoever it's for. The caller decides what `tenant` means for
+   * its own board (e.g. the Julian-facing marker, cfg.kanban.julianTenant in server.mjs); this method just
+   * passes it through to the CLI unchanged.
    */
-  async kanbanActive(profile = 'served') {
+  async kanbanActive(profile = 'served', tenant = null) {
     try {
       const pick = (out) => JSON.parse(out).map((t) => ({ id: t.id, title: t.title || t.id }));
+      const tenantArgs = tenant ? ['--tenant', tenant] : [];
       const [running, blocked] = await Promise.all([
-        this.run(profile, ['kanban', 'list', '--status', 'running', '--json']),
-        this.run(profile, ['kanban', 'list', '--status', 'blocked', '--json']),
+        this.run(profile, ['kanban', 'list', '--status', 'running', '--json', ...tenantArgs]),
+        this.run(profile, ['kanban', 'list', '--status', 'blocked', '--json', ...tenantArgs]),
       ]);
       return { running: pick(running), blocked: pick(blocked) };
     } catch { return null; }

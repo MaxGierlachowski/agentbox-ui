@@ -29,3 +29,14 @@ test('an .env file with the old HERMES_UI_* names keeps working', (t) => {
   assert.equal(cfg.lang, 'de', 'the new name wins over the old one');
   assert.equal(fs.readFileSync(envFile, 'utf8').includes('AGENTBOX_UI_TOKEN'), false, 'no second token is generated');
 });
+
+test('AGENTBOX_UI_KANBAN_TENANT sets cfg.kanban.activeTenant; unset is \'\' (every task, the old default)', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-env-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const bare = loadConfig(['--env-file', path.join(dir, '.env'), '--data-dir', path.join(dir, 'data')]);
+  assert.equal(bare.kanban.activeTenant, '');
+  const envFile = path.join(dir, 'tenant.env');
+  fs.writeFileSync(envFile, 'AGENTBOX_UI_KANBAN_TENANT=julian\n');
+  const tagged = loadConfig(['--env-file', envFile, '--data-dir', path.join(dir, 'data2')]);
+  assert.equal(tagged.kanban.activeTenant, 'julian');
+});
