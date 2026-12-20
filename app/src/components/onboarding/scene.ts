@@ -129,7 +129,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
   const CARD = [['.75', '16', '-14', 'rgba(59,130,246,.15)', 'blue', 'success'], ['.55', '15', '11', 'rgba(236,72,153,.15)', 'pink', 'info'], ['.3', '14', '-3', 'rgba(245,158,11,.15)', 'amber', 'warning']]
   const NOTE = ['', 'background:var(--color-warning);color:var(--color-onb-stage)', 'background:var(--color-success)']
   const HL = ['teal', 'blue', 'amber']
-  const initial = (T.ace.who || 'M').slice(0, 1)
+  const initial = (T.ace.who || 'A').slice(0, 1)
   const MARKUP = `<div id="bg"><div class="blob" id="b1" style="width:420px;height:420px;background:var(--color-primary)"></div><div class="blob" id="b2" style="width:340px;height:340px;background:var(--color-label-violet)"></div><div class="blob" id="b3" style="width:300px;height:300px;background:var(--color-label-pink);opacity:.28"></div></div>
 <div class="grain"></div>
 <canvas id="c"></canvas>

@@ -23,7 +23,7 @@ const columnLabel = (c?: string) => COLUMNS.find((x) => x.id === c)?.label || c 
 export function BotAvatar({ name, size }: { name: string; size: number }) {
   return (
     <View style={{ width: size, height: size }} className="items-center justify-center rounded-md border border-info/30 bg-info/10" testID="bot-avatar">
-      <Text className={cn('font-bold text-info-foreground', size >= 28 ? 'text-sm' : 'text-meta')}>{(name.trim()[0] || 'M').toUpperCase()}</Text>
+      <Text className={cn('font-bold text-info-foreground', size >= 28 ? 'text-sm' : 'text-meta')}>{(name.trim()[0] || 'A').toUpperCase()}</Text>
     </View>
   )
 }

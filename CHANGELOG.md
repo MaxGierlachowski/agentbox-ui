@@ -9,6 +9,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.**
 
+- **Mat is now Ace.** The system bot is called Ace everywhere (app, onboarding, settings, docs). An existing box
+  moves on its own at the first start: the bot's Hermes profile `<profile>-mat` becomes `<profile>-ace` with its
+  memory, its skill `mat-basics` becomes `ace-basics`, SOUL.md and the default name follow (a name you chose stays).
 - **Updates without GitHub by hand** ([ADR 0039](docs/decisions/0039-updating-a-self-hosted-backend.md)):
   `agentbox-ui update` brings a git checkout to the newest published release (fast-forward to its tag, `npm ci`,
   build, restart of the LaunchAgent / systemd user unit; refuses local changes, rolls back a failed build);

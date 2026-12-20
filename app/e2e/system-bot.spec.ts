@@ -41,7 +41,7 @@ test('Chat tab: Ace posts under his own name and tile, with what he did and the 
   await expect(report).toContainText('Ace')
   await expect(report).toContainText('System-Bot')
   await expect(report).not.toContainText('Du')
-  await expect(report.getByTestId('bot-avatar')).toHaveText('M')
+  await expect(report.getByTestId('bot-avatar')).toHaveText('A')
   await expect(report.getByTestId(`bot-post-${REPORT}`)).toContainText('Nach Done verschoben')
   await expect(page.getByTestId(`bot-card-${REPORT}`)).toContainText('Wochenbericht')
   const ask = row(page, ASK)
