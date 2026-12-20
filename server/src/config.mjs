@@ -114,6 +114,15 @@ export function loadConfig(argv = []) {
       maxPreviewMb: Number(get('AGENTBOX_UI_FILE_PREVIEW_MB', 'file-preview-mb', 25)) || 25,
       maxDownloadMb: Number(get('AGENTBOX_UI_FILE_DOWNLOAD_MB', 'file-download-mb', 200)) || 200,
     },
+    // A message typed while the session's turn is running (src/outbox.mjs, docs/features.md "Mid-turn input"):
+    // 'steer' (default) joins the running turn via Hermes' session.steer, after its current tool batch; a
+    // rejected steer (not running any more, a managed worker, unsupported) falls back to 'queue' so nothing
+    // is lost. 'queue' always waits in Hermes' FIFO (session.steer is never called), the pre-0.17 behaviour.
+    midTurnInput: (() => {
+      const v = get('AGENTBOX_UI_MID_TURN_INPUT', 'mid-turn-input', 'steer');
+      if (!['steer', 'queue'].includes(v)) throw new Error(`AGENTBOX_UI_MID_TURN_INPUT must be steer or queue, not "${v}"`);
+      return v;
+    })(),
     // Usage-limit indicator (src/agent-limit.mjs, docs/features.md "Usage limits"). resume: continue blocked work
     // once its account is free again ("off": only the indicator). grace: minutes after a reset before that.
     limits: {
