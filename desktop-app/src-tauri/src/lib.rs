@@ -13,6 +13,7 @@
 //!   system notifications, a single instance.
 //! - **Links**: external links open in the default browser, never inside the window (external.rs).
 //! - **Files from chats**: downloads into the Downloads folder, "Open in system" (files.rs).
+//! - **Updates of the app**: signed updates from the GitHub releases (updates.rs).
 //!
 //! Configuration: `desktop.json` in the app's config dir; for development the same keys as env vars
 //! (AGENTBOX_UI_DESKTOP_MODE / _PORT / _URL / _TOKEN / _DATA_DIR / _SIDECAR_ARGS / _SHORTCUT).
@@ -40,6 +41,7 @@ use tauri_plugin_shell::{process::CommandChild, process::CommandEvent, ShellExt}
 mod macos_notify;
 mod external;
 mod files;
+mod updates;
 
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -346,6 +348,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, accel: &str| MenuItemBuilder::with_id(id, text).accelerator(accel).build(app);
     let app_menu = SubmenuBuilder::new(app, "Agentbox UI")
         .item(&PredefinedMenuItem::about(app, Some("About Agentbox UI"), None)?)
+        .item(&MenuItemBuilder::with_id("check-updates", "Check for Updates…").build(app)?)
         .separator()
         .item(&item("settings", "Settings…", "CmdOrCtrl+,")?)
         .separator()
@@ -428,6 +431,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // Links never navigate the app's webview away: external ones open in the default browser.
         .plugin(external::navigation_guard())
         .plugin(
@@ -442,7 +446,7 @@ pub fn run() {
             tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Allow,
             _ => tauri::webview::PermissionResponse::Default,
         })
-        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file])
+        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, updates::update_check, updates::update_install])
         .setup(|app| {
             let handle = app.handle().clone();
             // The main window is built here (not from tauri.conf.json) for its new-window handler:

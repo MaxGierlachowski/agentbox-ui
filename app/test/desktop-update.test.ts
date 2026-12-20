@@ -1,0 +1,86 @@
+// node --test (Node strips the types): the desktop app's self-update state (lib/desktop-update-core.ts).
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { UpdateController, progressPercent, type UpdateCheck } from '../src/lib/desktop-update-core.ts'
+
+const available = (version: string): UpdateCheck => ({ state: 'available', version, currentVersion: '0.16.0', notes: null, date: null })
+
+function controller(results: (UpdateCheck | null)[], install: () => Promise<string | null> = async () => null) {
+  const changes: number[] = []
+  const c = new UpdateController({ check: async () => results.shift() ?? null, install }, () => changes.push(1))
+  return { c, changes }
+}
+
+test('a found update shows until dismissed; a newer one shows again', async () => {
+  const { c, changes } = controller([available('0.17.0'), available('0.17.0'), available('0.18.0')])
+  assert.equal(await c.check(), 'available')
+  assert.equal(c.notice()?.version, '0.17.0')
+  assert.ok(changes.length > 0)
+  c.dismiss()
+  assert.equal(c.notice(), null)
+  assert.equal(await c.check(), 'available')
+  assert.equal(c.notice(), null, 'the dismissed version is not offered again')
+  assert.equal(await c.check(), 'available')
+  assert.equal(c.notice()?.version, '0.18.0')
+})
+
+test('asking by hand offers a dismissed version again', async () => {
+  const { c } = controller([available('0.17.0'), available('0.17.0')])
+  await c.check()
+  c.dismiss()
+  assert.equal(await c.check(true), 'available')
+  assert.equal(c.notice()?.version, '0.17.0')
+})
+
+test('a build without the update key is off; up to date clears an old offer', async () => {
+  const off = controller([{ state: 'off' }]).c
+  assert.equal(await off.check(), 'off')
+  assert.equal(off.state.off, true)
+  assert.equal(off.notice(), null)
+
+  const { c } = controller([available('0.17.0'), { state: 'none' }])
+  await c.check()
+  assert.equal(await c.check(), 'none')
+  assert.equal(c.notice(), null)
+})
+
+test('a failed check keeps what was found before', async () => {
+  const { c } = controller([available('0.17.0'), null])
+  await c.check()
+  assert.equal(await c.check(), 'failed')
+  assert.equal(c.notice()?.version, '0.17.0')
+  assert.equal(c.state.phase, 'idle')
+})
+
+test('install: progress while downloading, the error and back to idle when it fails', async () => {
+  let finish: (err: string | null) => void = () => {}
+  const { c } = controller([available('0.17.0')], () => new Promise((r) => { finish = r }))
+  await c.check()
+  const running = c.install()
+  assert.equal(c.state.phase, 'installing')
+  c.progress(50, 200)
+  assert.equal(c.state.progress, 25)
+  finish('signature mismatch')
+  assert.equal(await running, false)
+  assert.equal(c.state.phase, 'idle')
+  assert.equal(c.state.error, 'signature mismatch')
+  assert.equal(c.state.progress, null)
+})
+
+test('install without an offer does nothing; a second click while installing neither', async () => {
+  let calls = 0
+  const { c } = controller([available('0.17.0')], () => { calls++; return new Promise(() => {}) })
+  assert.equal(await c.install(), false)
+  await c.check()
+  void c.install()
+  assert.equal(await c.install(), false)
+  assert.equal(calls, 1)
+})
+
+test('progress in percent, unknown without a total', () => {
+  assert.equal(progressPercent(0, 100), 0)
+  assert.equal(progressPercent(33, 100), 33)
+  assert.equal(progressPercent(250, 100), 100)
+  assert.equal(progressPercent(10, null), null)
+  assert.equal(progressPercent(10, 0), null)
+})

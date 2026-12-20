@@ -23,6 +23,7 @@ import { confirm } from '@/lib/confirm'
 import { automationPush, loadAutomationPush, saveAutomationPush, type AutomationPush } from '@/lib/push-settings'
 import { installState, onInstallChange, promptInstall, webPushEndpoint, type InstallState } from '@/lib/pwa'
 import { isDesktop } from '@/lib/desktop'
+import { checkForUpdates, useAppUpdate } from '@/lib/desktop-update'
 import type { SettingsSection } from '@/lib/nav'
 import { relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -234,6 +235,23 @@ const KEYS: [string, string][] = [
   ['⌘1–4', 'Spalte des Boards'], ['⌘,', 'Einstellungen'], ['Esc', 'Schließen, eine Ebene zurück'],
 ]
 
+/** Desktop app: its own updates (lib/desktop-update.ts); a found one shows in the notice at the bottom right. */
+function AppUpdateRow() {
+  const update = useAppUpdate()
+  const description = update.off
+    ? t('Diese Version sucht nicht nach Updates (noch kein Update-Schlüssel).')
+    : update.available
+      ? t('Version {version} ist verfügbar.', { version: update.available.version })
+      : t('Sucht beim Start und alle 6 Stunden nach einer neuen Version.')
+  return (
+    <SettingRow label={t('Updates')} description={description} testID="settings-app-update">
+      <Button variant="outline" size="sm" disabled={update.phase !== 'idle'} onPress={checkForUpdates} testID="settings-app-update-check">
+        <Text>{update.phase === 'checking' ? t('Sucht …') : t('Nach Updates suchen')}</Text>
+      </Button>
+    </SettingRow>
+  )
+}
+
 function AboutSection() {
   return (
     <>
@@ -241,6 +259,7 @@ function AboutSection() {
         <InfoRow label={t('Version')} value={String(Constants.expoConfig?.version || '–')} />
         <InfoRow label={t('Lizenz')} value="MIT" />
         <InfoRow label={t('Laufzeit')} value={libraryInfo()} />
+        {isDesktop && <AppUpdateRow />}
         <SettingRow label={t('Einführung')}>
           <Button variant="outline" size="sm" testID="settings-onboarding" onPress={() => router.push('/onboarding')}><Text>{t('Noch einmal ansehen')}</Text></Button>
         </SettingRow>

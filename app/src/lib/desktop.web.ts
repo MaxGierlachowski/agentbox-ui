@@ -4,10 +4,12 @@
 // The shell's Rust side offers (desktop-app/src-tauri/src/lib.rs):
 //   local_backend      → { baseUrl, token, managed } of the backend it started (sidecar) or was told about
 //   secret_get/set/delete → the macOS Keychain (Windows Credential Manager, Secret Service on Linux)
-// and sends the events "menu" (native menu / tray item ids) and "deep-link".
+//   update_check / update_install → the app's own updates (updates.rs, lib/desktop-update.ts)
+// and sends the events "menu" (native menu / tray item ids), "deep-link" and "update-progress".
 import { invoke as tauriInvoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { classifyLink } from './links'
+import type { UpdateCheck } from './desktop-update-core'
 
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 export const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || navigator.userAgent)
@@ -104,4 +106,13 @@ export function onShellEvent<T>(name: string, fn: (payload: T) => void): () => v
   let dead = false
   listen<T>(name, (e) => fn(e.payload)).then((u) => { if (dead) u(); else off = u })
   return () => { dead = true; off?.() }
+}
+
+/** The shell's update check; null in a browser or when the check failed (offline, no release yet). */
+export const checkAppUpdate = () => invoke<UpdateCheck>('update_check')
+
+/** Downloads, verifies and installs the update, then the app restarts. Resolves with an error message if it fails. */
+export async function installAppUpdate(): Promise<string | null> {
+  if (!isDesktop) return 'not in the desktop app'
+  try { await tauriInvoke('update_install'); return null } catch (e) { return String(e) }
 }
