@@ -44,6 +44,8 @@ import { isDesktop, isMac, onShellAction } from '@/lib/desktop'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { shadow } from '@/lib/shadow'
+import { tourTarget } from '@/lib/tour'
+import { Tour } from '@/components/Tour'
 import { takeSharedDraft } from '@/lib/share'
 
 // The macOS window has no title bar (Tauri titleBarStyle "Overlay"): the header is the drag region
@@ -56,7 +58,7 @@ const anim = (kind: 'overlay' | 'dialog' | 'menu') => ({ dataSet: { hkAnim: kind
 /** One tab of the header. A component of its own: defined inside Header it was a new type on every render (all tabs remounted). */
 const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, badge, iconOnly }: TabDef & { selected: boolean; badge: number; iconOnly: boolean }) {
   return (
-    <Pressable testID={`tab-${id}`} onPress={() => showTab(id)} {...(plugin ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(plugin ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }}>
+    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => showTab(id)} {...(plugin ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(plugin ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }}>
       <Icon as={icon} size={14} tone={selected ? 'foreground' : 'muted-foreground'} />
       {!(plugin && iconOnly) && <Text className={cn('text-dense font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
       {badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}
@@ -100,7 +102,7 @@ function Header() {
         <Kbd>⌘K</Kbd>
       </Pressable>
       <View {...drag} className="flex-1 self-stretch" />
-      <Button variant="ghost" size="icon-sm" className={cn(settings && 'bg-muted')} onPress={() => (settings ? closeSettings() : showSettings())} accessibilityLabel={t('Einstellungen')} accessibilityState={{ selected: settings }} testID="header-settings" {...({ dataSet: { tip: `${t('Einstellungen')}  ⌘,` } } as object)}><Icon as={Settings} size={16} tone={settings ? 'foreground' : 'muted-foreground'} /></Button>
+      <Button variant="ghost" size="icon-sm" className={cn(settings && 'bg-muted')} onPress={() => (settings ? closeSettings() : showSettings())} accessibilityLabel={t('Einstellungen')} accessibilityState={{ selected: settings }} testID="header-settings" ref={tourTarget('header-settings')} {...({ dataSet: { tip: `${t('Einstellungen')}  ⌘,` } } as object)}><Icon as={Settings} size={16} tone={settings ? 'foreground' : 'muted-foreground'} /></Button>
       <Button className="ml-1" onPress={showNewChat} accessibilityHint="⌘N"><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>
     </View>
   )
@@ -295,6 +297,7 @@ export function DesktopHome() {
       </View>
       <Overlay />
       <MenuHost />
+      <Tour />
     </View>
   )
 }

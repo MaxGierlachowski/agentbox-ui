@@ -60,4 +60,5 @@ settings on the backend the step is left out (five progress segments) and the pa
 - Reduced motion: every step shows its hold frame, transitions and the pill move are instant (the frame shows one
   still frame).
 - The 0.14 steps without a scene in this frame are gone: connected, tour, project creation, add-ons, second
-  device; the "Darf fertige Chats lesen" switch is no longer asked.
+  device; the "Darf fertige Chats lesen" switch is no longer asked. The tour came back in 0.16.2 as coach marks on the real
+  tabs after the last step ([onboarding-tour.md](onboarding-tour.md)).

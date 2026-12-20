@@ -5,14 +5,24 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.16.2 – 2026-12-20
 
-**App only.**
+**Backend changed** (new `POST /api/transcribe`; an older backend still works, dictation without a device recognizer
+then sends a voice message). New phone build (0.16.2, build 27).
 
-- **Live dictation never does nothing:** when the recognizer ends right away without a word (the macOS app's WebView
-  did this without any error, so the mic button only flashed red), the microphone now records a voice message
-  instead and says why. On a Mac the cause is macOS Dictation being off ("Siri and Dictation are disabled"): the
-  message points to System Settings → Keyboard → Dictation. A long silence says "Nichts gehört".
+- **The tab tour is back.** After the onboarding's last step a short tour runs on the real board, as designed in
+  Doop (Onboarding · Tour 1–5, phone and desktop): the screen dims, one tab gets a glowing ring and a coach mark
+  explains it: Board, Chat, Inbox, Skills & MCPs and Plugins (without plugins it points at Settings). Zurück /
+  Weiter move between the tabs, ring and coach mark glide along; "Tour überspringen" on the first step, "Fertig" on
+  the last; Esc and Android's back button skip it, taps outside do nothing. The first task ("Plan unser Wochenende
+  in Lissabon") opens after the tour. "Überspringen" in the onboarding skips the tour too; an app closed during the
+  tour shows it again on the next start. Settings → About → "Noch einmal ansehen" replays both. Demo:
+  `/demo?tour=1`. Handoff: [design-changes/onboarding-tour.md](design-changes/onboarding-tour.md).
+- **Live dictation without any system setting.** Where the device's own recognizer is missing, refused or switched
+  off (Firefox; macOS with Siri & Dictation off, where the mic button only flashed red), Hermes' own speech to text
+  takes over: the recording so far goes to the backend every 2.5 s and its text appears in the field while you
+  speak; on stop the whole take is transcribed once more, then edit and send. A take Hermes cannot transcribe is
+  sent as a voice message, never lost.
 
 ## 0.16.1 – 2026-12-20
 

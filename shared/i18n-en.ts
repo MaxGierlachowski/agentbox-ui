@@ -1243,4 +1243,12 @@ export const EN: Record<string, string> = {
   "Flug": "Flight",
   "Tisch": "Table",
   "Fertig, alles auf deinem Board": "Done, all on your board",
+  "Tour · {n} von {total}": "Tour · {n} of {total}",
+  "Tour überspringen": "Skip tour",
+  "Weiter@@tour": "Next",
+  "Jede Aufgabe ist eine Karte. Sie wandert von New über Doing bis Done, und du siehst immer, woran gerade gearbeitet wird und was auf dich wartet.": "Every task is a card. It moves from New through Doing to Done, and you always see what is being worked on and what is waiting for you.",
+  "Für schnelle Fragen, die keine eigene Karte brauchen. Hier meldet sich auch Mat, wenn etwas fertig ist oder du entscheiden sollst.": "For quick questions that don't need a card of their own. Mat checks in here too when something is done or you need to decide.",
+  "Alles, was auf dich wartet: Freigaben, Rückfragen und Berichte. Die Zahl zeigt, wie viele gerade offen sind.": "Everything waiting for you: approvals, questions and reports. The number shows how many are open right now.",
+  "Skills sind Anleitungen, MCPs sind Zugänge zu Diensten wie Kalender oder Mail. Hier schaltest du sie an und siehst, auf welchen Geräten sie bereitstehen.": "Skills are instructions, MCPs are connections to services like calendar or mail. Switch them on here and see which devices they are ready on.",
+  "Plugins bringen eigene Tabs mit, zum Beispiel Mails. Weitere schaltest du unter Einstellungen › Plugins dazu.": "Plugins bring their own tabs, Mails for example. Add more under Settings › Plugins.",
 }

@@ -8,7 +8,9 @@ export const lang: Lang = deviceLocale.toLowerCase().startsWith('de') ? 'de' : '
 export function t(key: string, vars: Record<string, string | number> = {}) {
   // A missing key (e.g. a lookup for a value the app does not know yet) must not take the screen down.
   if (typeof key !== 'string') return ''
-  const s = lang === 'de' ? key : (EN[key] ?? key)
+  // "Weiter@@tour": the same German word with its own translation where it means something else ("Next", not "Continuing").
+  const de = key.includes('@@') ? key.slice(0, key.indexOf('@@')) : key
+  const s = lang === 'de' ? de : (EN[key] ?? de)
   return s.replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''))
 }
 
