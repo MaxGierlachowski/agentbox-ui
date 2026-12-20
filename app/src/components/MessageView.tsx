@@ -19,6 +19,7 @@ import { shadow } from '@/lib/shadow'
 import { agentIcon, agentKindLabel } from '@/lib/agents'
 import { BotAvatar, actionText } from './chat/BotPost'
 import { Button } from '@/components/ui/button'
+import { outboxLabel } from '@/lib/outbox-label'
 
 // Desktop: hover reveals an assistant message's time (CSS for data-hk-msg / data-hk-ts in PlatformShell.web.tsx).
 const HOVER_MSG = D ? ({ dataSet: { hkMsg: '' } } as object) : {}
@@ -141,14 +142,6 @@ export function Attachments({ atts, onImage }: { atts: Attachment[]; onImage: (u
   )
 }
 
-const OUTBOX_LABEL: Record<string, string> = {
-  sending: 'wird gesendet …', waiting: 'wartet · läuft nach dem aktuellen Turn', queued: 'wartet · läuft nach dem aktuellen Turn',
-  started: 'wird übernommen …', lost: 'nicht übernommen', failed: 'nicht zugestellt',
-}
-// mode 'steered' (gateway session.steer, joins the running turn): overrides the waiting-status label above,
-// it does not wait for the current turn to end.
-const STEERED_LABEL = 'gesendet · wird im laufenden Schritt gelesen'
-
 /** One transcript entry (web: ThreadView MessageBody). */
 export const MessageView = memo(function MessageView({ m, sessionId, chips, onImage }: { m: ThreadMessage; sessionId: string; chips: AgentChip[]; onImage: (uri: string, source: string) => void }) {
   if (m.role === 'tool') return <ToolChip m={m} />
@@ -176,7 +169,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
         {o && (
           <View className="mt-1 flex-row items-center gap-2">
             {bad && <Icon as={AlertTriangle} size={12} tone="destructive" />}
-            <Text className={cn('text-meta', bad ? 'text-destructive' : 'text-muted-foreground')}>{t(o.mode === 'steered' ? STEERED_LABEL : (OUTBOX_LABEL[o.status] || o.status))}</Text>
+            <Text className={cn('text-meta', bad ? 'text-destructive' : 'text-muted-foreground')}>{t(outboxLabel(o))}</Text>
             {bad && o.id && (
               <Pressable onPress={() => retryOutbox(sessionId, o.id!)} className="h-9 flex-row items-center gap-1 rounded-md border border-border px-3">
                 <Icon as={RotateCcw} size={12} /><Text className="text-xs">{t('Erneut senden')}</Text>

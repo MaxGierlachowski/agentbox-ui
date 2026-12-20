@@ -1,4 +1,4 @@
-// Agentbox #<mid-turn-steer>: a message typed while the session's turn is running joins that turn via
+// Mid-turn input (docs/features.md "Mid-turn input"): a message typed while the session's turn is running joins that turn via
 // Hermes' session.steer (gateway/session_busy_controls.py), instead of always waiting in the FIFO
 // (prompt.submit, intent 'queue'). Falls back to prompt.submit when steer is rejected (not running any
 // more, a managed worker, unsupported) so nothing is lost. End to end through the real server and a fake
@@ -118,5 +118,63 @@ test('AGENTBOX_UI_MID_TURN_INPUT=queue: busy session still goes through the FIFO
     assert.equal(res.status, 200);
     assert.equal(steerCalls.length, 0);
     await until(srv, () => gw.submitted().filter((s) => s.session_id === id).find((s) => s.text === 'Immer FIFO'));
+  } finally { await gw.close(); await srv.stop(); }
+});
+
+test('busy session, "/"-prefixed text (a slash command): always prompt.submit FIFO, session.steer is never called', async () => {
+  const steerCalls = [];
+  const { srv, gw } = await rig({}, {
+    'session.steer': (params) => { steerCalls.push(params); return { status: 'queued', text: params.text, execution_generation: params.execution_generation }; },
+  });
+  try {
+    const id = await newRunningSession(srv, gw);
+    const res = await api(srv, `/api/sessions/${encodeURIComponent(id)}/messages`, { json: { text: '/compact', images: [], audio: null } });
+    assert.equal(res.status, 200);
+    assert.equal(steerCalls.length, 0, 'a slash command never joins the running turn via session.steer');
+    const sub = await until(srv, () => gw.submitted().filter((s) => s.session_id === id).find((s) => s.text === '/compact'));
+    assert.ok(sub, 'the slash command still reaches Hermes via the FIFO');
+    const body = await res.json();
+    const msg = body.messages.find((m) => m.role === 'user' && m.text === '/compact');
+    assert.notEqual(msg?.outbox?.mode, 'steered');
+  } finally { await gw.close(); await srv.stop(); }
+});
+
+test('busy session, steer call times out: marked unknown, NOT resent via prompt.submit (Hermes may still apply it)', async () => {
+  const { srv, gw } = await rig({ AGENTBOX_UI_STEER_TIMEOUT_MS: '200' }, {
+    'session.steer': () => new Promise(() => {}), // never answers: the client's own steerTimeoutMs fires
+  });
+  try {
+    const id = await newRunningSession(srv, gw);
+    const res = await api(srv, `/api/sessions/${encodeURIComponent(id)}/messages`, { json: { text: 'Nimm doch Y', images: [], audio: null } });
+    assert.equal(res.status, 200);
+    const body = await res.json();
+    const msg = body.messages.find((m) => m.role === 'user' && m.text === 'Nimm doch Y');
+    assert.equal(msg?.outbox?.status, 'unknown', 'not resolved yet, but also not silently marked waiting/queued');
+    // Give reconcile's periodic sweep a few turns: still no duplicate prompt.submit ever went out.
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(gw.submitted().filter((s) => s.session_id === id && s.text === 'Nimm doch Y').length, 0, 'never resent as a duplicate FIFO submit');
+  } finally { await gw.close(); await srv.stop(); }
+});
+
+test('busy session, steer call times out, then the transcript shows it landed: outbox entry resolves, still no resend', async () => {
+  const { srv, gw } = await rig({ AGENTBOX_UI_STEER_TIMEOUT_MS: '200' }, {
+    'session.steer': () => new Promise(() => {}),
+  });
+  try {
+    const id = await newRunningSession(srv, gw);
+    const res = await api(srv, `/api/sessions/${encodeURIComponent(id)}/messages`, { json: { text: 'Mach lieber Z', images: [], audio: null } });
+    assert.equal(res.status, 200);
+    // Hermes applied the steer after all; it shows up in the transcript late, like any mid-turn correction.
+    gw.emit({ type: 'message.start', session_id: id, execution_generation: 7, payload: {} });
+    const { DatabaseSync } = await import('node:sqlite');
+    const db = new DatabaseSync(path.join(srv.home, 'hermes', 'state.db'));
+    db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run(id, 'user', 'Mach lieber Z', Date.now() / 1000);
+    db.prepare('UPDATE sessions SET message_count = message_count + 1, last_activity_at = ? WHERE id = ?').run(Date.now() / 1000, id);
+    db.close();
+    await until(srv, async () => {
+      const b = await (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json();
+      return !b.messages.find((m) => m.role === 'user' && m.text === 'Mach lieber Z')?.outbox;
+    }, 8000);
+    assert.equal(gw.submitted().filter((s) => s.session_id === id && s.text === 'Mach lieber Z').length, 0, 'never resent as a duplicate FIFO submit');
   } finally { await gw.close(); await srv.stop(); }
 });

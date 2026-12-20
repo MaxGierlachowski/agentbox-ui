@@ -123,6 +123,12 @@ export function loadConfig(argv = []) {
       if (!['steer', 'queue'].includes(v)) throw new Error(`AGENTBOX_UI_MID_TURN_INPUT must be steer or queue, not "${v}"`);
       return v;
     })(),
+    // How long a session.steer call may take before giving up on an answer (server.mjs sendPrompt).
+    // Longer than a plain gateway call's 30s default: a steer that times out must NOT fall back to
+    // prompt.submit (Hermes may still apply the steer a moment later, so resubmitting would duplicate the
+    // message) — the outbox entry is marked 'unknown' instead and resolved later by its reconcile-by-transcript
+    // match (src/outbox.mjs), which does not depend on this timeout at all.
+    steerTimeoutMs: Number(get('AGENTBOX_UI_STEER_TIMEOUT_MS', 'steer-timeout-ms', 45000)) || 45000,
     // Usage-limit indicator (src/agent-limit.mjs, docs/features.md "Usage limits"). resume: continue blocked work
     // once its account is free again ("off": only the indicator). grace: minutes after a reset before that.
     limits: {
