@@ -5,9 +5,9 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.16.1 – 2026-12-20
 
-**Backend only.**
+**Backend only** (desktop app included: its built-in backend). The phone app stays at 0.16.0.
 
 - **Board: no more empty "Neue Session" cards.** A chat another Hermes client opened and never wrote to (e.g.
   "new chat" in Hermes' own dashboard or desktop app, or a session whose create answer never reached the backend)
