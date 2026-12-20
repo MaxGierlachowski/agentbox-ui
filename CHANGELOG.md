@@ -5,9 +5,10 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.17.0 – 2026-12-20
 
-**Backend changed.**
+**Backend changed.** New phone build (0.17.0, build 28). Most of this release comes from Julian's 13 pull requests
+(#101, #114, #119 to #129).
 
 - **Mat is now Ace.** The system bot is called Ace everywhere (app, onboarding, settings, docs). An existing box
   moves on its own at the first start: the bot's Hermes profile `<profile>-mat` becomes `<profile>-ace` with its
@@ -26,6 +27,29 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   links go with the grant. Settings → Ace → Datenquellen marks an OAuth server you have not signed in yet
   ("Nicht angemeldet") with a link to Agentbox Setup's "Connect accounts", and Ace's prompt says so instead of
   asking for a CLI login.
+- **Heute in the Inbox.** A Verlauf | Heute toggle on top of the Inbox. Heute shows the cards running in Doing with
+  their agents, how many approvals and questions wait for you, today's posts of Ace folded to one row per routine
+  with 👍/👎, Hermes Kanban counts (running, blocked, todo) with the running and blocked tasks by title, and every
+  active cron job with its schedule, last status and next run. Read only, nothing new lands on the board
+  (`GET /api/kanban/stats`, `/api/kanban/active`, `/api/kanban/routines`; the Hermes CLI is only asked while Heute
+  is open).
+- **Rate Ace's posts.** Every post of Ace gets 👍/👎, independent of yes/no/later: the rating teaches him like every
+  other answer, and the chat post and the Heute row share it. A post left without answer or rating for 48 hours gets
+  one "Seltener so etwas?" question, at most one such question a day. `GET /api/feedback` exports the ratings.
+- **Write while Hermes works.** A message sent during a running turn joins that turn (Hermes' `session.steer`, read
+  after the current step) instead of waiting until the turn ends; it is marked "gesendet · wird im laufenden Schritt
+  gelesen". If the turn cannot take it, it waits in the queue as before; slash commands always wait.
+  `AGENTBOX_UI_MID_TURN_INPUT=queue` keeps the old behaviour.
+- **Paseo:** bridge notices ("Agent X finished its turn") show as compact event rows instead of a long user
+  message. New plugin setting `quietLabels` keeps agents with matching labels (e.g. `origin=automation`) out of the
+  inbox and push on done, failed and limit; permissions still come through. The settings no longer say "not
+  installed" or "daemon not reachable" when the daemon runs under another user or connects a moment later.
+- **Inbox:** `POST /api/inbox/dismiss` and the MCP tool `inbox_dismiss` remove old history entries; the app drops
+  them live. The "Board tools for chats are ready" notice comes once per installed version, not after every
+  gateway reconnect.
+- **Ace:** asks about the same card at most once in 24 hours, however the question is worded; an agent's question
+  with several options counts as a question again, so the daily budget no longer holds it back.
+- **Hermes config.yaml** is read and written with the YAML core schema: `cwd: .` no longer turns into `.nan`.
 
 ## 0.16.2 – 2026-12-20
 
