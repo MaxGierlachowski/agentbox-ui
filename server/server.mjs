@@ -2617,6 +2617,17 @@ const server = http.createServer(async (req, res) => {
       const sessions = page.ids.map((id) => rows.get(id)).filter((r) => r && !isEmptyShell(r)).map(toCard);
       return send(res, 200, { sessions, nextCursor: page.nextCursor, archivedCount: archives.count(board) });
     }
+    // Live dictation where the device has no speech recognizer (or it is switched off, e.g. macOS Dictation): the
+    // composer sends the recording so far every few seconds and shows the text; nothing is stored or sent to a chat.
+    if (p === '/api/transcribe' && req.method === 'POST') {
+      const body = await readJson(req);
+      if (!body.data || !/^audio\//.test(String(body.type || ''))) return send(res, 400, { error: 'audio expected' });
+      try {
+        const r = await gateway.transcribe({ data: body.data, type: body.type });
+        if (r.ok === false) return send(res, 502, { error: clip(String(r.error || r.detail || 'transcription failed'), 300) });
+        return send(res, 200, { text: String(r.transcript || '').trim() });
+      } catch (err) { return send(res, 502, { error: clip(err.message, 300) }); }
+    }
     if (p === '/api/quick' && req.method === 'POST') {
       const body = await readJson(req);
       if (!String(body.text || '').trim() && !body.images?.length && !body.audio && !body.files?.length) return send(res, 400, { error: 'empty message' });

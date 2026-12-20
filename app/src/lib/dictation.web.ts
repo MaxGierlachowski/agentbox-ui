@@ -62,7 +62,8 @@ export function useDictation(): Dictation {
         if (session.current !== s) return
         session.current = null
         setListening(false)
-        onEnd(s.error)
+        // WebKit may report the error after "end": give it a moment to arrive.
+        setTimeout(() => onEnd(s.error), 100)
       }
       session.current = s
       setListening(true)
