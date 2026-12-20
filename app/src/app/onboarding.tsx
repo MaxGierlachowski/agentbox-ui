@@ -1,7 +1,8 @@
 // The first-start onboarding (Doop: "Onboarding · Handy" / "Onboarding · Desktop", design-changes/onboarding-final-2.md):
 // six steps on the frame's own animated stage (components/onboarding/scene.ts), once per device after its first
 // connection (lib/onboarding.ts), again from Settings → About. The stage draws and plays; this screen saves:
-// Mat on or off and its autonomy, the notification permission, and the first task.
+// Mat on or off and its autonomy, the notification permission, and the first task. The last CTA hands over to the
+// tab tour on the board (components/Tour.tsx), "Überspringen" skips both.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, View } from 'react-native'
 import { router } from 'expo-router'
@@ -10,12 +11,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { HermesSettings } from '@shared/types'
 import { SceneHost, type SceneControl } from '@/components/onboarding/SceneHost'
 import type { SceneEvent, SceneInit, SceneLevel, SceneStep, SceneText } from '@/components/onboarding/scene'
-import { loadBotSettings, saveBotSettings, toast } from '@/lib/store'
+import { loadBotSettings, saveBotSettings, setTab, toast } from '@/lib/store'
 import { setupNotifications } from '@/lib/notify'
 import { automationPush, saveAutomationPush } from '@/lib/push-settings'
 import { finishOnboarding } from '@/lib/onboarding'
 import { setSharedDraft } from '@/lib/share'
-import { showNewChat } from '@/lib/nav'
+import { closeSettings, isWide, showNewChat } from '@/lib/nav'
+import { startTour } from '@/lib/tour'
 import { isDesktop, isMac } from '@/lib/desktop'
 import { haptic } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
@@ -88,10 +90,14 @@ export default function Onboarding() {
     insets: { top: insets.top, bottom: insets.bottom, left: TRAFFIC_LIGHTS },
   }), [bot === undefined, reduced === undefined])
 
+  /** To the board; from the last CTA the tab tour runs there first, then the first task opens. */
   const finish = async (task?: string) => {
     await finishOnboarding()
-    router.replace('/')
-    if (task) { setSharedDraft({ text: t(task), imageUri: null }); showNewChat() }
+    setTab('board')
+    if (isWide()) closeSettings()
+    if (router.canGoBack()) router.dismissTo('/')
+    else router.replace('/')
+    if (task) startTour(() => { setSharedDraft({ text: t(task), imageUri: null }); showNewChat() })
   }
   /** Saves what the step stands for, then the stage plays on. */
   const next = async (save: () => Promise<unknown>) => {

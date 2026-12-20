@@ -28,6 +28,8 @@ import { SnoozedFilter } from '@/components/snooze/Snooze'
 import { ArchiveAllButton, ArchivedFilter, openItemActions } from '@/components/archive/Archive'
 import { layoutFor, showNewChat, showSearch, showSettings, showThread } from '@/lib/nav'
 import { DesktopHome } from '@/components/desktop/DesktopHome'
+import { Tour } from '@/components/Tour'
+import { tourTarget } from '@/lib/tour'
 import { BoardBar, BoardColumns } from '@/components/desktop/BoardColumns'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
@@ -73,7 +75,7 @@ function Header() {
       {/* …and for archived cards (ADR 0028), the same way. */}
       {tab === 'board' && (archived > 0 || showArchived) && <ArchivedFilter count={archived} compact />}
       <Button variant="ghost" size="icon" onPress={showSearch} accessibilityLabel={t('Suche')}><Icon as={Search} /></Button>
-      <Button variant="ghost" size="icon" onPress={() => showSettings()} accessibilityLabel={t('Einstellungen')} testID="header-settings"><Icon as={Settings} /></Button>
+      <Button variant="ghost" size="icon" onPress={() => showSettings()} accessibilityLabel={t('Einstellungen')} testID="header-settings" ref={tourTarget('header-settings')}><Icon as={Settings} /></Button>
     </View>
   )
 }
@@ -180,7 +182,7 @@ const Board = memo(function Board() {
 /** One tab of the bottom bar: icon over label, tinted while selected; the inbox carries its badge. */
 function BarItem({ id, icon, label, selected, badge, onPress }: { id: string; icon: TabDef['icon']; label: string; selected: boolean; badge?: number; onPress: () => void }) {
   return (
-    <Pressable testID={`tab-${id}`} onPress={() => { haptic('select'); onPress() }} className="h-14 flex-1 items-center justify-center gap-0.5" accessibilityRole="tab" aria-selected={selected} accessibilityLabel={label}>
+    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => { haptic('select'); onPress() }} className="h-14 flex-1 items-center justify-center gap-0.5" accessibilityRole="tab" aria-selected={selected} accessibilityLabel={label}>
       <View>
         <Icon as={icon} size={22} tone={selected ? 'primary' : 'muted-foreground'} />
         {!!badge && badge > 0 && (
@@ -301,6 +303,7 @@ export default function Home() {
         </Button>
       )}
       <BottomBar />
+      {content && <Tour />}
     </View>
   )
 }

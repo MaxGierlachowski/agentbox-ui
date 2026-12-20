@@ -5,6 +5,19 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.16.2 – 2026-12-20
+
+**App only** (no backend change; works with the 0.13.0 backend). New phone build (0.16.2, build 27).
+
+- **The tab tour is back.** After the onboarding's last step a short tour runs on the real board, as designed in
+  Doop (Onboarding · Tour 1–5, phone and desktop): the screen dims, one tab gets a glowing ring and a coach mark
+  explains it: Board, Chat, Inbox, Skills & MCPs and Plugins (without plugins it points at Settings). Zurück /
+  Weiter move between the tabs, ring and coach mark glide along; "Tour überspringen" on the first step, "Fertig" on
+  the last; Esc and Android's back button skip it, taps outside do nothing. The first task ("Plan unser Wochenende
+  in Lissabon") opens after the tour. "Überspringen" in the onboarding skips the tour too; an app closed during the
+  tour shows it again on the next start. Settings → About → "Noch einmal ansehen" replays both. Demo:
+  `/demo?tour=1`. Handoff: [design-changes/onboarding-tour.md](design-changes/onboarding-tour.md).
+
 ## 0.16.1 – 2026-12-20
 
 **Backend only** (desktop app included: its built-in backend). The phone app stays at 0.16.0.
