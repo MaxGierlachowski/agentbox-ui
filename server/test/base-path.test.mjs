@@ -112,6 +112,8 @@ test('API and event stream answer below the prefix', async () => {
   while (!text.includes('event: gateway\n')) text += Buffer.from((await reader.read()).value).toString();
   assert.match(text, /^retry: \d+\nevent: hello\ndata: \{"bootId":"[0-9a-f-]{36}"/);
   assert.match(text, /\n\nevent: gateway\ndata: \{"connected":false\}/);
+  // ... and says which version it is and how it is installed (the app's "backend is older" hint).
+  assert.match(text, /"version":"\d+\.\d+\.\d+[^"]*","install":"(agentbox|git|other)"/);
   ac.abort();
   // Health names the same backend process (and the served UI build, none in this fixture).
   const health = await (await fetch(`${srv.base}/hermes/api/health`, { headers: auth })).json();

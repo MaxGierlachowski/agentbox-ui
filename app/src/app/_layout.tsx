@@ -19,6 +19,7 @@ import { startKeepAlivePolicy } from '@/lib/keepalive'
 import { THEME } from '@/lib/theme'
 import { applyTheme } from '@/lib/theme-mode'
 import { NewVersionHint } from '@/components/NewVersionHint'
+import { BackendVersionHint } from '@/components/BackendVersionHint'
 import { Toast } from '@/components/Toast'
 import { SnoozeHost } from '@/components/snooze/Snooze'
 import { ItemActionsHost } from '@/components/archive/Archive'
@@ -110,6 +111,7 @@ export default function RootLayout() {
               <ItemActionsHost />
               <Toast />
               <NewVersionHint />
+              <BackendVersionHint />
             </View>
           </ThemeProvider>
         </PlatformShell>

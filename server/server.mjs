@@ -526,7 +526,10 @@ function cardById(id) {
 
 // ---------- SSE ----------
 // hello (bootId, build) on connect and a ping every 15 s: clients detect dead streams and resync (src/live.mjs).
-const sse = new LiveStream({ build: cfg.ui ? buildReader(WEB_DIST) : () => null });
+// How this backend gets updates: agentbox runs it behind its proxy, a git checkout updates with
+// `agentbox-ui update` (ADR 0039), anything else (tarball, desktop app) through its installer.
+const install = cfg.auth === 'proxy' ? 'agentbox' : isGitCheckout(ROOT) ? 'git' : 'other';
+const sse = new LiveStream({ build: cfg.ui ? buildReader(WEB_DIST) : () => null, about: { version: installedVersion(PKG), install } });
 function broadcast(event, data) { sse.broadcast(event, data); }
 // A board card as `session`; a Chat-tab session as `quick`, with its thread line, never on the board (ADR 0022).
 const emitCard = (card) => {

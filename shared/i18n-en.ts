@@ -1270,4 +1270,11 @@ export const EN: Record<string, string> = {
   "Blockiert:": "Blocked:",
   "Keine Automationen aktiv.": "No automations active.",
   "nächster Lauf {time}": "next run {time}",
+  "Backend ist älter als die App": "Backend is older than the app",
+  "App {app}, Backend {backend}. Neues aus dem Backend kommt erst nach dem Update an.": "App {app}, backend {backend}. New backend features arrive only after the update.",
+  "älter als 0.17.1": "older than 0.17.1",
+  "Auf der Box ausführen:": "Run on the box:",
+  "Im Ordner des Backends ausführen:": "Run in the backend's folder:",
+  "Befehl kopieren": "Copy command",
+  "Release öffnen": "Open the release",
 }

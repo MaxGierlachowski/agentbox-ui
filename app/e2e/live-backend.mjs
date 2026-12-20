@@ -22,6 +22,8 @@ const session = (id, title) => ({
  */
 export async function startBackend(server, testDir) {
   const DIST = path.resolve(testDir, '..', 'dist-web')
+  // The same version as the app under test: an up to date backend (no "backend is older" hint).
+  const VERSION = JSON.parse(fs.readFileSync(path.resolve(testDir, '..', 'version.json'), 'utf8')).version
   const open = new Set()
   const endStreams = () => { for (const res of open) res.end(); open.clear() }
   const backend = http.createServer((req, res) => {
@@ -31,7 +33,7 @@ export async function startBackend(server, testDir) {
       case '/api/events': {
         server.streams++
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
-        const hello = { bootId: server.bootId, build: server.build, heartbeatMs: server.heartbeatMs, ts: Date.now() }
+        const hello = { bootId: server.bootId, build: server.build, heartbeatMs: server.heartbeatMs, ts: Date.now(), version: VERSION, install: 'other' }
         res.write(`retry: 2000\nevent: hello\ndata: ${JSON.stringify(hello)}\n\nevent: gateway\ndata: {"connected":true}\n\n`)
         open.add(res)
         req.on('close', () => open.delete(res))

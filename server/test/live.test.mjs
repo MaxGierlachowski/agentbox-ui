@@ -31,8 +31,8 @@ async function* events(body) {
   }
 }
 
-test('a stream starts with hello (boot id, build, heartbeat), then the initial events', async () => {
-  const live = new LiveStream({ heartbeatMs: 60000, build: () => 'b1' });
+test('a stream starts with hello (boot id, build, heartbeat, version, install), then the initial events', async () => {
+  const live = new LiveStream({ heartbeatMs: 60000, build: () => 'b1', about: { version: '0.17.1', install: 'agentbox' } });
   const { server, url } = await serve(live);
   const ac = new AbortController();
   const res = await fetch(url, { signal: ac.signal });
@@ -44,6 +44,8 @@ test('a stream starts with hello (boot id, build, heartbeat), then the initial e
   assert.match(live.bootId, /^[0-9a-f-]{36}$/);
   assert.equal(hello.data.build, 'b1');
   assert.equal(hello.data.heartbeatMs, 60000);
+  assert.equal(hello.data.version, '0.17.1');
+  assert.equal(hello.data.install, 'agentbox');
   assert.deepEqual((await it.next()).value, { event: 'gateway', data: { connected: true } });
   ac.abort();
   live.close();

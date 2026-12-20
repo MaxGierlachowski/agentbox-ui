@@ -467,8 +467,9 @@ export class DemoBackend implements Backend {
   private bot: DemoBot
   private places: DemoPlaces | null = null
 
-  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; variants?: Record<string, string> } = {}) {
+  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
     this.data = build()
+    this.backend = opts.backend
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
     if (opts.limits) addLimits(this.data)
@@ -562,9 +563,15 @@ export class DemoBackend implements Backend {
 
   close() { this.timers.forEach(clearTimeout); this.timers.clear(); this.listeners.clear() }
 
+  /** /demo?backend=0.12.1 (or =old: a backend that names no version): an older backend's hello. */
+  private backend?: string
   events(_path: string, onEvent: (event: string, data: string) => void, onState?: (open: boolean) => void) {
     this.listeners.add(onEvent)
-    setTimeout(() => { onState?.(true); onEvent('gateway', JSON.stringify({ connected: true })) }, 0)
+    setTimeout(() => {
+      onState?.(true)
+      if (this.backend) onEvent('hello', JSON.stringify({ bootId: 'demo', build: null, heartbeatMs: 15000, ...(this.backend === 'old' ? {} : { version: this.backend, install: 'agentbox' }) }))
+      onEvent('gateway', JSON.stringify({ connected: true }))
+    }, 0)
     return () => { this.listeners.delete(onEvent) }
   }
 
