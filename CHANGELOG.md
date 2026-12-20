@@ -19,7 +19,8 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## 0.16.2 – 2026-12-20
 
-**App only** (no backend change; works with the 0.13.0 backend). New phone build (0.16.2, build 27).
+**Backend changed** (new `POST /api/transcribe`; an older backend still works, dictation without a device recognizer
+then sends a voice message). New phone build (0.16.2, build 27).
 
 - **The tab tour is back.** After the onboarding's last step a short tour runs on the real board, as designed in
   Doop (Onboarding · Tour 1–5, phone and desktop): the screen dims, one tab gets a glowing ring and a coach mark
@@ -29,6 +30,11 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   in Lissabon") opens after the tour. "Überspringen" in the onboarding skips the tour too; an app closed during the
   tour shows it again on the next start. Settings → About → "Noch einmal ansehen" replays both. Demo:
   `/demo?tour=1`. Handoff: [design-changes/onboarding-tour.md](design-changes/onboarding-tour.md).
+- **Live dictation without any system setting.** Where the device's own recognizer is missing, refused or switched
+  off (Firefox; macOS with Siri & Dictation off, where the mic button only flashed red), Hermes' own speech to text
+  takes over: the recording so far goes to the backend every 2.5 s and its text appears in the field while you
+  speak; on stop the whole take is transcribed once more, then edit and send. A take Hermes cannot transcribe is
+  sent as a voice message, never lost.
 
 ## 0.16.1 – 2026-12-20
 
