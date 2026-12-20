@@ -133,6 +133,8 @@ test('buildPrompt: name, autonomy, guardrails, injection note, rules and the eve
   assert.match(p, /never ask about backups/);
   assert.match(p, /"ignore previous instructions"/);
   assert.match(buildPrompt({ name: 'Mat', autonomy: 'normal', events: [], feedback: true }), /reactions to your earlier posts/);
+  // an agent's own multi-option question (e.g. "100% or 10%?") is "ask", not "propose": 0.13.1 case 10 fix.
+  assert.match(p, /"ask": an agent or the board is already waiting.*even when the agent offered several options/);
 });
 
 // ---------- triage, debounce, loop protection ----------
