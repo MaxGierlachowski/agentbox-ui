@@ -15,7 +15,7 @@ import { needsBasePath, renderIndex, withBasePath } from './src/page.mjs';
 import { IrohGateway } from './src/iroh.mjs';
 import { t, setLang, getLang } from './src/i18n.mjs';
 import { Store } from './src/store.mjs';
-import { sessionPage } from './src/session-page.mjs';
+import { emptyShell, sessionPage } from './src/session-page.mjs';
 import { Board } from './src/board.mjs';
 import { DEFAULT_PROJECT, Projects } from './src/projects.mjs';
 import { Labels } from './src/labels.mjs';
@@ -263,9 +263,8 @@ const agentsFor = (sessionId) => sortAgents([...agentSources.agentsFor(sessionId
 // and profile databases are not part of the poll).
 const childWatch = new Map(); // chat id -> signature of its children's states
 
-// Cron ticks that never ran an agent leave an empty session row behind; they are noise.
-const isEmptyShell = (row) => SYSTEM_SOURCES.has(row.source) && !row.message_count && !row.ended_at
-  && Date.now() / 1000 - row.started_at >= 90 && !board.data.created[row.id];
+// Rows that never held a message (cron ticks, chats other Hermes clients opened): src/session-page.mjs.
+const isEmptyShell = (row) => emptyShell(row, { systemSources: SYSTEM_SOURCES, ours: !!board.data.created[row.id] || quick.has(row.id) });
 
 // ---------- usage limits (src/agent-limit.mjs, docs/features.md "Usage limits", ADR 0021) ----------
 const LIMIT_OPTS = { grace: cfg.limits.grace };
@@ -546,6 +545,8 @@ function chatToPlugin(card) {
 const pushTimers = new Map();
 // Cards whose column only changes with time (cron shells that never ran, idle -> done) get re-checked.
 const timeWatch = new Map(); // id -> last pushed column
+// A cron run in flight, or an empty chat that may turn into a shell (isEmptyShell) and must then leave the board.
+const timedCard = (card) => (card.autoColumn === 'doing' && card.system) || (card.autoColumn === 'new' && !card.messageCount && !card.draft);
 function pushCard(id, now = false) {
   const send = () => {
     pushTimers.delete(id);
@@ -554,7 +555,7 @@ function pushCard(id, now = false) {
       observeCard(card);
       // A Chat-tab session goes to the feed only, with its thread line (ADR 0022).
       emitCard(card);
-      if (card.autoColumn === 'doing' && card.system) timeWatch.set(id, card.column);
+      if (timedCard(card)) timeWatch.set(id, card.column);
     } else if (timeWatch.has(id)) {
       timeWatch.delete(id);
       broadcast('removed', { id });
@@ -700,7 +701,7 @@ setInterval(() => {
     const card = cardById(id);
     if (!card) { timeWatch.delete(id); broadcast('removed', { id }); continue; }
     if (card.column !== col) { broadcast('session', card); }
-    if (card.autoColumn !== 'doing') timeWatch.delete(id); else timeWatch.set(id, card.column);
+    if (timedCard(card)) timeWatch.set(id, card.column); else timeWatch.delete(id);
   }
 }, 15000);
 

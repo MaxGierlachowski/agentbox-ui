@@ -5,6 +5,16 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend only.**
+
+- **Board: no more empty "Neue Session" cards.** A chat another Hermes client opened and never wrote to (e.g.
+  "new chat" in Hermes' own dashboard or desktop app, or a session whose create answer never reached the backend)
+  showed up in New Task as an empty card with source desktop. Untitled sessions without a single message now stay
+  off the board after 10 minutes, and leave it live when that time passes. Cards started on the board, Chat-tab
+  sessions and titled sessions are kept. Subagents were never shown as cards (their rows have a parent session).
+
 ## 0.16.0 – 2026-12-20
 
 **App only** (no backend change; works with the 0.13.0 backend). New phone build (0.16.0, build 26) with the native module `expo-speech-recognition`.

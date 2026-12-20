@@ -15,6 +15,22 @@ export function formatCursor(row) {
   return `${row.effective_at}:${row.id}`;
 }
 
+/**
+ * A row that never held a message and is no task:
+ *  - a cron tick or other system run that never started an agent (after 90 s),
+ *  - an untitled chat another Hermes client opened and never wrote to, e.g. "new chat" in Hermes' own
+ *    dashboard, or a session.create whose answer never reached us (after 10 min). These showed up in
+ *    New Task as empty "New session" cards with source desktop.
+ * `ours`: created on the board or a Chat-tab session; those always stay.
+ */
+export const EMPTY_CHAT_S = 600;
+export function emptyShell(row, { systemSources, ours = false, now = Date.now() / 1000 }) {
+  if (ours || row.message_count || row.last_msg_id) return false;
+  const age = now - row.started_at;
+  if (systemSources.has(row.source)) return !row.ended_at && age >= 90;
+  return !row.title && age >= EMPTY_CHAT_S;
+}
+
 export function parseCursor(raw) {
   if (!raw) return null;
   const i = raw.indexOf(':');
