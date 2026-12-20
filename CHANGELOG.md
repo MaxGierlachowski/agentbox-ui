@@ -19,6 +19,13 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   available" into the inbox (`AGENTBOX_UI_UPDATE_CHECK=off`). `server/scripts/update-schedule.mjs` prints a nightly
   LaunchAgent or systemd timer for unattended updates. New settings `AGENTBOX_UI_UPDATE_CHECK`,
   `AGENTBOX_UI_UPDATE_REPO`, `AGENTBOX_UI_UPDATE_PRERELEASE`.
+- **Ace uses your MCP logins.** A data source that signs in with OAuth (Gmail, Slack, …) no longer fails in Ace's
+  profile with "not signed in, log in through the Hermes CLI": his token files for a granted server are links to
+  your profile's (`mcp-tokens/`), so he is signed in wherever you are, and a token refresh by either of you
+  reaches both (one shared refresh lock). A login you make after the grant is picked up before his next run; the
+  links go with the grant. Settings → Ace → Datenquellen marks an OAuth server you have not signed in yet
+  ("Nicht angemeldet") with a link to Agentbox Setup's "Connect accounts", and Ace's prompt says so instead of
+  asking for a CLI login.
 
 ## 0.16.2 – 2026-12-20
 

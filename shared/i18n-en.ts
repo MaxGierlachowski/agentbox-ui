@@ -1029,6 +1029,7 @@ export const EN: Record<string, string> = {
   'Tools noch nicht geladen': "Tools not loaded yet",
   'in deinem Profil aus': "off in your profile",
   'Nur lesen': "Read-only",
+  'Melde den Server einmal in Agentbox Setup an (Konten verbinden). {name} nutzt dann deine Anmeldung.': "Sign the server in once in Agentbox Setup (Connect accounts). {name} then uses your login.",
   'Tools': "Tools",
   '{name} darf diese Tools nutzen, nur lesend': "{name} may use these tools, read-only",
   'Die Tools von {name} sind noch nicht bekannt': "The tools of {name} are not known yet",

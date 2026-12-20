@@ -60,7 +60,7 @@ import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from '.
 import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
 import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureAceBasics, listBotSkills, memoryEntries, migrateFromMat, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
-import { grantedSources, listDataSources, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, writeState as writeBotState } from './src/system-bot-sources.mjs';
+import { grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, writeState as writeBotState } from './src/system-bot-sources.mjs';
 import { listToolsForGrant } from './src/library/probe.mjs';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
@@ -2130,9 +2130,14 @@ function botThreadMessage(q) {
   return { key: 'system-bot', role: 'event', text: q.bot?.details ? `${q.text}\n\n${q.bot.details}` : q.text, ts: q.createdAt, event: { source: BOT_ACTOR, title: q.bot?.name || settings.systemBot.name } };
 }
 
-/** The data sources granted to the bot read-only (for its prompts); none without a profile of its own. */
+/**
+ * The data sources granted to the bot read-only (for its prompts); none without a profile of its own. Before every
+ * run it picks up OAuth logins made since the grant (Ace uses your login, shareLogins).
+ */
 function botSources() {
-  try { return fs.existsSync(botProfile.home) ? grantedSources(botProfile.home) : []; } catch { return []; }
+  if (!fs.existsSync(botProfile.home)) return [];
+  try { for (const c of shareLogins(botProfile.home, HERMES_HOME)) console.log(`system-bot: mcp_servers.${c.server}: ${c.change}`); } catch (err) { console.warn(`system-bot: sharing MCP logins failed: ${err.message}`); }
+  try { return grantedSources(botProfile.home); } catch { return []; }
 }
 
 /** Settings → Ace: status, log, actions, rules, the profile and what its Hermes memory holds. */

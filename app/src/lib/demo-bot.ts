@@ -153,7 +153,7 @@ export class DemoBot {
         tools: [tool('list_schemas', true, 'read tool by name'), tool('describe_table', true, 'read tool by name'), tool('execute_sql', false, 'runs code or queries; only with a read-only annotation'), tool('drop_table', false, 'destructive')] },
       { name: 'secrets', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 7200)).toISOString(), toolsFrom: 'cache',
         tools: [tool('list_projects', true, 'annotated read-only'), tool('get_secret', false, 'handles secrets'), tool('create_secret', false, 'handles secrets')] },
-      { name: 'mail', transport: 'http', enabledForUser: true, level: 'off', granted: [], tools: null, toolsAt: null, toolsFrom: null },
+      { name: 'mail', transport: 'http', enabledForUser: true, login: 'signed-out', level: 'off', granted: [], tools: null, toolsAt: null, toolsFrom: null },
       // A server that annotates every tool as writing (readOnlyHint: false), even its reads: nothing can be granted.
       { name: 'warehouse', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 5400)).toISOString(), toolsFrom: 'cache',
         tools: [tool('list_tables', false, 'server marks it as not read-only'), tool('describe_table', false, 'server marks it as not read-only'), tool('query', false, 'server marks it as not read-only')] },

@@ -390,6 +390,8 @@ export type BotDataSource = {
   name: string
   transport: 'stdio' | 'http' | 'sse'
   enabledForUser: boolean
+  /** OAuth servers: whether your profile is signed in (Ace uses that login); null for other servers */
+  login?: 'signed-in' | 'signed-out' | null
   level: 'off' | 'read'
   granted: string[]
   /** null: not listed yet (load them first) */
