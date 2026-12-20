@@ -76,6 +76,14 @@ the bundled skills into it.
    file naming a bot). An "always synced" MCP server or skill can no longer write the user's full entry back
    into Mat's profile.
 
+9. **OAuth logins are the user's** (added after 0.16.2). Hermes keeps an MCP server's OAuth login per profile in
+   `<home>/mcp-tokens/<name>.json` (+ `.client.json`, `.meta.json`, `.cimd-off`), and a clone copies none of it.
+   For every granted server with `auth: oauth`, Mat's files are symlinks to the served profile's (`shareLogins`),
+   made on a grant, on every backend start and before every run; they go when the grant goes. Hermes writes
+   through a symlink (`atomic_replace` resolves it) and takes its refresh lock `<name>.json.refresh.lock` through a
+   link too, so both profiles refresh one single-use refresh token under one lock. Copies would fork it and burn
+   one side's login. A server the user has not signed in to shows "Nicht angemeldet" in Datenquellen.
+
 ### B. His own memory and skills
 
 1. **New profile.** Hermes still clones the served profile (model, credentials, `.env`). Right after, the backend

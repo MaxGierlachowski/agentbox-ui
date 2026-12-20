@@ -89,13 +89,13 @@ export const AUTONOMY_TEXT = {
 
 /**
  * The lines about the data sources the user granted (read-only MCP servers of the bot's profile, ADR 0035).
- * @param {{ name: string, tools: string[] }[]} sources
+ * @param {{ name: string, tools: string[], signedOut?: boolean }[]} sources
  */
 export function sourcesText(sources = []) {
   if (!sources.length) return ['Data sources: none granted. You have the board tools only; when a decision needs facts from another system, ask the user (or suggest granting that data source read-only in Settings).'];
   return [
     'Data sources (granted by the user, read-only): use them to verify facts before you decide or post, e.g. whether a task is really done, a deploy is green or a ticket is closed. Never try to change anything through them; their write tools are not available to you.',
-    ...sources.map((s) => `- ${s.name}: ${s.tools.slice(0, 40).join(', ')}${s.tools.length > 40 ? `, … (${s.tools.length} tools)` : ''}`),
+    ...sources.map((s) => `- ${s.name}: ${s.tools.slice(0, 40).join(', ')}${s.tools.length > 40 ? `, … (${s.tools.length} tools)` : ''}${s.signedOut ? ' (not signed in: the user signs it in once in Agentbox Setup → Toolkit, and you use that login; never ask for a Hermes CLI login)' : ''}`),
   ];
 }
 

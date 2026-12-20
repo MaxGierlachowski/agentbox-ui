@@ -189,6 +189,11 @@ test('0.12.1: the ground rules in English when the UI is English', async ({ brow
 test('0.12.0: Datenquellen: exclude a read tool, allow a left-out one after a warning, reset; server read-only; Empfohlen', async ({ page }) => {
   await open(page, 'settings=bot')
   await expect(page.getByTestId('bot-source-tickets')).toContainText('Nur lesen: 3 Tools', { timeout: 20_000 })
+  // An OAuth server you have not signed in to: marked, with the way to Agentbox Setup's "Connect accounts".
+  await expect(page.getByTestId('bot-source-signed-out-mail')).toBeVisible()
+  await expect(page.getByTestId('bot-source-mail')).toContainText('Konten verbinden')
+  await expect(page.getByTestId('bot-source-sign-in-mail')).toBeVisible()
+  await expect(page.getByTestId('bot-source-signed-out-tickets')).toHaveCount(0)
   await page.getByTestId('bot-source-open-tickets').click()
   const tools = page.getByTestId('bot-source-tools-tickets')
   await expect(page.getByTestId('bot-source-group-granted-tickets')).toContainText('search_issues')
