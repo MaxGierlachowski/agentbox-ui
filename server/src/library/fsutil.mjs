@@ -4,8 +4,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import YAML from 'yaml';
 
 export const sha256 = (data) => crypto.createHash('sha256').update(data).digest('hex');
+
+// Hermes config.yaml files start with a `%YAML 1.1` directive. yaml@2's YAML-1.1 schema's float
+// regex matches a bare `.` (and treats `yes`/`no`/octal `0o…` ambiguously), so a lone `cwd: .`
+// round-trips as `cwd: .nan`. `schema: 'core'` (YAML-1.2 Core) ignores that directive and resolves
+// scalars the way Hermes' own Python YAML loader does. Always parse/write Hermes configs through
+// these two helpers instead of calling `YAML.parse`/`YAML.parseDocument` directly.
+export const parseHermesYaml = (text, opts) => YAML.parse(text, { ...opts, schema: 'core' });
+export const parseHermesDoc = (text, opts) => YAML.parseDocument(text, { ...opts, schema: 'core' });
 
 /**
  * Writes `file` atomically (temp file in the same directory + rename). An existing file is copied to

@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { writeHermesServer } from './library/mcp.mjs';
+import { parseHermesYaml } from './library/fsutil.mjs';
 
 export const SERVER_NAME = 'agentbox-ui';
 export const DISCOVERY_FILE = 'agentbox-ui-mcp.json';
@@ -64,7 +65,7 @@ export function ensureEntries({ homes, entryFor }) {
     try {
       if (!fs.existsSync(path.dirname(file))) continue;
       const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-      const cur = (YAML.parse(text) || {})?.mcp_servers?.[SERVER_NAME];
+      const cur = (parseHermesYaml(text) || {})?.mcp_servers?.[SERVER_NAME];
       const entry = entryFor(home);
       if (sameEntry(cur, entry)) { out.push({ home, file, status: 'unchanged' }); continue; }
       writeHermesServer(file, SERVER_NAME, entry);

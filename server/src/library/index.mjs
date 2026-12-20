@@ -14,7 +14,7 @@ import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import YAML from 'yaml';
 import { discoverTargets, targetView } from './targets.mjs';
-import { copyDir, lineDiff, listFiles, move, restoreBackup, sha256, writeAtomic, cleanName } from './fsutil.mjs';
+import { copyDir, lineDiff, listFiles, move, restoreBackup, sha256, writeAtomic, cleanName, parseHermesYaml, parseHermesDoc } from './fsutil.mjs';
 import { readSkill, readSkillFile, readSkillTree, scanSkillDirs, skillDir, validateSkillMd, writeSkillFiles, SKILL_TEMPLATE } from './skills.mjs';
 import { extraFor, fromInput, mcpHash, parsePasted, readServers, toFormat, view, writeServer, portable, maskArgs, maskUrl } from './mcp.mjs';
 import { testServer } from './probe.mjs';
@@ -99,7 +99,7 @@ export class Library extends EventEmitter {
 
   // ---------- reading ----------
   #hermesDisabled(t) {
-    try { return new Set((YAML.parse(fs.readFileSync(t.mcpFile, 'utf8'))?.skills?.disabled || []).map(String)); } catch { return new Set(); }
+    try { return new Set((parseHermesYaml(fs.readFileSync(t.mcpFile, 'utf8'))?.skills?.disabled || []).map(String)); } catch { return new Set(); }
   }
   #readSkillCached(entry) {
     // Stats only (no reads): the hash is computed again when a file's time, size or count changed.
@@ -467,7 +467,7 @@ export class Library extends EventEmitter {
 
   #setHermesSkillEnabled(tx, t, name, on) {
     const text = fs.existsSync(t.mcpFile) ? fs.readFileSync(t.mcpFile, 'utf8') : '';
-    const doc = YAML.parseDocument(text);
+    const doc = parseHermesDoc(text);
     if (doc.errors.length) throw err(`config.yaml does not parse: ${doc.errors[0].message}`, 409);
     const cur = (doc.getIn(['skills', 'disabled'])?.toJSON?.() ?? doc.getIn(['skills', 'disabled']) ?? []).map(String);
     const next = on ? cur.filter((x) => x !== name) : [...new Set([...cur, name])].sort();
