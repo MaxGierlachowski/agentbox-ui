@@ -9,6 +9,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed** (the event stream's hello names the backend's version and how it is installed).
 
+- **Old posts and conversations follow the bot's current name.** Posts kept the name they were written under, so
+  chats from before 0.17.0 still said Mat and a reply to one spoke to "Mat". The feed, his threads and replies now
+  always use the name from Settings.
 - **"Backend ist älter als die App".** When the app is newer than the backend it talks to (e.g. app 0.17.0, box
   still on 0.12.1), a hint stays at the bottom with both versions and the update command for that install
   (the agentbox installer on a box, `agentbox-ui update` in a checkout), with a copy button. A backend before

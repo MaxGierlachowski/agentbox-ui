@@ -1099,7 +1099,7 @@ function botView(q) {
   const actions = (b.actions || []).map((id) => systemBot?.action(id)).filter(Boolean)
     .map(({ id, kind, column, title, undoable, undone }) => ({ id, kind, ...(column ? { column } : {}), title, undoable, undone: !!undone }));
   return {
-    name: b.name || settings.systemBot.name,
+    name: settings.systemBot.name,
     involve: b.involve || 'report',
     ...(b.cardId ? { cardId: b.cardId, cardTitle: b.cardTitle || sessionTitle(b.cardId) || null } : {}),
     proposal: b.proposal || null,
@@ -2094,7 +2094,7 @@ function botPostContext(id) {
 /** The thread of a post: the post, then the conversation (the user's replies and the bot's answers). */
 function botThreadMessages(id) {
   const q = quick.get(id);
-  const name = q.bot?.name || settings.systemBot.name;
+  const name = settings.systemBot.name;
   const out = [botThreadMessage(q)];
   for (const m of systemBot.convo(id)?.messages || []) {
     const ts = m.at / 1000;
@@ -2112,7 +2112,7 @@ function botThreadMessages(id) {
 async function handoffBotPost(id, body) {
   const q = quick.get(id);
   const b = q.bot || {};
-  const name = b.name || settings.systemBot.name;
+  const name = settings.systemBot.name;
   const ctx = [BOT_REPLY_OPEN(name), q.text, ...(b.cardId ? [`(About the board card "${b.cardTitle || sessionTitle(b.cardId) || ''}", id ${b.cardId}.)`] : []), BOT_REPLY_CLOSE].join('\n');
   const { id: sid } = await gateway.createSession(chatModel({}));
   quick.add(sid, { createdAt: q.createdAt, text: q.text, author: BOT_ACTOR, bot: { ...b, from: id } });
@@ -2130,7 +2130,7 @@ async function handoffBotPost(id, body) {
 /** The bot's message as the first item of its thread (an entry without session, or one a reply continued). */
 function botThreadMessage(q) {
   // The whole post, with its details (never cut, 0.12.0).
-  return { key: 'system-bot', role: 'event', text: q.bot?.details ? `${q.text}\n\n${q.bot.details}` : q.text, ts: q.createdAt, event: { source: BOT_ACTOR, title: q.bot?.name || settings.systemBot.name } };
+  return { key: 'system-bot', role: 'event', text: q.bot?.details ? `${q.text}\n\n${q.bot.details}` : q.text, ts: q.createdAt, event: { source: BOT_ACTOR, title: settings.systemBot.name } };
 }
 
 /**
