@@ -3,7 +3,7 @@
 // tools it grants or would grant and the ones that never are, with the reason, from Hermes' cache (reload asks the
 // server). "Nur lesen" opens the same list with checkboxes; only "Freigeben" saves. Taking a source away saves at once.
 import { useEffect, useState } from 'react'
-import { Pressable, View } from 'react-native'
+import { Linking, Platform, Pressable, View } from 'react-native'
 import { Check, ChevronRight, Database, Minus, RefreshCw, X } from 'lucide-react-native'
 import type { BotDataSource, BotSourceOverrides, BotSourceTool, BotSourcesView } from '@shared/types'
 import { Text } from '@/components/ui/text'
@@ -21,6 +21,9 @@ import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
+
+/** Where OAuth MCP servers are signed in: Agentbox Setup's "Connect accounts" step, on the same origin as the UI. */
+const SIGN_IN_URL = '/onboarding/?step=accounts'
 
 /** Why a tool is (not) granted, as the backend classifies it (server/src/system-bot-sources.mjs). */
 const REASON: Record<string, string> = {
@@ -225,12 +228,16 @@ export function BotDataSources({ name }: { name: string }) {
                   <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: shown ? '90deg' : '0deg' }] }} />
                   <Text className={cn('font-mono font-medium', D ? 'text-dense' : 'text-touch')} numberOfLines={1}>{s.name}</Text>
                   {s.level === 'read' && <Badge variant="success" size="sm"><Text>{t('Nur lesen')}</Text></Badge>}
+                  {s.login === 'signed-out' && <Badge variant="warning" size="sm" testID={`bot-source-signed-out-${s.name}`}><Text>{t('Nicht angemeldet')}</Text></Badge>}
                 </Pressable>
               )}
-              description={desc}
+              description={s.login === 'signed-out' ? `${desc}\n${t('Melde den Server einmal in Agentbox Setup an (Konten verbinden). {name} nutzt dann deine Anmeldung.', { name })}` : desc}
               stack
             >
               <View className={cn('flex-row items-center gap-2', !D && 'justify-between')}>
+              {s.login === 'signed-out' && Platform.OS === 'web' && (
+                <Button variant="outline" size="sm" onPress={() => Linking.openURL(SIGN_IN_URL)} testID={`bot-source-sign-in-${s.name}`}><Text>{t('Anmelden')}</Text></Button>
+              )}
               <Button variant="ghost" size="sm" onPress={() => setOpen(shown ? null : { name: s.name, edit: false })} testID={`bot-source-toggle-${s.name}`}><Text>{shown ? t('Tools ausblenden') : t('Tools ansehen')}</Text></Button>
               <Segmented fit
                 value={shown?.edit ? 'read' : s.level}

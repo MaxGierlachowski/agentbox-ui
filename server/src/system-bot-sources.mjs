@@ -166,6 +166,65 @@ export function cachedTools(home) {
   return out;
 }
 
+// ---------- OAuth logins ----------
+
+// Hermes keeps an MCP server's OAuth login per profile in <home>/mcp-tokens/<name>.json (+ .client.json,
+// .meta.json, .cimd-off; tools/mcp_oauth.py). Mat's profile has none of its own, so a granted OAuth server
+// (Gmail, Slack, …) failed with "not signed in". Mat uses the user's login instead: his files are symlinks to the
+// served profile's. Hermes writes tokens through symlinks (atomic_replace resolves them) and takes its refresh
+// lock (<name>.json.refresh.lock) through one too, so both profiles share one refresh token without burning it.
+const TOKEN_DIR = 'mcp-tokens';
+const TOKEN_FILES = ['.json', '.client.json', '.meta.json', '.cimd-off', '.json.refresh.lock'];
+const isOAuth = (c) => String(c?.auth || '').trim().toLowerCase() === 'oauth';
+
+/** Hermes' file name for a server (`_safe_filename`). */
+export const tokenName = (name) => String(name).replace(/[^\p{L}\p{N}_-]/gu, '_').replace(/^_+|_+$/g, '').slice(0, 128) || 'default';
+
+/** Whether a profile is signed in to an OAuth server (its token file exists). */
+export const signedIn = (home, name) => fs.existsSync(path.join(home, TOKEN_DIR, `${tokenName(name)}.json`));
+
+/**
+ * Links the user's OAuth logins into Mat's profile for every granted OAuth server, and takes the links away from
+ * servers that are no longer granted. Idempotent; returns what changed, for the log: [{ server, change }].
+ */
+export function shareLogins(botHome, servedHome) {
+  const grants = grantsOf(readState(botHome));
+  const from = path.join(servedHome, TOKEN_DIR);
+  const to = path.join(botHome, TOKEN_DIR);
+  const changes = [];
+  for (const [name, c] of Object.entries(servers(path.join(botHome, 'config.yaml')))) {
+    if (name === BOARD_SERVER || !isOAuth(c)) continue;
+    const share = !!grants[name] && isOn(c) && signedIn(servedHome, name);
+    let linked = 0;
+    let unlinked = 0;
+    for (const suffix of TOKEN_FILES) {
+      const src = path.join(from, tokenName(name) + suffix);
+      const dst = path.join(to, tokenName(name) + suffix);
+      const current = linkTarget(dst);
+      if (share && suffix.endsWith('.lock') && !fs.existsSync(src)) fs.writeFileSync(src, '', { mode: 0o600 });
+      if (share && fs.existsSync(src)) {
+        if (current === src) continue;
+        fs.mkdirSync(to, { recursive: true, mode: 0o700 });
+        fs.rmSync(dst, { force: true });
+        fs.symlinkSync(src, dst);
+        linked++;
+      } else if (current !== undefined && (current !== null || share)) {
+        // Not shared: only our links go. Shared, but the user's profile lacks this file: Mat's own copy goes too.
+        fs.rmSync(dst, { force: true });
+        unlinked++;
+      }
+    }
+    if (linked) changes.push({ server: name, change: 'uses your login' });
+    else if (unlinked && !share) changes.push({ server: name, change: 'login link removed' });
+  }
+  return changes;
+}
+
+/** A symlink's target, null for a plain file, undefined when there is nothing. */
+function linkTarget(file) {
+  try { return fs.lstatSync(file).isSymbolicLink() ? fs.readlinkSync(file) : null; } catch { return undefined; }
+}
+
 /**
  * Settings → Mat → Datenquellen: every MCP server of the served profile (but the board's own), with its level in
  * the bot's profile ('off' | 'read'), the granted tools, and — when its tool list is known — every tool
@@ -189,6 +248,8 @@ export function listDataSources({ servedHome, botHome, probed = {} }) {
       name,
       transport: c.url ? (c.transport === 'sse' ? 'sse' : 'http') : 'stdio',
       enabledForUser: isOn(c),
+      // OAuth servers: is your profile signed in? Mat uses that login (shareLogins).
+      login: isOAuth(c) ? (signedIn(servedHome, name) ? 'signed-in' : 'signed-out') : null,
       level,
       granted: level === 'read' ? (plain(inBot?.tools)?.include || []).map(String).sort() : [],
       tools: known ? known.tools.map((t) => ({ ...effectiveTool(t, { server: name, overrides }), description: t.description || '' })) : null,
@@ -218,6 +279,7 @@ export function setDataSource({ botHome, servedHome, name, level, tools = [], kn
     delete grants[name];
     writeDoc(file, doc);
     writeState(botHome, { ...state, grants });
+    shareLogins(botHome, servedHome);
     return { name, level: 'off', tools: [] };
   }
   if (level !== 'read') throw Object.assign(new Error('level must be off or read'), { status: 400 });
@@ -242,6 +304,7 @@ export function setDataSource({ botHome, servedHome, name, level, tools = [], kn
   grants[name] = { tools: final, at: new Date(now).toISOString(), trust };
   writeDoc(file, doc);
   writeState(botHome, { ...state, grants });
+  shareLogins(botHome, servedHome);
   return { name, level: 'read', tools: final, trust };
 }
 
@@ -324,12 +387,16 @@ export function reduceBotMcp(botHome, servedHome = null) {
     }
   }
   if (changes.length) writeDoc(file, doc);
-  return changes;
+  return servedHome ? [...changes, ...shareLogins(botHome, servedHome)] : changes;
 }
 
-/** The granted data sources for Mat's prompt: [{ name, tools }] of servers that are on with a grant. */
+/** The granted data sources for Mat's prompt: [{ name, tools, signedOut? }] of servers that are on with a grant. */
 export function grantedSources(botHome) {
   const grants = grantsOf(readState(botHome));
   const bot = servers(path.join(botHome, 'config.yaml'));
-  return Object.entries(grants).filter(([n]) => bot[n] && isOn(bot[n])).map(([name, g]) => ({ name, tools: (plain(bot[name].tools)?.include || g.tools).map(String) })).sort((a, b) => a.name.localeCompare(b.name));
+  return Object.entries(grants).filter(([n]) => bot[n] && isOn(bot[n])).map(([name, g]) => ({
+    name,
+    tools: (plain(bot[name].tools)?.include || g.tools).map(String),
+    ...(isOAuth(bot[name]) && !signedIn(botHome, name) ? { signedOut: true } : {}),
+  })).sort((a, b) => a.name.localeCompare(b.name));
 }

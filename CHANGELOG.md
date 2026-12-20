@@ -5,6 +5,16 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Mat uses your MCP logins.** A data source that signs in with OAuth (Gmail, Slack, …) no longer fails in Mat's
+  profile with "not signed in, log in through the Hermes CLI": his token files for a granted server are links to
+  your profile's (`mcp-tokens/`), so he is signed in wherever you are, and a token refresh by either of you
+  reaches both (one shared refresh lock). A login you make after the grant is picked up before his next run; the
+  links go with the grant. Settings → Mat → Datenquellen marks an OAuth server you have not signed in yet
+  ("Nicht angemeldet") with a link to Agentbox Setup's "Connect accounts", and Mat's prompt says so instead of
+  asking for a CLI login.
+
 ## 0.16.2 – 2026-12-20
 
 **App only** (no backend change; works with the 0.13.0 backend). New phone build (0.16.2, build 27).
