@@ -36,7 +36,7 @@ test('AGENTBOX_UI_KANBAN_TENANT sets cfg.kanban.activeTenant; unset is \'\' (eve
   const bare = loadConfig(['--env-file', path.join(dir, '.env'), '--data-dir', path.join(dir, 'data')]);
   assert.equal(bare.kanban.activeTenant, '');
   const envFile = path.join(dir, 'tenant.env');
-  fs.writeFileSync(envFile, 'AGENTBOX_UI_KANBAN_TENANT=julian\n');
+  fs.writeFileSync(envFile, 'AGENTBOX_UI_KANBAN_TENANT=acme\n');
   const tagged = loadConfig(['--env-file', envFile, '--data-dir', path.join(dir, 'data2')]);
-  assert.equal(tagged.kanban.activeTenant, 'julian');
+  assert.equal(tagged.kanban.activeTenant, 'acme');
 });

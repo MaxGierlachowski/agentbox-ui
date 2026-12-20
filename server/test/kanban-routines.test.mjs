@@ -84,9 +84,9 @@ test('kanbanActive: a tenant filters both `kanban list` calls to that tenant, vi
   const calls = [];
   const exec = (bin, args, opts, cb) => { calls.push(args); cb(null, '[]', ''); };
   const a = new HermesAdmin({ bin: 'hermes', homes: () => ({ served: '/tmp/served', own: null }), exec });
-  await a.kanbanActive('served', 'julian');
+  await a.kanbanActive('served', 'acme');
   assert.equal(calls.length, 2);
-  for (const args of calls) assert.deepEqual(args.slice(args.indexOf('--tenant'), args.indexOf('--tenant') + 2), ['--tenant', 'julian']);
+  for (const args of calls) assert.deepEqual(args.slice(args.indexOf('--tenant'), args.indexOf('--tenant') + 2), ['--tenant', 'acme']);
 });
 
 test('kanbanActive: no tenant (default) never adds --tenant, so every task keeps showing (upstream default)', async () => {

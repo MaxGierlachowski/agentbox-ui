@@ -170,8 +170,8 @@ export class HermesAdmin {
    * `tenant` restricts to tasks tagged with that Hermes Kanban `tenant` field (`kanban list --tenant`,
    * hermes_cli's own multi-tenant filter -- no title heuristics). Unset (the default, and upstream's only
    * mode) keeps every running/blocked task, whoever it's for. The caller decides what `tenant` means for
-   * its own board (e.g. the Julian-facing marker, cfg.kanban.julianTenant in server.mjs); this method just
-   * passes it through to the CLI unchanged.
+   * its own board (e.g. cfg.kanban.activeTenant in server.mjs); this method just passes it through to the
+   * CLI unchanged.
    */
   async kanbanActive(profile = 'served', tenant = null) {
     try {
