@@ -153,6 +153,24 @@ test('without the hermes CLI the bridge is reported, not installed; the rest is 
   assert.equal(w.calls.length, 0);
 });
 
+test('skill disabled in Hermes (skills.disabled): reported neutral, not "ok", and left untouched on disk', async () => {
+  const w = world();
+  const s = w.make();
+  await settle(s);
+  // The skill was disabled in Hermes itself (by anyone), same files, same hash: still "ours", just off.
+  const file = path.join(w.hermes, 'config.yaml');
+  const doc = YAML.parseDocument(fs.readFileSync(file, 'utf8'));
+  doc.setIn(['skills', 'disabled'], [SKILL]);
+  fs.writeFileSync(file, doc.toString());
+  const st = await settle(s);
+  assert.equal(st.get(w.hermes).skill.state, 'warn');
+  assert.match(st.get(w.hermes).skill.detail, /disabled in Hermes/);
+  // Untouched: still on disk, hash unchanged, nothing reinstalled or removed.
+  assert.equal(dirHash(path.join(w.hermes, 'skills', SKILL)), dirHash(SKILL_DIR));
+  // An unaffected profile (no skills.disabled entry) still reports ok.
+  assert.equal(st.get(w.work).skill.state, 'ok');
+});
+
 test('a system bot\'s profile is never set up, even when named; what came before 0.11.2 is undone (0.11.2)', async () => {
   const w = world();
   const mat = path.join(w.hermes, 'profiles', 'default-mat');
