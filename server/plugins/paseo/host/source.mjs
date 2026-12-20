@@ -319,6 +319,25 @@ export class PaseoSource {
   imageRoots() { return [this.conf.paseoHome]; }
   imageTempPrefixes() { return ['paseo-attachments-']; }
 
+  // ---------- quiet labels: agents started by an automation stay out of the inbox and push ----------
+  /**
+   * Whether `id`'s agent-done/failed/limit event should skip the inbox and push. `conf.quietLabels`
+   * (default empty: nothing is quieted) is a list of `{ labels, unbridged }` filters; a filter matches when
+   * every one of its `labels` equals the agent's own raw labels (not the derived card fields) and, if
+   * `unbridged` is set, the agent has no chat it is linked to (`sid` falsy). Open permissions are unaffected
+   * (that read never checked the label config, so quiet agents still surface a free-standing permission).
+   */
+  isQuiet(id, sid) {
+    const labels = this.paseo.agents.get(id)?.labels || {};
+    return (this.conf.quietLabels || []).some((f) => {
+      const match = (f && f.labels) || {};
+      const keys = Object.keys(match);
+      if (!keys.length) return false;
+      if (!keys.every((k) => String(labels[k] ?? '') === String(match[k]))) return false;
+      return !(f.unbridged && sid);
+    });
+  }
+
   // ---------- inbox: open permissions, events ----------
   openItems() {
     const { paseo, api } = this;
@@ -383,7 +402,7 @@ export class PaseoSource {
     if (prev && isBusyState(prev.state) && !isBusyState(v.state) && !v.archived) {
       const limit = v.state === 'error' && LIMIT_RE.test(v.lastError || '');
       const kind = v.state === 'error' ? (limit ? 'limit' : 'error') : (v.state === 'finished' || v.state === 'idle') ? 'done' : null;
-      if (kind) {
+      if (kind && !this.isQuiet(id, sid)) {
         const item = api.inbox.add({ ...base, id: `agent-${kind}:${id}:${v.updatedAt || Date.now()}`, kind: `agent-${kind}`, text: truncate(v.lastError || v.goal || '', 300) });
         if (item) api.notify({ category: kind === 'done' ? 'done' : 'error', title, body: this.text(kind), tag: `agent:${id}`, url, ttl: 86400 });
       }

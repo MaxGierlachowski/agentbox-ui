@@ -113,6 +113,13 @@
       "description": "paseo-multi-account's CLI for the usage-limit indicator (a path to its .mjs works too; off = from the limit message alone). Empty: AGENTBOX_UI_ACCOUNTS_CMD, else paseo-claude-accounts when it is on PATH."
     },
     {
+      "key": "quietLabels",
+      "type": "string[]",
+      "label": "Quiet agent labels",
+      "placeholder": "origin=automation,unbridged",
+      "description": "An agent carrying all labels of an entry (key=value, comma-separated) reports its done, failed and limit events neither in the inbox nor as a push. Add unbridged to quiet only agents that are not linked to a chat. Open permissions are still shown. Empty: AGENTBOX_UI_PASEO_QUIET_LABELS (a JSON array), else nothing is quieted."
+    },
+    {
       "key": "paseoHome",
       "type": "string",
       "label": "Paseo home",
