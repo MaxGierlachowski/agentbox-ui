@@ -1,6 +1,6 @@
 // The first-start onboarding (app/onboarding.tsx on the stage of components/onboarding/scene.ts) against the demo
 // backend (/demo?onboarding=1&bot=1): every step on a phone and on a desktop, Mat's autonomy picked on the stage,
-// the first task opens a new chat. With SHOTS_DIR set, each step writes $SHOTS_DIR/onboarding/<form>-<nn>-<step>.png.
+// the tab tour on the board (components/Tour.tsx), then the first task opens a new chat. With SHOTS_DIR set, each step writes $SHOTS_DIR/onboarding/<form>-<nn>-<step>.png.
 import { expect, test, type Browser } from '@playwright/test'
 
 const FORMS = {
@@ -34,18 +34,80 @@ for (const form of ['desktop', 'phone'] as const) {
       if (shots) await page.screenshot({ path: `${shots}/onboarding/${form}-${String(n).padStart(2, '0')}-${step}.png` })
       await page.getByTestId('onb-next').click()
     }
+    // The tab tour runs on the board first: forward, back, forward to the end; then the first task opens.
+    for (let n = 1; n <= 5; n++) {
+      await expect(page.getByTestId(`tour-step-${n}`)).toBeVisible({ timeout: 10_000 })
+      await expect(page.getByText(`Tour · ${n} von 5`, { exact: true })).toBeVisible()
+      if (shots) await page.screenshot({ path: `${shots}/onboarding/${form}-tour-${n}.png` })
+      if (n === 2) {
+        await page.getByTestId('tour-back').click()
+        await expect(page.getByTestId('tour-step-1')).toBeVisible()
+        await page.getByTestId('tour-next').click()
+        await expect(page.getByTestId('tour-step-2')).toBeVisible()
+      }
+      await expect(page.getByTestId('tour-next')).toHaveText(n === 5 ? 'Fertig' : 'Weiter')
+      await page.getByTestId('tour-next').click()
+    }
+    await expect(page.getByTestId('tour')).toHaveCount(0)
     await expect(page.getByText('Plan unser Wochenende in Lissabon').filter({ visible: true }).first()).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem('hk_tour'))).toBeNull()
     // Once done, a reload does not show it again; Settings → About can.
     expect(await page.evaluate(() => localStorage.getItem('hk_onboarded'))).toBe('1')
     await ctx.close()
   })
 }
 
-test('skip ends it at once and goes to the board', async ({ browser, baseURL }) => {
+test('skip ends it at once and goes to the board, without the tour', async ({ browser, baseURL }) => {
   const { ctx, page } = await open(browser, baseURL, 'desktop')
   await expect(page.getByTestId('onboarding-welcome')).toBeVisible({ timeout: 20_000 })
   await page.getByTestId('onb-close').click()
   await expect(page.getByTestId('board-columns')).toBeVisible()
+  await page.waitForTimeout(500)
+  await expect(page.getByTestId('tour')).toHaveCount(0)
+  await ctx.close()
+})
+
+for (const form of ['desktop', 'phone'] as const) {
+  test(`${form}: the tour rings the real tabs, taps outside do nothing, skip ends it for good`, async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ ...FORMS[form], locale: 'de-DE', baseURL, colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' })
+    const page = await ctx.newPage()
+    await page.goto('/demo?tour=1')
+    const tabs = ['tab-board', 'tab-chat', 'tab-inbox', 'tab-library', form === 'phone' ? 'tab-plugins' : 'tab-plugin:']
+    for (const [i, id] of tabs.entries()) {
+      await expect(page.getByTestId(`tour-step-${i + 1}`)).toBeVisible({ timeout: 20_000 })
+      // The coach mark's arrow side faces the tab: under a header tab, above a bottom tab.
+      const tab = (await page.locator(`[data-testid^="${id}"]`).first().boundingBox())!
+      const mark = (await page.getByTestId(`tour-step-${i + 1}`).boundingBox())!
+      if (form === 'phone') expect(mark.y + mark.height).toBeLessThan(tab.y)
+      else expect(mark.y).toBeGreaterThan(tab.y + tab.height)
+      if (i < tabs.length - 1) await page.getByTestId('tour-next').click()
+    }
+    // A tap on the dimmed board neither closes the tour nor reaches the tab under it.
+    await page.mouse.click(form === 'phone' ? 200 : 700, form === 'phone' ? 300 : 500)
+    await expect(page.getByTestId('tour-step-5')).toBeVisible()
+    await page.getByTestId('tour-back').click()
+    await expect(page.getByTestId('tour-step-4')).toBeVisible()
+    for (let i = 0; i < 3; i++) await page.getByTestId('tour-back').click()
+    await page.getByTestId('tour-skip').click()
+    await expect(page.getByTestId('tour')).toHaveCount(0)
+    expect(await page.evaluate(() => localStorage.getItem('hk_tour'))).toBeNull()
+    await ctx.close()
+  })
+}
+
+test('without plugins the fifth step points at Settings; Esc skips', async ({ browser, baseURL }) => {
+  const ctx = await browser.newContext({ ...FORMS.desktop, locale: 'de-DE', baseURL, colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' })
+  const page = await ctx.newPage()
+  await page.goto('/demo?tour=1&plugins=off')
+  await expect(page.getByTestId('tour-step-1')).toBeVisible({ timeout: 20_000 })
+  for (let i = 0; i < 4; i++) await page.getByTestId('tour-next').click()
+  await expect(page.getByTestId('tour-step-5')).toBeVisible()
+  const gear = (await page.getByTestId('header-settings').boundingBox())!
+  const mark = (await page.getByTestId('tour-step-5').boundingBox())!
+  expect(mark.x + mark.width).toBeGreaterThan(gear.x)
+  expect(mark.x + mark.width).toBeLessThanOrEqual(1440 - 16 + 0.5)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('tour')).toHaveCount(0)
   await ctx.close()
 })
 
