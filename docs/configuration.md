@@ -55,6 +55,9 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `AGENTBOX_UI_PLUGINS_DEV` | `--plugins-dev` | `off` | `on` = also list developer plugins (the example plugin). |
 | `AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST` | `--plugins-http-localhost` | `off` | `on` = a plugin may reach a server entered in its settings over plain http, but only on `localhost`, `127.0.0.1` or `[::1]` (a local test instance, e.g. Plane in Docker). Everything else stays https-only ([ADR 0029](decisions/0029-network-host-from-a-setting.md)). |
 | `AGENTBOX_UI_PLUGIN_<ID>_<KEY>` | – | – | A plugin's secret setting from the environment (wins over the one saved in Settings), e.g. `AGENTBOX_UI_PLUGIN_EXAMPLE_TOKEN`. |
+| `AGENTBOX_UI_UPDATE_CHECK` | `--update-check` | `on` | Daily check for a new release; puts one inbox entry per newer release. Only for a git checkout and not in proxy mode ([self-hosting.md](self-hosting.md#updating)). `off` = no requests to GitHub. |
+| `AGENTBOX_UI_UPDATE_REPO` | `--update-repo` | `MaxGierlachowski/agentbox-ui` | `owner/name` whose GitHub Releases the check and `agentbox-ui update` follow (a fork that publishes its own releases). |
+| `AGENTBOX_UI_UPDATE_PRERELEASE` | `--update-prerelease` | `off` | `on` = release candidates (`vX.Y.Z-rc.N`) count as updates too. |
 | `AGENTBOX_UI_NOTIFY_TOKEN` | `--notify-token` | – | Optional second token that may only call `POST /api/notify` (scripts, other Hermes profiles). `agentbox-ui notify` prefers it. In proxy mode it is the only way for scripts, and only on direct loopback. |
 | `PASEO_DAEMON_URL` | `--paseo-url` | from `PASEO_MCP_CONFIG`, else `ws://127.0.0.1:6767/ws` | Paseo daemon. |
 | `PASEO_MCP_CONFIG` | `--paseo-mcp-config` | `~/.config/paseo-mcp/config.json` | Where the daemon URL is read from. |

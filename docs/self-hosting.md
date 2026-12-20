@@ -190,12 +190,56 @@ Make sure `node` on the unit's `PATH` is version 24 or newer; otherwise put its 
 
 ## Updating
 
+A backend running from a git checkout looks for a new release once a day and puts "Agentbox UI X.Y.Z is
+available" into the inbox (`AGENTBOX_UI_UPDATE_CHECK=off` to stop it). One command updates it
+([ADR 0039](decisions/0039-updating-a-self-hosted-backend.md)):
+
+```bash
+node bin/agentbox-ui.mjs update            # asks, then: fetch the release tag, fast-forward, npm ci, build, restart
+node bin/agentbox-ui.mjs update --check    # only report (exit code 10 when a newer release exists)
+```
+
+- **Which release:** the newest *published* `vX.Y.Z` on GitHub Releases of `AGENTBOX_UI_UPDATE_REPO` (default
+  `MaxGierlachowski/agentbox-ui`); release candidates (`X.Y.Z-rc.N`) only with `--pre` or
+  `AGENTBOX_UI_UPDATE_PRERELEASE=on`.
+- **Restart:** the LaunchAgent `io.github.hermes-ui` or the systemd user unit `agentbox-ui` ([Autostart](#autostart)),
+  if one is running; `--service <name>` for another label or unit, `--no-restart` to restart yourself. A system unit
+  (`server/scripts/systemd-unit.mjs`) needs root: `sudo systemctl restart agentbox-ui` afterwards.
+- **Refused, nothing changed:** local changes to tracked files (commit or stash them), commits that are not in the
+  release (you follow `main` or carry own patches: update by hand, below), a directory that is not a git checkout.
+- **Failed install or build:** the checkout goes back to where it was and is rebuilt; the backend keeps running
+  the old version.
+- Read the release notes for changes marked "**Backend changed.**"; the command prints the link.
+
+**Automatically, every night.** A daily job that runs `update --yes` (macOS LaunchAgent, or a systemd user timer):
+
+```bash
+# macOS (04:00 by default; --at HH:MM for another time)
+node server/scripts/update-schedule.mjs launchd > ~/Library/LaunchAgents/io.github.hermes-ui.update.plist
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.hermes-ui.update.plist
+# log: ~/Library/Logs/agentbox-ui-update.log · remove: launchctl bootout gui/$(id -u)/io.github.hermes-ui.update
+
+# Linux
+node server/scripts/update-schedule.mjs systemd-service > ~/.config/systemd/user/agentbox-ui-update.service
+node server/scripts/update-schedule.mjs systemd-timer > ~/.config/systemd/user/agentbox-ui-update.timer
+systemctl --user daemon-reload && systemctl --user enable --now agentbox-ui-update.timer
+# log: journalctl --user -u agentbox-ui-update
+```
+
+Run the script with the Node you run the backend with (it writes that `node`'s absolute path into the job).
+Arguments after `--` go to `update`, e.g. `-- --service my-unit`.
+
+**By hand** (a checkout following `main`, or with own commits):
+
 ```bash
 git pull
 npm install && npm --prefix app ci
 npm run build
 # then restart: launchctl kickstart -k gui/$(id -u)/io.github.hermes-ui   or   systemctl --user restart agentbox-ui
 ```
+
+An agentbox updates its release tarball itself ([agentbox.md](agentbox.md)); the desktop app updates with a new DMG
+([desktop-app.md](desktop-app.md#updates)).
 
 `data/` and `.env` stay as they are, so the iroh endpoint id and all paired devices survive an
 update. The `iroh-gateway` version is pinned (`IROH_GATEWAY_VERSION`); a new pin downloads the new
