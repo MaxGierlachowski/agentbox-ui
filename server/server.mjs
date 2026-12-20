@@ -1102,7 +1102,7 @@ function botView(q) {
     laterMinutes: LATER_MINUTES,
     actions,
     state: b.state || null,
-    vote: b.vote || null,
+    reaction: b.reaction || null,
   };
 }
 
@@ -1905,7 +1905,7 @@ function applyProposal(cardId, proposal, actor) {
   return true;
 }
 
-const POST_CHOICES = ['undo', 'yes', 'no', 'later', 'act', 'restore', 'vote-up', 'vote-down'];
+const POST_CHOICES = ['undo', 'yes', 'no', 'later', 'act', 'restore', 'up', 'down'];
 
 /** A card's board state before a change (what undo restores). */
 function cardBefore(cardId) {
@@ -1985,12 +1985,12 @@ async function botPostChoice(id, choice, actor, arg = null) {
   let state = b.state || null;
   let done = b.done || null;
   let reaction = choice;
-  // A thumbs reaction (Heute view, "reported today per routine"): feedback only, never answers the post
-  // itself (b.state, b.done untouched) -- the post stays open for its own yes/no/later/act choice.
-  if (choice === 'vote-up' || choice === 'vote-down') {
-    const vote = choice === 'vote-up' ? 'up' : 'down';
-    quick.update(id, { bot: { ...b, vote } });
-    publishFeedback({ reaction: choice === 'vote-up' ? 'thumbs-up' : 'thumbs-down', cardId: b.cardId, title: b.cardTitle, message: q.text });
+  // A 👍/👎 rating (chat post or the Heute view): feedback only, on top of yes/no/later/act. It never touches
+  // `state`/`done`, so the post stays open and every other button keeps working.
+  if (choice === 'up' || choice === 'down') {
+    if (!systemBot.react(id, choice)) return { status: 409, error: 'reaction not recorded' };
+    quick.update(id, { bot: { ...b, reaction: choice } });
+    publishFeedback({ reaction: choice === 'up' ? '👍' : '👎', cardId: b.cardId, title: b.cardTitle, message: q.text, ...(b.proposal ? { proposal: b.proposal } : {}) });
     const item = botPostItem(id);
     broadcast('quick', item);
     return { status: 200, item };
@@ -2483,6 +2483,11 @@ const server = http.createServer(async (req, res) => {
       broadcast('inbox-dismiss', { ids: removed });
       pushInbox();
       return send(res, 200, { ok: true, removed, unread: inbox.unread(inboxVisible) });
+    }
+    // The assistant's own learning loop: one entry per post of Mat's own, its 👍/👎 (or none) and
+    // whether the ignored-post nudge (`SystemBot#checkIgnored`) was ever offered for it.
+    if (p === '/api/feedback' && req.method === 'GET') {
+      return send(res, 200, { reactions: systemBot.feedback() });
     }
     // A permission of an agent of a source (its plugin answers it).
     if ((m0 = p.match(/^\/api\/agents\/([^/]+)\/permissions\/([^/]+)$/)) && req.method === 'POST') {

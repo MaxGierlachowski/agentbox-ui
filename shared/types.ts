@@ -202,8 +202,8 @@ export type BotPost = {
   actions: BotAction[]
   /** The user's answer: undone (its actions), yes (an action) / no / later; withdrawn = resolved by itself; null = open. */
   state: 'undone' | 'yes' | 'no' | 'later' | 'withdrawn' | null
-  /** A thumbs reaction (Heute view): feedback only, independent of `state` (does not answer the post). */
-  vote?: 'up' | 'down' | null
+  /** A one-tap 👍/👎 on the post (chat or Heute view), independent of `state` (never exclusive with yes/no/later/act). */
+  reaction?: 'up' | 'down' | null
 }
 /** `hermes kanban stats --json` (by_status counts), surfaced read-only in the Heute view. Null: CLI off or failed. */
 export type KanbanStats = { running: number; blocked: number; todo: number; triage: number; done: number } | null

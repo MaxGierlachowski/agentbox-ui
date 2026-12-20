@@ -1155,7 +1155,7 @@ export { ApiError }
  * A button of a post of the system bot: one of its actions ('act' + the action's id), undo what it did, no
  * (dropped, similar events muted), later (back in 3 h), restore a withdrawn post; 'yes' = a pre-0.12 proposal.
  */
-export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 'later' | 'act' | 'restore' | 'vote-up' | 'vote-down', actionId?: string) {
+export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 'later' | 'act' | 'restore' | 'up' | 'down', actionId?: string) {
   try {
     const { item } = await api<{ item: QuickChat | null }>(`/api/system-bot/posts/${encodeURIComponent(id)}/${choice}${actionId ? `/${encodeURIComponent(actionId)}` : ''}`, { method: 'POST' })
     if (item) putQuick(item)
