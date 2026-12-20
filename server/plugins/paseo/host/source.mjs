@@ -123,7 +123,7 @@ export class PaseoSource {
   /** The plugin's status line in Settings: connected and how, or why not. */
   report() {
     const { paseo } = this;
-    if (paseo.connected) this.api.status('ok', `Connected (${paseo.sourceLabel})${paseo.mode === 'mcp' && !paseo.daemonOk ? ' · daemon not reachable: transcripts through paseo-mcp' : ''}`);
+    if (paseo.connected) this.api.status('ok', `Connected (${paseo.sourceLabel})${paseo.mode === 'mcp' && !paseo.daemonOk ? ` · daemon not reachable${paseo.lastError ? ` (${paseo.lastError})` : ''}: transcripts through paseo-mcp` : ''}`);
     else this.api.status('error', `Not connected to Paseo (${[paseo.lastError, paseo.lastMcpError && `paseo-mcp: ${paseo.lastMcpError}`].filter(Boolean).join('; ') || `daemon ${this.conf.url}`}); retrying`);
   }
 
