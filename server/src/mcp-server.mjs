@@ -166,6 +166,18 @@ export const TOOLS = [
     },
     annotations: { title: 'Read the inbox', readOnlyHint: true },
   },
+  {
+    name: 'inbox_dismiss',
+    description: 'Clear stale inbox history entries (notifications, past automation reports) so they stop showing in the inbox list. Open requests cannot be dismissed this way — answer or let them expire instead.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ids: { type: 'array', items: { type: 'string' }, description: 'Entry ids to clear (from inbox_read).' },
+        all: { type: 'boolean', description: 'Clear every history entry currently visible instead of listing ids.' },
+      },
+    },
+    annotations: { title: 'Dismiss inbox entries', readOnlyHint: false, destructiveHint: true },
+  },
 ];
 
 // ---------- formatting ----------
@@ -445,6 +457,12 @@ export async function runTool(name, args, api) {
       if (args.unread_only) items = items.filter((i) => !i.read);
       items = items.slice(0, limit).map((i) => `${i.read ? '' : '[unread] '}${iso(i.at)} | ${i.group || i.source || i.kind || ''} | ${one(i.title, 100)}${i.sessionId ? ` | ${i.sessionId}` : ''}${i.text ? ` | ${one(i.text, 160)}` : ''}`);
       return `${open.length} open request(s), ${r.unread ?? 0} unread.\n${[...open, ...items].join('\n') || '(nothing)'}`;
+    }
+    case 'inbox_dismiss': {
+      const ids = args.all ? 'all' : Array.isArray(args.ids) ? args.ids.map(String) : [];
+      if (ids !== 'all' && !ids.length) throw new Error('inbox_dismiss: pass ids (from inbox_read) or all=true');
+      const r = await api('POST', '/api/inbox/dismiss', { ids });
+      return `dismissed ${r.removed.length} entr${r.removed.length === 1 ? 'y' : 'ies'}, ${r.unread} unread remaining.`;
     }
     case 'hermes_cron_list': {
       const r = await api('GET', `/api/admin/hermes/cron${args.profile === 'own' ? '?profile=own' : ''}`);

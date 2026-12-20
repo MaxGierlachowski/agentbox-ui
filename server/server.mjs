@@ -2432,6 +2432,15 @@ const server = http.createServer(async (req, res) => {
       pushInbox();
       return send(res, 200, { ok: true, unread: inbox.unread(inboxVisible) });
     }
+    // Clears stale history entries (not open requests, which are always derived live and never stored
+    // here) from the inbox list itself, not just its read/unread state.
+    if (p === '/api/inbox/dismiss' && req.method === 'POST') {
+      const { ids } = await readJson(req);
+      const removed = inbox.dismiss(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : [], inboxVisible);
+      broadcast('inbox-dismiss', { ids: removed });
+      pushInbox();
+      return send(res, 200, { ok: true, removed, unread: inbox.unread(inboxVisible) });
+    }
     // A permission of an agent of a source (its plugin answers it).
     if ((m0 = p.match(/^\/api\/agents\/([^/]+)\/permissions\/([^/]+)$/)) && req.method === 'POST') {
       const [, agentId, rid] = m0.map(decodeURIComponent);
