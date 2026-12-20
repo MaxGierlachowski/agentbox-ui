@@ -5,6 +5,15 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed** (the event stream's hello names the backend's version and how it is installed).
+
+- **"Backend ist älter als die App".** When the app is newer than the backend it talks to (e.g. app 0.17.0, box
+  still on 0.12.1), a hint stays at the bottom with both versions and the update command for that install
+  (the agentbox installer on a box, `agentbox-ui update` in a checkout), with a copy button. A backend before
+  this version names no version and counts as older. Demo: `/demo?backend=0.12.1`.
+
 ## 0.17.0 – 2026-12-20
 
 **Backend changed.** New phone build (0.17.0, build 28). Most of this release comes from Julian's 13 pull requests

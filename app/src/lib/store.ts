@@ -86,6 +86,10 @@ type State = {
   quick: QuickState
   /** Plain web served by the backend: the backend serves another UI build (components/NewVersionHint). */
   newBuild: string | null
+  /** What the backend's hello says about itself (version, install); null until the first hello. */
+  backend: Pick<Hello, 'version' | 'install'> | null
+  /** The "backend is older" hint was closed for this run of the app. */
+  backendHintClosed: boolean
   /** Projects, labels and bot profiles (ADR 0038; GET /api/projects, SSE `places`); null until loaded or on an older backend. */
   places: Places | null
   /** Cards of other projects the app opened anyway (search, inbox, a notification): never on the board. */
@@ -145,6 +149,8 @@ let state: State = {
   pluginRev: {},
   quick: NO_QUICK,
   newBuild: null,
+  backend: null,
+  backendHintClosed: false,
   places: null,
   elsewhere: {},
   project: DEFAULT_PROJECT,
@@ -316,7 +322,7 @@ export async function signInHere(token: string) {
 }
 
 /** Demo mode: the app with sample data and no backend, e.g. for a first look or an app review. */
-export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; variants?: Record<string, string> } = {}) {
+export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
   clearTimeout(retryTimer)
   stopEvents()
   clearCache()
@@ -1010,6 +1016,7 @@ export function connectEvents() {
         heartbeatMs = h.heartbeatMs || DEFAULT_HEARTBEAT_MS
         if (gate.hello(h.bootId)) resync()
         checkBuild(h.build)
+        set({ backend: { version: h.version, install: h.install } })
         break
       }
       case 'ping': break
@@ -1131,6 +1138,7 @@ export function reloadForBuild(force = true) {
   markBuildHandled(nb)
   reloadPage()
 }
+export const closeBackendHint = () => set({ backendHintClosed: true })
 export function dismissNewBuild() {
   if (state.newBuild) markBuildHandled(state.newBuild)
   set({ newBuild: null })

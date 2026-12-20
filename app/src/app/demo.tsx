@@ -21,14 +21,14 @@ async function selfTest(kind: 'microphone' | 'camera') {
 }
 
 export default function DemoRoute() {
-  const { perf, tab, thread, item, long, board, limits, selftest, plugins, open, enable, settings, quick, models, oauth, snooze, places, plane, paseo, bot, onboarding, tour } = useLocalSearchParams<{ perf?: string; tab?: string; thread?: string; item?: string; long?: string; board?: string; limits?: string; selftest?: string; plugins?: string; open?: string; enable?: string; settings?: string; quick?: string; models?: string; oauth?: string; snooze?: string; places?: string; plane?: string; paseo?: string; bot?: string; onboarding?: string; tour?: string }>()
+  const { perf, tab, thread, item, long, board, limits, selftest, plugins, open, enable, settings, quick, models, oauth, snooze, places, plane, paseo, bot, onboarding, tour, backend } = useLocalSearchParams<{ perf?: string; tab?: string; thread?: string; item?: string; long?: string; board?: string; limits?: string; selftest?: string; plugins?: string; open?: string; enable?: string; settings?: string; quick?: string; models?: string; oauth?: string; snooze?: string; places?: string; plane?: string; paseo?: string; bot?: string; onboarding?: string; tour?: string; backend?: string }>()
   const auth = useStore((s) => s.auth)
   const demo = useStore((s) => s.demo)
   useEffect(() => {
     if (auth === 'unknown') return
     ;(async () => {
       if (perf === '1') enablePerf()
-      if (!demo && auth !== 'ok') await startDemo({ perf: perf === '1', longThread: Number(long) || (perf === '1' ? 300 : undefined), board: Number(board) || undefined, limits: limits === '1', plugins: plugins !== 'off', enable: enable ? String(enable).split(',') : undefined, quick: quick !== '0', models: models !== 'off', oauth: oauth ? String(oauth) : undefined, snooze: snooze === '1', places: places === '1', bot: bot === '1' || bot === 'paused' || bot === 'held', botPaused: bot === 'paused', botHeld: bot === 'held', ...(plane || paseo ? { variants: { ...(plane ? { plane: String(plane) } : {}), ...(paseo ? { paseo: String(paseo) } : {}) } } : {}) })
+      if (!demo && auth !== 'ok') await startDemo({ perf: perf === '1', longThread: Number(long) || (perf === '1' ? 300 : undefined), board: Number(board) || undefined, limits: limits === '1', plugins: plugins !== 'off', enable: enable ? String(enable).split(',') : undefined, quick: quick !== '0', models: models !== 'off', oauth: oauth ? String(oauth) : undefined, snooze: snooze === '1', places: places === '1', bot: bot === '1' || bot === 'paused' || bot === 'held', botPaused: bot === 'paused', botHeld: bot === 'held', backend: backend ? String(backend) : undefined, ...(plane || paseo ? { variants: { ...(plane ? { plane: String(plane) } : {}), ...(paseo ? { paseo: String(paseo) } : {}) } } : {}) })
       const pluginTab = parsePluginTab(tab)
       setTab(tab === 'chat' || tab === 'inbox' || tab === 'library' ? tab : pluginTab ? (tab as `plugin:${string}`) : 'board')
       router.replace(onboarding === '1' ? '/onboarding' : '/')

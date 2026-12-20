@@ -13,8 +13,9 @@ export const HEARTBEAT_MS = 15000;
 const frame = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 
 export class LiveStream {
-  constructor({ heartbeatMs = HEARTBEAT_MS, build = () => null } = {}) {
+  constructor({ heartbeatMs = HEARTBEAT_MS, build = () => null, about = {} } = {}) {
     this.bootId = crypto.randomUUID();
+    this.about = about; // { version, install }: lets an app see that this backend is older than itself
     this.heartbeatMs = heartbeatMs;
     this.build = build;
     this.clients = new Set();
@@ -23,7 +24,7 @@ export class LiveStream {
   }
 
   hello() {
-    return { bootId: this.bootId, build: this.build(), heartbeatMs: this.heartbeatMs, ts: Date.now() };
+    return { bootId: this.bootId, build: this.build(), heartbeatMs: this.heartbeatMs, ts: Date.now(), ...this.about };
   }
 
   /** Turns the response into an event stream: hello, then the initial [event, data] pairs, then live events. */
