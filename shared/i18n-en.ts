@@ -47,6 +47,7 @@ export const EN: Record<string, string> = {
   'Sprich jetzt …': 'Speak now …',
   'Nichts gehört – Mikrofon prüfen': 'Nothing heard – check the microphone',
   'sofort beendet': 'ended right away',
+  'Live-Diktat braucht das Diktat von macOS (Systemeinstellungen → Tastatur → Diktat). Sprachnachricht wird aufgenommen': 'Live dictation needs macOS Dictation (System Settings → Keyboard → Dictation). Recording a voice message instead',
   'Live-Diktat ist hier nicht verfügbar ({err}), Sprachnachricht wird aufgenommen': 'Live dictation is not available here ({err}), recording a voice message instead',
   'Aufnahme ist leer – Mikrofon prüfen': 'Recording is empty – check the microphone',
   'Aufnahme läuft …': 'Recording …',

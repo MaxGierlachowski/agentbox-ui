@@ -11,7 +11,8 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 - **Live dictation never does nothing:** when the recognizer ends right away without a word (the macOS app's WebView
   did this without any error, so the mic button only flashed red), the microphone now records a voice message
-  instead and says why. A long silence says "Nichts gehört".
+  instead and says why. On a Mac the cause is macOS Dictation being off ("Siri and Dictation are disabled"): the
+  message points to System Settings → Keyboard → Dictation. A long silence says "Nichts gehört".
 
 ## 0.16.1 – 2026-12-20
 

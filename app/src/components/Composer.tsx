@@ -151,8 +151,11 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       if (Date.now() - startedAt > 3000 && (!error || error === 'no-speech')) { toast(t('Nichts gehört – Mikrofon prüfen'), 'error'); return }
       // Ended by itself right away without a word: the recognizer is not usable here (service refused,
       // offline, language missing; the macOS WebView may end without any error). Voice message instead.
+      // On a Mac that is almost always "Siri and Dictation are disabled" in the system settings.
       setCanDictate(false)
-      toast(t('Live-Diktat ist hier nicht verfügbar ({err}), Sprachnachricht wird aufgenommen', { err: error || t('sofort beendet') }), 'error')
+      toast(isMac
+        ? t('Live-Diktat braucht das Diktat von macOS (Systemeinstellungen → Tastatur → Diktat). Sprachnachricht wird aufgenommen')
+        : t('Live-Diktat ist hier nicht verfügbar ({err}), Sprachnachricht wird aufgenommen', { err: error || t('sofort beendet') }), 'error')
       toggleRecording()
     }
     try {
@@ -356,6 +359,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     </View>
   )
 }
+const isMac = Platform.OS === 'web' && typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || navigator.userAgent)
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
 
 /**
