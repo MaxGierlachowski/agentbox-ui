@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
-import { DISCOVERY_FILE, ensureEntries, hermesHomes, hermesRoot, readDiscovery, selfEntry, SERVER_NAME, writeDiscovery } from '../src/mcp-register.mjs';
+import { DISCOVERY_FILE, ensureEntries, hermesHomes, hermesRoot, readDiscovery, selfEntry, SERVER_NAME, shouldNotifyMcpReload, writeDiscovery } from '../src/mcp-register.mjs';
 import { ensureMcpToken, mcpAllowed, mcpBodyError, readMcpToken } from '../src/mcp-access.mjs';
 import { startServer } from './helpers/server.mjs';
 
@@ -127,6 +127,19 @@ test('discovery: each profile reaches the backend serving it, or a clear error',
     assert.equal(readDiscovery(w.home).url, 'http://127.0.0.1:8787');
     assert.throws(() => readDiscovery(w.work), /no Agentbox UI serves the board of Hermes profile "work"/);
   } finally { fs.rmSync(w.root, { recursive: true, force: true }); }
+});
+
+test('shouldNotifyMcpReload: once per install/version, not on every reconnect', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'abx-mcp-notify-'));
+  try {
+    assert.equal(shouldNotifyMcpReload(dir, '0.15.0'), true, 'first time for this version: notify');
+    // Many reconnects at the same version (confirm_required keeps firing, read or not): no more notices.
+    assert.equal(shouldNotifyMcpReload(dir, '0.15.0'), false);
+    assert.equal(shouldNotifyMcpReload(dir, '0.15.0'), false);
+    // A real upgrade: notify once again.
+    assert.equal(shouldNotifyMcpReload(dir, '0.16.0'), true);
+    assert.equal(shouldNotifyMcpReload(dir, '0.16.0'), false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
 test('token file: created 0600, reused, tightened; the MCP side reads it', () => {
