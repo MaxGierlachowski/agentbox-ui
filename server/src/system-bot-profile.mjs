@@ -118,7 +118,7 @@ export function ensureBotConfig(home) {
   return changed;
 }
 
-function disabledSkills(home) {
+export function disabledSkills(home) {
   try {
     const list = parseHermesYaml(fs.readFileSync(configFile(home), 'utf8'))?.skills?.disabled;
     return new Set(Array.isArray(list) ? list.map(String) : []);
