@@ -15,6 +15,17 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   off the board after 10 minutes, and leave it live when that time passes. Cards started on the board, Chat-tab
   sessions and titled sessions are kept. Subagents were never shown as cards (their rows have a parent session).
 
+## 0.16.0 – 2026-12-20
+
+**App only** (no backend change; works with the 0.13.0 backend). New phone build (0.16.0, build 26) with the native module `expo-speech-recognition`.
+
+In short:
+- **Live dictation in the composer:** the microphone now writes what you say into the message field while you
+  speak, like the Claude apps; stop, edit, send. It uses the system's own recognizer (Siri & Dictation on iOS,
+  Google on Android, the Web Speech API in Chrome, Edge, Safari and the macOS app) in the device language and
+  continues text already in the field. Where none works (Firefox, a recognizer that refuses or is offline) the
+  microphone records a voice message for Hermes as before.
+
 ## 0.15.0 – 2026-12-19
 
 **App only** (no backend change; works with the 0.13.0 backend). New phone build (0.15.0, build 25).

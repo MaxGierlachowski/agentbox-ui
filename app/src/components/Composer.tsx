@@ -4,6 +4,7 @@ import { Image } from 'expo-image'
 import * as ImagePicker from 'expo-image-picker'
 import { fileUpload } from '@/lib/upload'
 import { useVoiceRecorder } from '@/lib/recorder'
+import { joinWords, useDictation } from '@/lib/dictation'
 import { ArrowUp, AudioLines, Camera, FileUp, ImagePlus, Mic, Paperclip, RotateCcw, Square, X } from 'lucide-react-native'
 import { useColorScheme } from 'nativewind'
 import { MAX_FILE_BYTES, MAX_FILES, type OutgoingMessage, type Upload } from '@shared/types'
@@ -73,6 +74,10 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const [attachSheet, setAttachSheet] = useState(false)
   const [busy, setBusy] = useState(false)
   const rec = useVoiceRecorder()
+  // Live dictation: the words appear in the field while they are spoken (like the Claude apps). Where
+  // no speech recognizer works (Firefox, a refused service), the microphone records a voice message.
+  const dictation = useDictation()
+  const [canDictate, setCanDictate] = useState(dictation.available)
   // A voice message on its way: transcribed by Hermes and sent (one request; the backend transcribes
   // before it submits). failed: kept with "send again" instead of being lost.
   const [voice, setVoice] = useState<{ phase: 'sending' | 'failed'; upload: Upload; secs: number; since: number; error?: string } | null>(null)
@@ -82,7 +87,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // What a reload would lose: a new UI build does not reload by itself while this holds anything else
   // than keyed text, and asks first (lib/unsent).
   const [unsentId] = useState(composerId)
-  useEffect(() => { reportComposer(unsentId, { text, keyed: !!draftKey, other: images.length > 0 || files.length > 0 || !!voice || rec.recording }) }, [unsentId, text, draftKey, images.length, files.length, voice, rec.recording])
+  useEffect(() => { reportComposer(unsentId, { text, keyed: !!draftKey, other: images.length > 0 || files.length > 0 || !!voice || rec.recording || dictation.listening }) }, [unsentId, text, draftKey, images.length, files.length, voice, rec.recording, dictation.listening])
   // An insertion effect: its cleanup runs on unmount only, not while the composer's tab is hidden (<Activity>,
   // components/ui/page.tsx), so a hidden Chat tab still counts as unsent.
   useInsertionEffect(() => () => dropComposer(unsentId), [unsentId])
@@ -91,6 +96,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // onSend resolves to false when the message was not delivered (the caller already said why).
   const send = async (audio: Upload | null = null, secs = 0) => {
     if (busy || (!text.trim() && !images.length && !files.length && !audio)) return
+    // Sending mid-sentence: what is in the field goes; the recognizer must not refill it afterwards.
+    dictation.cancel()
     haptic('success')
     setBusy(true)
     if (audio) setVoice({ phase: 'sending', upload: audio, secs, since: Date.now() })
@@ -120,6 +127,30 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     }
     try {
       if ((await rec.start()) === 'denied') { setBlocked('microphone'); return }
+    } catch (e) {
+      toast(`${t('Mikrofon nicht verfügbar: {err}', { err: errText(e) })}`, 'error')
+      return
+    }
+    setBlocked(null)
+    haptic('warning')
+  }
+
+  // Dictation continues the text in the field; the field is read-only while it listens.
+  const toggleDictation = async () => {
+    if (dictation.listening) { haptic('select'); dictation.stop(); return }
+    const before = text.trimEnd()
+    let heard = false
+    const onText = (spoken: string) => { heard ||= !!spoken; setText(joinWords(before, spoken)) }
+    const onEnd = (error?: string) => {
+      if (!error || error === 'aborted' || error === 'no-speech') return
+      if (heard) { toast(`${t('Diktat beendet')}: ${error}`, 'error'); return }
+      // The recognizer is not usable here (service refused, offline, language missing): voice message instead.
+      setCanDictate(false)
+      toast(t('Live-Diktat ist hier nicht verfügbar ({err}), Sprachnachricht wird aufgenommen', { err: error }), 'error')
+      toggleRecording()
+    }
+    try {
+      if ((await dictation.start(onText, onEnd)) === 'denied') { setBlocked('microphone'); return }
     } catch (e) {
       toast(`${t('Mikrofon nicht verfügbar: {err}', { err: errText(e) })}`, 'error')
       return
@@ -189,7 +220,14 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const fill = (bg: string) => (isWebDesktop ? bg : '')
   const actions = (
     <>
-      {!canSend && (
+      {canDictate && !rec.recording && (
+        <Pressable onPress={toggleDictation} className={cn(round, dictation.listening ? fill('bg-destructive') : ghost)} accessibilityLabel={dictation.listening ? t('Diktat beenden') : t('Diktieren')} {...(isWebDesktop ? ({ dataSet: { tip: dictation.listening ? t('Diktat beenden') : t('Diktieren') } } as object) : {})}>
+          {dictation.listening
+            ? filled('bg-destructive', <Icon as={Square} size={12} color="#fff" fill="#fff" />)
+            : <Icon as={Mic} size={iconSize} tone="muted-foreground" />}
+        </Pressable>
+      )}
+      {!canDictate && !canSend && (
         <Pressable onPress={toggleRecording} disabled={voice?.phase === 'sending'} className={cn(round, rec.recording ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')} accessibilityLabel={rec.recording ? t('Aufnahme senden') : t('Sprachnachricht')}>
           {rec.recording
             ? filled('bg-destructive', <Icon as={ArrowUp} size={iconSize} tone="primary-foreground" />)
@@ -257,7 +295,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             <TextInput
               value={text}
               onChangeText={setText}
-              placeholder={placeholder || t('Antworten …')}
+              editable={!dictation.listening}
+              placeholder={dictation.listening ? t('Sprich jetzt …') : placeholder || t('Antworten …')}
               placeholderTextColor={c['muted-foreground']}
               multiline
               {...WEB_ROWS}
@@ -295,7 +334,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           <TextInput
             value={text}
             onChangeText={setText}
-            placeholder={placeholder || t('Antworten …')}
+            editable={!dictation.listening}
+            placeholder={dictation.listening ? t('Sprich jetzt …') : placeholder || t('Antworten …')}
             placeholderTextColor={c['muted-foreground']}
             multiline
             {...WEB_ROWS}
