@@ -45,6 +45,8 @@ export const EN: Record<string, string> = {
   'Diktat beenden': 'Stop dictation',
   'Diktieren': 'Dictate',
   'Sprich jetzt …': 'Speak now …',
+  'Nichts gehört – Mikrofon prüfen': 'Nothing heard – check the microphone',
+  'sofort beendet': 'ended right away',
   'Live-Diktat ist hier nicht verfügbar ({err}), Sprachnachricht wird aufgenommen': 'Live dictation is not available here ({err}), recording a voice message instead',
   'Aufnahme ist leer – Mikrofon prüfen': 'Recording is empty – check the microphone',
   'Aufnahme läuft …': 'Recording …',

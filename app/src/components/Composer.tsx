@@ -136,17 +136,23 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   }
 
   // Dictation continues the text in the field; the field is read-only while it listens.
+  const stoppedByUser = useRef(false)
   const toggleDictation = async () => {
-    if (dictation.listening) { haptic('select'); dictation.stop(); return }
+    if (dictation.listening) { haptic('select'); stoppedByUser.current = true; dictation.stop(); return }
+    stoppedByUser.current = false
     const before = text.trimEnd()
+    const startedAt = Date.now()
     let heard = false
     const onText = (spoken: string) => { heard ||= !!spoken; setText(joinWords(before, spoken)) }
     const onEnd = (error?: string) => {
-      if (!error || error === 'aborted' || error === 'no-speech') return
-      if (heard) { toast(`${t('Diktat beendet')}: ${error}`, 'error'); return }
-      // The recognizer is not usable here (service refused, offline, language missing): voice message instead.
+      if (heard) { if (error && error !== 'aborted' && error !== 'no-speech') toast(`${t('Diktat beendet')}: ${error}`, 'error'); return }
+      if (stoppedByUser.current || error === 'aborted') return
+      // A long silence: nothing was said.
+      if (Date.now() - startedAt > 3000 && (!error || error === 'no-speech')) { toast(t('Nichts gehört – Mikrofon prüfen'), 'error'); return }
+      // Ended by itself right away without a word: the recognizer is not usable here (service refused,
+      // offline, language missing; the macOS WebView may end without any error). Voice message instead.
       setCanDictate(false)
-      toast(t('Live-Diktat ist hier nicht verfügbar ({err}), Sprachnachricht wird aufgenommen', { err: error }), 'error')
+      toast(t('Live-Diktat ist hier nicht verfügbar ({err}), Sprachnachricht wird aufgenommen', { err: error || t('sofort beendet') }), 'error')
       toggleRecording()
     }
     try {

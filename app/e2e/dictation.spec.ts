@@ -9,7 +9,7 @@ const SHOTS = process.env.SHOTS_DIR
 
 type Speak = { results: [string, boolean][] }
 
-async function fakeSpeech(page: Page, mode: 'works' | 'refused' | 'missing') {
+async function fakeSpeech(page: Page, mode: 'works' | 'refused' | 'silent' | 'missing') {
   await page.addInitScript((mode) => {
     const w = window as unknown as Record<string, unknown>
     // A microphone and a recorder that need no audio device (WebKit's test build has none).
@@ -43,6 +43,8 @@ async function fakeSpeech(page: Page, mode: 'works' | 'refused' | 'missing') {
       start() {
         w.__recognizer = this
         if (mode === 'refused') setTimeout(() => { this.onerror?.({ error: 'service-not-allowed' }); this.onend?.() }, 50)
+        // The macOS WebView: ends right away, without an error.
+        if (mode === 'silent') setTimeout(() => this.onend?.(), 50)
       }
       // The browser's results list: every part of the session, each with its best alternative.
       speak({ results }: Speak) {
@@ -96,6 +98,14 @@ test('desktop: a refused recognizer falls back to recording a voice message', as
   await page.getByText('Verwerfen').click()
   await expect(page.getByLabel('Sprachnachricht').filter({ visible: true })).toBeVisible()
   await expect(page.getByLabel('Diktieren').filter({ visible: true })).toHaveCount(0)
+})
+
+test('desktop: a recognizer that ends at once without a word (macOS WebView) falls back to a voice message', async ({ page }) => {
+  await fakeSpeech(page, 'silent')
+  await openThread(page)
+  await page.getByLabel('Diktieren').filter({ visible: true }).click()
+  await expect(page.getByText('Live-Diktat ist hier nicht verfügbar (sofort beendet), Sprachnachricht wird aufgenommen')).toBeVisible()
+  await expect(page.getByText(/Aufnahme läuft/)).toBeVisible()
 })
 
 test('desktop: without a recognizer (Firefox) the microphone records a voice message', async ({ page }) => {

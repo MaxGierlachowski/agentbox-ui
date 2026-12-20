@@ -5,6 +5,14 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**App only.**
+
+- **Live dictation never does nothing:** when the recognizer ends right away without a word (the macOS app's WebView
+  did this without any error, so the mic button only flashed red), the microphone now records a voice message
+  instead and says why. A long silence says "Nichts gehört".
+
 ## 0.16.1 – 2026-12-20
 
 **Backend only** (desktop app included: its built-in backend). The phone app stays at 0.16.0.
