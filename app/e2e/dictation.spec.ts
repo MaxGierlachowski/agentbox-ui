@@ -1,7 +1,7 @@
 // Live dictation in the composer (lib/dictation.web.ts): the words appear in the field while they are
-// spoken and stay there to be edited and sent. Where the recognizer refuses or does not exist, the
-// microphone records a voice message as before. The browser's recognizer is replaced by a fake that the
-// test speaks through; microphone and recorder are fakes too. With SHOTS_DIR set, screenshots while
+// spoken and stay there to be edited and sent. Where the recognizer refuses, ends at once or does not
+// exist, Hermes' speech to text fills the field instead (lib/hermes-dictation.ts). The browser's recognizer
+// is replaced by a fake that the test speaks through; microphone and recorder are fakes too. With SHOTS_DIR set, screenshots while
 // dictating at 1440×900 and 390×844: $SHOTS_DIR/<project>-<size>-dictation.png.
 import { expect, test, type Page } from '@playwright/test'
 
@@ -22,10 +22,13 @@ async function fakeSpeech(page: Page, mode: 'works' | 'refused' | 'silent' | 'mi
       ondataavailable: ((e: unknown) => void) | null = null
       onstop: (() => void) | null = null
       onerror: ((e: unknown) => void) | null = null
-      start() { this.state = 'recording' }
+      timer: ReturnType<typeof setInterval> | undefined
+      chunk() { this.ondataavailable?.({ data: new Blob([new Uint8Array(2000)], { type: 'audio/webm' }) }) }
+      start() { this.state = 'recording'; this.timer = setInterval(() => this.chunk(), 250) }
       stop() {
+        clearInterval(this.timer)
         this.state = 'inactive'
-        this.ondataavailable?.({ data: new Blob([new Uint8Array(2000)], { type: 'audio/webm' }) })
+        this.chunk()
         this.onstop?.()
       }
     }
@@ -88,32 +91,39 @@ test('desktop: spoken words appear in the field while dictating and stay there t
   await expect(field(page)).toHaveValue('')
 })
 
-test('desktop: a refused recognizer falls back to recording a voice message', async ({ page }) => {
+// Without a usable recognizer, Hermes transcribes the recording so far every few seconds (the demo's speech
+// to text always hears the same sentence).
+const HEARD = /^(Bitte fass den Bericht kurz zusammen|Please summarise the report briefly)$/
+async function hermesDictates(page: Page) {
+  await page.getByLabel('Diktieren').filter({ visible: true }).click()
+  await expect(page.getByLabel('Diktat beenden').filter({ visible: true })).toBeVisible()
+  await expect(field(page)).toHaveValue(HEARD, { timeout: 8000 })
+  await page.getByLabel('Diktat beenden').filter({ visible: true }).click()
+  await expect(page.getByLabel('Diktieren').filter({ visible: true })).toBeVisible()
+  await expect(field(page)).toHaveValue(HEARD)
+  await expect(field(page)).toBeEditable()
+}
+
+test('desktop: a refused recognizer hands over to Hermes, whose text appears while speaking', async ({ page }) => {
   await fakeSpeech(page, 'refused')
   await openThread(page)
-  await page.getByLabel('Diktieren').filter({ visible: true }).click()
-  await expect(page.getByText('Live-Diktat ist hier nicht verfügbar (service-not-allowed), Sprachnachricht wird aufgenommen')).toBeVisible()
-  await expect(page.getByText(/Aufnahme läuft/)).toBeVisible()
-  // From now on the microphone records voice messages.
-  await page.getByText('Verwerfen').click()
-  await expect(page.getByLabel('Sprachnachricht').filter({ visible: true })).toBeVisible()
-  await expect(page.getByLabel('Diktieren').filter({ visible: true })).toHaveCount(0)
+  await hermesDictates(page)
 })
 
-test('desktop: a recognizer that ends at once without a word (macOS WebView) falls back to a voice message', async ({ page }) => {
+test('desktop: a recognizer that ends at once without a word (macOS with Dictation off) hands over to Hermes', async ({ page }) => {
   await fakeSpeech(page, 'silent')
   await openThread(page)
-  await page.getByLabel('Diktieren').filter({ visible: true }).click()
-  await expect(page.getByText('Live-Diktat ist hier nicht verfügbar (sofort beendet), Sprachnachricht wird aufgenommen')).toBeVisible()
-  await expect(page.getByText(/Aufnahme läuft/)).toBeVisible()
+  await hermesDictates(page)
+  // The next take goes to Hermes directly.
+  await page.getByLabel('Senden').filter({ visible: true }).click()
+  await expect(field(page)).toHaveValue('')
+  await hermesDictates(page)
 })
 
-test('desktop: without a recognizer (Firefox) the microphone records a voice message', async ({ page }) => {
+test('desktop: without a recognizer (Firefox) Hermes transcribes', async ({ page }) => {
   await fakeSpeech(page, 'missing')
   await openThread(page)
-  await expect(page.getByLabel('Diktieren').filter({ visible: true })).toHaveCount(0)
-  await page.getByLabel('Sprachnachricht').filter({ visible: true }).click()
-  await expect(page.getByText(/Aufnahme läuft/)).toBeVisible()
+  await hermesDictates(page)
 })
 
 test('phone: the pill keeps the field visible and fills it while dictating', async ({ browser }, info) => {
