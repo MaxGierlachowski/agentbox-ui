@@ -148,6 +148,8 @@ test('phone: off by default; on (?paseo=on), its agents and pane, no Plugins tab
   await p.getByRole('button', { name: 'Agents' }).filter({ visible: true }).first().tap()
   await expect(p.getByText('Fix Astro build').filter({ visible: true }).first()).toBeVisible()
   await p.getByRole('button', { name: 'Zurück' }).filter({ visible: true }).last().tap()
+  // The pane's back navigation must be done before the next page load.
+  await expect(p).toHaveURL(/\/thread\/demo-site$/)
   // Its settings page on the phone: the building blocks and the settings from the manifest.
   await p.goto('/demo?plugins=off&paseo=on&settings=plugins/paseo')
   await expect(visible(p, 'plugin-settings-form')).toContainText('Daemon URL')
