@@ -18,7 +18,8 @@ import { EmptyBox } from '@/components/ui/empty'
 import { MEASURE, TabBar, usePage, type Page } from '@/components/ui/page'
 import { Markdown } from './Markdown'
 import { PendingPrompt } from './PendingPrompt'
-import { focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setTab, sourceLabel, useStore } from '@/lib/store'
+import { Heute } from './Heute'
+import { focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setInboxView, setTab, sourceLabel, useStore } from '@/lib/store'
 import { openExternal } from '@/lib/desktop'
 import { lang, relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -363,6 +364,7 @@ function InboxRoot() {
   const inbox = useStore((s) => s.inbox)
   const focus = useStore((s) => s.inboxFocus)
   const tab = useStore((s) => s.tab)
+  const view = useStore((s) => s.inboxView)
   const [refreshing, setRefreshing] = useState(false)
   const [kind, setKindState] = useState<InboxKindFilter>(lastKind)
   const [sourceState, setSourceState] = useState<InboxSourceFilter>(lastSource)
@@ -518,7 +520,12 @@ function InboxRoot() {
   return (
     <View className="flex-1" testID="inbox" {...({ dataSet: { hkInbox: split ? 'panes' : 'column' } } as object)}>
       {toolbar}
-      {split ? (
+      <TabBar>
+        <Segmented value={view} onChange={setInboxView} grow={!D} options={[{ id: 'verlauf', label: t('Verlauf'), testID: 'inbox-view-verlauf' }, { id: 'heute', label: t('Heute'), testID: 'inbox-view-heute' }]} />
+      </TabBar>
+      {view === 'heute' ? (
+        <ScrollView contentContainerStyle={{ padding: page.pad, paddingBottom: 40 }} refreshControl={refresh}><Heute /></ScrollView>
+      ) : split ? (
         <View className="flex-1 flex-row">
           <ScrollView style={{ width: railWidth(page) }} className="shrink-0 grow-0 border-r border-border" contentContainerStyle={{ padding: page.pad, paddingBottom: 40 }} refreshControl={refresh}>
             {needsYou}

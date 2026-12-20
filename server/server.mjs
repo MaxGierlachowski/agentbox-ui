@@ -1102,6 +1102,7 @@ function botView(q) {
     laterMinutes: LATER_MINUTES,
     actions,
     state: b.state || null,
+    vote: b.vote || null,
   };
 }
 
@@ -1904,7 +1905,7 @@ function applyProposal(cardId, proposal, actor) {
   return true;
 }
 
-const POST_CHOICES = ['undo', 'yes', 'no', 'later', 'act', 'restore'];
+const POST_CHOICES = ['undo', 'yes', 'no', 'later', 'act', 'restore', 'vote-up', 'vote-down'];
 
 /** A card's board state before a change (what undo restores). */
 function cardBefore(cardId) {
@@ -1984,6 +1985,16 @@ async function botPostChoice(id, choice, actor, arg = null) {
   let state = b.state || null;
   let done = b.done || null;
   let reaction = choice;
+  // A thumbs reaction (Heute view, "reported today per routine"): feedback only, never answers the post
+  // itself (b.state, b.done untouched) -- the post stays open for its own yes/no/later/act choice.
+  if (choice === 'vote-up' || choice === 'vote-down') {
+    const vote = choice === 'vote-up' ? 'up' : 'down';
+    quick.update(id, { bot: { ...b, vote } });
+    publishFeedback({ reaction: choice === 'vote-up' ? 'thumbs-up' : 'thumbs-down', cardId: b.cardId, title: b.cardTitle, message: q.text });
+    const item = botPostItem(id);
+    broadcast('quick', item);
+    return { status: 200, item };
+  }
   if (choice === 'restore') {
     if (b.state !== 'withdrawn') return { status: 409, error: 'not withdrawn' };
     archives.unarchive(id);
@@ -2451,6 +2462,12 @@ const server = http.createServer(async (req, res) => {
       const before = Number(url.searchParams.get('before')) || Infinity;
       return send(res, 200, { open: openItems(), items: inbox.list({ before, limit: 300, visible: inboxVisible }), unread: inbox.unread(inboxVisible), agentSources: agentSources.infos() });
     }
+    // Hermes Kanban task counts (Heute view): the one place Kanban state surfaces in the UI, read-only.
+    if (p === '/api/kanban/stats' && req.method === 'GET') return send(res, 200, { stats: await hermesAdmin.kanbanStats('served').catch(() => null) });
+    // Heute "routines" row: active cron jobs, generic over any job, read-only.
+    if (p === '/api/kanban/routines' && req.method === 'GET') return send(res, 200, { routines: hermesAdmin.routines('served') });
+    // Heute's own running/blocked Kanban tasks by title, not just counts, read-only.
+    if (p === '/api/kanban/active' && req.method === 'GET') return send(res, 200, { active: await hermesAdmin.kanbanActive('served').catch(() => null) });
     if (p === '/api/inbox/read' && req.method === 'POST') {
       const { ids } = await readJson(req);
       const changed = inbox.markRead(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : []);
@@ -2788,7 +2805,7 @@ const server = http.createServer(async (req, res) => {
         if (a.postId && quick.has(a.postId)) { const c = cardById(a.postId); if (c) broadcast('quick', quickItem(c)); broadcast('reload', { id: a.postId, final: true }); }
         return send(res, 200, botStatusView());
       }
-      if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z]+)(?:\/([\w-]{1,20}))?$/)) && req.method === 'POST') {
+      if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z-]+)(?:\/([\w-]{1,20}))?$/)) && req.method === 'POST') {
         if (!POST_CHOICES.includes(m[2])) return send(res, 400, { error: `choice: one of ${POST_CHOICES.join(', ')}` });
         const r = await botPostChoice(decodeURIComponent(m[1]), m[2], actor, m[3] || null);
         return r.status === 200 ? send(res, 200, { item: r.item }) : send(res, r.status, { error: r.error });
