@@ -202,7 +202,19 @@ export type BotPost = {
   actions: BotAction[]
   /** The user's answer: undone (its actions), yes (an action) / no / later; withdrawn = resolved by itself; null = open. */
   state: 'undone' | 'yes' | 'no' | 'later' | 'withdrawn' | null
+  /** A one-tap 👍/👎 on the post (chat or Heute view), independent of `state` (never exclusive with yes/no/later/act). */
+  reaction?: 'up' | 'down' | null
 }
+/** `hermes kanban stats --json` (by_status counts), surfaced read-only in the Heute view. Null: CLI off or failed. */
+export type KanbanStats = { running: number; blocked: number; todo: number; triage: number; done: number } | null
+/** One active (enabled, not paused) Hermes cron job for the Heute "routines" row (GET /api/kanban/routines).
+ *  Generic over any job, not instance-specific; `purpose` is the job's own name, or its id when unnamed. */
+export type Routine = { id: string; purpose: string; schedule: string | null; lastStatus: string | null; nextRunAt: string | null }
+/** One Hermes Kanban task by id + title, for the Heute view's own-work-by-name rows. */
+export type KanbanTaskRef = { id: string; title: string }
+/** Hermes Kanban's own running/blocked tasks by title (GET /api/kanban/active), not just their counts.
+ *  Null until loaded, or CLI off/failed (older backend: the row stays hidden). */
+export type KanbanActive = { running: KanbanTaskRef[]; blocked: KanbanTaskRef[] } | null
 /** The Hermes profile the feed belongs to (this backend's HERMES_HOME): "default" → label "Default". */
 export type QuickProfile = { id: string; label: string }
 
@@ -215,7 +227,7 @@ export type Attachment = { kind: 'image'; url: string } | { kind: 'audio'; url: 
 
 // Sent while Hermes works, not in the transcript yet: sending → queued (Hermes' FIFO, next turn) → started →
 // gone once it is in the transcript; lost / failed → send again. id null = queued from another client.
-export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | 'queued' | 'started' | 'lost' | 'failed'; mode?: string; error?: string }
+export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | 'queued' | 'started' | 'lost' | 'failed' | 'unknown'; mode?: string; error?: string }
 
 export type ThreadMessage = {
   id?: number

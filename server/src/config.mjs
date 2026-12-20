@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { envValue } from './env.mjs';
+import { DEFAULT_REPO } from './update.mjs';
 
 // The backend package (server/). In a checkout of the repository, ROOT is the repository root: `.env`,
 // `data/` and the built UI (`app/dist-web`, the app's web export) live there, next to server/ and app/.
@@ -114,6 +115,21 @@ export function loadConfig(argv = []) {
       maxPreviewMb: Number(get('AGENTBOX_UI_FILE_PREVIEW_MB', 'file-preview-mb', 25)) || 25,
       maxDownloadMb: Number(get('AGENTBOX_UI_FILE_DOWNLOAD_MB', 'file-download-mb', 200)) || 200,
     },
+    // A message typed while the session's turn is running (src/outbox.mjs, docs/features.md "Mid-turn input"):
+    // 'steer' (default) joins the running turn via Hermes' session.steer, after its current tool batch; a
+    // rejected steer (not running any more, a managed worker, unsupported) falls back to 'queue' so nothing
+    // is lost. 'queue' always waits in Hermes' FIFO (session.steer is never called), the pre-0.17 behaviour.
+    midTurnInput: (() => {
+      const v = get('AGENTBOX_UI_MID_TURN_INPUT', 'mid-turn-input', 'steer');
+      if (!['steer', 'queue'].includes(v)) throw new Error(`AGENTBOX_UI_MID_TURN_INPUT must be steer or queue, not "${v}"`);
+      return v;
+    })(),
+    // How long a session.steer call may take before giving up on an answer (server.mjs sendPrompt).
+    // Longer than a plain gateway call's 30s default: a steer that times out must NOT fall back to
+    // prompt.submit (Hermes may still apply the steer a moment later, so resubmitting would duplicate the
+    // message) — the outbox entry is marked 'unknown' instead and resolved later by its reconcile-by-transcript
+    // match (src/outbox.mjs), which does not depend on this timeout at all.
+    steerTimeoutMs: Number(get('AGENTBOX_UI_STEER_TIMEOUT_MS', 'steer-timeout-ms', 45000)) || 45000,
     // Usage-limit indicator (src/agent-limit.mjs, docs/features.md "Usage limits"). resume: continue blocked work
     // once its account is free again ("off": only the indicator). grace: minutes after a reset before that.
     limits: {
@@ -177,6 +193,13 @@ export function loadConfig(argv = []) {
       // A plugin's server address from a URL setting (net:setting:<key>, ADR 0029) may be plain http to localhost /
       // 127.0.0.1 / [::1]: for a provider running on this machine (a local test instance). Off = https only.
       httpLocalhost: get('AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST', 'plugins-http-localhost', 'off') === 'on',
+    },
+    // Updates of a git checkout (src/update.mjs, ADR 0039): a daily check that puts "version X is available" into
+    // the inbox, and the repository whose GitHub Releases `agentbox-ui update` follows. prerelease: rc versions too.
+    update: {
+      check: get('AGENTBOX_UI_UPDATE_CHECK', 'update-check', 'on') !== 'off',
+      repo: get('AGENTBOX_UI_UPDATE_REPO', 'update-repo', DEFAULT_REPO),
+      prerelease: get('AGENTBOX_UI_UPDATE_PRERELEASE', 'update-prerelease', 'off') === 'on',
     },
     tailscale: { authKey: get('TS_AUTHKEY', 'ts-authkey', ''), hostname: get('TS_HOSTNAME', 'ts-hostname', 'hermes-ui') },
     // Any other key, for a bundled plugin's settings that fall back to the environment (ADR 0033): '' when unset.

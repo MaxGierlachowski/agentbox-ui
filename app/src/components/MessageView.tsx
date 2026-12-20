@@ -1,7 +1,7 @@
 import { memo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { showAgents } from '@/lib/nav'
-import { AlertTriangle, Archive, Bell, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
+import { AlertTriangle, Archive, Bell, Bot, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
 import type { AgentChip, Attachment, ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { Text } from '@/components/ui/text'
@@ -19,6 +19,7 @@ import { shadow } from '@/lib/shadow'
 import { agentIcon, agentKindLabel } from '@/lib/agents'
 import { BotAvatar, actionText } from './chat/BotPost'
 import { Button } from '@/components/ui/button'
+import { outboxLabel } from '@/lib/outbox-label'
 
 // Desktop: hover reveals an assistant message's time (CSS for data-hk-msg / data-hk-ts in PlatformShell.web.tsx).
 const HOVER_MSG = D ? ({ dataSet: { hkMsg: '' } } as object) : {}
@@ -40,8 +41,8 @@ function ToolChip({ m }: { m: ThreadMessage }) {
   )
 }
 
-const EVENT_ICON: Record<string, LucideIcon> = { webhook: Webhook, cron: Clock, scheduled: Clock, process: Zap, delegation: Zap, limit: Hourglass }
-const EVENT_LABEL: Record<string, string> = { webhook: 'Webhook', cron: 'Cron', scheduled: 'Geplanter Lauf', process: 'Hintergrundprozess', delegation: 'Subagent', compaction: 'Kontext verdichtet', limit: 'Limit vorbei' }
+const EVENT_ICON: Record<string, LucideIcon> = { webhook: Webhook, cron: Clock, scheduled: Clock, process: Zap, delegation: Zap, limit: Hourglass, paseo: Bot }
+const EVENT_LABEL: Record<string, string> = { webhook: 'Webhook', cron: 'Cron', scheduled: 'Geplanter Lauf', process: 'Hintergrundprozess', delegation: 'Subagent', compaction: 'Kontext verdichtet', limit: 'Limit vorbei', paseo: 'Paseo-Agent' }
 
 function EventCard({ m }: { m: ThreadMessage }) {
   const [open, setOpen] = useState(false)
@@ -141,11 +142,6 @@ export function Attachments({ atts, onImage }: { atts: Attachment[]; onImage: (u
   )
 }
 
-const OUTBOX_LABEL: Record<string, string> = {
-  sending: 'wird gesendet …', waiting: 'wartet · läuft nach dem aktuellen Turn', queued: 'wartet · läuft nach dem aktuellen Turn',
-  started: 'wird übernommen …', lost: 'nicht übernommen', failed: 'nicht zugestellt',
-}
-
 /** One transcript entry (web: ThreadView MessageBody). */
 export const MessageView = memo(function MessageView({ m, sessionId, chips, onImage }: { m: ThreadMessage; sessionId: string; chips: AgentChip[]; onImage: (uri: string, source: string) => void }) {
   if (m.role === 'tool') return <ToolChip m={m} />
@@ -164,6 +160,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
       <View className="items-end">
         {(reply || origin) && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1}>{reply ? `↳ ${reply.text}` : t('via {where}', { where: origin!.text })}</Text>}
         {handoff && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="handoff-note">{t('Label {name}: an den Bot übergeben', { name: handoff.text })}</Text>}
+        {m.steer && !o && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="steer-note">{t('gesendet, während der Agent arbeitete')}</Text>}
         <View className={cn('max-w-[85%] rounded-2xl rounded-br-md border border-border/60 bg-muted px-3.5 py-2', o && !bad && 'opacity-60', bad && 'border-destructive/50')}>
           {!!m.text && <Text selectable className={D ? 'text-sm leading-5' : 'text-touch leading-[21px]'}>{m.text}</Text>}
           <Attachments atts={atts} onImage={onImage} />
@@ -172,7 +169,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
         {o && (
           <View className="mt-1 flex-row items-center gap-2">
             {bad && <Icon as={AlertTriangle} size={12} tone="destructive" />}
-            <Text className={cn('text-meta', bad ? 'text-destructive' : 'text-muted-foreground')}>{t(OUTBOX_LABEL[o.status] || o.status)}</Text>
+            <Text className={cn('text-meta', bad ? 'text-destructive' : 'text-muted-foreground')}>{t(outboxLabel(o))}</Text>
             {bad && o.id && (
               <Pressable onPress={() => retryOutbox(sessionId, o.id!)} className="h-9 flex-row items-center gap-1 rounded-md border border-border px-3">
                 <Icon as={RotateCcw} size={12} /><Text className="text-xs">{t('Erneut senden')}</Text>

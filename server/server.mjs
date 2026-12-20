@@ -10,7 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { loadConfig } from './src/config.mjs';
+import { loadConfig, PKG, ROOT } from './src/config.mjs';
+import { installedVersion, isGitCheckout, startUpdateCheck } from './src/update.mjs';
 import { needsBasePath, renderIndex, withBasePath } from './src/page.mjs';
 import { IrohGateway } from './src/iroh.mjs';
 import { t, setLang, getLang } from './src/i18n.mjs';
@@ -54,7 +55,7 @@ import { Snoozes, parseUntil, wakesOn } from './src/snooze.mjs';
 import { Archives, parseArchiveCursor } from './src/archive.mjs';
 import { LiveStream, buildReader } from './src/live.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
-import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
+import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, shouldNotifyMcpReload, writeDiscovery } from './src/mcp-register.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
 import { relayCheck } from './src/mat-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
@@ -932,8 +933,10 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   }
   board.save();
   const lv = getLive(id);
-  // Mid-turn the message waits in Hermes' queue: keep showing what the running turn does.
-  if (!sessionRunning(id, row)) {
+  const busy = sessionRunning(id, row);
+  // Mid-turn the message waits in Hermes' queue (or joins the turn via steer): keep showing what the
+  // running turn does.
+  if (!busy) {
     lv.running = true;
     lv.activity = t('started');
   }
@@ -947,18 +950,42 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
   const entry = outbox.add(id, { text: sent, afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
   let admission;
+  let steered = false;
+  let steerUnknown = false; // the steer call itself timed out: Hermes may still apply it later, never resend
+  // cfg.midTurnInput: busy + a known live generation + no voice turn (its admission shape differs) tries
+  // session.steer first; a rejection (turn ended just before delivery, a managed worker, unsupported) falls
+  // back to prompt.submit below so the message is never lost. A slash command ('/...') is never steered: it
+  // is a structured command for the next turn, not a correction to inject into the one running right now, so
+  // it always waits in the FIFO like the pre-0.17 behaviour. A steer TIMEOUT is different from a rejection:
+  // Hermes answers rejected/throws synchronously when it truly did not take the message, but a timeout only
+  // means no answer arrived in time — the steer may still land a moment later. Falling back to prompt.submit
+  // on a timeout would risk delivering it twice, so it is left 'unknown' instead and resolved later by
+  // reconcileOutbox's transcript match (src/outbox.mjs reconcile(), which does not depend on admissions at all).
+  const isSlashCommand = sent.trimStart().startsWith('/');
+  const trySteer = busy && cfg.midTurnInput === 'steer' && !audio && !isSlashCommand && typeof lv.generation === 'number';
   try {
-    admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio });
+    if (trySteer) {
+      try {
+        const res = await gateway.steer(id, { text: sent, generation: lv.generation, attachments }, cfg.steerTimeoutMs);
+        if (res?.status !== 'rejected') { admission = res; steered = true; }
+      } catch (err) {
+        if (/: timeout$/.test(err.message)) steerUnknown = true;
+        // else: unsupported_control, invalid_params, a stale claim, … : fall back to the FIFO
+      }
+    }
+    if (!steered && !steerUnknown) admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio });
     if (note) labels.markSent(id, note.key);
   } catch (err) {
     outbox.update(entry.id, { status: 'failed', error: err.message });
     broadcast('reload', { id, final: false });
     throw err;
   }
-  // queued (+ admission_id) = after the running turn, in Hermes' FIFO; streaming = started a turn now;
-  // redirected / steered = into the running turn (sessions the desktop backend runs itself).
-  outbox.update(entry.id, { status: 'waiting', mode: admission?.status || null, ...(admission?.admission_id ? { admissionId: admission.admission_id } : {}) });
-  if (admission?.execution_generation != null) lv.generation = admission.execution_generation;
+  // steered = joined the running turn (session.steer, Claude-Code-like); queued (+ admission_id) = after the
+  // running turn, in Hermes' FIFO; streaming = started a turn now; redirected = into the running turn
+  // (sessions the desktop backend runs itself); unknown = a steer call that itself timed out, not resent,
+  // waiting for reconcileOutbox's transcript match to say what actually happened.
+  outbox.update(entry.id, { status: steerUnknown ? 'unknown' : 'waiting', mode: steered ? 'steered' : (admission?.status || null), ...(admission?.admission_id ? { admissionId: admission.admission_id } : {}) });
+  if (!steered && admission?.execution_generation != null) lv.generation = admission.execution_generation;
   reconcileOutbox(id);
   pushCard(id, true);
   broadcast('reload', { id, final: false });
@@ -1076,6 +1103,7 @@ function botView(q) {
     laterMinutes: LATER_MINUTES,
     actions,
     state: b.state || null,
+    reaction: b.reaction || null,
   };
 }
 
@@ -1878,7 +1906,7 @@ function applyProposal(cardId, proposal, actor) {
   return true;
 }
 
-const POST_CHOICES = ['undo', 'yes', 'no', 'later', 'act', 'restore'];
+const POST_CHOICES = ['undo', 'yes', 'no', 'later', 'act', 'restore', 'up', 'down'];
 
 /** A card's board state before a change (what undo restores). */
 function cardBefore(cardId) {
@@ -1958,6 +1986,16 @@ async function botPostChoice(id, choice, actor, arg = null) {
   let state = b.state || null;
   let done = b.done || null;
   let reaction = choice;
+  // A 👍/👎 rating (chat post or the Heute view): feedback only, on top of yes/no/later/act. It never touches
+  // `state`/`done`, so the post stays open and every other button keeps working.
+  if (choice === 'up' || choice === 'down') {
+    if (!systemBot.react(id, choice)) return { status: 409, error: 'reaction not recorded' };
+    quick.update(id, { bot: { ...b, reaction: choice } });
+    publishFeedback({ reaction: choice === 'up' ? '👍' : '👎', cardId: b.cardId, title: b.cardTitle, message: q.text, ...(b.proposal ? { proposal: b.proposal } : {}) });
+    const item = botPostItem(id);
+    broadcast('quick', item);
+    return { status: 200, item };
+  }
   if (choice === 'restore') {
     if (b.state !== 'withdrawn') return { status: 409, error: 'not withdrawn' };
     archives.unarchive(id);
@@ -2425,12 +2463,32 @@ const server = http.createServer(async (req, res) => {
       const before = Number(url.searchParams.get('before')) || Infinity;
       return send(res, 200, { open: openItems(), items: inbox.list({ before, limit: 300, visible: inboxVisible }), unread: inbox.unread(inboxVisible), agentSources: agentSources.infos() });
     }
+    // Hermes Kanban task counts (Heute view): the one place Kanban state surfaces in the UI, read-only.
+    if (p === '/api/kanban/stats' && req.method === 'GET') return send(res, 200, { stats: await hermesAdmin.kanbanStats('served').catch(() => null) });
+    // Heute "routines" row: active cron jobs, generic over any job, read-only.
+    if (p === '/api/kanban/routines' && req.method === 'GET') return send(res, 200, { routines: hermesAdmin.routines('served') });
+    // Heute's own running/blocked Kanban tasks by title, not just counts, read-only.
+    if (p === '/api/kanban/active' && req.method === 'GET') return send(res, 200, { active: await hermesAdmin.kanbanActive('served').catch(() => null) });
     if (p === '/api/inbox/read' && req.method === 'POST') {
       const { ids } = await readJson(req);
       const changed = inbox.markRead(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : []);
       broadcast('inbox-read', { ids: ids === 'all' ? 'all' : changed });
       pushInbox();
       return send(res, 200, { ok: true, unread: inbox.unread(inboxVisible) });
+    }
+    // Clears stale history entries (not open requests, which are always derived live and never stored
+    // here) from the inbox list itself, not just its read/unread state.
+    if (p === '/api/inbox/dismiss' && req.method === 'POST') {
+      const { ids } = await readJson(req);
+      const removed = inbox.dismiss(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : [], inboxVisible);
+      broadcast('inbox-dismiss', { ids: removed });
+      pushInbox();
+      return send(res, 200, { ok: true, removed, unread: inbox.unread(inboxVisible) });
+    }
+    // The assistant's own learning loop: one entry per post of Mat's own, its 👍/👎 (or none) and
+    // whether the ignored-post nudge (`SystemBot#checkIgnored`) was ever offered for it.
+    if (p === '/api/feedback' && req.method === 'GET') {
+      return send(res, 200, { reactions: systemBot.feedback() });
     }
     // A permission of an agent of a source (its plugin answers it).
     if ((m0 = p.match(/^\/api\/agents\/([^/]+)\/permissions\/([^/]+)$/)) && req.method === 'POST') {
@@ -2764,7 +2822,7 @@ const server = http.createServer(async (req, res) => {
         if (a.postId && quick.has(a.postId)) { const c = cardById(a.postId); if (c) broadcast('quick', quickItem(c)); broadcast('reload', { id: a.postId, final: true }); }
         return send(res, 200, botStatusView());
       }
-      if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z]+)(?:\/([\w-]{1,20}))?$/)) && req.method === 'POST') {
+      if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z-]+)(?:\/([\w-]{1,20}))?$/)) && req.method === 'POST') {
         if (!POST_CHOICES.includes(m[2])) return send(res, 400, { error: `choice: one of ${POST_CHOICES.join(', ')}` });
         const r = await botPostChoice(decodeURIComponent(m[1]), m[2], actor, m[3] || null);
         return r.status === 200 ? send(res, 200, { item: r.item }) : send(res, r.status, { error: r.error });
@@ -3113,7 +3171,7 @@ async function reloadMcp() {
     const r = await gateway.call('reload.mcp', {}, 180000);
     if (r?.status === 'confirm_required') {
       console.log('mcp: Hermes asks before reloading MCP servers; the board tools come with /reload-mcp or the next gateway start');
-      if (!inbox.items.some((i) => i.group === 'Agentbox UI' && i.title === MCP_RELOAD_TITLE && !i.read)) {
+      if (shouldNotifyMcpReload(cfg.dataDir, AGENTBOX_VERSION)) {
         inbox.add(parseNotify({ title: MCP_RELOAD_TITLE, group: 'Agentbox UI', text: 'Agentbox UI put its board tools (mcp_servers.agentbox-ui) into the Hermes profiles\' config.yaml. Hermes asks before reloading MCP servers: send `/reload-mcp now` in a chat, or restart the gateway, to load them.' }));
         pushInbox();
       }
@@ -3123,9 +3181,24 @@ async function reloadMcp() {
   } finally { mcpReloading = false; }
 }
 const MCP_RELOAD_TITLE = 'Board tools for chats are ready';
+const { version: AGENTBOX_VERSION } = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 gateway.on('status', (up) => { if (up) reloadMcp(); });
 ensureMcp();
 // The library's scan does it too (every AGENTBOX_UI_LIBRARY_INTERVAL seconds); without the library, this timer.
 if (!library) setInterval(ensureMcp, cfg.library.intervalS * 1000).unref();
+
+// Daily release check (ADR 0039): one inbox entry per newer release, for a git checkout only (`agentbox-ui update`
+// updates nothing else; an agentbox, a tarball or the desktop app's backend is updated by its installer).
+if (cfg.update.check && cfg.auth !== 'proxy' && isGitCheckout(ROOT)) {
+  startUpdateCheck({
+    current: installedVersion(PKG), repo: cfg.update.repo, prerelease: cfg.update.prerelease,
+    onNewer: ({ current, latest }) => {
+      inbox.add({
+        ...parseNotify({ title: t('updateTitle', { version: latest.version }), group: 'Agentbox UI', url: latest.url, text: t('updateText', { current, tag: latest.tag, root: ROOT, url: latest.url }) }),
+        id: `update:${latest.tag}`,
+      });
+    },
+  });
+}
 
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { remote.stop(); process.exit(0); });

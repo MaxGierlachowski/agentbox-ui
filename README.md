@@ -33,6 +33,8 @@ Needs Node.js 24 and a running Hermes gateway (the desktop app starts one, or `h
 For phones: start with `AGENTBOX_UI_REMOTE=iroh`, open the hosted web app
 (<https://maxgierlachowski.github.io/agentbox-ui/app/>) or the native app, and pair with `npx agentbox-ui pair`
 (or `node bin/agentbox-ui.mjs pair`) → scan the QR code. Details: [docs/self-hosting.md](docs/self-hosting.md).
+New releases show up in the inbox; `node bin/agentbox-ui.mjs update` installs one (or a nightly job does,
+[docs/self-hosting.md](docs/self-hosting.md#updating)).
 
 **One app** ([`app/`](app), Expo / React Native) runs everywhere: on iOS and Android with a native Rust
 iroh client, in the browser as an installable PWA with Web Push (the backend serves it, or any static

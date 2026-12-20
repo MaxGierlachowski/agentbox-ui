@@ -31,7 +31,8 @@ test('1920: the inbox fills the tab like the others, "Needs you" and the history
   await expectSize(page, 'wide')
   expect((await box(page, 'inbox')).width).toBe(1920)
   const needs = await box(page, 'inbox-open')
-  const history = await rect(page.getByText('Verlauf', { exact: true }))
+  // The pane title, not the Verlauf | Heute toggle above both panes.
+  const history = await rect(page.getByText('Verlauf', { exact: true }).last())
   expect(history.x).toBeGreaterThan(needs.x + needs.width)
   // Text lines keep a readable measure; the row itself spans the pane.
   const line = await rect(page.getByText('Bericht steht im Thread.'))

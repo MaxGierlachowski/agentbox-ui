@@ -154,7 +154,10 @@ export class Paseo extends EventEmitter {
       await this.client.connect();
       if (this.closed) { this.client?.close?.().catch?.(() => {}); return; }
       this.daemonOk = true;
-      if (!subscribe) return;
+      // Optional helper (mode 'mcp', transcripts + deep link only): connect() fires this without awaiting it,
+      // so this resolves a moment after report() already ran on the stale pre-connect snapshot. Without this,
+      // the UI keeps showing "daemon not reachable" forever even once the daemon is actually up.
+      if (!subscribe) { this.emit('status', this.connected); return; }
       this.client.agents.subscribe((u) => {
         const id = u?.agent?.id || u?.agentId;
         if (!id) return;
@@ -174,7 +177,7 @@ export class Paseo extends EventEmitter {
       this.emit('status', true);
     } catch (err) {
       this.daemonOk = false;
-      if (!subscribe) return; // only an optional helper in mcp mode
+      if (!subscribe) { this.lastError = err.message; this.emit('status', this.connected); return; } // only an optional helper in mcp mode
       this.connected = false;
       this.emit('log', `paseo connect failed: ${err.message}`);
       this.lastError = err.message;
