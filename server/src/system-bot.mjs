@@ -1,4 +1,4 @@
-// The system bot (ADR 0032), shown as "Mat" (settings.systemBot.name): an invisible Hermes agent that hears every
+// The system bot (ADR 0032), shown as "Ace" (settings.systemBot.name): an invisible Hermes agent that hears every
 // event of the backend (src/events.mjs), decides per event whether it needs the user, acts on the board itself
 // through the board tools (ADR 0031) and writes into the Chat tab only when the user should know or decide.
 //
@@ -26,7 +26,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { inQuietHours } from './settings.mjs';
-import { BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './mat-policy.mjs';
+import { BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './ace-policy.mjs';
 
 export const ACTOR = 'system-bot';
 // 0.12.0 (ADR 0037): silent | act (did it within autonomy: logged) | ask | propose | release; 'report' is the old 'act'.
@@ -340,7 +340,7 @@ export class SystemBot {
     this.file = path.join(dir, 'system-bot.json');
     // fresh({ cardId, since, involve }): why a post about that card is no longer needed (the user wrote there
     // since, the agent goes on, the card is done …) or null. withdraw(postId, reason): archives an open post.
-    // judgeRule(prompt): the model judge of a rule Mat wants to keep (a session without tools), its reply text.
+    // judgeRule(prompt): the model judge of a rule Ace wants to keep (a session without tools), its reply text.
     Object.assign(this, { settings, contextOf: context, runOne: run, undoOne: undo, postOne: post, isPosted, talkOne: talk, reviewOne: review, changed, sourcesOf: sources, onPaused: paused, freshOf: fresh, withdrawOne: withdraw, judgeOne: judgeRule, now, timers, logLine: log });
     fs.mkdirSync(dir, { recursive: true });
     try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { this.data = {}; }
@@ -356,7 +356,7 @@ export class SystemBot {
     this.data.refusals ||= { count: 0, notified: false }; // gateway refusals in a row (runs)
     this.data.paused ||= null; // { at, until, code, detail, count, backoff } while runs pause after refusals
     this.data.pending ||= []; // posts the daily budget held back (0.12.1), oldest first
-    this.data.rejected ||= []; // rules Mat wanted to learn that the check refused (0.12.1), newest first
+    this.data.rejected ||= []; // rules Ace wanted to learn that the check refused (0.12.1), newest first
     this.data.reactions ||= {}; // postId -> { reaction: 'up'|'down', at } (👍/👎 on a post)
     for (const c of Object.values(this.data.convos)) if (c.running) { c.running = false; c.error = 'interrupted by a restart'; }
     this.#migrateRules();
@@ -389,7 +389,7 @@ export class SystemBot {
     this.save();
   }
 
-  // 0.12.1: rules Mat learned before learned rules were checked go through the heuristics once; what contradicts
+  // 0.12.1: rules Ace learned before learned rules were checked go through the heuristics once; what contradicts
   // the built-in rules or is about one case only is removed (logged, listed under "rejected").
   #checkLearned() {
     if (this.data.learnedCheck === LEARNED_CHECK) return;
@@ -640,7 +640,7 @@ export class SystemBot {
       return last ? [{ ...a, text: verbatimRelay(last) }] : [];
     });
     if (relayFixed) reason = `${reason} (relay fixed: ${relayFixed})`.trim();
-    // The built-in post policy (mat-policy.mjs): FYI/status and acting are never posts.
+    // The built-in post policy (ace-policy.mjs): FYI/status and acting are never posts.
     const j = judge({ involve: raw, message: d.message, actions }, { feedback });
     let { involve } = j;
     const base = { key, types, title, involve, confidence: d.confidence, reason, actions: acted.length, ...(cardId ? { cardId } : {}), ...(relayFixed ? { relayFixed } : {}) };
@@ -749,7 +749,7 @@ export class SystemBot {
 
   // ---------- open posts: withdrawn when resolved (built-in policy) ----------
 
-  /** Mat's open posts about a card (not answered, not withdrawn, still in the feed). */
+  /** Ace's open posts about a card (not answered, not withdrawn, still in the feed). */
   openPosts(cardId) {
     return this.data.posts.filter((p) => p.cardId === cardId && !p.closed && this.isPosted(p.postId));
   }
@@ -803,7 +803,7 @@ export class SystemBot {
   // ---------- ratings: 👍/👎 and the ignored-post signal (ADR 0037 extension) ----------
 
   /**
-   * Records a one-tap reaction to one of Mat's own posts: 👍/👎, independent of how (or whether) the post was
+   * Records a one-tap reaction to one of Ace's own posts: 👍/👎, independent of how (or whether) the post was
    * answered (yes/no/later/act keep working the same; a reaction is an extra signal, never exclusive with them).
    * Feeds the same feedback loop as every other reaction (the caller publishes a `feedback` event). Returns
    * whether it was recorded (false for an unknown post or reaction).
@@ -857,7 +857,7 @@ export class SystemBot {
   }
 
   /**
-   * The export for the assistant's own learning loop (`GET /api/feedback`): one entry per post of Mat's
+   * The export for the assistant's own learning loop (`GET /api/feedback`): one entry per post of Ace's
    * own (the ignored-post nudges themselves are excluded — they are about a post, not a post to react to),
    * with its 👍/👎 (or none) and whether it was ever offered the ignored-post nudge.
    */
@@ -985,7 +985,7 @@ export class SystemBot {
   // ---------- rules (what the bot learned; editable in Settings) ----------
 
   /**
-   * A rule Mat learned by himself (a run's "learn"): checked against the built-in rules first, by the heuristics
+   * A rule Ace learned by himself (a run's "learn"): checked against the built-in rules first, by the heuristics
    * and then by the model judge (a session without tools). A contradiction or a rule about one case only is
    * rejected and logged; a kept rule remembers where it came from. Returns the rule or null.
    */

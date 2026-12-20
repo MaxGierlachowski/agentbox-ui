@@ -1,11 +1,11 @@
-# 0036 – Mat's runs over the gateway: every call names his profile; refusals pause the runs
+# 0036 – Ace's runs over the gateway: every call names his profile; refusals pause the runs
 
-- Status: accepted (amends [0032](0032-system-bot.md) and [0035](0035-mat-least-privilege-own-memory.md))
+- Status: accepted (amends [0032](0032-system-bot.md) and [0035](0035-ace-least-privilege-own-memory.md))
 - Date: 2026-12-18
 
 ## Context
 
-Since 0.11.0 every run of Mat on a real Hermes gateway failed with `permission_denied` (the backend log showed
+Since 0.11.0 every run of Ace on a real Hermes gateway failed with `permission_denied` (the backend log showed
 `system-bot: card:<id>: permission_denied` right after the profile was created). Every test used a fake gateway
 that did not bind sessions to profiles.
 
@@ -13,7 +13,7 @@ Hermes (read only, `~/.hermes/hermes-agent`, `gateway/session_controls.py`): the
 with a session ticket for the served profile with `scope: host`. `AuthorityConnection.dispatch` routes a request
 to a sibling profile's authority **only when the request names it** (`params.profile`, `_sibling_for`: "Only a
 host-scoped grant … reaches a sibling"). Without it, every verb goes to the served profile's authority.
-`session.create … profile: "<p>-mat"` was routed correctly and made the session there. Every later call
+`session.create … profile: "<p>-ace"` was routed correctly and made the session there. Every later call
 (`prompt.submit`, `session.resume`, `approval.respond`, `clarify.respond`, `slash.exec`) carried only the
 `session_id`, so it went to the served profile, which does not know that session. `prompt.submit` is refused
 there with `permission_denied` (4001), `session.info` with `not_found`.
@@ -34,7 +34,7 @@ Live probe on the real gateway (2026-12-18): create with `profile` → ok; submi
 3. **Refusals are readable and do not hammer.** A gateway refusal (4001) is logged as "Hermes refused the run
    (<code>) – <what it means>" and carries `refusal: { code, detail }`; the app shows it in German ("Hermes hat
    den Lauf abgelehnt (permission_denied): …"). After 3 refusals in a row the runs pause (events stay queued):
-   15 min, then doubling up to 6 h while the next try is refused too. One log line, a note in Settings → Mat and
+   15 min, then doubling up to 6 h while the next try is refused too. One log line, a note in Settings → Ace and
    one inbox entry per streak. A change of the settings, the profile being created, or a data source change
    resumes right away; a run that goes through ends the streak. `runtime_draining` (a restarting gateway or
    profile) never pauses.
@@ -54,7 +54,7 @@ Live probe on the real gateway (2026-12-18): create with `profile` → ok; submi
 
 ## Consequences
 
-- Mat's runs, conversations and reviews reach his profile on a real gateway.
+- Ace's runs, conversations and reviews reach his profile on a real gateway.
 - A future verb about a bot session gets `profile` automatically; one that rejects unknown params would need it
   in its contract (all verbs used today accept it or have it stripped by the gateway).
 - A gateway that keeps refusing costs at most a few runs per backoff step instead of one per event.

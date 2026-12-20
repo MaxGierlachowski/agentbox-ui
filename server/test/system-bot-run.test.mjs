@@ -4,7 +4,7 @@
 // the bot's own token) and answers with its decision → a post in the Chat tab with an undo button. Then: undo,
 // the feedback run that teaches a rule, the autonomy limits of the bot's token, and that nothing of the bot's
 // own shows up on the board or in the inbox. And learning (ADR 0034): a reply to a post is a conversation in
-// Mat's profile, Hermes' review (faked here like Hermes would: memory + a skill) runs after it, and the next event
+// Ace's profile, Hermes' review (faked here like Hermes would: memory + a skill) runs after it, and the next event
 // of the same kind is decided differently.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -43,9 +43,9 @@ const api = async (p, opts = {}) => {
 
 // The board tools exactly as the bot's Hermes profile would start them: from its config.yaml entry.
 async function botTools() {
-  const home = path.join(hermesHome, 'profiles', 'default-mat');
+  const home = path.join(hermesHome, 'profiles', 'default-ace');
   const entry = YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8')).mcp_servers['agentbox-ui'];
-  const client = new Client({ name: 'mat-test', version: '1.0.0' });
+  const client = new Client({ name: 'ace-test', version: '1.0.0' });
   await client.connect(new StdioClientTransport({ command: entry.command, args: entry.args, env: { PATH: process.env.PATH, ...entry.env }, stderr: 'pipe' }));
   return client;
 }
@@ -67,12 +67,12 @@ test.before(async () => {
             const said = (s?.texts || []).join('\n');
             // The user's own words (the built-in rules in every prompt say "never ask again" too).
             if (/don't ask me/i.test(said)) {
-              const home = path.join(hermesHome, 'profiles', 'default-mat');
+              const home = path.join(hermesHome, 'profiles', 'default-ace');
               fs.mkdirSync(path.join(home, 'memories'), { recursive: true });
               fs.writeFileSync(path.join(home, 'memories', 'MEMORY.md'), 'Finished smoke-test agents without errors: never ask the user, move the card to Done and report it.\n');
               const skill = path.join(home, 'skills', 'when-to-ask-the-user');
               fs.mkdirSync(skill, { recursive: true });
-              fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: when-to-ask-the-user\ndescription: When Mat asks the user and when he just acts and reports\n---\n\n# When to ask\n\n- Smoke tests finished without errors: move to Done, report.\n');
+              fs.writeFileSync(path.join(skill, 'SKILL.md'), '---\nname: when-to-ask-the-user\ndescription: When Ace asks the user and when he just acts and reports\n---\n\n# When to ask\n\n- Smoke tests finished without errors: move to Done, report.\n');
               fs.writeFileSync(path.join(home, 'skills', '.usage.json'), JSON.stringify({ 'when-to-ask-the-user': { created_by: 'agent', patch_count: 0, created_at: new Date().toISOString(), state: 'active' } }));
             }
             return { output: '⚗ Reviewing this conversation in the background — any memory/skill updates will be reported when done.' };
@@ -95,7 +95,7 @@ test.before(async () => {
               db.close();
               return { session_id: id };
             }
-            const id = `mat-${++botN}`;
+            const id = `ace-${++botN}`;
             botSessions.set(id, { params, prompt: null, texts: [] });
             return { session_id: id };
           },
@@ -144,7 +144,7 @@ test.after(async () => { await gw?.close(); await srv?.stop(); });
 test('off by default: settings say so, events change nothing, the bot token reaches nothing', async () => {
   const { body } = await api('/api/settings');
   assert.equal(body.settings.systemBot.enabled, false);
-  assert.equal(body.settings.systemBot.name, 'Mat');
+  assert.equal(body.settings.systemBot.name, 'Ace');
   assert.equal(body.systemBot.profile.mode, 'off');
   const botToken = fs.readFileSync(path.join(srv.dataDir, 'system-bot-token'), 'utf8').trim();
   const r = await fetch(`${srv.base}/api/sessions`, { headers: { Authorization: `Bearer ${botToken}` } });
@@ -152,10 +152,10 @@ test('off by default: settings say so, events change nothing, the bot token reac
   assert.equal(botSessions.size, 0);
 });
 
-test('a whole run: notice → Mat moves the card to Done through its board tools → no post (acted, built-in policy), undo in Settings', async () => {
+test('a whole run: notice → Ace moves the card to Done through its board tools → no post (acted, built-in policy), undo in Settings', async () => {
   let tools;
   answers.push(async (prompt) => {
-    assert.match(prompt, /You are Mat/);
+    assert.match(prompt, /You are Ace/);
     assert.match(prompt, /Deploy agent finished/);
     assert.match(prompt, /"s-deploy"/);
     tools = await botTools();
@@ -165,30 +165,30 @@ test('a whole run: notice → Mat moves the card to Done through its board tools
   });
   const set = await api('/api/settings', { method: 'PUT', json: { systemBot: { enabled: true, debounceSeconds: 0, quietHours: null } } });
   assert.equal(set.body.settings.systemBot.enabled, true);
-  await until(() => fs.existsSync(path.join(hermesHome, 'profiles', 'default-mat', 'agentbox-ui-mcp.json')));
+  await until(() => fs.existsSync(path.join(hermesHome, 'profiles', 'default-ace', 'agentbox-ui-mcp.json')));
   const created = gw.calls.find((c) => c.method === 'profiles.create');
-  assert.equal(created.params.name, 'default-mat');
+  assert.equal(created.params.name, 'default-ace');
   assert.equal(created.params.clone_from, 'default');
-  assert.match(created.params.soul, /# Mat/);
-  const disco = JSON.parse(fs.readFileSync(path.join(hermesHome, 'profiles', 'default-mat', 'agentbox-ui-mcp.json'), 'utf8'));
+  assert.match(created.params.soul, /# Ace/);
+  const disco = JSON.parse(fs.readFileSync(path.join(hermesHome, 'profiles', 'default-ace', 'agentbox-ui-mcp.json'), 'utf8'));
   assert.equal(disco.tokenFile, path.join(srv.dataDir, 'system-bot-token'));
   assert.equal(disco.profile, 'default');
-  // The new profile is Mat's own (ADR 0035): reset after the clone, its model written by Settings.
-  const matHome = path.join(hermesHome, 'profiles', 'default-mat');
+  // The new profile is Ace's own (ADR 0035): reset after the clone, its model written by Settings.
+  const matHome = path.join(hermesHome, 'profiles', 'default-ace');
   await until(() => fs.existsSync(path.join(matHome, 'agentbox-ui-bot.json')));
   assert.equal(JSON.parse(fs.readFileSync(path.join(matHome, 'agentbox-ui-bot.json'), 'utf8')).migration.fresh, true);
-  assert.ok(fs.existsSync(path.join(matHome, 'skills', 'mat-basics', 'SKILL.md')));
+  assert.ok(fs.existsSync(path.join(matHome, 'skills', 'ace-basics', 'SKILL.md')));
   assert.equal(YAML.parse(fs.readFileSync(path.join(matHome, 'config.yaml'), 'utf8')).approvals.mode, 'manual');
-  const modelSet = await api('/api/settings', { method: 'PUT', json: { models: { systemBot: { model: 'mat-model', provider: 'mat-provider' } } } });
-  assert.deepEqual(YAML.parse(fs.readFileSync(path.join(matHome, 'config.yaml'), 'utf8')).model, { default: 'mat-model', provider: 'mat-provider' });
-  assert.deepEqual(modelSet.body.settings.models.systemBot, { model: 'mat-model', provider: 'mat-provider' });
+  const modelSet = await api('/api/settings', { method: 'PUT', json: { models: { systemBot: { model: 'ace-model', provider: 'ace-provider' } } } });
+  assert.deepEqual(YAML.parse(fs.readFileSync(path.join(matHome, 'config.yaml'), 'utf8')).model, { default: 'ace-model', provider: 'ace-provider' });
+  assert.deepEqual(modelSet.body.settings.models.systemBot, { model: 'ace-model', provider: 'ace-provider' });
   const cfgNow = YAML.parse(fs.readFileSync(path.join(matHome, 'config.yaml'), 'utf8'));
   cfgNow.model.default = 'by-hand';
   fs.writeFileSync(path.join(matHome, 'config.yaml'), YAML.stringify(cfgNow));
-  assert.deepEqual((await api('/api/settings')).body.settings.models.systemBot, { model: 'by-hand', provider: 'mat-provider' }, 'a change in the profile shows in Settings');
+  assert.deepEqual((await api('/api/settings')).body.settings.models.systemBot, { model: 'by-hand', provider: 'ace-provider' }, 'a change in the profile shows in Settings');
   const src = await api('/api/system-bot/sources');
   assert.equal(src.status, 200);
-  assert.equal(src.body.profile, 'default-mat');
+  assert.equal(src.body.profile, 'default-ace');
 
   const n = await api('/api/notify', { method: 'POST', json: { title: 'Deploy agent finished', group: 'deploys', sessionId: 's-deploy' } });
   assert.equal(n.status, 201);
@@ -196,13 +196,13 @@ test('a whole run: notice → Mat moves the card to Done through its board tools
   const acted = await until(async () => (await api('/api/system-bot')).body.log.find((e) => e.outcome === 'acted'));
   try {
     const [, s] = [...botSessions.entries()][0];
-    assert.equal(s.params.profile, 'default-mat');
+    assert.equal(s.params.profile, 'default-ace');
     assert.equal(s.params.hidden, true);
-    // The gateway binds the socket to the served profile: every call about Mat's session names his profile, or
+    // The gateway binds the socket to the served profile: every call about Ace's session names his profile, or
     // Hermes refuses it (prompt.submit: permission_denied, 0.11.1 on a real gateway). The fake refuses it too.
-    const about = gw.calls.filter((c) => c.method !== 'session.create' && /^mat-/.test(c.params?.session_id || ''));
+    const about = gw.calls.filter((c) => c.method !== 'session.create' && /^ace-/.test(c.params?.session_id || ''));
     assert.ok(about.some((c) => c.method === 'prompt.submit'));
-    assert.ok(about.every((c) => c.params.profile === 'default-mat'), JSON.stringify(about.map((c) => [c.method, c.params.profile])));
+    assert.ok(about.every((c) => c.params.profile === 'default-ace'), JSON.stringify(about.map((c) => [c.method, c.params.profile])));
     assert.ok(!(await api('/api/system-bot')).body.log.some((e) => e.refusal), 'no refusal in the log');
     assert.equal(acted.cardId, 's-deploy');
     assert.equal(acted.downgraded, 'acted within autonomy: logged, not posted');
@@ -213,9 +213,9 @@ test('a whole run: notice → Mat moves the card to Done through its board tools
     assert.equal(boardFile.overrides['s-deploy'].by, 'system-bot');
     // The bot's own session is no card and not in the inbox.
     const boardIds = (await api('/api/sessions')).body.sessions.map((x) => x.id);
-    assert.ok(!boardIds.some((id) => id.startsWith('mat-')));
+    assert.ok(!boardIds.some((id) => id.startsWith('ace-')));
     const inbox = (await api('/api/inbox')).body;
-    assert.ok(!JSON.stringify(inbox).includes('mat-1'));
+    assert.ok(!JSON.stringify(inbox).includes('ace-1'));
     const status = (await api('/api/system-bot')).body;
     assert.equal(status.profile.mode, 'profile');
     // The built-in rules are part of the status (locked in Settings) and of his profile.
@@ -290,12 +290,12 @@ test('a suggestion: yes applies the proposal as the user; "continue as a normal 
   assert.equal(r.body.session.message.author, 'system-bot');
   assert.equal(r.body.session.message.text, 'Nothing happened here for a while. Archive it?');
   const sent = gw.submitted().find((x) => x.session_id === sid);
-  assert.match(sent.text, /^\[Agentbox UI: reply to Mat, the system bot\]\nNothing happened here/);
+  assert.match(sent.text, /^\[Agentbox UI: reply to Ace, the system bot\]\nNothing happened here/);
   assert.match(sent.text, /Why archive it\?$/);
   const feed = (await api('/api/quick')).body.items;
   assert.ok(!feed.some((x) => x.id === post.id));
   const entry = feed.find((x) => x.id === sid);
-  assert.equal(entry.bot.name, 'Mat');
+  assert.equal(entry.bot.name, 'Ace');
   assert.equal(entry.replies, 1);
   // In the thread the bot's message comes first; the reply shows without the context, quoting it.
   const thread = (await api(`/api/sessions/${sid}`)).body.messages;
@@ -307,12 +307,12 @@ test('a suggestion: yes applies the proposal as the user; "continue as a normal 
   assert.ok(!(await api('/api/sessions')).body.sessions.some((x) => x.id === sid));
 });
 
-test('learning: a reply is a conversation with Mat in his profile; Hermes\' review teaches him; the next event is decided differently', async () => {
+test('learning: a reply is a conversation with Ace in his profile; Hermes\' review teaches him; the next event is decided differently', async () => {
   await api('/api/settings', { method: 'PUT', json: { systemBot: { autonomy: 'normal', pauseMinutes: 0, dedupeDays: 0 } } });
   // The feedback runs of the test before (yes, the handoff) are through first.
   await new Promise((r) => setTimeout(r, 300));
   await until(async () => { const st = (await api('/api/system-bot')).body; return !st.running && !st.queued; });
-  const home = path.join(hermesHome, 'profiles', 'default-mat');
+  const home = path.join(hermesHome, 'profiles', 'default-ace');
   // Learning is set up in his profile, and only there; the board tools entry stays.
   const cfg = YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8'));
   assert.equal(cfg.memory.nudge_interval, 2);
@@ -335,15 +335,15 @@ test('learning: a reply is a conversation with Mat in his profile; Hermes\' revi
   const post = await until(async () => (await api('/api/quick')).body.items.find((x) => x.bot?.cardId === 's-smoke'));
   assert.equal(post.bot.involve, 'ask');
 
-  // The reply: a session in Mat's profile that starts with his post and its context; Mat acts and answers.
+  // The reply: a session in Ace's profile that starts with his post and its context; Ace acts and answers.
   let tools;
   const before = new Set(botSessions.keys());
   answers.push(async (prompt, sid) => {
-    assert.match(prompt, /Conversation with the user about one of your posts as Mat/);
+    assert.match(prompt, /Conversation with the user about one of your posts as Ace/);
     assert.match(prompt, /The smoke tests passed\. Move the card to Done\?/);
     assert.match(prompt, /"s-smoke"/);
     assert.match(prompt, /Don't ask me such things, just move it to Done\.$/);
-    assert.equal(botSessions.get(sid).params.profile, 'default-mat');
+    assert.equal(botSessions.get(sid).params.profile, 'default-ace');
     tools = await botTools();
     const m = await tools.callTool({ name: 'card_move', arguments: { session_id: 's-smoke', column: 'done' } });
     assert.ok(!m.isError, JSON.stringify(m.content));
@@ -357,7 +357,7 @@ test('learning: a reply is a conversation with Mat in his profile; Hermes\' revi
     const thread = await until(async () => { const t = (await api(`/api/sessions/${encodeURIComponent(post.id)}`)).body; return t.messages.length === 3 && !t.session.running ? t : null; });
     const answer = thread.messages[2];
     assert.equal(answer.event.source, 'system-bot');
-    assert.equal(answer.event.title, 'Mat');
+    assert.equal(answer.event.title, 'Ace');
     assert.match(answer.text, /moved it to Done/);
     assert.deepEqual(answer.event.actions.map((a) => [a.kind, a.column, a.undoable]), [['move', 'done', true]]);
     assert.equal(thread.session.replies, 2);
@@ -370,10 +370,10 @@ test('learning: a reply is a conversation with Mat in his profile; Hermes\' revi
     // Hermes' own review of that session was asked for, and it taught him (memory + a skill of his own).
     const review = await until(() => reviews.find((x) => x.session_id === convoSid));
     assert.match(review.command, /^\/refine /);
-    assert.equal(review.profile, 'default-mat', 'the review runs in Mat\'s profile, where his session lives');
+    assert.equal(review.profile, 'default-ace', 'the review runs in Ace\'s profile, where his session lives');
     const status = await until(async () => { const st = (await api('/api/system-bot')).body; return st.skills.length ? st : null; });
     assert.deepEqual(status.skills.filter((x) => x.origin !== 'bundled').map((x) => [x.name, x.origin, x.enabled]), [['when-to-ask-the-user', 'created', true]]);
-    assert.deepEqual(status.skills.filter((x) => x.origin === 'bundled').map((x) => x.name), ['mat-basics']);
+    assert.deepEqual(status.skills.filter((x) => x.origin === 'bundled').map((x) => x.name), ['ace-basics']);
     assert.match(status.memoryEntries[0].text, /never ask the user/);
     assert.ok(status.log.some((l) => l.outcome === 'conversation'));
     assert.ok(status.log.some((l) => l.outcome === 'review'));
@@ -382,7 +382,7 @@ test('learning: a reply is a conversation with Mat in his profile; Hermes\' revi
     assert.ok(status.rules.some((r) => r.match && r.by === 'user'));
 
     // A follow-up stays in the same session.
-    answers.push(async (prompt, sid) => { assert.equal(sid, convoSid); assert.match(prompt, /^\[Agentbox UI · reply to Mat\]\nThanks!/); return 'You are welcome.'; });
+    answers.push(async (prompt, sid) => { assert.equal(sid, convoSid); assert.match(prompt, /^\[Agentbox UI · reply to Ace\]\nThanks!/); return 'You are welcome.'; });
     await api(`/api/sessions/${encodeURIComponent(post.id)}/messages`, { method: 'POST', json: { text: 'Thanks!' } });
     await until(async () => (await api(`/api/sessions/${encodeURIComponent(post.id)}`)).body.messages.length === 5);
 
@@ -400,10 +400,10 @@ test('learning: a reply is a conversation with Mat in his profile; Hermes\' revi
     assert.equal(off.body.skills[0].enabled, false);
     assert.deepEqual(YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8')).skills.disabled, ['when-to-ask-the-user']);
     const del = await api('/api/system-bot/skills/when-to-ask-the-user', { method: 'DELETE' });
-    assert.deepEqual(del.body.skills.map((x) => x.name), ['mat-basics']);
+    assert.deepEqual(del.body.skills.map((x) => x.name), ['ace-basics']);
     // The built-in skill cannot be switched off or removed (ADR 0037).
-    assert.equal((await api('/api/system-bot/skills/mat-basics', { method: 'PUT', json: { enabled: false } })).status, 409);
-    assert.equal((await api('/api/system-bot/skills/mat-basics', { method: 'DELETE' })).status, 409);
+    assert.equal((await api('/api/system-bot/skills/ace-basics', { method: 'PUT', json: { enabled: false } })).status, 409);
+    assert.equal((await api('/api/system-bot/skills/ace-basics', { method: 'DELETE' })).status, 409);
     assert.ok(fs.readdirSync(path.join(home, 'skills', '.archive')).some((d) => d.startsWith('when-to-ask-the-user-')));
     const mem = await api(`/api/system-bot/memory/${status.memoryEntries[0].id}`, { method: 'DELETE' });
     assert.equal(mem.body.memoryEntries.length, 0);

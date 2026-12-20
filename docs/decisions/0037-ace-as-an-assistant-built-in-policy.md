@@ -1,26 +1,26 @@
-# 0037 – Mat as an assistant: built-in policy, actions on posts, local Hermes administration
+# 0037 – Ace as an assistant: built-in policy, actions on posts, local Hermes administration
 
-- Status: accepted (amends [0032](0032-system-bot.md), [0034](0034-mat-conversations-and-self-improvement.md),
-  [0035](0035-mat-least-privilege-own-memory.md))
+- Status: accepted (amends [0032](0032-system-bot.md), [0034](0034-ace-conversations-and-self-improvement.md),
+  [0035](0035-ace-least-privilege-own-memory.md))
 - Date: 2026-12-18 (addendum 0.12.1 the same day, below)
 
 ## Context
 
-Up to 0.11.2 Mat posted too much and helped too little. Real use showed the same patterns again and again:
+Up to 0.11.2 Ace posted too much and helped too little. Real use showed the same patterns again and again:
 status posts nobody needs ("CI green, merged", "deployed, no action needed"), lists copied from digests
 without checking what is already in progress, posts about things the user had already answered in the card,
 questions about approvals the user had given in plain words, and posts clipped at 500 characters without a
 way to see the rest. Posts had only "yes / keep / later" about one card. Fixing a broken scheduled job
 (delivery target not connected) needed the user at the terminal.
 
-The user added stopgap rules to Mat's rule list to work around this. Rules in the list can be edited or deleted,
+The user added stopgap rules to Ace's rule list to work around this. Rules in the list can be edited or deleted,
 and they are worded for one setup, so the next setup starts from zero again.
 
 ## Decision
 
 ### 1. Non-negotiable defaults, built in
 
-Seven rules ship with Agentbox UI for every setup (`server/src/mat-policy.mjs`, `BUILTIN_RULES`), written
+Seven rules ship with Agentbox UI for every setup (`server/src/ace-policy.mjs`, `BUILTIN_RULES`), written
 generically:
 
 | id | Rule |
@@ -30,7 +30,7 @@ generically:
 | `format` | 1–2 lines of context, then 1–3 concrete action buttons; own answer, later (3 h), no (learn). |
 | `aggregate` | Never relay report lists; check what is in progress, compress the rest into one post with at most 3 proposals. |
 | `root` | The user is root: an explicit approval or instruction counts; relay and execute it; never demand proof. |
-| `admin` | Mat may administer Hermes and Agentbox UI locally (logged, undoable); external writes stay off. |
+| `admin` | Ace may administer Hermes and Agentbox UI locally (logged, undoable); external writes stay off. |
 | `sources` | Data sources are read-only; use them to verify outcomes before posting. |
 
 They live in three places, and the backend **re-asserts all three on every start and before every run**
@@ -39,12 +39,12 @@ They live in three places, and the backend **re-asserts all three on every start
 - **In code:** `judge()` decides after the model. An `act` decision is logged, not posted; a message that reads as
   FYI/status (English and German patterns) becomes silent; a proposal without actions becomes silent; runs
   answering feedback never post. The log entry says why (`downgraded`). The model cannot talk its way past this.
-- **In Mat's SOUL.md:** a managed block between `<!-- agentbox-ui:built-in … -->` markers, rewritten on start
+- **In Ace's SOUL.md:** a managed block between `<!-- agentbox-ui:built-in … -->` markers, rewritten on start
   (`withSoulBlock`); the rest of the SOUL stays the user's.
-- **In the bundled skill `mat-basics`:** regenerated from `BUILTIN_RULES` on start, removed from
+- **In the bundled skill `ace-basics`:** regenerated from `BUILTIN_RULES` on start, removed from
   `skills.disabled` if the user turned it off; switching it off or deleting it answers 409.
 
-Settings → Mat shows them as the locked group **"Grundregeln (eingebaut)"**. The user's own rules ("Deine
+Settings → Ace shows them as the locked group **"Grundregeln (eingebaut)"**. The user's own rules ("Deine
 Regeln") stay an editable layer on top and are put into every prompt after the built-in ones.
 
 **Migration (0.12.0, once, `rulesMigration`):** user rules whose exact text matches one of six known stopgap
@@ -73,21 +73,21 @@ covers them. Every other rule is kept. One log line `migrated` says how many.
 The prompt and the SOUL say it. The access check follows: with autonomy `normal`, writes that need the user's
 word (start a draft, send into a chat, create, change Hermes) are allowed in a run that answers the user
 (`userAsked`); sending into an agent's chat is also allowed when it relays the user's own words found in that
-card (`relay`: the agent asked, the user answered there). Mat does not ask for proof.
+card (`relay`: the agent asked, the user answered there). Ace does not ask for proof.
 
 ### 4. Local Hermes administration
 
-Mat gets `hermes_*` tools on his MCP (only for the bot token): cron jobs (list, pause, resume, edit delivery or
+Ace gets `hermes_*` tools on his MCP (only for the bot token): cron jobs (list, pause, resume, edit delivery or
 schedule, remove), config get/set/unset, plugins on/off, MCP server entries on/off, for the served profile and
 his own. The backend runs the Hermes CLI with a fixed argv and `HERMES_HOME` (`server/src/hermes-admin.mjs`,
 never a shell). Every change is recorded with `before → after` and an undo (a removed cron job is re-created;
 it gets a new id).
 
-Why the CLI and not Hermes' own cron toolset: the toolset is per session and gated by approvals that Mat's
+Why the CLI and not Hermes' own cron toolset: the toolset is per session and gated by approvals that Ace's
 sessions decline; the CLI is what the user would type, keeps Hermes' validation, and lets the backend log and
 undo every change in one place.
 
-Locked keys: credentials (anything that looks like a secret), and Mat's own guardrails (`approvals`,
+Locked keys: credentials (anything that looks like a secret), and Ace's own guardrails (`approvals`,
 `agent.disabled_toolsets`, `mcp_servers`, `toolsets`, `terminal`, write approval; `security` and
 `approvals.mode` of the served profile). Gated by autonomy: `cautious` never, `normal` on the user's word or a
 button, `full` also on its own for clearly broken things. External writes stay off in every mode.
@@ -99,25 +99,25 @@ On top of the conservative classification (ADR 0035): per tool **Ausschließen**
 Secrets and destructive tools are never allowed, not even by the switch or an override. **"Empfohlen"**
 grants the read tools of every known server in one step, after showing the counts.
 
-Hermes gates every tool that is not annotated `readOnlyHint: true` behind an approval, and Mat's sessions decline
+Hermes gates every tool that is not annotated `readOnlyHint: true` behind an approval, and Ace's sessions decline
 approvals. A grant therefore sets `trust: full` on the server entry unless every granted tool is annotated;
 `tools.include` stays the boundary. Grants from before 0.12 are migrated on start.
 
 ### 6. Replay harness
 
-`scripts/mat-replay.mjs` replays generic situations (`server/test/fixtures/mat-replay.json`) against a real model
-in Mat's profile in **dry-run** (no tools, hidden sessions, deleted afterwards) and checks the outcome
-(`server/src/mat-replay.mjs`). The same evaluation runs offline in the tests.
+`scripts/ace-replay.mjs` replays generic situations (`server/test/fixtures/ace-replay.json`) against a real model
+in Ace's profile in **dry-run** (no tools, hidden sessions, deleted afterwards) and checks the outcome
+(`server/src/ace-replay.mjs`). The same evaluation runs offline in the tests.
 
 ## Consequences
 
 - Fewer posts; each one has something to tap. The log keeps the silent decisions and says why.
 - The defaults hold for every setup and survive edits of the profile files; changing them is a code change.
-- Mat can fix local Hermes problems without the terminal, with undo. The CLI's output format is a dependency;
+- Ace can fix local Hermes problems without the terminal, with undo. The CLI's output format is a dependency;
   `hermes-admin.mjs` reads `cron/jobs.json` directly for state and uses the CLI only for writes.
 - The FYI patterns are heuristics: a real question phrased like a status line would be silenced. The log shows
   it (`downgraded`), and an `ask` with actions is not affected.
-- ~~Not built yet: administration of Agentbox UI's own settings and plugins through Mat, and of the served
+- ~~Not built yet: administration of Agentbox UI's own settings and plugins through Ace, and of the served
   profile's skills.~~ Built in 0.12.1 (addendum, 4).
 
 ## Addendum 0.12.1 (2026-12-18): follow-ups from live use
@@ -141,23 +141,23 @@ settings text promised "Fragen kommen immer durch".
 
 ### 2. Learned rules cannot contradict the built-in rules
 
-Mat had learned "the agent holds back the prod deploy pending another person's approval even when told to go
+Ace had learned "the agent holds back the prod deploy pending another person's approval even when told to go
 to prod; no need to re-ask" (against `root`) and a rule about one feature flag (noise).
 
 - `learnRule` checks every rule from a run's `learn` before keeping it. First `checkLearnedRule` (heuristics,
-  `mat-policy.mjs`): contradictions of `root`, `post-policy`, `admin` and `sources`, and case-specific rules (ids,
+  `ace-policy.mjs`): contradictions of `root`, `post-policy`, `admin` and `sources`, and case-specific rules (ids,
   ticket keys, a named card, flag, ticket or job, "this card"). Then the model judge (`ruleJudgePrompt`) in a
-  session of Mat's profile **without tools**. A judge that does not answer leaves a rule that passed the
+  session of Ace's profile **without tools**. A judge that does not answer leaves a rule that passed the
   heuristics in place, marked `unchecked`.
 - Rejected rules go into the log (`rule-rejected`) and into `rejected` (the last 20, shown as "Abgelehnte
   Regeln"). Kept rules store their `origin` (event key, title, run or feedback).
-- Once (`learnedCheck: 0.12.1`), the rules Mat learned earlier go through the heuristics. User rules are never
+- Once (`learnedCheck: 0.12.1`), the rules Ace learned earlier go through the heuristics. User rules are never
   checked: the user is root.
 - Settings removes a single rule with one click (`DELETE /api/system-bot/rules/:id`).
 
 ### 3. Relay the user's words verbatim
 
-Mat had relayed "go all the way to production" as "partner manager approved, proceed to production".
+Ace had relayed "go all the way to production" as "partner manager approved, proceed to production".
 
 - New built-in rule `relay`: quote the user's words, never add approvals, names, reasons or facts.
 - `relayCheck(text, userTexts, { quote })`: a message that claims an approval (English and German patterns)
@@ -171,27 +171,27 @@ Mat had relayed "go all the way to production" as "partner manager approved, pro
     required.
   - **The replay evaluator:** cases marked `relay: "verbatim"`.
 
-### 4. Mat administers Agentbox UI
+### 4. Ace administers Agentbox UI
 
 `server/src/agentbox-admin.mjs` follows the model of `hermes-admin.mjs`. The tools (`agentbox_settings`,
 `agentbox_plugin`, `agentbox_skill`) are listed and reachable for the bot token only (`BOT_SCOPE`), so
-`botAllowed` gates them by autonomy like `hermes_*`. Each change goes into Mat's action log with before → after
+`botAllowed` gates them by autonomy like `hermes_*`. Each change goes into Ace's action log with before → after
 and an undo.
 
-- **Settings:** any runtime setting except Mat's own (`systemBot.*`, `models.systemBot`). Today that is
+- **Settings:** any runtime setting except Ace's own (`systemBot.*`, `models.systemBot`). Today that is
   `models.chat`.
-- **Plugins:** through the plugin host's own `PUT /api/plugins/:id`. Mat can switch a plugin on or off and change
+- **Plugins:** through the plugin host's own `PUT /api/plugins/:id`. Ace can switch a plugin on or off and change
   non-secret settings. Secrets are refused, and consent to capabilities is never sent, so a plugin that needs
   consent stays off until the user agrees.
 - **Skills of the served profile:** through the library (`setSkillEnabled`, `updateSkill`, `deleteSkill`).
   - An edit stores the previous text of the files it changes.
   - A delete first copies the skill to `<data dir>/system-bot-backups/`, and undo re-creates it from there. The
-    library's own undo expires after 15 minutes, which is too short for Mat's log.
+    library's own undo expires after 15 minutes, which is too short for Ace's log.
 
 ### 5. Built-in rules in the UI language
 
 `BUILTIN_RULES` carries `title`/`textDe` (German) and `titleEn`/`text` (English). Both are maintained in the repo.
-The app shows the rules in the UI language. The prompt, the SOUL block and `mat-basics` stay English.
+The app shows the rules in the UI language. The prompt, the SOUL block and `ace-basics` stay English.
 
 ### 6. Dry runs without tools
 
@@ -206,5 +206,5 @@ terminal. Normal runs still use the profile's tools. A tool call that still show
 - Learning costs one extra model call per new rule, and only when the rule passes the heuristics.
 - The heuristics are conservative. A generic rule worded like a specific one ("the job nightly_backup …") is
   rejected, and the user can still add it as their own rule.
-- The relay check can refuse an honest paraphrase from Mat in a pure relay. That is on purpose: the quote is the
+- The relay check can refuse an honest paraphrase from Ace in a pure relay. That is on purpose: the quote is the
   point.

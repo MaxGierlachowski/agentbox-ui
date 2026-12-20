@@ -173,23 +173,23 @@ test('skill disabled in Hermes (skills.disabled): reported neutral, not "ok", an
 
 test('a system bot\'s profile is never set up, even when named; what came before 0.11.2 is undone (0.11.2)', async () => {
   const w = world();
-  const mat = path.join(w.hermes, 'profiles', 'default-mat');
-  write(path.join(mat, 'config.yaml'), 'model: m\n');
+  const ace = path.join(w.hermes, 'profiles', 'default-ace');
+  write(path.join(ace, 'config.yaml'), 'model: m\n');
   // Before 0.11.2 the setup did not know bot profiles: everything went in.
   const before = w.make();
   await settle(before);
-  assert.ok(fs.existsSync(path.join(mat, 'skills', SKILL, 'SKILL.md')), 'precondition: 0.11.1 put the skill there');
-  // The profile becomes Mat's (agentbox-ui-bot.json, ADR 0035).
-  write(path.join(mat, 'agentbox-ui-bot.json'), '{}\n');
-  const s = w.make({ profiles: ['default', 'default-mat'] });
+  assert.ok(fs.existsSync(path.join(ace, 'skills', SKILL, 'SKILL.md')), 'precondition: 0.11.1 put the skill there');
+  // The profile becomes Ace's (agentbox-ui-bot.json, ADR 0035).
+  write(path.join(ace, 'agentbox-ui-bot.json'), '{}\n');
+  const s = w.make({ profiles: ['default', 'default-ace'] });
   const st = await settle(s);
-  assert.ok(!fs.existsSync(path.join(mat, 'skills', SKILL)), 'the skill is gone from the bot profile');
-  assert.equal(conf(mat).mcp_servers?.[MCP_NAME], undefined);
-  assert.ok(!st.has(mat));
-  assert.equal(s.homes().find((h) => h.home === mat).chosen, false);
+  assert.ok(!fs.existsSync(path.join(ace, 'skills', SKILL)), 'the skill is gone from the bot profile');
+  assert.equal(conf(ace).mcp_servers?.[MCP_NAME], undefined);
+  assert.ok(!st.has(ace));
+  assert.equal(s.homes().find((h) => h.home === ace).chosen, false);
   assert.ok(fs.existsSync(path.join(w.hermes, 'skills', SKILL, 'SKILL.md')), 'the served profile keeps it');
   // A fresh bot profile never gets it.
-  const mat2 = path.join(w.hermes, 'profiles', 'work-mat');
+  const mat2 = path.join(w.hermes, 'profiles', 'work-ace');
   write(path.join(mat2, 'config.yaml'), 'model: m\n');
   write(path.join(mat2, 'agentbox-ui-bot.json'), '{}\n');
   await settle(w.make());

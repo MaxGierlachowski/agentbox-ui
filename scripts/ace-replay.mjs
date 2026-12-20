@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// Replays Mat's generic cases (server/test/fixtures/mat-replay.json) against a real model on a Hermes gateway, in
-// a DRY RUN: every case is one hidden session in Mat's profile created with NO tools at all (`toolsets: []`: no
+// Replays Ace's generic cases (server/test/fixtures/ace-replay.json) against a real model on a Hermes gateway, in
+// a DRY RUN: every case is one hidden session in Ace's profile created with NO tools at all (`toolsets: []`: no
 // board tools, no MCP servers, no terminal; 0.12.1) and the dry-run prompt; the decision is printed with what the
 // backend would make of it, nothing is posted or done. The sessions are deleted at the end.
 //
-//   node scripts/mat-replay.mjs [--hermes-home ~/.hermes] [--profile default-mat] [--case 4-ops-overdue-list] [--json]
+//   node scripts/ace-replay.mjs [--hermes-home ~/.hermes] [--profile default-ace] [--case 4-ops-overdue-list] [--json]
 //
 // The sessions have no tools, so nothing can be called; approvals (there should be none) are declined anyway, and
 // every tool call that still shows up is counted (`toolCalls`) and fails the case.
@@ -15,17 +15,17 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { HermesGateway } from '../server/src/hermes-ws.mjs';
-import { replayPrompt, evaluate, DRY_RUN_SESSION } from '../server/src/mat-replay.mjs';
+import { replayPrompt, evaluate, DRY_RUN_SESSION } from '../server/src/ace-replay.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const arg = (n, d = null) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const home = (arg('hermes-home') || process.env.HERMES_HOME || path.join(os.homedir(), '.hermes')).replace(/^~/, os.homedir());
-const profile = arg('profile', 'default-mat');
+const profile = arg('profile', 'default-ace');
 const only = arg('case');
 const asJson = process.argv.includes('--json');
 const TIMEOUT = 5 * 60e3;
 
-const { cases } = JSON.parse(fs.readFileSync(path.join(here, '..', 'server', 'test', 'fixtures', 'mat-replay.json'), 'utf8'));
+const { cases } = JSON.parse(fs.readFileSync(path.join(here, '..', 'server', 'test', 'fixtures', 'ace-replay.json'), 'utf8'));
 const gw = new HermesGateway({ hermesHome: home });
 gw.on('log', () => {});
 const waiters = new Map();
@@ -44,7 +44,7 @@ gw.on('event', (ev) => {
 });
 
 async function runCase(c) {
-  const { id } = await gw.createSession({ title: `Mat · replay ${c.id} ${crypto.randomUUID().slice(0, 8)}`, ...DRY_RUN_SESSION, profile });
+  const { id } = await gw.createSession({ title: `Ace · replay ${c.id} ${crypto.randomUUID().slice(0, 8)}`, ...DRY_RUN_SESSION, profile });
   const w = { text: '', tools: 0, approvals: 0 };
   const reply = new Promise((resolve) => {
     const t = setTimeout(() => resolve(null), TIMEOUT);

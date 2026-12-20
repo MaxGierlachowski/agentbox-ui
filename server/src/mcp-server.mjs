@@ -299,7 +299,7 @@ export const ADMIN_TOOLS = [
   },
 ];
 
-const changeText = (r) => `${r.change} ${r.target}: ${JSON.stringify(r.before)} → ${JSON.stringify(r.after)}${r.undoable ? ' (undo in Settings → Mat)' : ''}`;
+const changeText = (r) => `${r.change} ${r.target}: ${JSON.stringify(r.before)} → ${JSON.stringify(r.after)}${r.undoable ? ' (undo in Settings → Ace)' : ''}`;
 
 // ---------- the tools ----------
 const str = (v, name) => { if (typeof v !== 'string' || !v.trim()) throw new Error(`${name} is required`); return v.trim(); };

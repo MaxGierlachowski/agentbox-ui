@@ -1159,7 +1159,7 @@ AppState.addEventListener('change', (s) => {
 
 export { ApiError }
 
-// ---------- the system bot (Mat, ADR 0032) ----------
+// ---------- the system bot (Ace, ADR 0032) ----------
 /**
  * A button of a post of the system bot: one of its actions ('act' + the action's id), undo what it did, no
  * (dropped, similar events muted), later (back in 3 h), restore a withdrawn post; 'yes' = a pre-0.12 proposal.

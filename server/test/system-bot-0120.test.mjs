@@ -1,6 +1,6 @@
-// 0.12.0 (ADR 0037): Mat as an assistant. The built-in post policy (FYI → silent, acting is no post, proposals
+// 0.12.0 (ADR 0037): Ace as an assistant. The built-in post policy (FYI → silent, acting is no post, proposals
 // need actions), freshness and auto-withdraw, no truncation, mute rules from "no" / "you do not need to tell me
-// this", the migration of stopgap rules, the authority wording and the managed SOUL block, the locked mat-basics
+// this", the migration of stopgap rules, the authority wording and the managed SOUL block, the locked ace-basics
 // skill, per-tool data-source overrides and the server read-only switch, and the Hermes administration with undo.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,15 +9,15 @@ import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
 import { SystemBot, parseDecision, buildPrompt, buildConversationPrompt, MESSAGE_MAX, NO_REPORT, matchOf, similar } from '../src/system-bot.mjs';
-import { BUILTIN_RULES, judge, isFyi, soulBlock, withSoulBlock, SOUL_BEGIN, STOPGAP_RULE_HASHES, ruleHash } from '../src/mat-policy.mjs';
+import { BUILTIN_RULES, judge, isFyi, soulBlock, withSoulBlock, SOUL_BEGIN, STOPGAP_RULE_HASHES, ruleHash } from '../src/ace-policy.mjs';
 import { normalize } from '../src/settings.mjs';
 import { botSoul } from '../src/system-bot-access.mjs';
 import { botAllowed } from '../src/system-bot-access.mjs';
-import { ensureMatBasics, ensureBotSoul, MAT_BASICS, setBotSkillEnabled, archiveBotSkill } from '../src/system-bot-profile.mjs';
+import { ensureAceBasics, ensureBotSoul, ACE_BASICS, setBotSkillEnabled, archiveBotSkill } from '../src/system-bot-profile.mjs';
 import { effectiveTool, readTools, setDataSource, setOverrides, recommended, trustFor, reduceBotMcp, readState, listDataSources } from '../src/system-bot-sources.mjs';
 import { HermesAdmin, lockedKey } from '../src/hermes-admin.mjs';
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mat-0120-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ace-0120-'));
 const NOON = new Date(2026, 11, 16, 12, 0, 0).getTime();
 const json = (o) => JSON.stringify(o);
 
@@ -173,15 +173,15 @@ test('migration 0.12.0: user rules that only repeated the built-in policy go (by
 // ---------- authority, the SOUL block, the bundled skill ----------
 
 test('authority: the user is root in every run, conversation, SOUL and skill; built-in rules listed for Settings', () => {
-  const p = buildPrompt({ name: 'Mat', autonomy: 'normal', events: [{ type: 'turn.done', at: NOON }] });
+  const p = buildPrompt({ name: 'Ace', autonomy: 'normal', events: [{ type: 'turn.done', at: NOON }] });
   assert.match(p, /final authority/);
   assert.match(p, /never demand proof/i);
   assert.match(p, /counts as the approval/);
   assert.doesNotMatch(p, /written proof is needed/);
-  const c = buildConversationPrompt({ name: 'Mat', autonomy: 'normal', text: 'The partner approved it, finish it.' });
+  const c = buildConversationPrompt({ name: 'Ace', autonomy: 'normal', text: 'The partner approved it, finish it.' });
   assert.match(c, /The user's explicit word is the approval: do not ask again and never demand proof/);
-  assert.match(botSoul('Mat', 'default'), new RegExp(SOUL_BEGIN.replace(/[()]/g, '\\$&')));
-  assert.match(MAT_BASICS, /final authority/);
+  assert.match(botSoul('Ace', 'default'), new RegExp(SOUL_BEGIN.replace(/[()]/g, '\\$&')));
+  assert.match(ACE_BASICS, /final authority/);
   assert.deepEqual(BUILTIN_RULES.map((r) => r.id), ['post-policy', 'freshness', 'format', 'aggregate', 'root', 'relay', 'admin', 'sources']);
   const r = rig();
   assert.equal(r.bot.status().builtin.length, BUILTIN_RULES.length);
@@ -192,31 +192,31 @@ test('authority: the user is root in every run, conversation, SOUL and skill; bu
 
 test('SOUL.md: the managed block is put back when edited or removed; the rest of the file stays', () => {
   const home = tmp();
-  fs.writeFileSync(path.join(home, 'SOUL.md'), '# Mat\n\nMy own notes.\n');
-  assert.ok(ensureBotSoul(home, 'Mat'));
+  fs.writeFileSync(path.join(home, 'SOUL.md'), '# Ace\n\nMy own notes.\n');
+  assert.ok(ensureBotSoul(home, 'Ace'));
   const first = fs.readFileSync(path.join(home, 'SOUL.md'), 'utf8');
   assert.match(first, /My own notes\./);
-  assert.ok(first.includes(soulBlock('Mat')));
-  assert.equal(ensureBotSoul(home, 'Mat'), false, 'idempotent');
+  assert.ok(first.includes(soulBlock('Ace')));
+  assert.equal(ensureBotSoul(home, 'Ace'), false, 'idempotent');
   fs.writeFileSync(path.join(home, 'SOUL.md'), first.replace('final authority', 'one voice among many'));
-  assert.ok(ensureBotSoul(home, 'Mat'));
+  assert.ok(ensureBotSoul(home, 'Ace'));
   assert.equal(fs.readFileSync(path.join(home, 'SOUL.md'), 'utf8'), first);
-  assert.equal(withSoulBlock('', 'Mat'), `${soulBlock('Mat')}\n`);
+  assert.equal(withSoulBlock('', 'Ace'), `${soulBlock('Ace')}\n`);
 });
 
-test('mat-basics: restored when edited, removed or switched off; cannot be switched off or removed', () => {
+test('ace-basics: restored when edited, removed or switched off; cannot be switched off or removed', () => {
   const home = tmp();
-  fs.writeFileSync(path.join(home, 'config.yaml'), 'skills:\n  disabled: [mat-basics, other]\n');
-  assert.ok(ensureMatBasics(home));
-  assert.equal(fs.readFileSync(path.join(home, 'skills', 'mat-basics', 'SKILL.md'), 'utf8'), MAT_BASICS);
+  fs.writeFileSync(path.join(home, 'config.yaml'), 'skills:\n  disabled: [ace-basics, other]\n');
+  assert.ok(ensureAceBasics(home));
+  assert.equal(fs.readFileSync(path.join(home, 'skills', 'ace-basics', 'SKILL.md'), 'utf8'), ACE_BASICS);
   assert.deepEqual(YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8')).skills.disabled, ['other']);
-  fs.writeFileSync(path.join(home, 'skills', 'mat-basics', 'SKILL.md'), 'edited');
-  assert.ok(ensureMatBasics(home));
-  fs.rmSync(path.join(home, 'skills', 'mat-basics'), { recursive: true });
-  assert.ok(ensureMatBasics(home));
-  assert.equal(ensureMatBasics(home), false);
-  assert.throws(() => setBotSkillEnabled(home, 'mat-basics', false), /always on/);
-  assert.throws(() => archiveBotSkill(home, 'mat-basics'), /cannot be removed/);
+  fs.writeFileSync(path.join(home, 'skills', 'ace-basics', 'SKILL.md'), 'edited');
+  assert.ok(ensureAceBasics(home));
+  fs.rmSync(path.join(home, 'skills', 'ace-basics'), { recursive: true });
+  assert.ok(ensureAceBasics(home));
+  assert.equal(ensureAceBasics(home), false);
+  assert.throws(() => setBotSkillEnabled(home, 'ace-basics', false), /always on/);
+  assert.throws(() => archiveBotSkill(home, 'ace-basics'), /cannot be removed/);
 });
 
 // ---------- autonomy: relaying and the Hermes administration ----------
@@ -381,11 +381,11 @@ test('hermes admin: config keys with credentials and the bot\'s own guardrails a
   assert.deepEqual(pl.undo.args, ['paseo', true, 'served']);
 });
 
-// ---------- the replay harness (offline, canned answers; the live run is scripts/mat-replay.mjs) ----------
+// ---------- the replay harness (offline, canned answers; the live run is scripts/ace-replay.mjs) ----------
 
 test('replay harness: the dry-run prompt has no tools; the first 8 generic cases with typical answers end as expected', async () => {
-  const { replayPrompt, evaluate } = await import('../src/mat-replay.mjs');
-  const { cases } = JSON.parse(fs.readFileSync(new URL('./fixtures/mat-replay.json', import.meta.url), 'utf8'));
+  const { replayPrompt, evaluate } = await import('../src/ace-replay.mjs');
+  const { cases } = JSON.parse(fs.readFileSync(new URL('./fixtures/ace-replay.json', import.meta.url), 'utf8'));
   assert.equal(cases.length, 10);
   assert.match(replayPrompt(cases[0]), /DRY RUN: this session has no tools at all/);
   // What 0.11.2 answered (a status report, an FYI, a list relayed, a stale question) and what 0.12 expects.

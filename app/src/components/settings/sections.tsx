@@ -35,7 +35,7 @@ export const SECTION_META: Record<SettingsSection, { label: string; description:
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
   board: { label: 'Board', description: 'Welche Chats das Board zeigt', icon: LayoutGrid },
   projects: { label: 'Projekte & Labels', description: 'Projekte, Labels und welcher Bot eine Karte übernimmt', icon: FolderKanban },
-  // The system bot (ADR 0032): titled with its name (default "Mat", changeable in the section).
+  // The system bot (ADR 0032): titled with its name (default "Ace", changeable in the section).
   bot: { get label() { return botName() }, description: 'Der System-Bot: was er beachtet, darf und gelernt hat', icon: Bot },
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
   connection: { label: 'Verbindung & Geräte', description: 'Backend, Verbindungsweg und gekoppelte Geräte', icon: Smartphone },

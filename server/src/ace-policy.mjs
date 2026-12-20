@@ -1,7 +1,7 @@
-// Mat's built-in policy (ADR 0037): the non-negotiable defaults of every Agentbox UI setup. They are not user
-// rules: they ship in code, they are part of every run's prompt, of the managed block in Mat's SOUL.md and of the
-// bundled `mat-basics` skill, and the backend re-asserts those files on every start (like the agentbox-ui MCP
-// entry, ADR 0031). Settings → Mat shows them read-only ("Grundregeln (eingebaut)"); the user's own rules are an
+// Ace's built-in policy (ADR 0037): the non-negotiable defaults of every Agentbox UI setup. They are not user
+// rules: they ship in code, they are part of every run's prompt, of the managed block in Ace's SOUL.md and of the
+// bundled `ace-basics` skill, and the backend re-asserts those files on every start (like the agentbox-ui MCP
+// entry, ADR 0031). Settings → Ace shows them read-only ("Grundregeln (eingebaut)"); the user's own rules are an
 // extra, editable layer on top.
 //
 //   1. Post policy: a post only when the user must decide or act, for a concrete proposal with actions, or for a
@@ -9,7 +9,7 @@
 //      posting, withdrawn when resolved, short with action buttons, reports compressed to at most 3 proposals.
 //   2. The user is root: an explicit approval or instruction from the user counts; relay and execute it, never
 //      demand proof. Hard limits are only the ones the user configured (autonomy, read-only data sources).
-//   3. Mat may administer Hermes and Agentbox UI locally (cron, config, plugins, MCP entries) with a log and undo;
+//   3. Ace may administer Hermes and Agentbox UI locally (cron, config, plugins, MCP entries) with a log and undo;
 //      external writes stay off.
 //   4. Data-source defaults: read tools only, conservative classification, explicit visible overrides.
 
@@ -17,7 +17,7 @@ import crypto from 'node:crypto';
 
 /**
  * The built-in rules, as Settings shows them: id, title and text in German (`title`, `textDe`) and English
- * (`titleEn`, `text`). The English text is what the model reads (prompt, SOUL, mat-basics); the app shows the
+ * (`titleEn`, `text`). The English text is what the model reads (prompt, SOUL, ace-basics); the app shows the
  * rules in the user's UI language (0.12.1).
  */
 export const BUILTIN_RULES = [
@@ -101,12 +101,12 @@ const FYI = [
 export const isFyi = (text) => FYI.some((re) => re.test(String(text || '')));
 
 /**
- * Mat's post ratings (ADR 0037 extension): a post sitting unanswered and unreacted this long is a soft
+ * Ace's post ratings (ADR 0037 extension): a post sitting unanswered and unreacted this long is a soft
  * "Nein" candidate (`SystemBot#checkIgnored`); offered once, never repeat-nagged for the same post.
  */
 export const IGNORE_AFTER_MS = 48 * 3600e3;
 
-/** One-tap reactions a post of Mat's can carry, independent of how (or whether) it was answered. */
+/** One-tap reactions a post of Ace's can carry, independent of how (or whether) it was answered. */
 export const REACTIONS = ['up', 'down'];
 
 /**
@@ -143,11 +143,11 @@ const sentences = (s) => String(s || '').split(/(?<=[.!?;:])\s+|\n+/).map((x) =>
 export const claimsApproval = (text) => APPROVAL.test(String(text || ''));
 
 /**
- * Whether a message Mat sends to an agent relays the user faithfully: it must not claim an approval none of the
+ * Whether a message Ace sends to an agent relays the user faithfully: it must not claim an approval none of the
  * user's own messages contains, and with `quote` it must contain one of the user's messages (or one of their
  * sentences) word for word. Returns null when fine, else why not (for the log and the tool's error).
  * @param {string} text the message for the agent
- * @param {string[]} userTexts the user's own messages (the card thread, the conversation with Mat)
+ * @param {string[]} userTexts the user's own messages (the card thread, the conversation with Ace)
  * @param {{ quote?: boolean }} [o]
  */
 export function relayCheck(text, userTexts = [], { quote = false } = {}) {
@@ -165,7 +165,7 @@ export function relayCheck(text, userTexts = [], { quote = false } = {}) {
 /** The faithful relay of a user's instruction: their words, quoted, nothing added. */
 export const verbatimRelay = (userText) => `The user said: "${String(userText || '').trim()}"`;
 
-// ---------- rules Mat learns by himself (0.12.1) ----------
+// ---------- rules Ace learns by himself (0.12.1) ----------
 
 // Learned rules that contradict a built-in rule (which one), and rules about one case only. Heuristics; the
 // model judge (`ruleJudgePrompt`) looks at what passes them.
@@ -197,7 +197,7 @@ const SPECIFIC = [
 ];
 
 /**
- * The heuristic check of a rule Mat wants to keep (pure): `{ ok: true }`, or `{ ok: false, kind, why, rule? }`
+ * The heuristic check of a rule Ace wants to keep (pure): `{ ok: true }`, or `{ ok: false, kind, why, rule? }`
  * with kind 'contradiction' (with the built-in rule it contradicts) or 'specific' (about one case only).
  */
 export function checkLearnedRule(text) {
@@ -209,7 +209,7 @@ export function checkLearnedRule(text) {
   return { ok: true };
 }
 
-/** The prompt of the model judge for one rule Mat wants to keep (a session without tools). */
+/** The prompt of the model judge for one rule Ace wants to keep (a session without tools). */
 export function ruleJudgePrompt(text) {
   return [
     '[Agentbox UI · rule check] Not typed by the user. Check one rule that the system bot of an Agentbox UI board wants to save for itself.',
@@ -246,8 +246,8 @@ export const policyLines = () => ['Built-in rules (always; they are part of the 
 export const SOUL_BEGIN = '<!-- agentbox-ui:built-in (managed by Agentbox UI; restored on every start) -->';
 export const SOUL_END = '<!-- /agentbox-ui:built-in -->';
 
-/** The managed block of Mat's SOUL.md. */
-export function soulBlock(name = 'Mat') {
+/** The managed block of Ace's SOUL.md. */
+export function soulBlock(name = 'Ace') {
   return [
     SOUL_BEGIN,
     '## Built-in rules',
@@ -288,5 +288,5 @@ export const STOPGAP_RULE_HASHES = new Set([
 ]);
 export const ruleHash = (text) => crypto.createHash('sha256').update(String(text)).digest('hex');
 export const RULES_MIGRATION = '0.12.0';
-/** 0.12.1: rules Mat learned before the check existed are checked once (heuristics). */
+/** 0.12.1: rules Ace learned before the check existed are checked once (heuristics). */
 export const LEARNED_CHECK = '0.12.1';

@@ -124,15 +124,15 @@ served profile:
   their labels) in `config.yaml`. A `delegation.backend` other than `default` is never replaced. Remove both
   keys and disable the plugin to undo it; the backend wires it again only while a label has a bot.
 
-## The system bot "Mat"
+## The system bot "Ace"
 
-Runtime settings, not environment variables: **Settings → Mat** in the app, stored in
+Runtime settings, not environment variables: **Settings → Ace** in the app, stored in
 `AGENTBOX_UI_DATA_DIR/settings.json` (`GET`/`PUT /api/settings`; [ADR 0032](decisions/0032-system-bot.md)).
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `systemBot.enabled` | `false` | Mat on or off |
-| `systemBot.name` | `Mat` | visible name (Chat tab, Settings, push) |
+| `systemBot.enabled` | `false` | Ace on or off |
+| `systemBot.name` | `Ace` | visible name (Chat tab, Settings, push) |
 | `systemBot.autonomy` | `normal` | `cautious` (only ask), `normal` (move, archive, snooze, drafts), `full` (also start, write, stop) |
 | `systemBot.events` | all on | `column`, `turn`, `agent`, `inbox`, `idle` |
 | `systemBot.idleHours` | `24` | a waiting card counts as left lying after this |
@@ -145,13 +145,13 @@ Runtime settings, not environment variables: **Settings → Mat** in the app, st
 | `models.systemBot` | gateway default | his model (`{provider, model}`) |
 | `models.chat` | gateway default | model of new chats without a pick of their own |
 
-What the backend writes once Mat is on: the Hermes profile `<profile>-mat` (through the gateway's
+What the backend writes once Ace is on: the Hermes profile `<profile>-ace` (through the gateway's
 `profiles.create`, cloned from the served profile), its `agentbox-ui-mcp.json` (the served board's URL, the
 token file `system-bot-token`, the served profile), plus `settings.json`, `system-bot.json` and
 `system-bot-token` in the data dir.
 
-So that he improves himself ([ADR 0034](decisions/0034-mat-conversations-and-self-improvement.md)), the
-backend also sets these keys in `<profile>-mat/config.yaml` (once per start, idempotent, comments kept;
+So that he improves himself ([ADR 0034](decisions/0034-ace-conversations-and-self-improvement.md)), the
+backend also sets these keys in `<profile>-ace/config.yaml` (once per start, idempotent, comments kept;
 the served profile is never touched):
 
 | Key | Value | Why |

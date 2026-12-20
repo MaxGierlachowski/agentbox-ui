@@ -1,4 +1,4 @@
-// Settings that change at runtime from the app (Settings → Mat), unlike the start-up configuration in
+// Settings that change at runtime from the app (Settings → Ace), unlike the start-up configuration in
 // config.mjs: the default model for new chats and everything about the system bot (src/system-bot.mjs, ADR
 // 0032): its name, switch, model, autonomy, which events it hears and its limits. Lives in
 // <data-dir>/settings.json. normalize() is the one place that knows the shape: unknown keys are dropped, bad
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** The system bot's visible name unless Settings say otherwise (ADR 0032). Internally it stays `system-bot`. */
-export const BOT_NAME = 'Mat';
+export const BOT_NAME = 'Ace';
 export const AUTONOMY = ['cautious', 'normal', 'full'];
 /** Event kinds the bot can hear, each switchable (src/events.mjs). Feedback on its own posts is always on. */
 export const EVENT_KINDS = ['column', 'turn', 'agent', 'inbox', 'idle'];

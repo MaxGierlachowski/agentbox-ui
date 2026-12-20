@@ -1,4 +1,4 @@
-// A post of the system bot in the Chat tab (ADR 0032, 0037), shown under its name (default "Mat"): its avatar, its
+// A post of the system bot in the Chat tab (ADR 0032, 0037), shown under its name (default "Ace"): its avatar, its
 // short message (long ones collapsed, "Mehr anzeigen" opens the full text and the details), what it did (each
 // action, undone ones struck out), the card it is about, and its buttons: 1-3 concrete actions whose labels say
 // what happens, "Eigene Antwort" (its thread), "Später" (asked again in 3 h) and "Nein" (dropped; similar events

@@ -1,23 +1,23 @@
-# 0035 – Mat's profile: read-only data sources, his own memory and skills, his model in his profile
+# 0035 – Ace's profile: read-only data sources, his own memory and skills, his model in his profile
 
-- Status: accepted; 0.11.2 changes in [0036](0036-mat-runs-in-his-profile-over-the-gateway.md) (tool lists in every state, USER.md emptied) (amends [0032](0032-system-bot.md) decision 3 and its consequences, and [0034](0034-mat-conversations-and-self-improvement.md) decision 7)
+- Status: accepted; 0.11.2 changes in [0036](0036-ace-runs-in-his-profile-over-the-gateway.md) (tool lists in every state, USER.md emptied) (amends [0032](0032-system-bot.md) decision 3 and its consequences, and [0034](0034-ace-conversations-and-self-improvement.md) decision 7)
 - Date: 2026-12-18
 
 ## Context
 
-0.11.0 created Mat's Hermes profile (`<profile>-mat`) with Hermes' `profiles.create … clone_config`. That copies
+0.11.0 created Ace's Hermes profile (`<profile>-ace`) with Hermes' `profiles.create … clone_config`. That copies
 `config.yaml` with **every** `mcp_servers` entry of the served profile, `.env`, `memories/MEMORY.md` and `USER.md`,
 all skills with `skills/.usage.json` and the curator ledger. Three things went wrong:
 
-1. **Too many tools.** Mat runs unattended on every event, with the write approval gates off (0034). His profile
+1. **Too many tools.** Ace runs unattended on every event, with the write approval gates off (0034). His profile
    had every MCP server of the user, production databases and back-office write tools included, and Hermes'
    terminal, browser and file tools. The backend's autonomy gate covers only the board routes.
 2. **Not his memory.** He started with the user's memory and the user's skills. Skills the user's own reviews had
-   created carry `created_by: "agent"` in `.usage.json`, so Settings → Mat listed them as created by Mat.
+   created carry `created_by: "agent"` in `.usage.json`, so Settings → Ace listed them as created by Ace.
 3. **The model setting did nothing durable.** `settings.models.systemBot` was only passed per run; the profile's
    `model.default` stayed what was cloned, and a model set in the profile by hand was not shown.
 
-At the same time, Mat decides better when he can check facts (is the deploy green, is the ticket closed).
+At the same time, Ace decides better when he can check facts (is the deploy green, is the ticket closed).
 So read access to data sources is wanted, but never write access.
 
 Hermes (read only, `~/.hermes/hermes-agent`): `mcp_servers.<name>.tools.include` is a whitelist (exact names or
@@ -33,15 +33,15 @@ the bundled skills into it.
 ### A. Least privilege: read-only data sources, outward toolsets off
 
 1. **MCP servers.** `agentbox-ui` (board tools) is always on. Every other server of the served profile is **off**
-   in Mat's profile (`enabled: false`) unless the user grants it.
-2. **Settings → Mat → Datenquellen** lists the served profile's MCP servers with two levels: *Aus* (default) and
+   in Ace's profile (`enabled: false`) unless the user grants it.
+2. **Settings → Ace → Datenquellen** lists the served profile's MCP servers with two levels: *Aus* (default) and
    *Nur lesen*. There is no "full" level. *Nur lesen* first shows the tool list: the read tools (each can be
    unticked) and the tools that stay out, with the reason. Only the confirmation saves. Taking a source away
    saves at once.
 3. **A grant** writes a fresh copy of the served profile's entry (its current command, env, url) with
    `tools.include` = the confirmed read tools and `trust: untrusted`. The backend checks the list again and refuses
    any tool that is not a read tool (400). The served profile's own `tools.include` / `exclude` still apply, so
-   Mat never gets more than the user's profile has. Grants are recorded in `<bot home>/agentbox-ui-bot.json`.
+   Ace never gets more than the user's profile has. Grants are recorded in `<bot home>/agentbox-ui-bot.json`.
 4. **What counts as a read tool** (`classifyTool`, `server/src/system-bot-sources.mjs`), in this order:
    1. never a tool whose name touches secrets (`secret`, `credential`, `password`, `token`, `api_key`, `vault`, …),
       whatever its annotations say;
@@ -62,7 +62,7 @@ the bundled skills into it.
 5. **On every backend start** (`reduceBotMcp`) the bot's `config.yaml` is reduced to the grants: a server that is
    on without a grant goes off, an include list is cut to the granted tools, a granted server gets
    `trust: untrusted`. Nothing is ever switched on there. Every change is logged.
-6. **Hermes toolsets off** in Mat's profile (`agent.disabled_toolsets`; added to what is there, never removed):
+6. **Hermes toolsets off** in Ace's profile (`agent.disabled_toolsets`; added to what is there, never removed):
    `terminal`, `file`, `browser`, `computer_use`, `code_execution`, `delegation`, `cronjob`, `web`, `search`,
    `x_search`, `image_gen`, `video_gen`, `video`, `tts`, `connections`, `kanban`, `discord`, `discord_admin`,
    `feishu_doc`, `feishu_drive`. **He keeps** `memory`, `skills` (`skill_manage` writes only inside his profile),
@@ -74,34 +74,34 @@ the bundled skills into it.
    ("read-only; use them to check facts"), or say that none are granted.
 8. **The library leaves bot profiles out** of its targets (a profile with `agentbox-ui-bot.json`, or a discovery
    file naming a bot). An "always synced" MCP server or skill can no longer write the user's full entry back
-   into Mat's profile.
+   into Ace's profile.
 
 ### B. His own memory and skills
 
 1. **New profile.** Hermes still clones the served profile (model, credentials, `.env`). Right after, the backend
    resets it (`resetFromClone`, fresh): `MEMORY.md` and `USER.md` emptied, every skill removed except
-   `hermes-agent` (Hermes re-seeds it anyway) and the bundled **`mat-basics`** (how Mat works, short),
+   `hermes-agent` (Hermes re-seeds it anyway) and the bundled **`ace-basics`** (how Ace works, short),
    `.usage.json` emptied, curator ledger removed, `.no-bundled-skills` written.
 2. **Rule for skills:** none of the user's skills by default. A "share my skills" option is left for later (see
-   below). Skills Mat's own review creates later count as *angelegt*; inherited ones Mat patched count as
-   *geerbt, angepasst*; `mat-basics` as *mitgeliefert*; the rest is only counted, as inherited.
+   below). Skills Ace's own review creates later count as *angelegt*; inherited ones Ace patched count as
+   *geerbt, angepasst*; `ace-basics` as *mitgeliefert*; the rest is only counted, as inherited.
 3. **Migration of a 0.11.0 profile, once** (on backend start, recorded in `agentbox-ui-bot.json`
    `migration.version: "0.11.1"`):
    - backup: `memories/`, `skills/.usage.json` and the ledger to `<profile>/backup-0.11.1/`, `config.yaml` to
      `config.yaml.pre-0.11.1` (written once);
-   - memory: entries identical to the served profile's removed (`MEMORY.md` and `USER.md`); Mat's own kept;
+   - memory: entries identical to the served profile's removed (`MEMORY.md` and `USER.md`); Ace's own kept;
    - skills: a usage record with the same `created_at` as the served profile's came from the clone. Kept are
-     `hermes-agent`, `mat-basics`, the skills Mat created (records that are not the clone's) and inherited skills
+     `hermes-agent`, `ace-basics`, the skills Ace created (records that are not the clone's) and inherited skills
      he patched since (newer `last_patched_at` and different content). Every other skill moves to
      `backup-0.11.1/skills/`;
    - `.usage.json`: the clone's records dropped; kept inherited records lose `created_by` and are remembered as
      inherited (`inheritedUsage`, with their patch count), so they are never shown as created;
    - MCP servers: reduced as in A.5. A profile someone has already switched off by hand stays off.
-   Settings → Mat shows a dismissible line after the migration (not after a fresh profile).
+   Settings → Ace shows a dismissible line after the migration (not after a fresh profile).
 
 ### C. His model lives in his profile
 
-*Modell von Mat* writes `model.default` and `model.provider` into his `config.yaml`. When the provider changes,
+*Modell von Ace* writes `model.default` and `model.provider` into his `config.yaml`. When the provider changes,
 `base_url` and `api_mode` are dropped, as `hermes model` does. *Standard* copies the served profile's `model`
 section. Settings read it back from the profile (single source of truth), so a hand edit shows. In his own
 profile no model is passed per run; the per-run model is only the fallback mode's. A model chosen before the
@@ -109,12 +109,12 @@ profile exists is written into it when it is created.
 
 ## Consequences
 
-- Mat's profile no longer reaches the user's other systems unless the user grants a source, and then only through
+- Ace's profile no longer reaches the user's other systems unless the user grants a source, and then only through
   read tools. Writes through MCP cannot happen even with a wrong annotation: `trust: untrusted` plus declined
   approvals, plus the include list.
-- The reduction runs on every start. A server switched on by hand in Mat's `config.yaml` without a grant goes
+- The reduction runs on every start. A server switched on by hand in Ace's `config.yaml` without a grant goes
   off again, and the log says so.
-- Mat starts without the user's memory and skills, so he knows less at first. He learns from his own
+- Ace starts without the user's memory and skills, so he knows less at first. He learns from his own
   conversations and feedback (0034), and the granted sources give him facts.
 - 0032's consequence ("the profile's other tools … are bounded by its prompt and the auto-denied approvals, not
   by the backend") no longer holds: the backend writes the bounds into his profile.
@@ -126,10 +126,10 @@ profile exists is written into it when it is created.
 - **A fresh profile instead of a clone:** no model and no credentials; the clone plus the reset is simpler and
   keeps Hermes' own create path.
 - **`skills.external_dirs` pointing at the user's skills** ("share my skills"): `skill_manage` finds and patches
-  skills there, so Mat's review could change the user's skills. Not done.
+  skills there, so Ace's review could change the user's skills. Not done.
 - **Grants stored in Agentbox UI's settings only:** two sources of truth. The grant record sits next to the
   config it bounds, in the bot's profile.
-- **A "full" level:** never; Mat runs unattended.
+- **A "full" level:** never; Ace runs unattended.
 
 ## Later
 

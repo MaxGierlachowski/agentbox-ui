@@ -1,7 +1,7 @@
 // The first-start onboarding (Doop: "Onboarding · Handy" / "Onboarding · Desktop", design-changes/onboarding-final-2.md):
 // six steps on the frame's own animated stage (components/onboarding/scene.ts), once per device after its first
 // connection (lib/onboarding.ts), again from Settings → About. The stage draws and plays; this screen saves:
-// Mat on or off and its autonomy, the notification permission, and the first task. The last CTA hands over to the
+// Ace on or off and its autonomy, the notification permission, and the first task. The last CTA hands over to the
 // tab tour on the board (components/Tour.tsx), "Überspringen" skips both.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, View } from 'react-native'
@@ -23,19 +23,19 @@ import { haptic } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
 
 type Bot = HermesSettings['systemBot']
-const STEPS: SceneStep[] = ['welcome', 'how', 'mat', 'labels', 'notifications', 'ready']
+const STEPS: SceneStep[] = ['welcome', 'how', 'ace', 'labels', 'notifications', 'ready']
 const FIRST_TASK = 'Plan unser Wochenende in Lissabon'
 /** The macOS traffic lights sit over the window's top left corner (titleBarStyle "Overlay"). */
 const TRAFFIC_LIGHTS = isDesktop && isMac ? 88 : 0
 
-/** The frame's copy, through t(); Mat's name from its settings. */
+/** The frame's copy, through t(); Ace's name from its settings. */
 function texts(name: string): SceneText {
   const lines = (s: string) => s.split('|')
   const [before, after] = t('Das ist {name}.', { name: '\u0000' }).split('\u0000')
   return {
     skip: t('Überspringen'),
     lines: {
-      welcome: lines(t('Dein|Assistent.|Denkt mit.')), how: lines(t('Du sagst,|was du brauchst.')), mat: [before, name + after],
+      welcome: lines(t('Dein|Assistent.|Denkt mit.')), how: lines(t('Du sagst,|was du brauchst.')), ace: [before, name + after],
       labels: lines(t('Ordnung|von Anfang an.')), notifications: lines(t('Nur wenn es|wirklich zählt.')), ready: lines(t('Start|klar.')),
     },
     sub: {
@@ -45,7 +45,7 @@ function texts(name: string): SceneText {
       notifications: t('Fertig, Frage oder Freigabe. Sonst bleibt es still.'),
       ready: t('Womit soll dein Assistent anfangen?'),
     },
-    cta: { welcome: t("Los geht's"), how: t('Fortfahren'), mat: t('{name} einschalten', { name }), labels: t('Fortfahren'), notifications: t('Fortfahren'), ready: t('Aufgabe starten') },
+    cta: { welcome: t("Los geht's"), how: t('Fortfahren'), ace: t('{name} einschalten', { name }), labels: t('Fortfahren'), notifications: t('Fortfahren'), ready: t('Aufgabe starten') },
     cards: [
       [t('Reisen'), t('Zugtickets Hamburg'), t('Freitag, 2 Personen'), t('Fertig')],
       [t('Familie'), t('Geschenk für Mama'), t('Etwas zum Lesen, bis 40 €'), t('Läuft')],
@@ -58,7 +58,7 @@ function texts(name: string): SceneText {
       ['AGENTBOX', t('vor {n} Min', { n: 10 }), t('Fertig: Wochenrückblick'), t('Fünf Punkte für deine Woche.')],
     ],
     trip: t('Wochenende in Lissabon'),
-    mat: {
+    ace: {
       who: name.toUpperCase(), listening: t('hört zu'), speaking: t('spricht …'),
       caps: [t('Hallo, ich bin {name}. Ich behalte alles für dich im Blick.', { name }), t('Wie viel soll ich selbst entscheiden?'), t('Große Aufgaben teile ich auf. Du bekommst Bescheid, wenn alles fertig ist.')],
       levels: [t('Vorsichtig'), t('Normal'), t('Voll')],
@@ -70,7 +70,7 @@ function texts(name: string): SceneText {
 
 export default function Onboarding() {
   const insets = useSafeAreaInsets()
-  // undefined while loading; null: the backend has no Mat (its step is left out).
+  // undefined while loading; null: the backend has no Ace (its step is left out).
   const [bot, setBot] = useState<Bot | null>()
   const [reduced, setReduced] = useState<boolean>()
   const [at, setAt] = useState(0)
@@ -83,10 +83,10 @@ export default function Onboarding() {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduced).catch(() => setReduced(false))
     return () => clearTimeout(slow)
   }, [])
-  const steps = useMemo(() => STEPS.filter((s) => s !== 'mat' || bot), [bot])
+  const steps = useMemo(() => STEPS.filter((s) => s !== 'ace' || bot), [bot])
   // Built once both are known: a new init would start the stage over.
   const init = useMemo<SceneInit | null>(() => (bot === undefined || reduced === undefined ? null : {
-    steps, level: level.current, text: texts(bot?.name || 'Mat'), reduced,
+    steps, level: level.current, text: texts(bot?.name || 'Ace'), reduced,
     insets: { top: insets.top, bottom: insets.bottom, left: TRAFFIC_LIGHTS },
   }), [bot === undefined, reduced === undefined])
 
@@ -115,7 +115,7 @@ export default function Onboarding() {
     if (e.type === 'without') { next(() => saveBotSettings({ systemBot: { enabled: false } })); return }
     if (e.step === 'ready') { finish(FIRST_TASK); return }
     next(async () => {
-      if (e.step === 'mat') await saveBotSettings({ systemBot: { enabled: true, autonomy: level.current } })
+      if (e.step === 'ace') await saveBotSettings({ systemBot: { enabled: true, autonomy: level.current } })
       if (e.step === 'notifications') {
         const p = automationPush()
         await saveAutomationPush({ automations: p.automations !== false, agents: p.agents !== false, systemBot: p.systemBot !== false })

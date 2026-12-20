@@ -156,7 +156,7 @@ export const DEFAULT_PROJECT = 'default'
  */
 export type QuickChat = Session & {
   quick: true
-  /** author 'system-bot': a post of the system bot (Mat, ADR 0032); its message is what it wrote. */
+  /** author 'system-bot': a post of the system bot (Ace, ADR 0032); its message is what it wrote. */
   message: { text: string; ts: number; attachments: Attachment[]; outbox?: OutboxState; author?: 'system-bot' }
   /** A post of the system bot: its name, what it wants, the card, the proposal, what it did (with undo). */
   bot?: BotPost
@@ -288,13 +288,13 @@ export const MAX_FILES = 10
 /** GET /api/models: what the "new chat" picker offers (Hermes' `model.options` of this backend's profile, usable providers only). */
 export type ModelChoice = { model: string; provider: string }
 
-/** Settings → Mat (GET/PUT /api/settings, server/src/settings.mjs). null model = the gateway's default. */
+/** Settings → Ace (GET/PUT /api/settings, server/src/settings.mjs). null model = the gateway's default. */
 export type BotEventKind = 'column' | 'turn' | 'agent' | 'inbox' | 'idle'
 export type HermesSettings = {
   models: { chat: ModelChoice | null; systemBot: ModelChoice | null }
   systemBot: {
     enabled: boolean
-    /** The visible name (default "Mat"). */
+    /** The visible name (default "Ace"). */
     name: string
     autonomy: 'cautious' | 'normal' | 'full'
     events: Record<BotEventKind, boolean>
@@ -339,10 +339,10 @@ export type BotActionEntry = Omit<BotAction, 'undone'> & { at: number; cardId: s
   before?: { op?: string; target?: string; was?: unknown; now?: unknown } | null }
 /** `match`: a mute ("you do not need to tell me this"): similar events stay silent. */
 export type BotRule = { id: string; text: string; at: number; by: 'bot' | 'user'; match?: { types: string[]; source?: string; group?: string; words?: string[] }
-  /** 0.12.1: where Mat learned it (the run's event key and title; feedback or a run; unchecked: the model check had no answer). */
+  /** 0.12.1: where Ace learned it (the run's event key and title; feedback or a run; unchecked: the model check had no answer). */
   origin?: BotRuleOrigin }
 export type BotRuleOrigin = { key: string; title?: string; runId?: string; kind?: 'run' | 'feedback'; at: number; unchecked?: boolean }
-/** A rule Mat wanted to keep and the check refused (0.12.1): against a built-in rule, or about one case only. */
+/** A rule Ace wanted to keep and the check refused (0.12.1): against a built-in rule, or about one case only. */
 export type BotRejectedRule = { at: number; text: string; kind: 'contradiction' | 'specific' | 'empty'; why: string; rule?: string; by: 'check' | 'migration'; origin?: BotRuleOrigin }
 /** A post the daily budget held back (0.12.1): shown once the budget allows, or now by the user. */
 export type BotPendingPost = { id: string; at: number; involve: 'propose' | 'release' | 'ask'; message: string; title: string | null }
@@ -487,7 +487,7 @@ export type PushSettings = {
   notify: boolean
   /** Plugins with the push capability (`plugins`). */
   plugins?: boolean
-  /** The system bot (Mat) wrote in the Chat tab (server/src/system-bot.mjs). */
+  /** The system bot (Ace) wrote in the Chat tab (server/src/system-bot.mjs). */
   systemBot?: boolean
   skipWhenVisible: boolean
   quiet: { enabled: boolean; from: string; to: string }

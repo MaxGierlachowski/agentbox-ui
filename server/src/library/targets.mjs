@@ -29,7 +29,7 @@ function writable(p) {
 }
 
 /**
- * A system bot's profile (ADR 0032, 0035): its MCP servers and skills are managed in Settings → Mat (read-only
+ * A system bot's profile (ADR 0032, 0035): its MCP servers and skills are managed in Settings → Ace (read-only
  * grants, its own skills), so the library never lists or syncs into it — a sync would bring back servers and
  * write tools the bot must not have. Known by its agentbox-ui-bot.json or a discovery file naming a bot.
  */

@@ -1,4 +1,4 @@
-// The system bot (Mat, ADR 0032) in demo mode: Settings → Mat with its log, actions and rules, and with
+// The system bot (Ace, ADR 0032) in demo mode: Settings → Ace with its log, actions and rules, and with
 // /demo?bot=1 two posts in the Chat tab (a report with undo, a question with a proposal). Only DemoBackend
 // uses this; the real bot runs in the backend (server/src/system-bot.mjs).
 import type { BotActionEntry, BotBuiltinRule, BotPendingPost, BotRejectedRule, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
@@ -10,7 +10,7 @@ const now = () => Math.floor(Date.now() / 1000)
 const memId = (s: string) => { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h.toString(16).padStart(8, '0') }
 type Reply = { status: number; body: unknown }
 
-// The built-in rules (ADR 0037) as the backend sends them (server/src/mat-policy.mjs), shortened for the demo.
+// The built-in rules (ADR 0037) as the backend sends them (server/src/ace-policy.mjs), shortened for the demo.
 const DEMO_BUILTIN: BotBuiltinRule[] = [
   { id: 'post-policy', title: 'Posten nur, wenn du handeln oder entscheiden musst', titleEn: 'Post only when you must act or decide', text: 'Post only when the user must decide or act, for a concrete proposal with actions, or for a major release. Status and FYI are never a post.', textDe: 'Poste nur, wenn der Nutzer entscheiden oder handeln muss, für einen konkreten Vorschlag mit Aktionen oder bei einem großen Release. Status und FYI sind nie ein Post.' },
   { id: 'freshness', title: 'Vor dem Posten prüfen, danach selbst zurückziehen', titleEn: 'Check before posting, withdraw afterwards', text: 'Check the newest messages and the agent state before posting; an open post is withdrawn when the card is resolved.', textDe: 'Vor dem Posten die neuesten Nachrichten und den Stand des Agenten lesen; ein offener Post wird zurückgezogen, sobald sich die Karte erledigt.' },
@@ -38,7 +38,7 @@ export class DemoBot {
   private skills: (BotSkill & { text: string })[] = []
   private memory: string[] = []
   private migrationNote = false
-  // Data sources (ADR 0035): the MCP servers of the demo profile, off or read-only for Mat.
+  // Data sources (ADR 0035): the MCP servers of the demo profile, off or read-only for Ace.
   private sources: BotDataSource[] = []
   private probe: Record<string, BotSourceTool[]> = {}
   // The classification before an override (demo only).
@@ -51,7 +51,7 @@ export class DemoBot {
     this.settings = {
       models: { chat: null, systemBot: null },
       systemBot: {
-        enabled: on, name: 'Mat', autonomy: 'normal', events: { column: true, turn: true, agent: true, inbox: true, idle: true },
+        enabled: on, name: 'Ace', autonomy: 'normal', events: { column: true, turn: true, agent: true, inbox: true, idle: true },
         idleHours: 24, debounceSeconds: 45, budgetPerDay: 10, pauseMinutes: 10, dedupeDays: 7, minConfidence: 70, quietHours: { from: '22:00', to: '07:00' },
       },
     }
@@ -82,12 +82,12 @@ export class DemoBot {
     this.posts.set('sysbot:demo-1', {
       id: 'sysbot:demo-1', createdAt: T - 1500,
       text: L('The weekly summary is complete and in the thread; I moved the card to Done. Next: share it in the team channel.', 'Der Wochenbericht ist vollständig und steht im Thread; ich habe die Karte auf Done geschoben. Als Nächstes: im Team-Channel teilen.'),
-      bot: { name: 'Mat', involve: 'report', cardId: 'demo-weekly', cardTitle: board.title('demo-weekly'), proposal: null, actions: ['demo-act-1'], state: null },
+      bot: { name: 'Ace', involve: 'report', cardId: 'demo-weekly', cardTitle: board.title('demo-weekly'), proposal: null, actions: ['demo-act-1'], state: null },
     })
     this.posts.set('sysbot:demo-2', {
       id: 'sysbot:demo-2', createdAt: T - 300,
       text: L('The staging logs agent is done: no errors since 10:12, but nobody ran the smoke test again. Move the card to Done, or keep it until the test ran?', 'Der Agent für die Staging-Logs ist fertig: seit 10:12 keine Fehler, aber den Smoke-Test hat niemand erneut laufen lassen. Karte auf Done, oder behalten, bis der Test lief?'),
-      bot: { name: 'Mat', involve: 'ask', cardId: 'demo-logs', cardTitle: board.title('demo-logs'), proposal: { action: 'move', column: 'done' }, actions: [], state: null, laterMinutes: 180,
+      bot: { name: 'Ace', involve: 'ask', cardId: 'demo-logs', cardTitle: board.title('demo-logs'), proposal: { action: 'move', column: 'done' }, actions: [], state: null, laterMinutes: 180,
         choices: [
           { id: 'a1', label: L('Move to Done', 'Auf Done'), do: 'move', cardId: 'demo-logs', column: 'done' },
           { id: 'a2', label: L('Tell the agent: run the smoke test', 'Agent: Smoke-Test laufen lassen'), do: 'send', cardId: 'demo-logs', text: 'Run the smoke test against staging and report the result.' },
@@ -99,7 +99,7 @@ export class DemoBot {
       text: L(
         'Ops digest: 7 open items. The certificate rotation and the search ranking bug are already in progress on the board, the backup retention is done (checked in the tickets). Four items have not been started: the expired staging token, the slow export endpoint, the outdated onboarding docs and the failing nightly report. I suggest starting the two that block other work now and parking the docs until next week; the report is covered by its own cron job, which I paused.',
         'Ops-Digest: 7 offene Punkte. Zertifikat-Rotation und Search-Ranking-Bug laufen schon auf dem Board, die Backup-Aufbewahrung ist erledigt (in den Tickets geprüft). Vier Punkte sind noch nicht gestartet: das abgelaufene Staging-Token, der langsame Export-Endpunkt, die veraltete Onboarding-Doku und der fehlschlagende Nacht-Report. Ich schlage vor, die zwei, die andere Arbeit blockieren, jetzt zu starten und die Doku bis nächste Woche zu parken; den Report deckt sein eigener Cron-Job ab, den ich pausiert habe.'),
-      bot: { name: 'Mat', involve: 'propose', proposal: null, actions: ['demo-act-3'], state: null, laterMinutes: 180,
+      bot: { name: 'Ace', involve: 'propose', proposal: null, actions: ['demo-act-3'], state: null, laterMinutes: 180,
         details: L('Checked: tickets (3 read tools), board (12 cards). Already in progress: certificate rotation (Doing), search ranking (Waiting). Done: backup retention (ticket closed yesterday).',
           'Geprüft: Tickets (3 Lese-Tools), Board (12 Karten). Läuft schon: Zertifikat-Rotation (Doing), Search-Ranking (Waiting). Erledigt: Backup-Aufbewahrung (Ticket gestern geschlossen).'),
         choices: [
@@ -114,12 +114,12 @@ export class DemoBot {
       { at: ms(T - 60), key: 'inbox:ops-digest', types: ['inbox'], title: L('Ops digest', 'Ops-Digest'), outcome: 'posted', involve: 'propose', confidence: 82, reason: L('7 items, 2 in progress, 1 done; 3 proposals', '7 Punkte, 2 laufen, 1 erledigt; 3 Vorschläge'), actions: 1, postId: 'sysbot:demo-4' },
       { at: ms(T - 1200), key: 'card:demo-ci', types: ['agent.done'], title: L('CI fix', 'CI-Fix'), outcome: 'silent', involve: 'report', downgraded: 'FYI/status ("no action needed") is never a post', confidence: 90, reason: L('pipeline green, merged: status, not a post', 'Pipeline grün, gemergt: Status, kein Post') },
     )
-    // A conversation (ADR 0034): the user answered a question; Mat acted, and Hermes' review taught him.
+    // A conversation (ADR 0034): the user answered a question; Ace acted, and Hermes' review taught him.
     this.actions.push({ id: 'demo-act-2', at: ms(T - 6600), runId: 'r3', kind: 'move', cardId: 'demo-invoices', title: board.title('demo-invoices') || '', column: 'done', undoable: true, postId: 'sysbot:demo-3' })
     this.posts.set('sysbot:demo-3', {
       id: 'sysbot:demo-3', createdAt: T - 7200,
       text: L('The invoice export ran through without errors and the file is in the thread. Move the card to Done?', 'Der Rechnungs-Export lief ohne Fehler durch, die Datei steht im Thread. Karte auf Done?'),
-      bot: { name: 'Mat', involve: 'ask', cardId: 'demo-invoices', cardTitle: board.title('demo-invoices'), proposal: { action: 'move', column: 'done' }, actions: [], state: null },
+      bot: { name: 'Ace', involve: 'ask', cardId: 'demo-invoices', cardTitle: board.title('demo-invoices'), proposal: { action: 'move', column: 'done' }, actions: [], state: null },
     })
     this.convos.set('sysbot:demo-3', { running: false, messages: [
       { id: 'c1', role: 'user', at: T - 6700, text: L('Don\'t ask me about exports like this. If it ran without errors, just put it on Done and tell me.', 'Sowas musst du nicht fragen. Wenn ein Export ohne Fehler durchläuft, schieb ihn einfach auf Done und sag mir Bescheid.') },
@@ -131,11 +131,11 @@ export class DemoBot {
     )
     this.log.sort((a, b) => b.at - a.at)
     this.skills = [
-      { name: 'judging-board-events', description: L('How Mat judges board events: when to act and report, when to ask', 'Wie Mat Board-Ereignisse beurteilt: wann handeln und melden, wann fragen'), origin: 'created', enabled: true, patches: 1, at: new Date(ms(T - 6590)).toISOString(),
+      { name: 'judging-board-events', description: L('How Ace judges board events: when to act and report, when to ask', 'Wie Ace Board-Ereignisse beurteilt: wann handeln und melden, wann fragen'), origin: 'created', enabled: true, patches: 1, at: new Date(ms(T - 6590)).toISOString(),
         text: L('---\nname: judging-board-events\ndescription: How I judge board events\n---\n\n# Judging board events\n\n- **Exports and reports without errors:** move the card to Done myself, report it in one sentence.\n- **Release cards:** never move them to Done for the user; ask.\n- **Backups:** only failures are worth a message.\n',
           '---\nname: judging-board-events\ndescription: Wie ich Board-Ereignisse beurteile\n---\n\n# Board-Ereignisse beurteilen\n\n- **Exporte und Berichte ohne Fehler:** Karte selbst auf Done, in einem Satz melden.\n- **Release-Karten:** nie für den Nutzer auf Done, fragen.\n- **Backups:** nur Fehler sind eine Meldung wert.\n') },
-      { name: 'mat-basics', description: L('How Mat works: events, board tools, read-only data sources, the decision and his guardrails', 'Wie Mat arbeitet: Ereignisse, Board-Tools, Datenquellen nur lesend, die Entscheidung und seine Grenzen'), origin: 'bundled', enabled: true, patches: 0, at: null,
-        text: '---\nname: mat-basics\ndescription: How Mat works\n---\n\n# Mat basics\n\n- Board tools to look and act, as far as the autonomy allows.\n- Data sources: only the granted read tools.\n- No terminal, browser, file writes, web or messages.\n' },
+      { name: 'ace-basics', description: L('How Ace works: events, board tools, read-only data sources, the decision and his guardrails', 'Wie Ace arbeitet: Ereignisse, Board-Tools, Datenquellen nur lesend, die Entscheidung und seine Grenzen'), origin: 'bundled', enabled: true, patches: 0, at: null,
+        text: '---\nname: ace-basics\ndescription: How Ace works\n---\n\n# Ace basics\n\n- Board tools to look and act, as far as the autonomy allows.\n- Data sources: only the granted read tools.\n- No terminal, browser, file writes, web or messages.\n' },
       { name: 'when-to-ask-the-user', description: L('Which decisions stay with the user', 'Welche Entscheidungen beim Nutzer bleiben'), origin: 'patched', enabled: true, patches: 2, at: new Date(ms(T - 86400)).toISOString(),
         text: L('---\nname: when-to-ask-the-user\ndescription: Which decisions stay with the user\n---\n\n# When to ask\n\n- Anything that leaves the board (mails, deploys): ask.\n- A card that waits for the user: remind once, then leave it.\n', '---\nname: when-to-ask-the-user\ndescription: Welche Entscheidungen beim Nutzer bleiben\n---\n\n# Wann fragen\n\n- Alles, was das Board verlässt (Mails, Deploys): fragen.\n- Eine Karte, die auf den Nutzer wartet: einmal erinnern, dann liegen lassen.\n') },
     ]
@@ -171,15 +171,15 @@ export class DemoBot {
     }
   }
 
-  private sourcesView() { return { profile: 'default-mat', own: this.settings.systemBot.enabled, sources: this.sources } }
+  private sourcesView() { return { profile: 'default-ace', own: this.settings.systemBot.enabled, sources: this.sources } }
 
-  /** A reply to a post: the conversation with Mat (ADR 0034), answered after a moment; `handoff` needs a real backend. */
+  /** A reply to a post: the conversation with Ace (ADR 0034), answered after a moment; `handoff` needs a real backend. */
   reply(id: string, body: { text?: string; handoff?: boolean }): Reply {
     const text = String(body.text || '').trim()
     if (body.handoff) return { status: 409, body: { error: L('Continuing as a normal chat needs a real backend.', 'Als normalen Chat fortsetzen braucht ein echtes Backend.') } }
     if (!text) return { status: 400, body: { error: 'text required' } }
     const c = this.convos.get(id) || { messages: [], running: false }
-    if (c.running) return { status: 409, body: { error: L('Mat is still answering', 'Mat antwortet noch') } }
+    if (c.running) return { status: 409, body: { error: L('Ace is still answering', 'Ace antwortet noch') } }
     this.convos.set(id, c)
     c.messages.push({ id: `u${Date.now()}`, role: 'user', text, at: now() })
     c.running = true
@@ -236,7 +236,7 @@ export class DemoBot {
     const s = this.settings.systemBot
     return {
       enabled: s.enabled, name: s.name, running: false, queued: 0, postsToday: s.enabled ? 2 : 0, asksToday: s.enabled ? 2 : 0, pending: this.pending, rejected: this.rejected, log: this.log, actions: this.actions, rules: this.rules,
-      profile: { name: 'default-mat', mode: s.enabled ? 'profile' : 'off', error: null },
+      profile: { name: 'default-ace', mode: s.enabled ? 'profile' : 'off', error: null },
       memory: this.memory.length ? this.memory.join('\n§\n') : null,
       memoryEntries: this.memory.map((text, index): BotMemoryEntry => ({ index, id: memId(text), text })),
       skills: this.skills.map(({ text: _t, ...sk }) => sk),
@@ -251,7 +251,7 @@ export class DemoBot {
   private showHeld(it: BotPendingPost) {
     this.pending = this.pending.filter((x) => x !== it)
     const id = `sysbot:demo-held-${it.id}`
-    this.posts.set(id, { id, createdAt: now(), text: it.message, bot: { name: 'Mat', involve: 'propose', proposal: null, actions: [], state: null, heldAt: it.at,
+    this.posts.set(id, { id, createdAt: now(), text: it.message, bot: { name: 'Ace', involve: 'propose', proposal: null, actions: [], state: null, heldAt: it.at,
       choices: [{ id: 'a1', label: L('Archive the 3 cards', 'Die 3 Karten archivieren'), do: 'archive', cardId: 'demo-research' }] } })
     return id
   }

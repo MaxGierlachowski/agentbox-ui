@@ -1,10 +1,10 @@
-// The system bot "Mat" (ADR 0032) against the demo backend (/demo?bot=1: Mat switched on, a report in the Chat
+// The system bot "Ace" (ADR 0032) against the demo backend (/demo?bot=1: Ace switched on, a report in the Chat
 // tab that moved "Wochenbericht" to Done with undo, a question about "Logs vom Staging-Deploy prüfen" with the
-// proposal "Auf Done", its log, actions, rules and memory in Settings → Mat). Its posts carry its name and tile,
+// proposal "Auf Done", its log, actions, rules and memory in Settings → Ace). Its posts carry its name and tile,
 // never the user's; undo, yes, keep and later answer them; its thread opens with its message; Settings show
 // and edit it. With SHOTS_DIR set, the last tests write $SHOTS_DIR/<project>/<scheme>-<form>-<view>.png
 // (desktop 1440×900, phone 390×844, light and dark; docs/images/system-bot/). ADR 0034: a reply is a conversation
-// with Mat (demo post sysbot:demo-3 has one, with what he did); Settings show his skills and memory. ADR 0035:
+// with Ace (demo post sysbot:demo-3 has one, with what he did); Settings show his skills and memory. ADR 0035:
 // Datenquellen (off / read-only after confirming the tools), the migration note, his model from his profile.
 // 0.11.2: every source's tool list opens in every state; a server that marks all tools as writing says so;
 // /demo?bot=paused: runs paused after Hermes refused them (the note, the readable log, a settings change resumes).
@@ -34,11 +34,11 @@ async function context(browser: Browser, baseURL: string | undefined, colorSchem
 const row = (page: Page, id: string) => page.getByTestId(`quick-${id}`).filter({ visible: true })
 const board = (page: Page) => page.getByTestId('board-columns')
 
-test('Chat tab: Mat posts under his own name and tile, with what he did and the card', async ({ page }) => {
+test('Chat tab: Ace posts under his own name and tile, with what he did and the card', async ({ page }) => {
   await open(page)
   const report = row(page, REPORT)
   await expect(report).toBeVisible({ timeout: 20_000 })
-  await expect(report).toContainText('Mat')
+  await expect(report).toContainText('Ace')
   await expect(report).toContainText('System-Bot')
   await expect(report).not.toContainText('Du')
   await expect(report.getByTestId('bot-avatar')).toHaveText('M')
@@ -105,7 +105,7 @@ test('0.12.0: "Nein" drops a post', async ({ page }) => {
   await expect(page.getByTestId(`bot-choices-${DIGEST}`)).toHaveCount(0)
 })
 
-test('0.12.0: Settings → Mat shows the built-in rules locked, the user rules on top, and a Hermes change with before → after', async ({ page }) => {
+test('0.12.0: Settings → Ace shows the built-in rules locked, the user rules on top, and a Hermes change with before → after', async ({ page }) => {
   await open(page, 'settings=bot')
   const section = page.getByTestId('settings-section-bot')
   const builtin = section.getByTestId('bot-builtin')
@@ -120,9 +120,9 @@ test('0.12.0: Settings → Mat shows the built-in rules locked, the user rules o
   await section.getByTestId('bot-action-undo-demo-act-3').click()
   await expect(section.getByTestId('bot-action-undo-demo-act-3')).toHaveCount(0)
   // The bundled skill is locked: no switch, no delete.
-  await expect(section.getByTestId('bot-skill-locked-mat-basics')).toBeVisible()
-  await expect(section.getByTestId('bot-skill-enabled-mat-basics')).toHaveCount(0)
-  await expect(section.getByTestId('bot-skill-remove-mat-basics')).toHaveCount(0)
+  await expect(section.getByTestId('bot-skill-locked-ace-basics')).toBeVisible()
+  await expect(section.getByTestId('bot-skill-enabled-ace-basics')).toHaveCount(0)
+  await expect(section.getByTestId('bot-skill-remove-ace-basics')).toHaveCount(0)
 })
 
 test('0.12.1: a proposal held back by the budget: listed under Heute, "Jetzt zeigen" posts it marked as held back, "Verwerfen" drops it', async ({ page }) => {
@@ -151,7 +151,7 @@ test('0.12.1: learned rules show their origin and go with one click; rejected ru
   await open(page, 'settings=bot')
   const section = page.getByTestId('settings-section-bot')
   const rules = section.getByTestId('bot-rules')
-  await expect(rules).toContainText('von Mat gelernt, aus „Nächtliches Backup“', { timeout: 20_000 })
+  await expect(rules).toContainText('von Ace gelernt, aus „Nächtliches Backup“', { timeout: 20_000 })
   await expect(rules).toContainText('von dir')
   const rejected = section.getByTestId('bot-rejected')
   await expect(rejected).toContainText('Abgelehnte Regeln')
@@ -220,17 +220,17 @@ test('his thread opens with his message, under his name', async ({ page }) => {
   await row(page, REPORT).getByText('Der Wochenbericht ist vollständig', { exact: false }).click()
   const note = page.getByTestId('bot-note').filter({ visible: true })
   await expect(note).toBeVisible()
-  await expect(note).toContainText('Mat · System-Bot')
+  await expect(note).toContainText('Ace · System-Bot')
   await expect(note).toContainText('Als Nächstes: im Team-Channel teilen.')
 })
 
-test('Settings → Mat: switch, autonomy, limits, profile, rules, actions with undo, log; renaming shows everywhere', async ({ page }) => {
+test('Settings → Ace: switch, autonomy, limits, profile, rules, actions with undo, log; renaming shows everywhere', async ({ page }) => {
   await open(page, 'settings=bot')
-  await expect(page.getByTestId('settings-nav-bot')).toHaveText('Mat')
+  await expect(page.getByTestId('settings-nav-bot')).toHaveText('Ace')
   const section = page.getByTestId('settings-section-bot')
   await expect(section.getByTestId('bot-enabled')).toBeVisible()
   await expect(section.getByTestId('bot-autonomy-normal')).toHaveClass(/\bbg-muted\b/)
-  await expect(section.getByTestId('bot-profile')).toHaveText('default-mat')
+  await expect(section.getByTestId('bot-profile')).toHaveText('default-ace')
   await expect(section.getByTestId('bot-memory')).toContainText('Backup-Meldungen')
   await expect(section.getByTestId('bot-log')).toContainText('Tagesbudget')
   await expect(section.getByTestId('bot-log')).toContainText('Agent fertig; seit 10:12 keine Fehler')
@@ -258,7 +258,7 @@ test('Settings → Mat: switch, autonomy, limits, profile, rules, actions with u
   await expect(row(page, ASK)).toContainText('Otto')
 })
 
-test('phone: Mat in the Chat tab and Settings → Mat', async ({ browser }, info) => {
+test('phone: Ace in the Chat tab and Settings → Ace', async ({ browser }, info) => {
   const { ctx, page } = await context(browser, info.project.use.baseURL, 'light', 'phone')
   await open(page)
   await expect(row(page, ASK)).toBeVisible({ timeout: 20_000 })
@@ -269,7 +269,7 @@ test('phone: Mat in the Chat tab and Settings → Mat', async ({ browser }, info
   await ctx.close()
 })
 
-test('a conversation with Mat: the reply and his answer with what he did; a new reply goes to Mat, or to Hermes when switched', async ({ page }) => {
+test('a conversation with Ace: the reply and his answer with what he did; a new reply goes to Ace, or to Hermes when switched', async ({ page }) => {
   await open(page)
   await expect(row(page, CONVO)).toContainText('2 Antworten', { timeout: 20_000 })
   await open(page, `tab=chat&thread=${CONVO}`)
@@ -279,14 +279,14 @@ test('a conversation with Mat: the reply and his answer with what he did; a new 
   await expect(notes.filter({ hasText: 'Erledigt, die Karte steht auf Done.' })).toHaveCount(1)
   await expect(page.getByTestId('bot-note-actions').filter({ visible: true })).toContainText('Nach Done verschoben')
   await expect(page.getByTestId('bot-note-undo-demo-act-2').filter({ visible: true })).toBeVisible()
-  // Replies go to Mat by default; the switch sends to Hermes as a normal chat instead.
+  // Replies go to Ace by default; the switch sends to Hermes as a normal chat instead.
   const target = page.getByTestId('bot-reply-target').filter({ visible: true })
-  await expect(target).toContainText('Antwort geht an Mat')
+  await expect(target).toContainText('Antwort geht an Ace')
   await page.getByTestId('bot-handoff').filter({ visible: true }).click()
   await expect(target).toContainText('Antwort geht an Hermes, als normaler Chat')
   await page.getByTestId('bot-handoff').filter({ visible: true }).click()
-  await expect(target).toContainText('Antwort geht an Mat')
-  const input = page.getByPlaceholder('Mat antworten …').filter({ visible: true })
+  await expect(target).toContainText('Antwort geht an Ace')
+  const input = page.getByPlaceholder('Ace antworten …').filter({ visible: true })
   await input.fill('Bei Backups bitte nur Fehler melden.')
   await input.press('Enter')
   await expect(page.getByText('Bei Backups bitte nur Fehler melden.', { exact: true }).filter({ visible: true })).toBeVisible()
@@ -294,7 +294,7 @@ test('a conversation with Mat: the reply and his answer with what he did; a new 
   await expect(notes.filter({ hasText: 'So mache ich das ab jetzt' })).toHaveCount(1)
 })
 
-test('Settings → Mat: his skills (read, off, remove) and his memory (remove an entry)', async ({ page }) => {
+test('Settings → Ace: his skills (read, off, remove) and his memory (remove an entry)', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
   await open(page, 'settings=bot')
   const skills = page.getByTestId('bot-skills')
@@ -316,7 +316,7 @@ test('Settings → Mat: his skills (read, off, remove) and his memory (remove an
   await expect(memory).toContainText('Backup-Meldungen')
 })
 
-test('Settings → Mat → Datenquellen: off by default, read-only only after confirming the tool list; secrets and writes never (ADR 0035)', async ({ page }) => {
+test('Settings → Ace → Datenquellen: off by default, read-only only after confirming the tool list; secrets and writes never (ADR 0035)', async ({ page }) => {
   await open(page, 'settings=bot')
   const sources = page.getByTestId('bot-sources').filter({ visible: true })
   await expect(sources).toContainText('Datenquellen', { timeout: 20_000 })
@@ -391,7 +391,7 @@ test('paused after refusals: the note, the readable log; a settings change resum
   await page.clock.setFixedTime(FIXED)
   await page.goto('/demo?bot=paused&settings=bot')
   const note = page.getByTestId('bot-paused').filter({ visible: true })
-  await expect(note).toContainText('Mat pausiert bis', { timeout: 20_000 })
+  await expect(note).toContainText('Ace pausiert bis', { timeout: 20_000 })
   await expect(note).toContainText('permission_denied')
   const log = page.getByTestId('bot-log').filter({ visible: true })
   await expect(log).toContainText('Hermes hat den Lauf abgelehnt (permission_denied): die Verbindung zum Gateway darf in seiner Session nicht handeln')
@@ -401,19 +401,19 @@ test('paused after refusals: the note, the readable log; a settings change resum
   await expect(log).toContainText('Fortgesetzt')
 })
 
-test('Settings → Mat: the note after the 0.11.1 migration, dismissible; the model lives in his profile', async ({ page }) => {
+test('Settings → Ace: the note after the 0.11.1 migration, dismissible; the model lives in his profile', async ({ page }) => {
   await open(page, 'settings=bot')
   const note = page.getByTestId('bot-migration-note').filter({ visible: true })
   await expect(note).toContainText('eigenes Gedächtnis und eigene Skills', { timeout: 20_000 })
   await expect(note).toContainText('backup-0.11.1')
-  await expect(page.getByTestId('bot-settings').filter({ visible: true })).toContainText('Steht in seinem Hermes-Profil (default-mat)')
+  await expect(page.getByTestId('bot-settings').filter({ visible: true })).toContainText('Steht in seinem Hermes-Profil (default-ace)')
   await page.getByTestId('bot-migration-dismiss').filter({ visible: true }).click()
   await expect(note).toHaveCount(0)
 })
 
 for (const scheme of SCHEMES) {
   for (const form of Object.keys(FORMS) as (keyof typeof FORMS)[]) {
-    test(`${scheme} ${form}: screenshots of Mat's report, his question, a conversation, Settings → Mat (skills, memory, log) and the board`, async ({ browser }, info) => {
+    test(`${scheme} ${form}: screenshots of Ace's report, his question, a conversation, Settings → Ace (skills, memory, log) and the board`, async ({ browser }, info) => {
       test.skip(!process.env.SHOTS_DIR, 'only with SHOTS_DIR')
       test.setTimeout(120_000)
       const dir = `${process.env.SHOTS_DIR}/${info.project.name}`
@@ -440,20 +440,20 @@ for (const scheme of SCHEMES) {
       await shot('chat-conversation')
       await open(page, 'settings=bot')
       await expect(page.getByTestId('bot-settings').filter({ visible: true })).toBeVisible({ timeout: 20_000 })
-      await shot('settings-mat')
+      await shot('settings-ace')
       await page.getByTestId('bot-sources').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-sources')
+      await shot('settings-ace-sources')
       await page.getByTestId('bot-source-read-database').filter({ visible: true }).click()
       await page.getByTestId('bot-source-review-database').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-sources-review')
+      await shot('settings-ace-sources-review')
       await page.getByTestId('bot-source-cancel-database').filter({ visible: true }).click()
       await page.getByTestId('bot-source-toggle-secrets').filter({ visible: true }).click()
       await page.getByTestId('bot-source-tools-secrets').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-sources-tools')
+      await shot('settings-ace-sources-tools')
       await page.getByTestId('bot-source-toggle-secrets').filter({ visible: true }).click()
       await page.getByTestId('bot-source-toggle-warehouse').filter({ visible: true }).click()
       await page.getByTestId('bot-source-tools-warehouse').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-sources-none')
+      await shot('settings-ace-sources-none')
       await page.getByTestId('bot-source-toggle-warehouse').filter({ visible: true }).click()
       // 0.12.0: overrides on a source (one excluded, one allowed anyway), the built-in rules, a Hermes change.
       page.on('dialog', (d) => { void d.accept() })
@@ -462,31 +462,31 @@ for (const scheme of SCHEMES) {
       await page.getByTestId('bot-source-allow-tickets-update_issue').filter({ visible: true }).click()
       await expect(page.getByTestId('bot-source-group-mine-tickets').filter({ visible: true })).toContainText('update_issue')
       await page.getByTestId('bot-source-tools-tickets').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-sources-overrides')
+      await shot('settings-ace-sources-overrides')
       await page.getByTestId('bot-source-open-tickets').filter({ visible: true }).click()
       await page.getByTestId('bot-builtin').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-builtin')
+      await shot('settings-ace-builtin')
       // 0.12.1: learned rules with origin, rejected rules, held-back proposals.
       await page.getByTestId('bot-rejected').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-rules-rejected')
+      await shot('settings-ace-rules-rejected')
       await page.getByTestId('bot-pending-demo-pending-1').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-held')
+      await shot('settings-ace-held')
       await page.getByTestId('bot-actions').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-hermes-admin')
+      await shot('settings-ace-hermes-admin')
       await page.getByTestId('bot-profile-group').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-migration-note')
+      await shot('settings-ace-migration-note')
       await page.getByTestId('bot-skill-open-judging-board-events').filter({ visible: true }).click()
       await page.getByTestId('bot-skills').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-skills')
+      await shot('settings-ace-skills')
       await page.getByTestId('bot-memory').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-memory')
+      await shot('settings-ace-memory')
       await page.getByTestId('bot-log').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-log')
+      await shot('settings-ace-log')
       await page.goto('/demo?bot=paused&settings=bot')
       await expect(page.getByTestId('bot-paused').filter({ visible: true })).toBeVisible({ timeout: 20_000 })
-      await shot('settings-mat-paused')
+      await shot('settings-ace-paused')
       await page.getByTestId('bot-log').filter({ visible: true }).scrollIntoViewIfNeeded()
-      await shot('settings-mat-log-refused')
+      await shot('settings-ace-log-refused')
       // 0.12.1: a held-back proposal posted later says so.
       await page.goto('/demo?bot=held&tab=chat')
       const late = page.getByTestId('bot-held-sysbot:demo-held-demo-pending-1').filter({ visible: true })
@@ -507,7 +507,7 @@ for (const scheme of SCHEMES) {
       await page.getByTestId('bot-builtin').filter({ visible: true }).scrollIntoViewIfNeeded({ timeout: 20_000 })
       await page.mouse.move(0, 0)
       await page.waitForTimeout(400)
-      await page.screenshot({ path: `${dir}/${scheme}-${form}-settings-mat-builtin-en.png` })
+      await page.screenshot({ path: `${dir}/${scheme}-${form}-settings-ace-builtin-en.png` })
       await ctx.close()
     })
   }

@@ -16,7 +16,7 @@ import { t } from '@/lib/i18n'
 
 const STEPS = [
   { target: 'tab-board', title: 'Board', text: 'Jede Aufgabe ist eine Karte. Sie wandert von New über Doing bis Done, und du siehst immer, woran gerade gearbeitet wird und was auf dich wartet.' },
-  { target: 'tab-chat', title: 'Chat', text: 'Für schnelle Fragen, die keine eigene Karte brauchen. Hier meldet sich auch Mat, wenn etwas fertig ist oder du entscheiden sollst.' },
+  { target: 'tab-chat', title: 'Chat', text: 'Für schnelle Fragen, die keine eigene Karte brauchen. Hier meldet sich auch Ace, wenn etwas fertig ist oder du entscheiden sollst.' },
   { target: 'tab-inbox', title: 'Inbox', text: 'Alles, was auf dich wartet: Freigaben, Rückfragen und Berichte. Die Zahl zeigt, wie viele gerade offen sind.' },
   { target: 'tab-library', title: 'Skills & MCPs', text: 'Skills sind Anleitungen, MCPs sind Zugänge zu Diensten wie Kalender oder Mail. Hier schaltest du sie an und siehst, auf welchen Geräten sie bereitstehen.' },
   { target: 'plugins', title: 'Plugins', text: 'Plugins bringen eigene Tabs mit, zum Beispiel Mails. Weitere schaltest du unter Einstellungen › Plugins dazu.' },

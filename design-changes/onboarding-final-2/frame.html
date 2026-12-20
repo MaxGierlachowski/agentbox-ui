@@ -73,7 +73,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
 <div class="type">
 <div class="sc" id="t1"><span class="ln"><span>Dein</span></span><span class="ln"><span>Assistent.</span></span><span class="ln glow"><span>Denkt mit.</span></span><p class="sub">Agentbox erledigt Aufgaben für dich und meldet sich, wenn es dich braucht.</p></div>
 <div class="sc" id="t2"><span class="ln s"><span class="small">Du sagst,</span></span><span class="ln s"><span class="small glow">was du brauchst.</span></span><p class="sub">Daraus wird eine Karte. Dein Assistent kümmert sich.</p></div>
-<div class="sc" id="t3"><span class="ln s"><span class="small">Das ist <span class="glow">Mat.</span></span></span></div>
+<div class="sc" id="t3"><span class="ln s"><span class="small">Das ist <span class="glow">Ace.</span></span></span></div>
 <div class="sc" id="t4"><span class="ln s"><span class="small">Ordnung</span></span><span class="ln s"><span class="small glow">von Anfang an.</span></span><p class="sub">Labels sortieren deine Karten. Reisen, Haushalt, Familie.</p></div>
 <div class="sc" id="t5"><span class="ln s"><span class="small">Nur wenn es</span></span><span class="ln s"><span class="small glow">wirklich zählt.</span></span><p class="sub">Fertig, Frage oder Freigabe. Sonst bleibt es still.</p></div>
 <div class="sc" id="t6"><span class="ln"><span>Start</span></span><span class="ln glow"><span>klar.</span></span><p class="sub">Womit soll dein Assistent anfangen?</p></div>
@@ -88,7 +88,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
 <div id="s4"></div>
 <div id="s5">
 <div class="nt"><span class="ic">A</span><div style="flex:1"><small><span>AGENTBOX</span><span>jetzt</span></small><b>Tisch für Samstag</b><p>Reserviert für 19:30, vier Personen.</p></div></div>
-<div class="nt"><span class="ic" style="background:var(--color-warning);color:var(--color-onb-stage)">M</span><div style="flex:1"><small><span>MAT · FRAGE</span><span>vor 2 Min</span></small><b>Drei Hotels gefunden</b><p>Soll ich sie für dich vergleichen?</p></div></div>
+<div class="nt"><span class="ic" style="background:var(--color-warning);color:var(--color-onb-stage)">M</span><div style="flex:1"><small><span>ACE · FRAGE</span><span>vor 2 Min</span></small><b>Drei Hotels gefunden</b><p>Soll ich sie für dich vergleichen?</p></div></div>
 <div class="nt"><span class="ic" style="background:var(--color-success)">A</span><div style="flex:1"><small><span>AGENTBOX</span><span>vor 10 Min</span></small><b>Fertig: Wochenrückblick</b><p>Fünf Punkte für deine Woche.</p></div></div>
 </div>
 <div id="s6"><div class="trip"><div class="sky"></div><div class="sun" id="sun"></div>
@@ -96,7 +96,7 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
 <span class="tag"><i class="dot" style="background:var(--color-label-blue)"></i>Wochenende in Lissabon</span>
 <div id="slats"></div></div></div>
 </div>
-<div id="mat"><div class="who" id="m-who"><span>MAT</span><span id="mstate" style="color:var(--color-muted-foreground);font-weight:400;letter-spacing:.04em">hört zu</span></div><div id="m-cap"></div>
+<div id="ace"><div class="who" id="m-who"><span>ACE</span><span id="mstate" style="color:var(--color-muted-foreground);font-weight:400;letter-spacing:.04em">hört zu</span></div><div id="m-cap"></div>
 <div class="segc" id="m-seg"><i class="pill" id="pill"></i><div>Vorsichtig</div><div>Normal</div><div>Voll</div></div>
 <div class="desc" id="m-desc"><div id="d1">Fragt vor jeder Aktion.</div><div id="d2">Erledigt Kleinigkeiten selbst, fragt bei Wichtigem.</div></div>
 <div class="hl"><i class="dot" style="background:var(--color-label-teal)"></i>Hotels</div><div class="hl"><i class="dot" style="background:var(--color-label-blue)"></i>Flug</div><div class="hl"><i class="dot" style="background:var(--color-label-amber)"></i>Tisch</div>
@@ -115,7 +115,7 @@ const R=/render/.test(location.search),RM=matchMedia('(prefers-reduced-motion: r
 const go=()=>{if(R||RM){seek(RM?HOLD:0);return}const t0=performance.now()-START*1000;const f=n=>{seek((n-t0)/1000);requestAnimationFrame(f)};requestAnimationFrame(f)};
 document.fonts&&document.fonts.ready?document.fonts.ready.then(go):go();}
 const L=39.2,SC=[[0,5.6],[5.6,11.2],[11.2,23.2],[23.2,28.4],[28.4,33.6],[33.6,39.2]];
-const CAPS=[["Hallo, ich bin Mat. Ich behalte alles für dich im Blick.",12.6,15.1],["Wie viel soll ich selbst entscheiden?",15.2,18.2],["Große Aufgaben teile ich auf. Du bekommst Bescheid, wenn alles fertig ist.",18.3,23]];
+const CAPS=[["Hallo, ich bin Ace. Ich behalte alles für dich im Blick.",12.6,15.1],["Wie viel soll ich selbst entscheiden?",15.2,18.2],["Große Aufgaben teile ich auf. Du bekommst Bescheid, wenn alles fertig ist.",18.3,23]];
 const cv=document.querySelector('#c'),ctx=cv.getContext('2d',{willReadFrequently:true}),N=900;let PW,PH,PD,CHK=[],G;
 let ps=19;const prnd=()=>(ps=(ps*16807)%2147483647)/2147483647;
 const P=[...Array(N)].map((_,i)=>({sx:prnd(),sy:prnd(),d:prnd(),tw:prnd()*6.28,s:.6+prnd()*1.3,g:i%3,fy:1-2*(i+.5)/N,fa:i*2.39996}));
@@ -144,15 +144,15 @@ const sl=eio(pr(t,19,20))*(1-eio(pr(t,20.8,21.4)));
 if(sl>.05){ctx.strokeStyle=col[0];ctx.lineWidth=1;hl.forEach((o,k)=>{const n=hl[(k+1)%3];if(!PD&&k==2)return;ctx.globalAlpha=.25*sl;ctx.beginPath();ctx.moveTo(o[0],o[1]);ctx.lineTo(n[0],n[1]);ctx.stroke();const q=(t*.7+k/3)%1;ctx.globalAlpha=sl;ctx.fillStyle=col[1];ctx.beginPath();ctx.arc(lerp(o[0],n[0],q),lerp(o[1],n[1],q),2.5,0,6.283);ctx.fill()})}
 ctx.globalAlpha=1}
 CAPS.forEach(([c])=>{const d=document.createElement('div');d.className='cap';d.innerHTML=c.split(' ').map(w=>`<span>${w}</span>`).join(' ');document.querySelector('#m-cap').appendChild(d)});
-function mat(t){
-const [a3,b3]=SC[2],v=win(t,a3+.3,b3,.4,.5);S($('#mat'),{opacity:v,visibility:v>0?'visible':'hidden'});
+function ace(t){
+const [a3,b3]=SC[2],v=win(t,a3+.3,b3,.4,.5);S($('#ace'),{opacity:v,visibility:v>0?'visible':'hidden'});
 $$('#m-cap .cap').forEach((c,i)=>{const [,s,e]=CAPS[i];S(c,{opacity:win(t,s,e,.4,.4),transform:`translateY(${(1-eo(pr(t,s,s+.5)))*12}px)`});[...c.children].forEach((w,j)=>w.style.opacity=.18+.82*eo(pr(t,s+.3+j*.24,s+.55+j*.24)))});
 $('#mstate').textContent=speaking(t)>.5?'spricht …':'hört zu';
 const sv=win(t,15.8,18.2,.4,.5),sp=spr(t-15.8,.6,12);S($('#m-seg'),{opacity:sv,transform:`translateY(${(1-sp)*16}px)`});S($('#m-desc'),{opacity:sv});
 const seg=$('#m-seg'),ws=seg.clientWidth/3,mm=pr(t,16.8,17.7),ld=eio(cl(mm*1.35)),tr=eio(cl(mm*1.35-.35)),L1=3+ws*ld,L0=3+ws*tr;S($('#pill'),{left:Math.min(L0,L1)+'px',width:(ws-6+Math.abs(L1-L0))+'px'});
 const sw=eio(pr(t,17,17.6));S($('#d1'),{transform:`translateX(${-sw*30}px)`,opacity:1-sw});S($('#d2'),{transform:`translateX(${(1-sw)*30}px)`,opacity:sw});
 $$('#m-seg div').forEach((e,i)=>S(e,{color:i==(sw>.5?1:0)?'var(--color-primary-foreground)':'var(--color-muted-foreground)'}));
-const {c,hl,rh,R}=G,lab=$$('#mat .hl');
+const {c,hl,rh,R}=G,lab=$$('#ace .hl');
 hl.forEach((h,k)=>{const p=spr(t-19.9-k*.12,.6,12)*(1-eio(pr(t,20.7,21.2)));S(lab[k],{left:h[0]+'px',top:(h[1]+rh+14)+'px',opacity:cl(p),transform:`translateX(-50%) scale(${.8+.2*p})`})});
 const f=spr(t-22,.6,12)*(1-eio(pr(t,22.5,23)));S(lab[3],{left:c[0]+'px',top:(c[1]+R*.75+10)+'px',opacity:cl(f),transform:`translateX(-50%) scale(${.8+.2*f})`});
 }
@@ -172,7 +172,7 @@ SC.forEach((s,i)=>lines('t'+(i+1),t,s[0]+.15,s[1]));
 const [a2,b2]=SC[1],v2=win(t,a2,b2,.3,.5);S($('#s2'),{opacity:v2});
 $$('#s2 .card').forEach((c,i)=>{const z=+c.dataset.z,w=+c.dataset.w,ang=+c.dataset.a;const st=a2+.5+(2-i)*.06;const p=spr(t-st,z,w);const back=eio(pr(t,b2-1,b2-.2));const ap=lerp(p,0,back);const rise=eo(pr(t,a2,a2+.6));S(c,{transform:`translateY(${(1-rise)*80+(2-i)*-6}px) rotate(${-4+ (ang+4)*ap}deg) translateX(${(i-1)*ap*(D?70:34)}px)`,zIndex:i})});
 S($('#gh'),{opacity:pr(t,a2+.9,a2+1.4)*(1-pr(t,b2-1,b2-.6)),transform:'rotate(-3deg)'});
-mat(t);
+ace(t);
 const [a4,b4]=SC[3],v4=win(t,a4,b4,.2,.5);S(s4,{opacity:v4});const sw4=$('.stage').clientWidth;
 $$('#s4 .lab').forEach((e,i)=>{const col=i%2,row=Math.floor(i/2);const tx=sw4/2+(col?8:-8)-(col?0:e.offsetWidth)+ (row%2?18:-18),ty=(D?190:70)+row*52;const sx=sw4/2+scat[i][0]*sw4*.7,sy=ty+scat[i][1]*260;const p=spr(t-a4-.25-i*.09,.55,12),q=eio(pr(t,b4-1,b4-.3));const pp=lerp(p,0,q);const arc=Math.sin(cl(pp)*Math.PI)*-40;S(e,{transform:`translate(${lerp(sx,tx,pp)}px,${lerp(sy,ty,pp)+arc}px) rotate(${scat[i][2]*(1-pp)}deg)`,opacity:cl(pp*2)})});
 const [a5,b5]=SC[4];S($('#s5'),{opacity:win(t,a5,b5,.2,.5)});
@@ -180,7 +180,7 @@ $$('#s5 .nt').forEach((e,i)=>{const p=spr(t-a5-.4-i*.7,.5,12);const later=$$('#s
 const [a6,b6]=SC[5];S($('#s6'),{opacity:win(t,a6,b6,.2,.5)});
 $$('.slat').forEach((e,i)=>{const w=100/7;const p=eio(pr(t,a6+.4+i*.12,a6+1.1+i*.12))*(1-eio(pr(t,b6-1.2+i*.05,b6-.6+i*.05)));S(e,{left:(i*w+w/2*p)+'%',width:(w*(1-p))+'%',opacity:p>.98?0:1})});
 S($('#sun'),{transform:`translateY(${-30*eo(pr(t,a6+.8,a6+3))}px)`});
-S($('#sh'),{left:(((t*0.45)%1)*140-40)+'%'});$('#bl').textContent=t>=a6?'Aufgabe starten':(t>=SC[2][0]&&t<SC[3][0]?'Mat einschalten':'Fortfahren');if(t<SC[1][0])$('#bl').textContent="Los geht's";
+S($('#sh'),{left:(((t*0.45)%1)*140-40)+'%'});$('#bl').textContent=t>=a6?'Aufgabe starten':(t>=SC[2][0]&&t<SC[3][0]?'Ace einschalten':'Fortfahren');if(t<SC[1][0])$('#bl').textContent="Los geht's";
 }
 run(draw,L,1.4,3);
 </script></body></html>

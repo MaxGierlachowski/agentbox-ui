@@ -1,4 +1,4 @@
-// Settings → the system bot (ADR 0032), titled with its name (default "Mat"): the switch, its name, model
+// Settings → the system bot (ADR 0032), titled with its name (default "Ace"): the switch, its name, model
 // and autonomy, which events it hears and its limits; its Hermes profile, the rules it learned (editable),
 // its memory (read only), what it did (each action with undo) and its log. Since 0.11.1 (ADR 0035): the data
 // sources it may read (BotDataSources), its model read from and written into its profile, and a note after the
@@ -28,10 +28,10 @@ import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
 
-// The name the section list shows; the last one loaded (the backend keeps it, default "Mat").
-let shownName = 'Mat'
+// The name the section list shows; the last one loaded (the backend keeps it, default "Ace").
+let shownName = 'Ace'
 const nameListeners = new Set<(n: string) => void>()
-const setShownName = (n: string) => { shownName = n || 'Mat'; nameListeners.forEach((f) => f(shownName)) }
+const setShownName = (n: string) => { shownName = n || 'Ace'; nameListeners.forEach((f) => f(shownName)) }
 export const botName = () => shownName
 /** The bot's name for the section list, updated once Settings loaded it. */
 let nameLoaded = false
@@ -60,17 +60,17 @@ const OUTCOME: Record<string, string> = {
   restored: 'Wiederhergestellt', learned: 'Gelernt', migrated: 'Migriert', conversation: 'Gespräch', review: 'Rückblick',
   held: 'Zurückgehalten', expired: 'Verfallen', dropped: 'Verworfen', 'rule-rejected': 'Regel abgelehnt', 'rule-removed': 'Regel gelöscht',
 }
-/** A built-in rule in the UI language (0.12.1): German and English are kept in server/src/mat-policy.mjs. */
+/** A built-in rule in the UI language (0.12.1): German and English are kept in server/src/ace-policy.mjs. */
 export const builtinText = (r: BotBuiltinRule) => (lang === 'de' ? { title: r.title, text: r.textDe || r.text } : { title: r.titleEn || t(r.title), text: r.text })
 const builtinTitle = (list: BotBuiltinRule[] | undefined, id: string) => { const r = list?.find((x) => x.id === id); return r ? builtinText(r).title : id }
-/** Where a rule came from: by the user, or learned by Mat (from which event, by feedback or a run). */
+/** Where a rule came from: by the user, or learned by Ace (from which event, by feedback or a run). */
 export function ruleOrigin(r: BotRule, name: string) {
   if (r.by === 'user') return t('von dir')
   const o = r.origin
   if (!o) return t('von {name} gelernt', { name })
   return o.title ? t('von {name} gelernt, aus „{title}“', { name, title: o.title }) : t('von {name} gelernt', { name })
 }
-/** Why the post policy did not post (server/src/mat-policy.mjs judge), in German. */
+/** Why the post policy did not post (server/src/ace-policy.mjs judge), in German. */
 const DOWNGRADED: Record<string, string> = {
   'FYI/status ("no action needed") is never a post': 'FYI/Status ist nie ein Post',
   'acted within autonomy: logged, not posted': 'selbst erledigt, nur im Log',
@@ -287,7 +287,7 @@ export function SystemBotSection() {
         ))}
       </SettingsGroup>
 
-      <SettingsGroup title={t('Grundregeln (eingebaut)')} description={t('Gehören zu Agentbox UI und gelten in jedem Lauf von {name}. Sie stehen in seiner SOUL und seinem Skill mat-basics und werden bei jedem Start wiederhergestellt; ändern lassen sie sich nicht. Deine eigenen Regeln kommen darunter dazu.', { name: bot.name })} testID="bot-builtin">
+      <SettingsGroup title={t('Grundregeln (eingebaut)')} description={t('Gehören zu Agentbox UI und gelten in jedem Lauf von {name}. Sie stehen in seiner SOUL und seinem Skill ace-basics und werden bei jedem Start wiederhergestellt; ändern lassen sie sich nicht. Deine eigenen Regeln kommen darunter dazu.', { name: bot.name })} testID="bot-builtin">
         {(status.builtin || []).map((r) => {
           const b = builtinText(r)
           return (

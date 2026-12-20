@@ -24,7 +24,7 @@ export default function SettingsScreen() {
   const wide = layoutFor(useWindowDimensions().width) === 'desktop'
   const insets = useSafeAreaInsets()
   const plugins = useStore((s) => s.plugins.length)
-  useBotName() // the bot's section shows its name (default "Mat")
+  useBotName() // the bot's section shows its name (default "Ace")
   useEffect(() => {
     if (!wide) return
     showSettings(sec)

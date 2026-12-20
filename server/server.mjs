@@ -57,9 +57,9 @@ import { LiveStream, buildReader } from './src/live.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
 import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, shouldNotifyMcpReload, writeDiscovery } from './src/mcp-register.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
-import { relayCheck } from './src/mat-policy.mjs';
+import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
-import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureMatBasics, listBotSkills, memoryEntries, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
+import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureAceBasics, listBotSkills, memoryEntries, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
 import { grantedSources, listDataSources, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, writeState as writeBotState } from './src/system-bot-sources.mjs';
 import { listToolsForGrant } from './src/library/probe.mjs';
 import { fileURLToPath } from 'node:url';
@@ -130,7 +130,7 @@ const MCP_TOKEN_PATH = path.join(cfg.dataDir, MCP_TOKEN_FILE);
 const MCP_TOKEN = ensureMcpToken(MCP_TOKEN_PATH);
 // The Chat tab's sessions (ADR 0022): marked when created, never board cards.
 const quick = new QuickChats(cfg.dataDir);
-// Runtime settings from the app (Settings → Mat): the default chat model and the system bot (ADR 0032).
+// Runtime settings from the app (Settings → Ace): the default chat model and the system bot (ADR 0032).
 const settings = new Settings(cfg.dataDir, { onChange: (now, before) => systemBotSettingsChanged(now, before) });
 // A chat's model: the pick of the new-chat dialog, else the default from Settings, else the gateway's own.
 const chatModel = (pick) => ({ ...modelChoice(settings.models.chat), ...modelChoice(pick) });
@@ -146,11 +146,11 @@ const BOT_POST = 'sysbot:';
 const isBotPost = (id) => typeof id === 'string' && id.startsWith(BOT_POST);
 // Runs of the bot waiting for their reply: sessionId -> { text, resolve, timer }.
 const botWaiters = new Map();
-// The bot's own Hermes profile, <profile>-mat next to the served one (created on first use, ADR 0032).
+// The bot's own Hermes profile, <profile>-ace next to the served one (created on first use, ADR 0032).
 const botProfile = { name: botProfileName(profileOf(HERMES_HOME)), home: path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME))), mode: 'off', error: null, failedAt: 0 };
-// Mat's local Hermes administration (ADR 0037): Hermes' own CLI, fixed argv, the profile's HERMES_HOME.
+// Ace's local Hermes administration (ADR 0037): Hermes' own CLI, fixed argv, the profile's HERMES_HOME.
 const hermesAdmin = new HermesAdmin({ bin: cfg.library.hermesBin, homes: () => ({ served: HERMES_HOME, own: fs.existsSync(botProfile.home) ? botProfile.home : null }) });
-// 0.12.1: Mat administers Agentbox UI itself too: settings, plugins, the served profile's skills (made on first use:
+// 0.12.1: Ace administers Agentbox UI itself too: settings, plugins, the served profile's skills (made on first use:
 // settings, the plugin host and the library exist by then).
 let agentboxAdminObj = null;
 const agentboxAdmin = () => (agentboxAdminObj ||= new AgentboxAdmin({ settings, plugins, library, target: () => servedTarget(), backupDir: path.join(cfg.dataDir, 'system-bot-backups') }));
@@ -1403,14 +1403,14 @@ function observeCard(card) {
 }
 
 // ---------- the system bot (src/system-bot.mjs, ADR 0032) ----------
-// Shown under the name from Settings (default "Mat"); internally `system-bot`. Its runs are sessions in its own
-// Hermes profile (<profile>-mat): own SOUL, memory and skills, the same tools as the served profile (cloned
+// Shown under the name from Settings (default "Ace"); internally `system-bot`. Its runs are sessions in its own
+// Hermes profile (<profile>-ace): own SOUL, memory and skills, the same tools as the served profile (cloned
 // config), the board tools pointed at this board with the bot's own token. When that profile cannot be made, it
 // runs in the served profile (fallback, shown in Settings).
 const BOT_RUN_TIMEOUT = 10 * 60e3;
 let botProfileBusy = null;
 /** The bot's profile name once it exists (created through the gateway on first use), null in fallback. */
-// The bot's profile, made Mat's own (ADR 0034, 0035), once per process and after the profile is created:
+// The bot's profile, made Ace's own (ADR 0034, 0035), once per process and after the profile is created:
 //   1. a profile from 0.11.0 (or a clone whose reset did not finish) is reset once: the user's memory and skills
 //      out (backup-0.11.1/), see resetFromClone;
 //      0.11.2: what a 0.11.1 migration left in USER.md goes too (resetLeftoverUser);
@@ -1423,7 +1423,7 @@ function prepareBotProfile({ fresh = false } = {}) {
   try {
     if (fresh || needsReset(botProfile.home)) {
       const r = resetFromClone(botProfile.home, HERMES_HOME, { fresh });
-      console.log(`${tag} ${fresh ? 'new profile made Mat\'s own' : 'migrated to 0.11.1 (backup in backup-0.11.1/, config.yaml.pre-0.11.1)'}: memory ${r.memoryRemoved} removed / ${r.memoryKept} kept, USER.md ${r.userRemoved} removed, skills ${r.skillsMoved.length} ${fresh ? 'removed' : 'moved'} / ${r.skillsKept.length} kept (${r.skillsKept.join(', ') || '-'}), ${r.usageDropped} usage records dropped${r.ledger ? ', curator ledger moved' : ''}`);
+      console.log(`${tag} ${fresh ? 'new profile made Ace\'s own' : 'migrated to 0.11.1 (backup in backup-0.11.1/, config.yaml.pre-0.11.1)'}: memory ${r.memoryRemoved} removed / ${r.memoryKept} kept, USER.md ${r.userRemoved} removed, skills ${r.skillsMoved.length} ${fresh ? 'removed' : 'moved'} / ${r.skillsKept.length} kept (${r.skillsKept.join(', ') || '-'}), ${r.usageDropped} usage records dropped${r.ledger ? ', curator ledger moved' : ''}`);
     }
     const leftover = resetLeftoverUser(botProfile.home);
     if (leftover != null) console.log(`${tag} USER.md: ${leftover ? `${leftover} entries left from the clone removed (backup in backup-0.11.1/)` : 'nothing left from the clone'} (0.11.2)`);
@@ -1436,13 +1436,13 @@ function prepareBotProfile({ fresh = false } = {}) {
 }
 prepareBotProfile();
 
-// The built-in rules (ADR 0037) in Mat's profile: the managed block of SOUL.md and the bundled mat-basics skill,
+// The built-in rules (ADR 0037) in Ace's profile: the managed block of SOUL.md and the bundled ace-basics skill,
 // put back on every start and before every run when they were edited, switched off or removed.
 function assertBuiltins() {
   if (!fs.existsSync(botProfile.home)) return;
   const tag = `system-bot: ${botProfile.name}:`;
   try {
-    if (ensureMatBasics(botProfile.home)) console.log(`${tag} built-in skill mat-basics restored`);
+    if (ensureAceBasics(botProfile.home)) console.log(`${tag} built-in skill ace-basics restored`);
     if (ensureBotSoul(botProfile.home, settings.systemBot.name)) console.log(`${tag} built-in rules in SOUL.md restored`);
   } catch (err) { console.warn(`${tag} built-in rules: ${err.message}`); }
 }
@@ -1471,7 +1471,7 @@ async function ensureBotProfile() {
       console.log(`system-bot: created Hermes profile ${botProfile.name}`);
       systemBot?.resume('profile');
       prepareBotProfile({ fresh: true });
-      // The model the user picked for Mat before the profile existed goes into it.
+      // The model the user picked for Ace before the profile existed goes into it.
       if (settings.models.systemBot) try { writeBotModel(botProfile.home, settings.models.systemBot, HERMES_HOME); } catch (err) { console.warn(`system-bot: model: ${err.message}`); }
       ensureMcp();
     } catch (err) {
@@ -1501,7 +1501,7 @@ async function botRun({ prompt, title, model, provider }) {
 }
 
 /**
- * The model judge of a rule Mat wants to keep (0.12.1): one hidden session in his profile WITHOUT tools
+ * The model judge of a rule Ace wants to keep (0.12.1): one hidden session in his profile WITHOUT tools
  * (`toolsets: []`), the check prompt, the reply text (null on timeout or error).
  */
 async function botJudge(prompt) {
@@ -1634,7 +1634,7 @@ function botResolved(cardId, since) {
   return null;
 }
 
-/** On every card change: Mat's open posts about it are withdrawn once it is resolved (ADR 0037). */
+/** On every card change: Ace's open posts about it are withdrawn once it is resolved (ADR 0037). */
 function botWithdrawCheck(card) {
   if (!systemBot?.hasOpen(card.id)) return;
   for (const p of systemBot.openPosts(card.id)) {
@@ -1644,7 +1644,7 @@ function botWithdrawCheck(card) {
   }
 }
 
-/** Archives one of Mat's posts because it was resolved (state 'withdrawn', with why); undone by restoring it. */
+/** Archives one of Ace's posts because it was resolved (state 'withdrawn', with why); undone by restoring it. */
 function botWithdrawPost(postId, reason) {
   const q = quick.get(postId);
   if (!q || q.author !== BOT_ACTOR || archives.get(postId) || (q.bot?.state && q.bot.state !== 'later')) return false;
@@ -1774,7 +1774,7 @@ systemBot = new SystemBot(cfg.dataDir, {
   fresh: ({ cardId, since }) => botResolved(cardId, since),
   judgeRule: (prompt) => botJudge(prompt),
   withdraw: (postId, reason) => botWithdrawPost(postId, reason),
-  // Runs paused after gateway refusals in a row: one inbox entry per streak (the note is in Settings → Mat).
+  // Runs paused after gateway refusals in a row: one inbox entry per streak (the note is in Settings → Ace).
   paused: (pz) => {
     const name = settings.systemBot.name;
     const code = `${pz.code}${pz.detail ? `: ${pz.detail}` : ''}`;
@@ -1838,7 +1838,7 @@ function botAllowCtx(p) {
 
 /**
  * The built-in rule "relay" (0.12.1) on a message of the bot into a card: it must not claim an approval the user
- * never gave (the user's own words: the card thread, the conversation with Mat); sent only because it relays the
+ * never gave (the user's own words: the card thread, the conversation with Ace); sent only because it relays the
  * user's instruction (autonomy normal, no conversation), it must quote the user's words. Null when fine.
  */
 function botRelayRefusal(method, p, body, ctx) {
@@ -1869,7 +1869,7 @@ async function hermesAdminRoute(req, p, url) {
   return { ok: true, change: r.kind, target: r.target, before: r.before ?? null, after: r.after ?? null, undoable: !!r.undo, actionId: a.id };
 }
 
-/** Mat's administration of Agentbox UI itself (0.12.1, src/agentbox-admin.mjs); writes go into his action log. */
+/** Ace's administration of Agentbox UI itself (0.12.1, src/agentbox-admin.mjs); writes go into his action log. */
 async function agentboxAdminRoute(req, p, url) {
   const ab = agentboxAdmin();
   const body = req.method === 'POST' ? (req.jsonBody || {}) : {};
@@ -1917,7 +1917,7 @@ function cardBefore(cardId) {
 
 /**
  * One action button of a post, done for the user (ADR 0037): the user asked for it by tapping it, so it runs
- * whatever the autonomy level; recorded in Mat's action log (by the user's tap) with undo where there is one.
+ * whatever the autonomy level; recorded in Ace's action log (by the user's tap) with undo where there is one.
  * Returns a short text of what happened.
  */
 async function executePostAction(postId, act, actor) {
@@ -1963,7 +1963,7 @@ async function executePostAction(postId, act, actor) {
   }
 }
 
-/** A change of Hermes (ADR 0037) in Mat's action log: before/after, with its undo. */
+/** A change of Hermes (ADR 0037) in Ace's action log: before/after, with its undo. */
 function recordAdmin(r, actor, postId = null) {
   const a = systemBot.recordAction({ kind: 'hermes', cardId: null, title: `${r.kind} · ${r.target}`, before: { op: r.kind, target: r.target, was: r.before ?? null, now: r.after ?? null, undo: r.undo || null }, undoable: !!r.undo, detail: adminDetail(r) });
   if (postId) a.postId = postId;
@@ -2131,7 +2131,7 @@ function botSources() {
   try { return fs.existsSync(botProfile.home) ? grantedSources(botProfile.home) : []; } catch { return []; }
 }
 
-/** Settings → Mat: status, log, actions, rules, the profile and what its Hermes memory holds. */
+/** Settings → Ace: status, log, actions, rules, the profile and what its Hermes memory holds. */
 function botStatusView() {
   const own = fs.existsSync(botProfile.home);
   const entries = own ? memoryEntries(botProfile.home) : [];
@@ -2148,14 +2148,14 @@ function botStatusView() {
     migration: mig && !mig.fresh && !state.migrationNoteDismissed ? { version: mig.version, at: mig.at, memoryRemoved: mig.memoryRemoved + (mig.userRemoved || 0), skillsMoved: mig.skillsMoved.length, backup: mig.backup } : null,
   };
 }
-/** The settings as the app sees them: Mat's model is the one in his profile once it exists (ADR 0035). */
+/** The settings as the app sees them: Ace's model is the one in his profile once it exists (ADR 0035). */
 function settingsData() {
   const own = fs.existsSync(botProfile.home) ? readBotModel(botProfile.home) : null;
   return own ? { ...settings.data, models: { ...settings.data.models, systemBot: { model: own.model, provider: own.provider || '' } } } : settings.data;
 }
 const settingsView = () => ({ settings: settingsData(), systemBot: botStatusView() });
 
-// Tool lists from a connection test (Settings → Mat → Datenquellen → "Tools laden"), per served-profile server.
+// Tool lists from a connection test (Settings → Ace → Datenquellen → "Tools laden"), per served-profile server.
 const botProbed = {};
 /** The served profile's library target (for the connection test of one of its MCP servers). */
 const servedTarget = () => library?.targets?.find((t) => t.kind === 'hermes' && (() => { try { return fs.realpathSync(t.root) === fs.realpathSync(HERMES_HOME); } catch { return false; } })()) || null;
@@ -2403,7 +2403,7 @@ const server = http.createServer(async (req, res) => {
     const toolToken = auth.via === 'mcp' || auth.via === BOT_ACTOR;
     // Who is asking, for the MCP server's tool list: the bot gets its Hermes administration tools too.
     if (p === '/api/mcp/info' && req.method === 'GET') return send(res, 200, { bot: auth.via === BOT_ACTOR, profile: PROFILE });
-    // ---- Mat's local Hermes administration (ADR 0037): his token only, logged with before/after and undo ----
+    // ---- Ace's local Hermes administration (ADR 0037): his token only, logged with before/after and undo ----
     if (p.startsWith('/api/admin/hermes/')) {
       if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers Hermes through this route' });
       try { return send(res, 200, await hermesAdminRoute(req, p, url)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
@@ -2485,7 +2485,7 @@ const server = http.createServer(async (req, res) => {
       pushInbox();
       return send(res, 200, { ok: true, removed, unread: inbox.unread(inboxVisible) });
     }
-    // The assistant's own learning loop: one entry per post of Mat's own, its 👍/👎 (or none) and
+    // The assistant's own learning loop: one entry per post of Ace's own, its 👍/👎 (or none) and
     // whether the ignored-post nudge (`SystemBot#checkIgnored`) was ever offered for it.
     if (p === '/api/feedback' && req.method === 'GET') {
       return send(res, 200, { reactions: systemBot.feedback() });
@@ -2699,13 +2699,13 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { item });
     }
 
-    // ---- Settings → Mat: the default chat model and the system bot (ADR 0032); people only ----
+    // ---- Settings → Ace: the default chat model and the system bot (ADR 0032); people only ----
     if (p === '/api/settings' || p.startsWith('/api/system-bot')) {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });
       if (p === '/api/settings' && req.method === 'GET') return send(res, 200, settingsView());
       if (p === '/api/settings' && req.method === 'PUT') {
         const patch = await readJson(req);
-        // Mat's model lives in his profile (ADR 0035): written there; settings keep it for the fallback mode.
+        // Ace's model lives in his profile (ADR 0035): written there; settings keep it for the fallback mode.
         if (patch?.models && typeof patch.models === 'object' && 'systemBot' in patch.models && fs.existsSync(botProfile.home)) {
           try {
             const m = writeBotModel(botProfile.home, patch.models.systemBot || null, HERMES_HOME);
@@ -2717,7 +2717,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, settingsView());
       }
       if (p === '/api/system-bot' && req.method === 'GET') return send(res, 200, botStatusView());
-      // ---- Datenquellen: the served profile's MCP servers, off or read-only in Mat's profile (ADR 0035) ----
+      // ---- Datenquellen: the served profile's MCP servers, off or read-only in Ace's profile (ADR 0035) ----
       if (p === '/api/system-bot/sources' && req.method === 'GET') {
         return send(res, 200, { profile: botProfile.name, own: fs.existsSync(botProfile.home), sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
       }
@@ -2774,7 +2774,7 @@ const server = http.createServer(async (req, res) => {
         systemBot.setRules(rules);
         return send(res, 200, botStatusView());
       }
-      // One rule removed with one click (0.12.1), e.g. a rule Mat learned that does not fit.
+      // One rule removed with one click (0.12.1), e.g. a rule Ace learned that does not fit.
       if ((m = p.match(/^\/api\/system-bot\/rules\/([0-9a-f-]{36})$/)) && req.method === 'DELETE') {
         if (!systemBot.removeRule(m[1])) return send(res, 404, { error: 'not found' });
         console.log(`system-bot: rule removed (${actor})`);

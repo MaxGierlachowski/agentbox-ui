@@ -396,16 +396,16 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
   are recorded with `by: "mcp"`.
 - **By hand:** `agentbox-ui mcp` speaks MCP on stdin/stdout for the profile in `HERMES_HOME`.
 
-## The system bot "Mat"
+## The system bot "Ace"
 
 An assistant that watches everything and only speaks up when you should know or decide something. Off by
-default: **Settings → Mat**. Decision and details: [ADR 0032](decisions/0032-system-bot.md), conversations and self-improvement: [ADR 0034](decisions/0034-mat-conversations-and-self-improvement.md).
+default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-system-bot.md), conversations and self-improvement: [ADR 0034](decisions/0034-ace-conversations-and-self-improvement.md).
 
-![Mat in the Chat tab: a report with undo and a question with buttons](images/system-bot/chromium/light-desktop-chat-question.png)
+![Ace in the Chat tab: a report with undo and a question with buttons](images/system-bot/chromium/light-desktop-chat-question.png)
 
-![A conversation with Mat: his answer with the action he took and undo](images/system-bot/chromium/light-desktop-chat-conversation.png)
+![A conversation with Ace: his answer with the action he took and undo](images/system-bot/chromium/light-desktop-chat-conversation.png)
 
-![Settings → Mat: skills he wrote himself and his memory](images/system-bot/chromium/light-desktop-settings-mat-skills.png)
+![Settings → Ace: skills he wrote himself and his memory](images/system-bot/chromium/light-desktop-settings-ace-skills.png)
 
 - **Hears every event:** cards changing column (and who moved them), finished or stuck chats, Paseo agents
   (done, error, usage limit, permission), every inbox entry (cron, webhooks, `notify`, plugins, an expired
@@ -418,24 +418,24 @@ default: **Settings → Mat**. Decision and details: [ADR 0032](decisions/0032-s
   Below the *minimum confidence* (70 %) he undoes his own step and asks instead.
 - **In the Chat tab** under his name and tile, with a *System-Bot* or *Frage* badge, what he did, the card
   (tap opens it) and buttons: **Undo** on a report; **the proposal**, **Keep** and **Later** (3 h) on a
-  question. A reply in his thread is a **conversation with Mat**: he answers there
+  question. A reply in his thread is a **conversation with Ace**: he answers there
   under his name, in his own profile, and can act on what you said (same autonomy, log and undo); follow-up
   replies stay in the same conversation. *Als normalen Chat fortsetzen* above the composer hands it over to
   a normal chat instead. His posts are never board cards.
 - **Not noisy:** a daily budget (10 posts, then only the log), a pause per card (10 min, questions pass), no
   repeats within 7 days, quiet hours without push (22:00–07:00). Push switch: *Settings → Notifications →
-  Mat in the Chat tab*.
+  Ace in the Chat tab*.
 - **Learns:** undo, Yes / Keep / Later and your own moves after his become rules. Settings list them
   (edit, delete, add your own). On top, Hermes' own background review runs after every conversation and
-  feedback run and writes his **memory and skills**: *Settings → Mat → Skills von Mat* (read, switch off,
+  feedback run and writes his **memory and skills**: *Settings → Ace → Skills von Ace* (read, switch off,
   remove) and *Gedächtnis* (read, remove entries). Tell him "don't ask me that, just move it to Done" once,
   and the next similar card he moves and reports instead of asking.
-- **His own Hermes profile** (`<profile>-mat`, own SOUL, memory and skills, created through the gateway); his
+- **His own Hermes profile** (`<profile>-ace`, own SOUL, memory and skills, created through the gateway); his
   runs never show in your chats, on the board or in the inbox. If the profile cannot be created he runs in a
   fallback mode in your profile (Settings say why).
-- **Everything logged:** *What Mat did* (each action with undo) and the *Log* of his runs, the silent ones
+- **Everything logged:** *What Ace did* (each action with undo) and the *Log* of his runs, the silent ones
   too, with the reason and confidence.
-- **Name:** one setting (default "Mat"); the Chat tab, Settings and push use it.
+- **Name:** one setting (default "Ace"); the Chat tab, Settings and push use it.
 
 ## Plugins
 

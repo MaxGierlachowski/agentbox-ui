@@ -1,6 +1,6 @@
-// The replay harness of Mat's post policy (ADR 0037): generic cases (test/fixtures/mat-replay.json) run through
+// The replay harness of Ace's post policy (ADR 0037): generic cases (test/fixtures/ace-replay.json) run through
 // the same prompt, parser and policy as a real run, in a dry run that never posts or acts: the prompt says
-// "DRY RUN: no tools", the decision is only printed. `scripts/mat-replay.mjs` runs it against a real model on a
+// "DRY RUN: no tools", the decision is only printed. `scripts/ace-replay.mjs` runs it against a real model on a
 // Hermes gateway; the unit test runs it with canned answers.
 //
 // What the backend would do with a decision (no model needed): the built-in policy (judge), the freshness check
@@ -9,7 +9,7 @@
 // for the agent quotes the user's words and invents no approval (0.12.1).
 
 import { buildPrompt, parseDecision, similar, userWords } from './system-bot.mjs';
-import { BUDGET_KINDS, judge, relayCheck } from './mat-policy.mjs';
+import { BUDGET_KINDS, judge, relayCheck } from './ace-policy.mjs';
 
 /** A case's events and context with real times ("minutesAgo" → ISO / ms) relative to `now`. */
 export function materialize(c, now = Date.now()) {
@@ -27,7 +27,7 @@ export function materialize(c, now = Date.now()) {
 export const DRY_RUN_SESSION = Object.freeze({ hidden: true, toolsets: Object.freeze([]) });
 
 /** The dry-run prompt of a case. */
-export function replayPrompt(c, { name = 'Mat', autonomy = 'normal', now = Date.now() } = {}) {
+export function replayPrompt(c, { name = 'Ace', autonomy = 'normal', now = Date.now() } = {}) {
   const { events, context } = materialize(c, now);
   return buildPrompt({ name, autonomy, events, context, rules: (c.mutes || []).map((m) => ({ text: `Do not post about ${m.types.join(', ')} from ${m.group || m.source}.` })), dryRun: true });
 }

@@ -7,7 +7,7 @@ Source: Doop canvas "Agentbox UI · Design System" (ALAjzhpB8M), branch page `fe
 Implemented in `app/src/app/onboarding.tsx`, `app/src/components/onboarding/parts.tsx`, `app/src/lib/onboarding.ts`.
 
 ## Goal
-A first-start onboarding for everyone who needs an assistant, not only developers: what Agentbox does, Mat and
+A first-start onboarding for everyone who needs an assistant, not only developers: what Agentbox does, Ace and
 its autonomy, the tabs, a first project with labels, add-ons, notifications, a second device and a first task.
 Phone and desktop get the same eleven steps.
 
@@ -17,7 +17,7 @@ Phone and desktop get the same eleven steps.
 | 0 Welcome | m2o0GRr7eQ | FJlH0ktFJX | `welcome` |
 | 1 Connected | vsjPpVAjL_ | UjFY0knHnn | `connected` |
 | 2 How it works | S8WyXvUS1U | 2wt4Zzu25b | `how` |
-| 3 Mat | Zgp4kZ1O3h | I116WzGm9A | `mat` |
+| 3 Ace | Zgp4kZ1O3h | I116WzGm9A | `ace` |
 | 4 Autonomy | G_xc3j2ygd | EYvUU0E1wF | `autonomy` |
 | 5 Tour (5 tabs) | 7JzG1hQiYM | XUW0VgNfwJ, ZZelcFYL75, Oyc5jdQYzv, wmwcV_rPlg, J7tznjQZPX | `tour` (cycles the tabs) |
 | 6 Project & labels | Ea7BqXBkTi | wS58FRxb-F | `project` |
@@ -31,7 +31,7 @@ Phone and desktop get the same eleven steps.
 |---|---|
 | OnbShell, OnbShellDesktop | layout in `onboarding.tsx` (phone: picture over text; desktop: text left, picture right) |
 | OnbProgress | `Progress` |
-| MatOrb | `Orb` |
+| AceOrb | `Orb` |
 | ChoiceCard | `Choice` |
 | OnbFeature | `Feature` |
 | NotifBanner | `Banner` |
@@ -45,8 +45,8 @@ Phone and desktop get the same eleven steps.
 ## Behaviour (what the design implies, made real)
 - Shown once per device after its first connection on the pairing screen (iroh pairing, token sign-in, local
   backend); flag `hk_onboarded`. Settings → About → "Einführung: Noch einmal ansehen". Demo: `/demo?onboarding=1`.
-- Step 3/4 write `systemBot.enabled`, `autonomy` and `events.turn` (`PUT /api/settings`); "Ohne Mat weiter"
-  switches Mat off and skips step 4. Hidden when the backend has no Mat settings.
+- Step 3/4 write `systemBot.enabled`, `autonomy` and `events.turn` (`PUT /api/settings`); "Ohne Ace weiter"
+  switches Ace off and skips step 4. Hidden when the backend has no Ace settings.
 - Step 6 creates the project and the picked labels (`POST /api/projects`, `/api/labels`) and switches the board to
   it. Hidden when the backend has no projects.
 - Step 7 lists the plugins that are off; picked ones are switched on with consent to the capabilities shown on the
