@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.mjs';
-import { formatCursor, parseCursor, sessionPage } from '../src/session-page.mjs';
+import { emptyShell, formatCursor, parseCursor, sessionPage } from '../src/session-page.mjs';
 
 const SYSTEM = new Set(['cron', 'tool', 'subagent', 'oneshot', 'webhook', 'kanban', 'api_server']);
 const NOW = 1_800_000_000;
@@ -104,6 +104,20 @@ test('cron deliveries mirrored into a chat, empty cron shells, hidden and archiv
   try {
     assert.deepEqual(page(store, 'limit=10').sessions.map((s) => s.id), ['chat']);
     assert.deepEqual(page(store, 'limit=10&system=1').sessions.map((s) => s.id), ['shell-new', 'chat', 'mirror']);
+  } finally { cleanup(); }
+});
+
+test('empty untitled chats from other Hermes clients stay out after 10 min; our own cards and titled ones stay', () => {
+  const { store, cleanup } = fixture((add) => {
+    add('chat', 'local', NOW - 100);
+    add('empty-old', 'local', NOW - 3600, { title: null, messages: 0, ended: null });
+    add('empty-new', 'local', NOW - 60 + 60, { title: null, messages: 0, ended: null }); // opened a minute ago
+    add('empty-titled', 'local', NOW - 3600, { title: 'Plan the trip', messages: 0, ended: null });
+    add('empty-ours', 'local', NOW - 7200, { title: null, messages: 0, ended: null });
+  });
+  const isEmptyShell = (row) => emptyShell(row, { systemSources: SYSTEM, ours: row.id === 'empty-ours', now: NOW });
+  try {
+    assert.deepEqual(page(store, 'limit=10', { isEmptyShell }).sessions.map((s) => s.id), ['empty-new', 'chat', 'empty-titled', 'empty-ours']);
   } finally { cleanup(); }
 });
 
