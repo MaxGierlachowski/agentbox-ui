@@ -246,6 +246,57 @@ test('limits: budget per day (proposals and releases only), pause per key (not f
   assert.deepEqual(r.bot.limit({ key: 'other', fingerprint: 'f6', involve: 'propose' }), { action: 'post', push: false });
 });
 
+test('limits: an ask is blocked for 24h by identity (cardId) alone, not by the question text', () => {
+  const r = rig({});
+  // a stored prior ask with no `message` field at all.
+  r.bot.data.posts.push({ at: NOON, key: 'card:c1', postId: 'sysbot:a', fingerprint: 'fOld', involve: 'ask', cardId: 'c1' });
+  r.posted.add('sysbot:a');
+  // same card, now with a message - identity-only must still refuse.
+  assert.equal(r.bot.limit({ key: 'card:c1', fingerprint: 'fNew', involve: 'ask', cardId: 'c1', message: 'Can you approve the pending change now?' }).reason, 'duplicate');
+  // a reworded message is refused too (text no longer matters at all).
+  assert.equal(r.bot.limit({ key: 'card:c1', fingerprint: 'fReword', involve: 'ask', cardId: 'c1', message: 'Still waiting on you for the pending change.' }).reason, 'duplicate');
+  // withdrawn (archived/gone): still blocked - the cooldown does not depend on isPosted either.
+  r.posted.delete('sysbot:a');
+  assert.equal(r.bot.limit({ key: 'card:c1', fingerprint: 'fNew', involve: 'ask', cardId: 'c1', message: 'Can you approve the pending change now?' }).reason, 'duplicate');
+  // a non-ask (report) is unaffected by the ask cooldown: pause applies as before, not a 24h block.
+  // (different `key` here to isolate from the per-key pause interval, not from the ask cooldown)
+  assert.equal(r.bot.limit({ key: 'other-report-key', fingerprint: 'fNew', involve: 'report', cardId: 'c1', message: 'x' }).action, 'post');
+  // even a materially different question on the same card is refused: identity-only now.
+  assert.equal(r.bot.limit({ key: 'card:c1', fingerprint: 'fC', involve: 'ask', cardId: 'c1', message: 'Do you need the login password for the service?' }).reason, 'duplicate');
+  // 25h later the ask cooldown has passed too.
+  r.advance(25 * 3600e3);
+  assert.equal(r.bot.limit({ key: 'card:c1', fingerprint: 'fNew', involve: 'ask', cardId: 'c1', message: 'Can you approve the pending change now?' }).action, 'post');
+});
+
+test('limits: an ask without a cardId cooldowns on key (session/topic) alone, not by the question text', () => {
+  const r = rig({});
+  r.bot.data.posts.push({ at: NOON, key: 'topic:deploy', postId: 'sysbot:a', fingerprint: 'f1', involve: 'ask', message: 'Should I deploy now?' });
+  r.posted.add('sysbot:a');
+  assert.equal(r.bot.limit({ key: 'topic:deploy', fingerprint: 'f2', involve: 'ask', message: 'May I deploy now?' }).reason, 'duplicate');
+  // a different key (different session/topic) is unaffected even with the same question text.
+  assert.equal(r.bot.limit({ key: 'other-topic', fingerprint: 'f3', involve: 'ask', message: 'May I deploy now?' }).action, 'post');
+});
+
+test('limits: a prior ask closed by the user (replied/answering/yes/act/no/answered/undone) lifts the cooldown; a system close (withdrawn/gone) or a viewed-only post never does', () => {
+  const r = rig({});
+  const MSG = 'Can you approve the pending change now?';
+  for (const closed of ['replied', 'answering', 'yes', 'act', 'no', 'answered', 'undone']) {
+    const dir = tmp();
+    const rr = rig({ dir });
+    rr.bot.data.posts.push({ at: NOON, key: 'card:c1', postId: 'sysbot:a', fingerprint: 'f1', involve: 'ask', cardId: 'c1', message: MSG, closed });
+    assert.equal(rr.bot.limit({ key: 'card:c1', fingerprint: 'f2', involve: 'ask', cardId: 'c1', message: MSG }).action, 'post', `closed:${closed} should lift the cooldown`);
+  }
+  for (const closed of ['withdrawn', 'gone']) {
+    const dir = tmp();
+    const rr = rig({ dir });
+    rr.bot.data.posts.push({ at: NOON, key: 'card:c1', postId: 'sysbot:a', fingerprint: 'f1', involve: 'ask', cardId: 'c1', message: MSG, closed });
+    assert.equal(rr.bot.limit({ key: 'card:c1', fingerprint: 'f2', involve: 'ask', cardId: 'c1', message: MSG }).reason, 'duplicate', `closed:${closed} (system) must not lift the cooldown`);
+  }
+  // viewed only: no `closed` field at all - never lifts the cooldown.
+  r.bot.data.posts.push({ at: NOON, key: 'card:c1', postId: 'sysbot:a', fingerprint: 'f1', involve: 'ask', cardId: 'c1', message: MSG });
+  assert.equal(r.bot.limit({ key: 'card:c1', fingerprint: 'f2', involve: 'ask', cardId: 'c1', message: MSG }).reason, 'duplicate');
+});
+
 test('over the budget: a question still goes out; a proposal is held back and logged', async () => {
   const r = rig({ settings: { budgetPerDay: 0 }, replies: [json({ involve: 'ask', message: 'Should this go to Done?' }), json({ involve: 'propose', message: 'Archive the stale card?', actions: [{ do: 'archive', cardId: 'c2' }] })] });
   r.bot.offer(ev());
