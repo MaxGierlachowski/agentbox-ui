@@ -1,4 +1,4 @@
-// Mat swipe ratings (0.13 extension of ADR 0037): a one-tap 👍/👎 on Mat's own posts, independent of how (or
+// Mat post ratings (ADR 0037 extension): a one-tap 👍/👎 on Mat's own posts, independent of how (or
 // whether) the post was answered; a post that sat 48h+ unanswered and unreacted offers "Seltener so etwas?"
 // once (never repeat-nagged); `SystemBot#feedback()` exports both for the assistant's own learning loop (`GET /api/feedback`).
 import test from 'node:test';
@@ -105,4 +105,22 @@ test('checkIgnored: an "ask" nudge is never held back by the daily budget', asyn
   r.advance(IGNORE_AFTER_MS + 1);
   assert.equal(await r.bot.checkIgnored(), 1, 'ask is budget-exempt (BUDGET_KINDS excludes it)');
   assert.equal(r.posts.length, 1);
+});
+
+test('checkIgnored: at most one nudge a day, oldest due post first, nothing older than PENDING_DAYS', async () => {
+  const r = rig();
+  const DAY = 24 * 3600e3;
+  r.bot.data.posts.push({ at: NOON - 30 * DAY, key: 'card:ancient', postId: 'ancient', involve: 'ask', fingerprint: 'f0', cardId: 'c0' });
+  r.bot.data.posts.push({ at: NOON, key: 'card:c1', postId: 'p1', involve: 'ask', fingerprint: 'f1', cardId: 'c1' });
+  r.bot.data.posts.push({ at: NOON + 1000, key: 'card:c2', postId: 'p2', involve: 'ask', fingerprint: 'f2', cardId: 'c2' });
+  for (const id of ['ancient', 'p1', 'p2']) r.posted.add(id);
+  r.advance(IGNORE_AFTER_MS + DAY);
+  assert.equal(await r.bot.checkIgnored(), 1, 'one nudge, not one per old post');
+  assert.ok(r.bot.post('p1').ignoredAt, 'the oldest due post goes first');
+  assert.ok(!r.bot.post('ancient').ignoredAt, 'a post older than PENDING_DAYS is never nudged');
+  r.advance(3600e3);
+  assert.equal(await r.bot.checkIgnored(), 0, 'the next one waits a day');
+  r.advance(DAY);
+  assert.equal(await r.bot.checkIgnored(), 1);
+  assert.ok(r.bot.post('p2').ignoredAt);
 });

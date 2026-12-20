@@ -427,9 +427,11 @@ export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'c
   await AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived, showQuickSnoozed: state.showQuickSnoozed, showBoardArchived: state.showBoardArchived, project: state.project, labelFilter: state.labelFilter }))
   if ('days' in patch || 'system' in patch || otherProject) { set({ sessions: {}, nextCursor: null, loadingMore: false }); loadSessions(false, true) }
 }
-export const setTab = (tab: Tab) => { if (tab !== state.tab) perfStart(`tab:${tab}`); set({ tab }); if (tab === 'inbox') { loadInbox(); loadKanbanStats(); loadRoutines(); loadKanbanActive() }; if (tab === 'chat') loadQuick(true) }
+export const setTab = (tab: Tab) => { if (tab !== state.tab) perfStart(`tab:${tab}`); set({ tab }); if (tab === 'inbox') { loadInbox(); if (state.inboxView === 'heute') loadHeute() }; if (tab === 'chat') loadQuick(true) }
 /** Switches the Inbox tab's own view (Verlauf / Heute); e.g. the Heute view's "needs you" row opens Verlauf's pane. */
-export const setInboxView = (view: 'verlauf' | 'heute') => set({ inboxView: view })
+export const setInboxView = (view: 'verlauf' | 'heute') => { set({ inboxView: view }); if (view === 'heute') loadHeute() }
+/** The Heute view's Hermes data (each a CLI call on the backend): only fetched while that view is shown. */
+const loadHeute = () => { loadKanbanStats(); loadRoutines(); loadKanbanActive() }
 
 // ---------- projects and labels (ADR 0038) ----------
 /** Whether a card belongs on this board: its project is the board's (cards of an older backend carry none). */
@@ -1046,6 +1048,13 @@ export function connectEvents() {
       case 'inbox-read': {
         const ids = d.ids as string[] | 'all'
         set((st) => ({ inbox: { ...st.inbox, items: st.inbox.items.map((x) => (ids === 'all' || ids.includes(x.id) ? { ...x, read: true } : x)) } }))
+        persistInbox()
+        break
+      }
+      // Entries cleared through POST /api/inbox/dismiss (e.g. the inbox_dismiss tool): gone from the list here too.
+      case 'inbox-dismiss': {
+        const ids = d.ids as string[]
+        set((st) => ({ inbox: { ...st.inbox, items: st.inbox.items.filter((x) => !ids.includes(x.id)) } }))
         persistInbox()
         break
       }

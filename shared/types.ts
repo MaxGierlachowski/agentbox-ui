@@ -227,7 +227,7 @@ export type Attachment = { kind: 'image'; url: string } | { kind: 'audio'; url: 
 
 // Sent while Hermes works, not in the transcript yet: sending → queued (Hermes' FIFO, next turn) → started →
 // gone once it is in the transcript; lost / failed → send again. id null = queued from another client.
-export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | 'queued' | 'started' | 'lost' | 'failed'; mode?: string; error?: string }
+export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | 'queued' | 'started' | 'lost' | 'failed' | 'unknown'; mode?: string; error?: string }
 
 export type ThreadMessage = {
   id?: number

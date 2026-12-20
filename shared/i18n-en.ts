@@ -110,6 +110,8 @@ export const EN: Record<string, string> = {
   'wartet · wird nach dem aktuellen Schritt übernommen': 'waiting · taken over after the current step',
   'wartet · läuft nach dem aktuellen Turn': 'waiting · runs after the current turn',
   'nicht übernommen': 'not taken over',
+  'gesendet · wird im laufenden Schritt gelesen': 'sent · read in the running step',
+  'ungewiss · wird mit dem Verlauf abgeglichen': 'unclear · being matched against the history',
   'wird übernommen …': 'being taken over …',
   'Agent „{title}“ archiviert': 'Agent “{title}” archived',
   'Freigabe für „{title}“ beantwortet': 'Permission for “{title}” answered',

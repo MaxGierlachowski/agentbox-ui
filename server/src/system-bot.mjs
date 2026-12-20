@@ -51,7 +51,7 @@ const CONVO_MESSAGES_MAX = 200;
 export const PENDING_DAYS = 7;
 const PENDING_MAX = 30;
 const REJECTED_MAX = 20;
-const IGNORE_CHECK_MS = 3600e3; // how often the ignored-post sweep runs (0.13)
+const IGNORE_CHECK_MS = 3600e3; // how often the ignored-post sweep runs
 // Gateway refusals in a row before the runs pause, and how long a pause lasts (doubling up to the max).
 export const REFUSALS_TO_PAUSE = 3;
 export const PAUSE_MIN = 15 * 60e3;
@@ -357,7 +357,7 @@ export class SystemBot {
     this.data.paused ||= null; // { at, until, code, detail, count, backoff } while runs pause after refusals
     this.data.pending ||= []; // posts the daily budget held back (0.12.1), oldest first
     this.data.rejected ||= []; // rules Mat wanted to learn that the check refused (0.12.1), newest first
-    this.data.reactions ||= {}; // postId -> { reaction: 'up'|'down', at } (0.13 swipe ratings)
+    this.data.reactions ||= {}; // postId -> { reaction: 'up'|'down', at } (👍/👎 on a post)
     for (const c of Object.values(this.data.convos)) if (c.running) { c.running = false; c.error = 'interrupted by a restart'; }
     this.#migrateRules();
     this.#checkLearned();
@@ -800,7 +800,7 @@ export class SystemBot {
 
   post(postId) { return this.data.posts.find((x) => x.postId === postId) || null; }
 
-  // ---------- swipe ratings: 👍/👎 and the ignored-post signal (0.13, ADR 0037 extension) ----------
+  // ---------- ratings: 👍/👎 and the ignored-post signal (ADR 0037 extension) ----------
 
   /**
    * Records a one-tap reaction to one of Mat's own posts: 👍/👎, independent of how (or whether) the post was
@@ -822,15 +822,23 @@ export class SystemBot {
   reactionOf(postId) { return this.data.reactions[postId]?.reaction || null; }
 
   /**
-   * The soft "Nein" candidate sweep (design doc §7): a post that sat `IGNORE_AFTER_MS` or longer with no
-   * reaction, still open (not answered, not withdrawn) offers "Seltener so etwas?" once — never again for the
+   * The soft "Nein" candidate sweep: a post that sat `IGNORE_AFTER_MS` or longer with no reaction, still open
+   * (not answered, not withdrawn) offers "Seltener so etwas?" once (at most one such nudge a day) — never again for the
    * same post, and the offer itself is excluded from being swept a second time. Deterministic, no model call:
    * the question is canned and goes through the normal post pipeline (dedupe, budget; 'ask' is budget-exempt).
    * Returns how many nudges were posted.
    */
   async checkIgnored() {
+    // At most one nudge a day, for the oldest due post of the last PENDING_DAYS: an upgrade (or a week away)
+    // must not turn every old open post into a question at once.
+    if (this.data.lastNudgeAt && this.now() - this.data.lastNudgeAt < 24 * 3600e3) return 0;
     const cutoff = this.now() - IGNORE_AFTER_MS;
-    const due = this.data.posts.filter((p) => !p.ignoredAt && !p.nudge && !p.closed && !this.data.reactions[p.postId] && p.at <= cutoff && this.isPosted(p.postId));
+    const oldest = this.now() - PENDING_DAYS * 24 * 3600e3;
+    const due = this.data.posts
+      .filter((p) => !p.ignoredAt && !p.nudge && !p.closed && !this.data.reactions[p.postId] && p.at <= cutoff && p.at > oldest && this.isPosted(p.postId))
+      .sort((a, b) => a.at - b.at)
+      .slice(0, 1);
+    if (due.length) this.data.lastNudgeAt = this.now();
     for (const p of due) {
       p.ignoredAt = this.now();
       const message = 'Das hast du länger nicht beantwortet oder bewertet. Seltener so etwas?';
