@@ -491,3 +491,31 @@ export function writeBotModel(home, choice, servedHome) {
   writeAtomic(file, doc.toString({ lineWidth: 0 }));
   return readBotModel(home);
 }
+
+// ---------- 0.17.0: Mat is now Ace ----------
+
+/**
+ * Moves the bot's profile from the time it was called Mat to Ace's names, once: the directory `<profile>-mat`
+ * becomes `<profile>-ace`, the old bundled skill `mat-basics` goes (ensureAceBasics puts `ace-basics` in its place),
+ * the name in SOUL.md follows and the skill state keeps what Mat had patched. Memory stays as it is.
+ * Returns true when it moved the profile, false when there was nothing to move.
+ */
+export function migrateFromMat(oldHome, home) {
+  if (!fs.existsSync(oldHome) || fs.existsSync(home)) return false;
+  fs.renameSync(oldHome, home);
+  fs.rmSync(path.join(home, 'skills', 'mat-basics'), { recursive: true, force: true });
+  if (fs.existsSync(configFile(home)) && disabledSkills(home).has('mat-basics')) {
+    const { file, doc } = readDoc(home);
+    const list = (doc.getIn(['skills', 'disabled'])?.toJSON?.() ?? []).map(String).filter((n) => n !== 'mat-basics');
+    doc.setIn(['skills', 'disabled'], doc.createNode(list));
+    writeAtomic(file, doc.toString({ lineWidth: 0 }));
+  }
+  const soul = path.join(home, 'SOUL.md');
+  if (fs.existsSync(soul)) writeAtomic(soul, fs.readFileSync(soul, 'utf8').replace(/\bMat\b/g, 'Ace'));
+  const state = readState(home);
+  if (Array.isArray(state.patchedByMat)) {
+    const { patchedByMat, ...rest } = state;
+    writeState(home, { ...rest, patchedByAce: patchedByMat });
+  }
+  return true;
+}
