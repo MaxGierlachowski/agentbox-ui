@@ -477,7 +477,7 @@ export class DemoBackend implements Backend {
     if (opts.longThread) addLongThread(this.data, opts.longThread)
     if (opts.board) addBoard(this.data, opts.board)
     if (opts.perf) addPerf(this.data)
-    // The system bot (Mat, ADR 0032): Settings → Mat always; switched on with posts in the feed with /demo?bot=1.
+    // The system bot (Ace, ADR 0032): Settings → Ace always; switched on with posts in the feed with /demo?bot=1.
     this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null, emit: (event, data) => this.emit(event, data), later: (ms, fn) => this.later(ms, fn) }, { paused: !!opts.botPaused, held: !!opts.botHeld })
     this.plugins = createDemoPlugins({
       on: opts.plugins !== false,

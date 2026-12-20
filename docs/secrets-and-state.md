@@ -14,9 +14,9 @@ cannot be recreated.
 | `data/vapid.json`, `data/push.json` | Web Push key pair and push subscriptions | Browsers must enable notifications again. |
 | `data/board.json` | manual column choices ("Done"), drafts, snoozed cards | Cards fall back to automatic columns. |
 | `data/mcp-token` | token of the built-in MCP server (board tools for chats, ADR 0031) | A new one is made on the next start; Hermes chats pick it up on their next tool call. |
-| `data/settings.json` | runtime settings: Mat (the system bot, ADR 0032) and default models | Defaults again (Mat off). |
-| `data/system-bot.json` | Mat's queue, run log, action log, rules, posts' fingerprints, conversations on his posts (ADR 0034) | Mat starts without history and learned rules and conversations (his Hermes memory and skills stay in his profile); old actions can no longer be undone. |
-| `data/system-bot-token` | Mat's token for the board tools (loopback, limited by his autonomy) | A new one is made on the next start. |
+| `data/settings.json` | runtime settings: Ace (the system bot, ADR 0032) and default models | Defaults again (Ace off). |
+| `data/system-bot.json` | Ace's queue, run log, action log, rules, posts' fingerprints, conversations on his posts (ADR 0034) | Ace starts without history and learned rules and conversations (his Hermes memory and skills stay in his profile); old actions can no longer be undone. |
+| `data/system-bot-token` | Ace's token for the board tools (loopback, limited by his autonomy) | A new one is made on the next start. |
 | `data/inbox.json` | inbox history (30 days) | History is empty; open requests come back from Hermes. |
 | `data/media/` | uploaded images and voice messages | Old messages show placeholders. |
 | `.env` | `AGENTBOX_UI_TOKEN` (local login) and your settings | A new token is generated; browsers sign in again. |

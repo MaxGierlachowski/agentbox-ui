@@ -1,8 +1,8 @@
-// Mat administers Agentbox UI itself (0.12.1, ADR 0037 addendum), the same way as Hermes (hermes-admin.mjs):
-// Mat-only tools, every change with before/after and an undo, gated by his autonomy in the backend, credentials
+// Ace administers Agentbox UI itself (0.12.1, ADR 0037 addendum), the same way as Hermes (hermes-admin.mjs):
+// Ace-only tools, every change with before/after and an undo, gated by his autonomy in the backend, credentials
 // and his own guardrails locked.
 //
-//   settings  get · set of one runtime setting (settings.mjs). Everything about Mat himself (`systemBot.*`,
+//   settings  get · set of one runtime setting (settings.mjs). Everything about Ace himself (`systemBot.*`,
 //             `models.systemBot`) is his guardrails: Settings only.
 //   plugins   list · on/off · settings of an Agentbox UI plugin. Never secrets, never consent to capabilities (a
 //             plugin that needs consent stays off until the user agrees in Settings).
@@ -20,12 +20,12 @@ export class AgentboxAdminError extends Error {
 const fail = (m, s = 400) => { throw new AgentboxAdminError(m, s); };
 
 const SETTING_KEY = /^[a-zA-Z]+(\.[a-zA-Z]+){0,3}$/;
-// Mat's own guardrails: his switch, name, autonomy, events, limits and model. The user's, in Settings.
+// Ace's own guardrails: his switch, name, autonomy, events, limits and model. The user's, in Settings.
 const OWN_SETTINGS = [/^systemBot(\.|$)/, /^models\.systemBot$/];
 const SKILL_NAME = /^[\w.@-]{1,120}$/;
 const SKILL_FILE = /^(?!\/)(?!.*\.\.)[\w./ -]{1,200}$/;
 
-/** Why Mat may not change a setting (null: he may). */
+/** Why Ace may not change a setting (null: he may). */
 export function lockedSetting(key) {
   if (!SETTING_KEY.test(String(key || ''))) return 'not a setting';
   if (OWN_SETTINGS.some((re) => re.test(key))) return 'the bot\'s own settings (switch, autonomy, limits, model) are the user\'s: Settings only';
@@ -50,7 +50,7 @@ export class AgentboxAdmin {
 
   // ---------- settings ----------
 
-  /** The settings Mat may read: everything but his own (with which keys he may change). */
+  /** The settings Ace may read: everything but his own (with which keys he may change). */
   settingsView() {
     const d = this.settings.data;
     return { models: { chat: d.models?.chat ?? null }, changeable: ['models.chat'] };

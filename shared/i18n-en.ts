@@ -797,7 +797,7 @@ export const EN: Record<string, string> = {
   'Letzte Antwort {when}': 'Last reply {when}',
   'Thread': 'Thread',
   '🎙 Sprachnachricht …': '🎙 Voice message …',
-  // Mat swipe ratings (app/src/components/chat/BotPost.tsx, 0.13 extension of ADR 0037)
+  // Ace swipe ratings (app/src/components/chat/BotPost.tsx, 0.13 extension of ADR 0037)
   'Gut, mehr davon': 'Good, more of this',
   'Seltener so etwas': 'Less of this',
   // The web build as an installable app (app/src/lib/pwa.web.ts)
@@ -894,7 +894,7 @@ export const EN: Record<string, string> = {
   '{n} wiederhergestellt': '{n} restored',
   // The phone's Plugins tab and its sheet.
   'Plugins verwalten': 'Manage plugins',
-  // The system bot (default name "Mat", ADR 0032): its posts, its thread message, Settings → its section.
+  // The system bot (default name "Ace", ADR 0032): its posts, its thread message, Settings → its section.
   'Der System-Bot: was er beachtet, darf und gelernt hat': 'The system bot: what it watches, may do and has learned',
   '{name} im Chat-Tab': '{name} in the Chat tab',
   'Wenn der System-Bot etwas meldet oder fragt (nicht in seinen Ruhezeiten)': 'When the system bot reports or asks something (not in its quiet hours)',
@@ -990,7 +990,7 @@ export const EN: Record<string, string> = {
   'Frage': 'Question',
   'System-Bot': 'System bot',
   'Kommt in 3 Stunden wieder': 'Back in 3 hours',
-  // Mat's conversations and self-improvement (ADR 0034).
+  // Ace's conversations and self-improvement (ADR 0034).
   'Ausdrückliche Regeln, die in jedem Lauf von {name} stehen: deine eigenen und die, die er aus deinem Feedback ableitet. Bearbeite oder lösche, was nicht stimmt. Sein eigentliches Lernen steckt in seinen Skills und seinem Gedächtnis.': "Explicit rules that are part of every run of {name}: your own and the ones he derives from your feedback. Edit or delete what isn't right. His actual learning lives in his skills and memory.",
   'Skill „{name}“ lesen': 'Read skill "{name}"',
   'angelegt': 'created',
@@ -1075,7 +1075,7 @@ export const EN: Record<string, string> = {
   "Tools ausblenden": "Hide tools",
   "Tools ansehen": "Show tools",
   "{name} kann nicht freigegeben werden": "{name} cannot be granted",
-  // 0.12.0: Mat as an assistant (ADR 0037)
+  // 0.12.0: Ace as an assistant (ADR 0037)
   "Hermes geändert": "Hermes changed",
   "Weniger anzeigen": "Show less",
   "Mehr anzeigen": "Show more",
@@ -1114,7 +1114,7 @@ export const EN: Record<string, string> = {
   "Server read-only konfiguriert": "server configured read-only",
   "eingebaut": "built in",
   "Grundregeln (eingebaut)": "Ground rules (built in)",
-  "Gehören zu Agentbox UI und gelten in jedem Lauf von {name}. Sie stehen in seiner SOUL und seinem Skill mat-basics und werden bei jedem Start wiederhergestellt; ändern lassen sie sich nicht. Deine eigenen Regeln kommen darunter dazu.": "Part of Agentbox UI and apply to every run of {name}. They are in its SOUL and its skill mat-basics and are restored on every start; they cannot be changed. Your own rules come on top, below.",
+  "Gehören zu Agentbox UI und gelten in jedem Lauf von {name}. Sie stehen in seiner SOUL und seinem Skill ace-basics und werden bei jedem Start wiederhergestellt; ändern lassen sie sich nicht. Deine eigenen Regeln kommen darunter dazu.": "Part of Agentbox UI and apply to every run of {name}. They are in its SOUL and its skill ace-basics and are restored on every start; they cannot be changed. Your own rules come on top, below.",
   "Deine Regeln": "Your rules",
   "Kommen zu den Grundregeln dazu: deine eigenen und die, die {name} aus deinem Feedback ableitet. „Stumm“-Regeln entstehen aus „Nein“ oder „brauchst du mir nicht melden“: ähnliche Ereignisse bleiben dann still. Bearbeite oder lösche, was nicht stimmt.": "On top of the ground rules: your own and those {name} derives from your feedback. \"Mute\" rules come from \"No\" or \"you don't need to tell me this\": similar events stay silent then. Edit or delete what is wrong.",
   "stumm": "mute",
@@ -1254,7 +1254,7 @@ export const EN: Record<string, string> = {
   "Tour überspringen": "Skip tour",
   "Weiter@@tour": "Next",
   "Jede Aufgabe ist eine Karte. Sie wandert von New über Doing bis Done, und du siehst immer, woran gerade gearbeitet wird und was auf dich wartet.": "Every task is a card. It moves from New through Doing to Done, and you always see what is being worked on and what is waiting for you.",
-  "Für schnelle Fragen, die keine eigene Karte brauchen. Hier meldet sich auch Mat, wenn etwas fertig ist oder du entscheiden sollst.": "For quick questions that don't need a card of their own. Mat checks in here too when something is done or you need to decide.",
+  "Für schnelle Fragen, die keine eigene Karte brauchen. Hier meldet sich auch Ace, wenn etwas fertig ist oder du entscheiden sollst.": "For quick questions that don't need a card of their own. Ace checks in here too when something is done or you need to decide.",
   "Alles, was auf dich wartet: Freigaben, Rückfragen und Berichte. Die Zahl zeigt, wie viele gerade offen sind.": "Everything waiting for you: approvals, questions and reports. The number shows how many are open right now.",
   "Skills sind Anleitungen, MCPs sind Zugänge zu Diensten wie Kalender oder Mail. Hier schaltest du sie an und siehst, auf welchen Geräten sie bereitstehen.": "Skills are instructions, MCPs are connections to services like calendar or mail. Switch them on here and see which devices they are ready on.",
   "Plugins bringen eigene Tabs mit, zum Beispiel Mails. Weitere schaltest du unter Einstellungen › Plugins dazu.": "Plugins bring their own tabs, Mails for example. Add more under Settings › Plugins.",

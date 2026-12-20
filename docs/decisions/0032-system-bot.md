@@ -1,6 +1,6 @@
-# 0032 – The system bot "Mat": hears every event, has its own learning profile, acts with undo
+# 0032 – The system bot "Ace": hears every event, has its own learning profile, acts with undo
 
-- Status: accepted, extended by [0034](0034-mat-conversations-and-self-improvement.md), amended by [0035](0035-mat-least-privilege-own-memory.md) (his profile: read-only data sources, own memory and skills) (extends [0031](0031-board-tools-for-chats.md); keeps [0020](0020-other-profiles-on-the-board.md), [0022](0022-chat-tab-apart-from-the-board.md), [0026](0026-snooze-and-archive.md), [0028](0028-archive-on-the-board.md))
+- Status: accepted, extended by [0034](0034-ace-conversations-and-self-improvement.md), amended by [0035](0035-ace-least-privilege-own-memory.md) (his profile: read-only data sources, own memory and skills) (extends [0031](0031-board-tools-for-chats.md); keeps [0020](0020-other-profiles-on-the-board.md), [0022](0022-chat-tab-apart-from-the-board.md), [0026](0026-snooze-and-archive.md), [0028](0028-archive-on-the-board.md))
 - Date: 2026-12-17
 
 ## Context
@@ -14,7 +14,7 @@ That put the decision into every single job prompt and covered only cron and web
 
 The wish: one assistant that hears everything, decides by itself whether you need to know, does the small
 things itself, says what it did, can always be undone, and gets better from your reactions. Visible as a
-person with a name (default **Mat**); internally neutral (`system-bot`).
+person with a name (default **Ace**); internally neutral (`system-bot`).
 
 ## Decision
 
@@ -23,17 +23,17 @@ person with a name (default **Mat**); internally neutral (`system-bot`).
    usage limit, permission), every inbox entry (cron, webhook, `notify`, plugins, an expired snooze), and a
    sweep for cards waiting longer than `idleHours`. An event has a kind (`column`, `turn`, `agent`, `inbox`,
    `idle`), a key (`card:<id>` or `<source>:<group>`), title and text (clipped).
-2. **Mat's queue** (`server/src/system-bot.mjs`), in the backend, not in the model:
-   - **Triage:** off → nothing; its own sessions, posts and actions → dropped (*loop protection*: Mat never
+2. **Ace's queue** (`server/src/system-bot.mjs`), in the backend, not in the model:
+   - **Triage:** off → nothing; its own sessions, posts and actions → dropped (*loop protection*: Ace never
      reacts to itself; events it caused carry actor `system-bot`); a kind switched off → dropped.
    - **Debounce and bundling:** events of one key wait `debounceSeconds` (45) and go out as one run.
    - **Signature:** column, last message, agent states, open requests and the event contents; unchanged
      since the last run → no model call (*unchanged* in the log).
    - **Serial:** one run at a time. The queue is persisted (`data/system-bot.json`) and survives a restart;
      entries older than 6 h are dropped instead of run (*stale*).
-3. **Its own Hermes profile per served profile**, `<profile>-mat` (e.g. `default-mat`), created through the
+3. **Its own Hermes profile per served profile**, `<profile>-ace` (e.g. `default-ace`), created through the
    gateway (`profiles.create`, cloned from the served profile's config and credentials, own SOUL introducing
-   it as Mat, own memory and skills). Runs are hidden gateway sessions in that profile, so they never show in
+   it as Ace, own memory and skills). Runs are hidden gateway sessions in that profile, so they never show in
    the served profile's state.db, never become cards, never appear in the Chat-tab feed as sessions and never
    in the inbox. If the profile cannot be created the bot runs in **fallback mode** (sessions in the served
    profile, excluded from the board by id; Settings say why; retried hourly).
@@ -68,29 +68,29 @@ person with a name (default **Mat**); internally neutral (`system-bot`).
 8. **Chat tab, only when needed.** A post (`sysbot:<uuid>`) shows under its name and tile with a
    *System-Bot* / *Frage* badge, what it did, the card (opens it) and buttons: **Undo** on a report;
    **proposal / Keep / Later** (Later = snoozed 3 h) on a question. A reply in its thread is a conversation
-   with Mat in his profile ([0034](0034-mat-conversations-and-self-improvement.md)), never a board card. Limits before a post: daily budget
+   with Ace in his profile ([0034](0034-ace-conversations-and-self-improvement.md)), never a board card. Limits before a post: daily budget
    (`budgetPerDay`, beyond that only the log), a pause per key (`pauseMinutes`, questions pass), no repeat
    of the same message within `dedupeDays`, quiet hours mute the push only. Push category *systemBot*.
 9. **Learning from feedback.** Undo, a reply, *Yes*, *Keep*, *Later* and a manual move of a card it moved
    become feedback events; a short feedback run (always silent) turns them into rules.
    Rules (its own and yours) are listed and editable in Settings and go into every prompt. Since
-   [0034](0034-mat-conversations-and-self-improvement.md) Hermes' background review also runs after his
+   [0034](0034-ace-conversations-and-self-improvement.md) Hermes' background review also runs after his
    conversations and feedback runs and writes his memory and skills, shown and editable in Settings.
-10. **Settings → Mat** (`GET`/`PUT /api/settings`, `server/src/settings.mjs`, `data/settings.json`): on/off
-    (**default off**), name (one place, default "Mat"), its model and the default model for new chats,
+10. **Settings → Ace** (`GET`/`PUT /api/settings`, `server/src/settings.mjs`, `data/settings.json`): on/off
+    (**default off**), name (one place, default "Ace"), its model and the default model for new chats,
     autonomy, the event kinds, idle hours, budget, debounce, pause, dedupe, minimum confidence, quiet hours;
     profile status, rules, memory, the action log with undo and the run log (last ~100).
 
 ## Consequences
 
-- Nothing changes until Mat is switched on. Off, the event bus still runs but offers nothing.
+- Nothing changes until Ace is switched on. Off, the event bus still runs but offers nothing.
 - The backend writes one more Hermes profile per served profile (through the gateway, never by touching
   Hermes' files directly) and `data/settings.json`, `data/system-bot.json`, `data/system-bot-token`.
 - In fallback mode MCP writes of the bot cannot be told apart from a chat's (`by: 'mcp'`); its own action
   log still has them.
 - The profile's other tools (its skills, other MCP servers it was cloned with) are bounded by its prompt and
   the auto-denied approvals, not by the backend. The board is the only place the backend enforces limits.
-  *Superseded by [0035](0035-mat-least-privilege-own-memory.md): only granted read tools, outward toolsets off,
+  *Superseded by [0035](0035-ace-least-privilege-own-memory.md): only granted read tools, outward toolsets off,
   his own memory and skills.*
 - If another backend serves the same bot profile, the last one to start owns its discovery file.
 
@@ -107,4 +107,4 @@ person with a name (default **Mat**); internally neutral (`system-bot`).
 ## Later
 
 - Phase 2: learning from ignored posts (no reaction within a day), a daily digest post, per-key autonomy, rules with scope (a project, a cron group), tools for
-  plugins (e.g. drafting a mail reply). (Replies in his own thread: done in [0034](0034-mat-conversations-and-self-improvement.md).)
+  plugins (e.g. drafting a mail reply). (Replies in his own thread: done in [0034](0034-ace-conversations-and-self-improvement.md).)

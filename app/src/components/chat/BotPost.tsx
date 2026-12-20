@@ -1,4 +1,4 @@
-// A post of the system bot in the Chat tab (ADR 0032, 0037), shown under its name (default "Mat"): its avatar, its
+// A post of the system bot in the Chat tab (ADR 0032, 0037), shown under its name (default "Ace"): its avatar, its
 // short message (long ones collapsed, "Mehr anzeigen" opens the full text and the details), what it did (each
 // action, undone ones struck out), the card it is about, and its buttons: 1-3 concrete actions whose labels say
 // what happens, "Eigene Antwort" (its thread), "Später" (asked again in 3 h) and "Nein" (dropped; similar events
@@ -23,7 +23,7 @@ const columnLabel = (c?: string) => COLUMNS.find((x) => x.id === c)?.label || c 
 export function BotAvatar({ name, size }: { name: string; size: number }) {
   return (
     <View style={{ width: size, height: size }} className="items-center justify-center rounded-md border border-info/30 bg-info/10" testID="bot-avatar">
-      <Text className={cn('font-bold text-info-foreground', size >= 28 ? 'text-sm' : 'text-meta')}>{(name.trim()[0] || 'M').toUpperCase()}</Text>
+      <Text className={cn('font-bold text-info-foreground', size >= 28 ? 'text-sm' : 'text-meta')}>{(name.trim()[0] || 'A').toUpperCase()}</Text>
     </View>
   )
 }

@@ -1,11 +1,11 @@
-// Mat's data sources (ADR 0035): which MCP servers of the served profile his own Hermes profile may use, and
+// Ace's data sources (ADR 0035): which MCP servers of the served profile his own Hermes profile may use, and
 // only ever their read tools. Least privilege:
 //
 //   - `agentbox-ui` (the board tools, ADR 0031) is always on (src/mcp-register.mjs puts it back).
-//   - Every other MCP server is off (`enabled: false`) unless the user granted it in Settings → Mat → Datenquellen.
+//   - Every other MCP server is off (`enabled: false`) unless the user granted it in Settings → Ace → Datenquellen.
 //   - A grant is read-only and nothing else: `tools.include` with the read tools the user confirmed, plus
 //     `trust: untrusted`, so Hermes asks before any tool it does not know to be read-only, and the backend
-//     declines every approval in Mat's sessions. There is no "full" level.
+//     declines every approval in Ace's sessions. There is no "full" level.
 //   - Grants live in <bot home>/agentbox-ui-bot.json (`grants`). On every backend start (reduceBotMcp) the bot's
 //     config.yaml is reduced to them: a server that is on without a grant is switched off, an include list is cut
 //     down to the granted tools. Nothing is ever switched on here; only a grant in Settings does that.
@@ -35,7 +35,7 @@ const WRITE = new Set(('create update delete remove set send write post put patc
   + 'bulk configure register unregister refund charge pay capture').split(' '));
 // Words that run code or arbitrary queries: only with a read-only annotation or a read-only server.
 const EXEC = new Set('execute exec run eval sql shell command script code bash python cmd'.split(' '));
-// Words of tools that hand out secrets: never granted, whatever the annotation says (Mat's guardrails: no secrets).
+// Words of tools that hand out secrets: never granted, whatever the annotation says (Ace's guardrails: no secrets).
 const SECRET = new Set('secret secrets credential credentials password passwords passwd token tokens apikey vault keychain'.split(' '));
 // Words of read tools (the first or any word: `get_issue`, `users_search`, `payments_api_read`).
 const READ = new Set('get list search read query describe find fetch show view count lookup inspect'.split(' '));
@@ -112,7 +112,7 @@ const overridesOf = (state, name) => {
 
 /**
  * Hermes' trust tier for a grant: `untrusted` asks before every tool not annotated read-only, and nobody can
- * answer in Mat's sessions (the backend declines), so a granted tool without the annotation would never run.
+ * answer in Ace's sessions (the backend declines), so a granted tool without the annotation would never run.
  * The grant's include list is the boundary either way; `untrusted` stays when every granted tool is annotated.
  */
 export const trustFor = (granted, known = []) => {
@@ -170,8 +170,8 @@ export function cachedTools(home) {
 // ---------- OAuth logins ----------
 
 // Hermes keeps an MCP server's OAuth login per profile in <home>/mcp-tokens/<name>.json (+ .client.json,
-// .meta.json, .cimd-off; tools/mcp_oauth.py). Mat's profile has none of its own, so a granted OAuth server
-// (Gmail, Slack, …) failed with "not signed in". Mat uses the user's login instead: his files are symlinks to the
+// .meta.json, .cimd-off; tools/mcp_oauth.py). Ace's profile has none of its own, so a granted OAuth server
+// (Gmail, Slack, …) failed with "not signed in". Ace uses the user's login instead: his files are symlinks to the
 // served profile's. Hermes writes tokens through symlinks (atomic_replace resolves them) and takes its refresh
 // lock (<name>.json.refresh.lock) through one too, so both profiles share one refresh token without burning it.
 const TOKEN_DIR = 'mcp-tokens';
@@ -185,7 +185,7 @@ export const tokenName = (name) => String(name).replace(/[^\p{L}\p{N}_-]/gu, '_'
 export const signedIn = (home, name) => fs.existsSync(path.join(home, TOKEN_DIR, `${tokenName(name)}.json`));
 
 /**
- * Links the user's OAuth logins into Mat's profile for every granted OAuth server, and takes the links away from
+ * Links the user's OAuth logins into Ace's profile for every granted OAuth server, and takes the links away from
  * servers that are no longer granted. Idempotent; returns what changed, for the log: [{ server, change }].
  */
 export function shareLogins(botHome, servedHome) {
@@ -210,7 +210,7 @@ export function shareLogins(botHome, servedHome) {
         fs.symlinkSync(src, dst);
         linked++;
       } else if (current !== undefined && (current !== null || share)) {
-        // Not shared: only our links go. Shared, but the user's profile lacks this file: Mat's own copy goes too.
+        // Not shared: only our links go. Shared, but the user's profile lacks this file: Ace's own copy goes too.
         fs.rmSync(dst, { force: true });
         unlinked++;
       }
@@ -227,7 +227,7 @@ function linkTarget(file) {
 }
 
 /**
- * Settings → Mat → Datenquellen: every MCP server of the served profile (but the board's own), with its level in
+ * Settings → Ace → Datenquellen: every MCP server of the served profile (but the board's own), with its level in
  * the bot's profile ('off' | 'read'), the granted tools, and — when its tool list is known — every tool
  * classified. `probed` adds tool lists from a connection test ({ [server]: { tools, at } }).
  */
@@ -249,7 +249,7 @@ export function listDataSources({ servedHome, botHome, probed = {} }) {
       name,
       transport: c.url ? (c.transport === 'sse' ? 'sse' : 'http') : 'stdio',
       enabledForUser: isOn(c),
-      // OAuth servers: is your profile signed in? Mat uses that login (shareLogins).
+      // OAuth servers: is your profile signed in? Ace uses that login (shareLogins).
       login: isOAuth(c) ? (signedIn(servedHome, name) ? 'signed-in' : 'signed-out') : null,
       level,
       granted: level === 'read' ? (plain(inBot?.tools)?.include || []).map(String).sort() : [],
@@ -391,7 +391,7 @@ export function reduceBotMcp(botHome, servedHome = null) {
   return servedHome ? [...changes, ...shareLogins(botHome, servedHome)] : changes;
 }
 
-/** The granted data sources for Mat's prompt: [{ name, tools, signedOut? }] of servers that are on with a grant. */
+/** The granted data sources for Ace's prompt: [{ name, tools, signedOut? }] of servers that are on with a grant. */
 export function grantedSources(botHome) {
   const grants = grantsOf(readState(botHome));
   const bot = servers(path.join(botHome, 'config.yaml'));

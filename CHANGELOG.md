@@ -9,6 +9,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.**
 
+- **Mat is now Ace.** The system bot is called Ace everywhere (app, onboarding, settings, docs). An existing box
+  moves on its own at the first start: the bot's Hermes profile `<profile>-mat` becomes `<profile>-ace` with its
+  memory, its skill `mat-basics` becomes `ace-basics`, SOUL.md and the default name follow (a name you chose stays).
 - **Updates without GitHub by hand** ([ADR 0039](docs/decisions/0039-updating-a-self-hosted-backend.md)):
   `agentbox-ui update` brings a git checkout to the newest published release (fast-forward to its tag, `npm ci`,
   build, restart of the LaunchAgent / systemd user unit; refuses local changes, rolls back a failed build);
@@ -16,12 +19,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   available" into the inbox (`AGENTBOX_UI_UPDATE_CHECK=off`). `server/scripts/update-schedule.mjs` prints a nightly
   LaunchAgent or systemd timer for unattended updates. New settings `AGENTBOX_UI_UPDATE_CHECK`,
   `AGENTBOX_UI_UPDATE_REPO`, `AGENTBOX_UI_UPDATE_PRERELEASE`.
-- **Mat uses your MCP logins.** A data source that signs in with OAuth (Gmail, Slack, …) no longer fails in Mat's
+- **Ace uses your MCP logins.** A data source that signs in with OAuth (Gmail, Slack, …) no longer fails in Ace's
   profile with "not signed in, log in through the Hermes CLI": his token files for a granted server are links to
   your profile's (`mcp-tokens/`), so he is signed in wherever you are, and a token refresh by either of you
   reaches both (one shared refresh lock). A login you make after the grant is picked up before his next run; the
-  links go with the grant. Settings → Mat → Datenquellen marks an OAuth server you have not signed in yet
-  ("Nicht angemeldet") with a link to Agentbox Setup's "Connect accounts", and Mat's prompt says so instead of
+  links go with the grant. Settings → Ace → Datenquellen marks an OAuth server you have not signed in yet
+  ("Nicht angemeldet") with a link to Agentbox Setup's "Connect accounts", and Ace's prompt says so instead of
   asking for a CLI login.
 
 ## 0.16.2 – 2026-12-20
@@ -70,11 +73,11 @@ In short:
 
 In short:
 - **New onboarding, "Final 2":** six steps on one moving stage, exactly as designed in Doop: kinetic type ("Dein
-  Assistent. Denkt mit."), fanning cards, Mat as a 900-particle sphere that speaks with karaoke captions, splits
+  Assistent. Denkt mit."), fanning cards, Ace as a 900-particle sphere that speaks with karaoke captions, splits
   into three helpers and forms a check, labels flying into place, stacked notifications and the Lisbon trip card
   with opening slats; particles, glow and the button's shimmer never stop. Each step plays its intro and waits;
-  the button plays the frame's transition to the next. Mat's autonomy (Vorsichtig, Normal, Voll) is picked on the
-  stage itself; "Mat einschalten" saves it, "Ohne Mat weiter" switches Mat off. "Fortfahren" on the notifications
+  the button plays the frame's transition to the next. Ace's autonomy (Vorsichtig, Normal, Voll) is picked on the
+  stage itself; "Ace einschalten" saves it, "Ohne Ace weiter" switches Ace off. "Fortfahren" on the notifications
   step asks for the permission, "Aufgabe starten" opens *Neuer Chat* with "Plan unser Wochenende in Lissabon".
   Respects reduced motion (still frames, instant steps).
 
@@ -95,10 +98,10 @@ In short:
 
 In short:
 - **Onboarding with more life:** the right half of every step is now an animated scene in the style of the Doop
-  frames: a dark stage with grid, drifting glow and glass cards; Mat as a glowing orb with orbit rings and floating
-  status chips, a beam from this device to the box, the path from your message to the agents, Mat typing its hello,
-  a live preview of how Mat reaches out at the chosen autonomy, a clickable app window for the tour, the new board
-  whose cards fade with their labels, add-ons linked to Mat by running beams, notifications sliding in onto a dock
+  frames: a dark stage with grid, drifting glow and glass cards; Ace as a glowing orb with orbit rings and floating
+  status chips, a beam from this device to the box, the path from your message to the agents, Ace typing its hello,
+  a live preview of how Ace reaches out at the chosen autonomy, a clickable app window for the tour, the new board
+  whose cards fade with their labels, add-ons linked to Ace by running beams, notifications sliding in onto a dock
   badge, and confetti at the end. Respects reduced motion.
 
 ## 0.14.0 – 2026-12-19
@@ -107,16 +110,16 @@ In short:
 
 In short:
 - **First-start onboarding:** after the first connection, eleven steps on phone, web and desktop introduce
-  Agentbox for everyone, not only developers: what it does, Mat and how independent it may be, the tabs, a first
+  Agentbox for everyone, not only developers: what it does, Ace and how independent it may be, the tabs, a first
   project with labels, add-ons, notifications, the second device and a first task. Every choice is saved for real
-  (Mat on or off and its autonomy, the project and its labels, plugins switched on, push categories and the system
+  (Ace on or off and its autonomy, the project and its labels, plugins switched on, push categories and the system
   permission); the first task opens *Neuer Chat* with its text. Skip at any time; Settings → About shows it again.
 
 ### Details
 - Designed in Doop (`feature/agentbox-ui-onboarding`), handoff in `design-changes/agentbox-ui-onboarding.md`.
 - `app/onboarding.tsx`, `components/onboarding/parts.tsx`, `lib/onboarding.ts` (flag `hk_onboarded`); new Tailwind
   colours `onb.stage` and `onb.glow`. Demo: `/demo?onboarding=1`.
-- UI test `e2e/onboarding.spec.ts` (all steps on phone and desktop, Mat off skips its autonomy step, skip).
+- UI test `e2e/onboarding.spec.ts` (all steps on phone and desktop, Ace off skips its autonomy step, skip).
 
 ## 0.13.0 – 2026-12-19
 
@@ -152,14 +155,14 @@ In short:
 - **Questions always get through.** Only proposals and releases count against "Vorschläge pro Tag". A question,
   approval or failure is never blocked by the budget. A proposal over the budget is **held back, not dropped**,
   and shown the next day (or now, from Settings).
-- **Mat's own rules are checked.** A rule he learns that contradicts a built-in rule, or that is about a single
+- **Ace's own rules are checked.** A rule he learns that contradicts a built-in rule, or that is about a single
   card, flag or ticket, is rejected and listed. Learned rules show where they came from and can be removed with
   one click.
-- **Your words, verbatim.** When Mat passes your instruction to an agent, he quotes you. An approval you never
+- **Your words, verbatim.** When Ace passes your instruction to an agent, he quotes you. An approval you never
   gave is never added (enforced in code).
-- **Mat administers Agentbox UI too:** its settings and plugins, and the skills of your profile. Every change has
+- **Ace administers Agentbox UI too:** its settings and plugins, and the skills of your profile. Every change has
   before → after and Rückgängig.
-- **Ground rules in your language** (German or English) in Settings → Mat.
+- **Ground rules in your language** (German or English) in Settings → Ace.
 - **Dry runs have no tools at all.**
 
 ### Daily budget (ADR 0037 addendum)
@@ -167,8 +170,8 @@ In short:
   never counts and is never refused for the budget. Quiet hours still mute only the push.
 - A proposal over the budget becomes a held-back post (log: "Zurückgehalten"). Held-back posts are posted, oldest
   first, as soon as the budget allows: on the next day, or right away when the user raises the budget. Before
-  that, Mat checks again whether each one is still needed (the card resolved, a mute rule, more than 7 days old).
-  Settings → Mat → "Heute" lists them with **Jetzt zeigen** and **Verwerfen**. A post that comes late says so
+  that, Ace checks again whether each one is still needed (the card resolved, a mute rule, more than 7 days old).
+  Settings → Ace → "Heute" lists them with **Jetzt zeigen** and **Verwerfen**. A post that comes late says so
   ("Wegen des Tagesbudgets zurückgehalten seit …").
 - Your budget value is not changed.
 
@@ -177,28 +180,28 @@ In short:
   heuristics: holding back, waiting or re-asking after the user's explicit instruction, demanding proof, always
   posting status, or writing externally. A single card, flag, ticket or job also fails. Then a model check in a
   session without tools. Rejected rules are logged ("Regel abgelehnt") and listed under **"Abgelehnte Regeln"**.
-- Kept rules carry their origin ("von Mat gelernt, aus „…“"). The trash button removes one rule with one click
+- Kept rules carry their origin ("von Ace gelernt, aus „…“"). The trash button removes one rule with one click
   (`DELETE /api/system-bot/rules/:id`).
-- Once on start: rules Mat learned before 0.12.1 go through the heuristics. Rules that fail are removed and
+- Once on start: rules Ace learned before 0.12.1 go through the heuristics. Rules that fail are removed and
   listed. Your own rules are never checked.
 
 ### Relaying the user's words
 - New built-in rule **"Worte des Nutzers wörtlich weitergeben"** (now 8 ground rules).
 - A post button that sends a message to an agent and claims an approval the user never gave is replaced by the
-  user's own words, quoted (log: `relayFixed`). The backend refuses such a message from Mat's token with a
+  user's own words, quoted (log: `relayFixed`). The backend refuses such a message from Ace's token with a
   message that tells him to quote. With autonomy "Normal", a relay must contain the user's words verbatim.
 - The replay harness checks it: case 6 now fails on an invented approval and on a paraphrase.
 
 ### Agentbox UI administration
-- New tools for Mat only: `agentbox_settings` (Agentbox UI settings; his own settings stay locked),
+- New tools for Ace only: `agentbox_settings` (Agentbox UI settings; his own settings stay locked),
   `agentbox_plugin` (list, on/off, settings; never secrets, never consent), `agentbox_skill` (the served
   profile's skills: list, read, on/off, edit, delete). A deleted skill is kept as a backup in
   `<data dir>/system-bot-backups/`, so undo restores it.
-- Same model as the Hermes tools: logged in "Was Mat getan hat" with before → after and Rückgängig, gated by
+- Same model as the Hermes tools: logged in "Was Ace getan hat" with before → after and Rückgängig, gated by
   autonomy ("Normal": on your word or a button).
 
 ### Other
-- `scripts/mat-replay.mjs` and the rule check create their sessions with `toolsets: []`: no board tools, no MCP
+- `scripts/ace-replay.mjs` and the rule check create their sessions with `toolsets: []`: no board tools, no MCP
   servers, nothing. A tool call in a replay fails the case.
 - Two new replay cases: a question when the budget is used up (an external send, a feature-flag decision).
 
@@ -207,11 +210,11 @@ In short:
 **Backend changed** (deploy the backend). Phone app 0.12.0 (build 20).
 
 In short:
-- **Mat is an assistant, not a status feed.** He posts only when you must decide or act, with 1–3 buttons that
+- **Ace is an assistant, not a status feed.** He posts only when you must decide or act, with 1–3 buttons that
   do the thing. Status and FYI are never a post, enforced in code.
 - **Built-in ground rules** for every setup (post policy, "the user is root", local Hermes administration,
-  read-only data sources). They are restored on every start and shown locked in Settings → Mat.
-- **Mat can fix local Hermes problems** (cron jobs, config, plugins, MCP entries), logged with before → after and undo.
+  read-only data sources). They are restored on every start and shown locked in Settings → Ace.
+- **Ace can fix local Hermes problems** (cron jobs, config, plugins, MCP entries), logged with before → after and undo.
 - **Datenquellen:** exclude or allow single tools, a "server is read-only" switch, and "Empfohlen" in one step.
 
 ### Posts (ADR 0037)
@@ -220,27 +223,27 @@ In short:
   (drops it; similar events stay silent from then on).
 - **No more cut-off posts:** the full text is stored (the 500-character cut is gone). Long posts are collapsed
   with "Mehr anzeigen" and show their background when expanded.
-- **Freshness:** before posting about a card, Mat checks whether you already answered, the agent goes on or the
+- **Freshness:** before posting about a card, Ace checks whether you already answered, the agent goes on or the
   card is done. An open post **withdraws itself** when that happens later. It is archived and logged, and
   "Wiederherstellen" brings it back.
 - Digests and reports become one post with at most 3 proposals, after checking what is already in progress.
 - "So etwas brauchst du mir nicht melden" in a reply becomes a mute rule; it shows in "Deine Regeln" as "stumm".
 
 ### Built-in rules
-- Seven rules in code (`server/src/mat-policy.mjs`), in a managed block of Mat's SOUL.md and in the bundled skill
-  `mat-basics`. All three are re-asserted on every backend start and before every run. The skill can no longer
+- Seven rules in code (`server/src/ace-policy.mjs`), in a managed block of Ace's SOUL.md and in the bundled skill
+  `ace-basics`. All three are re-asserted on every backend start and before every run. The skill can no longer
   be switched off or deleted (409).
-- Settings → Mat: **"Grundregeln (eingebaut)"** (locked), then **"Deine Regeln"** (editable).
+- Settings → Ace: **"Grundregeln (eingebaut)"** (locked), then **"Deine Regeln"** (editable).
 - **Migration:** six known stopgap rules that the built-in rules now cover are removed from the user rules once
   (exact text match); all other rules stay.
 
 ### Authority and Hermes administration
-- An explicit approval or instruction from you counts: Mat relays it to the agent or does it, and never asks
+- An explicit approval or instruction from you counts: Ace relays it to the agent or does it, and never asks
   for proof. With autonomy "Normal" this holds in a conversation with you and when he relays your words from
   the card.
-- New `hermes_*` tools for Mat only: cron jobs (list, pause, resume, change delivery or schedule, remove),
+- New `hermes_*` tools for Ace only: cron jobs (list, pause, resume, change delivery or schedule, remove),
   config, plugins, MCP server entries. The backend runs the Hermes CLI (fixed arguments, no shell); every change
-  is in "Was Mat getan hat" with before → after and Rückgängig. Credentials and Mat's own guardrails are locked.
+  is in "Was Ace getan hat" with before → after and Rückgängig. Credentials and Ace's own guardrails are locked.
   "Normal": only on your word or a button; "Vorsichtig": never; "Voll": also on his own for clearly broken
   things. External writes stay off.
 
@@ -250,32 +253,32 @@ In short:
 - The list is grouped (Deine Ausnahmen, Freigegeben, Lesend, Ausgeschlossen), searchable, with "Alle lesenden
   auswählen"; **Empfohlen** grants every known server's read tools after showing the counts.
 - Granted servers whose tools are not all annotated read-only get `trust: full` (the `tools.include` list
-  stays the boundary). Otherwise Hermes would gate them behind approvals that Mat's sessions decline.
+  stays the boundary). Otherwise Hermes would gate them behind approvals that Ace's sessions decline.
   Grants from before 0.12 are migrated on start.
 
 ### Tools
-- `scripts/mat-replay.mjs`: replays generic situations against the real model in Mat's profile, dry-run
-  (no tools, hidden sessions deleted afterwards). The fixtures are in `server/test/fixtures/mat-replay.json`.
+- `scripts/ace-replay.mjs`: replays generic situations against the real model in Ace's profile, dry-run
+  (no tools, hidden sessions deleted afterwards). The fixtures are in `server/test/fixtures/ace-replay.json`.
 
 ## 0.11.2 – 2026-12-18
 
 **Backend changed** (deploy the backend). Phone app 0.11.2 (build 19).
 
 In short:
-- **Mat works on a real Hermes gateway.** Since 0.11.0 every run failed with `permission_denied`; now his runs,
+- **Ace works on a real Hermes gateway.** Since 0.11.0 every run failed with `permission_denied`; now his runs,
   conversations and reviews reach his profile.
-- **When Hermes refuses his runs, Mat says why and pauses** instead of trying on every event.
+- **When Hermes refuses his runs, Ace says why and pauses** instead of trying on every event.
 - **Datenquellen:** every source shows its tools, also while it is off.
 
-### Mat's runs (ADR 0036)
+### Ace's runs (ADR 0036)
 - **Root cause:** the backend's gateway socket is bound to the served profile; Hermes routes a request to
   another profile only when it names it (`profile`). `session.create` did, the calls after it
   (`prompt.submit`, `session.resume`, approvals, clarify, `/refine`) did not, so Hermes refused them with
-  `permission_denied`. Every call about a session of Mat's profile now names it, also after a restart.
+  `permission_denied`. Every call about a session of Ace's profile now names it, also after a restart.
 - **Readable refusals:** the log says "Hermes hat den Lauf abgelehnt (permission_denied): …" instead of the
   raw code.
 - **Pause:** after 3 refusals in a row his runs pause (15 min, doubling up to 6 h), with a note in
-  Settings → Mat and one inbox entry. Events stay queued. A change to his settings, model, profile or data
+  Settings → Ace and one inbox entry. Events stay queued. A change to his settings, model, profile or data
   sources starts him again at once.
 - Tests: the fake gateway enforces the profile binding like Hermes (the 0.11.1 client fails against it).
 
@@ -286,62 +289,62 @@ In short:
 - A server that marks every tool as writing says so: "Server markiert alle Tools als schreibend".
 
 ### Smaller fixes
-- **Paseo plugin:** never sets up a bot profile (its skill `paseo-orchestration` went into Mat's profile too);
+- **Paseo plugin:** never sets up a bot profile (its skill `paseo-orchestration` went into Ace's profile too);
   what it put there is removed.
 - **USER.md:** a migrated profile starts with an empty `USER.md` (it is entirely yours). A profile migrated by
   0.11.1 loses what was left once (backup `backup-0.11.1/USER.md.leftover`); nothing changes if it is empty.
 
 ## 0.11.1 – 2026-12-18
 
-**Backend changed** (deploy the backend; the update migrates Mat's profile on start). Phone app 0.11.1
+**Backend changed** (deploy the backend; the update migrates Ace's profile on start). Phone app 0.11.1
 (build 18).
 
 In short:
-- **Mat may read your data sources, read-only:** *Settings → Mat → Datenquellen* lists the MCP servers of
+- **Ace may read your data sources, read-only:** *Settings → Ace → Datenquellen* lists the MCP servers of
   your profile; off by default, *Nur lesen* grants only their read tools after you confirm the list.
-- **Mat has his own memory and skills:** your memory and skills are no longer in his profile, and your skills
-  no longer show as "created by Mat".
-- **"Modell von Mat" now writes his profile**, and a change in the profile shows in Settings.
+- **Ace has his own memory and skills:** your memory and skills are no longer in his profile, and your skills
+  no longer show as "created by Ace".
+- **"Modell von Ace" now writes his profile**, and a change in the profile shows in Settings.
 
-### Mat's profile: least privilege, his own memory, his model (ADR 0035)
-- **Data sources (Datenquellen):** every MCP server of the served profile except `agentbox-ui` is off in Mat's
+### Ace's profile: least privilege, his own memory, his model (ADR 0035)
+- **Data sources (Datenquellen):** every MCP server of the served profile except `agentbox-ui` is off in Ace's
   profile unless you grant it. A grant is read-only: `tools.include` with the read tools you confirmed and
   `trust: untrusted`, copied fresh from your profile's entry (your own tool filter still applies). Read tools
   come from MCP annotations (`readOnlyHint`, `destructiveHint`) or a conservative name rule. Tools that touch
   secrets, write or run code are never offered; each shows why. Tool lists come from Hermes' schema cache, or
   *Tools laden* lists them once. There is no "full" level.
-- **On every backend start** Mat's `config.yaml` is reduced to the grants (a server on without a grant goes
+- **On every backend start** Ace's `config.yaml` is reduced to the grants (a server on without a grant goes
   off, include lists are cut to the grant). Nothing is ever switched on, and the log names each change.
-- **Hermes toolsets off in Mat's profile:** terminal, file, browser, computer use, code execution, delegation,
+- **Hermes toolsets off in Ace's profile:** terminal, file, browser, computer use, code execution, delegation,
   cron, web/search, image/video/TTS, connections, kanban, Discord/Feishu. He keeps memory, skills,
   session search, todo, clarify, vision and his MCP servers. `approvals.mode: manual`.
 - **His prompt names the granted sources** (or says none are granted).
-- **Fresh memory and skills:** a new Mat profile is still cloned (model, credentials) and then reset: empty
-  `MEMORY.md` and `USER.md`, none of your skills (only `hermes-agent` and the bundled `mat-basics`), a reset
+- **Fresh memory and skills:** a new Ace profile is still cloned (model, credentials) and then reset: empty
+  `MEMORY.md` and `USER.md`, none of your skills (only `hermes-agent` and the bundled `ace-basics`), a reset
   `skills/.usage.json`, no curator ledger, `.no-bundled-skills`.
 - **Migration — once, on backend start, for a profile made by 0.11.0:** backup of `memories/`,
   `skills/.usage.json` and the curator ledger to `<profile>/backup-0.11.1/` and of `config.yaml` to
   `config.yaml.pre-0.11.1`. Memory entries identical to your profile's are removed; your skills move to the
-  backup; skills Mat created and inherited skills he patched stay; records that came with the clone never
-  count as "created". A profile whose servers were switched off by hand stays off. Settings → Mat shows a
+  backup; skills Ace created and inherited skills he patched stay; records that came with the clone never
+  count as "created". A profile whose servers were switched off by hand stays off. Settings → Ace shows a
   dismissible note.
-- **Skill badges:** *angelegt* (by Mat), *geerbt, angepasst*, *mitgeliefert* (`mat-basics`).
-- **Model:** *Modell von Mat* writes `model.default` / `model.provider` into his profile (a provider change
+- **Skill badges:** *angelegt* (by Ace), *geerbt, angepasst*, *mitgeliefert* (`ace-basics`).
+- **Model:** *Modell von Ace* writes `model.default` / `model.provider` into his profile (a provider change
   drops `base_url` / `api_mode`; *Standard* copies your profile's model) and reads it back from there. The
   per-run model is only used in the fallback mode.
-- **Skills & MCPs** no longer lists or syncs into Mat's profile.
+- **Skills & MCPs** no longer lists or syncs into Ace's profile.
 - **API:** `GET /api/system-bot/sources`, `POST /api/system-bot/sources/:name/tools`,
   `PUT /api/system-bot/sources/:name` (`{ level: "off" | "read", tools }`),
-  `DELETE /api/system-bot/migration-note`; `GET /api/settings` reports Mat's model from his profile.
+  `DELETE /api/system-bot/migration-note`; `GET /api/settings` reports Ace's model from his profile.
 
 ## 0.11.0 – 2026-12-17
 
-**Backend changed** (deploy the backend and update the apps; Mat needs the new backend). Phone app 0.11.0
+**Backend changed** (deploy the backend and update the apps; Ace needs the new backend). Phone app 0.11.0
 (build 17).
 
 In short:
-- **Mat, the system bot:** watches board, chats, agents and inbox, acts within his autonomy (with undo) or
-  asks; reply to his posts to talk to him; he learns from your feedback. Off by default (*Settings → Mat*).
+- **Ace, the system bot:** watches board, chats, agents and inbox, acts within his autonomy (with undo) or
+  asks; reply to his posts to talk to him; he learns from your feedback. Off by default (*Settings → Ace*).
 - **Paseo is a bundled plugin, off by default:** switch it on in *Settings → Plugins → Paseo* after the
   update; it can set up Hermes for Paseo by itself.
 - **Phone bottom bar with a Plugins tab:** Board, Chat, Inbox, Skills & MCPs and one *Plugins* tab with
@@ -375,32 +378,32 @@ In short:
   `POST /api/plugins/:id/checks/:check/:action`). Installed plugins cannot have either; their sandbox is
   unchanged.
 
-### The system bot "Mat" (ADR 0032)
-- **Mat watches everything and speaks up only when needed:** one event bus for the board, chats, agents of
+### The system bot "Ace" (ADR 0032)
+- **Ace watches everything and speaks up only when needed:** one event bus for the board, chats, agents of
   agent sources (with the Paseo plugin on), the inbox (cron, webhooks, `notify`, plugins, expired snoozes) and cards left lying. He decides
-  per bundle of events: stay silent, do something and report it, or ask. Off by default (*Settings → Mat*).
+  per bundle of events: stay silent, do something and report it, or ask. Off by default (*Settings → Ace*).
 - **Acts himself with undo:** within his autonomy (*Cautious*, *Normal* by default, *Full*) he moves,
   archives, snoozes and drafts through the board tools with his own token; never deleting, devices,
   plugins, files, push or settings. Every action is logged with undo; low confidence turns it into a
   question.
 - **Chat-tab posts** under his name with Undo, or the proposal / Keep / Later; a reply continues as a chat.
-  Daily budget, pause per card, no repeats, quiet hours; push category *Mat in the Chat tab*.
-- **His own learning Hermes profile** (`<profile>-mat`, own SOUL, memory and skills); rules learned from
+  Daily budget, pause per card, no repeats, quiet hours; push category *Ace in the Chat tab*.
+- **His own learning Hermes profile** (`<profile>-ace`, own SOUL, memory and skills); rules learned from
   your feedback are editable in Settings, with his memory, action log and run log.
 - New state: `data/settings.json`, `data/system-bot.json`, `data/system-bot-token`. New routes:
   `/api/settings`, `/api/system-bot`, `/api/system-bot/rules`, `/api/system-bot/actions/:id/undo`,
   `/api/system-bot/posts/:id/:choice`.
-- A default model for new chats (*Settings → Mat → Model for new chats*).
+- A default model for new chats (*Settings → Ace → Model for new chats*).
 
-### Talking to Mat, Mat improving himself (ADR 0034)
-- **A reply to Mat's post is a conversation with Mat:** a session in his profile with the post, event,
+### Talking to Ace, Ace improving himself (ADR 0034)
+- **A reply to Ace's post is a conversation with Ace:** a session in his profile with the post, event,
   card, decision and actions as context; he answers under his name in the thread and can act (same
   autonomy, action log, undo). Follow-ups stay in the same session. *Als normalen Chat fortsetzen* hands
   it over to a normal chat (not the default).
 - **Self-improvement through Hermes' background review:** memory and skill review switched on in
-  `<profile>-mat/config.yaml` only (idempotent), plus an explicit `/refine` after every conversation turn
+  `<profile>-ace/config.yaml` only (idempotent), plus an explicit `/refine` after every conversation turn
   and feedback run. Log entries *conversation* and *review*.
-- **Settings → Mat:** *Skills von Mat* (read, switch off, remove) and *Gedächtnis* (read, remove entries).
+- **Settings → Ace:** *Skills von Ace* (read, switch off, remove) and *Gedächtnis* (read, remove entries).
   New routes `/api/system-bot/skills/:name`, `/api/system-bot/memory/:id`; `system-bot.json` also keeps
   the conversations.
 

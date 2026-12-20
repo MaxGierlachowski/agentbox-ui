@@ -1,6 +1,6 @@
 # 0033 – Paseo as a bundled plugin: agent sources, host parts and the Hermes setup
 
-- Status: accepted (extends [0015](0015-plugin-host.md), [0016](0016-library-skills-and-mcp-servers.md), [0019](0019-doing-until-nothing-is-pending.md), [0021](0021-limit-blocks-until-work-goes-on.md), [0031](0031-board-tools-for-chats.md); 0032 is the system bot "Mat")
+- Status: accepted (extends [0015](0015-plugin-host.md), [0016](0016-library-skills-and-mcp-servers.md), [0019](0019-doing-until-nothing-is-pending.md), [0021](0021-limit-blocks-until-work-goes-on.md), [0031](0031-board-tools-for-chats.md); 0032 is the system bot "Ace")
 - Date: 2026-12-17
 
 ## Context

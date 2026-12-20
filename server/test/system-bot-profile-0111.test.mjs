@@ -1,4 +1,4 @@
-// Mat's own profile since 0.11.1 (ADR 0035): data sources read-only (tool classification, grants, the reduction
+// Ace's own profile since 0.11.1 (ADR 0035): data sources read-only (tool classification, grants, the reduction
 // on start that never switches anything on), a fresh memory and his own skills after a clone, the one-time
 // migration of a 0.11.0 profile (also in the hand-made interim state: every MCP server but the board's off), and
 // his model read from and written into his profile.
@@ -9,11 +9,11 @@ import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
 import { classifyTool, readTools, declaresReadOnly, listDataSources, setDataSource, reduceBotMcp, grantedSources, readState, cachedTools } from '../src/system-bot-sources.mjs';
-import { BOT_DISABLED_TOOLSETS, BACKUP_DIR, MAT_BASICS, MEMORY_DELIMITER, ensureBotConfig, listBotSkills, memoryEntries, needsReset, readBotModel, resetFromClone, resetLeftoverUser, writeBotModel } from '../src/system-bot-profile.mjs';
+import { BOT_DISABLED_TOOLSETS, BACKUP_DIR, ACE_BASICS, MEMORY_DELIMITER, ensureBotConfig, listBotSkills, memoryEntries, needsReset, readBotModel, resetFromClone, resetLeftoverUser, writeBotModel } from '../src/system-bot-profile.mjs';
 import { buildPrompt, sourcesText } from '../src/system-bot.mjs';
 import { discoverTargets } from '../src/library/targets.mjs';
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mat-0111-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ace-0111-'));
 const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
 const yaml = (home) => YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8'));
 const skill = (dir, name, body = 'Do it.') => write(path.join(dir, name, 'SKILL.md'), `---\nname: ${path.basename(name)}\ndescription: ${name}\n---\n\n${body}\n`);
@@ -23,11 +23,11 @@ const DB = { command: 'db-mcp', env: { DB_URL: 'db://x' } };
 const MAIL = { url: 'https://mail.example/mcp', headers: { Authorization: 'Bearer abc' }, tools: { include: ['search_threads', 'get_thread', 'create_draft'] } };
 const CRM = { command: 'crm-mcp' };
 
-/** A served profile (config, memory, skills with usage, Hermes' schema cache) and a clone of it as Mat's. */
+/** A served profile (config, memory, skills with usage, Hermes' schema cache) and a clone of it as Ace's. */
 function world() {
   const root = tmp();
   const served = path.join(root, 'served');
-  const bot = path.join(root, 'profiles', 'default-mat');
+  const bot = path.join(root, 'profiles', 'default-ace');
   const config = { model: { default: 'big-model', provider: 'anthropic', base_url: 'https://api.example', api_mode: 'messages' }, mcp_servers: { 'agentbox-ui': BOARD, db: DB, mail: MAIL, crm: CRM } };
   write(path.join(served, 'config.yaml'), YAML.stringify(config));
   write(path.join(served, 'memories', 'MEMORY.md'), ['User works on a payments app', 'Deploys happen on Fridays'].join(MEMORY_DELIMITER));
@@ -84,7 +84,7 @@ test('classifyTool: secrets and destructive never; annotations first; write name
 
 // ---------- a new profile: fresh memory, own skills, no foreign MCP servers ----------
 
-test('a fresh clone: empty memory, only hermes-agent + mat-basics, usage reset, no ledger, every MCP server but the board off, toolsets off', () => {
+test('a fresh clone: empty memory, only hermes-agent + ace-basics, usage reset, no ledger, every MCP server but the board off, toolsets off', () => {
   const { served, bot } = world();
   const r = resetFromClone(bot, served, { fresh: true, now: Date.parse('2026-12-18T10:00:00Z') });
   assert.equal(r.memoryRemoved, 2);
@@ -94,7 +94,7 @@ test('a fresh clone: empty memory, only hermes-agent + mat-basics, usage reset, 
   assert.deepEqual(r.skillsMoved.sort(), ['ops/deploy-check', 'writing']);
   assert.ok(!fs.existsSync(path.join(bot, 'skills', 'ops')), 'an emptied category goes too');
   assert.ok(!fs.existsSync(path.join(bot, BACKUP_DIR)), 'no backup for a fresh profile');
-  assert.equal(fs.readFileSync(path.join(bot, 'skills', 'mat-basics', 'SKILL.md'), 'utf8'), MAT_BASICS);
+  assert.equal(fs.readFileSync(path.join(bot, 'skills', 'ace-basics', 'SKILL.md'), 'utf8'), ACE_BASICS);
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(bot, 'skills', '.usage.json'), 'utf8')), {});
   assert.ok(!fs.existsSync(path.join(bot, 'skills', '.curator_ledger.jsonl')));
   assert.ok(fs.existsSync(path.join(bot, '.no-bundled-skills')));
@@ -115,7 +115,7 @@ test('a fresh clone: empty memory, only hermes-agent + mat-basics, usage reset, 
   assert.deepEqual(ensureBotConfig(bot), []);
 
   const { skills, inherited } = listBotSkills(bot);
-  assert.deepEqual(skills.map((s) => [s.name, s.origin]), [['mat-basics', 'bundled']]);
+  assert.deepEqual(skills.map((s) => [s.name, s.origin]), [['ace-basics', 'bundled']]);
   assert.equal(inherited, 1, 'hermes-agent');
   assert.match(fs.readFileSync(path.join(bot, 'config.yaml'), 'utf8'), /big-model/, 'model and credentials stay');
 });
@@ -197,8 +197,8 @@ test('the reduction on start: ungranted servers off, include cut to the grant, t
 
 test('the prompt names the granted data sources (read-only) or says there are none', () => {
   const ev = [{ type: 'column', key: 'card:c1', title: 'Deploy', at: 0 }];
-  assert.match(buildPrompt({ name: 'Mat', autonomy: 'normal', events: ev }), /Data sources: none granted/);
-  const p = buildPrompt({ name: 'Mat', autonomy: 'normal', events: ev, sources: [{ name: 'db', tools: ['list_tables', 'execute_sql'] }] });
+  assert.match(buildPrompt({ name: 'Ace', autonomy: 'normal', events: ev }), /Data sources: none granted/);
+  const p = buildPrompt({ name: 'Ace', autonomy: 'normal', events: ev, sources: [{ name: 'db', tools: ['list_tables', 'execute_sql'] }] });
   assert.match(p, /Data sources \(granted by the user, read-only\)/);
   assert.match(p, /- db: list_tables, execute_sql/);
   assert.match(sourcesText([{ name: 'x', tools: Array.from({ length: 45 }, (_, i) => `t${i}`) }])[1], /… \(45 tools\)/);
@@ -206,15 +206,15 @@ test('the prompt names the granted data sources (read-only) or says there are no
 
 // ---------- migration of a 0.11.0 profile ----------
 
-test('migration of a profile in the interim state (every server but the board off by hand): backup, clone entries out, Mat\'s own kept, nothing re-enabled', () => {
+test('migration of a profile in the interim state (every server but the board off by hand): backup, clone entries out, Ace\'s own kept, nothing re-enabled', () => {
   const { served, bot } = world();
   // The interim state on the user's machine: every MCP server but the board's switched off by hand.
   const cfg = yaml(bot);
   for (const n of ['db', 'mail', 'crm']) cfg.mcp_servers[n] = { ...cfg.mcp_servers[n], enabled: false };
   cfg.skills = { disabled: ['writing'] };
   write(path.join(bot, 'config.yaml'), YAML.stringify(cfg));
-  // Mat's own: a memory entry, a skill he created, a patch of an inherited one.
-  write(path.join(bot, 'memories', 'MEMORY.md'), ['User works on a payments app', 'Deploys happen on Fridays', 'Mat: the user wants deploy cards closed only by hand'].join(MEMORY_DELIMITER));
+  // Ace's own: a memory entry, a skill he created, a patch of an inherited one.
+  write(path.join(bot, 'memories', 'MEMORY.md'), ['User works on a payments app', 'Deploys happen on Fridays', 'Ace: the user wants deploy cards closed only by hand'].join(MEMORY_DELIMITER));
   skill(path.join(bot, 'skills'), 'triage-deploys');
   skill(path.join(bot, 'skills'), 'ops/deploy-check', 'Do it, but check CI first.');
   const u = JSON.parse(fs.readFileSync(path.join(bot, 'skills', '.usage.json'), 'utf8'));
@@ -223,7 +223,7 @@ test('migration of a profile in the interim state (every server but the board of
   write(path.join(bot, 'skills', '.usage.json'), JSON.stringify(u));
   const before = fs.readFileSync(path.join(bot, 'config.yaml'), 'utf8');
 
-  // Settings before: the user's skills showed as Mat's "created" (the bug).
+  // Settings before: the user's skills showed as Ace's "created" (the bug).
   assert.ok(listBotSkills(bot).skills.some((s) => s.name === 'writing' && s.origin === 'created'));
   assert.equal(needsReset(bot), true);
 
@@ -235,7 +235,7 @@ test('migration of a profile in the interim state (every server but the board of
   assert.deepEqual({ ...r, at: undefined }, { ...dry, at: undefined });
   assert.equal(r.memoryRemoved, 2);
   assert.equal(r.memoryKept, 1);
-  assert.deepEqual(memoryEntries(bot).map((e) => e.text), ['Mat: the user wants deploy cards closed only by hand']);
+  assert.deepEqual(memoryEntries(bot).map((e) => e.text), ['Ace: the user wants deploy cards closed only by hand']);
   assert.equal(r.userRemoved, 1);
   assert.deepEqual(r.skillsMoved, ['writing']);
   assert.deepEqual(r.skillsKept.sort(), ['autonomous-ai-agents/hermes-agent', 'ops/deploy-check', 'triage-deploys']);
@@ -246,14 +246,14 @@ test('migration of a profile in the interim state (every server but the board of
   assert.ok(JSON.parse(fs.readFileSync(path.join(b, 'skills', '.usage.json'), 'utf8')).writing);
   assert.ok(fs.existsSync(path.join(b, 'skills', '.curator_ledger.jsonl')));
   assert.equal(fs.readFileSync(path.join(bot, 'config.yaml.pre-0.11.1'), 'utf8'), before);
-  // usage: the clone's records out, Mat's own kept; the patched inherited one without created_by
+  // usage: the clone's records out, Ace's own kept; the patched inherited one without created_by
   const nu = JSON.parse(fs.readFileSync(path.join(bot, 'skills', '.usage.json'), 'utf8'));
   assert.deepEqual(Object.keys(nu).sort(), ['deploy-check', 'triage-deploys']);
   assert.equal(nu['deploy-check'].created_by, undefined);
   assert.equal(nu['triage-deploys'].created_by, 'agent');
-  // Settings after: created only what Mat made; the patched inherited one as patched; mat-basics bundled
+  // Settings after: created only what Ace made; the patched inherited one as patched; ace-basics bundled
   const shown = Object.fromEntries(listBotSkills(bot).skills.map((s) => [s.name, s.origin]));
-  assert.deepEqual(shown, { 'triage-deploys': 'created', 'deploy-check': 'patched', 'mat-basics': 'bundled' });
+  assert.deepEqual(shown, { 'triage-deploys': 'created', 'deploy-check': 'patched', 'ace-basics': 'bundled' });
   // MCP: nothing re-enabled
   assert.deepEqual(reduceBotMcp(bot), []);
   for (const n of ['db', 'mail', 'crm']) assert.equal(yaml(bot).mcp_servers[n].enabled, false, n);
@@ -270,16 +270,16 @@ test('the library leaves a bot profile out of its targets', () => {
   const hermes = path.join(root, 'h');
   fs.mkdirSync(path.join(hermes, 'profiles'), { recursive: true });
   fs.cpSync(served, path.join(hermes, 'profiles', 'work'), { recursive: true });
-  fs.cpSync(bot, path.join(hermes, 'profiles', 'default-mat'), { recursive: true });
-  write(path.join(hermes, 'profiles', 'default-mat', 'agentbox-ui-mcp.json'), JSON.stringify({ url: 'http://x', tokenFile: 't', bot: 'default-mat' }));
+  fs.cpSync(bot, path.join(hermes, 'profiles', 'default-ace'), { recursive: true });
+  write(path.join(hermes, 'profiles', 'default-ace', 'agentbox-ui-mcp.json'), JSON.stringify({ url: 'http://x', tokenFile: 't', bot: 'default-ace' }));
   const ids = discoverTargets({ home: root, hermesHome: hermes, env: {} }).map((t) => t.id);
   assert.ok(ids.includes('hermes:work'));
-  assert.ok(!ids.includes('hermes:default-mat'));
+  assert.ok(!ids.includes('hermes:default-ace'));
 });
 
 // ---------- model ----------
 
-test('Mat\'s model: read from and written into his profile; a provider change drops base_url and api_mode; null copies the served model', () => {
+test('Ace\'s model: read from and written into his profile; a provider change drops base_url and api_mode; null copies the served model', () => {
   const { served, bot } = world();
   assert.deepEqual(readBotModel(bot), { model: 'big-model', provider: 'anthropic' });
   assert.deepEqual(writeBotModel(bot, { model: 'small-model', provider: 'anthropic' }, served), { model: 'small-model', provider: 'anthropic' });
@@ -339,10 +339,10 @@ test('0.11.2: a profile migrated by 0.11.1 loses what USER.md kept, once, with a
   assert.equal(resetLeftoverUser(w2.bot), 0);
   assert.equal(fs.readFileSync(path.join(w2.bot, BACKUP_DIR, 'USER.md.leftover'), 'utf8'), 'by hand');
   assert.equal(resetLeftoverUser(w2.bot), null);
-  // A fresh profile (0.11.1 or later) is Mat's own from the start: never touched.
+  // A fresh profile (0.11.1 or later) is Ace's own from the start: never touched.
   const w3 = world();
   resetFromClone(w3.bot, w3.served, { fresh: true });
-  write(path.join(w3.bot, 'memories', 'USER.md'), 'Mat learned: the user prefers short posts');
+  write(path.join(w3.bot, 'memories', 'USER.md'), 'Ace learned: the user prefers short posts');
   assert.equal(resetLeftoverUser(w3.bot), null);
   assert.match(fs.readFileSync(path.join(w3.bot, 'memories', 'USER.md'), 'utf8'), /short posts/);
 });

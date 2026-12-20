@@ -1,4 +1,4 @@
-// Settings → Mat → Datenquellen (ADR 0035): the MCP servers of your profile Mat may read, to decide better. Per
+// Settings → Ace → Datenquellen (ADR 0035): the MCP servers of your profile Ace may read, to decide better. Per
 // server off (default) or read-only, never more. Every row opens its tool list ("Tools ansehen", 0.11.2): the read
 // tools it grants or would grant and the ones that never are, with the reason, from Hermes' cache (reload asks the
 // server). "Nur lesen" opens the same list with checkboxes; only "Freigeben" saves. Taking a source away saves at once.

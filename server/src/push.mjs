@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS = {
   automations: true, // a cron or webhook run reported something
   automationErrors: true, // a cron or webhook run failed or was blocked; notify with level error
   notify: true, // messages sent with POST /api/notify (agentbox-ui notify)
-  systemBot: true, // the system bot (Mat) wrote in the Chat tab (src/system-bot.mjs, ADR 0032)
+  systemBot: true, // the system bot (Ace) wrote in the Chat tab (src/system-bot.mjs, ADR 0032)
   plugins: true, // plugins with the push capability (no content by default, docs/plugins.md)
   skipWhenVisible: true, // no push while this device has the app open and visible
   quiet: { enabled: false, from: '22:00', to: '07:00' }, // in the device's time zone

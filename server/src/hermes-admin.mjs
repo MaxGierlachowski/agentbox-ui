@@ -1,16 +1,16 @@
-// Mat's local Hermes administration (ADR 0037): the backend runs Hermes' own CLI for him, never a shell and never
+// Ace's local Hermes administration (ADR 0037): the backend runs Hermes' own CLI for him, never a shell and never
 // a free command line. Every operation is a fixed argv built here from validated values, run with the
-// HERMES_HOME of the profile it is about (the served profile, or Mat's own), with a before/after snapshot and an
+// HERMES_HOME of the profile it is about (the served profile, or Ace's own), with a before/after snapshot and an
 // undo where one exists. Reads come from Hermes' own files (cron/jobs.json, config.yaml) or `hermes config get`.
 //
 //   cron     list · pause · resume · edit (deliver, schedule, name) · remove (undo: created again, new id)
-//   config   get · set · unset of one key (served profile or Mat's own); keys that hold secrets or Mat's own
+//   config   get · set · unset of one key (served profile or Ace's own); keys that hold secrets or Ace's own
 //            guardrails (approvals, disabled toolsets, his MCP servers) are refused
 //   plugins  enable · disable
-//   mcp      a served-profile server entry on/off (Mat's own servers are his data sources: Settings only)
+//   mcp      a served-profile server entry on/off (Ace's own servers are his data sources: Settings only)
 //
-// Why the CLI and not Hermes' `cronjob` toolset in Mat's profile: that toolset acts on the profile it runs in
-// (Mat's own home, which has no jobs), it would give Mat a create tool for jobs that run with the full tool set,
+// Why the CLI and not Hermes' `cronjob` toolset in Ace's profile: that toolset acts on the profile it runs in
+// (Ace's own home, which has no jobs), it would give Ace a create tool for jobs that run with the full tool set,
 // and its calls would not pass through the backend's log, autonomy check and undo.
 
 import { execFile } from 'node:child_process';
@@ -24,7 +24,7 @@ const KEY = /^[A-Za-z_][\w-]*(\.[\w-]+){0,6}$/;
 const NAME = /^[\w.@/-]{1,120}$/;
 // Keys whose value is or leads to a credential, or that would widen what runs unattended.
 const SECRET_KEY = /(^|[._-])(api[_-]?keys?|keys?|tokens?|secrets?|passwords?|passwd|credentials?|auth|headers?|env|oauth|cookies?|private)([._-]|$)/i;
-// Mat's own guardrails (system-bot-profile.mjs BOT_CONFIG, BOT_DISABLED_TOOLSETS; data sources): Settings only.
+// Ace's own guardrails (system-bot-profile.mjs BOT_CONFIG, BOT_DISABLED_TOOLSETS; data sources): Settings only.
 const OWN_LOCKED = [/^approvals(\.|$)/, /^agent\.disabled_toolsets$/, /^mcp_servers(\.|$)/, /^memory\.write_approval$/, /^skills\.write_approval$/, /^toolsets?(\.|$)/, /^terminal(\.|$)/];
 // The served profile: things that would make every chat run without asking.
 const SERVED_LOCKED = [/^approvals\.mode$/, /^security(\.|$)/];

@@ -1,4 +1,4 @@
-// Mat uses the user's OAuth logins: a granted OAuth server's token files in his profile are links to the served
+// Ace uses the user's OAuth logins: a granted OAuth server's token files in his profile are links to the served
 // profile's (shareLogins), so he is signed in wherever the user is, and the links go when the grant goes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,9 +12,9 @@ const GMAIL = { url: 'https://gmailmcp.googleapis.com/mcp/v1', auth: 'oauth' };
 const TOOLS = [{ name: 'search_threads', annotations: { readOnlyHint: true } }, { name: 'send_message' }];
 
 function world({ signedIn = true } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mat-logins-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ace-logins-'));
   const served = path.join(root, 'served');
-  const bot = path.join(root, 'profiles', 'default-mat');
+  const bot = path.join(root, 'profiles', 'default-ace');
   fs.mkdirSync(path.join(served, 'cache'), { recursive: true });
   fs.mkdirSync(bot, { recursive: true });
   fs.writeFileSync(path.join(served, 'config.yaml'), YAML.stringify({ mcp_servers: { gmail: GMAIL } }));
@@ -54,7 +54,7 @@ test('a grant shares the login; a refresh written through the link reaches both;
   assert.ok(fs.existsSync(tokens(served)), "the user's login stays");
 });
 
-test('a login made after the grant is picked up; a stale own copy of Mat is replaced', () => {
+test('a login made after the grant is picked up; a stale own copy of Ace is replaced', () => {
   const { served, bot } = world({ signedIn: false });
   setDataSource({ botHome: bot, servedHome: served, name: 'gmail', level: 'read', tools: ['search_threads'] });
   assert.equal(listDataSources({ servedHome: served, botHome: bot })[0].login, 'signed-out');

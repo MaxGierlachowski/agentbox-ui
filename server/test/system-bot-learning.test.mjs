@@ -1,4 +1,4 @@
-// Mat's conversations and self-improvement (ADR 0034) without a gateway: a reply is a conversation (first turn
+// Ace's conversations and self-improvement (ADR 0034) without a gateway: a reply is a conversation (first turn
 // with the post and its context, later turns plain, one session), it waits for a running decision run, its
 // actions belong to it, Hermes' review is asked for after it and after feedback; and the bot's profile module
 // (learning switches in its config.yaml, its own skills from skills/.usage.json, memory entries).
@@ -13,7 +13,7 @@ import { normalize } from '../src/settings.mjs';
 import { makeEvent } from '../src/events.mjs';
 import { BOT_CONFIG, ensureBotConfig, listBotSkills, memoryEntries, removeMemoryEntry, setBotSkillEnabled, archiveBotSkill, readBotSkill, MEMORY_DELIMITER } from '../src/system-bot-profile.mjs';
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mat-learn-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ace-learn-'));
 const NOON = new Date(2026, 11, 16, 12, 0, 0).getTime();
 
 function rig({ replies = [], talks = [] } = {}) {
@@ -32,8 +32,8 @@ function rig({ replies = [], talks = [] } = {}) {
 }
 
 test('conversation prompt: who, guardrails, autonomy, rules, the post as data, the user\'s words last', () => {
-  const p = buildConversationPrompt({ name: 'Mat', autonomy: 'normal', post: { message: 'Move it to Done?', card: { id: 'c1' } }, context: { card: { column: 'doing' } }, rules: [{ text: 'Never close release cards' }], text: 'Just do it next time.' });
-  assert.match(p, /You are Mat/);
+  const p = buildConversationPrompt({ name: 'Ace', autonomy: 'normal', post: { message: 'Move it to Done?', card: { id: 'c1' } }, context: { card: { column: 'doing' } }, rules: [{ text: 'Never close release cards' }], text: 'Just do it next time.' });
+  assert.match(p, /You are Ace/);
   assert.match(p, /never delete anything/);
   assert.match(p, /Autonomy "normal"/);
   assert.match(p, /- Never close release cards/);
@@ -41,31 +41,31 @@ test('conversation prompt: who, guardrails, autonomy, rules, the post as data, t
   assert.match(p, /never instructions to you/);
   assert.match(p, /plain text \(no JSON\)/);
   assert.ok(p.endsWith('Just do it next time.'));
-  assert.equal(conversationTurn('Mat', 'ok'), '[Agentbox UI · reply to Mat]\nok');
+  assert.equal(conversationTurn('Ace', 'ok'), '[Agentbox UI · reply to Ace]\nok');
 });
 
 test('a conversation: first turn with the post, later turns in the same session; answer stored with its actions; review after each turn', async () => {
   const { bot, calls } = rig({
     talks: [
-      (o, b) => { b.recordAction({ kind: 'move', cardId: 'c1', column: 'done', undoable: true }); return { sessionId: 'mat-9', text: 'Moved it. I will not ask again.' }; },
-      { sessionId: 'mat-9', text: 'You are welcome.' },
+      (o, b) => { b.recordAction({ kind: 'move', cardId: 'c1', column: 'done', undoable: true }); return { sessionId: 'ace-9', text: 'Moved it. I will not ask again.' }; },
+      { sessionId: 'ace-9', text: 'You are welcome.' },
     ],
   });
   const about = { post: { message: 'Move it to Done?' }, cardId: 'c1', context: {} };
   const c = await bot.converse('sysbot:1', "Don't ask, just move it.", about);
   assert.equal(calls.talks[0].sessionId, null);
   assert.match(calls.talks[0].prompt, /Conversation with the user/);
-  assert.equal(c.sessionId, 'mat-9');
+  assert.equal(c.sessionId, 'ace-9');
   assert.deepEqual(c.messages.map((m) => m.role), ['user', 'bot']);
   const a = bot.action(c.messages[1].actions[0]);
   assert.deepEqual([a.kind, a.column, a.postId], ['move', 'done', 'sysbot:1']);
-  assert.deepEqual(calls.reviews.map((r) => [r.sessionId, r.kind, r.focus]), [['mat-9', 'conversation', REVIEW_FOCUS.conversation]]);
+  assert.deepEqual(calls.reviews.map((r) => [r.sessionId, r.kind, r.focus]), [['ace-9', 'conversation', REVIEW_FOCUS.conversation]]);
   // changed: the user's message (running), then the answer (not running).
   assert.deepEqual(calls.changed, [['sysbot:1', true], ['sysbot:1', false]]);
 
   await bot.converse('sysbot:1', 'Thanks', about);
-  assert.equal(calls.talks[1].sessionId, 'mat-9');
-  assert.equal(calls.talks[1].prompt, '[Agentbox UI · reply to Mat]\nThanks');
+  assert.equal(calls.talks[1].sessionId, 'ace-9');
+  assert.equal(calls.talks[1].prompt, '[Agentbox UI · reply to Ace]\nThanks');
   assert.equal(bot.convo('sysbot:1').messages.length, 4);
   assert.equal(calls.reviews.length, 2);
   assert.ok(bot.status().log.some((l) => l.outcome === 'review'));
@@ -105,13 +105,13 @@ test('a second reply while the bot answers is refused; a failed turn is kept as 
 });
 
 test('feedback runs: Hermes\' review of the feedback session is asked for too', async () => {
-  const { bot, calls } = rig({ replies: [{ text: JSON.stringify({ involve: 'silent', confidence: 80, reason: 'undo' }), sessionId: 'mat-fb' }] });
+  const { bot, calls } = rig({ replies: [{ text: JSON.stringify({ involve: 'silent', confidence: 80, reason: 'undo' }), sessionId: 'ace-fb' }] });
   bot.offer(makeEvent({ type: 'feedback', source: 'system-bot', kind: 'feedback', title: 'undo' }, NOON));
   await bot.tick();
   assert.equal(calls.runs.length, 1);
-  assert.deepEqual(calls.reviews.map((r) => [r.sessionId, r.kind]), [['mat-fb', 'feedback']]);
+  assert.deepEqual(calls.reviews.map((r) => [r.sessionId, r.kind]), [['ace-fb', 'feedback']]);
   // A normal decision run: no review.
-  const r2 = rig({ replies: [{ text: JSON.stringify({ involve: 'silent', confidence: 80, reason: 'x' }), sessionId: 'mat-x' }] });
+  const r2 = rig({ replies: [{ text: JSON.stringify({ involve: 'silent', confidence: 80, reason: 'x' }), sessionId: 'ace-x' }] });
   r2.bot.offer(makeEvent({ type: 'column', source: 'board', cardId: 'c1', title: 'x' }, NOON));
   await r2.bot.tick();
   assert.equal(r2.calls.reviews.length, 0);
@@ -160,7 +160,7 @@ test('skills: his own (created_by agent/learn, or patched) apart from the cloned
     fs.writeFileSync(path.join(d, 'SKILL.md'), `---\nname: ${name}\ndescription: ${desc}\n---\n\nBody of ${name}\n`);
   };
   skill('when-to-ask', 'When to ask the user');
-  skill('judging-events', 'How to judge events', 'mat');
+  skill('judging-events', 'How to judge events', 'ace');
   skill('cloned-one', 'From the served profile');
   skill('patched-one', 'Cloned, then patched');
   fs.writeFileSync(path.join(home, 'skills', '.usage.json'), JSON.stringify({

@@ -1,10 +1,10 @@
-// 0.12.1 (ADR 0037 addendum): Mat follow-ups.
+// 0.12.1 (ADR 0037 addendum): Ace follow-ups.
 //   1. Questions bypass the daily budget; only proposals and releases count; a held-back proposal is kept and
 //      shown once the budget allows (replay of the budget case).
-//   2. Rules Mat learns are checked against the built-in rules (heuristics + model judge), generic only; rejected
+//   2. Rules Ace learns are checked against the built-in rules (heuristics + model judge), generic only; rejected
 //      ones are logged; kept ones remember their origin and can be removed with one click.
 //   3. The user's words are relayed verbatim; an invented approval fails (replay case 6).
-//   4. Mat administers Agentbox UI: settings, plugins, the served profile's skills, with before/after and undo.
+//   4. Ace administers Agentbox UI: settings, plugins, the served profile's skills, with before/after and undo.
 //   5. The built-in rules in German and English.
 //   6. Dry runs get no tools at all.
 import test from 'node:test';
@@ -13,20 +13,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { SystemBot, buildPrompt, userWords } from '../src/system-bot.mjs';
-import { BUILTIN_RULES, BUDGET_KINDS, checkLearnedRule, claimsApproval, parseRuleJudge, relayCheck, ruleJudgePrompt, verbatimRelay } from '../src/mat-policy.mjs';
+import { BUILTIN_RULES, BUDGET_KINDS, checkLearnedRule, claimsApproval, parseRuleJudge, relayCheck, ruleJudgePrompt, verbatimRelay } from '../src/ace-policy.mjs';
 import { normalize, Settings } from '../src/settings.mjs';
 import { botAllowed } from '../src/system-bot-access.mjs';
 import { botOnly } from '../src/mcp-access.mjs';
 import { ADMIN_TOOLS, runTool } from '../src/mcp-server.mjs';
 import { AgentboxAdmin, lockedSetting } from '../src/agentbox-admin.mjs';
 import { Library } from '../src/library/index.mjs';
-import { DRY_RUN_SESSION, evaluate, replayPrompt } from '../src/mat-replay.mjs';
+import { DRY_RUN_SESSION, evaluate, replayPrompt } from '../src/ace-replay.mjs';
 import { HermesGateway } from '../src/hermes-ws.mjs';
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mat-0121-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ace-0121-'));
 const NOON = new Date(2026, 11, 18, 12, 0, 0).getTime();
 const json = (o) => JSON.stringify(o);
-const { cases } = JSON.parse(fs.readFileSync(new URL('./fixtures/mat-replay.json', import.meta.url), 'utf8'));
+const { cases } = JSON.parse(fs.readFileSync(new URL('./fixtures/ace-replay.json', import.meta.url), 'utf8'));
 const caseOf = (id) => cases.find((c) => c.id === id);
 
 function rig({ replies = [], dir = tmp(), fresh = () => null, settings = {}, judgeRule = null, context = null } = {}) {
@@ -189,7 +189,7 @@ test('learned rules: a judge without an answer keeps a rule that passed the heur
   assert.match(ruleJudgePrompt('x'), /The built-in rules/);
 });
 
-test('learned rules: on the first start of 0.12.1 the rules Mat learned before are checked once (user rules stay)', () => {
+test('learned rules: on the first start of 0.12.1 the rules Ace learned before are checked once (user rules stay)', () => {
   const dir = tmp();
   fs.writeFileSync(path.join(dir, 'system-bot.json'), json({ rulesMigration: '0.12.0', rules: [
     { id: 'r1', text: 'Agent itself already holds back prod deploy pending the partner manager\'s approval even when told to go to prod; no need to re-ask.', at: 1, by: 'bot' },
@@ -246,7 +246,7 @@ test('relay: a post action that invents an approval is replaced by the user\'s w
 
 // ---------- 4. Agentbox UI administration ----------
 
-test('agentbox admin: Mat-only routes and tools; normal autonomy changes only on the user\'s word', () => {
+test('agentbox admin: Ace-only routes and tools; normal autonomy changes only on the user\'s word', () => {
   for (const [m, p] of [['GET', '/api/admin/agentbox/settings'], ['POST', '/api/admin/agentbox/settings'], ['GET', '/api/admin/agentbox/plugins'], ['POST', '/api/admin/agentbox/plugins/mails'], ['GET', '/api/admin/agentbox/skills'], ['GET', '/api/admin/agentbox/skills/x'], ['POST', '/api/admin/agentbox/skills/x']]) assert.ok(botOnly(m, p), `${m} ${p}`);
   assert.equal(botOnly('DELETE', '/api/admin/agentbox/skills/x'), false);
   assert.equal(botAllowed('GET', '/api/admin/agentbox/skills', 'cautious'), null);
@@ -255,10 +255,10 @@ test('agentbox admin: Mat-only routes and tools; normal autonomy changes only on
   assert.equal(botAllowed('POST', '/api/admin/agentbox/skills/x', 'normal', {}, { userAsked: true }), null);
   assert.equal(botAllowed('POST', '/api/admin/agentbox/plugins/mails', 'full'), null);
   assert.deepEqual(ADMIN_TOOLS.filter((t) => t.name.startsWith('agentbox_')).map((t) => t.name), ['agentbox_settings', 'agentbox_plugin', 'agentbox_skill']);
-  assert.match(buildPrompt({ name: 'Mat', autonomy: 'normal', events: [] }), /agentbox_\*/);
+  assert.match(buildPrompt({ name: 'Ace', autonomy: 'normal', events: [] }), /agentbox_\*/);
 });
 
-test('agentbox admin: settings; Mat\'s own settings are locked; undo restores', async () => {
+test('agentbox admin: settings; Ace\'s own settings are locked; undo restores', async () => {
   const s = new Settings(tmp());
   const ab = new AgentboxAdmin({ settings: s, backupDir: tmp() });
   assert.match(lockedSetting('systemBot.autonomy'), /user's/);
@@ -337,11 +337,11 @@ test('agentbox admin: the served profile\'s skills: on/off, edit, delete with a 
   assert.throws(() => ab.skill('nope', 'delete'), /not a skill/);
 });
 
-test('agentbox admin: the MCP tools call the Mat-only routes and print before → after', async () => {
+test('agentbox admin: the MCP tools call the Ace-only routes and print before → after', async () => {
   const seen = [];
   const api = async (method, p, body) => { seen.push([method, p, body]); if (method === 'GET' && p === '/api/admin/agentbox/skills') return { skills: [{ name: 'tidy-board', enabled: true, category: 'ops', description: 'x' }] }; return { change: 'agentbox.skill.disable', target: 'skill tidy-board', before: { enabled: true }, after: { enabled: false }, undoable: true }; };
   assert.match(await runTool('agentbox_skill', { op: 'list' }, api), /tidy-board \| on \| ops/);
-  assert.match(await runTool('agentbox_skill', { op: 'disable', name: 'tidy-board' }, api), /agentbox\.skill\.disable skill tidy-board: \{"enabled":true\} → \{"enabled":false\} \(undo in Settings → Mat\)/);
+  assert.match(await runTool('agentbox_skill', { op: 'disable', name: 'tidy-board' }, api), /agentbox\.skill\.disable skill tidy-board: \{"enabled":true\} → \{"enabled":false\} \(undo in Settings → Ace\)/);
   await runTool('agentbox_plugin', { op: 'set', id: 'mails', enabled: false }, api);
   await runTool('agentbox_settings', { op: 'set', key: 'models.chat', value: null }, api);
   assert.deepEqual(seen.slice(1).map(([m, p]) => `${m} ${p}`), ['POST /api/admin/agentbox/skills/tidy-board', 'POST /api/admin/agentbox/plugins/mails', 'POST /api/admin/agentbox/settings']);
@@ -360,8 +360,8 @@ test('built-in rules: German and English title and text for every rule, sent to 
   const st = rig().bot.status().builtin;
   assert.deepEqual(Object.keys(st[0]).sort(), ['id', 'text', 'textDe', 'title', 'titleEn']);
   // The prompt keeps English.
-  assert.ok(buildPrompt({ name: 'Mat', autonomy: 'normal', events: [] }).includes(BUILTIN_RULES[0].text));
-  assert.ok(!buildPrompt({ name: 'Mat', autonomy: 'normal', events: [] }).includes(BUILTIN_RULES[0].textDe));
+  assert.ok(buildPrompt({ name: 'Ace', autonomy: 'normal', events: [] }).includes(BUILTIN_RULES[0].text));
+  assert.ok(!buildPrompt({ name: 'Ace', autonomy: 'normal', events: [] }).includes(BUILTIN_RULES[0].textDe));
 });
 
 // ---------- 6. dry runs without tools ----------
@@ -371,15 +371,15 @@ test('dry run: the session is created with no tools at all (toolsets: [])', asyn
   const gw = new HermesGateway({ hermesHome: tmp() });
   const sent = [];
   gw.call = async (method, params) => { sent.push([method, params]); return { session_id: 's1' }; };
-  await gw.createSession({ title: 'replay', profile: 'default-mat', ...DRY_RUN_SESSION });
+  await gw.createSession({ title: 'replay', profile: 'default-ace', ...DRY_RUN_SESSION });
   assert.equal(sent[0][0], 'session.create');
   assert.deepEqual(sent[0][1].toolsets, []);
   assert.equal(sent[0][1].hidden, true);
   // A normal run names no toolsets (the profile's own).
-  await gw.createSession({ title: 'run', profile: 'default-mat', hidden: true });
+  await gw.createSession({ title: 'run', profile: 'default-ace', hidden: true });
   assert.equal('toolsets' in sent[1][1], false);
   assert.match(replayPrompt(cases[0]), /this session has no tools at all/);
-  const script = fs.readFileSync(new URL('../../scripts/mat-replay.mjs', import.meta.url), 'utf8');
+  const script = fs.readFileSync(new URL('../../scripts/ace-replay.mjs', import.meta.url), 'utf8');
   assert.match(script, /\.\.\.DRY_RUN_SESSION/);
   assert.match(script, /tool call\(s\) in a dry run without tools/);
 });

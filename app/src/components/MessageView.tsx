@@ -64,7 +64,7 @@ function EventCard({ m }: { m: ThreadMessage }) {
 
 /** The system bot's message at the top of a thread it started (ADR 0032): its tile, its name, the full text. */
 function BotNote({ m }: { m: ThreadMessage }) {
-  const name = m.event!.title || 'Mat'
+  const name = m.event!.title || 'Ace'
   const actions = m.event!.actions || []
   return (
     <View className="flex-row items-start gap-2.5" testID="bot-note">

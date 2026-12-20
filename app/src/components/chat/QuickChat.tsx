@@ -58,7 +58,7 @@ function ThreadLine({ item }: { item: Item }) {
     <View className="flex-row flex-wrap items-center gap-2">
       {item.replies > 0 && (
         <>
-          <View className="flex-row gap-0.5">{item.participants.map((w) => (w === 'bot' ? <BotAvatar key={w} name={item.bot?.name || 'Mat'} size={20} /> : <ChatAvatar key={w} who={w} size={20} />))}</View>
+          <View className="flex-row gap-0.5">{item.participants.map((w) => (w === 'bot' ? <BotAvatar key={w} name={item.bot?.name || 'Ace'} size={20} /> : <ChatAvatar key={w} who={w} size={20} />))}</View>
           <Text className="text-label font-semibold text-primary">{item.replies === 1 ? t('1 Antwort') : t('{n} Antworten', { n: item.replies })}</Text>
           {!!item.lastReplyAt && <Text className="text-label text-muted-foreground">{t('Letzte Antwort {when}', { when: relTime(item.lastReplyAt) })}</Text>}
         </>

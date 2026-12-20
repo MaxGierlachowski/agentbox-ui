@@ -1,4 +1,4 @@
-// Settings that change at runtime from the app (Settings → Mat), unlike the start-up configuration in
+// Settings that change at runtime from the app (Settings → Ace), unlike the start-up configuration in
 // config.mjs: the default model for new chats and everything about the system bot (src/system-bot.mjs, ADR
 // 0032): its name, switch, model, autonomy, which events it hears and its limits. Lives in
 // <data-dir>/settings.json. normalize() is the one place that knows the shape: unknown keys are dropped, bad
@@ -8,7 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** The system bot's visible name unless Settings say otherwise (ADR 0032). Internally it stays `system-bot`. */
-export const BOT_NAME = 'Mat';
+export const BOT_NAME = 'Ace';
+/** The default name before 0.17.0: a setup that still carries it is called Ace now. */
+const OLD_NAME = 'Mat';
 export const AUTONOMY = ['cautious', 'normal', 'full'];
 /** Event kinds the bot can hear, each switchable (src/events.mjs). Feedback on its own posts is always on. */
 export const EVENT_KINDS = ['column', 'turn', 'agent', 'inbox', 'idle'];
@@ -59,7 +61,7 @@ export function normalize(input = {}, base = DEFAULTS) {
     models,
     systemBot: {
       enabled: typeof s.enabled === 'boolean' ? s.enabled : b.enabled,
-      name: str(s.name, 40) || b.name || BOT_NAME,
+      name: (str(s.name, 40) === OLD_NAME ? BOT_NAME : str(s.name, 40)) || b.name || BOT_NAME,
       autonomy: AUTONOMY.includes(s.autonomy) ? s.autonomy : b.autonomy,
       events,
       idleHours: int(s.idleHours, b.idleHours ?? d.idleHours, 1, 24 * 30),

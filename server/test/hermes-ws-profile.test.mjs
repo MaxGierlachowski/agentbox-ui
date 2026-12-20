@@ -31,11 +31,11 @@ test('a session of another profile: every call about it names that profile', asy
   const { gw, connect } = await rig();
   const g = await connect();
   try {
-    const { id } = await g.createSession({ title: 'probe', hidden: true, profile: 'default-mat' });
+    const { id } = await g.createSession({ title: 'probe', hidden: true, profile: 'default-ace' });
     await g.submit(id, { text: 'hello' });
     await g.call('slash.exec', { session_id: id, command: '/refine x' });
     const about = gw.calls.filter((c) => c.params?.session_id === id);
-    assert.deepEqual(about.map((c) => [c.method, c.params.profile]), [['prompt.submit', 'default-mat'], ['slash.exec', 'default-mat']]);
+    assert.deepEqual(about.map((c) => [c.method, c.params.profile]), [['prompt.submit', 'default-ace'], ['slash.exec', 'default-ace']]);
     // A session of the served profile stays as it was: no profile.
     const own = await g.createSession({ title: 'mine' });
     await g.submit(own.id, { text: 'hi' });
@@ -46,13 +46,13 @@ test('a session of another profile: every call about it names that profile', asy
 test('without the profile Hermes refuses with permission_denied (4001); a client after a restart finds it via profileOf', async () => {
   const { gw, connect } = await rig();
   const first = await connect();
-  const { id } = await first.createSession({ hidden: true, profile: 'default-mat' });
+  const { id } = await first.createSession({ hidden: true, profile: 'default-ace' });
   close(first);
   const bare = await connect();
-  const second = await connect((g) => { g.profileOf = (sid) => (sid === id ? 'default-mat' : null); });
+  const second = await connect((g) => { g.profileOf = (sid) => (sid === id ? 'default-ace' : null); });
   try {
     await assert.rejects(bare.call('prompt.submit', { session_id: id, text: 'x', submission_id: 's' }), (err) => err.code === 4001 && err.data?.reason === 'permission_denied');
     await second.call('prompt.submit', { session_id: id, text: 'x', submission_id: 's2' });
-    assert.equal(gw.calls.at(-1).params.profile, 'default-mat');
+    assert.equal(gw.calls.at(-1).params.profile, 'default-ace');
   } finally { close(bare); close(second); await gw.close(); }
 });

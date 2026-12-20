@@ -7,7 +7,7 @@
 // autonomy level allows; with the bot switched off it reaches nothing.
 
 import { botOnly, mcpAllowed } from './mcp-access.mjs';
-import { soulBlock } from './mat-policy.mjs';
+import { soulBlock } from './ace-policy.mjs';
 
 export const BOT_TOKEN_FILE = 'system-bot-token';
 
@@ -70,8 +70,8 @@ export function actionOf(method, p, body = {}) {
   return null;
 }
 
-/** The bot's Hermes profile for the served profile: `<profile>-mat` (Hermes profile names: a-z, 0-9, - and _). */
-export function botProfileName(profile, suffix = 'mat') {
+/** The bot's Hermes profile for the served profile: `<profile>-ace` (Hermes profile names: a-z, 0-9, - and _). */
+export function botProfileName(profile, suffix = 'ace') {
   const base = String(profile || 'default').toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'default';
   return `${base}-${suffix}`.slice(0, 64);
 }

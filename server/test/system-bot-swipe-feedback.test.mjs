@@ -1,4 +1,4 @@
-// Mat post ratings (ADR 0037 extension): a one-tap 👍/👎 on Mat's own posts, independent of how (or
+// Ace post ratings (ADR 0037 extension): a one-tap 👍/👎 on Ace's own posts, independent of how (or
 // whether) the post was answered; a post that sat 48h+ unanswered and unreacted offers "Seltener so etwas?"
 // once (never repeat-nagged); `SystemBot#feedback()` exports both for the assistant's own learning loop (`GET /api/feedback`).
 import test from 'node:test';
@@ -6,11 +6,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { IGNORE_AFTER_MS, REACTIONS } from '../src/mat-policy.mjs';
+import { IGNORE_AFTER_MS, REACTIONS } from '../src/ace-policy.mjs';
 import { SystemBot } from '../src/system-bot.mjs';
 import { normalize } from '../src/settings.mjs';
 
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'mat-swipe-'));
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ace-swipe-'));
 const NOON = new Date(2026, 11, 19, 12, 0, 0).getTime();
 
 function rig({ settings = {} } = {}) {

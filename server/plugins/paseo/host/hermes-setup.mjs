@@ -133,7 +133,7 @@ export class HermesSetup {
 
   /**
    * Every home of the Hermes root, and whether it is chosen. A system bot's profile (ADR 0032, 0035) never is,
-   * not even when named: its tools and skills are managed in Settings → Mat, and Paseo is off there. What this
+   * not even when named: its tools and skills are managed in Settings → Ace, and Paseo is off there. What this
    * module put into one before 0.11.2 is undone like in a deselected profile.
    */
   homes() {

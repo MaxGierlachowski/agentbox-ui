@@ -107,7 +107,7 @@ export async function testServer(target, model, { hermesBin = 'hermes' } = {}) {
 }
 
 /**
- * The tools of one server with their MCP annotations, for a read-only grant to Mat (ADR 0035): the handshake
+ * The tools of one server with their MCP annotations, for a read-only grant to Ace (ADR 0035): the handshake
  * first (it keeps readOnlyHint / destructiveHint), else Hermes' own test (names only: classified by name).
  */
 export async function listToolsForGrant(target, model, { hermesBin = 'hermes', timeoutMs = TIMEOUT_MS } = {}) {
