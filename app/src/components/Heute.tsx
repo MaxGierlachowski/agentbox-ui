@@ -53,7 +53,7 @@ function routinesToday(items: Record<string, QuickChat>) {
 const VOTE_ICON = { up: ThumbsUp, down: ThumbsDown } as const
 
 function RoutineRow({ item }: { item: QuickChat & { bot: NonNullable<QuickChat['bot']> } }) {
-  const vote = item.bot.vote || null
+  const vote = item.bot.reaction || null
   const label = item.bot.cardTitle || item.title
   return (
     <Row>
@@ -67,7 +67,7 @@ function RoutineRow({ item }: { item: QuickChat & { bot: NonNullable<QuickChat['
           variant="ghost"
           size="icon-sm"
           disabled={vote === v}
-          onPress={() => botPostChoice(item.id, v === 'up' ? 'vote-up' : 'vote-down')}
+          onPress={() => botPostChoice(item.id, v)}
           accessibilityLabel={v === 'up' ? t('Gut') : t('Schlecht')}
           testID={`heute-vote-${v}-${item.id}`}
         >

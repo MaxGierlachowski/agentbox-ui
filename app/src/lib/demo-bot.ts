@@ -354,7 +354,7 @@ export class DemoBot {
       else if (choice === 'restore') { delete post.archivedAt; post.bot.state = null; delete post.bot.withdrawn }
       else if (choice === 'no') post.bot.state = 'no'
       else if (choice === 'later') post.snoozedUntil = now() + 3 * 3600
-      else if (choice === 'vote-up' || choice === 'vote-down') post.bot.vote = choice === 'vote-up' ? 'up' : 'down'
+      else if (choice === 'up' || choice === 'down') post.bot.reaction = choice
       else return { status: 400, body: { error: 'bad choice' } }
       return { status: 200, body: { item: this.item(post.id) } }
     }
