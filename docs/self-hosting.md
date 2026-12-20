@@ -238,8 +238,8 @@ npm run build
 # then restart: launchctl kickstart -k gui/$(id -u)/io.github.hermes-ui   or   systemctl --user restart agentbox-ui
 ```
 
-An agentbox updates its release tarball itself ([agentbox.md](agentbox.md)); the desktop app updates with a new DMG
-([desktop-app.md](desktop-app.md#updates)).
+An agentbox updates its release tarball itself ([agentbox.md](agentbox.md)); the desktop app has its own
+updates ([desktop-app.md](desktop-app.md#updates)).
 
 `data/` and `.env` stay as they are, so the iroh endpoint id and all paired devices survive an
 update. The `iroh-gateway` version is pinned (`IROH_GATEWAY_VERSION`); a new pin downloads the new

@@ -62,7 +62,8 @@ does (`X.Y.Z-rc.N` is a pre-release, [releasing.md](../releasing.md#release-vxyz
 
 ## Later
 
-- **The desktop app.** Tauri's updater plugin with a signed `latest.json` on GitHub Releases
+- **The desktop app** (since wired up, inactive until the maintainer's key:
+  [desktop-app-updates.md](../desktop-app-updates.md)). Tauri's updater plugin with a signed `latest.json` on GitHub Releases
   ([releasing.md](../releasing.md#desktop-app-macos)). It needs a signing key pair owned by the maintainer (public
   key in `tauri.conf.json`, private key as a repository secret) and `release.yml` to sign the updater archive
   *after* `scripts/sign-adhoc.sh` re-signs the bundle (the archive `tauri build` makes would carry the old

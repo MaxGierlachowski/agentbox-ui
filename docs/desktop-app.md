@@ -1,7 +1,8 @@
 # Desktop app (macOS, Tauri 2)
 
 The app in [`desktop-app/`](../desktop-app). Related: [decisions/0012-universal-app.md](decisions/0012-universal-app.md) ·
-[app.md](app.md) · [releasing.md](releasing.md#desktop-app-macos) · [security.md](security.md).
+[app.md](app.md) · [releasing.md](releasing.md#desktop-app-macos) · [desktop-app-updates.md](desktop-app-updates.md) ·
+[security.md](security.md).
 
 The desktop app is the app's web export (`app/dist-web`, the same build as the web app) in a Tauri 2
 window, plus what a browser tab cannot do: a menu bar, a tray icon, a global shortcut, the macOS
@@ -30,10 +31,10 @@ the same bundle id, so pairing, settings, data and permissions carry over
 
 ## Updates
 
-No in-app updater yet: install the new DMG over the old app (same bundle id, so pairing, settings and permissions
-stay). The built-in backend is part of the app and updates with it; a backend the app connects to updates on its
-own ([self-hosting.md](self-hosting.md#updating)). Plan for an in-app updater:
-[ADR 0039, Later](decisions/0039-updating-a-self-hosted-backend.md#later).
+Once the maintainer has set up the update key, the app finds new releases by itself and installs them on request
+(*Install and restart*, [desktop-app-updates.md](desktop-app-updates.md)). Until then, install the new DMG over the
+old app (same bundle id, so pairing, settings and permissions stay). The built-in backend is part of the app and
+updates with it; a backend the app connects to updates on its own ([self-hosting.md](self-hosting.md#updating)).
 
 ## Permissions (microphone, camera, notifications)
 
@@ -180,5 +181,8 @@ The bundle version and the DMG's name come from `src-tauri/tauri.conf.json` (kee
   and nothing else.
 - The backend answers CORS only for `tauri://localhost` (and `AGENTBOX_UI_CORS_ORIGINS`), and only with the
   Bearer token: no cookies across origins.
+- Updates install only with a valid signature of the maintainer's updater key, bound to the announced version
+  ([desktop-app-updates.md](desktop-app-updates.md)); the page reaches the updater only through the commands
+  `update_check` / `update_install`, not the plugin's own permissions.
 - The built-in backend listens on 127.0.0.1 only, like any agentbox-ui backend. Other local processes can
   reach that port; the token is what protects it (see [security.md](security.md#known-limits)).

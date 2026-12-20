@@ -38,7 +38,8 @@ One version for everything in the repository (semver; pre-releases `X.Y.Z-rc.N`)
      path: `node app/scripts/web-base.mjs <dir> /path`).
 5. **Desktop app:** the `dmg` job of `release.yml` builds it on a macOS runner (Apple silicon, ad-hoc
    signed) and attaches `Agentbox-UI-vX.Y.Z-aarch64.dmg` and its `.sha256` to the same draft, the asset
-   name agentbox's installer pins. To build it by hand on a Mac with Node 24, Rust and Xcode's command
+   name agentbox's installer pins. With the updater key set up it also attaches the signed self-update files
+   (`Agentbox-UI-vX.Y.Z-aarch64.app.tar.gz`, `.sig`, `latest.json`; [desktop-app-updates.md](desktop-app-updates.md)). To build it by hand on a Mac with Node 24, Rust and Xcode's command
    line tools:
 
    ```bash
@@ -56,7 +57,9 @@ One version for everything in the repository (semver; pre-releases `X.Y.Z-rc.N`)
    release in their daily check (inbox entry) and `agentbox-ui update` installs it
    ([self-hosting.md](self-hosting.md#updating), [ADR 0039](decisions/0039-updating-a-self-hosted-backend.md)); a
    draft is invisible to them. The GitHub "pre-release" box does not matter, the version does: `X.Y.Z-rc.N`
-   reaches only backends with `AGENTBOX_UI_UPDATE_PRERELEASE=on`.
+   reaches only backends with `AGENTBOX_UI_UPDATE_PRERELEASE=on`. Publishing a `vX.Y.Z`
+   release also offers it to the installed desktop apps (`.github/workflows/desktop-update.yml`, once the updater
+   key is set up).
 
 The phone app keeps its own tag `app-vX.Y.Z` for store builds (below, [Version and build
 number](#3-version-and-build-number)); tag it on the same commit when the phone app is part of the
@@ -314,8 +317,9 @@ attached by hand to the `vX.Y.Z` releases ([Release vX.Y.Z](#release-vxyz)). To 
 5. **Universal binary** (Intel + Apple silicon): `rustup target add x86_64-apple-darwin`,
    `tauri build --target universal-apple-darwin`, and a universal Node binary for the sidecar
    (`lipo -create` of the arm64 and x64 builds).
-6. **Updates** (later): Tauri's updater plugin with a signed `latest.json` on GitHub Releases; what it needs:
-   [ADR 0039, Later](decisions/0039-updating-a-self-hosted-backend.md#later).
+6. **Updates**: Tauri's updater plugin with a signed `latest.json`; wired up, switched on by the maintainer's
+   one-time key setup ([desktop-app-updates.md](desktop-app-updates.md#setup-once-maintainer)). After
+   switching to a Developer ID, keep `scripts/updater-artifacts.mjs` after the final signing step.
 
 Until then: right-click → Open on first launch (see [desktop-app.md](desktop-app.md#install)).
 

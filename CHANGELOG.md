@@ -5,6 +5,18 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Desktop app only** (no backend change).
+
+- **The desktop app can update itself** ([docs/desktop-app-updates.md](docs/desktop-app-updates.md)): Tauri's
+  updater checks 20 s after start and every 6 hours, shows "Agentbox UI X.Y.Z is available" with *Install and
+  restart*, and installs only archives signed with the maintainer's key for exactly that version. Also *Check for
+  Updates…* in the menu bar and Settings → About → Updates. `release.yml` signs the re-signed bundle and attaches
+  `.app.tar.gz`, `.sig` and `latest.json`; publishing a release offers it through the release `desktop-latest`
+  (`desktop-update.yml`). Inactive until the maintainer adds the key pair (placeholder public key; CI skips the
+  update files with a notice until then).
+
 ## 0.17.1 – 2026-12-20
 
 **Backend changed** (the event stream's hello names the backend's version and how it is installed).
