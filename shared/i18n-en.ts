@@ -105,6 +105,7 @@ export const EN: Record<string, string> = {
   'Hintergrundprozess': 'Background process',
   'Subagent': 'Subagent',
   'Kontext verdichtet': 'Context compacted',
+  'Paseo-Agent': 'Paseo agent',
   'wird gesendet …': 'sending …',
   'wartet · wird nach dem aktuellen Schritt übernommen': 'waiting · taken over after the current step',
   'wartet · läuft nach dem aktuellen Turn': 'waiting · runs after the current turn',
