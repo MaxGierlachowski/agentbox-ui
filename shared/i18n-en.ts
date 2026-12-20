@@ -40,6 +40,12 @@ export const EN: Record<string, string> = {
   'Anmelden': 'Sign in',
   'Antworten …': 'Reply …',
   'Antwort …': 'Answer …',
+  // Live dictation (app/src/components/Composer.tsx)
+  'Diktat beendet': 'Dictation stopped',
+  'Diktat beenden': 'Stop dictation',
+  'Diktieren': 'Dictate',
+  'Sprich jetzt …': 'Speak now …',
+  'Live-Diktat ist hier nicht verfügbar ({err}), Sprachnachricht wird aufgenommen': 'Live dictation is not available here ({err}), recording a voice message instead',
   'Aufnahme ist leer – Mikrofon prüfen': 'Recording is empty – check the microphone',
   'Aufnahme läuft …': 'Recording …',
   'Aufnahme stoppen': 'Stop recording',
