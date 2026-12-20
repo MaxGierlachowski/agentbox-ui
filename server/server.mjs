@@ -10,7 +10,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
-import { loadConfig } from './src/config.mjs';
+import { loadConfig, PKG, ROOT } from './src/config.mjs';
+import { installedVersion, isGitCheckout, startUpdateCheck } from './src/update.mjs';
 import { needsBasePath, renderIndex, withBasePath } from './src/page.mjs';
 import { IrohGateway } from './src/iroh.mjs';
 import { t, setLang, getLang } from './src/i18n.mjs';
@@ -3115,5 +3116,19 @@ gateway.on('status', (up) => { if (up) reloadMcp(); });
 ensureMcp();
 // The library's scan does it too (every AGENTBOX_UI_LIBRARY_INTERVAL seconds); without the library, this timer.
 if (!library) setInterval(ensureMcp, cfg.library.intervalS * 1000).unref();
+
+// Daily release check (ADR 0039): one inbox entry per newer release, for a git checkout only (`agentbox-ui update`
+// updates nothing else; an agentbox, a tarball or the desktop app's backend is updated by its installer).
+if (cfg.update.check && cfg.auth !== 'proxy' && isGitCheckout(ROOT)) {
+  startUpdateCheck({
+    current: installedVersion(PKG), repo: cfg.update.repo, prerelease: cfg.update.prerelease,
+    onNewer: ({ current, latest }) => {
+      inbox.add({
+        ...parseNotify({ title: t('updateTitle', { version: latest.version }), group: 'Agentbox UI', url: latest.url, text: t('updateText', { current, tag: latest.tag, root: ROOT, url: latest.url }) }),
+        id: `update:${latest.tag}`,
+      });
+    },
+  });
+}
 
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { remote.stop(); process.exit(0); });
