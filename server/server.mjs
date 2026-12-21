@@ -1913,7 +1913,7 @@ function applyProposal(cardId, proposal, actor) {
   return true;
 }
 
-const POST_CHOICES = ['undo', 'yes', 'no', 'later', 'act', 'restore', 'up', 'down'];
+const POST_CHOICES = ['undo', 'yes', 'no', 'later', 'act', 'restore', 'up', 'down', 'unrate'];
 
 /** A card's board state before a change (what undo restores). */
 function cardBefore(cardId) {
@@ -2003,6 +2003,14 @@ async function botPostChoice(id, choice, actor, arg = null) {
     broadcast('quick', item);
     return { status: 200, item };
   }
+  // The undo of a rating: back to no reaction at all.
+  if (choice === 'unrate') {
+    if (!systemBot.unreact(id)) return { status: 409, error: 'no rating to take back' };
+    quick.update(id, { bot: { ...b, reaction: null } });
+    const item = botPostItem(id);
+    broadcast('quick', item);
+    return { status: 200, item };
+  }
   if (choice === 'restore') {
     if (b.state !== 'withdrawn') return { status: 409, error: 'not withdrawn' };
     archives.unarchive(id);
@@ -2041,6 +2049,7 @@ async function botPostChoice(id, choice, actor, arg = null) {
     state = 'later';
   }
   if (state && state !== 'later') systemBot.closePost(id, state);
+  if (state) systemBot.recordAnswer(id, state);
   quick.update(id, { bot: { ...b, state, ...(done ? { done } : {}) } });
   publishFeedback({ reaction, cardId: b.cardId, title: b.cardTitle, message: q.text, ...(b.proposal ? { proposal: b.proposal } : {}) });
   const card = cardById(id);

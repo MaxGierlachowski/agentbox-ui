@@ -2,8 +2,9 @@
 // Six lines of "what is going on right now", nothing new to act on beyond what "Braucht dich" already offers:
 // 1. running now  -- board cards in Doing, with their agents.
 // 2. needs you     -- the inbox's own open count (its cards are the "Braucht dich" pane).
-// 3. reported today, per routine -- the system bot's posts from today, one per card/topic, with a thumbs
-//    reaction (feedback only; does not answer the post -- its own yes/no/later/act buttons still do that).
+// 3. reported today, per routine -- the system bot's posts from today, one per card/topic, rated with a swipe
+//    (right 👍, left 👎) or the large thumbs buttons (feedback only; does not answer the post -- its own
+//    yes/no/later/act buttons still do that).
 // 4. Kanban counts -- `hermes kanban stats --json` (hermes-admin.mjs), the one place Hermes Kanban task
 //    state surfaces here; never a board card of its own.
 // 5. Kanban running/blocked by title -- GET /api/kanban/active, so "läuft 3 / blockiert 2" also names what
@@ -18,7 +19,8 @@ import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { EmptyBox } from '@/components/ui/empty'
-import { botPostChoice, setInboxView, useStore } from '@/lib/store'
+import { SwipeRate } from '@/components/chat/SwipeRate'
+import { rateBotPost, setInboxView, useStore } from '@/lib/store'
 import { atTime, dayLabel, relTime, t } from '@/lib/i18n'
 import { showThread } from '@/lib/nav'
 import { cn } from '@/lib/utils'
@@ -55,26 +57,31 @@ const VOTE_ICON = { up: ThumbsUp, down: ThumbsDown } as const
 function RoutineRow({ item }: { item: QuickChat & { bot: NonNullable<QuickChat['bot']> } }) {
   const vote = item.bot.reaction || null
   const label = item.bot.cardTitle || item.title
+  // A swipe rates it like the buttons (👍 right, 👎 left); the buttons are large targets (44 px at least).
   return (
-    <Row>
-      <View className="min-w-0 flex-1">
-        <Text className="text-dense" numberOfLines={1}>{label}</Text>
-        <Text className="text-meta text-muted-foreground" numberOfLines={1}>{relTime(item.createdAt)} · {item.message?.text || item.title}</Text>
-      </View>
-      {(['up', 'down'] as const).map((v) => (
-        <Button
-          key={v}
-          variant="ghost"
-          size="icon-sm"
-          disabled={vote === v}
-          onPress={() => botPostChoice(item.id, v)}
-          accessibilityLabel={v === 'up' ? t('Gut') : t('Schlecht')}
-          testID={`heute-vote-${v}-${item.id}`}
-        >
-          <Icon as={VOTE_ICON[v]} size={16} tone={vote === v ? 'primary' : 'muted-foreground'} />
-        </Button>
-      ))}
-    </Row>
+    <SwipeRate id={item.id} testID={`heute-routine-${item.id}`}>
+      <Row>
+        <View className="min-w-0 flex-1">
+          <Text className="text-dense" numberOfLines={1}>{label}</Text>
+          <Text className="text-meta text-muted-foreground" numberOfLines={1}>{relTime(item.createdAt)} · {item.message?.text || item.title}</Text>
+        </View>
+        {(['up', 'down'] as const).map((v) => (
+          <Button
+            key={v}
+            variant="ghost"
+            size="icon"
+            className="-my-1.5 min-h-11 min-w-11"
+            disabled={vote === v}
+            onPress={() => rateBotPost(item.id, v)}
+            accessibilityLabel={v === 'up' ? t('Gut') : t('Schlecht')}
+            aria-selected={vote === v}
+            testID={`heute-vote-${v}-${item.id}`}
+          >
+            <Icon as={VOTE_ICON[v]} size={20} tone={vote === v ? 'primary' : 'muted-foreground'} />
+          </Button>
+        ))}
+      </Row>
+    </SwipeRate>
   )
 }
 

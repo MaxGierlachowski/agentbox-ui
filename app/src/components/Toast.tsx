@@ -103,6 +103,7 @@ function ToastCard({ item, depth, offset, paused, wide, onHeight, onHover }: { i
                 onPress={() => { leave(); item.action!.run() }}
                 hitSlop={6}
                 accessibilityRole="button"
+                testID="toast-action"
                 className="-my-0.5 rounded-md border border-border bg-background px-2 py-1 web:hover:bg-muted"
               >
                 <Text className="text-xs font-medium">{item.action.label}</Text>

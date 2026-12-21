@@ -355,6 +355,7 @@ export class DemoBot {
       else if (choice === 'no') post.bot.state = 'no'
       else if (choice === 'later') post.snoozedUntil = now() + 3 * 3600
       else if (choice === 'up' || choice === 'down') post.bot.reaction = choice
+      else if (choice === 'unrate') { if (!post.bot.reaction) return { status: 409, body: { error: 'no rating to take back' } }; post.bot.reaction = null }
       else return { status: 400, body: { error: 'bad choice' } }
       return { status: 200, body: { item: this.item(post.id) } }
     }

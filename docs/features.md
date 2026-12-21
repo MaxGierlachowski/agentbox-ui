@@ -422,6 +422,11 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   under his name, in his own profile, and can act on what you said (same autonomy, log and undo); follow-up
   replies stay in the same conversation. *Als normalen Chat fortsetzen* above the composer hands it over to
   a normal chat instead. His posts are never board cards.
+- **Rating with a swipe:** swipe one of his posts right for 👍 (useful) or left for 👎 (not useful), in the
+  Chat tab and in *Heute*, with the finger or the mouse held down; or tap the two large thumbs under it. A
+  rating is feedback only (the post stays open), and the notice after it has **Undo**. `GET /api/feedback`
+  exports each post's rating and how it was answered (`answer`: yes, no, later or undone) for an assistant's
+  own learning loop.
 - **Not noisy:** a daily budget (10 posts, then only the log), a pause per card (10 min, questions pass), no
   repeats within 7 days, quiet hours without push (22:00–07:00). Push switch: *Settings → Notifications →
   Ace in the Chat tab*.

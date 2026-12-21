@@ -800,6 +800,8 @@ export const EN: Record<string, string> = {
   // Ace swipe ratings (app/src/components/chat/BotPost.tsx, 0.13 extension of ADR 0037)
   'Gut, mehr davon': 'Good, more of this',
   'Seltener so etwas': 'Less of this',
+  'Als nützlich bewertet': 'Rated useful',
+  'Als nicht nützlich bewertet': 'Rated not useful',
   // The web build as an installable app (app/src/lib/pwa.web.ts)
   'Push (Web Push)': 'Push (Web Push)',
   'Auf dem iPhone und iPad kommt Push nur in der installierten App an: Teilen → Zum Home-Bildschirm, dann dort aktivieren.': 'On iPhone and iPad push only reaches the installed app: Share → Add to Home Screen, then turn it on there.',
