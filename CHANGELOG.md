@@ -5,6 +5,15 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.17.3 – 2026-12-21
+
+**Backend changed.**
+
+- **Update the box from Settings → About.** On a box installed by agentbox, About shows the box's agentbox version
+  and, when a newer release is out, "Jetzt updaten". It runs `agentbox up` with that release on the box; the app
+  reconnects once the services are back. Needs agentbox with the update procedures (agentbox 0.1.0-rc.7); an older box shows
+  the command to run once instead.
+
 ## 0.17.2 – 2026-12-21
 
 **Backend changed.**
@@ -15,10 +24,6 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   new one), with the plain move only as a fallback for an older Hermes. Before a run the backend also checks that
   the gateway serves the bot's profile and otherwise asks it to rescan profiles (`rescan-profiles`), which also
   heals a box already moved by 0.17.0. The refusal text names the fix if that is not enough: `hermes gateway restart`.
-- **Update the box from Settings → About.** On a box installed by agentbox, About shows the box's agentbox version
-  and, when a newer release is out, "Jetzt updaten". It runs `agentbox up` with that release on the box; the app
-  reconnects once the services are back. Needs agentbox with the update procedures (agentbox PR "Update the box
-  from Agentbox UI"); an older box shows the command to run once instead.
 
 ## 0.17.1 – 2026-12-20
 
