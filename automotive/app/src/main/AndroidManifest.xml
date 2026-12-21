@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Agentbox for Android Automotive OS: a media app. While driving the car's own media UI shows the
+  briefing (agent answers read aloud) and our custom actions; there is no activity of ours on screen.
+  The settings activity (pairing, reading, answering) opens only when the car is parked.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+  <uses-feature android:name="android.hardware.type.automotive" android:required="true" />
+  <uses-feature android:name="android.hardware.wifi" android:required="false" />
+  <uses-feature android:name="android.hardware.screen.portrait" android:required="false" />
+  <uses-feature android:name="android.hardware.screen.landscape" android:required="false" />
+  <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+
+  <queries>
+    <intent><action android:name="android.speech.RecognitionService" /></intent>
+    <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+  </queries>
+
+  <application
+    android:allowBackup="false"
+    android:appCategory="audio"
+    android:icon="@mipmap/ic_launcher"
+    android:label="@string/app_name"
+    android:supportsRtl="true"
+    android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+    <meta-data android:name="com.android.automotive" android:resource="@xml/automotive_app_desc" />
+
+    <service
+      android:name=".BriefingService"
+      android:exported="true"
+      android:foregroundServiceType="mediaPlayback">
+      <intent-filter>
+        <action android:name="androidx.media3.session.MediaLibraryService" />
+        <action android:name="android.media.browse.MediaBrowserService" />
+      </intent-filter>
+    </service>
+
+    <!-- Parked only: no distractionOptimized meta-data, no launcher entry (the media center lists us). -->
+    <activity
+      android:name=".SettingsActivity"
+      android:exported="true"
+      android:label="@string/app_name"
+      android:launchMode="singleTask">
+      <intent-filter>
+        <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+      <!-- Pairing links from Agentbox Setup (Devices, pair a device) open here too. -->
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" android:host="maxgierlachowski.github.io" android:pathPrefix="/agentbox-ui" />
+        <data android:scheme="hermesui" android:host="pair" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>
