@@ -259,7 +259,7 @@ export function parseDecision(reply) {
 // What a refusal of Hermes' gateway means for the bot's runs (shown in its log; the app has the same in German).
 const REFUSAL_HINT = {
   permission_denied: 'the gateway connection may not act on the bot\'s session',
-  profile_mismatch: 'the bot\'s profile is not served by this gateway',
+  profile_mismatch: 'the bot\'s profile is not served by this gateway (restart it: hermes gateway restart)',
   not_found: 'the session is gone on the gateway',
   runtime_draining: 'the gateway or the profile is restarting',
 };

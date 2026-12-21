@@ -80,7 +80,7 @@ const DOWNGRADED: Record<string, string> = {
 /** What a refusal of Hermes' gateway means (its reason code; the backend's log line says the same in English). */
 const REFUSAL: Record<string, string> = {
   permission_denied: 'die Verbindung zum Gateway darf in seiner Session nicht handeln',
-  profile_mismatch: 'sein Profil wird von diesem Gateway nicht bedient',
+  profile_mismatch: 'sein Profil wird von diesem Gateway nicht bedient (Neustart: hermes gateway restart)',
   not_found: 'die Session gibt es im Gateway nicht mehr',
   runtime_draining: 'Gateway oder Profil starten gerade neu',
 }

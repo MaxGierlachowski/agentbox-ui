@@ -7,6 +7,14 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Backend changed.**
+
+- **Ace no longer pauses with `profile_mismatch` after the rename.** 0.17.0 moved the bot's profile directory
+  (`<profile>-mat` → `<profile>-ace`) itself, so a running Hermes gateway did not serve the new profile and refused
+  every run. The move now goes through `hermes profile rename` (unroutes the old name, re-keys its state, serves the
+  new one), with the plain move only as a fallback for an older Hermes. Before a run the backend also checks that
+  the gateway serves the bot's profile and otherwise asks it to rescan profiles (`rescan-profiles`), which also
+  heals a box already moved by 0.17.0. The refusal text names the fix if that is not enough: `hermes gateway restart`.
 - **Update the box from Settings → About.** On a box installed by agentbox, About shows the box's agentbox version
   and, when a newer release is out, "Jetzt updaten". It runs `agentbox up` with that release on the box; the app
   reconnects once the services are back. Needs agentbox with the update procedures (agentbox PR "Update the box

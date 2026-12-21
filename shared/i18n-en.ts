@@ -1053,7 +1053,7 @@ export const EN: Record<string, string> = {
   "Pausiert": "Paused",
   "Fortgesetzt": "Resumed",
   "die Verbindung zum Gateway darf in seiner Session nicht handeln": "the gateway connection may not act on its session",
-  "sein Profil wird von diesem Gateway nicht bedient": "its profile is not served by this gateway",
+  "sein Profil wird von diesem Gateway nicht bedient (Neustart: hermes gateway restart)": "its profile is not served by this gateway (restart it: hermes gateway restart)",
   "die Session gibt es im Gateway nicht mehr": "the session is gone on the gateway",
   "Gateway oder Profil starten gerade neu": "the gateway or the profile is restarting",
   "Läufe von {name} pausiert: Hermes hat sie mehrmals nacheinander abgelehnt ({code})": "Runs of {name} paused: Hermes refused them several times in a row ({code})",

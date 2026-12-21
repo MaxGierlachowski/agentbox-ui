@@ -500,9 +500,13 @@ export function writeBotModel(home, choice, servedHome) {
  * the name in SOUL.md follows and the skill state keeps what Mat had patched. Memory stays as it is.
  * Returns true when it moved the profile, false when there was nothing to move.
  */
-export function migrateFromMat(oldHome, home) {
+export function migrateFromMat(oldHome, home, { rename = () => false } = {}) {
   if (!fs.existsSync(oldHome) || fs.existsSync(home)) return false;
-  fs.renameSync(oldHome, home);
+  // Hermes' own `hermes profile rename` first: it unroutes the old name from a running gateway, moves the
+  // directory, re-keys its session state and asks the gateway to serve the new name. A bare directory move
+  // leaves the gateway without the new profile (runs refused with profile_mismatch until it rescans).
+  try { rename(path.basename(oldHome), path.basename(home)); } catch { /* an older Hermes: move it ourselves */ }
+  if (fs.existsSync(oldHome) && !fs.existsSync(home)) fs.renameSync(oldHome, home);
   fs.rmSync(path.join(home, 'skills', 'mat-basics'), { recursive: true, force: true });
   if (fs.existsSync(configFile(home)) && disabledSkills(home).has('mat-basics')) {
     const { file, doc } = readDoc(home);

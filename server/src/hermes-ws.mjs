@@ -70,6 +70,17 @@ export class HermesGateway extends EventEmitter {
     return this.identity;
   }
 
+  /** Whether the gateway serves the Hermes home `home` now (`served_profiles` of a fresh `identify`). */
+  async serves(home) {
+    const id = await control(this.controlSocket, 'identify');
+    return (id.served_profiles || []).some((p) => path.resolve(String(p.profile_id)) === path.resolve(home));
+  }
+
+  /** Asks a multiplexing gateway to serve what is under profiles/ now (what `hermes profile create` sends). */
+  rescanProfiles() {
+    return control(this.controlSocket, 'rescan-profiles');
+  }
+
   async ticket(purpose, scope) {
     const res = await control(this.controlSocket, 'session-ticket', {
       profile_id: this.profileId,
