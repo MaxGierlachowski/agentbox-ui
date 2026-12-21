@@ -2059,11 +2059,23 @@ async function botPostChoice(id, choice, actor, arg = null) {
   }
   if (state && state !== 'later') systemBot.closePost(id, state);
   quick.update(id, { bot: { ...b, state, ...(done ? { done } : {}) } });
+  // Answered by a button and nothing left to ask: the post goes to the archive (the toast's Undo or a reply brings it back).
+  if (['yes', 'no', 'undone'].includes(state) && !botPostWaits(id)) {
+    snoozes.clear(id);
+    archives.archive(id, { msgId: 0 });
+  }
   publishFeedback({ reaction, cardId: b.cardId, title: b.cardTitle, message: q.text, ...(b.proposal ? { proposal: b.proposal } : {}) });
   const card = cardById(id);
   const item = card ? quickItem(card) : null;
   if (item) broadcast('quick', item);
   return { status: 200, item };
+}
+
+/** Whether a post still waits for the user besides its buttons: Ace is answering, or his last answer asks something. */
+function botPostWaits(id) {
+  const c = systemBot.convo(id);
+  const last = c?.messages?.at(-1);
+  return !!c?.running || (last?.role === 'bot' && /\?\s*$/.test(last.text));
 }
 
 /** A reply to a post: a regular Chat-tab session with the bot's message as context replaces the entry. */
@@ -2084,6 +2096,7 @@ async function replyToBotPost(id, body) {
     try { about.context = (await botContext(`card:${b.cardId}`, [{ cardId: b.cardId }])).context; } catch { /* the card is gone */ }
   }
   snoozes.clear(id);
+  archives.unarchive(id);
   // An own answer closes the post (it is no longer withdrawn by itself); "you do not need to tell me this" mutes
   // similar events like "no" does (ADR 0037).
   systemBot.closePost(id, 'replied');

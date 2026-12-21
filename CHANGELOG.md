@@ -5,6 +5,15 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.**
+
+- **Ace's posts archive themselves once answered.** After a button that answers a post (one of its actions,
+  "Nein", or undo of a report) the chat goes to the archive, unless Ace is still answering in its thread or his
+  last answer asks something. The toast says "Erledigt und archiviert" and has *Rückgängig*; a reply in the
+  thread brings the post back. "Später" and 👍/👎 leave it where it is.
+
 ## 0.17.3 – 2026-12-21
 
 **Backend changed.**
