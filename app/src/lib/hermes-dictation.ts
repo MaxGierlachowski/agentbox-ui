@@ -44,14 +44,14 @@ export function useHermesDictation(rec: VoiceRecorder) {
       setPhase('listening')
       return 'recording'
     },
-    /** Ends the take; returns the audio when it could not be transcribed (to send as a voice message). */
-    async stop(onText: (text: string) => void): Promise<Upload | null> {
+    /** Ends the take; returns the audio and why when it could not be transcribed (to send as a voice message). */
+    async stop(onText: (text: string) => void): Promise<{ audio: Upload; error: unknown } | null> {
       if (!end()) return null
       setPhase('finishing')
       try {
         const audio = await rec.stop()
         if (!audio) return null
-        try { onText(await transcribe(audio)); return null } catch { return audio }
+        try { onText(await transcribe(audio)); return null } catch (error) { return { audio, error } }
       } finally { setPhase('idle') }
     },
     cancel() {

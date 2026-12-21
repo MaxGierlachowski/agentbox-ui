@@ -5,6 +5,14 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Live dictation on the Mac falls back to Hermes again.** With Siri & Dictation off, the macOS WebView ends its
+  recognizer at once and calls that `aborted`; the composer took that for the user's own stop, so the mic button
+  flashed red and nothing happened. Any end without a word right after the start now hands over to Hermes' speech
+  to text, and the app remembers that for every chat until it is restarted. When Hermes cannot transcribe a take,
+  the toast names the reason before the take goes as a voice message.
+
 ## 0.17.2 – 2026-12-21
 
 **Backend changed.**
