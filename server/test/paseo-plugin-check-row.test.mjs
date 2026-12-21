@@ -99,3 +99,31 @@ test('ENOENT, multi-account pool unreadable (no proof either way): file path, ge
   assert.equal(row.state, 'warn');
   assert.equal(row.detail, 'not installed');
 });
+
+// Right after a restart (or a failed refresh), Accounts#pool() has not answered yet (null) while the account
+// CLI IS configured and will prove the plugin shortly. The ENOENT branch must not read that as "no proof
+// possible" and fall to the file path ("not installed"); it must show a neutral "checking…" until the CLI
+// answers.
+test('ENOENT, multi-account pool pending (CLI configured, has not answered yet): neutral "checking…", never "not installed"', () => {
+  const enoent = { reachable: false, sameUser: true, code: 'ENOENT' };
+  const pp = { 'paseo-multi-account': { installed: false, enabled: false, pluginsOn: true, accounts: null } };
+  const row = pluginCheckRow('paseo-multi-account', multi, { ownership: enoent, pp, accountsPool: null, accountsPending: true, cli: null });
+  assert.equal(row.state, 'warn');
+  assert.equal(row.detail, 'checking…');
+  assert.doesNotMatch(row.detail, /not installed/);
+});
+
+test('foreign OS user, multi-account pool pending: neutral "checking…", not "unknown"', () => {
+  const otherUser = { reachable: false, sameUser: false, code: 'EACCES' };
+  const row = pluginCheckRow('paseo-multi-account', multi, { ownership: otherUser, accountsPool: null, accountsPending: true });
+  assert.equal(row.state, 'warn');
+  assert.equal(row.detail, 'checking…');
+});
+
+test('ENOENT, multi-account pending but pool already proven once (stale proof kept, never flips back to "not installed")', () => {
+  const enoent = { reachable: false, sameUser: true, code: 'ENOENT' };
+  // accountsPending is irrelevant once proven: the array itself is the proof, pending is about the "no data yet" case only.
+  const row = pluginCheckRow('paseo-multi-account', multi, { ownership: enoent, accountsPool: [{ id: 'a' }, { id: 'b' }], accountsPending: false });
+  assert.equal(row.state, 'ok');
+  assert.match(row.detail, /2 accounts/);
+});

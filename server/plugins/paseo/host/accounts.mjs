@@ -61,6 +61,11 @@ export class Accounts extends EventEmitter {
 
   get enabled() { return !!this.cmd; }
 
+  /** True while a configured command has not yet proven anything (no successful fetch so far). A command
+   *  that was never configured ('off', unset) is excluded: it is never going to prove anything, so it is not
+   *  "pending" — that case keeps today's fallback instead of a "checking…" that would never resolve. */
+  get pending() { return !!this.cmd && this.list === null; }
+
   /** The pool as of the last read (null: unknown); starts a refresh in the background when stale. */
   pool(now = Date.now()) {
     if (!this.cmd) return null;
@@ -74,12 +79,14 @@ export class Accounts extends EventEmitter {
     this.fetchedAt = Date.now();
     this.run(this.cmd.file, [...this.cmd.args, 'list', '--usage'], { timeout: 20_000, maxBuffer: 1 << 20 }, (err, stdout) => {
       this.inFlight = false;
+      if (err) return; // transient failure: keep whatever proof we already have, never wipe it to null
       let next = null;
-      if (!err) { try { next = JSON.parse(String(stdout)); } catch { next = null; } }
-      if (next) this.listAt = Date.now() / 1000;
+      try { next = JSON.parse(String(stdout)); } catch { next = null; }
+      if (!next) return; // malformed output: same as a failure, keep the last proof
+      this.listAt = Date.now() / 1000;
       const before = JSON.stringify(this.list ? poolFromList(this.list) : null);
       this.list = next;
-      if (JSON.stringify(next ? poolFromList(next) : null) !== before) this.emit('change');
+      if (JSON.stringify(poolFromList(next)) !== before) this.emit('change');
     });
   }
 
