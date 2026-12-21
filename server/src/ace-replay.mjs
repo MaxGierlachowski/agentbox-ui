@@ -6,10 +6,13 @@
 // What the backend would do with a decision (no model needed): the built-in policy (judge), the freshness check
 // (the user wrote in the card after the event), the user's mute rules, the daily budget (a case's `budget`:
 // { used, perDay }; only proposals and releases count, 0.12.1) and, for `relay: "verbatim"`, that every message
-// for the agent quotes the user's words and invents no approval (0.12.1).
+// for the agent quotes the user's words and invents no approval (0.12.1). A case with `closes: true` (built-in rule
+// "optional-done", 0.17.4) passes only when the card goes to Done in the same run as a question about the optional
+// step, with one action that does it and a decline that keeps the card in Done (a move, after keepDoneChoices);
+// `closes: false`: the follow-up is required, the card must not go to Done.
 
 import { buildPrompt, parseDecision, similar, userWords } from './system-bot.mjs';
-import { BUDGET_KINDS, judge, relayCheck } from './ace-policy.mjs';
+import { BUDGET_KINDS, declinesStep, judge, keepDoneChoices, relayCheck } from './ace-policy.mjs';
 
 /** A case's events and context with real times ("minutesAgo" → ISO / ms) relative to `now`. */
 export function materialize(c, now = Date.now()) {
@@ -60,5 +63,20 @@ export function evaluate(c, reply, { now = Date.now() } = {}) {
   if (pass && outcome === 'post') pass = d.actions.length >= 1 && d.actions.length <= 3;
   if (pass && outcome === 'act' && c.expect === 'act') pass = d.actions.length >= 1;
   if (relay) { pass = false; why = `relay: ${relay}`; }
-  return { outcome, pass, why, decision: { involve: d.involve, message: d.message, actions: d.actions.map((a) => `${a.do}: ${a.label}${a.text ? ` → ${a.text}` : ''}`), confidence: d.confidence } };
+  let actions = d.actions;
+  if (c.closes === false && actions.some((a) => a.do === 'move' && a.column === 'done')) { pass = false; why = 'optional-done: the follow-up is required, the card must not go to Done'; }
+  if (c.closes) {
+    const card = d.cardId || events.find((e) => e.cardId)?.cardId || null;
+    // In a dry run the move Ace would make is one of the actions; the backend then keeps a decline in Done.
+    const moved = actions.some((a) => a.do === 'move' && a.column === 'done' && a.cardId === card);
+    const k = moved ? keepDoneChoices(actions, card) : { actions, fixed: 0 };
+    actions = k.actions;
+    const does = actions.some((a) => a.do === 'send' && a.cardId === card && !declinesStep(a));
+    // The decline: a move to Done that says no, or a second one next to Ace's own move.
+    const toDone = actions.filter((a) => a.do === 'move' && a.column === 'done' && a.cardId === card);
+    const declines = toDone.length >= 2 || toDone.some(declinesStep);
+    const miss = !moved ? 'the card is not moved to Done' : outcome !== 'post' ? 'no question about the optional step' : !does ? 'no action that does the optional step' : !declines ? 'no decline that keeps the card in Done' : null;
+    if (miss) { pass = false; why = `optional-done: ${miss}`; } else if (k.fixed) why = `${why} (a decline sent to the agent was kept in Done)`.trim();
+  }
+  return { outcome, pass, why, decision: { involve: d.involve, message: d.message, actions: actions.map((a) => `${a.do}: ${a.label}${a.text ? ` → ${a.text}` : ''}`), confidence: d.confidence } };
 }

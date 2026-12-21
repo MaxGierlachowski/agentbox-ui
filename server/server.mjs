@@ -1646,12 +1646,14 @@ async function botContext(key, evs) {
  * Why a post about a card is no longer needed since `since` (ms), or null (the built-in freshness rule, ADR 0037):
  * the user wrote in the card, the agent goes on, the card is done or archived.
  */
-function botResolved(cardId, since) {
+function botResolved(cardId, since, { keepDone = false } = {}) {
   if (!cardId || isBotPost(cardId) || String(cardId).startsWith('draft:')) return null;
   const card = cardById(cardId);
   if (!card) return null;
   if (card.archivedAt) return 'the card was archived';
-  if (card.column === 'done') return 'the card is done';
+  // keepDone: Ace moved the card to Done in the run of this post and asks about an optional step (built-in rule
+  // "optional-done"): Done is where the card belongs, not what resolves the question.
+  if (card.column === 'done' && !keepDone) return 'the card is done';
   const lastUser = threadMessages(cardId).filter((m) => m.role === 'user').at(-1);
   if (lastUser?.ts && lastUser.ts * 1000 > since) return 'the user wrote in the card';
   if (card.running) return 'the agent goes on';
@@ -1661,11 +1663,7 @@ function botResolved(cardId, since) {
 /** On every card change: Ace's open posts about it are withdrawn once it is resolved (ADR 0037). */
 function botWithdrawCheck(card) {
   if (!systemBot?.hasOpen(card.id)) return;
-  for (const p of systemBot.openPosts(card.id)) {
-    const why = botResolved(card.id, p.at);
-    if (why) systemBot.withdrawFor(card.id, why).catch((err) => console.warn(`system-bot: withdraw: ${err.message}`));
-    break;
-  }
+  systemBot.withdrawResolved(card.id, (p) => botResolved(card.id, p.at, { keepDone: !!p.closedDone })).catch((err) => console.warn(`system-bot: withdraw: ${err.message}`));
 }
 
 /** Archives one of Ace's posts because it was resolved (state 'withdrawn', with why); undone by restoring it. */
@@ -1795,7 +1793,7 @@ systemBot = new SystemBot(cfg.dataDir, {
   talk: botTalk,
   review: botReview,
   sources: () => botSources(),
-  fresh: ({ cardId, since }) => botResolved(cardId, since),
+  fresh: ({ cardId, since, keepDone }) => botResolved(cardId, since, { keepDone }),
   judgeRule: (prompt) => botJudge(prompt),
   withdraw: (postId, reason) => botWithdrawPost(postId, reason),
   // Runs paused after gateway refusals in a row: one inbox entry per streak (the note is in Settings → Ace).
