@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentSourceInfo, type BotSourceOverrides, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type Label, type LabelColor, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
+import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentSourceInfo, type BotSourceOverrides, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -94,6 +94,14 @@ type State = {
   project: string
   /** The board's label filter (per device): cards with any of these labels (OR); empty = every card. */
   labelFilter: string[]
+  /** Hermes Kanban task counts (Heute view, GET /api/kanban/stats): null until loaded, or CLI off/failed. */
+  kanban: KanbanStats
+  /** Active cron jobs for the Heute "routines" row (GET /api/kanban/routines): null until loaded. */
+  routines: Routine[] | null
+  /** Hermes Kanban's own running/blocked tasks by title (GET /api/kanban/active): null until loaded or CLI off. */
+  kanbanActive: KanbanActive
+  /** The Inbox tab's own view toggle (Verlauf / Heute, 14 §7.2): local to the tab, not persisted. */
+  inboxView: 'verlauf' | 'heute'
 }
 type QuickState = { items: Record<string, QuickChat>; cards: Record<string, Session>; nextCursor: string | null; loaded: boolean; loadingMore: boolean; profile: QuickProfile | null }
 const NO_QUICK: QuickState = { items: {}, cards: {}, nextCursor: null, loaded: false, loadingMore: false, profile: null }
@@ -141,6 +149,10 @@ let state: State = {
   elsewhere: {},
   project: DEFAULT_PROJECT,
   labelFilter: [],
+  kanban: null,
+  routines: null,
+  kanbanActive: null,
+  inboxView: 'verlauf',
 }
 const listeners = new Set<() => void>()
 const set = (patch: Partial<State> | ((s: State) => Partial<State>)) => {
@@ -415,7 +427,9 @@ export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'c
   await AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived, showQuickSnoozed: state.showQuickSnoozed, showBoardArchived: state.showBoardArchived, project: state.project, labelFilter: state.labelFilter }))
   if ('days' in patch || 'system' in patch || otherProject) { set({ sessions: {}, nextCursor: null, loadingMore: false }); loadSessions(false, true) }
 }
-export const setTab = (tab: Tab) => { if (tab !== state.tab) perfStart(`tab:${tab}`); set({ tab }); if (tab === 'inbox') loadInbox(); if (tab === 'chat') loadQuick(true) }
+export const setTab = (tab: Tab) => { if (tab !== state.tab) perfStart(`tab:${tab}`); set({ tab }); if (tab === 'inbox') { loadInbox(); loadKanbanStats(); loadRoutines(); loadKanbanActive() }; if (tab === 'chat') loadQuick(true) }
+/** Switches the Inbox tab's own view (Verlauf / Heute); e.g. the Heute view's "needs you" row opens Verlauf's pane. */
+export const setInboxView = (view: 'verlauf' | 'heute') => set({ inboxView: view })
 
 // ---------- projects and labels (ADR 0038) ----------
 /** Whether a card belongs on this board: its project is the board's (cards of an older backend carry none). */
@@ -920,6 +934,18 @@ export async function loadInbox(quiet = false) {
     persistInbox()
   } catch (err) { handle(err, true) }
 }
+/** Hermes Kanban counts for the Heute view (14 §7.2); silent on any failure (older backend, CLI off: stays null). */
+export async function loadKanbanStats() {
+  try { const { stats } = await api<{ stats: KanbanStats }>('/api/kanban/stats'); set({ kanban: stats }) } catch { /* older backend or CLI off: the row stays hidden */ }
+}
+/** Active cron jobs for the Heute "routines" row (gap card 15, G8); silent on any failure. */
+export async function loadRoutines() {
+  try { const { routines } = await api<{ routines: Routine[] }>('/api/kanban/routines'); set({ routines }) } catch { /* older backend: the row stays hidden */ }
+}
+/** Hermes Kanban's own running/blocked tasks by title for the Heute view (gap card 15, G8); silent on any failure. */
+export async function loadKanbanActive() {
+  try { const { active } = await api<{ active: KanbanActive }>('/api/kanban/active'); set({ kanbanActive: active }) } catch { /* older backend or CLI off: the row stays hidden */ }
+}
 export async function markRead(ids: string[] | 'all') {
   if (ids !== 'all' && !ids.length) return
   set((st) => ({ inbox: { ...st.inbox, items: st.inbox.items.map((x) => (ids === 'all' || ids.includes(x.id) ? { ...x, read: true } : x)) } }))
@@ -1129,7 +1155,7 @@ export { ApiError }
  * A button of a post of the system bot: one of its actions ('act' + the action's id), undo what it did, no
  * (dropped, similar events muted), later (back in 3 h), restore a withdrawn post; 'yes' = a pre-0.12 proposal.
  */
-export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 'later' | 'act' | 'restore', actionId?: string) {
+export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 'later' | 'act' | 'restore' | 'vote-up' | 'vote-down', actionId?: string) {
   try {
     const { item } = await api<{ item: QuickChat | null }>(`/api/system-bot/posts/${encodeURIComponent(id)}/${choice}${actionId ? `/${encodeURIComponent(actionId)}` : ''}`, { method: 'POST' })
     if (item) putQuick(item)

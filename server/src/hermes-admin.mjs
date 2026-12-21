@@ -139,6 +139,44 @@ export class HermesAdmin {
     return { kind: 'cron.create', target: `cron ${job.name || job.id}`, before: null, after, undo: after ? { op: 'cron', args: ['remove', after.id, {}, profile] } : null, output: out.slice(0, 200) };
   }
 
+  // ---------- Hermes Kanban (Heute view, read-only) ----------
+
+  /** `hermes kanban stats --json` by_status counts for the served profile; null on any failure (CLI off, no board). */
+  async kanbanStats(profile = 'served') {
+    try {
+      const out = await this.run(profile, ['kanban', 'stats', '--json']);
+      const by = JSON.parse(out)?.by_status || {};
+      return { running: by.running || 0, blocked: by.blocked || 0, todo: by.todo || 0, triage: by.triage || 0, done: by.done || 0 };
+    } catch { return null; }
+  }
+
+  /**
+   * Every active (enabled, not paused) cron job for the Heute "routines" row: generic over any job, not
+   * EVE-specific. Purpose is the job's own name (falls back to its id when unnamed); schedule, last status
+   * and next run come straight from cron/jobs.json via `jobs()`. Reads the file directly (no CLI call, no
+   * timeout risk) like `jobs()` itself. Never the prompt text.
+   */
+  routines(profile = 'served') {
+    return this.jobs(profile)
+      .filter((j) => j.enabled && !j.paused)
+      .map((j) => ({ id: j.id, purpose: j.name || j.id, schedule: j.schedule, lastStatus: j.lastStatus, nextRunAt: j.nextRunAt }));
+  }
+
+  /**
+   * Hermes Kanban's own running/blocked tasks for the served profile (id + title only), so the Heute view
+   * can name what is actually going on instead of just a count. Null on any CLI failure (older CLI, no board).
+   */
+  async kanbanActive(profile = 'served') {
+    try {
+      const pick = (out) => JSON.parse(out).map((t) => ({ id: t.id, title: t.title || t.id }));
+      const [running, blocked] = await Promise.all([
+        this.run(profile, ['kanban', 'list', '--status', 'running', '--json']),
+        this.run(profile, ['kanban', 'list', '--status', 'blocked', '--json']),
+      ]);
+      return { running: pick(running), blocked: pick(blocked) };
+    } catch { return null; }
+  }
+
   // ---------- config ----------
 
   async configGet(key, profile = 'served') {
