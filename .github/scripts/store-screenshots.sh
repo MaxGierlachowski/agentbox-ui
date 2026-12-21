@@ -60,6 +60,19 @@ ios() {
 android() {
   local aapt; aapt=$(command -v aapt2 || ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
   local pkg; pkg=$("$aapt" dump packagename "$bin")
+  # The emulator boots slowly on CI; wait until the launcher is idle and close an "isn't responding" dialog.
+  adb wait-for-device
+  until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+  sleep 30
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
+  in_front() {
+    for _ in $(seq 1 30); do
+      adb shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q "$pkg" && return 0
+      adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
+      sleep 3
+    done
+    return 1
+  }
   adb install -r "$bin"
   adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS || true
   adb shell wm density 480
@@ -78,11 +91,19 @@ android() {
       local n=1
       for s in "${screens[@]}"; do
         adb shell am force-stop "$pkg"
-        adb shell am start -W -a android.intent.action.VIEW -d "'$scheme://demo?paseo=on${s#*|}'" "$pkg" >/dev/null
+        adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
+        adb shell am start -W -a android.intent.action.VIEW -d "'$scheme://demo?paseo=on${s#*|}'" "$pkg"
+        if ! in_front; then
+          echo "::error::$pkg is not in front after the deep link ($locale, $theme, ${s%%|*})"
+          adb shell dumpsys activity activities | grep -E 'ResumedActivity' || true
+          adb logcat -d > "$out/logcat.txt" || true
+          adb exec-out screencap -p > "$out/failed.png" || true
+          exit 1
+        fi
         sleep "$wait_s"
         local file="$out/android-phone/$locale/$theme-$n-${s%%|*}"
         adb exec-out screencap -p > "$file.png"
-        convert "$file.png" -quality 90 "$file.jpg" && rm "$file.png"
+        if command -v convert >/dev/null; then convert "$file.png" -quality 90 "$file.jpg" && rm "$file.png"; fi
         n=$((n + 1))
       done
     done
