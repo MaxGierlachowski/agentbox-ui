@@ -58,7 +58,8 @@ ios() {
 }
 
 android() {
-  local pkg; pkg=$(aapt2 dump packagename "$bin" 2>/dev/null || "$ANDROID_HOME"/build-tools/*/aapt2 dump packagename "$bin")
+  local aapt; aapt=$(command -v aapt2 || ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+  local pkg; pkg=$("$aapt" dump packagename "$bin")
   adb install -r "$bin"
   adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS || true
   adb shell wm density 480
