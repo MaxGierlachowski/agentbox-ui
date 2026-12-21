@@ -1,6 +1,6 @@
 # 0007: Only the user moves interactive chats to Done
 
-- **Status:** Accepted
+- **Status:** Accepted (amended 0.17.4: Ace, see below)
 - **Date:** 2026-11
 
 ## Context
@@ -19,6 +19,12 @@ to forget. Only the user knows when a task is really done.
   clears it at once and the card goes to Doing.
 - **Exception:** cron, webhook and one-shot runs have nobody to answer. When they finish they go to
   Done automatically and are visible only with the "Cron/system" filter.
+- **Ace (amended 0.17.4):** the system bot may move interactive cards to Done like the user does, within
+  its autonomy, logged and undoable ([ADR 0032](0032-system-bot.md), [ADR 0037](0037-ace-as-an-assistant-built-in-policy.md)).
+  Its built-in rule `optional-done` does so when a card's task is verified done and only optional
+  follow-ups are left. The Done marker works the same for him: it sticks until the user writes in the
+  session again. That is why declining the optional step is a move to Done and never a message into the
+  card, which would end Done; accepting it sends the instruction, and the card goes to Doing.
 
 ## Consequences
 
