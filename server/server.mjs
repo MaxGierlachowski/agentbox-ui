@@ -31,6 +31,7 @@ import { fileRefKeys } from '../shared/file-refs.ts';
 import { Inbox } from './src/inbox.mjs';
 import { Push } from './src/push.mjs';
 import { parseNotify, readNotifyBody } from './src/notify.mjs';
+import { PushGate, routeSessionPush } from './src/push-gate.mjs';
 import { cachedModelOptions, modelChoice, pickerOptions } from './src/models.mjs';
 import { Automations } from './src/automations.mjs';
 import { BOT_REPLY_CLOSE, BOT_REPLY_OPEN, parseUserMessage, previewOf } from './src/user-markers.mjs';
@@ -1237,6 +1238,28 @@ function notify(ev) {
   push.notify({ ...ev, badge: badgeCount() }).catch((err) => console.warn('push', err.message));
 }
 
+// The push budget and context gate (src/push-gate.mjs) for the pushes of scripts (POST /api/notify, the sessions
+// they open) and of the system bot; the user's own chats are never gated. Settings → the bot → pushBudget.
+const PG_TEXT = { holdQuiet: 'pgHoldQuiet', holdBusy: 'pgHoldBusy', holdAway: 'pgHoldAway', heldTitle: 'pgHeldTitle', heldMore: 'pgHeldMore' };
+const pushGate = new PushGate(cfg.dataDir, {
+  settings: () => settings.systemBot,
+  send: notify,
+  text: (key, vars) => (PG_TEXT[key] ? t(PG_TEXT[key], vars) : null),
+  log: (entry) => systemBot?.note({ key: 'push', ...entry }),
+});
+/** A session's own push (a turn done or failed, an approval or question): gated when a script marked it. */
+function sessionNotify(sid, ev, { request = false } = {}) {
+  const route = routeSessionPush(pushGate.session(sid), { request });
+  if (route === 'direct') return notify(ev);
+  if (route === 'skip') return;
+  pushGate.offer(ev, route);
+}
+/** The push flags of a request that opens or writes to a session (quiet, pushType, urgent); null when none. */
+function pushMarkOf(body = {}) {
+  const m = { quiet: typeof body.quiet === 'boolean' ? body.quiet : null, type: typeof body.pushType === 'string' ? body.pushType : null, urgent: typeof body.urgent === 'boolean' ? body.urgent : null };
+  return m.quiet == null && m.type == null && m.urgent == null ? null : m;
+}
+
 // Automations (cron runs, webhook runs, POST /api/notify): one push per entry, under the switch of its
 // kind (failures: automationErrors; notify: notify; reports: automations). Title = group, body = the
 // entry's one-line title. A tap opens the run's chat when there is one, else the entry in the inbox.
@@ -1245,14 +1268,17 @@ function notifyAutomation(item, { repeat = false } = {}) {
   const failed = item.status === 'error';
   const title = truncate(item.title || item.text || '', 120);
   const body = failed ? t('nAutomationFailed', { title }) : title;
-  notify({
+  const ev = {
     category: failed ? 'automationErrors' : item.source === 'notify' ? 'notify' : 'automations',
     source: item.source, title: item.group || item.source,
     body: repeat && item.repeat > 1 ? t('nAutomationRepeat', { title: body, n: item.repeat }) : body,
     tag: `auto:${item.source}:${item.group || ''}`,
     url: item.sessionId ? `#/board/${encodeURIComponent(item.sessionId)}` : `#/inbox/item/${encodeURIComponent(item.id)}`,
     ttl: 86400,
-  });
+  };
+  // A script's message (POST /api/notify) goes through the push budget; cron and webhook runs as before.
+  if (item.source === 'notify') pushGate.offer(ev, { type: item.type, urgent: !!item.urgent, group: item.group, stateKey: item.stateKey });
+  else notify(ev);
 }
 
 // Snooze over (ADR 0026): the card is back on the board (a Chat-tab entry back in the feed, ADR 0027),
@@ -1364,14 +1390,14 @@ function recordRequest(sid, pr) {
   });
   pushInbox();
   if (!item) return;
-  notify({
+  sessionNotify(sid, {
     category: 'approval', source: 'hermes', title, body: pr.kind === 'approval' ? t('nApproval') : t('nClarify'),
     tag: `req:${pr.prompt_id}`, url: `#/inbox/${encodeURIComponent(sid)}`, ttl: Math.max(60, Number(pr.timeout_s) || 300),
     ...(pr.kind === 'approval' && v.choices.includes('deny') ? {
       actions: [{ action: 'allow', title: t('nAllow') }, { action: 'deny', title: t('nDeny') }],
       confirm: { promptId: pr.prompt_id, allow: v.choices.find((c) => c !== 'deny') || 'once' },
     } : {}),
-  });
+  }, { request: true });
 }
 // Answered in Slack/the desktop app, cancelled, or timed out. Our own answers are recorded first by
 // /respond; the short delay lets that win when the settled event overtakes the HTTP response.
@@ -1406,7 +1432,7 @@ function observeCard(card) {
     text: truncate(failed ? lv.error.text : card.activity.replace(/^💬\s*/, ''), 300),
     ...(card.quick ? { quick: true } : {}),
   });
-  if (item) notify({ category: failed ? 'error' : 'done', source: 'hermes', title: card.title, body: failed ? t('nError') : t('nDone'), tag: `chat:${card.id}`, url: `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(card.id)}`, ttl: 86400 });
+  if (item) sessionNotify(card.id, { category: failed ? 'error' : 'done', source: 'hermes', title: card.title, body: failed ? t('nError') : t('nDone'), tag: `chat:${card.id}`, url: `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(card.id)}`, ttl: 86400 });
 }
 
 // ---------- the system bot (src/system-bot.mjs, ADR 0032) ----------
@@ -1700,7 +1726,7 @@ function botPost({ name, involve, message, details, cardId, cardTitle, proposal,
   // heldAt: a proposal the daily budget held back since then (0.12.1), shown now.
   quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), ...(heldAt ? { heldAt } : {}), actions, runId, reason, state: null } });
   broadcast('quick', botPostItem(id));
-  if (push) notify({ category: 'systemBot', source: 'hermes', urgent: involve === 'ask', title: name, body: truncate(message, 160), tag: `sysbot:${id}`, url: `#/chat/${encodeURIComponent(id)}`, ttl: 86400 });
+  if (push) pushGate.offer({ category: 'systemBot', source: 'hermes', urgent: involve === 'ask', title: name, body: truncate(message, 160), tag: `sysbot:${id}`, url: `#/chat/${encodeURIComponent(id)}`, ttl: 86400 }, { type: involve === 'ask' ? 'ask' : 'info' });
   console.log(`system-bot: ${name} ${involve}: "${truncate(message, 100)}"${push ? '' : ' (quiet)'}`);
   return id;
 }
@@ -1799,6 +1825,8 @@ function systemBotSettingsChanged(now, before) {
   // A change of the settings may be what fixes refused runs: a paused bot tries again.
   systemBot?.resume('settings');
   systemBot?.schedule();
+  // A higher push budget or a switched-off hold lets held pushes out now.
+  try { pushGate.tick(); } catch (err) { console.warn(`push-gate: ${err.message}`); }
   // A higher budget lets held-back posts out now (0.12.1).
   if (now.systemBot.budgetPerDay !== before.systemBot.budgetPerDay) systemBot?.flushPending().catch((err) => console.warn(`system-bot: held posts: ${err.message}`));
   if (now.systemBot.enabled && !before.systemBot.enabled) ensureBotProfile().catch(() => {});
@@ -2152,6 +2180,7 @@ function botStatusView() {
   const mig = state.migration;
   return {
     ...systemBot.status(),
+    pushGate: pushGate.status(),
     profile: { name: botProfile.name, mode: !settings.systemBot.enabled ? 'off' : botProfile.mode === 'off' ? 'pending' : botProfile.mode, error: botProfile.error },
     memory: entries.length ? entries.map((e) => e.text).join('\n§\n').slice(0, 8000) : null,
     memoryEntries: entries,
@@ -2371,10 +2400,30 @@ const server = http.createServer(async (req, res) => {
       // The MCP and system-bot tokens cannot notify (ADR 0031, 0032: the board tools only).
       const by = notifyOk ? 'notify-token' : who && who.via !== 'mcp' && who.via !== BOT_ACTOR ? cfg.auth : null;
       if (!by) return send(res, 401, { error: 'unauthorized' });
-      const item = inbox.add(parseNotify(await readNotifyBody(req)));
+      const parsed = parseNotify(await readNotifyBody(req));
+      // The same group + stateKey within a day: a repeat, dropped (no inbox entry, no push, not counted).
+      if (pushGate.duplicate(parsed.group, parsed.stateKey)) {
+        pushGate.offer({ title: parsed.group }, { type: parsed.type, group: parsed.group, stateKey: parsed.stateKey });
+        console.log(`notify: "${parsed.group}" repeat of ${parsed.stateKey} dropped`);
+        return send(res, 200, { ok: true, duplicate: true });
+      }
+      const item = inbox.add(parsed);
       notifyAutomation(item);
       console.log(`notify: "${item.group}" (${item.level}) via ${by}`);
       return send(res, 201, { ok: true, id: item.id });
+    }
+
+    // ---- availability: when the user is unlikely to look at a push (busy blocks of a calendar, away) ----
+    // Times only, from a script on this machine (the notify token) or the board token; src/push-gate.mjs.
+    if (p === '/api/availability' && req.method === 'POST') {
+      const notifyOk = sameSecret(bearer(req), cfg.notifyToken) && (cfg.auth !== 'proxy' || isLocal(req));
+      const who = notifyOk ? null : authorized(req, url);
+      if (!notifyOk && !(who && who.via !== 'mcp' && who.via !== BOT_ACTOR)) return send(res, 401, { error: 'unauthorized' });
+      const body = await readNotifyBody(req);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return send(res, 400, { error: 'body must be a JSON object' });
+      if (body.busy != null && !Array.isArray(body.busy)) return send(res, 400, { error: 'busy must be a list of { from, to }' });
+      if (body.away != null && typeof body.away !== 'boolean') return send(res, 400, { error: 'away must be true or false' });
+      return send(res, 200, { ok: true, availability: pushGate.setAvailability({ busy: body.busy ?? undefined, away: body.away ?? undefined }) });
     }
 
     // ---- a plugin's OAuth redirect (ADR 0024): the provider sends the browser here without our cookie; only a
@@ -2895,6 +2944,9 @@ const server = http.createServer(async (req, res) => {
       const place = { project: typeof body.project === 'string' && body.project ? body.project : DEFAULT_PROJECT, label: typeof body.label === 'string' && body.label ? body.label : null };
       if (body.draft) return send(res, 200, { session: createDraft({ title: body.title || '', text: body.text || '', test: !!body.test, images: body.images || [], audio: body.audio || null, files: body.files || [], ...modelChoice(body), ...place }) });
       const id = await startSession({ ...body, ...place });
+      // A script that opens a session says how its pushes count (quiet, pushType, urgent; src/push-gate.mjs).
+      const mark = pushMarkOf(body);
+      if (mark) pushGate.markSession(id, mark);
       return send(res, 200, { session: cardById(id) });
     }
 
@@ -2960,6 +3012,9 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { session: cardById(newId) });
       }
       let sent;
+      // Push flags with the message: the session's push mark; without them it is the user's own session again.
+      const mark = pushMarkOf(body);
+      if (mark) pushGate.markSession(id, mark); else pushGate.clearSession(id);
       try {
         sent = await sendPrompt(id, body);
       } catch (err) {

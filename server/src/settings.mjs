@@ -31,8 +31,44 @@ export const DEFAULTS = {
     dedupeDays: 7, // the same fingerprint within this time: no second post
     minConfidence: 70, // below (percent): actions are undone and become a suggestion
     quietHours: { from: '22:00', to: '07:00' }, // no push in this window (null = none); the post still lands
+    // One daily budget for the pushes of scripts and the bot (src/push-gate.mjs); off: every push goes out.
+    pushBudget: {
+      enabled: false,
+      perDay: 5, // non-urgent pushes per local day, every type together
+      urgentPerDay: 1, // urgent pushes on top
+      perType: { ask: 3, digest: 2 }, // sub-caps inside perDay
+      holdHours: 24, // a held push older than this is dropped and counted into the next digest
+      hold: { quietHours: true, busy: true, away: true }, // hold non-urgent pushes while these apply
+    },
   },
 };
+
+/** The push types a sub-cap may limit (src/push-gate.mjs TYPES). */
+const PUSH_TYPES = ['info', 'ask', 'digest'];
+const HOLD_KEYS = ['quietHours', 'busy', 'away'];
+
+function pushBudget(v, b) {
+  const d = DEFAULTS.systemBot.pushBudget;
+  b = { ...d, ...(b || {}) };
+  v = v && typeof v === 'object' ? v : {};
+  const perType = {};
+  const typesIn = v.perType && typeof v.perType === 'object' ? v.perType : null;
+  for (const k of PUSH_TYPES) {
+    const prev = b.perType?.[k];
+    const val = typesIn && k in typesIn ? int(typesIn[k], prev ?? null, 0, 200) : prev;
+    if (val != null) perType[k] = val;
+  }
+  const hold = {};
+  for (const k of HOLD_KEYS) hold[k] = typeof v.hold?.[k] === 'boolean' ? v.hold[k] : (b.hold?.[k] ?? d.hold[k]);
+  return {
+    enabled: typeof v.enabled === 'boolean' ? v.enabled : !!b.enabled,
+    perDay: int(v.perDay, b.perDay ?? d.perDay, 0, 200),
+    urgentPerDay: int(v.urgentPerDay, b.urgentPerDay ?? d.urgentPerDay, 0, 50),
+    perType,
+    holdHours: int(v.holdHours, b.holdHours ?? d.holdHours, 1, 24 * 7),
+    hold,
+  };
+}
 
 const int = (v, def, min, max) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Math.min(max, Math.max(min, Math.round(Number(v)))) : def);
 const clock = (v) => (typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null);
@@ -71,6 +107,7 @@ export function normalize(input = {}, base = DEFAULTS) {
       dedupeDays: int(s.dedupeDays, b.dedupeDays ?? d.dedupeDays, 0, 365),
       minConfidence: int(s.minConfidence, b.minConfidence ?? d.minConfidence, 0, 100),
       quietHours: quiet,
+      pushBudget: pushBudget(input.systemBot?.pushBudget, base.systemBot?.pushBudget),
     },
   };
 }
