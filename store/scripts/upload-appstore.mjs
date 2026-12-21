@@ -81,7 +81,7 @@ if (wants('texts')) {
   // Age rating: nothing in the app itself (store/apple/app-privacy.md §3); every question "none"/"no".
   const decl = (await api('GET', `/v1/appInfos/${info.id}/ageRatingDeclaration`)).data
   const skip = new Set(['kidsAgeBand', 'koreaAgeRatingOverride', 'developerAgeRatingInfoUrl', 'ageRatingOverride', 'ageRatingOverrideV2'])
-  const booleans = new Set(['gambling', 'unrestrictedWebAccess', 'seventeenPlus', 'lootBox', 'advertising', 'ageAssurance', 'parentalControls', 'healthOrWellnessTopics', 'messagingAndChat', 'userGeneratedContent'])
+  const booleans = new Set(['gambling', 'unrestrictedWebAccess', 'seventeenPlus', 'lootBox', 'advertising', 'ageAssurance', 'parentalControls', 'healthOrWellnessTopics', 'messagingAndChat', 'userGeneratedContent', 'datingAndRelationships', 'sharedLocation', 'socialMedia', 'socialMediaAgeRestricted'])
   const rating = {}
   for (const key of Object.keys(decl.attributes)) {
     if (skip.has(key)) continue
@@ -90,7 +90,19 @@ if (wants('texts')) {
   if ('ageRatingOverrideV2' in decl.attributes) rating.ageRatingOverrideV2 = config.apple.ageRatingOverride
   else if ('ageRatingOverride' in decl.attributes) rating.ageRatingOverride = config.apple.ageRatingOverride === 'EIGHTEEN_PLUS' ? 'SEVENTEEN_PLUS' : 'NONE'
   console.log('age rating questionnaire')
-  await patch('ageRatingDeclarations', decl.id, rating)
+  // Apple adds questions over time and the GET leaves unanswered ones null, so their type is unknown here:
+  // when Apple names an attribute as BOOLEAN, answer it false and try again.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await patch('ageRatingDeclarations', decl.id, rating)
+      break
+    } catch (e) {
+      const flip = [...String(e.message).matchAll(/attribute '(\w+)'\. Expected a BOOLEAN/g)].map((m) => m[1])
+      if (!flip.length || attempt > 2) throw e
+      for (const key of flip) rating[key] = false
+      console.log(`  answering ${flip.join(', ')} as false`)
+    }
+  }
 }
 
 // ---- App Store version (the one being prepared)
