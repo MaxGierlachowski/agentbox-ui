@@ -42,7 +42,8 @@ none of `X-Forwarded-For`, `X-Forwarded-Host`, `Cf-Connecting-Ip`, `Tailscale-Us
 - Scripts may send the token as `Authorization: Bearer …`. The backend also accepts `?token=` in the
   URL for older clients; avoid it, because URLs end up in logs and history.
 - `AGENTBOX_UI_NOTIFY_TOKEN` (optional) is a second bearer token that may call `POST /api/notify` and
-  nothing else: give it to scripts and other Hermes profiles that only report into the inbox. Notify
+  `POST /api/availability` (busy times and away, nothing else is stored) and nothing else: give it to
+  scripts and other Hermes profiles that only report into the inbox. Notify
   bodies are limited to 64 KB; links must be `http`/`https`.
 
 ### Pairing

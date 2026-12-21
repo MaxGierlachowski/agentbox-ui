@@ -306,6 +306,15 @@ export type HermesSettings = {
     /** Percent: below it the bot's actions are undone and become a suggestion. */
     minConfidence: number
     quietHours: { from: string; to: string } | null
+    /** One daily push budget for scripts and the bot, and holding pushes while the user is busy (server/src/push-gate.mjs). */
+    pushBudget?: {
+      enabled: boolean
+      perDay: number
+      urgentPerDay: number
+      perType: Partial<Record<'info' | 'ask' | 'digest', number>>
+      holdHours: number
+      hold: { quietHours: boolean; busy: boolean; away: boolean }
+    }
   }
 }
 /** One decision of the system bot in its log (newest first). */

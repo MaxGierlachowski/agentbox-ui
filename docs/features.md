@@ -320,8 +320,20 @@ Decision and details: [ADR 0014](decisions/0014-automations-in-the-inbox.md).
 
   Fields: `title` (required, ≤ 200), `text` (Markdown, ≤ 8000), `group` (default `notify`), `level`
   (`info` | `warn` | `error`; error counts as a failure), `sessionId` (a chat to open), `url` (http/https
-  link). Bodies over 64 KB are refused (413), no token 401. Auth: the board token or
-  `AGENTBOX_UI_NOTIFY_TOKEN`, which may call nothing else.
+  link), `type` (`info` | `ask` | `digest`) and `urgent` (how the push budget counts it), `stateKey` (the
+  same `group` + `stateKey` again within 24 h is a repeat: answered `200 {"duplicate": true}`, no entry, no
+  push). Bodies over 64 KB are refused (413), no token 401. Auth: the board token or
+  `AGENTBOX_UI_NOTIFY_TOKEN`, which may call nothing else (and `POST /api/availability`).
+- **Push budget and context gate** (`systemBot.pushBudget`, off by default): one daily budget for the pushes
+  of scripts (`POST /api/notify`, chats a script opens with `quiet`, `pushType` or `urgent` in
+  `POST /api/sessions` or a message) and of the bot's posts. `perDay` non-urgent pushes of every type
+  together with `perType` sub-caps, `urgentPerDay` urgent ones on top. While quiet hours, a busy calendar
+  block or "away" apply, non-urgent pushes are held and go out as one push once the user is free; held
+  pushes older than `holdHours` are dropped and the next `digest` push says how many. A `quiet` chat's
+  done/error pushes are not sent; an approval or question in it is counted as an ask. Busy blocks and away
+  come from a script: `POST /api/availability` `{"busy": [{"from", "to"}], "away": true}` (times only;
+  anything else is dropped; away older than 30 min no longer holds). Each hold and release is in the
+  bot's log (`held because: appointment until 14:00`). The user's own chats are never gated.
 - **Chat jump:** cron and webhook sessions can be continued; Hermes' gateway reopens them with the first
   new prompt. They still never appear as board cards.
 - **Start:** the first start begins at "now" (`AGENTBOX_UI_AUTOMATIONS_BACKFILL_HOURS` reaches back);

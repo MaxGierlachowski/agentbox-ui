@@ -142,6 +142,7 @@ Runtime settings, not environment variables: **Settings → Ace** in the app, st
 | `systemBot.dedupeDays` | `7` | the same message is not posted again within this |
 | `systemBot.minConfidence` | `70` | below it (percent) his actions are undone and he asks |
 | `systemBot.quietHours` | `22:00`–`07:00` | posts without push; `null` = none |
+| `systemBot.pushBudget` | off, `5` + `1` urgent, ask `3`, digest `2`, `24` h | one daily push budget for scripts and the bot, held pushes during `hold` (`quietHours`, `busy`, `away`); see features.md |
 | `models.systemBot` | gateway default | his model (`{provider, model}`) |
 | `models.chat` | gateway default | model of new chats without a pick of their own |
 
