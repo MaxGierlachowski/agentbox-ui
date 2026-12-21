@@ -83,9 +83,13 @@ if (wants('texts')) {
   const skip = new Set(['kidsAgeBand', 'koreaAgeRatingOverride', 'developerAgeRatingInfoUrl', 'ageRatingOverride', 'ageRatingOverrideV2'])
   const booleans = new Set(['gambling', 'unrestrictedWebAccess', 'seventeenPlus', 'lootBox', 'advertising', 'ageAssurance', 'parentalControls', 'healthOrWellnessTopics', 'messagingAndChat', 'userGeneratedContent', 'datingAndRelationships', 'sharedLocation', 'socialMedia', 'socialMediaAgeRestricted'])
   const rating = {}
+  // Only the content questions: frequency answers NONE, yes/no answers false. Region-specific fields
+  // (Korea's GRAC number and override, URLs) stay untouched.
+  const levels = new Set(['alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons', 'horrorOrFearThemes', 'matureOrSuggestiveThemes', 'medicalOrTreatmentInformation', 'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity', 'sexualContentOrNudity', 'violenceCartoonOrFantasy', 'violenceRealistic', 'violenceRealisticProlongedGraphicOrSadistic'])
   for (const key of Object.keys(decl.attributes)) {
     if (skip.has(key)) continue
-    rating[key] = booleans.has(key) || typeof decl.attributes[key] === 'boolean' ? false : 'NONE'
+    if (booleans.has(key) || typeof decl.attributes[key] === 'boolean') rating[key] = false
+    else if (levels.has(key)) rating[key] = 'NONE'
   }
   if ('ageRatingOverrideV2' in decl.attributes) rating.ageRatingOverrideV2 = config.apple.ageRatingOverride
   else if ('ageRatingOverride' in decl.attributes) rating.ageRatingOverride = config.apple.ageRatingOverride === 'EIGHTEEN_PLUS' ? 'SEVENTEEN_PLUS' : 'NONE'
