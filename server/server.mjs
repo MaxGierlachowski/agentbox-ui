@@ -1790,6 +1790,8 @@ systemBot = new SystemBot(cfg.dataDir, {
   },
   // A conversation changed: its feed entry, and the open thread refetches.
   changed: (postId) => { if (quick.has(postId)) { broadcast('quick', botPostItem(postId)); broadcast('reload', { id: postId, final: !systemBot?.convo(postId)?.running }); } },
+  // Home Assistant pattern proposals from an external detector (absent file: nothing happens).
+  haProposalsPath: path.join(HERMES_HOME, 'state', 'ha-pattern-proposals.json'),
 });
 events.on('event', (e) => systemBot.offer(e));
 // The bot's sessions live in its own Hermes profile: every gateway call about one names that profile (see
