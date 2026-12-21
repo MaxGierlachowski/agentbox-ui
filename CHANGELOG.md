@@ -12,6 +12,15 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   under the agent. Filters Alle / Aktiv / Wartet / Fertig, a Baum / Liste toggle, breadcrumbs and a status card in
   the agent's detail. On the desktop the pane expands to a full overview (tree left, transcript right). The agent
   card in a chat shows its successors and background tasks. Design: `design-changes/agent-hierarchy.md`.
+
+## 0.17.3 – 2026-12-21
+
+**Backend changed.**
+
+- **Update the box from Settings → About.** On a box installed by agentbox, About shows the box's agentbox version
+  and, when a newer release is out, "Jetzt updaten". It runs `agentbox up` with that release on the box; the app
+  reconnects once the services are back. Needs agentbox with the update procedures (agentbox 0.1.0-rc.7); an older box shows
+  the command to run once instead.
 - **Live dictation on the Mac falls back to Hermes again.** With Siri & Dictation off, the macOS WebView ends its
   recognizer at once and calls that `aborted`; the composer took that for the user's own stop, so the mic button
   flashed red and nothing happened. Any end without a word right after the start now hands over to Hermes' speech
@@ -28,10 +37,6 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   new one), with the plain move only as a fallback for an older Hermes. Before a run the backend also checks that
   the gateway serves the bot's profile and otherwise asks it to rescan profiles (`rescan-profiles`), which also
   heals a box already moved by 0.17.0. The refusal text names the fix if that is not enough: `hermes gateway restart`.
-- **Update the box from Settings → About.** On a box installed by agentbox, About shows the box's agentbox version
-  and, when a newer release is out, "Jetzt updaten". It runs `agentbox up` with that release on the box; the app
-  reconnects once the services are back. Needs agentbox with the update procedures (agentbox PR "Update the box
-  from Agentbox UI"); an older box shows the command to run once instead.
 
 ## 0.17.1 – 2026-12-20
 
