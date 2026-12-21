@@ -26,7 +26,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { inQuietHours } from './settings.mjs';
-import { BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './ace-policy.mjs';
+import { BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, keepDoneChoices, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './ace-policy.mjs';
 
 export const ACTOR = 'system-bot';
 // 0.12.0 (ADR 0037): silent | act (did it within autonomy: logged) | ask | propose | release; 'report' is the old 'act'.
@@ -338,8 +338,9 @@ export class SystemBot {
    */
   constructor(dir, { settings, context = async () => ({}), run, undo = () => false, post = () => null, isPosted = () => true, talk = null, review = null, changed = () => {}, sources = () => [], paused = () => {}, fresh = () => null, withdraw = () => false, judgeRule = null, now = () => Date.now(), timers = true, log = (s) => console.log(s) }) {
     this.file = path.join(dir, 'system-bot.json');
-    // fresh({ cardId, since, involve }): why a post about that card is no longer needed (the user wrote there
-    // since, the agent goes on, the card is done …) or null. withdraw(postId, reason): archives an open post.
+    // fresh({ cardId, since, involve, keepDone }): why a post about that card is no longer needed (the user wrote
+    // there since, the agent goes on, the card is done …) or null; keepDone: the run moved the card to Done itself,
+    // so Done does not resolve the post (built-in rule "optional-done"). withdraw(postId, reason): archives an open post.
     // judgeRule(prompt): the model judge of a rule Ace wants to keep (a session without tools), its reply text.
     Object.assign(this, { settings, contextOf: context, runOne: run, undoOne: undo, postOne: post, isPosted, talkOne: talk, reviewOne: review, changed, sourcesOf: sources, onPaused: paused, freshOf: fresh, withdrawOne: withdraw, judgeOne: judgeRule, now, timers, logLine: log });
     fs.mkdirSync(dir, { recursive: true });
@@ -640,10 +641,19 @@ export class SystemBot {
       return last ? [{ ...a, text: verbatimRelay(last) }] : [];
     });
     if (relayFixed) reason = `${reason} (relay fixed: ${relayFixed})`.trim();
+    // Built-in rule "optional-done": this run moved the card to Done and asks about an optional step. The post is
+    // about a card that is Done on purpose (not resolved by it), and a button that declines the step keeps it in
+    // Done: a decline sent as a message to the agent would reopen the card (ADR 0007), so it becomes that move.
+    const closedDone = !!cardId && acted.some((a) => !a.undone && a.kind === 'move' && a.column === 'done' && a.cardId === cardId);
+    if (closedDone) {
+      const k = keepDoneChoices(actions, cardId);
+      actions = k.actions;
+      if (k.fixed) reason = `${reason} (decline kept in Done: ${k.fixed} message(s) to the agent became a move to Done)`.trim();
+    }
     // The built-in post policy (ace-policy.mjs): FYI/status and acting are never posts.
     const j = judge({ involve: raw, message: d.message, actions }, { feedback });
     let { involve } = j;
-    const base = { key, types, title, involve, confidence: d.confidence, reason, actions: acted.length, ...(cardId ? { cardId } : {}), ...(relayFixed ? { relayFixed } : {}) };
+    const base = { key, types, title, involve, confidence: d.confidence, reason, actions: acted.length, ...(cardId ? { cardId } : {}), ...(relayFixed ? { relayFixed } : {}), ...(closedDone ? { closedDone: true } : {}) };
     if (!j.post) {
       this.#log({ ...base, outcome: involve === 'act' ? 'acted' : 'silent', ...(j.downgraded ? { downgraded: j.downgraded } : {}), ...(d.message ? { message: d.message } : {}) });
       return;
@@ -655,13 +665,13 @@ export class SystemBot {
     if (cardId) {
       const since = Math.min(...events.map((e) => e.at).filter(Number.isFinite), this.now());
       let why = null;
-      try { why = await this.freshOf({ cardId, since, involve }); } catch { why = null; }
+      try { why = await this.freshOf({ cardId, since, involve, keepDone: closedDone }); } catch { why = null; }
       if (why) { this.#log({ ...base, outcome: 'resolved', reason: `not posted: ${why}`, message: d.message }); return; }
     }
     const message = d.message || reason;
     const fingerprint = hash([cardId || key, involve, actions.map((a) => [a.do, a.cardId, a.column, a.job]), acted.map((a) => [a.kind, a.column])]);
     const match = matchOf(events);
-    const item = { key, types, title, involve, message, ...(d.details ? { details: d.details } : {}), cardId, cardTitle: ctx.title || null, choices: actions, acted: acted.filter((a) => !a.undone).map((a) => a.id), runId, reason, match, fingerprint, confidence: d.confidence, events: events.map(({ type, source, key: k, cardId: cid, title: tt }) => ({ type, source, key: k, cardId: cid, title: tt })), since: Math.min(...events.map((e) => e.at).filter(Number.isFinite), this.now()) };
+    const item = { key, types, title, involve, message, ...(d.details ? { details: d.details } : {}), cardId, cardTitle: ctx.title || null, choices: actions, acted: acted.filter((a) => !a.undone).map((a) => a.id), runId, reason, match, fingerprint, ...(closedDone ? { closedDone: true } : {}), confidence: d.confidence, events: events.map(({ type, source, key: k, cardId: cid, title: tt }) => ({ type, source, key: k, cardId: cid, title: tt })), since: Math.min(...events.map((e) => e.at).filter(Number.isFinite), this.now()) };
     const limit = this.limit({ key, fingerprint, involve, cardId, message });
     if (limit.action === 'refuse') {
       // Over the daily budget: held back, never lost; shown once the budget allows (or by the user in Settings).
@@ -678,7 +688,7 @@ export class SystemBot {
     const { involve, message, cardId, choices, acted = [], runId, reason, match, fingerprint, key } = item;
     const postId = await this.postOne({ name: c.name, involve, message, ...(item.details ? { details: item.details } : {}), cardId, cardTitle: item.cardTitle, proposal: null, choices, actions: acted, push: limit.push, runId, reason, match, ...(heldAt ? { heldAt } : {}) });
     if (!postId) { this.#log({ ...base, outcome: 'error', reason: 'the post could not be written' }); return null; }
-    this.data.posts.push({ at: this.now(), key, postId, involve, fingerprint, ...(cardId ? { cardId } : {}), match, ...(involve === 'ask' ? { message } : {}) });
+    this.data.posts.push({ at: this.now(), key, postId, involve, fingerprint, ...(cardId ? { cardId } : {}), match, ...(involve === 'ask' ? { message } : {}), ...(item.closedDone ? { closedDone: true } : {}) });
     this.data.fingerprints[fingerprint] = { postId, at: this.now() };
     for (const a of this.data.actions) if (acted.includes(a.id)) a.postId = postId;
     this.#log({ ...base, outcome: 'posted', postId, message, ...(limit.push ? {} : { quiet: true }), ...(heldAt ? { held: heldAt } : {}) });
@@ -718,7 +728,7 @@ export class SystemBot {
         if (muted && !force) { drop('muted', `held-back post muted by the rule "${clip(muted.text, 120)}"`); continue; }
         if (p.cardId) {
           let why = null;
-          try { why = await this.freshOf({ cardId: p.cardId, since: p.since ?? p.at, involve: p.involve }); } catch { why = null; }
+          try { why = await this.freshOf({ cardId: p.cardId, since: p.since ?? p.at, involve: p.involve, keepDone: !!p.closedDone }); } catch { why = null; }
           if (why) { drop('resolved', `held-back post not needed any more: ${why}`); continue; }
         }
         const limit = force ? { action: 'post', push: !inQuietHours(this.cfg.quietHours, new Date(this.now())) } : this.limit({ key: p.key, fingerprint: p.fingerprint, involve: p.involve, cardId: p.cardId, message: p.message });
@@ -761,9 +771,18 @@ export class SystemBot {
    * Withdraws (archives) every open post about a card because it was resolved: the user wrote in the card, the
    * agent goes on, the card is done or archived. Logged; undone with `restorePost`. Returns the withdrawn ids.
    */
-  async withdrawFor(cardId, reason) {
+  async withdrawFor(cardId, reason) { return this.withdrawResolved(cardId, () => reason); }
+
+  /**
+   * Withdraws the open posts about a card that `whyOf(post)` calls resolved (a reason, or null to keep it). Each
+   * post is judged on its own: a post of a run that moved the card to Done itself (`closedDone`) is not resolved
+   * by the card being Done (built-in rule "optional-done").
+   */
+  async withdrawResolved(cardId, whyOf) {
     const out = [];
     for (const p of this.openPosts(cardId)) {
+      const reason = whyOf(p);
+      if (!reason) continue;
       let ok = false;
       try { ok = await this.withdrawOne(p.postId, reason); } catch (err) { this.logLine(`system-bot: withdraw ${p.postId}: ${err.message}`); }
       if (!ok) continue;

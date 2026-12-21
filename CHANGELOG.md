@@ -7,6 +7,18 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Backend changed.**
+
+- **Ace puts finished cards on Done when only something optional is left.** A card whose task is verified done
+  (thread, agent state, data sources) and whose agent only offers an optional follow-up ("only on your go", "nice
+  to have") used to stay in Waiting: Ace asked about the optional step, and "Not needed, leave it" sent a message
+  into the card, which reopened it. New built-in rule `optional-done`: Ace moves such a card to Done himself
+  (autonomy Normal and Full; Cautious proposes the move) and asks about the optional step in the same run. The
+  decline button is a move to Done, so the card stays in Done and nothing is sent to the agent; a decline that
+  comes as a message to the agent is turned into that move. Accepting sends the instruction, and the card goes
+  back to Doing as before. That question is not dropped or withdrawn because the card is Done (it is still
+  withdrawn when you write in the card). A follow-up the goal needs is not optional: the card stays and Ace asks.
+  New replay cases 11 and 12 cover both.
 - **Agents as a tree under Hermes.** The agents button opens a tree instead of a flat list: Hermes on top, the
   chat's agents under it, successors under their predecessor and each agent's background tasks (subagents, shells)
   under the agent. Filters Alle / Aktiv / Wartet / Fertig, a Baum / Liste toggle, breadcrumbs and a status card in
