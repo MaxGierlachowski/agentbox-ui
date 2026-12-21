@@ -30,6 +30,7 @@ import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
 import { PluginsSection } from './PluginsSection'
 import { ProjectsSection } from './ProjectsSection'
 import { SystemBotSection, botName } from './SystemBotSection'
+import { BoxUpdateGroup } from './BoxUpdateGroup'
 
 export const SECTION_META: Record<SettingsSection, { label: string; description: string; icon: LucideIcon }> = {
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
@@ -245,6 +246,7 @@ function AboutSection() {
           <Button variant="outline" size="sm" testID="settings-onboarding" onPress={() => router.push('/onboarding')}><Text>{t('Noch einmal ansehen')}</Text></Button>
         </SettingRow>
       </SettingsGroup>
+      <BoxUpdateGroup />
       {D && (
         <SettingsGroup title={t('Tastenkürzel')}>
           {KEYS.map(([k, what]) => (
