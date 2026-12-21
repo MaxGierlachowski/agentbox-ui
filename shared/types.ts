@@ -202,6 +202,8 @@ export type BotPost = {
   actions: BotAction[]
   /** The user's answer: undone (its actions), yes (an action) / no / later; withdrawn = resolved by itself; null = open. */
   state: 'undone' | 'yes' | 'no' | 'later' | 'withdrawn' | null
+  /** 0.13: a one-tap 👍/👎 on the post itself, independent of `state` (never exclusive with yes/no/later/act). */
+  reaction?: 'up' | 'down' | null
 }
 /** The Hermes profile the feed belongs to (this backend's HERMES_HOME): "default" → label "Default". */
 export type QuickProfile = { id: string; label: string }

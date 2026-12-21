@@ -6,7 +6,7 @@
 // why and can be restored.
 import { useState } from 'react'
 import { View, Pressable } from 'react-native'
-import { AlarmClock, ArrowRight, Check, CornerDownRight, LayoutGrid, MessageSquare, RotateCcw, Undo2, X } from 'lucide-react-native'
+import { AlarmClock, ArrowRight, Check, CornerDownRight, LayoutGrid, MessageSquare, RotateCcw, ThumbsDown, ThumbsUp, Undo2, X } from 'lucide-react-native'
 import { COLUMNS, type BotAction, type BotChoice, type QuickChat } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
@@ -102,6 +102,16 @@ export function BotPostBody({ item }: { item: QuickChat }) {
   const press = (key: string, f: () => Promise<unknown>) => { setBusy(key); f().finally(() => setBusy(null)) }
   return (
     <View className="gap-2" testID={`bot-post-${item.id}`}>
+      <View className="flex-row items-center gap-1" testID={`bot-reaction-${item.id}`}>
+        <Pressable onPress={() => press('up', () => botPostChoice(item.id, 'up'))} disabled={!!busy} accessibilityRole="button" accessibilityLabel={t('Gut, mehr davon')}
+          className="rounded-md p-1.5 web:hover:bg-muted" testID={`bot-up-${item.id}`}>
+          <Icon as={ThumbsUp} size={14} tone={bot.reaction === 'up' ? 'primary' : 'muted-foreground'} />
+        </Pressable>
+        <Pressable onPress={() => press('down', () => botPostChoice(item.id, 'down'))} disabled={!!busy} accessibilityRole="button" accessibilityLabel={t('Seltener so etwas')}
+          className="rounded-md p-1.5 web:hover:bg-muted" testID={`bot-down-${item.id}`}>
+          <Icon as={ThumbsDown} size={14} tone={bot.reaction === 'down' ? 'destructive' : 'muted-foreground'} />
+        </Pressable>
+      </View>
       {bot.actions.length > 0 && (
         <View className="gap-0.5">
           {bot.actions.map((a) => (
