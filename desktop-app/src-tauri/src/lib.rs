@@ -40,6 +40,7 @@ use tauri_plugin_shell::{process::CommandChild, process::CommandEvent, ShellExt}
 mod macos_notify;
 mod external;
 mod files;
+mod updater;
 
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -348,6 +349,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .item(&PredefinedMenuItem::about(app, Some("About Agentbox UI"), None)?)
         .separator()
         .item(&item("settings", "Settings…", "CmdOrCtrl+,")?)
+        .item(&MenuItemBuilder::with_id("check-updates", "Check for Updates…").build(app)?)
         .separator()
         .item(&PredefinedMenuItem::hide(app, None)?)
         .item(&PredefinedMenuItem::hide_others(app, None)?)
@@ -428,6 +430,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // Links never navigate the app's webview away: external ones open in the default browser.
         .plugin(external::navigation_guard())
         .plugin(
@@ -442,7 +445,7 @@ pub fn run() {
             tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Allow,
             _ => tauri::webview::PermissionResponse::Default,
         })
-        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file])
+        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, updater::check_for_updates])
         .setup(|app| {
             let handle = app.handle().clone();
             // The main window is built here (not from tauri.conf.json) for its new-window handler:
@@ -459,11 +462,30 @@ pub fn run() {
             app.set_menu(build_menu(&handle)?)?;
             app.on_menu_event(|app, ev| match ev.id().as_ref() {
                 "quit" => app.exit(0),
+                "check-updates" => {
+                    let h = app.clone();
+                    tauri::async_runtime::spawn(async move {
+                        if let Err(e) = updater::check_and_install(h, true).await {
+                            eprintln!("[agentbox-ui] update check failed: {e}");
+                        }
+                    });
+                }
                 id => action(app, id),
             });
             build_tray(&handle)?;
             #[cfg(target_os = "macos")]
             macos_notify::install(&handle);
+            // One silent check per launch: installs + restarts on its own when an update exists,
+            // does nothing observable otherwise (AGENTBOX_UI_DESKTOP_UPDATE_URL can redirect it,
+            // e.g. in tests; unset in every real install, so this always hits GitHub Releases).
+            {
+                let h = handle.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = updater::check_and_install(h, false).await {
+                        eprintln!("[agentbox-ui] startup update check failed: {e}");
+                    }
+                });
+            }
             // Development / screenshots: open a route at start, e.g. AGENTBOX_UI_DESKTOP_ROUTE=/demo.
             if let Some(route) = env_var("AGENTBOX_UI_DESKTOP_ROUTE") {
                 if let Some(w) = app.get_webview_window("main") {

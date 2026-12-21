@@ -165,6 +165,35 @@ The bundle version and the DMG's name come from `src-tauri/tauri.conf.json` (kee
 `package.json` in step); Settings → About shows the app's version from `app/version.json`.
 [releasing.md](releasing.md#release-vxyz) bumps the desktop version with every release.
 
+## Updates
+
+The app self-updates ([`src/updater.rs`](../desktop-app/src-tauri/src/updater.rs), `tauri-plugin-updater`):
+one silent check on launch, plus "Agentbox UI → Check for Updates…" on demand. This replaces the
+"reinstall the DMG for every UI change" ritual (gap J3) - and works the same whether the app's own
+Agentbox backend is local or reached over iroh, because the updater never touches that connection:
+it is a plain HTTPS fetch of `https://github.com/MaxGierlachowski/hermes-ui/releases/latest/download/latest.json`
+(`plugins.updater.endpoints` in `tauri.conf.json`), which every Mac reaches directly over the normal
+internet. iroh exists to reach the *private* Agentbox backend without exposing it publicly
+([ADR 0001](decisions/0001-iroh-instead-of-tunnels.md)); routing update checks through it too would
+mean exposing that backend publicly instead, the opposite of the point.
+
+- Every update artifact is signed with minisign (required, cannot be disabled). The public key lives
+  in `tauri.conf.json` (`plugins.updater.pubkey`); the private key is `~/.hermes/secrets/agentbox-ui-updater/agentbox-ui.key`
+  on the machine that cuts releases - back it up, losing it blocks every future update for existing
+  installs. `TAURI_SIGNING_PRIVATE_KEY` (+ `_PASSWORD`) must be set when running `tauri build`/`npm run build`.
+- `AGENTBOX_UI_DESKTOP_UPDATE_URL` overrides the one build-time endpoint - for pointing an already-built
+  app at a throwaway test feed (e.g. a local `python3 -m http.server`) without rebuilding. Never set on
+  a real install.
+- Does **not** need Apple notarization: the updater's own download (via `reqwest`, not a browser) never
+  sets the `com.apple.quarantine` extended attribute, so Gatekeeper's "unidentified developer" prompt -
+  which only fires for quarantined files - does not re-appear on an in-place self-update. It does still
+  fire once on the very first DMG install, same as every ad-hoc build today
+  ([releasing.md](releasing.md#the-desktop-app-signing-and-notarization)).
+- **Known gap:** `release.yml`'s `dmg` job does not yet generate `latest.json` / sign the `.app.tar.gz`
+  for the GitHub Releases updater feed - until it does, whoever cuts a release must build with
+  `TAURI_SIGNING_PRIVATE_KEY` set and attach `Agentbox UI.app.tar.gz` + `.sig` + a hand-written
+  `latest.json` alongside the DMG, or installed apps will not see the new version.
+
 ## Security notes
 
 - The webview may call only the commands listed in `src-tauri/capabilities/default.json`; the CSP allows

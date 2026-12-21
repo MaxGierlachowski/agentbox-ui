@@ -47,6 +47,7 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": [
       "app",
       "dmg"
@@ -73,5 +74,12 @@
       "entitlements": "Entitlements.plist"
     }
   },
-  "plugins": {}
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEI4NDJDRTg3QTU3NzdERUEKUldUcWZYZWxoODVDdUgweVk4ZUlQOXlwRG5tUjNuOVNoUldZbUxGRW1ORzFXQmx3VllpRGVBSTUK",
+      "endpoints": [
+        "https://github.com/MaxGierlachowski/agentbox-ui/releases/latest/download/latest.json"
+      ]
+    }
+  }
 }
