@@ -13,6 +13,11 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   and, when a newer release is out, "Jetzt updaten". It runs `agentbox up` with that release on the box; the app
   reconnects once the services are back. Needs agentbox with the update procedures (agentbox 0.1.0-rc.7); an older box shows
   the command to run once instead.
+- **Live dictation on the Mac falls back to Hermes again.** With Siri & Dictation off, the macOS WebView ends its
+  recognizer at once and calls that `aborted`; the composer took that for the user's own stop, so the mic button
+  flashed red and nothing happened. Any end without a word right after the start now hands over to Hermes' speech
+  to text, and the app remembers that for every chat until it is restarted. When Hermes cannot transcribe a take,
+  the toast names the reason before the take goes as a voice message.
 
 ## 0.17.2 – 2026-12-21
 
