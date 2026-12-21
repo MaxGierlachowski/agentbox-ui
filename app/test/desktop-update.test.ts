@@ -1,13 +1,16 @@
 // node --test (Node strips the types): the desktop app's self-update state (lib/desktop-update-core.ts).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { UpdateController, progressPercent, type UpdateCheck } from '../src/lib/desktop-update-core.ts'
+import { UpdateController, progressPercent, type UpdateCheck, type UpdateDeps } from '../src/lib/desktop-update-core.ts'
 
 const available = (version: string): UpdateCheck => ({ state: 'available', version, currentVersion: '0.16.0', notes: null, date: null })
 
-function controller(results: (UpdateCheck | null)[], install: () => Promise<string | null> = async () => null) {
+function controller(results: (UpdateCheck | null)[], deps: Partial<Omit<UpdateDeps, 'check'>> = {}) {
   const changes: number[] = []
-  const c = new UpdateController({ check: async () => results.shift() ?? null, install }, () => changes.push(1))
+  const c = new UpdateController({
+    check: async () => results.shift() ?? null,
+    download: async () => null, mayRestart: async () => true, install: async () => null, ...deps,
+  }, () => changes.push(1))
   return { c, changes }
 }
 
@@ -54,7 +57,7 @@ test('a failed check keeps what was found before', async () => {
 
 test('install: progress while downloading, the error and back to idle when it fails', async () => {
   let finish: (err: string | null) => void = () => {}
-  const { c } = controller([available('0.17.0')], () => new Promise((r) => { finish = r }))
+  const { c } = controller([available('0.17.0')], { download: () => new Promise((r) => { finish = r }) })
   await c.check()
   const running = c.install()
   assert.equal(c.state.phase, 'installing')
@@ -67,9 +70,25 @@ test('install: progress while downloading, the error and back to idle when it fa
   assert.equal(c.state.progress, null)
 })
 
+test('whether it may restart is asked after the download; no keeps the offer and installs nothing', async () => {
+  const steps: string[] = []
+  let unsent = false
+  const { c } = controller([available('0.17.0')], {
+    download: async () => { steps.push('download'); unsent = true; return null }, // typed while it downloads
+    mayRestart: async () => { steps.push(unsent ? 'ask' : 'nothing unsent'); return !unsent },
+    install: async () => { steps.push('install'); return null },
+  })
+  await c.check()
+  assert.equal(await c.install(), false)
+  assert.deepEqual(steps, ['download', 'ask'])
+  assert.equal(c.state.phase, 'idle')
+  assert.equal(c.state.error, null)
+  assert.equal(c.notice()?.version, '0.17.0')
+})
+
 test('install without an offer does nothing; a second click while installing neither', async () => {
   let calls = 0
-  const { c } = controller([available('0.17.0')], () => { calls++; return new Promise(() => {}) })
+  const { c } = controller([available('0.17.0')], { download: () => { calls++; return new Promise(() => {}) } })
   assert.equal(await c.install(), false)
   await c.check()
   void c.install()

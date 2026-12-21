@@ -23,7 +23,11 @@ export type UpdateState = {
 export type UpdateDeps = {
   /** null: the check failed (offline, no release yet, …). */
   check(): Promise<UpdateCheck | null>
-  /** Downloads, verifies and installs, then the app restarts; resolves with an error message if it fails. */
+  /** Downloads and verifies; resolves with an error message if it fails. */
+  download(): Promise<string | null>
+  /** Asked once the download is there: false keeps the app running (something unsent would be lost). */
+  mayRestart(): Promise<boolean>
+  /** Installs the download, then the app restarts; resolves with an error message if it fails. */
   install(): Promise<string | null>
 }
 
@@ -70,11 +74,15 @@ export class UpdateController {
     if (this.state.phase === 'installing') this.set({ progress: progressPercent(downloaded, total) })
   }
 
-  /** False when nothing was installed (no offer, already running, or it failed: see state.error). */
+  /** False when nothing was installed (no offer, already running, restart declined, or it failed: see state.error). */
   async install(): Promise<boolean> {
     if (!this.state.available || this.state.phase !== 'idle') return false
     this.set({ phase: 'installing', progress: null, error: null })
-    const error = await this.deps.install()
+    let error = await this.deps.download()
+    if (!error) {
+      if (!(await this.deps.mayRestart())) { this.set({ phase: 'idle', progress: null }); return false }
+      error = await this.deps.install()
+    }
     if (error) { this.set({ phase: 'idle', progress: null, error }); return false }
     return true
   }

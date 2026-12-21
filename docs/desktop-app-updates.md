@@ -35,8 +35,8 @@ app never checks for updates (Settings → About says so), and releases build ex
   stops it, and the restarted app starts the new one.
 - **In the app.** The notice at the bottom right (*Install and restart* / *Later*; *Later* hides that version
   until the next start), *Agentbox UI → Check for Updates…* in the menu bar, and Settings → About → Updates. The
-  restart asks first if a composer holds something unsent. Code: `desktop-app/src-tauri/src/updates.rs` (commands
-  `update_check`, `update_install`), `app/src/lib/desktop-update.ts`.
+  restart asks first if a composer holds something unsent once the download is done. Code:
+  `desktop-app/src-tauri/src/updates.rs` (commands `update_check`, `update_download`, `update_install`), `app/src/lib/desktop-update.ts`.
 
 ## Setup (once, maintainer)
 
@@ -72,7 +72,7 @@ setup have no updater (or the placeholder key): users install the first release 
 
 Without the secrets or with the placeholder still in `tauri.conf.json`, the release's dmg job skips the update
 files with a notice ("Desktop updates skipped") and nothing else changes. To offer a release again (e.g. after
-fixing the secrets and re-running its dmg job): *Actions → Desktop update → Run workflow* with its tag. A bad
+fixing the secrets or re-running its dmg job, which makes a new signature): *Actions → Desktop update → Run workflow* with its tag. A bad
 release cannot be rolled back on installed apps (no downgrades): publish a fixed `vX.Y.(Z+1)`.
 
 A fork or a renamed repository changes the URL in `plugins.updater.endpoints` as well.

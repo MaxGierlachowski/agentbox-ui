@@ -183,6 +183,6 @@ The bundle version and the DMG's name come from `src-tauri/tauri.conf.json` (kee
   Bearer token: no cookies across origins.
 - Updates install only with a valid signature of the maintainer's updater key, bound to the announced version
   ([desktop-app-updates.md](desktop-app-updates.md)); the page reaches the updater only through the commands
-  `update_check` / `update_install`, not the plugin's own permissions.
+  `update_check` / `update_download` / `update_install`, not the plugin's own permissions.
 - The built-in backend listens on 127.0.0.1 only, like any agentbox-ui backend. Other local processes can
   reach that port; the token is what protects it (see [security.md](security.md#known-limits)).

@@ -3,7 +3,7 @@
 // components/NewVersionHint.tsx, the button Settings → About. Rules and state: desktop-update-core.ts.
 // In a browser and the phone app every check answers null: nothing ever shows.
 import { useSyncExternalStore } from 'react'
-import { checkAppUpdate, installAppUpdate, isDesktop, onShellAction, onShellEvent } from './desktop'
+import { checkAppUpdate, downloadAppUpdate, installAppUpdate, isDesktop, onShellAction, onShellEvent } from './desktop'
 import { UpdateController, type UpdateState } from './desktop-update-core'
 import { confirm } from './confirm'
 import { toast } from './store'
@@ -14,7 +14,10 @@ const FIRST_CHECK_MS = 20_000
 const CHECK_EVERY_MS = 6 * 60 * 60_000
 
 const listeners = new Set<() => void>()
-const updates = new UpdateController({ check: checkAppUpdate, install: installAppUpdate }, () => listeners.forEach((l) => l()))
+/** The restart loses everything unsent, also what was typed or recorded during the download: ask if there is any. */
+const mayRestart = async () => unsentState() === 'none'
+  || confirm(t('Jetzt neu starten?'), t('Ungesendete Entwürfe, Anhänge und Aufnahmen gehen beim Neustart verloren.'), t('Neu starten'))
+const updates = new UpdateController({ check: checkAppUpdate, download: downloadAppUpdate, mayRestart, install: installAppUpdate }, () => listeners.forEach((l) => l()))
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 
 export const useAppUpdate = (): UpdateState => useSyncExternalStore(subscribe, () => updates.state)
@@ -39,8 +42,7 @@ export async function checkForUpdates() {
   else if (r === 'failed') toast(t('Suche nach Updates fehlgeschlagen'), 'error')
 }
 
-/** Download, install, restart. The restart loses everything unsent, so it asks first if there is any. */
+/** Download, ask if something is unsent, install, restart. */
 export async function installUpdate() {
-  if (unsentState() !== 'none' && !(await confirm(t('Jetzt neu starten?'), t('Ungesendete Entwürfe, Anhänge und Aufnahmen gehen beim Neustart verloren.'), t('Neu starten')))) return
   if (!(await updates.install()) && updates.state.error) toast(t('Update fehlgeschlagen'), 'error', null, updates.state.error)
 }

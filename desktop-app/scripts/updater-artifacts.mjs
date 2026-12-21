@@ -1,7 +1,7 @@
 // The app's self-update files for a release (docs/desktop-app-updates.md), run after scripts/sign-adhoc.sh:
 //   <out>/Agentbox-UI-vX.Y.Z-aarch64.app.tar.gz      the final, re-signed app bundle
 //   <out>/Agentbox-UI-vX.Y.Z-aarch64.app.tar.gz.sig  its updater signature (bound to version X.Y.Z)
-//   <out>/latest.json                                what the installed apps fetch from releases/latest
+//   <out>/latest.json                                what the installed apps fetch (from the release desktop-latest)
 // The archive is made here, not by `tauri build` (createUpdaterArtifacts): sign-adhoc.sh re-signs the bundle
 // after the build, and the archive must carry that signature (stable identity → permissions survive updates).
 //

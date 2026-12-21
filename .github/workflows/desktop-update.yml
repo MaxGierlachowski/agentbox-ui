@@ -35,13 +35,18 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || skip "$TAG is not a vX.Y.Z release (release candidates are not offered)."
           [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == false ]] || skip "$TAG is still a draft."
           mkdir new old
-          gh release download "$TAG" -p latest.json -D new 2>/dev/null || skip "$TAG has no latest.json (updater key not set up yet, see docs/desktop-app-updates.md)."
+          # A missing file is told apart from a failing download: the latter fails the run (retry it).
+          has_manifest() { local assets; assets=$(gh release view "$1" --json assets --jq '.assets[].name') || exit 1; grep -qx latest.json <<<"$assets"; }
+          has_manifest "$TAG" || skip "$TAG has no latest.json (updater key not set up yet, see docs/desktop-app-updates.md)."
+          gh release download "$TAG" -p latest.json -D new
           new=$(jq -r .version new/latest.json)
           [[ "v$new" == "$TAG" ]] || { echo "::error::latest.json of $TAG announces $new"; exit 1; }
           if gh release view desktop-latest >/dev/null 2>&1; then
-            if gh release download desktop-latest -p latest.json -D old 2>/dev/null; then
+            if has_manifest desktop-latest; then
+              gh release download desktop-latest -p latest.json -D old
               old=$(jq -r .version old/latest.json)
-              [[ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" == "$new" && "$old" != "$new" ]] || skip "desktop-latest already offers $old (not older than $new)."
+              # The same version goes through: a rebuilt archive has a new signature.
+              [[ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" == "$new" ]] || skip "desktop-latest already offers $old (newer than $new)."
             fi
           else
             gh release create desktop-latest --prerelease --title "Desktop app updates" \

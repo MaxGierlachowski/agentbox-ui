@@ -18,4 +18,5 @@ export const setBadge = async (_count: number) => {}
 export const nativeMenu = async (_items: unknown[], _onPick: (id: string) => void) => false
 export const onShellEvent = <T,>(_name: string, _fn: (payload: T) => void) => () => {}
 export const checkAppUpdate = async (): Promise<UpdateCheck | null> => null
+export const downloadAppUpdate = async (): Promise<string | null> => 'not in the desktop app'
 export const installAppUpdate = async (): Promise<string | null> => 'not in the desktop app'

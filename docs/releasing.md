@@ -317,7 +317,7 @@ attached by hand to the `vX.Y.Z` releases ([Release vX.Y.Z](#release-vxyz)). To 
 5. **Universal binary** (Intel + Apple silicon): `rustup target add x86_64-apple-darwin`,
    `tauri build --target universal-apple-darwin`, and a universal Node binary for the sidecar
    (`lipo -create` of the arm64 and x64 builds).
-6. **Updates**: Tauri's updater plugin with a signed `latest.json`; wired up, switched on by the maintainer's
+6. **Updates**: Tauri's updater plugin with a signed archive and its `latest.json`; wired up, switched on by the maintainer's
    one-time key setup ([desktop-app-updates.md](desktop-app-updates.md#setup-once-maintainer)). After
    switching to a Developer ID, keep `scripts/updater-artifacts.mjs` after the final signing step.
 
