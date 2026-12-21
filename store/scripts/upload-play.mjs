@@ -81,7 +81,7 @@ try {
         await upload(locale, type, path.join(storeDir, file))
       }
       for (const [device, type] of Object.entries(config.play.screenshots)) {
-        const files = screenshots(device, locale)
+        const files = screenshots(device, locale).slice(0, 8) // Play allows 8 per type and language
         if (!files.length) {
           console.log(`${locale} ${type}: none in the repo, left as they are`)
           continue

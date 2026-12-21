@@ -168,7 +168,7 @@ if (wants('screenshots')) {
   for (const [locale, locId] of Object.entries(locIds)) {
     const sets = (await api('GET', `/v1/appStoreVersionLocalizations/${locId}/appScreenshotSets`)).data
     for (const [device, displayType] of Object.entries(config.apple.screenshots)) {
-      const files = screenshots(device, locale)
+      const files = screenshots(device, locale).slice(0, 10) // App Store allows 10 per set
       if (!files.length) {
         console.log(`screenshots ${locale} ${device}: none in the repo, left as they are`)
         continue
