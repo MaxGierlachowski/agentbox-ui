@@ -20,9 +20,10 @@ Keychain, launch at login, and optionally the backend itself, so one app contain
 
 ## Install
 
-The DMG (`Agentbox-UI-v<version>-aarch64.dmg`, attached to the `vX.Y.Z` releases) is ad-hoc signed, not
-notarized yet. macOS refuses to open it with a double click: **right-click the app → Open → Open**, once.
-(Or `xattr -dr com.apple.quarantine "/Applications/Agentbox UI.app"`.)
+The DMG (`Agentbox-UI-v<version>-aarch64.dmg`, attached to the `vX.Y.Z` releases) is signed with a
+Developer ID and notarized: open it and drag the app to *Applications*. Builds made without the signing
+secrets (forks, local builds) are ad-hoc signed; macOS refuses to open those with a double click:
+**right-click the app → Open → Open**, once (or `xattr -dr com.apple.quarantine "/Applications/Agentbox UI.app"`).
 
 Coming from *Hermes UI.app* (up to 0.8.0): install *Agentbox UI.app* and delete the old app. Both have
 the same bundle id, so pairing, settings, data and permissions carry over
@@ -57,7 +58,7 @@ opens its chat.
 
 **Unsigned builds and remembered decisions.** macOS remembers these decisions (and Keychain access) per
 code signature. A plain ad-hoc signature changes with every build, so every new build would ask again.
-`scripts/sign-adhoc.sh` (part of `npm run build`) signs ad hoc with the bundle identifier as the
+`scripts/sign-adhoc.sh` (part of `npm run build`) signs ad hoc when no Developer ID is set, with the bundle identifier as the
 designated requirement, so decisions survive rebuilds. They are still lost when the identifier or the
 signing changes, e.g. the first time a Developer ID build replaces an ad-hoc one. To test the dialogs
 again:
