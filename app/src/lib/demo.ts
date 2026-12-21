@@ -565,6 +565,12 @@ export class DemoBackend implements Backend {
 
   /** /demo?backend=0.12.1 (or =old: a backend that names no version): an older backend's hello. */
   private backend?: string
+  private boxUpdatedAt = 0
+  private boxUpdate() {
+    const running = Date.now() < this.boxUpdatedAt
+    const done = this.boxUpdatedAt > 0 && !running
+    return { current: done ? '0.1.0-rc.7' : '0.1.0-rc.6', latest: '0.1.0-rc.7', available: !done && !running, running, failed: false }
+  }
   events(_path: string, onEvent: (event: string, data: string) => void, onState?: (open: boolean) => void) {
     this.listeners.add(onEvent)
     setTimeout(() => {
@@ -616,6 +622,9 @@ export class DemoBackend implements Backend {
       const r = await this.plugins.handle(method, p, init.json ?? null, params)
       return reply(r.status, r.body)
     }
+    // An agentbox box (/demo?backend=…): one newer release; "updating" takes a few seconds.
+    if (p === '/api/box/update' && this.backend) return reply(200, { json: this.boxUpdate() })
+    if (p === '/api/box/update/start' && this.backend) { this.boxUpdatedAt = Date.now() + 3000; return reply(200, { json: { ok: true } }) }
     const fileText = demoFileText(path)
     if (fileText) return reply(fileText.status, fileText.body)
     // Without ?places=1 an older backend: no projects (404), one board.
