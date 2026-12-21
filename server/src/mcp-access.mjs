@@ -52,6 +52,7 @@ export const SCOPE = [
   ['GET', /^\/api\/agents\/[^/]+\/timeline$/],
   ['GET', /^\/api\/quick$/],
   ['GET', /^\/api\/inbox$/],
+  ['POST', /^\/api\/inbox\/dismiss$/],
   ['GET', /^\/api\/models$/],
   ['POST', /^\/api\/sessions$/],
   ['POST', /^\/api\/quick$/],
