@@ -37,7 +37,9 @@ For phones: start with `AGENTBOX_UI_REMOTE=iroh`, open the hosted web app
 **One app** ([`app/`](app), Expo / React Native) runs everywhere: on iOS and Android with a native Rust
 iroh client, in the browser as an installable PWA with Web Push (the backend serves it, or any static
 host), and as a **desktop app for macOS** ([`desktop-app/`](desktop-app), Tauri 2, with the backend built
-in). Try it without a backend: "Try the demo" on its first screen, or `/demo` in the browser. Builds and
+in). It loads its window's UI from the Agentbox server on this Mac (falls back to the one built in when
+that's unreachable, e.g. offline), so a UI change ships like it already does for the PWA/browser — no new
+app build or reinstall. Try it without a backend: "Try the demo" on its first screen, or `/demo` in the browser. Builds and
 releases: [docs/app.md](docs/app.md), [docs/desktop-app.md](docs/desktop-app.md),
 [Releases](https://github.com/MaxGierlachowski/agentbox-ui/releases). Why one codebase:
 [ADR 0012](docs/decisions/0012-universal-app.md), [ADR 0023](docs/decisions/0023-web-app-is-the-expo-export.md).

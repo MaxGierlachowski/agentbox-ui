@@ -13,9 +13,17 @@
 //!   system notifications, a single instance.
 //! - **Links**: external links open in the default browser, never inside the window (external.rs).
 //! - **Files from chats**: downloads into the Downloads folder, "Open in system" (files.rs).
+//! - **Remote UI**: the window's content itself. The app can load the live UI this Mac's own
+//!   Agentbox server already serves (launchd `io.github.hermes-ui`, the same build a hard-reloaded
+//!   browser tab or the iPhone/Safari PWA shows) instead of the one bundled at compile time, so a UI
+//!   change ships the moment that server restarts with it — no new DMG, no reinstall.
+//!   `remote_ui.rs` decides bundled vs. remote (reachability check, offline/server-down falls back to
+//!   the bundled copy) and `capabilities/remote.json` grants that one fixed, known-at-build-time
+//!   origin the same IPC the bundled page has.
 //!
 //! Configuration: `desktop.json` in the app's config dir; for development the same keys as env vars
-//! (AGENTBOX_UI_DESKTOP_MODE / _PORT / _URL / _TOKEN / _DATA_DIR / _SIDECAR_ARGS / _SHORTCUT).
+//! (AGENTBOX_UI_DESKTOP_MODE / _PORT / _URL / _TOKEN / _DATA_DIR / _SIDECAR_ARGS / _SHORTCUT /
+//! _REMOTE_UI / _UI_URL).
 use std::{
     fs,
     io::Write,
@@ -30,7 +38,7 @@ use tauri::{
     menu::{CheckMenuItemBuilder, Menu, MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder},
     path::BaseDirectory,
     tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, RunEvent, WindowEvent,
+    AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as _};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
@@ -40,7 +48,7 @@ use tauri_plugin_shell::{process::CommandChild, process::CommandEvent, ShellExt}
 mod macos_notify;
 mod external;
 mod files;
-
+mod remote_ui;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 #[serde(default, rename_all = "camelCase")]
@@ -56,6 +64,11 @@ struct Config {
     global_shortcut: String,
     /// Where the sidecar keeps its state (default: <app data dir>/backend).
     data_dir: Option<PathBuf>,
+    /// Load the window's UI from `ui_url` (reachable) instead of the build bundled at compile time.
+    /// Off falls back to the bundled copy outright, e.g. for a locked-down/offline machine.
+    remote_ui: bool,
+    /// The one fixed origin `capabilities/remote.json` trusts with this app's IPC (keychain, menu, …).
+    ui_url: String,
 }
 
 impl Default for Config {
@@ -68,6 +81,8 @@ impl Default for Config {
             sidecar_args: vec![],
             global_shortcut: "Alt+Shift+H".into(),
             data_dir: None,
+            remote_ui: true,
+            ui_url: remote_ui::DEFAULT_UI_URL.into(),
         }
     }
 }
@@ -113,6 +128,8 @@ fn load_config(app: &AppHandle) -> Config {
     if let Some(v) = env("DATA_DIR") { c.data_dir = Some(PathBuf::from(v)) }
     if let Some(v) = env("SIDECAR_ARGS") { c.sidecar_args = v.split_whitespace().map(String::from).collect() }
     if let Some(v) = env_var("AGENTBOX_UI_DESKTOP_SHORTCUT") { c.global_shortcut = v }
+    if let Some(v) = env("REMOTE_UI") { c.remote_ui = v != "0" && v.to_lowercase() != "off" && v.to_lowercase() != "false" }
+    if let Some(v) = env("UI_URL") { c.ui_url = v }
     c
 }
 
@@ -446,13 +463,21 @@ pub fn run() {
         .setup(|app| {
             let handle = app.handle().clone();
             // The main window is built here (not from tauri.conf.json) for its new-window handler:
-            // target=_blank and window.open go to the default browser instead of being dropped.
-            let main = app.config().app.windows.iter().find(|w| w.label == "main").cloned().ok_or("no main window config")?;
+            // target=_blank and window.open go to the default browser instead of being dropped — and
+            // to choose remote vs. bundled content (remote_ui.rs) before the first paint.
+            let mut main = app.config().app.windows.iter().find(|w| w.label == "main").cloned().ok_or("no main window config")?;
             let opener = handle.clone();
-            tauri::WebviewWindowBuilder::from_config(&handle, &main)?
+            let config = load_config(&handle);
+            match remote_ui::choose(config.remote_ui, &config.ui_url, |u| remote_ui::reachable(u, Duration::from_secs(2))) {
+                Some(url) => {
+                    eprintln!("[agentbox-ui] window: remote UI at {url} (reachable)");
+                    main.url = WebviewUrl::External(url);
+                }
+                None => eprintln!("[agentbox-ui] window: bundled UI (remote_ui={}, unreachable or off)", config.remote_ui),
+            }
+            WebviewWindowBuilder::from_config(&handle, &main)?
                 .on_new_window(move |url, _features| { external::new_window(&opener, &url); tauri::webview::NewWindowResponse::Deny })
                 .build()?;
-            let config = load_config(&handle);
             let shortcut = config.global_shortcut.clone();
             app.manage(Backend { config: Mutex::new(config), status: Mutex::new(Status::Off), child: Mutex::new(None) });
             apply_mode(&handle);

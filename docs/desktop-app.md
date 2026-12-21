@@ -133,6 +133,8 @@ key also as an environment variable for development):
 | `sidecarArgs` | `AGENTBOX_UI_DESKTOP_SIDECAR_ARGS` | `[]` | extra backend flags, e.g. `["--paseo", "off"]` |
 | `dataDir` | `AGENTBOX_UI_DESKTOP_DATA_DIR` | app data dir `/backend` | the built-in backend's state |
 | `globalShortcut` | `AGENTBOX_UI_DESKTOP_SHORTCUT` | `Alt+Shift+H` | empty = none |
+| `remoteUi` | `AGENTBOX_UI_DESKTOP_REMOTE_UI` | `true` | load `uiUrl` instead of the build bundled at compile time when it answers; `0`/`off`/`false` always uses the bundled build |
+| `uiUrl` | `AGENTBOX_UI_DESKTOP_UI_URL` | `http://127.0.0.1:8787/` | the window's content when `remoteUi` is on and it's reachable (`capabilities/remote.json` grants exactly this origin the app's IPC) — the Agentbox server this Mac runs, so a UI change on it shows here too, without a new app build |
 | – | `AGENTBOX_UI_DESKTOP_ROUTE` | – | open a route at start (e.g. `/demo`), for screenshots |
 
 The built-in backend writes its log to `backend.log` in its data folder.

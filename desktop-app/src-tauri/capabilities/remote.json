@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/remote-schema.json",
+  "identifier": "remote-ui",
+  "description": "The window's content when it loads the local Agentbox server's live UI instead of the bundled one (remote_ui.rs): the one fixed, known-at-build-time origin gets exactly what the bundled page has, nothing more.",
+  "windows": ["main"],
+  "remote": {
+    "urls": ["http://127.0.0.1:8787/*"]
+  },
+  "permissions": [
+    "core:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-set-badge-count",
+    "core:menu:default",
+    "notification:default"
+  ]
+}
