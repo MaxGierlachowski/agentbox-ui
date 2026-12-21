@@ -416,6 +416,9 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   creates drafts; *Full* also starts cards and writes into threads. Never deleting, devices, plugins,
   files, push or settings; nothing external, no secrets, payments or production writes without asking.
   Below the *minimum confidence* (70 %) he undoes his own step and asks instead.
+- **Done is done:** when a card's task is verified done and the agent only offers something optional ("only
+  on your go"), Ace moves the card to Done and asks about the optional step in the same post. *Not needed*
+  leaves the card in Done; *do it* sends the instruction and the card goes back to Doing.
 - **In the Chat tab** under his name and tile, with a *System-Bot* or *Frage* badge, what he did, the card
   (tap opens it) and buttons: **Undo** on a report; **the proposal**, **Keep** and **Later** (3 h) on a
   question. A reply in his thread is a **conversation with Ace**: he answers there

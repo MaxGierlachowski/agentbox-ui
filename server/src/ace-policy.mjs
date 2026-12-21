@@ -12,6 +12,9 @@
 //   3. Ace may administer Hermes and Agentbox UI locally (cron, config, plugins, MCP entries) with a log and undo;
 //      external writes stay off.
 //   4. Data-source defaults: read tools only, conservative classification, explicit visible overrides.
+//   5. Done is done (0.17.4): a card whose task is verified done with only optional follow-ups left goes to Done,
+//      and the optional step is asked about in the same run; declining it keeps the card in Done
+//      (`keepDoneChoices`).
 
 import crypto from 'node:crypto';
 
@@ -69,6 +72,13 @@ export const BUILTIN_RULES = [
     titleEn: 'Manage Hermes and Agentbox UI locally',
     text: 'You are the user\'s assistant for this box: you may administer Hermes and Agentbox UI locally. Your hermes_* tools: cron jobs (list, pause, resume, change delivery or schedule, remove), the Hermes config of the served profile and your own, plugins on/off, MCP server entries on/off. Your agentbox_* tools: Agentbox UI\'s settings and plugins (on/off and settings, never secrets) and the skills of the served profile (on/off, edit, delete with a backup). Every change is logged with before and after and can be undone. With autonomy "normal" do it when the user said so or pressed a button; with "full" also on your own for clearly broken things (e.g. a cron job delivering to a target that is not connected). Never write to external systems (mails, messages to other people, publishing, payments, production data).',
     textDe: 'Du bist der Assistent des Nutzers für diese Box: Du darfst Hermes und Agentbox UI lokal verwalten. Deine hermes_*-Werkzeuge: Cron-Jobs (auflisten, pausieren, fortsetzen, Zustellung oder Zeitplan ändern, entfernen), die Hermes-Konfiguration des bedienten Profils und deines eigenen, Plugins an/aus, MCP-Server-Einträge an/aus. Deine agentbox_*-Werkzeuge: Einstellungen und Plugins von Agentbox UI (an/aus und Einstellungen, nie Geheimnisse) und die Skills des bedienten Profils (an/aus, bearbeiten, löschen mit Sicherung). Jede Änderung wird mit vorher und nachher protokolliert und lässt sich rückgängig machen. Mit Selbstständigkeit „Normal“ tust du es, wenn der Nutzer es gesagt oder einen Knopf gedrückt hat; mit „Voll“ auch von dir aus bei klar Kaputtem (z. B. ein Cron-Job, der an ein nicht verbundenes Ziel zustellt). Schreib nie in externe Systeme (Mails, Nachrichten an andere Menschen, Veröffentlichungen, Zahlungen, Produktionsdaten).',
+  },
+  {
+    id: 'optional-done',
+    title: 'Erledigt ist erledigt: nur Optionales offen, dann Done',
+    titleEn: 'Done is done: only optional follow-ups left, then Done',
+    text: 'When a card\'s task is verified done (its thread, the agent state, your read-only data sources) and all that is left are optional follow-ups (the agent calls them optional, "only on your go", "nice to have", not needed for the goal), the card is done: move it to Done yourself (autonomy "normal" or "full"; with "cautious" propose the move) and, in the same run, ask about the optional step in one post (involve "ask") with one action that does it ("send" to the agent) and one that declines it as a "move" to "done", never as a "send": a message to the agent reopens the card. A follow-up that is needed for the goal is not optional: leave the card where it is and ask.',
+    textDe: 'Ist die Aufgabe einer Karte nachweislich erledigt (ihr Verlauf, der Stand des Agenten, deine lesenden Datenquellen) und ist nur noch Optionales offen (der Agent nennt es optional, „nur auf dein Go“, „nice to have“, nicht nötig fürs Ziel), dann ist die Karte fertig: Schieb sie selbst auf Done (Selbstständigkeit „Normal“ oder „Voll“; mit „Vorsichtig“ schlag das Verschieben vor) und frag im selben Lauf in einem Post nach dem optionalen Schritt (involve „ask“), mit einer Aktion, die ihn ausführt („send“ an den Agenten), und einer, die ihn ablehnt, als „move“ nach „done“, nie als „send“: Eine Nachricht an den Agenten öffnet die Karte wieder. Ein Folgeschritt, der fürs Ziel nötig ist, ist nicht optional: Lass die Karte, wo sie ist, und frag.',
   },
   {
     id: 'sources',
@@ -131,6 +141,32 @@ export function judge(d, { feedback = false } = {}) {
  * failures (`ask`) always go out; the budget never blocks them.
  */
 export const BUDGET_KINDS = ['propose', 'release'];
+
+// ---------- optional follow-ups of a finished card (built-in rule "optional-done", 0.17.4) ----------
+
+// A button that declines an optional step: its label or its message starts by saying no (English and German).
+// Anchored at the start on purpose: "do X, no need to restart" is not a decline.
+const DECLINE = /^\s*(no\b|nope\b|nein\b|not (needed|necessary|required)\b|no need\b|unnecessary\b|leave (it|this|that|as is)\b|skip\b|nicht (nötig|notwendig|erforderlich|machen)\b|unnötig\b|lass (es|das|gut sein)\b|brauch(t|en)? (es|das|wir|ich) nicht\b|überspring)/i;
+
+/** Whether a post action only declines an optional step ("Not needed, leave it", "Nein, lass es"). */
+export const declinesStep = (a) => !!a && (DECLINE.test(String(a.label || '')) || DECLINE.test(String(a.text || '').replace(/^the user said:\s*["„“]?/i, '')));
+
+/**
+ * The choices of a post about a card that is Done (Ace moved it there in this run, built-in rule
+ * "optional-done"): a `send` to that card that only declines the optional step would reopen the card (ADR 0007:
+ * a message in the card ends Done), so it becomes a `move` to `done` with the same label: the card stays Done.
+ * Every other action stays as it is. Returns `{ actions, fixed }` (fixed: how many were turned into a move).
+ */
+export function keepDoneChoices(actions = [], cardId = null) {
+  let fixed = 0;
+  const out = actions.map((a) => {
+    if (!cardId || a?.do !== 'send' || a.cardId !== cardId || !declinesStep(a)) return a;
+    fixed++;
+    const { text: _t, ...rest } = a;
+    return { ...rest, do: 'move', column: 'done' };
+  });
+  return { actions: out, fixed };
+}
 
 // ---------- relaying the user's words (0.12.1) ----------
 

@@ -12,7 +12,7 @@ supersedes it and says so.
 | [0004](0004-tauri-option.md) | Tauri 2 as an option for desktop or a universal app | Open (see 0012) |
 | [0005](0005-headless-backend-standalone-ui.md) | Headless backend and a standalone static UI | Accepted (UI: see 0023) |
 | [0006](0006-hermes-gateway-websocket.md) | Talk to Hermes through the gateway WebSocket, read `state.db` read-only | Accepted |
-| [0007](0007-done-only-by-user.md) | Only the user moves interactive chats to Done | Accepted |
+| [0007](0007-done-only-by-user.md) | Only the user moves interactive chats to Done | Accepted (amended 0.17.4: Ace may move them, ADR 0037) |
 | [0008](0008-background-delivery-keepalive-and-fcm.md) | Android background delivery: keep-alive service plus optional FCM | Accepted |
 | [0009](0009-offline-cache-swr.md) | Stale-while-revalidate cache in the mobile app | Accepted |
 | [0010](0010-inbox-done-rule.md) | A chat is done only when its own Paseo agents are done too | Accepted |
