@@ -6,6 +6,7 @@
 
 import http from 'node:http';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -150,7 +151,8 @@ const botWaiters = new Map();
 const botProfile = { name: botProfileName(profileOf(HERMES_HOME)), home: path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME))), mode: 'off', error: null, failedAt: 0 };
 // 0.17.0: the bot was called Mat before; its profile <profile>-mat moves to <profile>-ace once.
 try {
-  if (migrateFromMat(path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME), 'mat')), botProfile.home)) console.log(`system-bot: profile moved to ${botProfile.name} (Mat is now Ace)`);
+  const rename = (from, to) => execFileSync(cfg.library.hermesBin, ['profile', 'rename', from, to], { env: { ...process.env, HERMES_HOME: hermesRoot(HERMES_HOME) }, timeout: 60000, stdio: 'ignore' });
+  if (migrateFromMat(path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME), 'mat')), botProfile.home, { rename })) console.log(`system-bot: profile moved to ${botProfile.name} (Mat is now Ace)`);
 } catch (err) { console.warn(`system-bot: could not move the old profile to ${botProfile.name}: ${err.message}`); }
 // Ace's local Hermes administration (ADR 0037): Hermes' own CLI, fixed argv, the profile's HERMES_HOME.
 const hermesAdmin = new HermesAdmin({ bin: cfg.library.hermesBin, homes: () => ({ served: HERMES_HOME, own: fs.existsSync(botProfile.home) ? botProfile.home : null }) });
@@ -1454,10 +1456,25 @@ function assertBuiltins() {
   } catch (err) { console.warn(`${tag} built-in rules: ${err.message}`); }
 }
 
+// A profile directory the gateway does not serve (moved or made outside Hermes, a gateway that missed the
+// change) refuses every run with profile_mismatch: ask the gateway to rescan profiles/, at most once a minute.
+let servedCheckedAt = 0;
+async function ensureBotServed() {
+  if (!gateway.connected || Date.now() - servedCheckedAt < 60e3) return;
+  servedCheckedAt = Date.now();
+  try {
+    if (await gateway.serves(botProfile.home)) return;
+    await gateway.rescanProfiles();
+    const ok = await gateway.serves(botProfile.home);
+    console.log(`system-bot: ${botProfile.name} was not served by the gateway; asked it to rescan profiles: ${ok ? 'served now' : 'still not served, restart the gateway (hermes gateway restart)'}`);
+  } catch (err) { console.warn(`system-bot: could not check whether the gateway serves ${botProfile.name}: ${err.message}`); }
+}
+
 async function ensureBotProfile() {
   if (fs.existsSync(botProfile.home)) {
     if (botProfile.mode !== 'profile') { Object.assign(botProfile, { mode: 'profile', error: null }); ensureMcp(); }
     prepareBotProfile();
+    await ensureBotServed();
     return botProfile.name;
   }
   if (botProfile.mode === 'fallback' && Date.now() - botProfile.failedAt < 3600e3) return null;

@@ -5,6 +5,17 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.**
+
+- **Ace no longer pauses with `profile_mismatch` after the rename.** 0.17.0 moved the bot's profile directory
+  (`<profile>-mat` → `<profile>-ace`) itself, so a running Hermes gateway did not serve the new profile and refused
+  every run. The move now goes through `hermes profile rename` (unroutes the old name, re-keys its state, serves the
+  new one), with the plain move only as a fallback for an older Hermes. Before a run the backend also checks that
+  the gateway serves the bot's profile and otherwise asks it to rescan profiles (`rescan-profiles`), which also
+  heals a box already moved by 0.17.0. The refusal text names the fix if that is not enough: `hermes gateway restart`.
+
 ## 0.17.1 – 2026-12-20
 
 **Backend changed** (the event stream's hello names the backend's version and how it is installed).

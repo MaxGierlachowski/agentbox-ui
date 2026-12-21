@@ -49,6 +49,10 @@ function readFrames(buf) {
  * connected client, as Hermes streams a session's live events.
  * @returns {Promise<{ calls: { method: string, params: any }[], uploads: any[], submitted: () => any[], emit: (params: object) => void, close: () => Promise<void> }>}
  */
+const listProfiles = (home) => {
+  try { return fs.readdirSync(path.join(home, 'profiles')).map((n) => path.join(home, 'profiles', n)).filter((d) => fs.existsSync(path.join(d, 'config.yaml'))); } catch { return []; }
+};
+
 export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
   const { DatabaseSync } = await import('node:sqlite');
   const calls = [];
@@ -150,9 +154,11 @@ export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
       const nl = buf.indexOf('\n');
       if (nl < 0) return;
       const req = JSON.parse(buf.slice(0, nl));
-      const result = req.verb === 'identify'
-        ? { api_origin: origin, instance_id: 'fake', served_profiles: [{ profile_id: hermesHome }] }
-        : { ticket: crypto.randomUUID() };
+      // Like a multiplexing gateway: the home plus every profile under profiles/ (Hermes rescans it).
+      const served = () => [hermesHome, ...listProfiles(hermesHome)].map((h) => ({ profile_id: h }));
+      const result = req.verb === 'identify' ? { api_origin: origin, instance_id: 'fake', served_profiles: served() }
+        : req.verb === 'rescan-profiles' ? { served_profiles: served() }
+          : { ticket: crypto.randomUUID() };
       c.end(`${JSON.stringify({ id: req.id, result })}\n`);
     });
     c.on('error', () => {});
