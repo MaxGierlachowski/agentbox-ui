@@ -458,7 +458,7 @@ pub fn run() {
                 .build()?;
             let config = load_config(&handle);
             let shortcut = config.global_shortcut.clone();
-            app.manage(updates::Downloaded::default());
+            app.manage(updates::Updates::default());
             app.manage(Backend { config: Mutex::new(config), status: Mutex::new(Status::Off), child: Mutex::new(None) });
             apply_mode(&handle);
             app.set_menu(build_menu(&handle)?)?;

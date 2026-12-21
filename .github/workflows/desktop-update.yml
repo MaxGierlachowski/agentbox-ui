@@ -1,8 +1,8 @@
 # Offers a published release to the installed desktop apps (docs/desktop-app-updates.md). The apps fetch
 # releases/download/desktop-latest/latest.json (tauri.conf.json → plugins.updater.endpoints); every vX.Y.Z release is
 # a GitHub pre-release, so GitHub's own releases/latest does not work. When a vX.Y.Z release is published, this copies
-# its signed latest.json (made by release.yml) into the fixed release "desktop-latest". Publishing is the gate: drafts
-# reach nobody. Skipped with a notice for an rc, a release without latest.json (no updater key yet) or an older version.
+# its latest.json (made by release.yml, with the archive's signature) into the fixed release "desktop-latest".
+# Publishing is the gate: drafts reach nobody. Skipped with a notice for an rc, a release without latest.json (no updater key yet) or an older version.
 name: Desktop update
 
 on:
@@ -33,7 +33,8 @@ jobs:
         run: |
           skip() { echo "::notice title=Desktop update not offered::$1"; exit 0; }
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || skip "$TAG is not a vX.Y.Z release (release candidates are not offered)."
-          [[ "$(gh release view "$TAG" --json isDraft --jq .isDraft)" == false ]] || skip "$TAG is still a draft."
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+          [[ "$draft" == false ]] || skip "$TAG is still a draft."
           mkdir new old
           # A missing file is told apart from a failing download: the latter fails the run (retry it).
           has_manifest() { local assets; assets=$(gh release view "$1" --json assets --jq '.assets[].name') || exit 1; grep -qx latest.json <<<"$assets"; }

@@ -5,7 +5,7 @@
 //!
 //! - `update_check` → `{ state: "off" }` (this build has no update key yet), `{ state: "none" }` or
 //!   `{ state: "available", version, currentVersion, notes, date }`;
-//! - `update_download` downloads and verifies it (signature + signed version) and sends `update-progress`
+//! - `update_download` downloads and verifies that update (signature + signed version) and sends `update-progress`
 //!   events (`{ downloaded, total }`);
 //! - `update_install` replaces the app with the download, then restarts it (the exit path stops the sidecar).
 //!   Separate, so the page can ask about unsent work right before the restart, not before a long download.
@@ -29,6 +29,15 @@ fn configured(app: &AppHandle) -> bool {
     is_configured(pubkey.unwrap_or_default())
 }
 
+/// Between the commands: each works on what the one before found, never on a newer release published meanwhile.
+#[derive(Default)]
+pub struct Updates {
+    /// What the last `update_check` answered, so what the page offers.
+    offered: Mutex<Option<Update>>,
+    /// What `update_download` verified, waiting for `update_install`.
+    downloaded: Mutex<Option<(Update, Vec<u8>)>>,
+}
+
 #[derive(Serialize)]
 #[serde(tag = "state", rename_all = "camelCase")]
 pub enum Check {
@@ -48,6 +57,7 @@ struct Progress {
 pub async fn update_check(app: AppHandle) -> Result<Check, String> {
     if !configured(&app) { return Ok(Check::Off) }
     let update = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    *app.state::<Updates>().offered.lock().unwrap() = update.clone();
     Ok(match update {
         Some(u) => Check::Available {
             version: u.version,
@@ -59,18 +69,12 @@ pub async fn update_check(app: AppHandle) -> Result<Check, String> {
     })
 }
 
-/// The update `update_download` verified, waiting for `update_install`.
-#[derive(Default)]
-pub struct Downloaded(Mutex<Option<(Update, Vec<u8>)>>);
-
 #[tauri::command]
 pub async fn update_download(app: AppHandle) -> Result<(), String> {
-    if !configured(&app) { return Err("updates are not set up for this build".into()) }
-    let update = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?
-        .ok_or("no update available")?;
-    let downloaded = app.state::<Downloaded>();
+    let updates = app.state::<Updates>();
+    let update = updates.offered.lock().unwrap().clone().ok_or("no update available")?;
     // Already here (the user put the restart off): the signature is that of exactly this archive.
-    if downloaded.0.lock().unwrap().as_ref().is_some_and(|(held, _)| held.signature == update.signature) { return Ok(()) }
+    if updates.downloaded.lock().unwrap().as_ref().is_some_and(|(held, _)| held.signature == update.signature) { return Ok(()) }
     let mut received = 0u64;
     let progress = app.clone();
     let bytes = update
@@ -83,13 +87,13 @@ pub async fn update_download(app: AppHandle) -> Result<(), String> {
         )
         .await
         .map_err(|e| e.to_string())?;
-    *downloaded.0.lock().unwrap() = Some((update, bytes));
+    *updates.downloaded.lock().unwrap() = Some((update, bytes));
     Ok(())
 }
 
 #[tauri::command]
 pub async fn update_install(app: AppHandle) -> Result<(), String> {
-    let (update, bytes) = app.state::<Downloaded>().0.lock().unwrap().take().ok_or("no update downloaded")?;
+    let (update, bytes) = app.state::<Updates>().downloaded.lock().unwrap().take().ok_or("no update downloaded")?;
     update.install(bytes).map_err(|e| e.to_string())?;
     // Through the normal exit (RunEvent::Exit stops the built-in backend), then the new version starts.
     if let Some(w) = app.get_webview_window("main") { let _ = w.hide(); }

@@ -38,6 +38,8 @@ export class UpdateController {
   state: UpdateState = { off: false, available: null, dismissed: null, phase: 'idle', progress: null, error: null }
   private deps: UpdateDeps
   private onChange: () => void
+  /** The running check; one asked for meanwhile waits for its answer. */
+  private checking: Promise<'off' | 'none' | 'available' | 'failed'> | null = null
   constructor(deps: UpdateDeps, onChange: () => void) {
     this.deps = deps
     this.onChange = onChange
@@ -56,13 +58,20 @@ export class UpdateController {
 
   /** manual: the user asked (menu, Settings), so a version dismissed with "Later" is offered again. */
   async check(manual = false): Promise<'off' | 'none' | 'available' | 'failed'> {
-    if (this.state.phase !== 'idle') return this.state.available ? 'available' : 'none'
+    if (this.state.phase === 'installing') return 'available'
+    this.checking ??= this.ask().finally(() => { this.checking = null })
+    const r = await this.checking
+    if (manual && r === 'available') this.set({ dismissed: null })
+    return r
+  }
+
+  private async ask(): Promise<'off' | 'none' | 'available' | 'failed'> {
     this.set({ phase: 'checking' })
     const r = await this.deps.check()
     if (!r) { this.set({ phase: 'idle' }); return 'failed' }
     if (r.state === 'off') this.set({ phase: 'idle', off: true, available: null })
     else if (r.state === 'none') this.set({ phase: 'idle', off: false, available: null })
-    else this.set({ phase: 'idle', off: false, available: r, error: null, ...(manual && { dismissed: null }) })
+    else this.set({ phase: 'idle', off: false, available: r, error: null })
     return r.state
   }
 

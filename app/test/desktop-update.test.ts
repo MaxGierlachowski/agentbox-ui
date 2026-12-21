@@ -35,6 +35,19 @@ test('asking by hand offers a dismissed version again', async () => {
   assert.equal(c.notice()?.version, '0.17.0')
 })
 
+test('asking by hand while a check runs waits for its answer', async () => {
+  let answer: (r: UpdateCheck) => void = () => {}
+  const c = new UpdateController({
+    check: () => new Promise((r) => { answer = r }),
+    download: async () => null, mayRestart: async () => true, install: async () => null,
+  }, () => {})
+  const automatic = c.check()
+  const byHand = c.check(true)
+  answer(available('0.17.0'))
+  assert.equal(await automatic, 'available')
+  assert.equal(await byHand, 'available')
+})
+
 test('a build without the update key is off; up to date clears an old offer', async () => {
   const off = controller([{ state: 'off' }]).c
   assert.equal(await off.check(), 'off')

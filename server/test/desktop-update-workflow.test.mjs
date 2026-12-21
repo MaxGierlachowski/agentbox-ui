@@ -14,11 +14,11 @@ const script = workflow.jobs.offer.steps.at(-1).run;
 const FAKE_GH = `#!/bin/bash
 # release view TAG [--json isDraft|assets --jq …] | download TAG -p FILE -D DIR | create TAG … | upload TAG FILE --clobber
 tag=$3; release=$GH_FAKE/$tag
+[[ "$2 $tag" == "$GH_FAKE_BROKEN" ]] && { echo "HTTP 502" >&2; exit 1; }
 case "$2" in
   view) [[ -d $release ]] || exit 1
     case "$*" in *isDraft*) echo false;; *assets*) ls "$release";; esac;;
-  download) [[ "$tag" == "$GH_FAKE_BROKEN" ]] && { echo "HTTP 502" >&2; exit 1; }
-    [[ -f $release/$5 ]] && cp "$release/$5" "$7/";;
+  download) [[ -f $release/$5 ]] && cp "$release/$5" "$7/";;
   create) mkdir "$release";;
   upload) cp "$4" "$release/";;
 esac
@@ -65,9 +65,9 @@ test('the same version again replaces the manifest: a rebuilt archive has a new 
   assert.deepEqual(result.offered, manifest('0.18.0', 'rebuilt'));
 });
 
-test('a failing download of a manifest fails the run instead of skipping the version check', () => {
+test('a failing request fails the run: no skipped version check, no silent "still a draft"', () => {
   const releases = { 'v0.17.0': manifest('0.17.0'), 'desktop-latest': manifest('0.18.0') };
-  for (const broken of ['desktop-latest', 'v0.17.0']) {
+  for (const broken of ['download desktop-latest', 'download v0.17.0', 'view v0.17.0']) {
     const result = offer('v0.17.0', releases, { broken });
     assert.notEqual(result.code, 0, `${broken}: ${result.output}`);
     assert.deepEqual(result.offered, manifest('0.18.0'));

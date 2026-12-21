@@ -71,9 +71,10 @@ From then on every published `vX.Y.Z` release reaches the installed apps by itse
 setup have no updater (or the placeholder key): users install the first release with the key from its DMG once.
 
 Without the secrets or with the placeholder still in `tauri.conf.json`, the release's dmg job skips the update
-files with a notice ("Desktop updates skipped") and nothing else changes. To offer a release again (e.g. after
-fixing the secrets or re-running its dmg job, which makes a new signature): *Actions → Desktop update → Run workflow* with its tag. A bad
-release cannot be rolled back on installed apps (no downgrades): publish a fixed `vX.Y.(Z+1)`.
+files with a notice ("Desktop updates skipped") and nothing else changes. To offer an already published release
+(again), e.g. after fixing the secrets: first re-run its dmg job (it makes the update files and their signature),
+then *Actions → Desktop update → Run workflow* with its tag. A bad release
+cannot be rolled back on installed apps (no downgrades): publish a fixed `vX.Y.(Z+1)`.
 
 A fork or a renamed repository changes the URL in `plugins.updater.endpoints` as well.
 
