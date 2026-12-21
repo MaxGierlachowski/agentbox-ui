@@ -3,11 +3,12 @@
 # Works without secrets (debug-signed artifacts, uploaded to the workflow run). With these repository
 # secrets it signs with the upload key and, for tags, attaches the files to a draft pre-release and
 # uploads the AAB to Play's internal testing track (docs/releasing.md):
-#   ANDROID_KEYSTORE_BASE64     base64 of app/.secrets/release.keystore
-#   ANDROID_KEYSTORE_PASSWORD   store password
-#   ANDROID_KEY_ALIAS           key alias
+#   ANDROID_KEYSTORE_BASE64     base64 of the shared upload keystore (PKCS12)
+#   ANDROID_KEYSTORE_PASSWORD   store password (same as the key password)
+#   ANDROID_KEY_ALIAS           key alias (`upload`)
 #   ANDROID_KEY_PASSWORD        key password
-#   PLAY_SERVICE_ACCOUNT_JSON   (optional) Play Console service account JSON → upload to "internal"
+#   PLAY_SERVICE_ACCOUNT_JSON   (optional) Play service account JSON → upload to "internal" (tags and manual runs)
+# The AAB's signing certificate is checked against UPLOAD_CERT_SHA256 below before anything is uploaded.
 #   GOOGLE_SERVICES_JSON        (optional) google-services.json content → push with the app closed (FCM)
 # Repository variables (optional): AGENTBOX_UI_APP_ID, AGENTBOX_UI_APP_NAME, AGENTBOX_UI_LINK_HOST, AGENTBOX_UI_LINK_PATH.
 name: Android release
@@ -31,6 +32,8 @@ jobs:
       # secrets cannot be used in `if:` directly
       HAS_UPLOAD_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
+      # SHA-256 of the shared upload certificate (alias `upload`); public, not a secret
+      UPLOAD_CERT_SHA256: B1:89:55:61:EE:04:8A:97:46:43:99:C8:E5:62:08:DE:4B:1A:B0:1F:50:EF:C3:C9:E1:92:57:F8:66:C7:B9:15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -81,6 +84,16 @@ jobs:
       - name: Build AAB + APKs
         run: npm run release:android
         working-directory: app
+      - name: Check the upload key fingerprint
+        if: env.HAS_UPLOAD_KEY == 'true'
+        working-directory: app
+        run: |
+          fp=$(keytool -printcert -jarfile dist/*.aab | awk '/SHA256:/ {print $2; exit}')
+          echo "AAB signed with $fp"
+          if [ "$fp" != "$UPLOAD_CERT_SHA256" ]; then
+            echo "::error::the AAB is not signed with the shared upload key ($UPLOAD_CERT_SHA256)"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: android-release
@@ -91,12 +104,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" app/dist/* --draft --prerelease --title "Mobile app ${GITHUB_REF_NAME#app-}" --notes-file CHANGELOG.md
-      - name: Upload to Play (internal testing, draft)
-        if: startsWith(github.ref, 'refs/tags/') && env.HAS_PLAY_KEY == 'true'
+      - name: Upload to Play (internal testing)
+        if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && env.HAS_PLAY_KEY == 'true' && env.HAS_UPLOAD_KEY == 'true'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: ${{ vars.AGENTBOX_UI_APP_ID || 'app.hermesui.mobile' }}
           releaseFiles: app/dist/*.aab
           track: internal
-          status: draft
+          status: completed

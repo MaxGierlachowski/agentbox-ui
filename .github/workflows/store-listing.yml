@@ -1,0 +1,64 @@
+# Uploads the store listings from store/ (texts, screenshots, graphics, App Review information) to
+# App Store Connect and Google Play. Manual only. It never selects a build, never submits for review
+# and never releases anything: after it ran, the App Store version and the Play listing are ready for
+# the last clicks by hand (docs/releasing.md).
+#   secrets ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8   App Store Connect API key (Admin)
+#   secret  PLAY_SERVICE_ACCOUNT_JSON              Play service account
+name: Store listing
+
+on:
+  workflow_dispatch:
+    inputs:
+      store:
+        description: Which store
+        type: choice
+        options: [both, apple, play]
+        default: both
+      only:
+        description: What to upload
+        type: choice
+        options: [all, texts, screenshots]
+        default: all
+      dry_run:
+        description: Dry run (change nothing)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-listing
+
+jobs:
+  apple:
+    if: inputs.store != 'play'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: App Store Connect
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          STORE_ONLY: ${{ inputs.only }}
+          STORE_DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: node store/scripts/upload-appstore.mjs
+
+  play:
+    if: inputs.store != 'apple'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - name: Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          STORE_ONLY: ${{ inputs.only }}
+          STORE_DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: node store/scripts/upload-play.mjs

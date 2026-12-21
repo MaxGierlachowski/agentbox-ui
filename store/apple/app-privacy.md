@@ -52,11 +52,19 @@ A self-built app with the user's own Apple team and backend changes nothing for 
 
 The app ships its own cryptography: the iroh library (Rust) brings QUIC with **TLS 1.3 via rustls**
 (standard algorithms: X25519, Ed25519, AES-GCM / ChaCha20-Poly1305, SHA-2), independent of Apple's
-frameworks. That is "non-exempt" in Apple's wording, so the build declares it:
+frameworks.
 
-- `Info.plist`: `ITSAppUsesNonExemptEncryption = YES`, set in `app.config.ts` from
-  **`AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION=true`** (the default). Keep it `true` for store builds.
-- With the key in the Info.plist, App Store Connect asks the questions once per app (not per build).
+**Answered on 2026-12-21** in App Store Connect → App Information → App Encryption Documentation:
+standard encryption algorithms in addition to Apple's, **not distributed in France**. App Store Connect's
+result: *no documents need to be uploaded; declare in the Info.plist that the app uses no non-exempt
+encryption.* So the build sets:
+
+- `Info.plist`: `ITSAppUsesNonExemptEncryption = NO`, from `app.config.ts`
+  (**`AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION=false`**, the default). With `true` and no approved
+  documentation, App Store Connect refuses the upload (error 90592).
+- France is excluded from the app's availability (Pricing and Availability: 174 of 175 countries). Before
+  adding France, file the French declaration (below) and upload the documentation in App Store Connect;
+  then the build needs `true` plus the `ITSEncryptionExportComplianceCode` Apple issues.
 
 Draft answers to App Store Connect's questions (wording varies slightly between versions of the form):
 

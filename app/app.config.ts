@@ -51,7 +51,7 @@ const config: ExpoConfig = {
       // iroh connects directly (UDP) when the backend is on the same network; iOS asks once.
       NSLocalNetworkUsageDescription: 'Connect directly to your own Agentbox UI backend when it is on the same network.',
       // The iroh client brings its own TLS/QUIC (standard algorithms, not Apple's). See docs/releasing.md.
-      ITSAppUsesNonExemptEncryption: env('AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION', 'true') === 'true',
+      ITSAppUsesNonExemptEncryption: env('AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION', 'false') === 'true',
     },
     // Required-reason APIs used by React Native, Expo modules and the Rust library (std: file metadata,
     // monotonic clock). Collected data: none – chats go only to the user's own backend.

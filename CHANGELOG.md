@@ -5,6 +5,23 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **The desktop DMG is signed with a Developer ID and notarized.** It opens with a double click, without the
+  right-click → Open step. `release.yml` imports the certificate from `MACOS_DEVELOPER_ID_*` and notarizes with
+  the App Store Connect key; without those secrets the build stays ad-hoc signed. The first signed version asks
+  once more for microphone, camera, notification and Keychain access.
+- **Store builds use the app id `io.mxgi.agentbox`** (repository variable `AGENTBOX_UI_APP_ID`): TestFlight
+  and Google Play internal testing. The iOS workflow now reads the `AGENTBOX_UI_*` repository variables.
+- **Store listings from the repository.** The manual workflow *Store listing* uploads texts, screenshots,
+  graphics and App Review information from `store/` to App Store Connect and Google Play
+  (`store/scripts/`, settings in `store/store.json`); screenshots now sit in `store/screenshots/<device>/<locale>/`.
+- **Android release builds check the shared upload key** (SHA-256 fingerprint) before uploading, and a manual
+  run uploads to Play internal testing too. App 0.17.4 (build 32).
+- **iOS export compliance answered**: standard encryption, not offered in France, so App Store Connect needs no
+  documents and the build declares `ITSAppUsesNonExemptEncryption = NO` (was YES, which made App Store Connect
+  refuse uploads without approved documentation).
+
 ## 0.17.4 – 2026-12-21
 
 **Backend changed.**
