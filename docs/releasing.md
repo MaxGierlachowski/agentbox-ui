@@ -256,7 +256,9 @@ is none: version string from `app/version.json`), app information, categories, c
 and App Review information; `store/scripts/upload-play.mjs` saves the Play listing (texts, contact, icon,
 feature graphic, phone screenshots) in one edit. Settings that are not texts are in `store/store.json`.
 Screenshots go in `store/screenshots/<device>/<locale>/` (light ones first, then by name); a locale
-without a folder keeps what the store has. Neither script selects a build, submits for review or
+without a folder keeps what the store has. The manual workflow **Store screenshots** takes them from the real app
+in its demo mode (simulators and an Android emulator, every locale, light and dark) and leaves them as an
+artifact in that layout. Neither script selects a build, submits for review or
 touches a release track. Not covered by the APIs and done in the browser: App Privacy (Apple), App
 content (Play), export compliance documentation (Apple).
 
