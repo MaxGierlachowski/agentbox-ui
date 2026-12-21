@@ -32,7 +32,7 @@ class Speech(context: Context) {
     tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
       override fun onStart(id: String?) {}
       override fun onDone(id: String?) { id?.let { done.remove(it)?.complete(true) } }
-      @Deprecated("Deprecated in Java")
+      @Suppress("OVERRIDE_DEPRECATION")
       override fun onError(id: String?) { id?.let { done.remove(it)?.complete(false) } }
       override fun onError(id: String?, code: Int) { id?.let { done.remove(it)?.complete(false) } }
     })

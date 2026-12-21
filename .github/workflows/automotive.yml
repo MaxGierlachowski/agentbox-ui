@@ -76,6 +76,12 @@ jobs:
           mkdir -p dist
           cp automotive/app/build/outputs/bundle/release/app-release.aab "dist/agentbox-automotive-$version-$build.aab"
           cp automotive/app/build/outputs/apk/release/app-release.apk "dist/agentbox-automotive-$version-$build.apk"
+      - name: Check the manifest (Android Automotive OS media app, no launcher activity)
+        run: |
+          badging=$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging dist/*.apk)
+          echo "$badging" | grep -E "^package:|uses-feature|application-label:|launchable" || true
+          echo "$badging" | grep -q "uses-feature: name='android.hardware.type.automotive'"
+          ! echo "$badging" | grep -q "launchable-activity"
       - uses: actions/upload-artifact@v4
         with:
           name: automotive-release
