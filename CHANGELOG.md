@@ -18,6 +18,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   (`store/scripts/`, settings in `store/store.json`); screenshots now sit in `store/screenshots/<device>/<locale>/`.
 - **Android release builds check the shared upload key** (SHA-256 fingerprint) before uploading, and a manual
   run uploads to Play internal testing too. App 0.17.4 (build 32).
+- **iOS export compliance answered**: standard encryption, not offered in France, so App Store Connect needs no
+  documents and the build declares `ITSAppUsesNonExemptEncryption = NO` (was YES, which made App Store Connect
+  refuse uploads without approved documentation).
 
 ## 0.17.4 – 2026-12-21
 

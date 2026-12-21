@@ -237,7 +237,8 @@ eas submit -p android --profile production         # needs the Play service acco
 3. **Export compliance**: the iroh library brings its own TLS 1.3 / QUIC (rustls) = standard algorithms
    outside Apple's OS. Answer *uses encryption: yes → standard algorithms*; App Store Connect then wants
    the **French encryption declaration** only if the app is offered in France (or leave France out).
-   The build sets `ITSAppUsesNonExemptEncryption = true` (`AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION`) so this
+   Answered for io.mxgi.agentbox (France excluded): App Store Connect requires no documents, so the build sets
+   `ITSAppUsesNonExemptEncryption = NO` (`AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION=false`, the default) and this
    is answered once per app, not per build. Details and the US self-classification question:
    `store/apple/app-privacy.md`.
 4. Archive in Xcode → Distribute App → App Store Connect (or Transporter) → **TestFlight**: internal

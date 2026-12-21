@@ -151,4 +151,4 @@ It exits with status 1 if any field is over its limit.
   App access text link to it.
 - Publish `../site/` (merge to `main`; the Pages workflow copies it) and open both URLs once.
 - Store build without Firebase (`GOOGLE_SERVICES_JSON` / `GOOGLE_SERVICES_PLIST` unset): the privacy
-  answers assume it. `AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION` stays `true`.
+  answers assume it. `AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION` stays `false` (export compliance answered, France excluded; `apple/app-privacy.md` §2).
