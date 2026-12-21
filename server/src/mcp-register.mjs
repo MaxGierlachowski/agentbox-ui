@@ -26,12 +26,18 @@ export function hermesRoot(home) {
   return path.basename(path.dirname(h)) === 'profiles' ? path.dirname(path.dirname(h)) : h;
 }
 
-/** The root and every profile directory under it, the root first. */
+/**
+ * The root and every profile directory under it, the root first. A name Hermes recorded as deleted or renamed
+ * away (`profiles/.deleted/<name>`) is not a profile, even while a directory of that name is still there (a delete
+ * under way, or a writer still bound to the old name): writing a config.yaml into it would race the delete and give
+ * the leftover directory a profile's identity again.
+ */
 export function hermesHomes(root) {
   const out = [path.resolve(root)];
   const dir = path.join(out[0], 'profiles');
+  const retired = (name) => fs.existsSync(path.join(dir, '.deleted', name));
   let names = [];
-  try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => d.name).sort(); } catch { /* no profiles */ }
+  try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.') && !retired(d.name)).map((d) => d.name).sort(); } catch { /* no profiles */ }
   for (const n of names) out.push(path.join(dir, n));
   return out;
 }

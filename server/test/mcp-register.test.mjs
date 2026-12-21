@@ -108,6 +108,19 @@ test('a new profile gets it on the next run; a profile\'s home maps to its root'
   } finally { fs.rmSync(w.root, { recursive: true, force: true }); }
 });
 
+test('a profile Hermes recorded as deleted or renamed away is left alone, even while its directory is still there', () => {
+  const w = world();
+  try {
+    const gone = path.join(w.home, 'profiles', 'gone');
+    fs.mkdirSync(path.join(gone, 'logs'), { recursive: true }); // what a writer still bound to the old name leaves
+    fs.mkdirSync(path.join(w.home, 'profiles', '.deleted'));
+    fs.writeFileSync(path.join(w.home, 'profiles', '.deleted', 'gone'), 'deleted\n');
+    assert.ok(!hermesHomes(w.home).includes(gone));
+    assert.deepEqual(statuses(ensure(w)), ['added', 'added', 'added']); // home, research, work
+    assert.ok(!fs.existsSync(path.join(gone, 'config.yaml')), 'no config.yaml in a retired profile');
+  } finally { fs.rmSync(w.root, { recursive: true, force: true }); }
+});
+
 test('a config.yaml that does not parse is reported, not touched', () => {
   const w = world();
   try {

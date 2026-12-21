@@ -19,6 +19,7 @@
 // user grants a data source read-only (src/system-bot-sources.mjs); the Hermes toolsets that act outside the box
 // are off (BOT_DISABLED_TOOLSETS). An existing profile from 0.11.0 is migrated the same way once, with a backup.
 
+import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -495,14 +496,40 @@ export function writeBotModel(home, choice, servedHome) {
 // ---------- 0.17.0: Mat is now Ace ----------
 
 /**
+ * `hermes profile rename <old> <new>` run against the Hermes root, or null without the CLI. Hermes' own rename
+ * moves the directory and also what a bare directory move leaves behind: a running gateway stops serving the old
+ * name first, the profile's session routing (`agent:<old>:*`) is rekeyed so its chats resume under the new name,
+ * and the old name is recorded as retired so a writer still bound to it cannot bring it back as an empty profile.
+ */
+export function hermesProfileRename({ bin, root, exec = execFile, timeoutMs = 180_000 }) {
+  if (!bin) return null;
+  const env = { ...process.env, HERMES_HOME: root, NO_COLOR: '1', HERMES_NONINTERACTIVE: '1' };
+  return (from, to) => new Promise((resolve, reject) => {
+    exec(bin, ['profile', 'rename', from, to], { env, timeout: timeoutMs, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
+      if (err) reject(new Error(String(stderr || err.message).trim().split('\n').slice(-2).join(' ').slice(0, 400)));
+      else resolve(String(stdout || ''));
+    });
+  });
+}
+
+/**
  * Moves the bot's profile from the time it was called Mat to Ace's names, once: the directory `<profile>-mat`
  * becomes `<profile>-ace`, the old bundled skill `mat-basics` goes (ensureAceBasics puts `ace-basics` in its place),
  * the name in SOUL.md follows and the skill state keeps what Mat had patched. Memory stays as it is.
+ * With `rename` (hermesProfileRename) the move is Hermes' own; when that fails the directory is moved here and
+ * `warn` gets the Hermes command that finishes the move.
  * Returns true when it moved the profile, false when there was nothing to move.
  */
-export function migrateFromMat(oldHome, home) {
+export async function migrateFromMat(oldHome, home, { rename = null, warn = () => {} } = {}) {
   if (!fs.existsSync(oldHome) || fs.existsSync(home)) return false;
-  fs.renameSync(oldHome, home);
+  if (rename) {
+    const [from, to] = [path.basename(oldHome), path.basename(home)];
+    try { await rename(from, to); } catch (err) {
+      warn(`hermes profile rename ${from} ${to} failed (${err.message}); the profile directory is moved directly — `
+        + `run "hermes profile migrate-identity ${from} ${to}" so its chats resume under the new name`);
+    }
+  }
+  if (!fs.existsSync(home)) fs.renameSync(oldHome, home);
   fs.rmSync(path.join(home, 'skills', 'mat-basics'), { recursive: true, force: true });
   if (fs.existsSync(configFile(home)) && disabledSkills(home).has('mat-basics')) {
     const { file, doc } = readDoc(home);

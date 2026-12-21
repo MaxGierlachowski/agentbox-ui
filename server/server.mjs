@@ -59,7 +59,7 @@ import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEn
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
 import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
-import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureAceBasics, listBotSkills, memoryEntries, migrateFromMat, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
+import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureAceBasics, hermesProfileRename, listBotSkills, memoryEntries, migrateFromMat, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
 import { grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, writeState as writeBotState } from './src/system-bot-sources.mjs';
 import { listToolsForGrant } from './src/library/probe.mjs';
 import { fileURLToPath } from 'node:url';
@@ -148,9 +148,12 @@ const isBotPost = (id) => typeof id === 'string' && id.startsWith(BOT_POST);
 const botWaiters = new Map();
 // The bot's own Hermes profile, <profile>-ace next to the served one (created on first use, ADR 0032).
 const botProfile = { name: botProfileName(profileOf(HERMES_HOME)), home: path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME))), mode: 'off', error: null, failedAt: 0 };
-// 0.17.0: the bot was called Mat before; its profile <profile>-mat moves to <profile>-ace once.
+// 0.17.0: the bot was called Mat before; its profile <profile>-mat moves to <profile>-ace once, through Hermes' own
+// `hermes profile rename` when its CLI is on (session routing follows, the old name stays retired).
 try {
-  if (migrateFromMat(path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME), 'mat')), botProfile.home)) console.log(`system-bot: profile moved to ${botProfile.name} (Mat is now Ace)`);
+  const profilesDir = path.join(hermesRoot(HERMES_HOME), 'profiles');
+  const rename = hermesProfileRename({ bin: cfg.library.hermesBin, root: hermesRoot(HERMES_HOME) });
+  if (await migrateFromMat(path.join(profilesDir, botProfileName(profileOf(HERMES_HOME), 'mat')), botProfile.home, { rename, warn: (m) => console.warn(`system-bot: ${m}`) })) console.log(`system-bot: profile moved to ${botProfile.name} (Mat is now Ace)`);
 } catch (err) { console.warn(`system-bot: could not move the old profile to ${botProfile.name}: ${err.message}`); }
 // Ace's local Hermes administration (ADR 0037): Hermes' own CLI, fixed argv, the profile's HERMES_HOME.
 const hermesAdmin = new HermesAdmin({ bin: cfg.library.hermesBin, homes: () => ({ served: HERMES_HOME, own: fs.existsSync(botProfile.home) ? botProfile.home : null }) });
