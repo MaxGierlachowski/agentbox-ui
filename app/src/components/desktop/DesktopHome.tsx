@@ -213,6 +213,8 @@ export function DesktopHome() {
   const onChat = tab === 'chat'
   const pluginPane = pane.kind === 'plugin' && !onChat ? pane : null
   const threadId = openId && isQuick(openId) === onChat ? openId : null
+  // The agents' full overview takes the whole area under the header (the tabs stay mounted behind it).
+  const agentsWide = !pluginPane && !!threadId && pane.kind === 'agents' && !!pane.wide
 
   // Split view: thread width in px, remembered; the board keeps at least 520 px.
   const [split, setSplit] = useState(Math.round(width * 0.42))
@@ -270,7 +272,7 @@ export function DesktopHome() {
       {/* Settings take the area under the header; board, inbox and the open chat stay mounted behind them. */}
       {settings && <SettingsShell nav={settings} />}
       <View className="flex-1 flex-row" style={settings ? HIDDEN : undefined}>
-        <TabArea>
+        <View className="min-w-0 flex-1 flex-row" style={agentsWide ? HIDDEN : undefined}><TabArea>
           {/* The inbox stays mounted after its first visit: switching back is instant and keeps its scroll position.
               Every tab lays itself out for the width the tab area has (the chat pane takes some). */}
           <TabPage id="board" hidden={tab !== 'board'}><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
@@ -278,17 +280,17 @@ export function DesktopHome() {
           <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>
           <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>
           {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}><PluginTab tabId={id} layout="desktop" /></TabPage>)}
-        </TabArea>
+        </TabArea></View>
         {(threadId || pluginPane) && (
           <>
-            <SplitHandle onResize={(dx) => setSplit((w) => Math.max(380, Math.min(w, width - 520)) - dx)} onEnd={() => setSplit((w) => { AsyncStorage.setItem(SPLIT_KEY, String(Math.round(w))); return w })} />
-            <View style={{ width: threadWidth }} className="min-w-0">
+            {!agentsWide && <SplitHandle onResize={(dx) => setSplit((w) => Math.max(380, Math.min(w, width - 520)) - dx)} onEnd={() => setSplit((w) => { AsyncStorage.setItem(SPLIT_KEY, String(Math.round(w))); return w })} />}
+            <View style={agentsWide ? { flex: 1 } : { width: threadWidth }} className="min-w-0">
               {/* A render error in the pane stays in the pane: the board stays usable (it used to take the whole window down). */}
               <ErrorBoundary resetKey={pluginPane ? `plugin:${pluginPane.plugin}:${pluginPane.item}` : `${pane.kind}:${threadId}:${pane.kind === 'agents' ? pane.agent ?? '' : ''}`} onClose={() => (pluginPane ? closePluginItem() : closeThread())}>
                 {pluginPane
                   ? <PluginDetail key={`${pluginPane.plugin}:${pluginPane.item}`} plugin={pluginPane.plugin} item={pluginPane.item} embedded />
                   : pane.kind === 'agents' && threadId
-                  ? <AgentPane key={`${threadId}:${pane.agent ?? ''}`} id={threadId} agent={pane.agent} embedded onBack={() => setPane({ kind: 'thread' })} />
+                  ? <AgentPane key={`${threadId}:${pane.agent ?? ''}`} id={threadId} agent={pane.agent} embedded wide={agentsWide} onWide={(wide) => setPane({ kind: 'agents', agent: pane.agent, wide })} onBack={() => setPane({ kind: 'thread' })} />
                   : threadId ? <ThreadPane key={threadId} sessionId={threadId} embedded /> : null}
               </ErrorBoundary>
             </View>

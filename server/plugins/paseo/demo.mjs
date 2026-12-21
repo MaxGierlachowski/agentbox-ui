@@ -15,7 +15,7 @@ function agents({ L, T }) {
   const limitMsg = 'You\'ve hit your limit · resets 3pm (Europe/Berlin)';
   const created = (id, ts, agentId, title, account = null) => ({ id, role: 'agent', ts, text: '', agent: { action: 'create', ref: agentId, agentId, title, account, provider: 'paseo', providerLabel: 'Paseo' } });
 
-  const fix = chip('demo-agent-fix', 'Fix Astro build', 'running');
+  const fix = chip('demo-agent-fix', 'Fix Astro build', 'running', { backgroundTasks: 2 });
   const lh = chip('demo-agent-lh', 'Lighthouse check', 'finished');
   const smoke = chip('demo-agent-smoke', 'Staging smoke test', 'running');
   const limit1 = limited('demo-agent-limit-1', 'Refactor billing', 'Bot-03');
@@ -48,7 +48,11 @@ function agents({ L, T }) {
     },
     /** GET /api/sessions/:id/agents (the agents list carries `via` like the backend's; transcript = the chat started it). */
     agents: [
-      { ...fix, via: 'transcript', known: true, goal: L('Fix the landing page build', 'Landingpage-Build reparieren'), cwd: '~/projects/landing', model: 'claude', deepLink: 'paseo://agent/demo-agent-fix', deepLinkLabel: 'Paseo' },
+      { ...fix, via: 'transcript', known: true, goal: L('Fix the landing page build', 'Landingpage-Build reparieren'), cwd: '~/projects/landing', model: 'claude', deepLink: 'paseo://agent/demo-agent-fix', deepLinkLabel: 'Paseo',
+        backgroundTaskList: [
+          { id: 'bg-1', kind: 'agent', description: L('Check the adapter config', 'Adapter-Konfiguration prüfen'), startedAt: iso(T - 600) },
+          { id: 'bg-2', kind: 'shell', description: 'npm run build -- --watch', startedAt: iso(T - 300) },
+        ] },
       { ...lh, via: 'manual', known: true, cwd: '~/projects/landing', deepLink: null },
       { ...smoke, via: 'transcript', known: true, cwd: '~/projects/landing', deepLink: null },
       { ...limit1, via: 'transcript', known: true, cwd: '~/projects/billing', deepLink: null },

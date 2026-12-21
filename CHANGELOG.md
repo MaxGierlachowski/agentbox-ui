@@ -7,6 +7,11 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **Agents as a tree under Hermes.** The agents button opens a tree instead of a flat list: Hermes on top, the
+  chat's agents under it, successors under their predecessor and each agent's background tasks (subagents, shells)
+  under the agent. Filters Alle / Aktiv / Wartet / Fertig, a Baum / Liste toggle, breadcrumbs and a status card in
+  the agent's detail. On the desktop the pane expands to a full overview (tree left, transcript right). The agent
+  card in a chat shows its successors and background tasks. Design: `design-changes/agent-hierarchy.md`.
 - **Live dictation on the Mac falls back to Hermes again.** With Siri & Dictation off, the macOS WebView ends its
   recognizer at once and calls that `aborted`; the composer took that for the user's own stop, so the mic button
   flashed red and nothing happened. Any end without a word right after the start now hands over to Hermes' speech

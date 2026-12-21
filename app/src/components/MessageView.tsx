@@ -111,18 +111,40 @@ function AgentInline({ m, chips, sessionId }: { m: ThreadMessage; chips: AgentCh
       </Pressable>
     )
   }
+  // The agents and background tasks under this one, as a small tree (the full tree is behind "Alle Agents ansehen").
+  const children = chips.filter((c) => p.agentId && c.successorOf === p.agentId)
+  const tasks = chip?.backgroundTasks || 0
   return (
-    <Pressable onPress={open} className={cn('flex-row items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 active:bg-accent web:transition-colors web:hover:border-foreground/20', D ? 'max-w-md' : 'min-h-14')} style={shadow('xs')}>
-      <View className="h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-muted"><Icon as={agentIcon(who)} size={16} tone="muted-foreground" /></View>
-      <View className="flex-1">
-        <Text className="text-sm font-medium" numberOfLines={1}>{title}</Text>
-        <View className="flex-row items-center gap-1.5">
-          <View className={cn('h-1.5 w-1.5 rounded-full', st.dot)} />
-          <Text className={cn('text-xs text-muted-foreground', st.text)}>{agentKindLabel(who)} · {chip ? agentStateLabel(chip) : st.label}{who.provider !== 'hermes' && p.account ? ` · ${p.account}` : ''}</Text>
+    <View className={cn('overflow-hidden rounded-xl border border-border bg-card', D && 'max-w-md')} style={shadow('xs')} testID="agent-tree-card">
+      <Pressable onPress={open} className={cn('flex-row items-center gap-3 px-3 py-2.5 active:bg-accent web:transition-colors web:hover:bg-accent/50', !D && 'min-h-14')}>
+        <View className="h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-muted"><Icon as={agentIcon(who)} size={16} tone="muted-foreground" /></View>
+        <View className="flex-1">
+          <Text className="text-sm font-medium" numberOfLines={1}>{title}</Text>
+          <View className="flex-row items-center gap-1.5">
+            <View className={cn('h-1.5 w-1.5 rounded-full', st.dot)} />
+            <Text className={cn('text-xs text-muted-foreground', st.text)}>{agentKindLabel(who)} · {chip ? agentStateLabel(chip) : st.label}{who.provider !== 'hermes' && p.account ? ` · ${p.account}` : ''}</Text>
+          </View>
         </View>
-      </View>
-      <Icon as={ChevronRight} size={16} tone="muted-foreground" />
-    </Pressable>
+        <Icon as={ChevronRight} size={16} tone="muted-foreground" />
+      </Pressable>
+      {(children.length > 0 || tasks > 0) && (
+        <View className="ml-7 border-l border-border pb-1.5 pl-3">
+          {children.map((c) => (
+            <Pressable key={c.id} onPress={() => showAgents(sessionId, c.id)} className="min-h-8 flex-row items-center gap-2 pr-3 active:bg-accent">
+              <View className={cn('h-1.5 w-1.5 rounded-full', (AGENT_STATE[c.state] || AGENT_STATE.unknown).dot)} />
+              <Text className="flex-1 text-xs" numberOfLines={1}>{c.title || c.id.slice(0, 8)}</Text>
+              <Text className="text-meta text-muted-foreground">{agentStateLabel(c)}</Text>
+            </Pressable>
+          ))}
+          {tasks > 0 && <Text className="min-h-8 py-2 text-xs text-muted-foreground">{t('{n} im Hintergrund', { n: tasks })}</Text>}
+        </View>
+      )}
+      {(children.length > 0 || tasks > 0) && (
+        <Pressable onPress={() => showAgents(sessionId)} className="min-h-9 flex-row items-center justify-center gap-1 border-t border-border active:bg-accent">
+          <Text className="text-xs font-medium text-primary">{t('Alle Agents ansehen')}</Text>
+        </Pressable>
+      )}
+    </View>
   )
 }
 
