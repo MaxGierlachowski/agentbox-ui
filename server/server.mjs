@@ -54,7 +54,7 @@ import { Snoozes, parseUntil, wakesOn } from './src/snooze.mjs';
 import { Archives, parseArchiveCursor } from './src/archive.mjs';
 import { LiveStream, buildReader } from './src/live.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
-import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
+import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, shouldNotifyMcpReload, writeDiscovery } from './src/mcp-register.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
 import { relayCheck } from './src/mat-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
@@ -3101,7 +3101,7 @@ async function reloadMcp() {
     const r = await gateway.call('reload.mcp', {}, 180000);
     if (r?.status === 'confirm_required') {
       console.log('mcp: Hermes asks before reloading MCP servers; the board tools come with /reload-mcp or the next gateway start');
-      if (!inbox.items.some((i) => i.group === 'Agentbox UI' && i.title === MCP_RELOAD_TITLE && !i.read)) {
+      if (shouldNotifyMcpReload(cfg.dataDir, AGENTBOX_VERSION)) {
         inbox.add(parseNotify({ title: MCP_RELOAD_TITLE, group: 'Agentbox UI', text: 'Agentbox UI put its board tools (mcp_servers.agentbox-ui) into the Hermes profiles\' config.yaml. Hermes asks before reloading MCP servers: send `/reload-mcp now` in a chat, or restart the gateway, to load them.' }));
         pushInbox();
       }
@@ -3111,6 +3111,7 @@ async function reloadMcp() {
   } finally { mcpReloading = false; }
 }
 const MCP_RELOAD_TITLE = 'Board tools for chats are ready';
+const { version: AGENTBOX_VERSION } = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 gateway.on('status', (up) => { if (up) reloadMcp(); });
 ensureMcp();
 // The library's scan does it too (every AGENTBOX_UI_LIBRARY_INTERVAL seconds); without the library, this timer.
