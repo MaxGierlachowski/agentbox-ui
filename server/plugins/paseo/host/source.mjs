@@ -127,7 +127,7 @@ export class PaseoSource {
     else this.api.status('error', `Not connected to Paseo (${[paseo.lastError, paseo.lastMcpError && `paseo-mcp: ${paseo.lastMcpError}`].filter(Boolean).join('; ') || `daemon ${this.conf.url}`}); retrying`);
   }
 
-  status() { return { connected: this.paseo.connected, canRespond: this.paseo.canRespond, via: this.paseo.sourceLabel }; }
+  status() { return { connected: this.paseo.connected, canRespond: this.paseo.canRespond, via: this.paseo.sourceLabel, mode: this.paseo.mode }; }
 
   // ---------- links from the transcript ----------
   linkAgent(sessionId, ref, rel, at, opts) {

@@ -23,7 +23,7 @@ export default {
       api.status('setup', 'Off on this backend: AGENTBOX_UI_PASEO=off overrides the switch (remove it from the environment to use Paseo)');
       return { stop() {}, checks: () => [{ id: 'env', label: 'AGENTBOX_UI_PASEO', state: 'off', detail: 'AGENTBOX_UI_PASEO=off: nothing of Paseo runs here.', action: null }] };
     }
-    const [{ PaseoSource }, { HermesSetup, findLauncher, SKILL, BRIDGE, MCP_NAME }, { paseoPlugins, findPaseoCli, installPaseoPlugin, PASEO_PLUGINS }] = await Promise.all([
+    const [{ PaseoSource }, { HermesSetup, findLauncher, SKILL, BRIDGE, MCP_NAME }, { paseoPlugins, paseoHomeOwnership, pluginCheckRow, findPaseoCli, installPaseoPlugin, PASEO_PLUGINS }] = await Promise.all([
       import('./source.mjs'), import('./hermes-setup.mjs'), import('./paseo-setup.mjs'),
     ]);
 
@@ -63,14 +63,13 @@ export default {
       const out = [];
       const st = source.status();
       out.push({ id: 'daemon', label: 'Paseo daemon', state: st.connected ? 'ok' : 'error', detail: st.connected ? `connected (${st.via})` : `not reachable (${source.paseo.lastError || conf.url})`, action: null });
-      const pp = paseoPlugins(conf.paseoHome);
+      // The daemon's own home may not be ours to read (it can run under another OS user): proof of function
+      // (this connection, the account-pool CLI) stands in for the file read in that case (paseoHomeOwnership).
+      const ownership = paseoHomeOwnership(conf.paseoHome);
+      const pp = ownership.sameUser ? paseoPlugins(conf.paseoHome) : null;
       const cli = findPaseoCli();
       for (const [key, p] of Object.entries(PASEO_PLUGINS)) {
-        const s = pp[key];
-        let detail = s.enabled ? 'loaded' : s.installed ? (s.pluginsOn ? 'installed, switched off in Paseo' : 'installed; Paseo plugins are off ("pluginsEnabled": true in config.json)') : 'not installed';
-        if (key === 'paseo-mcp' && s.discovery) detail += s.discovery.error ? ` · ${s.discovery.error}` : s.discovery.server ? ` · ${s.discovery.server}` : '';
-        if (key === 'paseo-multi-account' && s.accounts != null) detail += ` · ${s.accounts} account${s.accounts === 1 ? '' : 's'}`;
-        out.push({ id: key, label: p.label, state: s.enabled ? 'ok' : key === 'paseo-mcp' ? 'error' : 'warn', detail, action: !s.installed && cli ? { id: 'install', label: 'Set up' } : null });
+        out.push(pluginCheckRow(key, p, { ownership, pp, mcpMode: source.paseo.mode, mcpConnected: st.connected, accountsPool: source.accounts.pool(), accountsPending: source.accounts.pending, cli }));
       }
       if (setup) {
         for (const [home, s] of setup.status) {
