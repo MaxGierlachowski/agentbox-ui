@@ -6,6 +6,8 @@
 #   secret   ASC_KEY_ID        App Store Connect team key with the Admin role
 #   secret   ASC_ISSUER_ID
 #   secret   ASC_KEY_P8        content of AuthKey_<id>.p8
+#   secret   IOS_DIST_P12      base64 of the Apple Distribution certificate (.p12), with IOS_DIST_PASSWORD
+#   secret   IOS_PROFILE       base64 of the App Store provisioning profile of the bundle id
 # The app record (bundle id AGENTBOX_UI_APP_ID) has to exist in App Store Connect before the first upload.
 # Repository variables (optional): AGENTBOX_UI_APP_ID, AGENTBOX_UI_APP_NAME, AGENTBOX_UI_LINK_HOST, AGENTBOX_UI_LINK_PATH.
 name: iOS
@@ -69,4 +71,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
+          IOS_DIST_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
         run: ../.github/scripts/ios-build.sh upload
