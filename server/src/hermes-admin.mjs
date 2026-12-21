@@ -17,6 +17,7 @@ import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
+import { parseHermesYaml } from './library/fsutil.mjs';
 
 const JOB_ID = /^[\w-]{1,80}$/;
 const KEY = /^[A-Za-z_][\w-]*(\.[\w-]+){0,6}$/;
@@ -145,7 +146,7 @@ export class HermesAdmin {
     if (!KEY.test(String(key || ''))) throw new AdminError('key: a dotted config key');
     if (SECRET_KEY.test(key)) throw new AdminError('keys that hold credentials are not read by the bot', 403);
     try {
-      const doc = YAML.parse(fs.readFileSync(path.join(this.home(profile), 'config.yaml'), 'utf8')) || {};
+      const doc = parseHermesYaml(fs.readFileSync(path.join(this.home(profile), 'config.yaml'), 'utf8')) || {};
       let v = doc;
       for (const k of key.split('.')) v = v && typeof v === 'object' ? v[k] : undefined;
       return v === undefined ? null : v;
