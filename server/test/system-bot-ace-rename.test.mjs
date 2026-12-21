@@ -33,3 +33,19 @@ test('the old default name becomes Ace, a name of the user stays', () => {
   assert.equal(normalize({ systemBot: { name: 'Mat' } }).systemBot.name, 'Ace');
   assert.equal(normalize({ systemBot: { name: 'Jarvis' } }).systemBot.name, 'Jarvis');
 });
+
+test('Hermes renames the profile when it can; the backend only moves it when Hermes could not', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ace-'));
+  const old = path.join(root, 'default-mat');
+  const home = path.join(root, 'default-ace');
+  write(path.join(old, 'config.yaml'), 'model: m\n');
+  const asked = [];
+  assert.equal(migrateFromMat(old, home, { rename: (from, to) => { asked.push([from, to]); fs.renameSync(path.join(root, from), path.join(root, to)); } }), true);
+  assert.deepEqual(asked, [['default-mat', 'default-ace']]);
+  assert.ok(fs.existsSync(path.join(home, 'config.yaml')));
+
+  const old2 = path.join(root, 'work-mat');
+  write(path.join(old2, 'config.yaml'), 'model: m\n');
+  assert.equal(migrateFromMat(old2, path.join(root, 'work-ace'), { rename: () => { throw new Error('unknown command'); } }), true);
+  assert.ok(fs.existsSync(path.join(root, 'work-ace', 'config.yaml')));
+});
