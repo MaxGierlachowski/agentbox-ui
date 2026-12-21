@@ -1,6 +1,7 @@
 // "Backend is older than the app": e.g. the app is 0.17.0 but the box still runs 0.12.1, so nothing new
 // of the backend (Ace, Heute, …) arrives. Stays until the backend is updated or it is closed for this run.
 // Shows the update command for how the backend is installed (hello.install), with a copy button.
+// In the desktop app an offered update of the app itself (NewVersionHint, same spot) goes first.
 import { View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowUpCircle } from 'lucide-react-native'
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { copyText } from '@/lib/clipboard'
 import { openExternal } from '@/lib/desktop'
+import { updateNotice, useAppUpdate } from '@/lib/desktop-update'
 import { t } from '@/lib/i18n'
 import { closeBackendHint, useStore } from '@/lib/store'
 import { shadow } from '@/lib/shadow'
@@ -23,7 +25,8 @@ export function BackendVersionHint() {
   const insets = useSafeAreaInsets()
   const wide = useWindowDimensions().width >= 700
   const { colorScheme } = useColorScheme()
-  if (!backend || closed || !backendBehind(APP.version, backend.version)) return null
+  useAppUpdate()
+  if (updateNotice() || !backend || closed || !backendBehind(APP.version, backend.version)) return null
   // An older backend says nothing about how it is installed: agentbox is the common case.
   const command = UPDATE_COMMAND[backend.install || 'agentbox']
   const where = backend.install === 'git' ? t('Im Ordner des Backends ausführen:') : t('Auf der Box ausführen:')
