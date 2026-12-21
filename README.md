@@ -17,7 +17,7 @@ there are two surfaces: **Agentbox Setup** sets the box up, extends it and shows
 
 | Web (desktop) | App: board | App: thread | App: inbox |
 |---|---|---|---|
-| <img src="docs/images/app/chromium-light-1440-board.png" width="420" alt="Board in the browser"> | <img src="store/screenshots/ios-iphone-6.9/light-1-board.jpg" width="150" alt="Board in the app"> | <img src="store/screenshots/ios-iphone-6.9/light-2-thread.jpg" width="150" alt="Thread with an approval"> | <img src="store/screenshots/ios-iphone-6.9/dark-3-inbox.jpg" width="150" alt="Inbox"> |
+| <img src="docs/images/app/chromium-light-1440-board.png" width="420" alt="Board in the browser"> | <img src="store/screenshots/ios-iphone-6.9/en-US/light-1-board.jpg" width="150" alt="Board in the app"> | <img src="store/screenshots/ios-iphone-6.9/en-US/light-2-thread.jpg" width="150" alt="Thread with an approval"> | <img src="store/screenshots/ios-iphone-6.9/en-US/dark-3-inbox.jpg" width="150" alt="Inbox"> |
 
 All screenshots show made-up demo data.
 

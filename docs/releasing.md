@@ -226,7 +226,7 @@ eas submit -p android --profile production         # needs the Play service acco
    children), data safety (→ `store/play/data-safety.md`), government app: no, financial features: no,
    health: no, **foreground service permissions** (→ `store/play/foreground-service.md`, with the video).
 3. **Store listing**: texts from `store/listing/`, icon `store/graphics/icon-512.png`, feature graphic
-   `store/graphics/feature-graphic.png`, phone + tablet screenshots `store/screenshots/`.
+   `store/graphics/feature-graphic.png`, phone + tablet screenshots `store/screenshots/` (or run the Store listing workflow).
 4. Closed testing (personal accounts): a track with ≥ 12 testers (a Google Group or e-mail list),
    14 days continuously opted in, then **Apply for production**.
 
@@ -246,6 +246,19 @@ eas submit -p android --profile production         # needs the Play service acco
    reviewers use **Try the demo** on the first screen. Guideline 2.1 says a demo mode "in lieu of a
    demo account" needs Apple's prior approval: ask in the notes (text prepared), and be ready to offer
    a demo backend if they insist.
+
+### Store listing upload
+
+The texts, screenshots and graphics in `store/` are uploaded by the manual workflow **Store listing**
+(`.github/workflows/store-listing.yml`, choose store, `all`/`texts`/`screenshots`, optional dry run):
+`store/scripts/upload-appstore.mjs` fills the App Store version that is being prepared (creates it if there
+is none: version string from `app/version.json`), app information, categories, content rights, age rating
+and App Review information; `store/scripts/upload-play.mjs` saves the Play listing (texts, contact, icon,
+feature graphic, phone screenshots) in one edit. Settings that are not texts are in `store/store.json`.
+Screenshots go in `store/screenshots/<device>/<locale>/` (light ones first, then by name); a locale
+without a folder keeps what the store has. Neither script selects a build, submits for review or
+touches a release track. Not covered by the APIs and done in the browser: App Privacy (Apple), App
+content (Play), export compliance documentation (Apple).
 
 ## 6. Store-specific details
 

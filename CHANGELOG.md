@@ -13,6 +13,11 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   once more for microphone, camera, notification and Keychain access.
 - **Store builds use the app id `io.mxgi.agentbox`** (repository variable `AGENTBOX_UI_APP_ID`): TestFlight
   and Google Play internal testing. The iOS workflow now reads the `AGENTBOX_UI_*` repository variables.
+- **Store listings from the repository.** The manual workflow *Store listing* uploads texts, screenshots,
+  graphics and App Review information from `store/` to App Store Connect and Google Play
+  (`store/scripts/`, settings in `store/store.json`); screenshots now sit in `store/screenshots/<device>/<locale>/`.
+- **Android release builds check the shared upload key** (SHA-256 fingerprint) before uploading, and a manual
+  run uploads to Play internal testing too. App 0.17.4 (build 32).
 
 ## 0.17.4 – 2026-12-21
 

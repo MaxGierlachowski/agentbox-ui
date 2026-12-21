@@ -1,7 +1,10 @@
 # store/ – App Store and Google Play material
 
-Everything needed to fill in App Store Connect and the Play Console for the mobile app
-(`app/`), except screenshots. Nothing here is uploaded automatically; copy the texts in by hand.
+Everything needed to fill in App Store Connect and the Play Console for the mobile app (`app/`): texts,
+graphics and screenshots (`screenshots/<device>/<locale>/`). The manual workflow **Store listing** uploads
+them through the store APIs (`scripts/upload-*.mjs`, settings in `store.json`, see
+[docs/releasing.md](../docs/releasing.md#store-listing-upload)); the forms the APIs don't cover are filled
+in by hand from the files below.
 
 The working name is **Agentbox UI** (store title pattern `<Name> for Hermes Agent` / `<Name> für Hermes
 Agent`). Each file sets the store-visible name in one place (marked there); the other texts say "the
