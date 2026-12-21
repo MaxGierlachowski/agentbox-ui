@@ -931,8 +931,10 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   }
   board.save();
   const lv = getLive(id);
-  // Mid-turn the message waits in Hermes' queue: keep showing what the running turn does.
-  if (!sessionRunning(id, row)) {
+  const busy = sessionRunning(id, row);
+  // Mid-turn the message waits in Hermes' queue (or joins the turn via steer): keep showing what the
+  // running turn does.
+  if (!busy) {
     lv.running = true;
     lv.activity = t('started');
   }
@@ -946,18 +948,30 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
   const entry = outbox.add(id, { text: sent, afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
   let admission;
+  let steered = false;
+  // cfg.midTurnInput: busy + a known live generation + no voice turn (its admission shape differs) tries
+  // session.steer first; a rejection (turn ended just before delivery, a managed worker, unsupported) or
+  // any error falls back to prompt.submit below so the message is never lost.
+  const trySteer = busy && cfg.midTurnInput === 'steer' && !audio && typeof lv.generation === 'number';
   try {
-    admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio });
+    if (trySteer) {
+      try {
+        const res = await gateway.steer(id, { text: sent, generation: lv.generation, attachments });
+        if (res?.status !== 'rejected') { admission = res; steered = true; }
+      } catch { /* unsupported_control, invalid_params, a stale claim, … : fall back to the FIFO */ }
+    }
+    if (!steered) admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio });
     if (note) labels.markSent(id, note.key);
   } catch (err) {
     outbox.update(entry.id, { status: 'failed', error: err.message });
     broadcast('reload', { id, final: false });
     throw err;
   }
-  // queued (+ admission_id) = after the running turn, in Hermes' FIFO; streaming = started a turn now;
-  // redirected / steered = into the running turn (sessions the desktop backend runs itself).
-  outbox.update(entry.id, { status: 'waiting', mode: admission?.status || null, ...(admission?.admission_id ? { admissionId: admission.admission_id } : {}) });
-  if (admission?.execution_generation != null) lv.generation = admission.execution_generation;
+  // steered = joined the running turn (session.steer, Claude-Code-like); queued (+ admission_id) = after the
+  // running turn, in Hermes' FIFO; streaming = started a turn now; redirected = into the running turn
+  // (sessions the desktop backend runs itself).
+  outbox.update(entry.id, { status: 'waiting', mode: steered ? 'steered' : (admission?.status || null), ...(admission?.admission_id ? { admissionId: admission.admission_id } : {}) });
+  if (!steered && admission?.execution_generation != null) lv.generation = admission.execution_generation;
   reconcileOutbox(id);
   pushCard(id, true);
   broadcast('reload', { id, final: false });
