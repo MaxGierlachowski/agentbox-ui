@@ -695,6 +695,18 @@ export class SystemBot {
     return postId;
   }
 
+  /** A question a script wants the user to answer (POST /api/system-bot/posts): one 'ask' post, no model run. */
+  async postScriptAsk({ message, details = null, chatContext = '' }) {
+    const c = this.cfg;
+    const push = !inQuietHours(c.quietHours, new Date(this.now()));
+    const postId = await this.postOne({ name: c.name, involve: 'ask', message, ...(details ? { details } : {}), chatContext, cardId: null, cardTitle: null, proposal: null, choices: [], actions: [], push, runId: null, reason: null });
+    const key = `script:${postId}`;
+    this.data.posts.push({ at: this.now(), key, postId, involve: 'ask', external: true });
+    this.#log({ key, title: clip(message, 80), outcome: 'posted', involve: 'ask', postId, message, reason: 'a question from a script' });
+    this.save();
+    return postId;
+  }
+
   // ---------- posts the daily budget held back (0.12.1) ----------
 
   #hold(item, base) {
@@ -854,7 +866,7 @@ export class SystemBot {
     const cutoff = this.now() - IGNORE_AFTER_MS;
     const oldest = this.now() - PENDING_DAYS * 24 * 3600e3;
     const due = this.data.posts
-      .filter((p) => !p.ignoredAt && !p.nudge && !p.closed && !this.data.reactions[p.postId] && p.at <= cutoff && p.at > oldest && this.isPosted(p.postId))
+      .filter((p) => !p.ignoredAt && !p.nudge && !p.external && !p.closed && !this.data.reactions[p.postId] && p.at <= cutoff && p.at > oldest && this.isPosted(p.postId))
       .sort((a, b) => a.at - b.at)
       .slice(0, 1);
     if (due.length) this.data.lastNudgeAt = this.now();

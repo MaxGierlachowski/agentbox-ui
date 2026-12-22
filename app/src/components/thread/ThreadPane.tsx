@@ -108,7 +108,9 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
   const chips = session?.agents?.length ? session.agents : NO_CHIPS
   // A post of the system bot (ADR 0034): replies go to it; "continue as a normal chat" sends to Hermes instead.
   const botName = (session as QuickChat | undefined)?.bot?.name ?? null
-  const [handoff, setHandoff] = useState(false)
+  const opensChat = !!(session as QuickChat | undefined)?.bot?.opensChat
+  const [handoffPicked, setHandoff] = useState(false)
+  const handoff = opensChat || handoffPicked
 
   useEffect(() => { if (openId !== sessionId) openThread(sessionId) }, [sessionId])
   // Leaving the thread screen: stop treating it as open (live messages, toasts for its own turns).
@@ -289,11 +291,11 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
                 </View>
               )}
               <Text className="text-label text-muted-foreground">{handoff ? t('Antwort geht an Hermes, als normaler Chat') : t('Antwort geht an {name}', { name: botName })}</Text>
-              <Pressable onPress={() => { haptic('select'); setHandoff((h) => !h) }} accessibilityRole="switch" accessibilityState={{ checked: handoff }} testID="bot-handoff"
+              {!opensChat && <Pressable onPress={() => { haptic('select'); setHandoff((h) => !h) }} accessibilityRole="switch" accessibilityState={{ checked: handoff }} testID="bot-handoff"
                 className={cn('flex-row items-center gap-1 rounded-md px-1.5 web:hover:bg-muted', embedded ? 'py-0.5' : 'min-h-9 py-1')}>
                 <Icon as={handoff ? Undo2 : MessagesSquare} size={12} tone="primary" />
                 <Text className="text-label font-medium text-primary">{handoff ? t('Doch an {name}', { name: botName }) : t('Als normalen Chat fortsetzen')}</Text>
-              </Pressable>
+              </Pressable>}
             </View>
           )}
           <Composer

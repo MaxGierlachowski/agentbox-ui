@@ -1,0 +1,76 @@
+// A question from a script: POST /api/system-bot/posts writes it as a post of the system bot in the Chat tab (no
+// model run, no card). The user's reply opens a normal Hermes chat that carries the script's context, so the
+// agent there can finish what the script was waiting for.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { startServer } from './helpers/server.mjs';
+import { fakeGateway } from './helpers/fake-gateway.mjs';
+
+const TOKEN = 'board-token-for-the-script-ask-test';
+const prompts = [];
+let srv; let gw;
+
+const api = async (p, { json, ...opts } = {}) => {
+  const res = await fetch(`${srv.base}${p}`, {
+    ...opts,
+    headers: { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json', ...opts.headers },
+    body: json ? JSON.stringify(json) : undefined,
+  });
+  return { status: res.status, body: await res.json().catch(() => ({})) };
+};
+
+test.before(async () => {
+  let started;
+  srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN }, {
+    sessions: [],
+    home: (dir) => {
+      const hermesHome = path.join(dir, 'hermes');
+      fs.mkdirSync(hermesHome, { recursive: true });
+      started = fakeGateway(hermesHome, {
+        handlers: { 'prompt.submit': (params) => { prompts.push(params); return { status: 'streaming' }; } },
+      });
+      return hermesHome;
+    },
+  });
+  gw = await started;
+});
+test.after(async () => { await srv?.stop(); await gw?.close(); });
+
+const ASK = { message: 'Deploy the hotfix now? I recommend yes.', context: 'Task t_1 waits. Call unblock(t_1) with the answer.' };
+const post = async (body = ASK) => (await api('/api/system-bot/posts', { method: 'POST', json: body }));
+const feed = async () => (await api('/api/quick')).body.items;
+
+test('a script question is one open ask post: no card, no model run', async () => {
+  const r = await post();
+  assert.equal(r.status, 201, srv.log().slice(-2000));
+  assert.match(r.body.id, /^sysbot:/);
+  const item = (await feed()).find((i) => i.id === r.body.id);
+  assert.equal(item.bot.involve, 'ask');
+  assert.equal(item.bot.opensChat, true);
+  assert.equal(item.message.text, ASK.message);
+  assert.ok(!JSON.stringify(item).includes('unblock(t_1)'), 'the context is not shown in the feed');
+  assert.deepEqual((await api('/api/sessions')).body.sessions.map((s) => s.id), []);
+  assert.equal(prompts.length, 0);
+  // It is one of the bot's own posts: a rating works on it.
+  assert.equal((await api(`/api/system-bot/posts/${encodeURIComponent(r.body.id)}/up`, { method: 'POST' })).status, 200);
+});
+
+test('a reply opens a normal chat with the question and the context', async () => {
+  const { body: { id } } = await post({ ...ASK, message: 'Second question?' });
+  const r = await api(`/api/sessions/${encodeURIComponent(id)}/messages`, { method: 'POST', json: { text: 'yes' } });
+  assert.equal(r.status, 200, srv.log().slice(-2000));
+  assert.notEqual(r.body.session?.id, id);
+  assert.equal(prompts.length, 1);
+  assert.match(prompts[0].text, /Second question\?[\s\S]*unblock\(t_1\)[\s\S]*\nyes$/);
+  assert.ok(!(await feed()).some((i) => i.id === id), 'the post is replaced by the chat');
+  assert.equal((await api(`/api/quick/${encodeURIComponent(id)}/archive`, { method: 'PUT' })).status, 404);
+});
+
+test('a message is required, and the tools cannot write such posts', async () => {
+  assert.equal((await post({ context: 'x' })).status, 400);
+  assert.equal((await post({ message: 'x'.repeat(4001) })).status, 400);
+  const res = await fetch(`${srv.base}/api/system-bot/posts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ASK) });
+  assert.equal(res.status, 401);
+});

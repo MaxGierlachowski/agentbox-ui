@@ -309,6 +309,11 @@ Decision and details: [ADR 0014](decisions/0014-automations-in-the-inbox.md).
   counts up (×N) on the newest entry of its group. Agent runs link to their chat; no-agent scripts have none.
 - **Webhook:** every webhook run whose final reply is not `[SILENT]`, grouped by route (`webhook/<route>`),
   linked to its chat.
+- **A question from a script:** `POST /api/system-bot/posts` `{ message, details?, context? }` (board token, not
+  the tools or notify tokens) writes one question of the system bot into the Chat tab, without a card or a model
+  run, and answers `{ id }`. The reply opens a normal Hermes chat with the question and `context` (not shown in
+  the feed); there is no conversation with the bot about it. Archive the post with `PUT /api/quick/:id/archive`
+  once it is resolved (404 once it was answered). Tests: `server/test/system-bot-script-ask.test.mjs`.
 - **Scripts and other Hermes profiles:** `POST /api/notify` or the CLI:
 
   ```sh
