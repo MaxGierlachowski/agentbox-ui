@@ -174,7 +174,43 @@ export type PluginInfo = {
   checks?: PluginCheck[]
   /** The manifest's consentNote: what switching it on changes beyond the capabilities (consent dialog). */
   consentNote?: string
+  /** Bundled plugins with a host part: Settings sections of their own while running (ADR 0041), e.g. "Paseo". */
+  sections?: PluginSectionMeta[]
 }
+
+/**
+ * A Settings section a running plugin adds (ADR 0041): a row in the Settings nav (key `ext:<plugin>:<id>`),
+ * its content a declarative view (GET /api/plugins/:plugin/sections/:id) rendered by the app with its own
+ * Settings building blocks. Gone when the plugin is off.
+ */
+export type PluginSectionMeta = { id: string; label: string; description: string; icon: string }
+/** A control on the right of a section row; `action` is posted to …/sections/:id/actions/:action. */
+export type SectionControl =
+  | { kind: 'switch'; value: boolean; action: string; disabled?: boolean }
+  | {
+      kind: 'select'; value: string | null; action: string; placeholder?: string; disabled?: boolean
+      options: { value: string; label: string; group?: string; hint?: string }[]
+      /** An entry "custom …" that asks for a value (and optionally a label) the list does not have. */
+      custom?: { label: string; placeholder?: string; labelPlaceholder?: string }
+    }
+  | { kind: 'button'; label: string; action: string; tone?: 'default' | 'danger' }
+  | { kind: 'text'; value: string; mono?: boolean }
+export type SectionRow = {
+  id: string
+  label: string
+  description?: string
+  badge?: { text: string; tone?: Tone }
+  control?: SectionControl
+  /** Sent with the row's action as `input` besides { value } (e.g. the provider the row is about). */
+  input?: Record<string, string | number | boolean>
+}
+export type SectionGroup = { id: string; title?: string; description?: string; rows: SectionRow[] }
+export type PluginSectionView = {
+  notice?: { tone: Tone; title: string; text?: string; button?: { label: string; action: string } }
+  groups: SectionGroup[]
+}
+/** POST …/sections/:id/actions/:action → the section afresh and what happened. */
+export type SectionActionResult = { ok: true; message?: string; view: PluginSectionView }
 
 /**
  * One building block of a plugin's setup (PluginInfo.checks), e.g. a daemon it reaches or an entry in a Hermes
