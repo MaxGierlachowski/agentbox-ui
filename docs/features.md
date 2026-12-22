@@ -394,6 +394,8 @@ details: [ADR 0044](decisions/0044-artifacts.md).
 - **Index:** `<data-dir>/artifacts/<profile>.db`, built in the background (the tab shows progress on first start),
   updated with every new reply; deleting the file rebuilds it. `GET /api/artifacts`, MCP tool `artifact_list`.
 - **Demo:** `/demo?tab=artifacts` (made-up files: a page, a chart, a report, a screenshot, one that is gone).
+- **Tests and screenshots:** `server/test/artifacts-*.test.mjs`, `app/test/html-sandbox.test.ts`, `app/e2e/artifacts.spec.ts`
+  (`SHOTS_DIR=… ` writes the screenshots); a selection is in `docs/images/artifacts/`.
 
 ## Board tools for chats (built-in MCP server)
 
