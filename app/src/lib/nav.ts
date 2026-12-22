@@ -12,7 +12,7 @@ export type Layout = 'phone' | 'tablet' | 'desktop'
 /** Breakpoints (window width in dp/px): tablet = two columns side by side, desktop = four + split. */
 export const layoutFor = (width: number): Layout => (width >= 1024 ? 'desktop' : width >= 700 ? 'tablet' : 'phone')
 
-export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?: boolean } | { kind: 'plugin'; plugin: string; item: string }
+export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?: boolean } | { kind: 'artifacts'; wide?: boolean } | { kind: 'plugin'; plugin: string; item: string }
 /** Settings' sections (components/settings/): the left column on the desktop, the list on a phone. */
 export const SETTINGS_SECTIONS = ['general', 'board', 'projects', 'bot', 'agents', 'notifications', 'connection', 'plugins', 'about'] as const
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]
@@ -76,6 +76,21 @@ export function showThread(id: string, opts: { replace?: boolean; highlight?: nu
 export function showAgents(sessionId: string, agent?: string) {
   if (isWide()) { openThread(sessionId); set({ pane: { kind: 'agents', agent }, settings: null }); return }
   router.push({ pathname: '/agents/[id]', params: agent ? { id: sessionId, agent } : { id: sessionId } })
+}
+
+/** The artifacts of a chat (ADR 0044): the pane next to the board (wide), a screen (phone). */
+export function showArtifacts(sessionId: string) {
+  if (isWide()) { openThread(sessionId); set({ pane: { kind: 'artifacts' }, settings: null }); return }
+  router.push({ pathname: '/artifacts/[id]', params: { id: sessionId } })
+}
+
+/**
+ * The message an artifact came from: its chat, scrolled to the message and marked. A Chat-tab chat opens in the
+ * Chat tab, a board chat in the board's thread (from the Chat tab: on the board).
+ */
+export function showArtifactSource(sessionId: string, msgId: number) {
+  if (!isQuick(sessionId) && getState().tab === 'chat') showTab('board')
+  showThread(sessionId, { highlight: msgId })
 }
 
 /**

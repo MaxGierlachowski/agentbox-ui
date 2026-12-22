@@ -105,6 +105,7 @@ export default function RootLayout() {
                 <Stack.Screen name="support" />
                 <Stack.Screen name="search" options={{ animation: 'fade' }} />
                 <Stack.Screen name="agents/[id]" />
+                <Stack.Screen name="artifacts/[id]" />
                 <Stack.Screen name="plugin/[id]/[item]" />
                 <Stack.Screen name="plugins/[id]" />
                 <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />

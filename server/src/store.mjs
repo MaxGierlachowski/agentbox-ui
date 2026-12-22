@@ -170,6 +170,41 @@ export class Store {
       WHERE session_id = ? AND role = 'user' AND id > ? ORDER BY id`).all(id, sinceId);
   }
 
+  // ---- the artifact index (src/artifacts.mjs, ADR 0044) ----
+  // Assistant rows after a message id, oldest first, live or not (the index keeps compacted and taken-back rows
+  // as not live, so a later flip is only a flag). Tool calls only where they may name a file the index wants.
+  assistantRowsAfter(afterId, limit = 300) {
+    return this.db.prepare(`
+      SELECT id, session_id, timestamp, (compacted = 0 AND active = 1) AS live,
+        CASE WHEN instr(content, '/') OR instr(content, '~') THEN content END AS content,
+        CASE WHEN tool_calls LIKE '%desktop_preview%' OR tool_calls LIKE '%write_file%' THEN tool_calls END AS tool_calls
+      FROM messages WHERE id > ? AND role = 'assistant' ORDER BY id LIMIT ?`).all(afterId, limit);
+  }
+
+  /** Of these message ids, the ones still in the live transcript (not compacted, not taken back, not deleted). */
+  liveMessageIds(ids) {
+    if (!ids.length) return [];
+    return this.db.prepare(`SELECT id FROM messages WHERE id IN (SELECT value FROM json_each(?)) AND compacted = 0 AND active = 1`)
+      .all(JSON.stringify(ids)).map((r) => r.id);
+  }
+
+  /** What the artifact index keeps of a session (title, visibility, folder); missing ids are deleted sessions. */
+  sessionFacts(ids) {
+    if (!ids.length) return [];
+    return this.db.prepare(`
+      SELECT s.id, s.title, s.source, s.archived, s.hidden, s.parent_session_id, s.profile_name, ${this.cwd} AS cwd,
+        s.started_at, substr((${FIRST_PROMPT}), 1, 300) AS first_prompt
+      FROM sessions s WHERE s.id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(ids));
+  }
+
+  maxMessageId() {
+    return this.db.prepare('SELECT COALESCE(max(id), 0) AS id FROM messages').get()?.id ?? 0;
+  }
+
+  sessionCount() {
+    return this.db.prepare('SELECT count(*) AS n FROM sessions').get()?.n ?? 0;
+  }
+
   // Cheap change detector for the poll loop.
   watermark() {
     const r = this.db.prepare(`SELECT

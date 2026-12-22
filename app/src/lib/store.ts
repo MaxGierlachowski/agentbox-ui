@@ -16,6 +16,7 @@ import { agentTimelinePath } from './agents'
 import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
 import { deadline, makeTrack } from './sync'
 import { emitLibraryEvent } from './library-events'
+import { emitArtifactsEvent } from './artifacts-events'
 import { mergeWindow, oldestId, prependPage } from './thread-window'
 import { DEFAULT_HEARTBEAT_MS, isQuiet, newerBuild, ResyncGate, type Hello } from '@shared/live-stream'
 import { handledBuild, markBuildHandled, reloadPage, runningBuild, servesThisUi } from './ui-build'
@@ -1069,6 +1070,8 @@ export function connectEvents() {
       case 'gateway': set({ gateway: d.connected }); break
       // Skills or MCP servers changed (an edit here, an agent, a hand edit): the library tab refetches.
       case 'library': emitLibraryEvent(d); break
+      // Artifacts were found, changed or went (ADR 0044): open artifact views refetch.
+      case 'artifacts': emitArtifactsEvent(d); break
       case 'inbox':
         for (const x of d.open as OpenItem[]) if (x.quick) markQuick(x.sessionId)
         set((st) => ({ inbox: { ...st.inbox, open: d.open, unread: d.unread, agentSources: Array.isArray(d.agentSources) ? d.agentSources : st.inbox.agentSources } })); persistInbox(); break

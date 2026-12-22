@@ -4,8 +4,11 @@
 //
 //   image → the image · audio → the player · video, PDF → the platform's viewer (viewers.tsx; on the
 //   web and the desktop app pdf.js, with the file card as the fallback when a PDF does not render)
-//   Markdown → rendered · CSV/TSV → a table (if it parses) · text and code → highlighted source
-//   (HTML and SVG too: never rendered) · anything else, or too large → a file card with Download.
+//   Markdown → rendered · CSV/TSV → a table (if it parses) · HTML and SVG → rendered in a sandbox
+//   (HtmlView, lib/html-sandbox.ts) with a source toggle · text and code → highlighted source · anything
+//   else, or too large → a file card with Download.
+//
+// From a list (the artifacts, ADR 0044) it steps through that list: previous / next in the header and ← →.
 //
 // Text comes as JSON from /api/sessions/:id/file/text (first MB); everything else through the
 // connection's media path (cached), so it works the same locally and over iroh.
@@ -13,7 +16,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Image } from 'expo-image'
-import { AlertTriangle, Copy, Download, ExternalLink, X } from 'lucide-react-native'
+import { AlertTriangle, ChevronLeft, ChevronRight, Copy, Download, ExternalLink, MessageSquareText, X } from 'lucide-react-native'
 import type { FileInfo } from '@shared/types'
 import { codeLanguage, formatBytes, parseCsv, previewKind, extOf, type FilePreviewKind } from '@shared/file-refs'
 import { Text } from '@/components/ui/text'
@@ -31,6 +34,9 @@ import { clock, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { canShowPdf, canShowVideo, PdfView, VideoView } from './viewers'
+import { HtmlView, canRenderHtml } from './HtmlView'
+import { Segmented } from '@/components/ui/segmented'
+import { assetRefs } from '@/lib/html-sandbox'
 import { fileIcon } from './FileChip'
 
 type TextReply = { text?: string; truncated?: boolean; size: number; binary?: boolean }
@@ -160,6 +166,49 @@ function TextBody({ f, kind }: { f: FileInfo; kind: FilePreviewKind }) {
   )
 }
 
+const RENDERED = new Set(['html', 'htm', 'xhtml', 'svg'])
+/** Rendered in the sandbox (HTML, SVG), not as source. */
+export const rendersAsPage = (name: string) => canRenderHtml && RENDERED.has(extOf(name))
+
+/** An HTML page or SVG: rendered in its sandbox, or its source; a line says what the sandbox leaves out. */
+function HtmlBody({ f }: { f: FileInfo }) {
+  const [reply, setReply] = useState<TextReply | null>(null)
+  const [error, setError] = useState(false)
+  const [view, setView] = useState<'page' | 'source'>('page')
+  useEffect(() => {
+    let alive = true
+    api<TextReply>(textUrl(f)).then((r) => alive && setReply(r), () => alive && setError(true))
+    return () => { alive = false }
+  }, [f.url])
+  const refs = useMemo(() => (reply?.text ? assetRefs(reply.text) : { relative: 0, remote: 0 }), [reply])
+  if (error) return <Failed text={t('Datei konnte nicht geladen werden')} />
+  if (!reply) return <Centered><ActivityIndicator /></Centered>
+  if (reply.binary || reply.text === undefined) return <Failed text={t('Keine Textdatei')} />
+  const svg = extOf(f.name) === 'svg'
+  const notes = [
+    reply.truncated && t('Gekürzt auf die ersten {shown} von {size}.', { shown: formatBytes(reply.text.length), size: formatBytes(reply.size) }),
+    refs.relative > 0 && t('Dateien neben der Seite (Bilder, Stylesheets, Skripte: {n}) werden in der Vorschau nicht geladen.', { n: refs.relative }),
+    refs.remote > 0 && t('Inhalte aus dem Netz ({n}) sind in der Vorschau blockiert.', { n: refs.remote }),
+  ].filter(Boolean) as string[]
+  return (
+    <View className="flex-1">
+      <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-border px-4 py-1.5" testID="html-preview-bar">
+        <Segmented value={view} onChange={setView} options={[{ id: 'page', label: t('Ansicht'), testID: 'html-view-page' }, { id: 'source', label: t('Quelltext'), testID: 'html-view-source' }]} />
+        {view === 'page' && <Text className="min-w-0 flex-1 text-meta text-muted-foreground" testID="html-preview-note">{[t('Abgeschottet: ohne Netz, ohne Zugriff auf die App.'), ...notes].join(' ')}</Text>}
+      </View>
+      {view === 'page'
+        ? <View className="min-h-0 flex-1"><HtmlView source={reply.text} title={f.name} svg={svg} /></View>
+        : (
+          <ScrollView className="flex-1" contentContainerClassName="px-3 py-1">
+            {reply.text.length <= HIGHLIGHT_MAX
+              ? <CodeBlock code={reply.text} language={codeLanguage(f.name)} />
+              : <Text selectable style={{ fontFamily: MONO, fontSize: 12, lineHeight: 18 }} className="p-3">{reply.text}</Text>}
+          </ScrollView>
+        )}
+    </View>
+  )
+}
+
 function MediaBody({ f, kind, onDownload }: { f: FileInfo; kind: 'image' | 'video' | 'pdf'; onDownload: () => void }) {
   const { uri, error } = useSource(f, kind)
   const [pdfFailed, setPdfFailed] = useState(false)
@@ -179,10 +228,14 @@ function Body({ f, onDownload }: { f: FileInfo; onDownload: () => void }) {
   if (kind === 'audio') return <Centered><View className="w-full max-w-sm items-center gap-4"><Icon as={fileIcon(f.name)} size={32} tone="muted-foreground" /><MediaAudio url={f.url} /></View></Centered>
   if ((kind === 'pdf' && !canShowPdf) || (kind === 'video' && !canShowVideo)) return <InfoCard f={f} reason={none} onDownload={onDownload} />
   if (kind === 'image' || kind === 'video' || kind === 'pdf') return <MediaBody f={f} kind={kind} onDownload={onDownload} />
+  if (rendersAsPage(f.name)) return <HtmlBody f={f} />
   return <TextBody f={f} kind={kind} />
 }
 
-export function FilePreview({ file, onClose }: { file: FileInfo | null; onClose: () => void }) {
+/** Stepping through a list (the artifacts): where this file is in it, and how to go on. */
+export type PreviewNav = { index: number; total: number; onPrev: () => void; onNext: () => void }
+
+export function FilePreview({ file, onClose, nav, onSource, sourceLabel }: { file: FileInfo | null; onClose: () => void; nav?: PreviewNav; onSource?: () => void; sourceLabel?: string }) {
   useLayer(!!file)
   const insets = useSafeAreaInsets()
   const win = useWindowDimensions()
@@ -196,15 +249,20 @@ export function FilePreview({ file, onClose }: { file: FileInfo | null; onClose:
     try { await downloadFile(file) } catch (e) { toast(t('Download fehlgeschlagen'), 'error', null, e instanceof Error ? e.message : String(e)) } finally { setBusy(false) }
   }
 
-  // ⌘S / Ctrl+S downloads while the preview is open (web and desktop).
+  // ⌘S / Ctrl+S downloads while the preview is open (web and desktop); ← → step through the list.
   useEffect(() => {
     if (!file || Platform.OS !== 'web') return
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); download() }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); download(); return }
+      if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); onClose(); return }
+      const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+      if (!nav || typing || e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'ArrowLeft' && nav.index > 0) { e.preventDefault(); nav.onPrev() }
+      if (e.key === 'ArrowRight' && nav.index < nav.total - 1) { e.preventDefault(); nav.onNext() }
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [file, busy])
+  }, [file, busy, nav, onClose])
 
   if (!file) return null
   const iconSize = modal ? 16 : 20
@@ -218,6 +276,20 @@ export function FilePreview({ file, onClose }: { file: FileInfo | null; onClose:
           <Icon as={Copy} size={11} tone="muted-foreground" />
         </Pressable>
       </View>
+      {nav && nav.total > 1 && (
+        <View className="flex-row items-center" testID="preview-nav">
+          <Button variant="ghost" size={modal ? 'icon-sm' : 'icon'} onPress={nav.onPrev} disabled={nav.index <= 0} accessibilityLabel={t('Vorherige')} testID="preview-prev" {...({ dataSet: { tip: `${t('Vorherige')}  ←` } } as object)}><Icon as={ChevronLeft} size={iconSize} /></Button>
+          <Text className="text-meta tabular-nums text-muted-foreground">{nav.index + 1}/{nav.total}</Text>
+          <Button variant="ghost" size={modal ? 'icon-sm' : 'icon'} onPress={nav.onNext} disabled={nav.index >= nav.total - 1} accessibilityLabel={t('Nächste')} testID="preview-next" {...({ dataSet: { tip: `${t('Nächste')}  →` } } as object)}><Icon as={ChevronRight} size={iconSize} /></Button>
+        </View>
+      )}
+      {onSource && (modal ? (
+        <Button variant="outline" size="sm" onPress={onSource} accessibilityLabel={sourceLabel || t('Im Chat öffnen')} testID="preview-source">
+          <Icon as={MessageSquareText} size={14} /><Text>{sourceLabel || t('Im Chat öffnen')}</Text>
+        </Button>
+      ) : (
+        <Button variant="ghost" size="icon" onPress={onSource} accessibilityLabel={sourceLabel || t('Im Chat öffnen')} testID="preview-source"><Icon as={MessageSquareText} size={iconSize} /></Button>
+      ))}
       {modal ? (
         <Button variant="outline" size="sm" onPress={download} disabled={busy} accessibilityLabel={t('Herunterladen')} {...({ dataSet: { tip: `${t('Herunterladen')}  ⌘S` } } as object)}>
           {busy ? <ActivityIndicator size="small" /> : <Icon as={Download} size={14} />}<Text>{t('Herunterladen')}</Text>

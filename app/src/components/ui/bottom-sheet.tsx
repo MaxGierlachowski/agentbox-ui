@@ -1,4 +1,4 @@
-// The phone's bottom sheet and its menu rows: attach choices, card actions, the model picker, the Plugins tab's list.
+// The phone's bottom sheet and its menu rows: attach choices, card actions, the model picker, the More tab's list.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Modal, Pressable, StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'

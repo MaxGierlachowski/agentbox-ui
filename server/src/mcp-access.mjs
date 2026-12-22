@@ -45,6 +45,7 @@ export const SCOPE = [
   ['GET', /^\/api\/mcp\/info$/],
   ['GET', /^\/api\/sessions$/],
   ['GET', /^\/api\/search$/],
+  ['GET', /^\/api\/artifacts$/], // names and paths of artifacts (artifact_list); their content stays out of reach
   ['GET', /^\/api\/board\/archive$/],
   ['GET', new RegExp(`^/api/sessions/${ID}$`)],
   ['GET', new RegExp(`^/api/sessions/${ID}/messages$`)],

@@ -9,6 +9,15 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.**
 
+- **Artifacts.** A new tab collects the files chats delivered (attachments, `::preview`, `desktop_preview`, links to
+  pages, PDFs, images, spreadsheets): search (also in text files and by chat title), kinds, *All files* for what a
+  chat only named or wrote, a preview that steps through the list and *Open in chat*, which scrolls to the message.
+  A chat's header shows its count; a tap opens its artifacts next to the board (desktop) or as a screen (phone).
+  HTML and SVG render in a sandbox without network or access to the app. Desktop: ⌘E; phones: the last bar tab is
+  now *More* (Artifacts, then plugin tabs). The backend keeps an index in `data/artifacts/`, built in the background;
+  agents get `artifact_list` ([ADR 0044](docs/decisions/0044-artifacts.md)).
+- `::preview{file=…}` lines show as a file card instead of raw text.
+
 - **Ace's posts archive themselves once answered.** After a button that answers a post (one of its actions,
   "Nein", or undo of a report) the chat goes to the archive, unless Ace is still answering in its thread or his
   last answer asks something. The toast says "Erledigt und archiviert" and has *Rückgängig*; a reply in the

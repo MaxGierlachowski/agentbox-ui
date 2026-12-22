@@ -32,7 +32,8 @@ import { LimitBanner, LimitHeaderChip } from '@/components/LimitIndicator'
 import { SUMMARY_PILL_SPACE, SummaryPill, useSummaryPill } from './SummaryPill'
 import { archiveCard, clearHighlight, getState, interrupt, isQuick, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, toast, useStore } from '@/lib/store'
 import { snoozeFrom } from '@/components/snooze/Snooze'
-import { closeThread, showAgents, showThread } from '@/lib/nav'
+import { closeThread, showAgents, showArtifacts, showThread } from '@/lib/nav'
+import { ArtifactsButton } from '@/components/artifacts/Artifacts'
 import { openMenu } from '@/lib/menu'
 import { cn } from '@/lib/utils'
 import { atTime, clock, t } from '@/lib/i18n'
@@ -218,6 +219,8 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
         )}
         {session?.limit && <View className={embedded ? 'h-8 justify-center' : undefined}><LimitHeaderChip limit={session.limit} /></View>}
         {agents > 0 && <View className={embedded ? 'h-8 justify-center' : 'pr-1'}><AgentsButton count={agents} running={agentsRunning} waiting={agentsWaiting} desktop={embedded} onPress={() => showAgents(sessionId)} /></View>}
+        {/* The chat's artifacts (ADR 0044): the files it delivered, from the card's count; hidden at 0. */}
+        {(session?.artifacts || 0) > 0 && <View className={embedded ? 'h-8 justify-center' : 'pr-1'}><ArtifactsButton count={session!.artifacts!} desktop={embedded} onPress={() => showArtifacts(sessionId)} /></View>}
         {/* Archive (Chat tab ADR 0026, board ADR 0028); drafts are deleted, not archived. */}
         {session && !session.id.startsWith('local:') && !session.draft && (
           <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={() => archiveCard(sessionId, !archived)} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')} testID="thread-archive" {...({ dataSet: { tip: archived ? t('Wiederherstellen') : t('Archivieren') } } as object)}>

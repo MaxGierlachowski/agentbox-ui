@@ -164,7 +164,8 @@ cards that open an in-app preview with a download. Detection: `shared/file-refs.
 `/file/text` for text previews). A file is served only if **all** of these hold:
 
 1. **The chat mentions it.** The `path` must be a reference found in that session's own transcript
-   (MEDIA tag, path, `file://` link, or a file the user attached). Another chat's files, or any path
+   (MEDIA tag, `::preview{file=…}` line, path, `file://` link, the path of a `desktop_preview` or `write_file`
+   tool call, or a file the user attached). Another chat's files, or any path
    typed into the URL, return 404. Detection skips fenced code blocks, routes like `/api/…`, URLs,
    relative paths and inline code that looks like a command.
 2. **Allowed location.** The real path (`realpath`: symlinks and `..` resolved) is a regular file
@@ -188,8 +189,16 @@ cards that open an in-app preview with a download. Detection: `shared/file-refs.
    first 1 MB and say so.
 
 Responses never render active content: inline only for images (not SVG), audio, video and PDF;
-HTML, SVG and everything else are shown as source text (JSON) or downloaded as
-`application/octet-stream` with `Content-Disposition: attachment`. All carry
+HTML, SVG and everything else are sent as source text (JSON) or downloaded as
+`application/octet-stream` with `Content-Disposition: attachment`. The **app** renders HTML and SVG from that
+text in isolation ([ADR 0044](decisions/0044-artifacts.md)): on the web and in the desktop app an
+`<iframe srcdoc>` with `sandbox="allow-scripts"` only (opaque origin: no access to the token, storage, cookies or
+the app's DOM; no top navigation, popups, forms or downloads) and a CSP of its own that blocks every network
+request (`default-src 'none'`, inline scripts and styles, `data:`/`blob:` images and fonts); the app's page has
+`frame-src 'none'`, so the frame cannot navigate anywhere. In the desktop app the frame inherits
+`script-src 'self'`: the page's scripts do not run. On iOS and Android a WebView with the HTML as a string, no
+bridge, no file access, storage or cookies, and every navigation refused. `app/test/html-sandbox.test.ts` and
+`app/e2e/artifacts.spec.ts` (a hostile page against Chromium and WebKit) check it. All carry
 `X-Content-Type-Options: nosniff` and a CSP (`default-src 'none'`, `sandbox` for images and
 downloads). Authentication is unchanged (device cookie, bearer token or the iroh allow-list); over
 iroh the preview goes through the same media path as images.
@@ -206,6 +215,11 @@ installers and link files by extension.
 
 Keep `AGENTBOX_UI_FILE_ROOTS` as narrow as your use allows: any non-hidden, non-denylisted file below
 it that a chat mentions becomes readable by paired devices.
+
+**Artifacts** (`GET /api/artifacts`, MCP tool `artifact_list`, read-only) list the files chats named, with their
+chats; they open through the same per-chat endpoint and rules (there is no endpoint that takes any path). A file
+the rules refuse is never listed. Only chats the board shows: no hidden sessions, no other profile. The index
+(`data/artifacts/<profile>.db`) keeps paths, chat titles and the first 64 KB of text files for search.
 
 ## Plugins
 
@@ -264,6 +278,7 @@ loaded tool sets stay reduced); an external memory provider of the profile may s
 | `data/plugins/oauth.json` | OAuth tokens of plugins with the `oauth` capability (access, refresh, expiry, the account's name); never sent to a client | `0600` |
 | `data/plugins/<id>/` | A plugin's own storage (e.g. the Mails plugin's thread cache, with retention) | `0600`, directory `0700` |
 | `data/plugin-packages/` | Installed plugins' code (`<id>/<sha256>/`), `installed.json` (source, version, time), `.staging/` (checked, not yet confirmed; wiped on start) | `0600`, directories `0700` |
+| `data/artifacts/<profile>.db` | The artifact index: paths, kinds, sizes, chat ids and titles, the first 64 KB of text files (search); rebuilt when deleted | `0600`, directory `0700` |
 | `data/system-bot.json` | Ace's state: log, posts, rules, his questions to helpers with context and answers (the latest 100) | `0600` |
 | `<Hermes profile>/agentbox-ui-consult/` | Which tools each helper session may use | `0600`, directory `0700` |
 | `data/tailscale/` | State of the userspace Tailscale daemon (Tailscale modes) | Directory `0700` |
