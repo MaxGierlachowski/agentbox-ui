@@ -16,6 +16,7 @@ import { agentTimelinePath } from './agents'
 import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
 import { deadline, makeTrack } from './sync'
 import { emitLibraryEvent } from './library-events'
+import { emitArtifactsEvent } from './artifacts-events'
 import { mergeWindow, oldestId, prependPage } from './thread-window'
 import { DEFAULT_HEARTBEAT_MS, isQuiet, newerBuild, ResyncGate, type Hello } from '@shared/live-stream'
 import { handledBuild, markBuildHandled, reloadPage, runningBuild, servesThisUi } from './ui-build'
@@ -1069,6 +1070,8 @@ export function connectEvents() {
       case 'gateway': set({ gateway: d.connected }); break
       // Skills or MCP servers changed (an edit here, an agent, a hand edit): the library tab refetches.
       case 'library': emitLibraryEvent(d); break
+      // Artifacts were found, changed or went (ADR 0044): open artifact views refetch.
+      case 'artifacts': emitArtifactsEvent(d); break
       case 'inbox':
         for (const x of d.open as OpenItem[]) if (x.quick) markQuick(x.sessionId)
         set((st) => ({ inbox: { ...st.inbox, open: d.open, unread: d.unread, agentSources: Array.isArray(d.agentSources) ? d.agentSources : st.inbox.agentSources } })); persistInbox(); break
@@ -1214,7 +1217,11 @@ export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 
     const { item } = await api<{ item: QuickChat | null }>(`/api/system-bot/posts/${encodeURIComponent(id)}/${choice}${actionId ? `/${encodeURIComponent(actionId)}` : ''}`, { method: 'POST' })
     if (item) putQuick(item)
     if (choice === 'later') toast(t('Kommt in 3 Stunden wieder'))
-    if (choice === 'no') toast(t('Verworfen; ähnliches meldet er nicht mehr'))
+    // Answered and nothing else open: the backend archived the post, the toast brings it back.
+    else if (item?.archivedAt && choice !== 'restore') {
+      const text = choice === 'no' ? t('Verworfen; ähnliches meldet er nicht mehr') : t('Erledigt und archiviert')
+      toastAction(text, 'success', { label: t('Rückgängig'), run: () => archiveQuick(id, false, { undo: false }) })
+    } else if (choice === 'no') toast(t('Verworfen; ähnliches meldet er nicht mehr'))
     return true
   } catch (err) { handle(err); return false }
 }

@@ -10,7 +10,7 @@ import { threadSummary } from '@shared/quick-chat'
 import type { Backend } from './connection'
 import { lang } from './i18n'
 import { DEMO_IMAGE_URI } from './demo-image'
-import { DEMO_FILES_SESSION, demoFileBytes, demoFileMessages, demoFileText, demoFileUrl, demoUpload } from './demo-files'
+import { DEMO_FILES_SESSION, demoArtifactCount, demoArtifacts, demoFileBytes, demoFileMessages, demoFileText, demoFileUrl, demoUpload } from './demo-files'
 import { DemoLibrary } from './demo-library'
 import { createDemoPlugins, type DemoPlugins } from './demo-plugins'
 import { DemoBot, demoAskedAgain, demoHelperRequest, demoLapsed } from './demo-bot'
@@ -72,7 +72,8 @@ function build(): Data {
   }
   const s = (id: string, p: Partial<Session>): Session => ({
     id, title: '', source: 'kanban', system: false, column: 'waiting', autoColumn: 'waiting', override: false, running: false,
-    activity: '', initialPrompt: '', createdAt: T - 3600, updatedAt: T - 300, messageCount: 4, test: false, pending: [], agents: [], agentNote: '', ...p,
+    activity: '', initialPrompt: '', createdAt: T - 3600, updatedAt: T - 300, messageCount: 4, test: false, pending: [], agents: [], agentNote: '',
+    ...(demoArtifactCount(T, id) ? { artifacts: demoArtifactCount(T, id) } : {}), ...p,
   })
   const sessions = [
     s('demo-site', {
@@ -816,6 +817,12 @@ export class DemoBackend implements Backend {
       const ids = body.ids as string[] | 'all'
       d.items = d.items.map((x) => (ids === 'all' || ids.includes(x.id) ? { ...x, read: true } : x))
       return reply(200, { unread: this.unread() })
+    }
+    // The artifacts of the demo chats (ADR 0044), made up in demo-files.ts.
+    if (p === '/api/artifacts') {
+      // The demo's clock: the files chat's last reply is 700 s before the moment the demo data was made.
+      const base = (d.messages.get(DEMO_FILES_SESSION)?.find((m) => m.id === 6)?.ts ?? now() - 700) + 700
+      return reply(200, demoArtifacts(base, params, (id) => d.sessions.get(id)))
     }
     if (p === '/api/search') {
       const q = (params.get('q') || '').toLowerCase()

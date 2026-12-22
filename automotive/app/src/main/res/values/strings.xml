@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name" translatable="false">Agentbox</string>
+
+  <!-- Media center (while driving) -->
+  <string name="briefing">Play briefing</string>
+  <string name="briefing_sub">Everything waiting for you, read aloud</string>
+  <string name="action_reply">Reply</string>
+  <string name="action_new_chat">New chat</string>
+  <string name="action_later">Later</string>
+  <string name="state_waiting">Waiting for you</string>
+  <string name="state_doing">Running</string>
+  <string name="state_done">Done</string>
+  <string name="state_new">New</string>
+  <string name="pair_needed">Pair this car with your Agentbox while parked</string>
+  <string name="pair_action">Pair</string>
+  <string name="offline">Your Agentbox is not reachable right now</string>
+
+  <!-- Spoken -->
+  <string name="say_answer">%1$s. %2$s</string>
+  <string name="say_question">%1$s. Hermes asks: %2$s. Tap Reply and say your answer.</string>
+  <string name="say_approval">%1$s. Hermes wants to run something and needs your approval. That waits until you are parked.</string>
+  <string name="say_running">%1$s. Still running. %2$s</string>
+  <string name="say_no_answer">%1$s. No answer yet.</string>
+  <string name="say_code_skipped">Code left out.</string>
+  <string name="say_empty">Nothing is waiting for you.</string>
+  <string name="ask_reply">What should I reply?</string>
+  <string name="ask_new_chat">What should Hermes do?</string>
+  <string name="sent">Sent.</string>
+  <string name="sent_new">Sent. I will tell you when Hermes is done.</string>
+  <string name="not_heard">I did not catch that.</string>
+  <string name="no_mic">Allow the microphone in the Agentbox settings while parked.</string>
+  <string name="send_failed">Could not send. Your Agentbox is not reachable.</string>
+  <string name="ready">Hermes is done: %1$s. It is in your briefing.</string>
+  <string name="nothing_selected">Start the briefing or pick a chat first.</string>
+
+  <!-- Settings activity (parked) -->
+  <string name="pair_title">Pair with your Agentbox</string>
+  <string name="pair_help">In Agentbox Setup open Devices, pair a device, and copy the link here. Or enter the box id and the 8 character code.</string>
+  <string name="pair_link">Pairing link or box id</string>
+  <string name="pair_code">Code</string>
+  <string name="pair_button">Pair</string>
+  <string name="pairing">Pairing…</string>
+  <string name="pair_bad_link">That is not a pairing link.</string>
+  <string name="chats">Chats</string>
+  <string name="mic_allow">Allow microphone for voice replies</string>
+  <string name="read_aloud">Read aloud</string>
+  <string name="reply_hint">Your reply</string>
+  <string name="send">Send</string>
+  <string name="approve">Allow once</string>
+  <string name="deny">Deny</string>
+  <string name="unpair">Unpair this car</string>
+  <string name="back">Back</string>
+  <string name="refresh">Refresh</string>
+  <string name="driving_hint">While driving, Agentbox lives in the media app: briefing, Reply and New chat by voice.</string>
+</resources>

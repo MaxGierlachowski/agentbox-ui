@@ -2,14 +2,16 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Animated, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Pager, type PagerHandle } from '@/components/Pager'
 import { FlashList } from '@shopify/flash-list'
-import { Redirect, router } from 'expo-router'
+import { Redirect, router, type Href } from 'expo-router'
+import { demoArgHref } from '@/lib/demo-arg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Plus, Puzzle, Search, Settings, WifiOff } from 'lucide-react-native'
+import { Ellipsis, Plus, Search, Settings, WifiOff } from 'lucide-react-native'
 import { COLUMNS, type Session } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { TabArea, TabPage } from '@/components/ui/page'
+import { ArtifactsTab } from '@/components/artifacts/Artifacts'
 import { SessionCard } from '@/components/SessionCard'
 import { LoadMoreFooter, onColumnScroll } from '@/components/LoadMore'
 import { ColumnTabs } from '@/components/board/ColumnTabs'
@@ -195,9 +197,9 @@ function BarItem({ id, icon, label, selected, badge, onPress }: { id: string; ic
 }
 
 /**
- * Phone and tablet: always the four home tabs, then one "Plugins" tab for every plugin tab (also a single one,
- * so the bar keeps its shape). It opens a sheet with the plugin tabs; while one of them is open, "Plugins" is
- * the selected tab (label and icon stay: the header already names the plugin).
+ * Phone and tablet: always the four home tabs, then "More" (always there, ADR 0044). It opens a sheet with the
+ * Artifacts tab in its first row, then the plugin tabs and "Manage plugins"; while one of them is open, "More" is
+ * the selected tab (label and icon stay: the header already names the tab).
  */
 function BottomBar() {
   const tab = useStore((s) => s.tab)
@@ -207,23 +209,23 @@ function BottomBar() {
   const insets = useSafeAreaInsets()
   const { height } = useWindowDimensions()
   const [sheet, setSheet] = useState(false)
-  const { main, plugins } = useMemo(() => splitBottomBar(tabs), [tabs])
+  const { main, more, plugins } = useMemo(() => splitBottomBar(tabs), [tabs])
+  const home = more.filter((x) => !x.plugin)
   const hints = useMemo(() => pluginTabHints(plugins, Object.fromEntries(catalog.map((p) => [p.id, p.name]))), [plugins, catalog])
-  const inPlugin = plugins.some((x) => x.id === tab)
-  // The last plugin switched off elsewhere: no tab left to open the sheet from.
-  useEffect(() => { if (!plugins.length) setSheet(false) }, [plugins.length])
+  const inMore = more.some((x) => x.id === tab)
   const pick = (id: Tab) => { haptic('select'); setSheet(false); setTab(id) }
   return (
     <View className="flex-row border-t border-border bg-background" style={{ paddingBottom: insets.bottom }}>
       {main.map((x) => <BarItem key={x.id} id={x.id} icon={x.icon} label={x.label} selected={tab === x.id} badge={x.id === 'inbox' ? badge : undefined} onPress={() => setTab(x.id)} />)}
-      {plugins.length > 0 && <BarItem id="plugins" icon={Puzzle} label={t('Plugins')} selected={inPlugin} onPress={() => { perfStart('sheet:plugins-sheet'); setSheet(true) }} />}
-      <BottomSheet open={sheet} onClose={() => setSheet(false)} testID="plugins-sheet">
-        <SheetTitle>{t('Plugins')}</SheetTitle>
+      <BarItem id="more" icon={Ellipsis} label={t('Mehr')} selected={inMore} onPress={() => { perfStart('sheet:more-sheet'); setSheet(true) }} />
+      <BottomSheet open={sheet} onClose={() => setSheet(false)} testID="more-sheet">
         <ScrollView style={{ maxHeight: height * 0.6 }} accessibilityRole="menu">
-          {plugins.map((x) => <SheetItem key={x.id} icon={x.icon} label={x.label} hint={hints[x.id]} selected={tab === x.id} onPress={() => pick(x.id)} testID={`plugins-sheet-${x.id}`} />)}
+          {home.map((x) => <SheetItem key={x.id} icon={x.icon} label={x.label} selected={tab === x.id} onPress={() => pick(x.id)} testID={`more-sheet-${x.id}`} />)}
+          {plugins.length > 0 && <><View className="my-1 h-px bg-border" /><SheetTitle>{t('Plugins')}</SheetTitle></>}
+          {plugins.map((x) => <SheetItem key={x.id} icon={x.icon} label={x.label} hint={hints[x.id]} selected={tab === x.id} onPress={() => pick(x.id)} testID={`more-sheet-${x.id}`} />)}
         </ScrollView>
         <View className="my-1 h-px bg-border" />
-        <SheetItem icon={Settings} label={t('Plugins verwalten')} quiet onPress={() => { setSheet(false); showSettings('plugins') }} testID="plugins-sheet-manage" />
+        <SheetItem icon={Settings} label={t('Plugins verwalten')} quiet onPress={() => { setSheet(false); showSettings('plugins') }} testID="more-sheet-manage" />
       </BottomSheet>
     </View>
   )
@@ -248,10 +250,10 @@ function Offline() {
   )
 }
 
-/** Plugin tabs mount on their first visit and stay mounted (like the inbox on the desktop). */
+/** Plugin tabs and the Artifacts tab mount on their first visit and stay mounted (like the inbox on the desktop). */
 function useSeenTabs(tab: Tab) {
   const [seen, setSeen] = useState<Tab[]>([])
-  useEffect(() => { if (tab.startsWith('plugin:') && !seen.includes(tab)) setSeen((s) => [...s, tab]) }, [tab])
+  useEffect(() => { if ((tab.startsWith('plugin:') || tab === 'artifacts') && !seen.includes(tab)) setSeen((s) => [...s, tab]) }, [tab])
   return seen
 }
 
@@ -263,7 +265,7 @@ export default function Home() {
   const insets = useSafeAreaInsets()
   const layout = layoutFor(useWindowDimensions().width)
   if (auth === 'unknown') return <View className="flex-1 bg-background" />
-  if (auth === 'unpaired') return <Redirect href="/pair" />
+  if (auth === 'unpaired') return <Redirect href={(demoArgHref() ?? '/pair') as Href} />
   // With a cached board the app shows it at once, also while connecting or offline.
   const content = auth === 'ok' || (hydrated && (auth === 'connecting' || auth === 'offline'))
   if (layout === 'desktop' && content) return <DesktopHome />
@@ -292,7 +294,7 @@ export default function Home() {
           <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>
           <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>
           <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>
-          {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}><PluginTab tabId={id} layout={layout} /></TabPage>)}
+          {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}>{id === 'artifacts' ? <ArtifactsTab /> : <PluginTab tabId={id} layout={layout} />}</TabPage>)}
         </TabArea>
       ) : auth === 'connecting' ? (
         <View className="flex-1 items-center justify-center gap-3"><ActivityIndicator size="large" /><Text className="text-muted-foreground">{t('Verbinde über iroh …')}</Text></View>

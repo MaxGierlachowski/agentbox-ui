@@ -68,6 +68,9 @@ covers them. Every other rule is kept. One log line `migrated` says how many.
   or the card is done or archived since the event; then nothing is posted (`resolved`). An open post is
   **withdrawn** (archived, state `withdrawn`, logged) when the same happens later; "Wiederherstellen" undoes it.
   A post the user answered is never withdrawn.
+- **Archived once answered:** after a button that answers the post (an action, "Nein", undo of a report) the post
+  goes to the archive, unless something in its thread is still open (Ace is answering, or his last answer ends
+  with a question). The toast "Erledigt und archiviert" has *Rückgängig*; a reply in its thread brings it back.
 - Low confidence turns intended actions into a proposal instead of acting.
 
 ### 3. Authority: the user is root

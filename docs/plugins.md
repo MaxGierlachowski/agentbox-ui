@@ -24,8 +24,9 @@ Deep links: `/settings?section=plugins`, `/settings/plugins/<id>` (also in the d
 inside the home screen); in the demo `/demo?settings=plugins/<id>`.
 
 A switched-on plugin's tab appears in the desktop header (⌘5 … ⌘9, in header order) and in the ⌘K palette.
-On a phone or tablet the bottom bar keeps its four home tabs and gathers every plugin tab under one
-*Plugins* tab: it opens a bottom sheet listing them (selected while one of them is open). A card opens its detail: on a phone as a screen, on the desktop next to the
+On a phone or tablet the bottom bar keeps its four home tabs and gathers every plugin tab under the
+*More* tab ([ADR 0044](decisions/0044-artifacts.md)): it opens a bottom sheet with *Artifacts* in its first row,
+then the plugin tabs and *Manage plugins* (selected while one of them is open). A card opens its detail: on a phone as a screen, on the desktop next to the
 board. Cards move by the menu (right click on the desktop, long press on touch screens) or by dragging
 them onto another column (desktop).
 
