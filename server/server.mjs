@@ -39,6 +39,7 @@ import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
 import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, NO_REPORT, parseAction } from './src/system-bot.mjs';
 import { HermesAdmin } from './src/hermes-admin.mjs';
+import { listProfiles, profileHome, PROFILE_NAME } from './src/hermes-profiles.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
 import { Outbox, queuedRow } from './src/outbox.mjs';
 import { callsOf } from './src/tool-calls.mjs';
@@ -155,7 +156,12 @@ try {
   if (migrateFromMat(path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME), 'mat')), botProfile.home, { rename })) console.log(`system-bot: profile moved to ${botProfile.name} (Mat is now Ace)`);
 } catch (err) { console.warn(`system-bot: could not move the old profile to ${botProfile.name}: ${err.message}`); }
 // Ace's local Hermes administration (ADR 0037): Hermes' own CLI, fixed argv, the profile's HERMES_HOME.
-const hermesAdmin = new HermesAdmin({ bin: cfg.library.hermesBin, homes: () => ({ served: HERMES_HOME, own: fs.existsSync(botProfile.home) ? botProfile.home : null }) });
+const hermesAdmin = new HermesAdmin({
+  bin: cfg.library.hermesBin,
+  homes: () => ({ served: HERMES_HOME, own: fs.existsSync(botProfile.home) ? botProfile.home : null }),
+  // Settings → Agents (ADR 0040): any profile of this Hermes home by name.
+  named: (name) => profileHome(hermesRoot(HERMES_HOME), name),
+});
 // 0.12.1: Ace administers Agentbox UI itself too: settings, plugins, the served profile's skills (made on first use:
 // settings, the plugin host and the library exist by then).
 let agentboxAdminObj = null;
@@ -1024,6 +1030,20 @@ setInterval(() => {
 // model.options probes providers and can take seconds: one answer serves every picker for 45 s, and
 // concurrent requests share one gateway call (models.mjs).
 const modelOptionsCached = cachedModelOptions(async () => pickerOptions(await gateway.modelOptions()));
+
+// ---------- Settings → Agents: the Hermes profiles and their default model (ADR 0040) ----------
+// One row per profile of this Hermes home (src/hermes-profiles.mjs). The model list of a row is Hermes'
+// model.options of THAT profile (the gateway routes it there only when the call names it), cached like the
+// new-chat picker's; writes go through Hermes' CLI in that profile's home (hermes-admin.mjs setModel).
+const agentProfilesView = () => ({ served: PROFILE, ace: fs.existsSync(botProfile.home) ? botProfile.name : null, profiles: listProfiles(hermesRoot(HERMES_HOME), { served: PROFILE, ace: botProfile.name }) });
+/** The hermes-admin address of a profile row: the served one, Ace's own (one source with Settings → Ace), or by name. */
+const adminProfile = (name) => (name === PROFILE ? 'served' : name === botProfile.name ? 'own' : `profile:${name}`);
+const profileModelOptions = new Map();
+function profileOptions(name) {
+  if (name === PROFILE) return modelOptionsCached();
+  if (!profileModelOptions.has(name)) profileModelOptions.set(name, cachedModelOptions(async () => pickerOptions(await gateway.modelOptions(name))));
+  return profileModelOptions.get(name)();
+}
 
 async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider, project = DEFAULT_PROJECT, label = null }) {
   const stamp = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -2896,6 +2916,31 @@ const server = http.createServer(async (req, res) => {
       labels.setCard(id, typeof body.label === 'string' && body.label ? body.label : null, card.project);
       pushCard(id, true);
       return send(res, 200, { session: cardById(id) });
+    }
+
+    // ---- Settings → Agents (ADR 0040): Hermes profiles and their default model; people only ----
+    if (p === '/api/hermes/profiles' || p.startsWith('/api/hermes/profiles/')) {
+      if (toolToken) return send(res, 403, { error: 'not available to the tools' });
+      if (p === '/api/hermes/profiles' && req.method === 'GET') return send(res, 200, agentProfilesView());
+      m = p.match(/^\/api\/hermes\/profiles\/([^/]+)\/(models|model)$/);
+      const name = m ? decodeURIComponent(m[1]) : '';
+      if (!m || !PROFILE_NAME.test(name) || !profileHome(hermesRoot(HERMES_HOME), name)) return send(res, 404, { error: 'no such Hermes profile' });
+      if (m[2] === 'models' && req.method === 'GET') {
+        if (!gateway.connected) return send(res, 503, { error: 'Hermes gateway not connected' });
+        try { return send(res, 200, await profileOptions(name)); } catch (err) { return send(res, 502, { error: err.message }); }
+      }
+      if (m[2] === 'model' && req.method === 'PUT') {
+        const body = await readJson(req);
+        const choice = body?.model == null ? { model: null } : { model: String(body.model).trim(), provider: body.provider == null ? null : String(body.provider).trim() || undefined };
+        try {
+          const r = await hermesAdmin.setModel(adminProfile(name), choice);
+          // Ace's model: the settings keep a copy for the fallback mode (as PUT /api/settings does).
+          if (name === botProfile.name) settings.update({ models: { systemBot: r.after.model ? { model: r.after.model, provider: r.after.provider || '' } : null } });
+          console.log(`agents: model of ${name} set to ${r.after.model ? `${r.after.model}${r.after.provider ? ` (${r.after.provider})` : ''}` : 'none'} (was ${r.before.model || 'none'}, ${actor})`);
+          return send(res, 200, { name, before: r.before, after: r.after, ...agentProfilesView() });
+        } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+      }
+      return send(res, 405, { error: 'method not allowed' });
     }
 
     if (p === '/api/models' && req.method === 'GET') {

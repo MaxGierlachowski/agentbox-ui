@@ -8,6 +8,8 @@
 //            guardrails (approvals, disabled toolsets, his MCP servers) are refused
 //   plugins  enable · disable
 //   mcp      a served-profile server entry on/off (Ace's own servers are his data sources: Settings only)
+//   model    a profile's default model (model.default + model.provider), for any profile of this Hermes home
+//            (Settings → Agents, ADR 0040): `profile:<name>` names it, people only
 //
 // Why the CLI and not Hermes' `cronjob` toolset in Ace's profile: that toolset acts on the profile it runs in
 // (Ace's own home, which has no jobs), it would give Ace a create tool for jobs that run with the full tool set,
@@ -22,6 +24,9 @@ import { parseHermesYaml } from './library/fsutil.mjs';
 const JOB_ID = /^[\w-]{1,80}$/;
 const KEY = /^[A-Za-z_][\w-]*(\.[\w-]+){0,6}$/;
 const NAME = /^[\w.@/-]{1,120}$/;
+// A model id and a provider slug for `hermes config set` (never a leading dash: no CLI flag by accident).
+export const MODEL_ID = /^[A-Za-z0-9][\w.:/@+-]{0,199}$/;
+export const PROVIDER_ID = /^[A-Za-z0-9][\w.:-]{0,79}$/;
 // Keys whose value is or leads to a credential, or that would widen what runs unattended.
 const SECRET_KEY = /(^|[._-])(api[_-]?keys?|keys?|tokens?|secrets?|passwords?|passwd|credentials?|auth|headers?|env|oauth|cookies?|private)([._-]|$)/i;
 // Ace's own guardrails (system-bot-profile.mjs BOT_CONFIG, BOT_DISABLED_TOOLSETS; data sources): Settings only.
@@ -38,7 +43,7 @@ export function lockedKey(key, profile) {
   if (!KEY.test(String(key || ''))) return 'not a config key';
   if (SECRET_KEY.test(key)) return 'keys that hold credentials are never changed by the bot';
   if (profile === 'own' && OWN_LOCKED.some((re) => re.test(key))) return 'the bot\'s own guardrails are set in Settings only';
-  if (profile === 'served' && SERVED_LOCKED.some((re) => re.test(key))) return 'approval and security settings are the user\'s';
+  if ((profile === 'served' || String(profile).startsWith('profile:')) && SERVED_LOCKED.some((re) => re.test(key))) return 'approval and security settings are the user\'s';
   return null;
 }
 
@@ -54,13 +59,19 @@ const plainJob = (j) => (j ? {
 
 export class HermesAdmin {
   /**
-   * @param {{ bin: string, homes: () => { served: string, own: string|null }, exec?: Function, timeoutMs?: number }} o
+   * @param {{ bin: string, homes: () => { served: string, own: string|null }, named?: (name: string) => string|null, exec?: Function, timeoutMs?: number }} o
+   * `named`: the home of a profile by its name (Settings → Agents); `profile:<name>` addresses it.
    */
-  constructor({ bin, homes, exec = execFile, timeoutMs = 60000 }) {
-    Object.assign(this, { bin, homes, exec, timeoutMs });
+  constructor({ bin, homes, named = () => null, exec = execFile, timeoutMs = 60000 }) {
+    Object.assign(this, { bin, homes, named, exec, timeoutMs });
   }
 
   home(profile) {
+    if (typeof profile === 'string' && profile.startsWith('profile:')) {
+      const home = this.named(profile.slice(8));
+      if (!home) throw new AdminError(`no Hermes profile ${profile.slice(8)}`, 404);
+      return home;
+    }
     const h = this.homes();
     const home = profile === 'own' ? h.own : profile === 'served' || !profile ? h.served : null;
     if (!home) throw new AdminError(profile === 'own' ? 'the bot has no profile of its own yet' : 'profile: served or own', 409);
@@ -206,6 +217,39 @@ export class HermesAdmin {
     return { kind: `config.${op}`, target: `${profile === 'own' ? 'own ' : ''}config ${key}`, before, after, undo };
   }
 
+  // ---------- a profile's default model (Settings → Agents) ----------
+
+  /** The profile's model.default and model.provider as they are in its config.yaml now. */
+  async model(profile) {
+    const [model, provider] = await Promise.all([this.configGet('model.default', profile), this.configGet('model.provider', profile)]);
+    const plain = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    return { model: plain(model), provider: plain(provider) };
+  }
+
+  /**
+   * Sets the profile's default model through Hermes' CLI: `config set model.provider` (Hermes drops the old
+   * provider's base_url/api_mode on a switch) and `config set model.default`. `model` null = unset both (the
+   * undo of a profile that had none). Returns before/after read back from the file and the undo.
+   */
+  async setModel(profile, { model, provider } = {}) {
+    const before = await this.model(profile);
+    if (model == null) {
+      if (before.provider) await this.run(profile, ['config', 'unset', 'model.provider']);
+      if (before.model) await this.run(profile, ['config', 'unset', 'model.default']);
+    } else {
+      if (!MODEL_ID.test(String(model))) throw new AdminError('model: a model id (letters, digits, . : / @ + - _)');
+      if (provider != null && provider !== '' && !PROVIDER_ID.test(String(provider))) throw new AdminError('provider: a provider slug');
+      if (provider && provider !== before.provider) await this.run(profile, ['config', 'set', 'model.provider', String(provider)]);
+      // An explicit null (the undo of a profile whose model named no provider) takes the provider out again.
+      else if (provider === null && before.provider) await this.run(profile, ['config', 'unset', 'model.provider']);
+      if (model !== before.model) await this.run(profile, ['config', 'set', 'model.default', String(model)]);
+    }
+    const after = await this.model(profile);
+    if (model != null && after.model !== String(model)) throw new AdminError(`model: Hermes kept ${after.model || 'none'} instead of ${model}`, 502);
+    const undo = { op: 'setModel', args: [profile, before.model ? before : { model: null }] };
+    return { kind: 'model.set', target: `${profile.replace(/^profile:/, '')} model`, before, after, undo };
+  }
+
   // ---------- plugins, MCP entries ----------
 
   async plugin(name, enabled, profile = 'served') {
@@ -225,7 +269,7 @@ export class HermesAdmin {
 
   /** Runs an undo recorded with a change. */
   async undo(u) {
-    if (!u || !['cron', 'cronCreate', 'config', 'plugin', 'mcpServer'].includes(u.op)) throw new AdminError('nothing to undo', 409);
+    if (!u || !['cron', 'cronCreate', 'config', 'plugin', 'mcpServer', 'setModel'].includes(u.op)) throw new AdminError('nothing to undo', 409);
     return this[u.op](...u.args);
   }
 }
