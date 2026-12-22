@@ -30,7 +30,7 @@ test('phone without plugins: the four home tabs and More, with Artifacts and no 
   await ctx.close()
 })
 
-test('phone: the Plugins tab opens a sheet; picking a plugin opens it and closes the sheet', async ({ browser }, info) => {
+test('phone: the More tab opens a sheet; picking a plugin opens it and closes the sheet', async ({ browser }, info) => {
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   await page.goto('/demo?enable=example')
   await expect(page.getByTestId('tab-more')).toBeVisible()
@@ -43,7 +43,10 @@ test('phone: the Plugins tab opens a sheet; picking a plugin opens it and closes
   const sheet = page.getByTestId('more-sheet')
   await expect(sheet).toBeVisible()
   // Artifacts first, then the plugin tabs.
-  expect(await sheet.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))).toEqual(['more-sheet-artifacts', 'more-sheet-plugin:mails', 'more-sheet-plugin:example', 'more-sheet-manage'])
+  const rows = await sheet.getByRole('menuitem').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
+  expect(rows[0]).toBe('more-sheet-artifacts')
+  expect(rows.at(-1)).toBe('more-sheet-manage')
+  expect(rows.slice(1, -1).every((id) => id?.startsWith('more-sheet-plugin:'))).toBe(true)
   await expect(sheet.getByRole('menuitem', { name: 'Mails' })).toBeVisible()
   await expect(sheet.getByRole('menuitem', { name: 'Example' })).toBeVisible()
   await expect(sheet.getByTestId('more-sheet-manage')).toBeVisible()

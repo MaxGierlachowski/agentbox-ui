@@ -254,6 +254,7 @@ export function FilePreview({ file, onClose, nav, onSource, sourceLabel }: { fil
     if (!file || Platform.OS !== 'web') return
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); download(); return }
+      if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); e.stopPropagation(); onClose(); return }
       const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
       if (!nav || typing || e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === 'ArrowLeft' && nav.index > 0) { e.preventDefault(); nav.onPrev() }
@@ -261,7 +262,7 @@ export function FilePreview({ file, onClose, nav, onSource, sourceLabel }: { fil
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [file, busy, nav])
+  }, [file, busy, nav, onClose])
 
   if (!file) return null
   const iconSize = modal ? 16 : 20
