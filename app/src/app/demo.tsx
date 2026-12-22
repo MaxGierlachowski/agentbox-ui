@@ -7,6 +7,7 @@ import { isSettingsSection, showInboxItem, showPluginItem, showSettings, showThr
 import { parsePluginTab } from '@shared/plugins'
 import { enablePerf } from '@/lib/perf'
 import { startTour } from '@/lib/tour'
+import { clearDemoArg } from '@/lib/demo-arg'
 
 /**
  * <scheme>://demo starts the demo mode without the pairing screen (for reviewers and screenshots).
@@ -26,6 +27,7 @@ export default function DemoRoute() {
   const demo = useStore((s) => s.demo)
   useEffect(() => {
     if (auth === 'unknown') return
+    clearDemoArg()
     ;(async () => {
       if (perf === '1') enablePerf()
       if (!demo && auth !== 'ok') await startDemo({ perf: perf === '1', longThread: Number(long) || (perf === '1' ? 300 : undefined), board: Number(board) || undefined, limits: limits === '1', plugins: plugins !== 'off', enable: enable ? String(enable).split(',') : undefined, quick: quick !== '0', models: models !== 'off', oauth: oauth ? String(oauth) : undefined, snooze: snooze === '1', places: places === '1', bot: bot === '1' || bot === 'paused' || bot === 'held' || bot === 'helper', botPaused: bot === 'paused', botHeld: bot === 'held', botHelper: bot === 'helper', backend: backend ? String(backend) : undefined, ...(plane || paseo ? { variants: { ...(plane ? { plane: String(plane) } : {}), ...(paseo ? { paseo: String(paseo) } : {}) } } : {}) })
