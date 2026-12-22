@@ -90,7 +90,7 @@ OHNE BACKEND AUSPROBIEREN
 Tipp auf dem ersten Bildschirm auf „Demo ansehen“. Die Demo zeigt Beispiel-Chats, eine Freigabe, eine Rückfrage, Coding-Agenten und die Inbox und spielt eine Antwort ab, wenn du eine Nachricht schickst. Dabei verlässt nichts dein Gerät.
 
 DATENSCHUTZ
-Keine Analyse, keine Werbung, kein Tracking – und der Entwickler bekommt keine deiner Daten. Chats, Bilder und Sprachnachrichten gehen nur zwischen deinem Handy und deinem eigenen Backend hin und her, Ende-zu-Ende-verschlüsselt.
+Keine Analyse, keine Werbung, kein Tracking – und der Entwickler bekommt nur, was du selbst in den Support-Chat schreibst. Chats, Bilder und Sprachnachrichten gehen nur zwischen deinem Handy und deinem eigenen Backend hin und her, Ende-zu-Ende-verschlüsselt.
 
 WAS DU BRAUCHST
 • Hermes Agent auf deinem Rechner
