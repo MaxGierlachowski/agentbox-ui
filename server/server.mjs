@@ -2835,8 +2835,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/kanban/stats' && req.method === 'GET') return send(res, 200, { stats: await hermesAdmin.kanbanStats('served').catch(() => null) });
     // Heute "routines" row: active cron jobs, generic over any job, read-only.
     if (p === '/api/kanban/routines' && req.method === 'GET') return send(res, 200, { routines: hermesAdmin.routines('served') });
-    // Heute's own running/blocked Kanban tasks by title, not just counts, read-only.
-    if (p === '/api/kanban/active' && req.method === 'GET') return send(res, 200, { active: await hermesAdmin.kanbanActive('served').catch(() => null) });
+    // Heute's own running/blocked Kanban tasks by title, not just counts, read-only. cfg.kanban.activeTenant
+    // restricts to that tenant's cards (default '' = every task, same as before this setting existed).
+    if (p === '/api/kanban/active' && req.method === 'GET') return send(res, 200, { active: await hermesAdmin.kanbanActive('served', cfg.kanban.activeTenant || null).catch(() => null) });
     if (p === '/api/inbox/read' && req.method === 'POST') {
       const { ids } = await readJson(req);
       const changed = inbox.markRead(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : []);
