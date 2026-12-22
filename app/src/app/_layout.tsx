@@ -16,6 +16,7 @@ import { setSharedDraft } from '@/lib/share'
 import { onNavigateRequest, registerServiceWorker, takeStartLink } from '@/lib/pwa'
 import { setupNotifications } from '@/lib/notify'
 import { startKeepAlivePolicy } from '@/lib/keepalive'
+import { watchSupportReplies } from '@/lib/support'
 import { THEME } from '@/lib/theme'
 import { applyTheme } from '@/lib/theme-mode'
 import { NewVersionHint } from '@/components/NewVersionHint'
@@ -80,6 +81,7 @@ export default function RootLayout() {
     registerServiceWorker()
     return onNavigateRequest(openRoute, pairFromLink)
   }, [])
+  useEffect(watchSupportReplies, [])
   useEffect(() => { if (auth !== 'unknown') SplashScreen.hideAsync() }, [auth])
   // Not before the navigator is mounted: a navigation earlier is dropped (on a relaunch auth is known at once).
   const navReady = !!useRootNavigationState()?.key
@@ -113,6 +115,7 @@ export default function RootLayout() {
                 <Stack.Screen name="thread/[id]" />
                 <Stack.Screen name="settings/index" />
                 <Stack.Screen name="settings/plugins/[id]" />
+                <Stack.Screen name="support" />
                 <Stack.Screen name="search" options={{ animation: 'fade' }} />
                 <Stack.Screen name="agents/[id]" />
                 <Stack.Screen name="plugin/[id]/[item]" />

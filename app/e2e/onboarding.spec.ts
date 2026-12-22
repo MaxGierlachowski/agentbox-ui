@@ -103,9 +103,12 @@ test('without plugins the fifth step points at Settings; Esc skips', async ({ br
   for (let i = 0; i < 4; i++) await page.getByTestId('tour-next').click()
   await expect(page.getByTestId('tour-step-5')).toBeVisible()
   const gear = (await page.getByTestId('header-settings').boundingBox())!
-  const mark = (await page.getByTestId('tour-step-5').boundingBox())!
-  expect(mark.x + mark.width).toBeGreaterThan(gear.x)
-  expect(mark.x + mark.width).toBeLessThanOrEqual(1440 - 16 + 0.5)
+  // The coach mark moves there a frame or more after the step changed: it measures its target first.
+  await expect(async () => {
+    const mark = (await page.getByTestId('tour-step-5').boundingBox())!
+    expect(mark.x + mark.width).toBeGreaterThan(gear.x)
+    expect(mark.x + mark.width).toBeLessThanOrEqual(1440 - 16 + 0.5)
+  }).toPass({ timeout: 5_000 })
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('tour')).toHaveCount(0)
   await ctx.close()

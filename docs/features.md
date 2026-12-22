@@ -440,6 +440,33 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   too, with the reason and confidence.
 - **Name:** one setting (default "Ace"); the Chat tab, Settings and push use it.
 
+## Agents (Hermes profiles and their default model)
+
+**Settings → Agents** lists every profile of the Hermes home: the main one, Ace's, the bot profiles and
+leftovers, each with its kind, a line about it (profile description or the first line of `SOUL.md`), the last
+session and its **default model** on the right. Decision: [ADR 0040](decisions/0040-agents-settings-profile-model-defaults.md).
+
+![Settings → Agents: every Hermes profile with its default model](images/agents/chromium/agents-desktop-light.png)
+
+- **The list is the chat's list:** the picker shows Hermes' live `model.options` for that profile, so a new model
+  (e.g. one Hermes' static bot catalog does not know yet) can be made a profile's default at once.
+- **Custom model ID:** *Eigene Modell-ID …* takes an id and a provider the list does not show; a profile the
+  gateway cannot list models for gets only that.
+- **Written by Hermes:** `hermes config set model.provider/model.default` in that profile, read back, with
+  **undo** next to the row. Ace's row is the same value as the model in Settings → Ace.
+- **Profile lifecycle and SOUL** ([ADR 0042](decisions/0042-agents-profile-lifecycle-and-soul.md)): a row's **…**
+  menu (bottom sheet on the phone) changes the description, **renames** (Hermes moves sessions, memory, gateway
+  service and wrapper; bot labels follow), **deletes** after a confirmation that names what goes (sessions, memory
+  files, skills, cron jobs, the labels that lose their bot) and an **export backup** first (`hermes profile export`,
+  without credentials), or opens the **SOUL editor** (plain text; refused if the file changed since it was loaded;
+  the saved change shows as a line diff). *Neues Profil* creates one (`hermes profile create --no-alias`, a line
+  about it, optionally its default model). Every write shows with **undo** (create ↔ delete, rename back, old
+  description, the SOUL before, delete ↔ import of the backup); *Backups gelöschter Profile* restores one later.
+- The served profile and Ace's are never renamed or deleted here; Ace's SOUL is read-only (his own rules stay in
+  Settings → Ace). Bot profiles stay off the board (ADR 0020).
+
+![Settings → Agents: SOUL saved, its diff and undo](images/agents-lifecycle/chromium/lifecycle-soul-desktop-light.png)
+
 ## Plugins
 
 Additions you switch on in Settings → Plugins get their own tab next to Board and Inbox (phone bottom
@@ -488,6 +515,13 @@ connection, no Paseo package loaded, no chips, inbox filter, push switch, librar
   paseo-multi-account (with the number of accounts), and per profile the MCP entry, the bridge and the skill —
   green, or with the reason and a *Set up* button where Agentbox UI can do it (`paseo plugin install
   github:MaxGierlachowski/paseo-mcp`, retrying the bridge).
+- **Settings → Paseo** (while the plugin is on; [ADR 0041](decisions/0041-plugin-settings-sections-and-paseo-config.md)):
+  providers on/off, the **default model** per provider (Paseo's catalog for it, or a custom model ID with a label),
+  the custom models (`additionalModels`) with remove, and the agent switches (stop idle runtimes, resume on start,
+  archive after merge). Written through Paseo's own config API, applied live, with a backup of `config.json` and
+  undo; relay, credentials and launch options stay in Paseo.
+
+  ![Settings → Paseo](images/paseo-settings/chromium/paseo-settings-desktop-light.png)
 
 ### Mails
 

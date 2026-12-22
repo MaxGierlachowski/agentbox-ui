@@ -288,6 +288,48 @@ export const MAX_FILES = 10
 /** GET /api/models: what the "new chat" picker offers (Hermes' `model.options` of this backend's profile, usable providers only). */
 export type ModelChoice = { model: string; provider: string }
 
+/**
+ * Settings → Agents (ADR 0040): one Hermes profile of this backend's Hermes home. `kind`: main = the served
+ * profile, ace = the system bot's own, bot = another profile in use, unused = no sessions and no bot entry.
+ * `lastActive`: unix seconds of its last session (state.db), null when it has none.
+ */
+export type AgentProfile = {
+  name: string
+  kind: 'main' | 'ace' | 'bot' | 'unused'
+  title: string | null
+  description: string | null
+  model: { model: string; provider: string | null } | null
+  sessions: number
+  lastActive: number | null
+}
+export type AgentProfilesView = { served: string; ace: string | null; profiles: AgentProfile[] }
+export type AgentModelChange = AgentProfilesView & { name: string; before: { model: string | null; provider: string | null }; after: { model: string | null; provider: string | null } }
+/** A profile lifecycle or SOUL write of Settings → Agents (ADR 0042) with the operation that undoes it. */
+export type ProfileUndo =
+  | { op: 'profileDelete'; args: [string] }
+  | { op: 'profileRename'; args: [string, string] }
+  | { op: 'profileDescribe'; args: [string, string] }
+  | { op: 'profileRestore'; args: [string, string] }
+  | { op: 'setSoul'; args: [string, string, { base: string }] }
+export type ProfileChange = {
+  kind: 'profile.create' | 'profile.describe' | 'profile.rename' | 'profile.delete' | 'profile.restore' | 'soul.set'
+  target: string
+  before: Record<string, unknown> | null
+  after: Record<string, unknown> | null
+  undo: ProfileUndo | null
+  /** profile.delete: the export archive kept before the delete. */
+  backup?: string
+  /** profile.delete: how many bot labels were unlinked (linked again on restore). */
+  labels?: number
+  /** profile.create: the profile is there, its model could not be set. */
+  modelError?: string
+}
+export type ProfileWrite = AgentProfilesView & { change: ProfileChange }
+/** What goes with a profile when it is deleted. */
+export type ProfileContents = { name: string; sessions: number; memory: number; skills: number; crons: number; labels: string[] }
+export type ProfileBackup = { file: string; profile: string; size: number }
+export type ProfileSoul = { name: string; text: string; locked: boolean }
+
 /** Settings → Ace (GET/PUT /api/settings, server/src/settings.mjs). null model = the gateway's default. */
 export type BotEventKind = 'column' | 'turn' | 'agent' | 'inbox' | 'idle'
 export type HermesSettings = {

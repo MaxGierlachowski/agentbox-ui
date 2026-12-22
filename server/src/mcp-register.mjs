@@ -16,6 +16,7 @@ import path from 'node:path';
 import YAML from 'yaml';
 import { writeHermesServer } from './library/mcp.mjs';
 import { parseHermesYaml } from './library/fsutil.mjs';
+import { isProfileDir } from './hermes-profiles.mjs';
 
 export const SERVER_NAME = 'agentbox-ui';
 export const DISCOVERY_FILE = 'agentbox-ui-mcp.json';
@@ -26,13 +27,17 @@ export function hermesRoot(home) {
   return path.basename(path.dirname(h)) === 'profiles' ? path.dirname(path.dirname(h)) : h;
 }
 
-/** The root and every profile directory under it, the root first. */
+/**
+ * The root and every live profile under it, the root first. Only what Hermes counts as a profile
+ * (hermes-profiles.mjs isProfileDir): a directory Hermes deleted (tombstone in profiles/.deleted) or one without
+ * any identity file is left alone, so writing an entry never brings a deleted profile's shell back.
+ */
 export function hermesHomes(root) {
   const out = [path.resolve(root)];
   const dir = path.join(out[0], 'profiles');
   let names = [];
   try { names = fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => d.name).sort(); } catch { /* no profiles */ }
-  for (const n of names) out.push(path.join(dir, n));
+  for (const n of names) if (isProfileDir(out[0], n)) out.push(path.join(dir, n));
   return out;
 }
 

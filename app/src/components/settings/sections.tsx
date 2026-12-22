@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Bot, FolderKanban, Info, LayoutGrid, Palette, Smartphone, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, Bot, BotMessageSquare, FolderKanban, Info, LayoutGrid, Palette, Smartphone, type LucideIcon } from 'lucide-react-native'
 import type { Device } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
@@ -17,33 +17,61 @@ import { PermissionNotice } from '@/components/PermissionNotice'
 import { api, getBackend, libraryInfo, type ConnectionPath } from '@/lib/connection'
 import { registerRemotePush, setupNotifications, testNotification } from '@/lib/notify'
 import { keepAliveMode, setKeepAliveMode, type KeepAliveMode } from '@/lib/keepalive'
-import { exitDemo, setPrefs, unpair, useStore } from '@/lib/store'
+import { exitDemo, getState, setPrefs, unpair, useStore } from '@/lib/store'
 import { applyTheme } from '@/lib/theme-mode'
 import { confirm } from '@/lib/confirm'
 import { automationPush, loadAutomationPush, saveAutomationPush, type AutomationPush } from '@/lib/push-settings'
 import { installState, onInstallChange, promptInstall, webPushEndpoint, type InstallState } from '@/lib/pwa'
 import { isDesktop } from '@/lib/desktop'
-import type { SettingsSection } from '@/lib/nav'
+import { supportEnabled } from '@/lib/support'
+import { SETTINGS_SECTIONS, isPluginSection, pluginSectionOf, type BuiltinSettingsSection, type SettingsSection } from '@/lib/nav'
+import type { PluginInfo } from '@shared/plugins'
+import { pluginIcon } from '@/lib/plugins'
+import { PluginSection } from './PluginSection'
 import { relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
 import { PluginsSection } from './PluginsSection'
 import { ProjectsSection } from './ProjectsSection'
-import { SystemBotSection, botName } from './SystemBotSection'
+import { SystemBotSection, botName, useBotName } from './SystemBotSection'
+import { AgentsSection } from './AgentsSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
 
-export const SECTION_META: Record<SettingsSection, { label: string; description: string; icon: LucideIcon }> = {
+type SectionMeta = { label: string; description: string; icon: LucideIcon }
+export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
   board: { label: 'Board', description: 'Welche Chats das Board zeigt', icon: LayoutGrid },
   projects: { label: 'Projekte & Labels', description: 'Projekte, Labels und welcher Bot eine Karte übernimmt', icon: FolderKanban },
   // The system bot (ADR 0032): titled with its name (default "Ace", changeable in the section).
   bot: { get label() { return botName() }, description: 'Der System-Bot: was er beachtet, darf und gelernt hat', icon: Bot },
+  // Settings → Agents (ADR 0040): the Hermes profiles and their default model.
+  agents: { label: 'Agents', description: 'Die Hermes-Profile und ihr Standardmodell', icon: BotMessageSquare },
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
   connection: { label: 'Verbindung & Geräte', description: 'Backend, Verbindungsweg und gekoppelte Geräte', icon: Smartphone },
   plugins: { label: 'Plugins', description: 'Erweiterungen, die auf dem Backend laufen', icon: Blocks },
-  about: { label: 'Über', description: 'Version, Lizenz und Tastenkürzel', icon: Info },
+  about: { label: 'Über', description: 'Version, Support und Tastenkürzel', icon: Info },
 }
-export const sectionLabel = (s: SettingsSection) => t(SECTION_META[s].label)
+/**
+ * The nav entry of a section: a built-in one (label translated) or one a running plugin adds (its own label).
+ * `bot`: the bot's name for its section, passed in by the caller (useBotName) so the React Compiler's memo of
+ * this call follows a rename.
+ */
+export function sectionMeta(s: SettingsSection, bot: string = botName(), plugins: PluginInfo[] = getState().plugins): SectionMeta {
+  if (s === 'bot') return { ...SECTION_META.bot, label: bot, description: t(SECTION_META.bot.description) }
+  if (!isPluginSection(s)) return { ...SECTION_META[s], label: t(SECTION_META[s].label), description: t(SECTION_META[s].description) }
+  const { plugin, section } = pluginSectionOf(s)
+  const m = plugins.find((p) => p.id === plugin)?.sections?.find((x) => x.id === section)
+  // A plugin's label and description are translation keys too (a key the app does not know is shown as it is).
+  return { label: t(m?.label || plugin), description: t(m?.description || ''), icon: pluginIcon(m?.icon) }
+}
+export const sectionLabel = (s: SettingsSection, bot: string = botName()) => sectionMeta(s, bot).label
+/** Settings' sections now: the built-in ones, with the sections of running plugins after Agents (ADR 0041). */
+export function useSettingsSections(): SettingsSection[] {
+  const plugins = useStore((st) => st.plugins)
+  const ext: SettingsSection[] = plugins.filter((p) => p.enabled && p.state !== 'off').flatMap((p) => (p.sections || []).map((x) => `ext:${p.id}:${x.id}` as const))
+  const i = SETTINGS_SECTIONS.indexOf('agents') + 1
+  return [...SETTINGS_SECTIONS.slice(0, i), ...ext, ...SETTINGS_SECTIONS.slice(i)]
+}
 
 type Theme = 'system' | 'light' | 'dark'
 
@@ -245,6 +273,11 @@ function AboutSection() {
         <SettingRow label={t('Einführung')}>
           <Button variant="outline" size="sm" testID="settings-onboarding" onPress={() => router.push('/onboarding')}><Text>{t('Noch einmal ansehen')}</Text></Button>
         </SettingRow>
+        {supportEnabled && (
+          <SettingRow label={t('Support')} description={t('Fragen, Fehler und Wünsche direkt an den Entwickler')}>
+            <Button variant="outline" size="sm" testID="settings-support" onPress={() => router.push('/support')}><Text>{t('Schreib uns')}</Text></Button>
+          </SettingRow>
+        )}
       </SettingsGroup>
       <BoxUpdateGroup />
       {D && (
@@ -260,18 +293,21 @@ function AboutSection() {
 
 /** One section's content, under its head. */
 export function SectionContent({ section }: { section: SettingsSection }) {
-  const meta = SECTION_META[section]
+  const bot = useBotName()
+  const meta = sectionMeta(section, bot)
   return (
     <View className="gap-6" testID={`settings-section-${section}`}>
-      {D && <SectionHead title={t(meta.label)} description={t(meta.description)} />}
+      {D && <SectionHead title={meta.label} description={meta.description} />}
       {section === 'general' && <GeneralSection />}
       {section === 'board' && <BoardSection />}
       {section === 'projects' && <ProjectsSection />}
       {section === 'bot' && <SystemBotSection />}
+      {section === 'agents' && <AgentsSection />}
       {section === 'notifications' && <NotificationsSection />}
       {section === 'connection' && <ConnectionSection />}
       {section === 'plugins' && <PluginsSection />}
       {section === 'about' && <AboutSection />}
+      {isPluginSection(section) && <PluginSection key={section} {...pluginSectionOf(section)} />}
     </View>
   )
 }

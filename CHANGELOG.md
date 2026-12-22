@@ -7,6 +7,31 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **Support chat.** Settings → About → Support, "Help with connecting" on the pairing screen and the support page
+  on GitHub Pages open a chat with the developer (self-hosted Chatwoot, no push; a new reply shows when the app
+  opens). Nothing is sent before the first message. Privacy policy, privacy manifest and the store answers cover
+  it: the next store build needs "Customer Support" (Apple) and "Other in-app messages" (Google) declared.
+
+## 0.18.0 – 2026-12-22
+
+**Backend changed.**
+
+- **Settings → Agents: every Hermes profile and its default model.** One row per profile (main, Ace, bots,
+  unused leftovers) with a line about it and its last session. The model picker is the chat's live list for
+  that profile (models Hermes' static catalog lacks included) plus a custom model ID; Hermes' CLI writes it,
+  the row shows the value read back and offers undo. Ace's row is the same value as Settings → Ace, which links
+  there.
+- **Settings → Paseo.** With the Paseo plugin on, Settings gets a Paseo section: providers on/off, each provider's
+  default model (Paseo's catalog or a custom model ID), custom models, agent switches. Written through Paseo's
+  config API (applied live), with a backup of its `config.json` and undo; models added by hand stay. Plugins can
+  now add Settings sections of their own ([ADR 0041](docs/decisions/0041-plugin-settings-sections-and-paseo-config.md)).
+- **Settings → Agents: create, rename and delete profiles, edit their SOUL.** Through Hermes' own CLI with fixed
+  arguments; a delete names what goes and exports a backup first (restorable later), a rename takes bot labels
+  along, the SOUL editor refuses a file changed meanwhile and shows the last save as a diff; every change has
+  undo. The served profile and Ace's stay, Ace's SOUL is read-only here
+  ([ADR 0042](docs/decisions/0042-agents-profile-lifecycle-and-soul.md)).
+- The settings nav showed "Ace" after the bot was renamed; it follows the name again.
+- Settings → Ace showed "Standard" for a model the served profile's list does not contain; it shows the model now.
 - **The desktop DMG is signed with a Developer ID and notarized.** It opens with a double click, without the
   right-click → Open step. `release.yml` imports the certificate from `MACOS_DEVELOPER_ID_*` and notarizes with
   the App Store Connect key; without those secrets the build stays ad-hoc signed. The first signed version asks

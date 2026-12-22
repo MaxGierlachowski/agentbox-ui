@@ -58,11 +58,17 @@ const config: ExpoConfig = {
       ITSAppUsesNonExemptEncryption: env('AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION', 'false') === 'true',
     },
     // Required-reason APIs used by React Native, Expo modules and the Rust library (std: file metadata,
-    // monotonic clock). Collected data: none – chats go only to the user's own backend.
+    // monotonic clock). Collected data: only what the user writes to the support chat (lib/support.ts);
+    // chats go only to the user's own backend.
     privacyManifests: {
       NSPrivacyTracking: false,
       NSPrivacyTrackingDomains: [],
-      NSPrivacyCollectedDataTypes: [],
+      NSPrivacyCollectedDataTypes: [{
+        NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeCustomerSupport',
+        NSPrivacyCollectedDataTypeLinked: false,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+      }],
       NSPrivacyAccessedAPITypes: [
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1', '0A2A.1', '3B52.1'] },

@@ -44,6 +44,10 @@ fs.writeFileSync(indexFile, fs.readFileSync(indexFile, 'utf8').replace(/<head>/i
 const manifestFile = path.join(app, 'manifest.webmanifest')
 fs.writeFileSync(manifestFile, `${JSON.stringify({ id: base, ...JSON.parse(fs.readFileSync(manifestFile, 'utf8')) }, null, 2)}\n`)
 
+// The support page links to the chat: a file of its own, because GitHub Pages answers unknown routes with 404.
+fs.mkdirSync(path.join(app, 'support'))
+fs.copyFileSync(indexFile, path.join(app, 'support', 'index.html'))
+
 // Root files: the worker (told where the app is) and the icons the landing page, notifications and
 // older installs use.
 fs.writeFileSync(path.join(out, 'sw.js'), `self.AGENTBOX_UI_APP_PATH = 'app/'\n${fs.readFileSync(path.join(dist, 'sw.js'), 'utf8')}`)

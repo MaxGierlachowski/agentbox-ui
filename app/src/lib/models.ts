@@ -26,8 +26,9 @@ export type PickerRow =
  * Rate-limited models stay in the list so it is complete, marked with the time they free up (null =
  * unknown) and not pickable.
  */
-export function pickerRows(options: ModelOptions): PickerRow[] {
-  const rows: PickerRow[] = [{ kind: 'default', value: DEFAULT_MODEL, current: options.current?.model || null }]
+export function pickerRows(options: ModelOptions, { withDefault = true }: { withDefault?: boolean } = {}): PickerRow[] {
+  // Settings → Agents sets a profile's own default, so there is no "Standard" row to fall back to.
+  const rows: PickerRow[] = withDefault ? [{ kind: 'default', value: DEFAULT_MODEL, current: options.current?.model || null }] : []
   const grouped = options.providers.length > 1
   for (const p of options.providers) {
     if (grouped) rows.push({ kind: 'provider', name: p.name || p.slug })
