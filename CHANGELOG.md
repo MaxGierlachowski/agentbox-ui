@@ -7,6 +7,15 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Desktop app only** (no backend change).
+
+- **The desktop app can update itself** ([docs/desktop-app-updates.md](docs/desktop-app-updates.md)): Tauri's
+  updater checks 20 s after start and every 6 hours, shows "Agentbox X.Y.Z is available" with *Install and
+  restart*, and installs only archives signed with the maintainer's key for exactly that version. Also *Check for
+  Updates…* in the menu bar and Settings → About → Updates. `release.yml` signs the re-signed bundle and attaches
+  `.app.tar.gz`, `.sig` and `latest.json`; publishing a release offers it through the release `desktop-latest`
+  (`desktop-update.yml`). Inactive until the maintainer adds the key pair (placeholder public key; CI skips the
+  update files with a notice until then).
 - **A failed rename of Ace's old profile is no longer silent.** When `hermes profile rename` fails, the backend log
   names the reason and the command that finishes the move (`hermes profile migrate-identity <old> <new>`); Hermes gets
   three minutes for it instead of one.

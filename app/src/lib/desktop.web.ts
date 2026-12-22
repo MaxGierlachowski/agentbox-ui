@@ -4,10 +4,12 @@
 // The shell's Rust side offers (desktop-app/src-tauri/src/lib.rs):
 //   local_backend      → { baseUrl, token, managed } of the backend it started (sidecar) or was told about
 //   secret_get/set/delete → the macOS Keychain (Windows Credential Manager, Secret Service on Linux)
-// and sends the events "menu" (native menu / tray item ids) and "deep-link".
+//   update_check / update_download / update_install → the app's own updates (updates.rs, lib/desktop-update.ts)
+// and sends the events "menu" (native menu / tray item ids), "deep-link" and "update-progress".
 import { invoke as tauriInvoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { classifyLink } from './links'
+import type { UpdateCheck } from './desktop-update-core'
 
 export const isDesktop = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 export const isMac = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform || navigator.userAgent)
@@ -105,6 +107,18 @@ export function onShellEvent<T>(name: string, fn: (payload: T) => void): () => v
   listen<T>(name, (e) => fn(e.payload)).then((u) => { if (dead) u(); else off = u })
   return () => { dead = true; off?.() }
 }
+
+/** The shell's update check; null in a browser or when the check failed (offline, no release yet). */
+export const checkAppUpdate = () => invoke<UpdateCheck>('update_check')
+
+async function updateStep(command: 'update_download' | 'update_install'): Promise<string | null> {
+  if (!isDesktop) return 'not in the desktop app'
+  try { await tauriInvoke(command); return null } catch (e) { return String(e) }
+}
+/** Downloads and verifies the update. Resolves with an error message if it fails. */
+export const downloadAppUpdate = () => updateStep('update_download')
+/** Installs the downloaded update, then the app restarts. Resolves with an error message if it fails. */
+export const installAppUpdate = () => updateStep('update_install')
 
 /**
  * The HTML preview's frame (ADR 0044): the shell keeps the sandboxed document in memory and returns the URL of its

@@ -13,6 +13,7 @@
 //!   system notifications, a single instance.
 //! - **Links**: external links open in the default browser, never inside the window (external.rs).
 //! - **Files from chats**: downloads into the Downloads folder, "Open in system" (files.rs).
+//! - **Updates of the app**: signed updates from the GitHub releases (updates.rs).
 //! - **HTML artifacts**: the preview's sandboxed frame from its own scheme, so the page's scripts run
 //!   without reaching the app (html_frame.rs).
 //!
@@ -42,6 +43,7 @@ use tauri_plugin_shell::{process::CommandChild, process::CommandEvent, ShellExt}
 mod macos_notify;
 mod external;
 mod files;
+mod updates;
 mod html_frame;
 
 
@@ -349,6 +351,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, accel: &str| MenuItemBuilder::with_id(id, text).accelerator(accel).build(app);
     let app_menu = SubmenuBuilder::new(app, "Agentbox")
         .item(&PredefinedMenuItem::about(app, Some("About Agentbox"), None)?)
+        .item(&MenuItemBuilder::with_id("check-updates", "Check for Updates…").build(app)?)
         .separator()
         .item(&item("settings", "Settings…", "CmdOrCtrl+,")?)
         .separator()
@@ -431,6 +434,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         // Links never navigate the app's webview away: external ones open in the default browser.
         .plugin(external::navigation_guard())
         .plugin(
@@ -445,7 +449,7 @@ pub fn run() {
             tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Allow,
             _ => tauri::webview::PermissionResponse::Default,
         })
-        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, html_frame::html_frame_open, html_frame::html_frame_close])
+        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, html_frame::html_frame_open, html_frame::html_frame_close, updates::update_check, updates::update_download, updates::update_install])
         .setup(|app| {
             let handle = app.handle().clone();
             // The main window is built here (not from tauri.conf.json) for its new-window handler:
@@ -462,6 +466,7 @@ pub fn run() {
             builder.build()?;
             let config = load_config(&handle);
             let shortcut = config.global_shortcut.clone();
+            app.manage(updates::Updates::default());
             app.manage(Backend { config: Mutex::new(config), status: Mutex::new(Status::Off), child: Mutex::new(None) });
             apply_mode(&handle);
             app.set_menu(build_menu(&handle)?)?;

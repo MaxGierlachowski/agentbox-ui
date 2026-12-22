@@ -6,6 +6,7 @@
 import { useEffect, type ReactNode } from 'react'
 import { badgeCount, useStore } from '@/lib/store'
 import { interceptExternalLinks, isDesktop, onShellEvent, setBadge } from '@/lib/desktop'
+import { startUpdateChecks } from '@/lib/desktop-update'
 import { setupNotifications } from '@/lib/notify'
 import { setTab } from '@/lib/store'
 import { openTarget } from '@/lib/nav'
@@ -85,6 +86,8 @@ export function PlatformShell({ children }: { children: ReactNode }) {
   // A click on a system notification: its route (`#/inbox/item/<entry>` for an automation without a
   // chat, lib/notify-target.ts) or, from older builds, the chat's id; nothing = the inbox.
   useEffect(() => onShellEvent<string>('notification-click', (target) => { if (!openTarget(target)) setTab('inbox') }), [])
+  // Desktop app: its own updates (lib/desktop-update.ts; a no-op in a browser).
+  useEffect(() => startUpdateChecks(), [])
   useEffect(() => {
     const el = document.createElement('style')
     el.textContent = CSS
