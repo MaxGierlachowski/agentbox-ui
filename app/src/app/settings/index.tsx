@@ -25,7 +25,7 @@ export default function SettingsScreen() {
   const insets = useSafeAreaInsets()
   const plugins = useStore((s) => s.plugins.length)
   const sections = useSettingsSections()
-  useBotName() // the bot's section shows its name (default "Ace")
+  const bot = useBotName() // the bot's section shows its name (default "Ace")
   useEffect(() => {
     if (!wide) return
     showSettings(sec)
@@ -36,12 +36,12 @@ export default function SettingsScreen() {
 
   return (
     <View className="flex-1 bg-background" testID={sec ? `settings-screen-${sec}` : 'settings-screen'}>
-      <ScreenHeader title={sec ? sectionLabel(sec) : t('Einstellungen')} onBack={closeSettings} />
+      <ScreenHeader title={sec ? sectionLabel(sec, bot) : t('Einstellungen')} onBack={closeSettings} />
       <ScrollView contentContainerClassName="gap-6 p-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
         {sec ? <SectionContent section={sec} /> : (
           <Card className="overflow-hidden" testID="settings-sections">
             {sections.map((s, i) => {
-              const meta = sectionMeta(s)
+              const meta = sectionMeta(s, bot)
               return (
                 <View key={s}>
                   {i > 0 && <View className="ml-14 h-px bg-border" />}

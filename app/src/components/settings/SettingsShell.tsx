@@ -13,8 +13,8 @@ import { useBotName } from './SystemBotSection'
 import { PluginSettingsPage } from './PluginSettingsPage'
 
 function NavItem({ id, active, count }: { id: SettingsNav['section']; active: boolean; count?: number }) {
-  const meta = sectionMeta(id)
-  useBotName() // the bot's section shows its name (default "Ace")
+  const bot = useBotName() // the bot's section shows its name (default "Ace")
+  const meta = sectionMeta(id, bot)
   return (
     <Pressable
       onPress={() => showSettings(id)}

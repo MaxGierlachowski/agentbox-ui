@@ -32,7 +32,7 @@ import { isWebDesktop as D } from '@/lib/web-input'
 import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
 import { PluginsSection } from './PluginsSection'
 import { ProjectsSection } from './ProjectsSection'
-import { SystemBotSection, botName } from './SystemBotSection'
+import { SystemBotSection, botName, useBotName } from './SystemBotSection'
 import { AgentsSection } from './AgentsSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
 
@@ -50,15 +50,20 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   plugins: { label: 'Plugins', description: 'Erweiterungen, die auf dem Backend laufen', icon: Blocks },
   about: { label: 'Über', description: 'Version, Lizenz und Tastenkürzel', icon: Info },
 }
-/** The nav entry of a section: a built-in one (label translated) or one a running plugin adds (its own label). */
-export function sectionMeta(s: SettingsSection, plugins: PluginInfo[] = getState().plugins): SectionMeta {
+/**
+ * The nav entry of a section: a built-in one (label translated) or one a running plugin adds (its own label).
+ * `bot`: the bot's name for its section, passed in by the caller (useBotName) so the React Compiler's memo of
+ * this call follows a rename.
+ */
+export function sectionMeta(s: SettingsSection, bot: string = botName(), plugins: PluginInfo[] = getState().plugins): SectionMeta {
+  if (s === 'bot') return { ...SECTION_META.bot, label: bot, description: t(SECTION_META.bot.description) }
   if (!isPluginSection(s)) return { ...SECTION_META[s], label: t(SECTION_META[s].label), description: t(SECTION_META[s].description) }
   const { plugin, section } = pluginSectionOf(s)
   const m = plugins.find((p) => p.id === plugin)?.sections?.find((x) => x.id === section)
   // A plugin's label and description are translation keys too (a key the app does not know is shown as it is).
   return { label: t(m?.label || plugin), description: t(m?.description || ''), icon: pluginIcon(m?.icon) }
 }
-export const sectionLabel = (s: SettingsSection) => sectionMeta(s).label
+export const sectionLabel = (s: SettingsSection, bot: string = botName()) => sectionMeta(s, bot).label
 /** Settings' sections now: the built-in ones, with the sections of running plugins after Agents (ADR 0041). */
 export function useSettingsSections(): SettingsSection[] {
   const plugins = useStore((st) => st.plugins)
@@ -282,7 +287,8 @@ function AboutSection() {
 
 /** One section's content, under its head. */
 export function SectionContent({ section }: { section: SettingsSection }) {
-  const meta = sectionMeta(section)
+  const bot = useBotName()
+  const meta = sectionMeta(section, bot)
   return (
     <View className="gap-6" testID={`settings-section-${section}`}>
       {D && <SectionHead title={meta.label} description={meta.description} />}
