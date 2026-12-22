@@ -506,8 +506,9 @@ connection, no Paseo package loaded, no chips, inbox filter, push switch, librar
   github:MaxGierlachowski/paseo-mcp`, retrying the bridge).
 - **Default model of Paseo agents:** not set from Agentbox UI. Paseo picks the provider catalog entry marked
   `isDefault`; the override lives in `~/.paseo/config.json` (`agents.providers.<id>.models` /
-  `additionalModels` with `isDefault`, written by the daemon's config API), which is undocumented and would make
-  the read-only integration write Paseo's config ([ADR 0040](decisions/0040-agents-settings-profile-model-defaults.md#paseo)).
+  `additionalModels` with `isDefault`). To set it by hand: `paseo daemon config set agents.providers '<json>'`
+  with the whole `agents.providers` object (a sub-path is rejected), then `paseo daemon reload`. Agentbox UI does
+  not do this for you: it is undocumented and would make the read-only integration write Paseo's config ([ADR 0040](decisions/0040-agents-settings-profile-model-defaults.md#paseo)).
   Claude Code's `settings.json` `model` is offered as a choice in Paseo but does not become the default.
 
 ### Mails

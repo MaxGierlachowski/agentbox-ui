@@ -45,8 +45,11 @@ already offers (from the live `model.options`) can be missing there, so it canno
 Paseo takes an agent's default model from its provider catalog: the entry marked `isDefault` (for Claude the
 built-in entry with the highest priority). It can be overridden per provider in `~/.paseo/config.json`
 (`agents.providers.<id>.models` / `additionalModels`, entries `{ id, label, isDefault }`, schema in
-`@getpaseo/protocol` `provider-config`), written through the daemon's `set_daemon_config_request` (or
-`paseo daemon config set` + reload). Claude Code's `settings.json` `model` is offered as a choice but never
+`@getpaseo/protocol` `provider-config`), written through the daemon's `set_daemon_config_request`. Verified by
+hand (2026-12-22): `paseo daemon config set agents.providers '<json>'` with the **whole** `agents.providers`
+object, then `paseo daemon reload`, works (e.g. `claude-opus-5-6` as an `additionalModels` entry with
+`isDefault: true`); setting a sub-path such as `agents.providers.claude.additionalModels` is rejected. Claude
+Code's `settings.json` `model` is offered as a choice but never
 becomes the default. None of this is in Paseo's user docs, and writing Paseo's config would break the
 read-only Paseo integration (ADR 0002). So the Paseo plugin gets **no** default-model setting; the finding is
 documented in features.md (Paseo) for a later, documented API.
