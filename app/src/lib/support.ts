@@ -53,15 +53,16 @@ export async function sendSupport(text: string) {
 const lastReply = (messages: SupportMessage[]) => messages.findLast((m) => m.fromTeam)?.id ?? 0
 export const markSupportRead = (messages: SupportMessage[]) => AsyncStorage.setItem(READ_KEY, String(lastReply(messages)))
 
+let announced = 0
 async function checkReplies() {
   if (chatOpen) return
-  const messages = await loadSupport()
-  if (lastReply(messages) <= Number(await AsyncStorage.getItem(READ_KEY))) return
-  await markSupportRead(messages)
+  const last = lastReply(await loadSupport())
+  if (last <= announced || last <= Number(await AsyncStorage.getItem(READ_KEY))) return
+  announced = last
   toastAction(t('Neue Antwort vom Support'), 'info', { label: t('Öffnen'), run: () => router.push('/support') })
 }
 
-/** Looks for a new reply now and whenever the app comes back to the foreground. Returns a cleanup function. */
+/** Looks for a reply now and whenever the app comes back to the foreground: a toast, once per start until the chat was opened. */
 export function watchSupportReplies() {
   if (!supportEnabled) return () => {}
   const check = () => { checkReplies().catch(() => {}) }

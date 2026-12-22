@@ -47,7 +47,7 @@ for (const [form, viewport] of [['desktop', { width: 1440, height: 900 }], ['pho
   })
 }
 
-test('a reply that came in meanwhile shows as a toast, once', async ({ page }) => {
+test('a reply that came in meanwhile shows as a toast until the chat was opened', async ({ page }) => {
   const chatwoot = await fakeChatwoot(page)
   await page.goto('/support')
   await page.getByTestId('support-input').fill('Hallo')

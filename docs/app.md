@@ -174,8 +174,8 @@ backend is not involved, so it also helps people who cannot connect.
 
 - Nothing is sent before the first message. It creates a contact (app version and platform, no name) whose
   random id is the only key to the conversation; the app keeps it on the device.
-- No push: the chat reloads every 6 s while it is open, and a new reply shows as a toast when the app starts
-  or comes back to the foreground.
+- No push: the chat reloads every 6 s while it is open, and an unread reply shows as a toast when the app
+  starts or comes back to the foreground, once per start until the chat was opened.
 - A fork builds with `EXPO_PUBLIC_SUPPORT_INBOX_URL=https://<chatwoot>/public/api/v1/inboxes/<identifier>`
   (HMAC verification off, there is no server to sign), or with an empty value to leave the chat out.
 - It is the one thing the developer receives from the app; the store privacy answers depend on it
