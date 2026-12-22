@@ -989,6 +989,7 @@ export const EN: Record<string, string> = {
   'Frage': 'Question',
   'System-Bot': 'System bot',
   'Kommt in 3 Stunden wieder': 'Back in 3 hours',
+  'Erledigt und archiviert': 'Done and archived',
   // Ace's conversations and self-improvement (ADR 0034).
   'Ausdrückliche Regeln, die in jedem Lauf von {name} stehen: deine eigenen und die, die er aus deinem Feedback ableitet. Bearbeite oder lösche, was nicht stimmt. Sein eigentliches Lernen steckt in seinen Skills und seinem Gedächtnis.': "Explicit rules that are part of every run of {name}: your own and the ones he derives from your feedback. Edit or delete what isn't right. His actual learning lives in his skills and memory.",
   'Skill „{name}“ lesen': 'Read skill "{name}"',

@@ -1214,7 +1214,11 @@ export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 
     const { item } = await api<{ item: QuickChat | null }>(`/api/system-bot/posts/${encodeURIComponent(id)}/${choice}${actionId ? `/${encodeURIComponent(actionId)}` : ''}`, { method: 'POST' })
     if (item) putQuick(item)
     if (choice === 'later') toast(t('Kommt in 3 Stunden wieder'))
-    if (choice === 'no') toast(t('Verworfen; ähnliches meldet er nicht mehr'))
+    // Answered and nothing else open: the backend archived the post, the toast brings it back.
+    else if (item?.archivedAt && choice !== 'restore') {
+      const text = choice === 'no' ? t('Verworfen; ähnliches meldet er nicht mehr') : t('Erledigt und archiviert')
+      toastAction(text, 'success', { label: t('Rückgängig'), run: () => archiveQuick(id, false, { undo: false }) })
+    } else if (choice === 'no') toast(t('Verworfen; ähnliches meldet er nicht mehr'))
     return true
   } catch (err) { handle(err); return false }
 }

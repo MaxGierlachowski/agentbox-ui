@@ -9,6 +9,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.**
 
+- **Ace's posts archive themselves once answered.** After a button that answers a post (one of its actions,
+  "Nein", or undo of a report) the chat goes to the archive, unless Ace is still answering in its thread or his
+  last answer asks something. The toast says "Erledigt und archiviert" and has *Rückgängig*; a reply in the
+  thread brings the post back. "Später" and 👍/👎 leave it where it is.
 - **Ace asks other agents.** When a fact is missing he asks another Hermes profile in a hidden session (no card, no
   chat) and goes on once the answer is there. The helper only reads, enforced per tool call by a small Hermes plugin;
   a write needs your approval, in the inbox and as a push. One that runs out stays in the inbox with *Ask again*. Autonomy *Full* asks on its own, *Normal* on your go,
