@@ -19,7 +19,7 @@ pub enum LinkKind {
 
 /// The bundled UI's origins (macOS / Linux use tauri://localhost, Windows http(s)://tauri.localhost),
 /// plus the Expo dev server while developing.
-fn is_app_origin(url: &Url) -> bool {
+pub(crate) fn is_app_origin(url: &Url) -> bool {
     match (url.scheme(), url.host_str()) {
         ("tauri", Some("localhost")) => true,
         ("http" | "https", Some("tauri.localhost")) => true,
@@ -35,6 +35,8 @@ pub fn classify(url: &Url) -> LinkKind {
     match url.scheme() {
         // The webview's own internals (initial blank page, IPC) are not links.
         "about" | "ipc" | "asset" => LinkKind::Internal,
+        // The HTML preview's frame (html_frame.rs); WKWebView asks this policy for subframes too.
+        s if s == crate::html_frame::SCHEME && url.host_str() == Some("localhost") => LinkKind::Internal,
         "http" | "https" | "mailto" => LinkKind::External,
         _ => LinkKind::Blocked,
     }
@@ -86,6 +88,7 @@ mod tests {
         assert_eq!(kind("tauri://localhost/thread/abc?x=1#m"), LinkKind::Internal);
         assert_eq!(kind("http://tauri.localhost/index.html"), LinkKind::Internal);
         assert_eq!(kind("about:blank"), LinkKind::Internal);
+        assert_eq!(kind("agentbox-frame://localhost/0123456789abcdef0123456789abcdef"), LinkKind::Internal);
     }
 
     #[test]
@@ -102,6 +105,7 @@ mod tests {
         assert_eq!(kind("file:///etc/passwd"), LinkKind::Blocked);
         assert_eq!(kind("data:text/html,<b>x</b>"), LinkKind::Blocked);
         assert_eq!(kind("tauri://evil/"), LinkKind::Blocked);
+        assert_eq!(kind("agentbox-frame://evil/x"), LinkKind::Blocked);
         assert_eq!(kind("vscode://file/x"), LinkKind::Blocked);
         assert_eq!(kind("tel:+49123"), LinkKind::Blocked);
     }
