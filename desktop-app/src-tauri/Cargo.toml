@@ -1,6 +1,6 @@
 [package]
 name = "agentbox-ui-desktop"
-version = "0.19.1"
+version = "0.20.0"
 description = "Agentbox desktop app (Tauri 2 shell around the universal app's web build)"
 license = "MIT"
 edition = "2021"

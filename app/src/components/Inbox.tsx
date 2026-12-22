@@ -551,7 +551,8 @@ function InboxRoot() {
   return (
     <View className="flex-1" testID="inbox" {...({ dataSet: { hkInbox: split ? 'panes' : 'column' } } as object)}>
       {toolbar}
-      <TabBar>
+      {/* A growing Segmented needs a row around it: in a column its flex-1 collapses the height on a phone. */}
+      <TabBar className={D ? undefined : 'flex-row'}>
         <Segmented value={view} onChange={setInboxView} grow={!D} options={[{ id: 'verlauf', label: t('Verlauf'), testID: 'inbox-view-verlauf' }, { id: 'heute', label: t('Heute'), testID: 'inbox-view-heute' }]} />
       </TabBar>
       {view === 'heute' ? (
