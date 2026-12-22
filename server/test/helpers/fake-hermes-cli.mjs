@@ -19,8 +19,8 @@ const keys = key.split('.');
 // Like Hermes: a scalar `model` shorthand becomes { default: <it> } before a sub-key is written.
 if (keys[0] === 'model' && keys.length > 1 && typeof doc.get('model') === 'string') doc.set('model', doc.createNode({ default: doc.get('model') }));
 if (op === 'set') {
-  if (key === 'model.provider' && doc.getIn(['model', 'provider']) !== value) { doc.deleteIn(['model', 'base_url']); doc.deleteIn(['model', 'api_mode']); }
+  if (key === 'model.provider' && YAML.isMap(doc.get('model')) && doc.getIn(['model', 'provider']) !== value) { doc.deleteIn(['model', 'base_url']); doc.deleteIn(['model', 'api_mode']); }
   doc.setIn(keys, value);
-} else doc.deleteIn(keys);
+} else if (doc.hasIn(keys)) doc.deleteIn(keys);
 fs.writeFileSync(file, doc.toString());
 console.log(`✓ ${op} ${key}`);

@@ -6,15 +6,18 @@
 //          ace    the system bot's own profile (<served>-ace, ADR 0035)
 //          bot    any other profile that has been used (sessions in its state.db) or is a Hermes bot (profile.yaml
 //                 ui_meta.hermes-bots)
-//          unused a profile with no sessions and no bot entry, e.g. the leftover <served>-mat after the rename to Ace
+//          unused a profile with no sessions and no bot entry
+// A profile Hermes deleted (tombstone in profiles/.deleted) is not listed, even when its directory is still there.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseHermesYaml } from './library/fsutil.mjs';
 
-/** A Hermes profile name as Hermes allows it (and nothing that could be read as a path or a CLI flag). */
-export const PROFILE_NAME = /^[A-Za-z0-9][\w.-]{0,63}$/;
+/** A Hermes profile name as Hermes allows it (hermes_constants PROFILE_ID_RE; nothing that reads as a path or a flag). */
+export const PROFILE_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
+// What makes a directory under profiles/ a profile for Hermes (hermes_constants _PROFILE_IDENTITY_MARKERS).
+const MARKERS = ['config.yaml', '.env', 'SOUL.md', 'profile.yaml', 'auth.json', 'state.db'];
 
 const readYaml = (file) => { try { return parseHermesYaml(fs.readFileSync(file, 'utf8')) || {}; } catch { return null; } };
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
@@ -48,13 +51,25 @@ export function sessionStats(home) {
   } catch { return { sessions: 0, lastActive: null }; } finally { try { db?.close(); } catch { /* closed */ } }
 }
 
-/** Every profile of the Hermes root: the root itself ("default") and each profiles/<name> with a config.yaml. */
+/** profiles/<name> is a live Hermes profile: a valid id, no tombstone in profiles/.deleted, one of Hermes' identity files. */
+export function isProfileDir(root, name) {
+  if (!PROFILE_NAME.test(String(name || ''))) return false;
+  if (fs.existsSync(path.join(root, 'profiles', '.deleted', name))) return false;
+  return MARKERS.some((f) => fs.existsSync(path.join(root, 'profiles', name, f)));
+}
+
+/**
+ * Every profile of the Hermes root as Hermes sees it: the root itself ("default") and each profiles/<name> with a
+ * valid id and one of Hermes' identity files. A profile Hermes deleted or renamed keeps a tombstone in
+ * profiles/.deleted/<name>; its directory can stay behind as a shell (e.g. <served>-mat after the rename to
+ * Ace), but Hermes refuses to act on it, so it is no row here.
+ */
 export function profileHomes(root) {
   const out = [];
   if (fs.existsSync(path.join(root, 'config.yaml'))) out.push({ name: 'default', home: path.resolve(root) });
   let names = [];
   try { names = fs.readdirSync(path.join(root, 'profiles'), { withFileTypes: true }).filter((d) => d.isDirectory() && PROFILE_NAME.test(d.name)).map((d) => d.name).sort(); } catch { /* no profiles */ }
-  for (const n of names) if (n !== 'default' && fs.existsSync(path.join(root, 'profiles', n, 'config.yaml'))) out.push({ name: n, home: path.join(root, 'profiles', n) });
+  for (const n of names) if (n !== 'default' && isProfileDir(root, n)) out.push({ name: n, home: path.join(root, 'profiles', n) });
   return out;
 }
 

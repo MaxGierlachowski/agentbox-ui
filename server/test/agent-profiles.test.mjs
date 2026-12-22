@@ -34,13 +34,21 @@ async function hermesRoot(root) {
   db.close();
   write(path.join(root, 'profiles', 'default-mat', 'config.yaml'), 'skills: {}\n');
   write(path.join(root, 'profiles', '.hidden', 'config.yaml'), 'model: x\n');
+  // Deleted in Hermes (tombstone), its directory left behind as a shell: not a profile any more.
+  write(path.join(root, 'profiles', 'old-bot', 'config.yaml'), 'model: x\n');
+  write(path.join(root, 'profiles', '.deleted', 'old-bot'), 'deleted\n');
+  // No identity file (a cron heartbeat dir), and an id Hermes does not allow: not profiles either.
+  fs.mkdirSync(path.join(root, 'profiles', 'heartbeat', 'cron'), { recursive: true });
+  write(path.join(root, 'profiles', 'Upper.Case', 'config.yaml'), 'model: x\n');
+  // A profile with only a SOUL.md is one (no model yet).
+  write(path.join(root, 'profiles', 'fresh', 'SOUL.md'), 'New one.\n');
   return root;
 }
 
 test('the rows: kind, description, model and last session of every profile', async () => {
   const root = await hermesRoot(fs.mkdtempSync(path.join(os.tmpdir(), 'profiles-')));
   const rows = listProfiles(root, { served: 'default', ace: 'default-ace' });
-  assert.deepEqual(rows.map((r) => [r.name, r.kind]), [['default', 'main'], ['default-ace', 'ace'], ['research', 'bot'], ['support', 'bot'], ['default-mat', 'unused']]);
+  assert.deepEqual(rows.map((r) => [r.name, r.kind]), [['default', 'main'], ['default-ace', 'ace'], ['research', 'bot'], ['support', 'bot'], ['default-mat', 'unused'], ['fresh', 'unused']]);
   const by = Object.fromEntries(rows.map((r) => [r.name, r]));
   assert.deepEqual(by.default.model, { model: 'claude-opus-5-6', provider: 'anthropic' });
   assert.deepEqual(by.research.model, { model: 'some-model', provider: null });
@@ -52,6 +60,8 @@ test('the rows: kind, description, model and last session of every profile', asy
   assert.equal(by.research.lastActive, 2000);
   assert.equal(by.research.sessions, 1);
   assert.equal(profileHome(root, '../etc'), null);
+  assert.equal(profileHome(root, 'old-bot'), null);
+  assert.equal(by.fresh.model, null);
   assert.equal(profileHome(root, 'support'), path.join(root, 'profiles', 'support'));
   assert.equal(soulLine('# Title\n\n> quote line\n'), 'quote line');
   assert.equal(modelOf({ model: { model: 'x' } }).model, 'x');
@@ -109,8 +119,11 @@ test('through the server: model.options of each profile names that profile; a wr
     for (let i = 0; i < 200; i++) { if ((await api('/api/models')).status === 200) break; await new Promise((r) => setTimeout(r, 25)); }
     const list = await api('/api/hermes/profiles');
     assert.equal(list.status, 200);
-    assert.deepEqual(list.body.profiles.map((r) => r.name), ['default', 'default-ace', 'research', 'support', 'default-mat']);
+    assert.deepEqual(list.body.profiles.map((r) => r.name), ['default', 'default-ace', 'research', 'support', 'default-mat', 'fresh']);
     assert.equal(list.body.ace, 'default-ace');
+    // The board-tools MCP setup wrote into live profiles only: no config.yaml in the deleted shell or the cron dir.
+    assert.equal(fs.readFileSync(path.join(srv.home, 'hermes', 'profiles', 'old-bot', 'config.yaml'), 'utf8'), 'model: x\n');
+    assert.equal(fs.existsSync(path.join(srv.home, 'hermes', 'profiles', 'heartbeat', 'config.yaml')), false);
 
     const support = await api('/api/hermes/profiles/support/models');
     assert.deepEqual(support.body.providers[0].models, ['gpt-6', 'gpt-6-mini']);
@@ -125,6 +138,7 @@ test('through the server: model.options of each profile names that profile; a wr
     // An unserved profile: the gateway refuses, the row gets a 502 (no picker list, custom id only).
     assert.equal((await api('/api/hermes/profiles/default-mat/models')).status, 502);
     assert.equal((await api('/api/hermes/profiles/..%2Fx/models')).status, 404);
+    assert.equal((await api('/api/hermes/profiles/old-bot/model', { method: 'PUT', body: '{"model":"x"}' })).status, 404);
     assert.equal((await api('/api/hermes/profiles/nope/model', { method: 'PUT', body: '{}' })).status, 404);
 
     // A custom id the list does not show: written into support only.

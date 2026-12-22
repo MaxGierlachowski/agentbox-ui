@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { parseHermesYaml } from './library/fsutil.mjs';
+import { modelOf } from './hermes-profiles.mjs';
 
 const JOB_ID = /^[\w-]{1,80}$/;
 const KEY = /^[A-Za-z_][\w-]*(\.[\w-]+){0,6}$/;
@@ -221,9 +222,9 @@ export class HermesAdmin {
 
   /** The profile's model.default and model.provider as they are in its config.yaml now. */
   async model(profile) {
-    const [model, provider] = await Promise.all([this.configGet('model.default', profile), this.configGet('model.provider', profile)]);
-    const plain = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
-    return { model: plain(model), provider: plain(provider) };
+    // The whole `model` entry: Hermes also takes the scalar shorthand `model: <id>` (hermes-profiles.mjs modelOf).
+    const m = modelOf({ model: await this.configGet('model', profile) });
+    return { model: m?.model || null, provider: m?.provider || null };
   }
 
   /**

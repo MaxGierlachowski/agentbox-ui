@@ -440,6 +440,20 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   too, with the reason and confidence.
 - **Name:** one setting (default "Ace"); the Chat tab, Settings and push use it.
 
+## Agents (Hermes profiles and their default model)
+
+**Settings → Agents** lists every profile of the Hermes home: the main one, Ace's, the bot profiles and
+leftovers, each with its kind, a line about it (profile description or the first line of `SOUL.md`), the last
+session and its **default model** on the right. Decision: [ADR 0040](decisions/0040-agents-settings-profile-model-defaults.md).
+
+- **The list is the chat's list:** the picker shows Hermes' live `model.options` for that profile, so a new model
+  (e.g. one Hermes' static bot catalog does not know yet) can be made a profile's default at once.
+- **Custom model ID:** *Eigene Modell-ID …* takes an id and a provider the list does not show; a profile the
+  gateway cannot list models for gets only that.
+- **Written by Hermes:** `hermes config set model.provider/model.default` in that profile, read back, with
+  **undo** next to the row. Ace's row is the same value as the model in Settings → Ace.
+- Profiles are not created, renamed or deleted here, and SOUL.md is not edited.
+
 ## Plugins
 
 Additions you switch on in Settings → Plugins get their own tab next to Board and Inbox (phone bottom
@@ -488,6 +502,11 @@ connection, no Paseo package loaded, no chips, inbox filter, push switch, librar
   paseo-multi-account (with the number of accounts), and per profile the MCP entry, the bridge and the skill —
   green, or with the reason and a *Set up* button where Agentbox UI can do it (`paseo plugin install
   github:MaxGierlachowski/paseo-mcp`, retrying the bridge).
+- **Default model of Paseo agents:** not set from Agentbox UI. Paseo picks the provider catalog entry marked
+  `isDefault`; the override lives in `~/.paseo/config.json` (`agents.providers.<id>.models` /
+  `additionalModels` with `isDefault`, written by the daemon's config API), which is undocumented and would make
+  the read-only integration write Paseo's config ([ADR 0040](decisions/0040-agents-settings-profile-model-defaults.md#paseo)).
+  Claude Code's `settings.json` `model` is offered as a choice in Paseo but does not become the default.
 
 ### Mails
 

@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Bot, FolderKanban, Info, LayoutGrid, Palette, Smartphone, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, Bot, BotMessageSquare, FolderKanban, Info, LayoutGrid, Palette, Smartphone, type LucideIcon } from 'lucide-react-native'
 import type { Device } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
@@ -30,6 +30,7 @@ import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
 import { PluginsSection } from './PluginsSection'
 import { ProjectsSection } from './ProjectsSection'
 import { SystemBotSection, botName } from './SystemBotSection'
+import { AgentsSection } from './AgentsSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
 
 export const SECTION_META: Record<SettingsSection, { label: string; description: string; icon: LucideIcon }> = {
@@ -38,6 +39,8 @@ export const SECTION_META: Record<SettingsSection, { label: string; description:
   projects: { label: 'Projekte & Labels', description: 'Projekte, Labels und welcher Bot eine Karte übernimmt', icon: FolderKanban },
   // The system bot (ADR 0032): titled with its name (default "Ace", changeable in the section).
   bot: { get label() { return botName() }, description: 'Der System-Bot: was er beachtet, darf und gelernt hat', icon: Bot },
+  // Settings → Agents (ADR 0040): the Hermes profiles and their default model.
+  agents: { label: 'Agents', description: 'Die Hermes-Profile und ihr Standardmodell', icon: BotMessageSquare },
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
   connection: { label: 'Verbindung & Geräte', description: 'Backend, Verbindungsweg und gekoppelte Geräte', icon: Smartphone },
   plugins: { label: 'Plugins', description: 'Erweiterungen, die auf dem Backend laufen', icon: Blocks },
@@ -268,6 +271,7 @@ export function SectionContent({ section }: { section: SettingsSection }) {
       {section === 'board' && <BoardSection />}
       {section === 'projects' && <ProjectsSection />}
       {section === 'bot' && <SystemBotSection />}
+      {section === 'agents' && <AgentsSection />}
       {section === 'notifications' && <NotificationsSection />}
       {section === 'connection' && <ConnectionSection />}
       {section === 'plugins' && <PluginsSection />}
