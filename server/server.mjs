@@ -39,7 +39,7 @@ import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
 import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, NO_REPORT, parseAction } from './src/system-bot.mjs';
 import { HermesAdmin } from './src/hermes-admin.mjs';
-import { listProfiles, profileHome, PROFILE_NAME } from './src/hermes-profiles.mjs';
+import { listProfiles, profileContents, profileHome, PROFILE_NAME } from './src/hermes-profiles.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
 import { Outbox, queuedRow } from './src/outbox.mjs';
 import { callsOf } from './src/tool-calls.mjs';
@@ -161,6 +161,11 @@ const hermesAdmin = new HermesAdmin({
   homes: () => ({ served: HERMES_HOME, own: fs.existsSync(botProfile.home) ? botProfile.home : null }),
   // Settings → Agents (ADR 0040): any profile of this Hermes home by name.
   named: (name) => profileHome(hermesRoot(HERMES_HOME), name),
+  // Profile lifecycle (ADR 0042): run in the Hermes root; served, Ace's and default stay; Ace's SOUL is his Settings'.
+  root: () => hermesRoot(HERMES_HOME),
+  keep: () => [PROFILE, botProfile.name],
+  soulLocked: () => [botProfile.name],
+  backupDir: path.join(cfg.dataDir, 'profile-backups'),
 });
 // 0.12.1: Ace administers Agentbox UI itself too: settings, plugins, the served profile's skills (made on first use:
 // settings, the plugin host and the library exist by then).
@@ -1039,6 +1044,15 @@ const agentProfilesView = () => ({ served: PROFILE, ace: fs.existsSync(botProfil
 /** The hermes-admin address of a profile row: the served one, Ace's own (one source with Settings → Ace), or by name. */
 const adminProfile = (name) => (name === PROFILE ? 'served' : name === botProfile.name ? 'own' : `profile:${name}`);
 const profileModelOptions = new Map();
+// Bot labels a profile delete unlinked, by profile name: linked again when that profile is restored (ADR 0042).
+const unlinkedLabels = new Map();
+/** A profile lifecycle write: the change with its undo, then the rows as they are now. */
+async function profileWrite(res, fn) {
+  try {
+    const r = await fn();
+    return send(res, 200, { change: { kind: r.kind, target: r.target, before: r.before, after: r.after, undo: r.undo, ...(r.backup ? { backup: r.backup } : {}), ...(r.labels ? { labels: r.labels } : {}), ...(r.modelError ? { modelError: r.modelError } : {}) }, ...agentProfilesView() });
+  } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+}
 function profileOptions(name) {
   if (name === PROFILE) return modelOptionsCached();
   if (!profileModelOptions.has(name)) profileModelOptions.set(name, cachedModelOptions(async () => pickerOptions(await gateway.modelOptions(name))));
@@ -2922,9 +2936,65 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/hermes/profiles' || p.startsWith('/api/hermes/profiles/')) {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });
       if (p === '/api/hermes/profiles' && req.method === 'GET') return send(res, 200, agentProfilesView());
-      m = p.match(/^\/api\/hermes\/profiles\/([^/]+)\/(models|model)$/);
+      if (p === '/api/hermes/profiles' && req.method === 'POST') return profileWrite(res, async () => {
+        const body = await readJson(req);
+        const r = await hermesAdmin.profileCreate(body?.name, { description: body?.description, model: body?.model ? String(body.model).trim() : null, provider: body?.provider ? String(body.provider).trim() : null });
+        console.log(`agents: profile ${r.after.name} created${r.after.model ? ` with ${r.after.model}` : ''} (${actor})${r.modelError ? `; model not set: ${r.modelError}` : ''}`);
+        return r;
+      });
+      if (p === '/api/hermes/profiles/backups' && req.method === 'GET') return send(res, 200, { backups: hermesAdmin.profileBackups() });
+      m = p.match(/^\/api\/hermes\/profiles\/([^/]+)(?:\/(models|model|contents|soul|restore))?$/);
       const name = m ? decodeURIComponent(m[1]) : '';
+      if (m?.[2] === 'restore' && req.method === 'POST') return profileWrite(res, async () => {
+        const body = await readJson(req);
+        const r = await hermesAdmin.profileRestore(name, String(body?.backup || ''));
+        // The labels the delete unlinked point at the profile again.
+        for (const id of unlinkedLabels.get(name) || []) { try { if (labels.get(id) && !labels.get(id).profile) labels.update(id, { profile: name }); } catch { /* label changed */ } }
+        if (unlinkedLabels.delete(name)) labelsChanged();
+        console.log(`agents: profile ${name} restored from ${body.backup} (${actor})`);
+        return r;
+      });
       if (!m || !PROFILE_NAME.test(name) || !profileHome(hermesRoot(HERMES_HOME), name)) return send(res, 404, { error: 'no such Hermes profile' });
+      if (!m[2] && req.method === 'PATCH') return profileWrite(res, async () => {
+        const body = await readJson(req);
+        if (typeof body?.name === 'string' && body.name !== name) {
+          const r = await hermesAdmin.profileRename(name, body.name.trim());
+          profileModelOptions.delete(name);
+          // Bot labels follow the new name (Hermes migrates its own state; the labels are this backend's).
+          let moved = 0;
+          for (const l of labels.list()) if (l.profile === name) { labels.update(l.id, { profile: r.after.name }); moved++; }
+          if (moved) labelsChanged();
+          console.log(`agents: profile ${name} renamed to ${r.after.name}${moved ? `, ${moved} label(s) follow` : ''} (${actor})`);
+          return r;
+        }
+        if (body?.description !== undefined) {
+          const r = await hermesAdmin.profileDescribe(name, body.description);
+          console.log(`agents: description of ${name} changed (${actor})`);
+          return r;
+        }
+        throw Object.assign(new Error('name or description'), { status: 400 });
+      });
+      if (!m[2] && req.method === 'DELETE') return profileWrite(res, async () => {
+        const r = await hermesAdmin.profileDelete(name);
+        profileModelOptions.delete(name);
+        const ids = labels.list().filter((l) => l.profile === name).map((l) => l.id);
+        for (const id of ids) labels.update(id, { profile: null });
+        if (ids.length) { unlinkedLabels.set(name, ids); labelsChanged(); }
+        console.log(`agents: profile ${name} deleted, backup ${r.backup}${ids.length ? `, ${ids.length} label(s) unlinked` : ''} (${actor})`);
+        return { ...r, labels: ids.length };
+      });
+      if (m[2] === 'contents' && req.method === 'GET') {
+        return send(res, 200, { name, ...profileContents(profileHome(hermesRoot(HERMES_HOME), name)), labels: labels.list().filter((l) => l.profile === name).map((l) => l.name) });
+      }
+      if (m[2] === 'soul' && req.method === 'GET') {
+        try { return send(res, 200, hermesAdmin.soul(name)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+      }
+      if (m[2] === 'soul' && req.method === 'PUT') return profileWrite(res, async () => {
+        const body = await readJson(req);
+        const r = await hermesAdmin.setSoul(name, body?.text, { base: body?.base });
+        console.log(`agents: SOUL of ${name} saved (${Buffer.byteLength(r.after.text)} bytes, was ${Buffer.byteLength(r.before.text)}) (${actor})`);
+        return r;
+      });
       if (m[2] === 'models' && req.method === 'GET') {
         if (!gateway.connected) return send(res, 503, { error: 'Hermes gateway not connected' });
         try { return send(res, 200, await profileOptions(name)); } catch (err) { return send(res, 502, { error: err.message }); }

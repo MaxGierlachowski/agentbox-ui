@@ -5,7 +5,9 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.18.0 – 2026-12-22
+
+**Backend changed.**
 
 - **Support chat.** Settings → About → Support, "Help with connecting" on the pairing screen and the support page
   on GitHub Pages open a chat with the developer (self-hosted Chatwoot, no push; a new reply shows when the app
@@ -20,6 +22,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   default model (Paseo's catalog or a custom model ID), custom models, agent switches. Written through Paseo's
   config API (applied live), with a backup of its `config.json` and undo; models added by hand stay. Plugins can
   now add Settings sections of their own ([ADR 0041](docs/decisions/0041-plugin-settings-sections-and-paseo-config.md)).
+- **Settings → Agents: create, rename and delete profiles, edit their SOUL.** Through Hermes' own CLI with fixed
+  arguments; a delete names what goes and exports a backup first (restorable later), a rename takes bot labels
+  along, the SOUL editor refuses a file changed meanwhile and shows the last save as a diff; every change has
+  undo. The served profile and Ace's stay, Ace's SOUL is read-only here
+  ([ADR 0042](docs/decisions/0042-agents-profile-lifecycle-and-soul.md)).
+- The settings nav showed "Ace" after the bot was renamed; it follows the name again.
 - Settings → Ace showed "Standard" for a model the served profile's list does not contain; it shows the model now.
 - **The desktop DMG is signed with a Developer ID and notarized.** It opens with a double click, without the
   right-click → Open step. `release.yml` imports the certificate from `MACOS_DEVELOPER_ID_*` and notarizes with

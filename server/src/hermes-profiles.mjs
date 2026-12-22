@@ -104,3 +104,30 @@ export function profileHome(root, name) {
   if (!PROFILE_NAME.test(String(name || ''))) return null;
   return profileHomes(root).find((p) => p.name === name)?.home || null;
 }
+
+/** SKILL.md files under `dir`, a few levels deep (skills/<category>/<skill>/SKILL.md), symlinks not followed. */
+function countSkills(dir, depth = 0) {
+  let n = 0;
+  let entries = [];
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return 0; }
+  for (const e of entries) {
+    if (e.isFile() && e.name === 'SKILL.md') n++;
+    else if (e.isDirectory() && depth < 4 && !e.name.startsWith('.')) n += countSkills(path.join(dir, e.name), depth + 1);
+  }
+  return n;
+}
+
+/**
+ * What goes with a profile when it is deleted (the confirm dialog of Settings → Agents, ADR 0042): its sessions,
+ * memory files, skills and cron jobs, counted from its own files.
+ */
+export function profileContents(home) {
+  let memory = 0;
+  try { memory = fs.readdirSync(path.join(home, 'memories'), { withFileTypes: true }).filter((e) => e.isFile() && !e.name.startsWith('.')).length; } catch { /* none */ }
+  let crons = 0;
+  try {
+    const d = JSON.parse(fs.readFileSync(path.join(home, 'cron', 'jobs.json'), 'utf8'));
+    crons = (Array.isArray(d) ? d : Array.isArray(d?.jobs) ? d.jobs : Object.values(d?.jobs || {})).length;
+  } catch { /* none */ }
+  return { sessions: sessionStats(home).sessions, memory, skills: countSkills(path.join(home, 'skills')), crons };
+}
