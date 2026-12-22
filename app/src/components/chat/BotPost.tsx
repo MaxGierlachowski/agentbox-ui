@@ -158,13 +158,13 @@ export function BotPostBody({ item }: { item: QuickChat }) {
                 <Icon as={AlarmClock} size={14} tone="muted-foreground" /><Text>{t('Später')}</Text>
               </Button>
             )}
-            {asks && (
+            {asks && !bot.opensChat && (
               <Button variant="ghost" size="sm" disabled={!!busy} onPress={() => press('no', () => botPostChoice(item.id, 'no'))} testID={`bot-no-${item.id}`}>
                 <Icon as={X} size={14} tone="muted-foreground" /><Text>{t('Nein')}</Text>
               </Button>
             )}
           </View>
-          {asks && (
+          {asks && !bot.opensChat && (
             <Text className="text-xs text-muted-foreground" testID={`bot-hints-${item.id}`}>
               {t('Eigene Antwort = du schreibst {name} im Thread · Später = in {h} h nochmal · Nein = verwerfen und daraus lernen', { name: bot.name, h: hours })}
             </Text>

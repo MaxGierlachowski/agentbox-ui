@@ -5,6 +5,13 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Scripts can ask a question through the system bot.** `POST /api/system-bot/posts`
+  `{ message, details?, context?, urgent? }` writes one question as a post in the Chat tab: no card, no model run. The
+  reply opens a normal Hermes chat that carries `context`, so the agent there can finish what the script waits
+  for. `PUT /api/quick/:id/archive` takes a post away once it is resolved.
+
 ## 0.19.1 – 2026-12-22
 
 - **The app is called Agentbox.** The name shown in the app, on the home screen, in notifications, on the website and in
