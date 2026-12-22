@@ -46,6 +46,9 @@ test('Hermes renames the profile when it can; the backend only moves it when Her
 
   const old2 = path.join(root, 'work-mat');
   write(path.join(old2, 'config.yaml'), 'model: m\n');
-  assert.equal(migrateFromMat(old2, path.join(root, 'work-ace'), { rename: () => { throw new Error('unknown command'); } }), true);
+  const warnings = [];
+  assert.equal(migrateFromMat(old2, path.join(root, 'work-ace'), { rename: () => { throw new Error('unknown command'); }, warn: (m) => warnings.push(m) }), true);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /unknown command.*hermes profile migrate-identity work-mat work-ace/);
   assert.ok(fs.existsSync(path.join(root, 'work-ace', 'config.yaml')));
 });

@@ -7,6 +7,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **A failed rename of Ace's old profile is no longer silent.** When `hermes profile rename` fails, the backend log
+  names the reason and the command that finishes the move (`hermes profile migrate-identity <old> <new>`); Hermes gets
+  three minutes for it instead of one.
 - **Swipe to rate Ace's posts.** Right is 👍, left is 👎, in the feed and in *Heute*; the thumbs are larger, and the
   notice has *Rückgängig*. A rating never answers the post. `GET /api/feedback` now also exports how a post was answered.
 - **Scripts can ask a question through the system bot.** `POST /api/system-bot/posts`

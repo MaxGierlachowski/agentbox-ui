@@ -502,14 +502,21 @@ export function writeBotModel(home, choice, servedHome) {
  * Moves the bot's profile from the time it was called Mat to Ace's names, once: the directory `<profile>-mat`
  * becomes `<profile>-ace`, the old bundled skill `mat-basics` goes (ensureAceBasics puts `ace-basics` in its place),
  * the name in SOUL.md follows and the skill state keeps what Mat had patched. Memory stays as it is.
+ * When Hermes' own rename fails, `warn` gets the Hermes command that finishes the move.
  * Returns true when it moved the profile, false when there was nothing to move.
  */
-export function migrateFromMat(oldHome, home, { rename = () => false } = {}) {
+export function migrateFromMat(oldHome, home, { rename = () => false, warn = () => {} } = {}) {
   if (!fs.existsSync(oldHome) || fs.existsSync(home)) return false;
   // Hermes' own `hermes profile rename` first: it unroutes the old name from a running gateway, moves the
   // directory, re-keys its session state and asks the gateway to serve the new name. A bare directory move
   // leaves the gateway without the new profile (runs refused with profile_mismatch until it rescans).
-  try { rename(path.basename(oldHome), path.basename(home)); } catch { /* an older Hermes: move it ourselves */ }
+  const [from, to] = [path.basename(oldHome), path.basename(home)];
+  try { rename(from, to); } catch (err) {
+    // An older Hermes, or the rename failed: moved here. The warning names the command that finishes it.
+    const why = String(err.stderr || err.message).trim().split('\n').slice(-2).join(' ').slice(0, 400);
+    warn(`hermes profile rename ${from} ${to} failed (${why}); the profile directory is moved directly. `
+      + `Run "hermes profile migrate-identity ${from} ${to}" so its chats resume under the new name`);
+  }
   if (fs.existsSync(oldHome) && !fs.existsSync(home)) fs.renameSync(oldHome, home);
   fs.rmSync(path.join(home, 'skills', 'mat-basics'), { recursive: true, force: true });
   if (fs.existsSync(configFile(home)) && disabledSkills(home).has('mat-basics')) {
