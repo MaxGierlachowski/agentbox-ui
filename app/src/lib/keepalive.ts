@@ -32,8 +32,14 @@ function apply() {
     stopTimer = undefined
     if (!running && AppState.currentState === 'active') running = KeepAlive.start('Agentbox', text(n))
     else if (running) KeepAlive.update('Agentbox', text(n))
+  } else if (running && mode === 'off') {
+    // "Off" ends it at once, also while a chat still works or the 30 s are running.
+    clearTimeout(stopTimer)
+    stopTimer = undefined
+    KeepAlive.stop()
+    running = false
   } else if (running && !stopTimer) {
-    stopTimer = setTimeout(() => { stopTimer = undefined; if (!(mode === 'always' || working() > 0)) { KeepAlive.stop(); running = false } }, mode === 'off' ? 0 : 30_000)
+    stopTimer = setTimeout(() => { stopTimer = undefined; if (!(mode === 'always' || working() > 0)) { KeepAlive.stop(); running = false } }, 30_000)
   }
 }
 
