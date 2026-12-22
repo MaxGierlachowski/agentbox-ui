@@ -5,13 +5,13 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.20.0 – 2026-12-23
+
+**Backend changed.**
 
 - **New app icon.** The Agentbox box from the product page replaces the "H" everywhere: phone and desktop app, web app,
   menu bar, notifications, Android Automotive, store graphics and the brand in the app's header. Hermes' avatar in
   chats keeps its "H". All sizes come from one drawing (`store/graphics/src/icons.mjs`).
-**Desktop app only** (no backend change).
-
 - **The desktop app can update itself** ([docs/desktop-app-updates.md](docs/desktop-app-updates.md)): Tauri's
   updater checks 20 s after start and every 6 hours, shows "Agentbox X.Y.Z is available" with *Install and
   restart*, and installs only archives signed with the maintainer's key for exactly that version. Also *Check for
@@ -28,6 +28,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   `{ message, details?, context?, urgent? }` writes one question as a post in the Chat tab: no card, no model run. The
   reply opens a normal Hermes chat that carries `context`, so the agent there can finish what the script waits
   for. `PUT /api/quick/:id/archive` takes a post away once it is resolved.
+- **The "History / Today" switch in the phone inbox has its full height again.** It was squashed and covered the first
+  heading.
+- **Cards waiting for an approval say "Approval:" in English.** The label was always German ("Freigabe:").
 
 ## 0.19.1 – 2026-12-22
 

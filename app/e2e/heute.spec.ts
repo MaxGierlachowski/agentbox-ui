@@ -27,6 +27,8 @@ test('needs you: the inbox\'s own open count, tapping it opens Verlauf\'s "Brauc
 })
 
 test('reported today: one row per routine (its card), with a thumbs reaction that does not answer the post', async ({ page }) => {
+  // The demo's reports are up to two hours old: right after midnight they would be yesterday's.
+  await page.clock.setFixedTime(new Date('2026-12-14T10:20:00+01:00'))
   await openHeute(page)
   const routines = page.getByTestId('heute-routines')
   await expect(routines).toBeVisible()
