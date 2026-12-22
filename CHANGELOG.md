@@ -8,7 +8,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 ## Unreleased
 
 - **Scripts can ask a question through the system bot.** `POST /api/system-bot/posts`
-  `{ message, details?, context? }` writes one question as a post in the Chat tab: no card, no model run. The
+  `{ message, details?, context?, urgent? }` writes one question as a post in the Chat tab: no card, no model run. The
   reply opens a normal Hermes chat that carries `context`, so the agent there can finish what the script waits
   for. `PUT /api/quick/:id/archive` takes a post away once it is resolved.
 - **The desktop DMG is signed with a Developer ID and notarized.** It opens with a double click, without the

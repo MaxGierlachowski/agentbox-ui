@@ -696,9 +696,9 @@ export class SystemBot {
   }
 
   /** A question a script wants the user to answer (POST /api/system-bot/posts): one 'ask' post, no model run. */
-  async postScriptAsk({ message, details = null, chatContext = '' }) {
+  async postScriptAsk({ message, details = null, chatContext = '', urgent = false }) {
     const c = this.cfg;
-    const push = !inQuietHours(c.quietHours, new Date(this.now()));
+    const push = urgent || !inQuietHours(c.quietHours, new Date(this.now()));
     const postId = await this.postOne({ name: c.name, involve: 'ask', message, ...(details ? { details } : {}), chatContext, cardId: null, cardTitle: null, proposal: null, choices: [], actions: [], push, runId: null, reason: null });
     const key = `script:${postId}`;
     this.data.posts.push({ at: this.now(), key, postId, involve: 'ask', external: true });

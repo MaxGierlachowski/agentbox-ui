@@ -2066,7 +2066,7 @@ async function botPostChoice(id, choice, actor, arg = null) {
 }
 
 /**
- * A question from a script (POST /api/system-bot/posts): { message, details?, context? } becomes one post of the
+ * A question from a script (POST /api/system-bot/posts): { message, details?, context?, urgent? } becomes one post of the
  * bot that asks the user. `context` is not shown; it goes to the chat the user's reply opens.
  */
 async function scriptAskPost(body) {
@@ -2077,7 +2077,7 @@ async function scriptAskPost(body) {
   }
   const message = String(body?.message || '').trim();
   if (!message) return { status: 400, body: { error: 'message is required' } };
-  const id = await systemBot.postScriptAsk({ message, details: body.details || null, chatContext: body.context || '' });
+  const id = await systemBot.postScriptAsk({ message, details: body.details || null, chatContext: body.context || '', urgent: body.urgent === true });
   return { status: 201, body: { id } };
 }
 

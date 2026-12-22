@@ -68,6 +68,15 @@ test('a reply opens a normal chat with the question and the context', async () =
   assert.equal((await api(`/api/quick/${encodeURIComponent(id)}/archive`, { method: 'PUT' })).status, 404);
 });
 
+test('quiet hours hold the push back, an urgent question still pushes', async () => {
+  const set = await api('/api/settings', { method: 'PUT', json: { systemBot: { quietHours: { from: '00:00', to: '23:59' } } } });
+  assert.equal(set.status, 200);
+  await post({ message: 'Calm question?' });
+  await post({ message: 'Burning question?', urgent: true });
+  assert.match(srv.log(), /Calm question\?" \(quiet\)/);
+  assert.match(srv.log(), /Burning question\?"\n/);
+});
+
 test('a message is required, and the tools cannot write such posts', async () => {
   assert.equal((await post({ context: 'x' })).status, 400);
   assert.equal((await post({ message: 'x'.repeat(4001) })).status, 400);
