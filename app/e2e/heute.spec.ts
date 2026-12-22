@@ -4,6 +4,11 @@
 // Locale is de-DE (playwright.config.ts): assertions use the German demo strings.
 import { expect, test, type Page } from '@playwright/test'
 
+// "Reported today" compares the demo posts' times (minutes to hours ago) with today's date: between midnight
+// and 2 am the older posts fall on yesterday. A fixed midday keeps them all on one day.
+const FIXED = new Date('2026-12-01T12:00:00+01:00')
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(FIXED) })
+
 async function openHeute(page: Page, query = 'tab=inbox&bot=1') {
   await page.goto(`/demo?${query}`)
   await page.getByRole('tab', { name: 'Heute' }).click()

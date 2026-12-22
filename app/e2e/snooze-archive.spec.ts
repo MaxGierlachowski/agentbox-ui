@@ -25,14 +25,19 @@ const WEEKLY = 'Wochenbericht für das Team zusammenfassen'
 const LOGS = 'Logs vom Staging-Deploy prüfen'
 
 /** A long press (the phone's card and feed actions). */
+/** Long press, again until the card's or post's action menu is open (the pager can swallow a press after a tab tap). */
 async function longPress(page: Page, l: Locator) {
-  await expect(l).toBeVisible()
-  await page.waitForTimeout(400) // the pager may still be settling after a tab tap
-  const b = (await l.boundingBox())!
-  await page.mouse.move(b.x + 12, b.y + b.height / 2)
-  await page.mouse.down()
-  await page.waitForTimeout(900)
-  await page.mouse.up()
+  const menu = page.locator('[data-testid^="card-action-"], [data-testid^="quick-action-"]').filter({ visible: true }).first()
+  await expect(async () => {
+    await expect(l).toBeVisible()
+    await page.waitForTimeout(400) // the pager may still be settling after a tab tap
+    const b = (await l.boundingBox())!
+    await page.mouse.move(b.x + 12, b.y + b.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(900)
+    await page.mouse.up()
+    await expect(menu).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 15_000 })
 }
 
 test('board: snoozed cards are hidden by default; the filter shows them with their time and is remembered', async ({ page }) => {

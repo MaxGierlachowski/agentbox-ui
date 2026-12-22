@@ -29,14 +29,19 @@ const DAILY = 'Tägliche Zusammenfassung'
 const DOMAIN = 'Domain verlängern'
 const LOGS = 'Logs vom Staging-Deploy prüfen'
 
+/** Long press, again until the card's or post's action menu is open (the pager can swallow a press after a tab tap). */
 async function longPress(page: Page, l: Locator) {
-  await expect(l).toBeVisible()
-  await page.waitForTimeout(400) // the pager may still be settling after a tab tap
-  const b = (await l.boundingBox())!
-  await page.mouse.move(b.x + 12, b.y + b.height / 2)
-  await page.mouse.down()
-  await page.waitForTimeout(900)
-  await page.mouse.up()
+  const menu = page.locator('[data-testid^="card-action-"], [data-testid^="quick-action-"]').filter({ visible: true }).first()
+  await expect(async () => {
+    await expect(l).toBeVisible()
+    await page.waitForTimeout(400) // the pager may still be settling after a tab tap
+    const b = (await l.boundingBox())!
+    await page.mouse.move(b.x + 12, b.y + b.height / 2)
+    await page.mouse.down()
+    await page.waitForTimeout(900)
+    await page.mouse.up()
+    await expect(menu).toBeVisible({ timeout: 1500 })
+  }).toPass({ timeout: 15_000 })
 }
 
 async function context(browser: Browser, baseURL: string | undefined, scheme: (typeof SCHEMES)[number], form: keyof typeof FORMS) {
