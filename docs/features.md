@@ -379,7 +379,8 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
   outputs shortened), `card_create` (prompt, title, model; `draft: true` only creates), `thread_send`,
   `thread_interrupt`, `card_move` (`new`, `doing`, `waiting`, `done`, `auto`), `card_archive` (and
   `restore`), `card_snooze` (`until`, `minutes` or `cancel`), `chat_list` and `chat_start` (the Chat tab,
-  never board cards), `agents_list` and `agent_timeline`, `inbox_read`.
+  never board cards), `agents_list` and `agent_timeline`, `inbox_read`, `project_list`. `card_create` and
+  `chat_start` take a `project` (name or id); an unknown one is an error that lists the projects.
 - **Always there:** Agentbox UI writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
   of every profile, on start and every few seconds after (a new profile has it at once). Missing, switched
   off or changed, it is put back; the rest of the file and its comments stay. There is no switch to turn it
