@@ -72,7 +72,7 @@ for (const form of ['desktop', 'phone'] as const) {
     const ctx = await browser.newContext({ ...FORMS[form], locale: 'de-DE', baseURL, colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' })
     const page = await ctx.newPage()
     await page.goto('/demo?tour=1')
-    const tabs = ['tab-board', 'tab-chat', 'tab-inbox', 'tab-library', form === 'phone' ? 'tab-plugins' : 'tab-plugin:']
+    const tabs = ['tab-board', 'tab-chat', 'tab-inbox', 'tab-library', form === 'phone' ? 'tab-more' : 'tab-plugin:']
     for (const [i, id] of tabs.entries()) {
       await expect(page.getByTestId(`tour-step-${i + 1}`)).toBeVisible({ timeout: 20_000 })
       // The coach mark's arrow side faces the tab: under a header tab, above a bottom tab.

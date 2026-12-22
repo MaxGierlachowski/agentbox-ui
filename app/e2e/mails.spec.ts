@@ -101,7 +101,7 @@ test('phone: the Mails tab, a thread, feedback and the send confirmation', async
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   await page.goto('/demo?tab=plugin:mails')
   // Phone: the plugin tab sits in the Plugins tab's sheet; the deep link marks Plugins.
-  await expect(page.getByTestId('tab-plugins')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-selected', 'true')
   // All five new threads analysed: Waiting holds them and the draft from before.
   await expect(page.getByRole('tab', { name: 'Waiting 5' })).toBeVisible({ timeout: 20_000 })
   await page.getByRole('tab', { name: 'Waiting 5' }).tap()
@@ -129,7 +129,7 @@ test('phone: Settings → Plugins with Mails', async ({ browser }, info) => {
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   await page.goto('/demo?tab=plugin:mails')
   // Phone: the plugin tab sits in the Plugins tab's sheet; the deep link marks Plugins.
-  await expect(page.getByTestId('tab-plugins')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('button', { name: 'Einstellungen' }).tap()
   await page.getByTestId('settings-nav-plugins').tap()
   await expect(page.getByTestId('plugin-row-mails')).toContainText('Mails')
@@ -213,7 +213,7 @@ test('phone: the new Mails settings', async ({ browser }, info) => {
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   await page.goto('/demo?tab=plugin:mails')
   // Phone: the plugin tab sits in the Plugins tab's sheet; the deep link marks Plugins.
-  await expect(page.getByTestId('tab-plugins')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('button', { name: 'Einstellungen' }).tap()
   await page.getByTestId('settings-nav-plugins').tap()
   await page.getByTestId('plugin-row-mails').getByRole('button', { name: 'Mails Einstellungen' }).tap()

@@ -1,19 +1,23 @@
-// The home tabs: board, the Chat tab (ADR 0022), inbox and the Skills & MCPs library, then one tab per tab of every switched-on plugin (in catalog order).
-// One list for the phone's bottom bar, the desktop header, the ⌘ shortcuts and the command palette.
+// The home tabs: board, the Chat tab (ADR 0022), inbox, the Skills & MCPs library and the artifacts of all chats
+// (ADR 0044), then one tab per tab of every switched-on plugin (in catalog order).
+// One list for the phone's bottom bar, the desktop header, the ⌘ shortcuts and the command palette. `more`: on the
+// phone the tab sits in the More sheet (lib/bottom-bar.ts), not in the bar.
 import { useMemo } from 'react'
-import { Blocks, Inbox, LayoutGrid, MessagesSquare, type LucideIcon } from 'lucide-react-native'
+import { Blocks, Files, Inbox, LayoutGrid, MessagesSquare, type LucideIcon } from 'lucide-react-native'
 import { parsePluginTab, type PluginInfo } from '@shared/plugins'
 import type { Tab } from './store'
 import { useStore } from './store'
 import { pluginIcon } from './plugins'
+import { t } from './i18n'
 
-export type TabDef = { id: Tab; label: string; icon: LucideIcon; plugin?: string; tab?: string }
+export type TabDef = { id: Tab; label: string; icon: LucideIcon; plugin?: string; tab?: string; more?: boolean }
 
 const BUILTIN: TabDef[] = [
   { id: 'board', label: 'Board', icon: LayoutGrid },
   { id: 'chat', label: 'Chat', icon: MessagesSquare },
   { id: 'inbox', label: 'Inbox', icon: Inbox },
   { id: 'library', label: 'Skills & MCPs', icon: Blocks },
+  { id: 'artifacts', label: t('Artefakte'), icon: Files, more: true },
 ]
 
 /** Plugin tabs show while a plugin is switched on (also in setup or error, so the tab can say why). */
