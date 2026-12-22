@@ -1,6 +1,6 @@
 # Releasing
 
-Two kinds of release: an **Agentbox UI release** `vX.Y.Z` (backend, web app and desktop app, on GitHub
+Two kinds of release: an **Agentbox release** `vX.Y.Z` (backend, web app and desktop app, on GitHub
 Releases; [below](#release-vxyz)), and the **phone app** in Google Play and the App Store under **your
 own** accounts (the rest of this document). Nothing here needs a service of the project: every account,
 key and listing is yours.
@@ -37,14 +37,14 @@ One version for everything in the repository (semver; pre-releases `X.Y.Z-rc.N`)
    - `agentbox-ui-web-X.Y.Z.zip` + `.sha256`: the static web app for any host, base path `/` (another
      path: `node app/scripts/web-base.mjs <dir> /path`).
 5. **Desktop app:** the `dmg` job of `release.yml` builds it on a macOS runner (Apple silicon, signed
-   with the Developer ID and notarized, [Desktop app (macOS)](#desktop-app-macos)) and attaches `Agentbox-UI-vX.Y.Z-aarch64.dmg` and its `.sha256` to the same draft, the asset
+   with the Developer ID and notarized, [Desktop app (macOS)](#desktop-app-macos)) and attaches `Agentbox-vX.Y.Z-aarch64.dmg` and its `.sha256` to the same draft, the asset
    name agentbox's installer pins. To build it by hand on a Mac with Node 24, Rust and Xcode's command
    line tools:
 
    ```bash
    cd desktop-app && npm ci && npm run build     # web export, sidecar, tauri build, sign-adhoc.sh → DMG
-   f=Agentbox-UI-vX.Y.Z-aarch64.dmg
-   cp "src-tauri/target/release/bundle/dmg/Agentbox UI_X.Y.Z_aarch64.dmg" "$f"
+   f=Agentbox-vX.Y.Z-aarch64.dmg
+   cp "src-tauri/target/release/bundle/dmg/Agentbox_X.Y.Z_aarch64.dmg" "$f"
    shasum -a 256 "$f" > "$f.sha256"
    gh release upload vX.Y.Z "$f" "$f.sha256" --clobber
    ```
@@ -83,7 +83,9 @@ to the store version: uninstall them first.
   "Hermes Client for Hermes Agent", "Companion for Hermes Agent", "ERMIS - Client for Hermes", "Hermex",
   "HermesPilot", "Hermes Conduit", "Hermes HQ"; Play: "Hermes Agent WebUI", "Pomelu for Hermes Agent",
   "Hermes-Relay", "Hermes Mobile: AI Agent Leash", …). Apple lets the pattern through.
-- No store app is called exactly "Agentbox UI". The npm name `agentbox-ui` is taken (an empty placeholder
+- The name "Agentbox" is not unique (checked 2026-12-22): the App Store has "Agentbox: AI Agent Inbox", an
+  unrelated inbox for coding agents, and Google Play has several apps called "AgentBox". Our titles keep the
+  "for Hermes Agent" suffix. The npm name `agentbox-ui` is taken (an empty placeholder
   from 2024), so the backend is not published to npm under that name.
 - Other risks: "HERMES" is a famous mark of Hermès International, there is a pending US application
   "HERMES" for AI chatbot software (class 9/42), and React Native's JavaScript engine is called Hermes.
@@ -329,8 +331,8 @@ with a double click, without Gatekeeper's warning.
    The first Developer ID build replaces the ad-hoc identity: users are asked once more for
    microphone, camera, notifications and Keychain access; after that the decisions stay across updates
    (same Team ID + identifier).
-4. **Check**: `spctl -a -vvv -t open --context context:primary-signature Agentbox-UI-vX.Y.Z-aarch64.dmg`
-   and `spctl -a -vvv "Agentbox UI.app"` say "Notarized Developer ID".
+4. **Check**: `spctl -a -vvv -t open --context context:primary-signature Agentbox-vX.Y.Z-aarch64.dmg`
+   and `spctl -a -vvv "Agentbox.app"` say "Notarized Developer ID".
 5. **Universal binary** (Intel + Apple silicon): `rustup target add x86_64-apple-darwin`,
    `tauri build --target universal-apple-darwin`, and a universal Node binary for the sidecar
    (`lipo -create` of the arm64 and x64 builds).

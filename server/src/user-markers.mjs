@@ -29,7 +29,7 @@ const NOTICE_PREFIXES = [
   [/^\[ASYNC DELEGATION (?:BATCH )?COMPLETE/, 'delegation'],
   [/^\[CONTEXT COMPACTION/, 'compaction'],
   [/^\[IMPORTANT: You are running as a scheduled cron job/, 'scheduled'],
-  // Agentbox UI continues a chat whose usage limit is over (server.mjs continueWork, src/agent-limit.mjs);
+  // Agentbox continues a chat whose usage limit is over (server.mjs continueWork, src/agent-limit.mjs);
   // chats from before 0.9.0 carry the old product name.
   [/^\[(?:Agentbox|Hermes) UI: usage limit over/, 'limit'],
   // The hermes-paseo-bridge plugin's wake-up notice (paseo_bridge/messages.py HEADER); inject_message

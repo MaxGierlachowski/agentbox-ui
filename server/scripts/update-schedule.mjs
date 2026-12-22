@@ -75,11 +75,11 @@ ${args.map((a) => `    <string>${xml(a)}</string>`).join('\n')}
 `;
   }
   if (opts.kind === 'systemd-service') {
-    return ['[Unit]', 'Description=Agentbox UI update to the newest release', 'After=network-online.target', '',
+    return ['[Unit]', 'Description=Agentbox update to the newest release', 'After=network-online.target', '',
       '[Service]', 'Type=oneshot', `WorkingDirectory=${word(dir)}`, `ExecStart=${args.map(word).join(' ')}`, ''].join('\n');
   }
   const hh = String(opts.hour).padStart(2, '0'), mm = String(opts.minute).padStart(2, '0');
-  return ['[Unit]', 'Description=Daily Agentbox UI update', '', '[Timer]', `OnCalendar=*-*-* ${hh}:${mm}:00`,
+  return ['[Unit]', 'Description=Daily Agentbox update', '', '[Timer]', `OnCalendar=*-*-* ${hh}:${mm}:00`,
     'RandomizedDelaySec=30min', 'Persistent=true', '', '[Install]', 'WantedBy=timers.target', ''].join('\n');
 }
 

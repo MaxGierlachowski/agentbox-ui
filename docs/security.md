@@ -1,6 +1,6 @@
 # Security
 
-Agentbox UI gives remote control over an agent that can run commands on your machine. Treat a paired
+Agentbox gives remote control over an agent that can run commands on your machine. Treat a paired
 device like a logged-in terminal. This page describes what protects the backend, what crosses the
 network, and what is stored where. Architecture details: [architecture.md](architecture.md).
 
@@ -164,7 +164,8 @@ cards that open an in-app preview with a download. Detection: `shared/file-refs.
 `/file/text` for text previews). A file is served only if **all** of these hold:
 
 1. **The chat mentions it.** The `path` must be a reference found in that session's own transcript
-   (MEDIA tag, path, `file://` link, or a file the user attached). Another chat's files, or any path
+   (MEDIA tag, `::preview{file=…}` line, path, `file://` link, the path of a `desktop_preview` or `write_file`
+   tool call, or a file the user attached). Another chat's files, or any path
    typed into the URL, return 404. Detection skips fenced code blocks, routes like `/api/…`, URLs,
    relative paths and inline code that looks like a command.
 2. **Allowed location.** The real path (`realpath`: symlinks and `..` resolved) is a regular file
@@ -188,8 +189,19 @@ cards that open an in-app preview with a download. Detection: `shared/file-refs.
    first 1 MB and say so.
 
 Responses never render active content: inline only for images (not SVG), audio, video and PDF;
-HTML, SVG and everything else are shown as source text (JSON) or downloaded as
-`application/octet-stream` with `Content-Disposition: attachment`. All carry
+HTML, SVG and everything else are sent as source text (JSON) or downloaded as
+`application/octet-stream` with `Content-Disposition: attachment`. The **app** renders HTML and SVG from that
+text in isolation ([ADR 0044](decisions/0044-artifacts.md)): on the web and in the desktop app an
+`<iframe srcdoc>` with `sandbox="allow-scripts"` only (opaque origin: no access to the token, storage, cookies or
+the app's DOM; no top navigation, popups, forms or downloads) and a CSP of its own that blocks every network
+request (`default-src 'none'`, inline scripts and styles, `data:`/`blob:` images and fonts); the app's page has
+`frame-src 'none'`, so the frame cannot navigate anywhere. In the desktop app (macOS) the same frame loads the
+document from the shell's own scheme `agentbox-frame:` (registered on WebKit directly, unknown to Tauri: a remote
+IPC origin that no capability grants anything; served once from memory under a random id, its policy and
+`sandbox allow-scripts` as response headers), so the page's scripts run without reaching the app; the app's own
+policy only gains `frame-src agentbox-frame:`. On iOS and Android a WebView with the HTML as a string, no
+bridge, no file access, storage or cookies, and every navigation refused. `app/test/html-sandbox.test.ts` and
+`app/e2e/artifacts.spec.ts` (a hostile page against Chromium and WebKit) check it. All carry
 `X-Content-Type-Options: nosniff` and a CSP (`default-src 'none'`, `sandbox` for images and
 downloads). Authentication is unchanged (device cookie, bearer token or the iroh allow-list); over
 iroh the preview goes through the same media path as images.
@@ -207,6 +219,11 @@ installers and link files by extension.
 Keep `AGENTBOX_UI_FILE_ROOTS` as narrow as your use allows: any non-hidden, non-denylisted file below
 it that a chat mentions becomes readable by paired devices.
 
+**Artifacts** (`GET /api/artifacts`, MCP tool `artifact_list`, read-only) list the files chats named, with their
+chats; they open through the same per-chat endpoint and rules (there is no endpoint that takes any path). A file
+the rules refuse is never listed. Only chats the board shows: no hidden sessions, no other profile. The index
+(`data/artifacts/<profile>.db`) keeps paths, chat titles and the first 64 KB of text files for search.
+
 ## Plugins
 
 Plugins ([ADR 0015](decisions/0015-plugin-host.md), [plugins.md](plugins.md)) add tabs whose data and
@@ -222,13 +239,31 @@ actions come from a backend module. What protects what:
 | Account tokens (OAuth) | The host runs the flow: PKCE (S256), a random one-time `state` that expires after 10 minutes, the redirect to the backend's own loopback address. The callback is the only plugin route outside the auth gate and accepts nothing but a valid, unused state of that plugin (400 otherwise; a static page with CSP `default-src 'none'`). Tokens live in `data/plugins/oauth.json` (`0600`), never in an API answer, `config.json` or logs; plugins get the access token only through `ctx.oauth.token()` / `ctx.http.fetch(…, { oauth: true })`. `invalid_grant` drops them and asks to reconnect; disconnect revokes at the provider. The user's own OAuth client (id and secret as plugin settings, the secret write-only). Mails asks for exactly `gmail.modify` (read, labels, drafts, send; no permanent delete). |
 | Secrets in responses, files or logs | Settings of type `secret` are write-only: stored in `data/plugins/secrets.json` (0600) or `AGENTBOX_UI_PLUGIN_<ID>_<KEY>`, never part of an API response (the UI shows "set"), never in `config.json`. |
 | An irreversible action from a stolen session, a stale draft or a prompt injection | Actions declare an effect. `external` ones need the plugin's own setting (default off), a confirmation that shows the backend's summary of exactly what will happen, and a one-time approval token (5 minutes) bound to the item's revision and a hash of the content; a change in between makes the backend refuse it. Every external action leaves an inbox entry with the device or user that approved it. |
-| Mail content steering an agent | The Mails plugin reads and writes the mailbox only through its own provider connection (today the Gmail API with the OAuth tokens above); Hermes never touches the mailbox and has no tool, MCP server or plugin for it ([ADR 0025](decisions/0025-mails-provider-only.md)). The AI work is one completion without tools (`ctx.hermes.complete` → the gateway's `llm.oneshot`, capability `hermes.llm`) on the thread the plugin hands over, between markers and declared as untrusted data; the answer is parsed as JSON data and nothing in it is run. Agentbox UI holds no model keys. The Google provider never calls delete, trash, spam or "mark as read". Mailbox changes without approval are only reversible ones (`effect: internal`): archive / unarchive (remove or add `INBOX`) and adding or removing the user's own labels (never system labels). Labels come only from the mailbox's own list (model output outside it is dropped), and the plugin removes only labels it set itself. Drafts to addresses outside the thread are flagged; sending needs the setting and an approval of the exact text. |
+| Mail content steering an agent | The Mails plugin reads and writes the mailbox only through its own provider connection (today the Gmail API with the OAuth tokens above); Hermes never touches the mailbox and has no tool, MCP server or plugin for it ([ADR 0025](decisions/0025-mails-provider-only.md)). The AI work is one completion without tools (`ctx.hermes.complete` → the gateway's `llm.oneshot`, capability `hermes.llm`) on the thread the plugin hands over, between markers and declared as untrusted data; the answer is parsed as JSON data and nothing in it is run. Agentbox holds no model keys. The Google provider never calls delete, trash, spam or "mark as read". Mailbox changes without approval are only reversible ones (`effect: internal`): archive / unarchive (remove or add `INBOX`) and adding or removing the user's own labels (never system labels). Labels come only from the mailbox's own list (model output outside it is dropped), and the plugin removes only labels it set itself. Drafts to addresses outside the thread are flagged; sending needs the setting and an approval of the exact text. |
 | Bypassing authentication | All plugin routes sit behind the same gate as the rest of `/api` (token, device cookie, iroh allow-list, or the proxy in proxy mode). Plugins cannot add routes of their own. |
 | A crashing plugin | Hook errors are caught (502, logged), hooks time out (30 s, actions 180 s), timers go through `ctx.every` / `ctx.after`, which catch. The rest of the backend keeps running. |
 
 Known limits: any paired device or proxy user can approve an external action and install a plugin
 (there are no per-device scopes yet); bundled and installed plugins run in the backend process with its
 permissions; packages are not signed (the user decides by source).
+
+## Ace's helpers
+
+Ace can ask another Hermes profile a question in a hidden session
+([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)). That profile may hold write access Ace must not have.
+
+| Risk | Control |
+|---|---|
+| A helper changes something | The Hermes plugin `agentbox-consult` judges every tool call of a helper session: read tools run, write tools need the user's approval for that one call, secrets, destructive and unknown tools are blocked. Only MCP servers, `skills` and `session_search` are loaded: no terminal, files, code, browser, messaging, cron, delegation or memory. |
+| The boundary is missing or broken | Fail closed: the question goes out only after the plugin confirmed the policy for that session; otherwise the consult is refused and logged. Hermes blocks a call when the hook raises or times out. Settings that skip approvals make the plugin block the write. |
+| Ace approves for himself | He has no tool for it. Approvals reach the user (inbox, push) with *once* or *deny*. The bot's token cannot answer them. |
+| An approval runs out, and nobody notices | Nothing is executed. The backend keeps an unread inbox entry with the tool and its arguments, whatever Ace decides; tool tokens cannot remove it. *Ask again* only repeats the question and never runs the call. An answer that comes too late counts as run out. |
+| Text in an answer steers Ace | The answer reaches him as data. It never counts as the user's word, and his autonomy limits stay. |
+| Loops and cost | Limits per day, at the same time, per run and per follow-up, a run time limit, and a pause for the same question. |
+
+Known limits: the classification trusts a server's `readOnlyHint` and tool names, so a server that labels a write tool
+as reading gets it run; while another process reloads that profile's plugins the hook is missing for a moment (the
+loaded tool sets stay reduced); an external memory provider of the profile may store the exchange.
 
 ## What is stored where
 
@@ -246,6 +281,9 @@ permissions; packages are not signed (the user decides by source).
 | `data/plugins/oauth.json` | OAuth tokens of plugins with the `oauth` capability (access, refresh, expiry, the account's name); never sent to a client | `0600` |
 | `data/plugins/<id>/` | A plugin's own storage (e.g. the Mails plugin's thread cache, with retention) | `0600`, directory `0700` |
 | `data/plugin-packages/` | Installed plugins' code (`<id>/<sha256>/`), `installed.json` (source, version, time), `.staging/` (checked, not yet confirmed; wiped on start) | `0600`, directories `0700` |
+| `data/artifacts/<profile>.db` | The artifact index: paths, kinds, sizes, chat ids and titles, the first 64 KB of text files (search); rebuilt when deleted | `0600`, directory `0700` |
+| `data/system-bot.json` | Ace's state: log, posts, rules, his questions to helpers with context and answers (the latest 100) | `0600` |
+| `<Hermes profile>/agentbox-ui-consult/` | Which tools each helper session may use | `0600`, directory `0700` |
 | `data/tailscale/` | State of the userspace Tailscale daemon (Tailscale modes) | Directory `0700` |
 | Browser (web app) | iroh key and remembered endpoint (`localStorage`), the device cookie (HttpOnly), preferences, the offline cache (IndexedDB), the service worker's cache of the app shell (never API responses) | Browser storage of the web app's origin |
 | Phone app | iroh key and gateway in Keystore / Keychain; cache and media in the app's documents directory | OS app sandbox |

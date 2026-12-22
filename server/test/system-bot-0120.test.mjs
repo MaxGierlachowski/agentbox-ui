@@ -386,7 +386,7 @@ test('hermes admin: config keys with credentials and the bot\'s own guardrails a
 test('replay harness: the dry-run prompt has no tools; the first 8 generic cases with typical answers end as expected', async () => {
   const { replayPrompt, evaluate } = await import('../src/ace-replay.mjs');
   const { cases } = JSON.parse(fs.readFileSync(new URL('./fixtures/ace-replay.json', import.meta.url), 'utf8'));
-  assert.equal(cases.length, 12);
+  assert.equal(cases.length, 14);
   assert.match(replayPrompt(cases[0]), /DRY RUN: this session has no tools at all/);
   // What 0.11.2 answered (a status report, an FYI, a list relayed, a stale question) and what 0.12 expects.
   const canned = {

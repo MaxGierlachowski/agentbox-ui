@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Agentbox UI",
-  "version": "0.17.4",
+  "productName": "Agentbox",
+  "version": "0.19.1",
   "identifier": "io.github.hermes-ui.desktop",
   "build": {
     "frontendDist": "../dist-web",
@@ -15,7 +15,7 @@
       {
         "label": "main",
         "create": false,
-        "title": "Agentbox UI",
+        "title": "Agentbox",
         "width": 1440,
         "height": 900,
         "minWidth": 420,
@@ -38,6 +38,7 @@
         "img-src": "'self' data: blob: http://127.0.0.1:* http://localhost:*",
         "media-src": "'self' data: blob: http://127.0.0.1:* http://localhost:*",
         "font-src": "'self' data:",
+        "frame-src": "agentbox-frame:",
         "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:* http://localhost:* https: wss: blob: data:"
       },
       "dangerousDisableAssetCspModification": [

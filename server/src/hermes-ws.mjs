@@ -10,11 +10,11 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { EventEmitter } from 'node:events';
 
-function control(socketPath, verb, params) {
+function control(socketPath, verb, params, timeoutMs = 5000) {
   return new Promise((resolve, reject) => {
     const sock = net.createConnection(socketPath);
     let buf = '';
-    const timer = setTimeout(() => { sock.destroy(); reject(new Error(`control ${verb}: timeout`)); }, 5000);
+    const timer = setTimeout(() => { sock.destroy(); reject(new Error(`control ${verb}: timeout`)); }, timeoutMs);
     sock.on('connect', () => sock.write(`${JSON.stringify({ protocol: 1, id: 1, verb, ...(params ? { params } : {}) })}\n`));
     sock.on('data', (d) => {
       buf += d;
@@ -79,6 +79,11 @@ export class HermesGateway extends EventEmitter {
   /** Asks a multiplexing gateway to serve what is under profiles/ now (what `hermes profile create` sends). */
   rescanProfiles() {
     return control(this.controlSocket, 'rescan-profiles');
+  }
+
+  /** Asks the gateway to load the plugins of the Hermes home `home` as they are on disk now (no restart). */
+  reloadPlugins(home) {
+    return control(this.controlSocket, 'reload-plugins', { home }, 60000);
   }
 
   async ticket(purpose, scope) {
@@ -192,8 +197,9 @@ export class HermesGateway extends EventEmitter {
    * `cwd`: the session's working directory (a project's folder, ADR 0038); else the home directory.
    * `toolsets`: an explicit list of toolsets for the session; `[]` = no tools at all, no MCP servers either
    * (Hermes: an explicitly empty list means zero toolsets, gateway/session_policy.py _resolve_toolsets).
+   * `timeoutMs`: the first session of a profile after a gateway start can take longer than a plain call.
    */
-  async createSession({ title, model, provider, profile, hidden = false, toolsets, cwd } = {}) {
+  async createSession({ title, model, provider, profile, hidden = false, toolsets, cwd, timeoutMs } = {}) {
     const snap = await this.call('session.create', {
       source: 'gui',
       // A project's chat runs in the project's folder (ADR 0038): an explicit pick, so it wins over a profile's terminal.cwd.
@@ -206,7 +212,7 @@ export class HermesGateway extends EventEmitter {
       ...(Array.isArray(toolsets) ? { toolsets: [...toolsets] } : {}),
       request_id: randomUUID(),
       client: { name: 'hermes-ui', version: '0.1.0' },
-    }).catch((err) => {
+    }, timeoutMs).catch((err) => {
       if (err.code === -32602) err.status = 400;
       throw err;
     });
@@ -220,8 +226,10 @@ export class HermesGateway extends EventEmitter {
   // seconds on the gateway side), so the picker lists what that profile can use. The socket is already
   // bound to that profile by its session ticket (profile_id), so no params: ModelOptionsParams only knows
   // `profile` (a profile name) and rejects unknown fields such as `profile_id` with invalid_params.
-  async modelOptions() {
-    return this.call('model.options', {}, 60000);
+  // `profile` given (Settings → Agents, ADR 0040): that sibling profile's inventory; the gateway routes a request
+  // to a sibling only when it names it, so this call names it every time.
+  async modelOptions(profile) {
+    return this.call('model.options', profile ? { profile } : {}, 60000);
   }
 
   // Subscribes this socket to the session's live events; the snapshot carries pending prompts.

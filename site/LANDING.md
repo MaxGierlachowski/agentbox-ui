@@ -48,7 +48,7 @@ meant for the web app:
 | Situation | Bar | Button goes to |
 |---|---|---|
 | pairing link at the root (`#iroh=…&pair=…`, backend `AGENTBOX_UI_URL` without `/app`) | "You opened a pairing link …" | `app/` + the fragment ("Continue pairing in the app") |
-| installed app from before the move (`display-mode: standalone` etc., iOS `navigator.standalone`) | "The Agentbox UI web app moved to /app/." | `app/` + query |
+| installed app from before the move (`display-mode: standalone` etc., iOS `navigator.standalone`) | "The Agentbox web app moved to /app/." | `app/` + query |
 | this browser holds a pairing (`localStorage` `hermes-ui.target`, or the old `hk_remote`) | "This browser is paired …" | `app/` ("Open your board") |
 | app route from history or a bookmark (`#/board`, `#/inbox/…`) | "Looking for the web app? …" | `app/` + the route |
 

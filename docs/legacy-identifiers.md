@@ -1,6 +1,7 @@
 # Legacy identifiers
 
-Agentbox UI was called **Hermes UI** up to 0.8.0. The rename (0.9.0) changed every name a person sees
+The app is called **Agentbox** (repo, package and CLI: `agentbox-ui`). It was called **Hermes UI** up to
+0.8.0 and **Agentbox UI** up to 0.18.0. The first rename (0.9.0) changed every name a person sees
 (app and window names, texts, docs, store listings, release assets, the CLI, `AGENTBOX_UI_*` variables)
 but kept the identifiers below. Changing them would make the desktop app and the phone apps install as
 new apps instead of updates and lose their pairing and settings, or break existing setups. Leave them
@@ -23,6 +24,8 @@ as they are.
 | `hermes-ui` (client names) | `server/src/hermes-ws.mjs` (gateway `identify`), `server/src/paseo.mjs` (`clientId`), `server/src/paseo-mcp-source.mjs` (MCP client) | How the backend introduces itself to the Hermes gateway, the Paseo daemon and paseo-mcp. Logs, filters and rules on those sides may match it. |
 | `hermes_ui_mail` | `server/plugins/mails/ai.mjs` (`TASK`), docs/features.md | The Mails plugin's task name in Hermes' `config.yaml` (`auxiliary.hermes_ui_mail.model`, `.timeout`). A new name would drop the model a user picked there. |
 | `hermes-ui-mail` | ADR 0015, ADR 0024, ADR 0025, CHANGELOG | Id of the former Hermes companion plugin of the Mails plugin (removed in ADR 0025); named only as history. |
+| `[Agentbox UI: …]`, `[Agentbox UI · …]`, `[/Agentbox UI context]` | `server/src/user-markers.mjs`, `labels.mjs`, `system-bot.mjs`, `ace-*.mjs`, `server/server.mjs` | Markers in messages stored in Hermes' `state.db`; the thread view parses them. |
+| `<!-- agentbox-ui:built-in (managed by Agentbox UI; …) -->` | `server/src/ace-policy.mjs` (`SOUL_BEGIN`) | Finds the managed block in an existing `SOUL.md`; another text would append a second block. |
 | `data/` layout, plugin ids, `/hermes/` path | backend, agentbox | Unchanged by the rename; no file or route moved. |
 
 ## Old names that still work

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Agentbox UI: local web UI for Hermes sessions. Binds to 127.0.0.1 only.
+// Agentbox: local web UI for Hermes sessions. Binds to 127.0.0.1 only.
 //   reads   ~/.hermes/state.db (read-only) for the board and transcripts,
 //   writes  through the gateway WebSocket the Hermes desktop app uses (session.create / prompt.submit),
 //   pushes  live updates to the browser via Server-Sent Events.
@@ -21,14 +21,16 @@ import { emptyShell, sessionPage } from './src/session-page.mjs';
 import { Board } from './src/board.mjs';
 import { DEFAULT_PROJECT, Projects } from './src/projects.mjs';
 import { Labels } from './src/labels.mjs';
-import { botProfiles, ensureHandoff } from './src/handoff.mjs';
+import { botProfiles, ensureConsultPlugin, ensureHandoff } from './src/handoff.mjs';
+import { Consults, requestOf } from './src/ace-consult.mjs';
 import { HermesGateway } from './src/hermes-ws.mjs';
 import { Remote } from './src/remote.mjs';
 import { Devices } from './src/devices.mjs';
 import { createImageResolver, real, sendFile } from './src/local-files.mjs';
-import { extractMediaTags, mediaKind } from './src/media-tags.mjs';
+import { mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
 import { fileRefKeys } from '../shared/file-refs.ts';
+import { ArtifactIndex, KINDS as ARTIFACT_KINDS, deliveredFiles, toolFiles } from './src/artifacts.mjs';
 import { Inbox } from './src/inbox.mjs';
 import { Push } from './src/push.mjs';
 import { parseNotify, readNotifyBody } from './src/notify.mjs';
@@ -39,6 +41,7 @@ import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
 import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, NO_REPORT, parseAction } from './src/system-bot.mjs';
 import { HermesAdmin } from './src/hermes-admin.mjs';
+import { listProfiles, profileContents, profileHome, PROFILE_NAME } from './src/hermes-profiles.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
 import { Outbox, queuedRow } from './src/outbox.mjs';
 import { callsOf } from './src/tool-calls.mjs';
@@ -61,7 +64,7 @@ import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from '.
 import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
 import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureAceBasics, listBotSkills, memoryEntries, migrateFromMat, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
-import { grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, writeState as writeBotState } from './src/system-bot-sources.mjs';
+import { STATE_FILE as BOT_STATE_FILE, grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, writeState as writeBotState } from './src/system-bot-sources.mjs';
 import { listToolsForGrant } from './src/library/probe.mjs';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
@@ -87,6 +90,8 @@ const SYSTEM_SOURCES = new Set(['cron', 'tool', 'subagent', 'oneshot', 'webhook'
 const WEB_DIST = cfg.uiDir;
 
 const store = new Store(path.join(HERMES_HOME, 'state.db'));
+// Artifacts of all chats (ADR 0044, src/artifacts.mjs): an index in our own data dir, one per Hermes profile.
+const artifacts = new ArtifactIndex({ file: path.join(cfg.dataDir, 'artifacts', `${profileOf(HERMES_HOME)}.db`), store, files, source: store.path });
 // Hermes' own child agents (delegate_task, terminal `hermes chat`): always there, part of the core.
 const hermesAgents = new HermesAgents({ store, hermesHome: HERMES_HOME });
 // Agents of other tools, registered by bundled plugins while they are on (ADR 0033, src/agent-sources.mjs).
@@ -142,6 +147,8 @@ const BOT_TOKEN_PATH = path.join(cfg.dataDir, BOT_TOKEN_FILE);
 const BOT_TOKEN = ensureMcpToken(BOT_TOKEN_PATH);
 // The system bot itself (created further down, once the board helpers it needs exist).
 let systemBot = null;
+// Its questions to hidden helpers (ADR 0043), created with it.
+let consults = null;
 // Its posts in the Chat tab: feed entries of their own (quick-chat.json), no Hermes session until a reply.
 const BOT_POST = 'sysbot:';
 const isBotPost = (id) => typeof id === 'string' && id.startsWith(BOT_POST);
@@ -155,8 +162,18 @@ try {
   if (migrateFromMat(path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME), 'mat')), botProfile.home, { rename })) console.log(`system-bot: profile moved to ${botProfile.name} (Mat is now Ace)`);
 } catch (err) { console.warn(`system-bot: could not move the old profile to ${botProfile.name}: ${err.message}`); }
 // Ace's local Hermes administration (ADR 0037): Hermes' own CLI, fixed argv, the profile's HERMES_HOME.
-const hermesAdmin = new HermesAdmin({ bin: cfg.library.hermesBin, homes: () => ({ served: HERMES_HOME, own: fs.existsSync(botProfile.home) ? botProfile.home : null }) });
-// 0.12.1: Ace administers Agentbox UI itself too: settings, plugins, the served profile's skills (made on first use:
+const hermesAdmin = new HermesAdmin({
+  bin: cfg.library.hermesBin,
+  homes: () => ({ served: HERMES_HOME, own: fs.existsSync(botProfile.home) ? botProfile.home : null }),
+  // Settings → Agents (ADR 0040): any profile of this Hermes home by name.
+  named: (name) => profileHome(hermesRoot(HERMES_HOME), name),
+  // Profile lifecycle (ADR 0042): run in the Hermes root; served, Ace's and default stay; Ace's SOUL is his Settings'.
+  root: () => hermesRoot(HERMES_HOME),
+  keep: () => [PROFILE, botProfile.name],
+  soulLocked: () => [botProfile.name],
+  backupDir: path.join(cfg.dataDir, 'profile-backups'),
+});
+// 0.12.1: Ace administers Agentbox itself too: settings, plugins, the served profile's skills (made on first use:
 // settings, the plugin host and the library exist by then).
 let agentboxAdminObj = null;
 const agentboxAdmin = () => (agentboxAdminObj ||= new AgentboxAdmin({ settings, plugins, library, target: () => servedTarget(), backupDir: path.join(cfg.dataDir, 'system-bot-backups') }));
@@ -402,7 +419,7 @@ function toCard(row) {
   else if (limit && autoColumn === 'doing') activity = `⏳ ${agentNote || t('limitNote', { title: limit.agentTitle })}`;
   else if (autoColumn === 'doing') activity = lv?.activity || row.last_activity_description || (row.message_count ? t('working') : t('starting'));
   else if (eventActivity(row)) activity = eventActivity(row);
-  else if (row.last_assistant) activity = `💬 ${clip(extractMediaTags(row.last_assistant).text, 180)}`;
+  else if (row.last_assistant) activity = `💬 ${clip(deliveredFiles(row.last_assistant).text, 180)}`;
   else if (row.last_activity_description) activity = row.last_activity_description;
   const prompt = cleanPrompt(row.first_prompt);
   const running = autoColumn === 'doing' || ((!!agentNote || wake || !!limit) && column === 'doing');
@@ -432,6 +449,8 @@ function toCard(row) {
     ...snoozeFields(row.id),
     ...(archives.get(row.id) ? { archivedAt: archives.get(row.id).at } : {}),
     ...(quick.has(row.id) ? { quick: true } : {}),
+    // Delivered artifacts of the chat (ADR 0044): the count on its header button, no request per card.
+    ...(artifacts.countFor(row.id) ? { artifacts: artifacts.countFor(row.id) } : {}),
     ...placeFields(row.id, row.cwd),
   };
 }
@@ -581,6 +600,8 @@ gateway.on('event', (ev) => {
   const id = ev.session_id;
   if (ev.type === 'sessions.changed') { poll(); return; }
   if (!id) return;
+  // A hidden helper of the system bot (ADR 0043): its approvals reach the user, nothing else of it shows anywhere.
+  if (consults?.owns(id)) { consultGatewayEvent(id, ev); return; }
   // The system bot's own runs: never a card, never in the inbox; their reply goes to the bot (ADR 0032).
   if (systemBot?.isOwn(id) || botWaiters.has(id)) { botGatewayEvent(id, ev); return; }
   const lv = getLive(id);
@@ -654,6 +675,7 @@ gateway.on('snapshot', (id, snap) => {
   if (snap?.execution_generation != null) lv.generation = snap.execution_generation;
   if (typeof snap?.running === 'boolean') lv.running = snap.running;
   setPrompts(id, snap?.prompts);
+  if (consults?.owns(id)) { for (const pr of [...lv.prompts.values()]) consultPrompt(id, pr); return; }
   for (const pr of lv.prompts.values()) recordRequest(id, pr);
   pushCard(id);
 });
@@ -690,6 +712,7 @@ function poll() {
       const parent = hermesAgents.parentOf(id);
       if (parent) changed.push(parent);
     }
+    artifacts.kick([...new Set(changed)]);
     for (const id of new Set(changed)) {
       const row = store.getSession(id);
       if (row && (row.admitted || row.leased) && !SYSTEM_SOURCES.has(row.source)) follow(id);
@@ -819,9 +842,10 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
     const msg = { id: r.id, role: r.role, text: r.content, ts: r.timestamp, attachments: [] };
     // Files Hermes sends along with a reply (Slack shows them as attachments); only these exact files
     // become readable through /api/hermes-file, nothing else in their directories.
-    const { text, paths } = extractMediaTags(msg.text);
+    // ::preview{file="…"} directives (Hermes' desktop app shows the file there) are handed over the same way.
+    const { text, media: paths, previews } = deliveredFiles(msg.text);
     msg.text = text;
-    for (const file of paths) msg.attachments.push(fileAttachment({ kind: mediaKind(file), path: file }, id));
+    for (const file of [...paths, ...previews]) msg.attachments.push(fileAttachment({ kind: mediaKind(file), path: file }, id));
     // Paths and file:// links in the reply: chips for the ones that exist and may be opened.
     const found = fileInfos(id, fileRefKeys(text));
     if (found.length) msg.files = found;
@@ -886,9 +910,12 @@ function sessionRefs(id) {
     if (r.role === 'user') {
       for (const f of parseUserMessage(text, { kind: r.display_kind, meta: r.display_metadata }).files || []) if (f.path) keys.set(f.path, true);
     } else if (r.role === 'assistant') {
-      for (const p of extractMediaTags(text).paths) keys.set(p, true);
+      const d = deliveredFiles(text);
+      for (const p of [...d.media, ...d.previews]) keys.set(p, true);
+      // Files its tool calls opened (desktop_preview) or wrote (write_file): artifacts of the chat (ADR 0044).
+      for (const f of toolFiles(r.tool_calls)) if (!keys.has(f.key)) keys.set(f.key, false);
     }
-    for (const k of fileRefKeys(r.role === 'assistant' ? extractMediaTags(text).text : text)) if (!keys.has(k)) keys.set(k, false);
+    for (const k of fileRefKeys(r.role === 'assistant' ? deliveredFiles(text).text : text)) if (!keys.has(k)) keys.set(k, false);
   }
   if (sessionRefCache.size > 200) sessionRefCache.delete(sessionRefCache.keys().next().value);
   sessionRefCache.set(id, { stamp, keys });
@@ -903,6 +930,65 @@ function fileInfo(sessionId, key, { explicit = false } = {}) {
   return { key, path: f.path, name: f.name, size: f.size, mtime: Math.floor(f.mtimeMs / 1000), mime: f.mime, url: fileUrl(sessionId, key), preview: files.previewable(f) };
 }
 const fileInfos = (sessionId, keys) => keys.map((k) => fileInfo(sessionId, k)).filter(Boolean);
+
+// ---------- artifacts (ADR 0044) ----------
+// The chats whose artifacts may show: this profile's (ADR 0020), no hidden rows, no child sessions, nothing of the
+// system bot (its own runs, its helpers' questions, ADR 0032/0043). Archived ones stay (marked). `project`: ADR 0038.
+function artifactChats({ project = null } = {}) {
+  const out = new Map();
+  for (const s of artifacts.sessions()) {
+    if (s.hidden || s.parent || (s.profile && s.profile !== PROFILE)) continue;
+    if (systemBot?.isOwn(s.id) || consults?.owns(s.id)) continue;
+    if (project && placeFields(s.id, s.cwd).project !== project) continue;
+    out.set(s.id, s);
+  }
+  return out;
+}
+
+function artifactChat(s, c) {
+  return {
+    id: s.id, title: s.title || clip(cleanPrompt(s.first_prompt || ''), 70) || t('newSession'), msgId: c.msgId, firstMsgId: c.firstMsgId, at: c.at,
+    ...(quick.has(s.id) ? { quick: true } : {}), ...(s.archived || archives.get(s.id) ? { archived: true } : {}),
+  };
+}
+
+/** GET /api/artifacts: one page (shared/types.ts ArtifactPage). Files are served by the chat's own file endpoint. */
+function artifactPage(params) {
+  const project = params.get('project') || null;
+  const chats = artifactChats({ project });
+  const scope = params.get('scope') === 'all' ? 'all' : 'delivered';
+  const kind = ARTIFACT_KINDS.includes(params.get('kind')) ? params.get('kind') : null;
+  const r = artifacts.query({
+    visible: [...chats.keys()], session: params.get('session') || null, kind, scope,
+    q: (params.get('q') || '').slice(0, 200), cursor: params.get('cursor'), limit: Number(params.get('limit')) || 60,
+  });
+  const items = r.items.map((a) => {
+    const named = a.chats.filter((c) => chats.has(c.id));
+    // The file comes through a chat that names it: one that attached it itself first (it may lie outside the roots).
+    const via = named.find((c) => c.explicit) || named[0];
+    let file = null;
+    let status = a.status;
+    // Checked again for the page (a few stats): a file that went or came back shows so at once.
+    if (via) {
+      file = fileInfo(via.id, via.key, { explicit: via.explicit });
+      if (!file && status === 'ok') artifacts.markMissing(a.path);
+      if (file && status === 'missing') artifacts.markRecheck(a.path);
+      status = file ? 'ok' : 'missing';
+    }
+    return {
+      id: a.path, path: a.path, name: a.name, kind: a.kind, status, size: status === 'ok' ? (file?.size ?? a.size) : null,
+      mtime: file?.mtime ?? (a.mtime ? Math.floor(a.mtime) : null), mime: file?.mime ?? a.mime, at: a.at, delivered: a.delivered,
+      ...(file ? { file } : {}),
+      chats: named.slice(0, 5).map((c) => artifactChat(chats.get(c.id), c)), chatCount: named.length,
+    };
+  });
+  return { items, nextCursor: r.nextCursor, counts: r.counts, index: artifacts.status() };
+}
+artifacts.on('change', (ids) => {
+  // Counts on the cards follow (toCard), and open artifact views reload.
+  for (const id of ids) pushCard(id);
+  broadcast('artifacts', { ids: ids.slice(0, 200), index: artifacts.status() });
+});
 
 // ---------- sending ----------
 async function sendPrompt(id, { text = '', images = [], audio = null, files = [] }) {
@@ -1024,6 +1110,49 @@ setInterval(() => {
 // model.options probes providers and can take seconds: one answer serves every picker for 45 s, and
 // concurrent requests share one gateway call (models.mjs).
 const modelOptionsCached = cachedModelOptions(async () => pickerOptions(await gateway.modelOptions()));
+
+// ---------- Settings → Agents: the Hermes profiles and their default model (ADR 0040) ----------
+// One row per profile of this Hermes home (src/hermes-profiles.mjs). The model list of a row is Hermes'
+// model.options of THAT profile (the gateway routes it there only when the call names it), cached like the
+// new-chat picker's; writes go through Hermes' CLI in that profile's home (hermes-admin.mjs setModel).
+const agentProfilesView = () => ({ served: PROFILE, ace: fs.existsSync(botProfile.home) ? botProfile.name : null, profiles: listProfiles(hermesRoot(HERMES_HOME), { served: PROFILE, ace: botProfile.name }) });
+/** The hermes-admin address of a profile row: the served one, Ace's own (one source with Settings → Ace), or by name. */
+const adminProfile = (name) => (name === PROFILE ? 'served' : name === botProfile.name ? 'own' : `profile:${name}`);
+const profileModelOptions = new Map();
+// Bot labels a profile delete unlinked, by profile name: linked again when that profile is restored (ADR 0042).
+const unlinkedLabels = new Map();
+/** A profile lifecycle write: the change with its undo, then the rows as they are now. */
+async function profileWrite(res, fn) {
+  try {
+    const r = await fn();
+    return send(res, 200, { change: { kind: r.kind, target: r.target, before: r.before, after: r.after, undo: r.undo, ...(r.backup ? { backup: r.backup } : {}), ...(r.labels ? { labels: r.labels } : {}), ...(r.modelError ? { modelError: r.modelError } : {}) }, ...agentProfilesView() });
+  } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+}
+function profileOptions(name) {
+  if (name === PROFILE) return modelOptionsCached();
+  if (!profileModelOptions.has(name)) profileModelOptions.set(name, cachedModelOptions(async () => pickerOptions(await gateway.modelOptions(name))));
+  return profileModelOptions.get(name)();
+}
+
+/**
+ * The project of something a tool creates (ADR 0043): the one it names (id or name), else for the system bot the
+ * default from his settings, else the Default project. A configured project that is gone is an error, never Default.
+ */
+function toolProject(input, bot) {
+  if (input != null && String(input).trim()) return projects.resolve(input);
+  const own = bot ? settings.systemBot.project : DEFAULT_PROJECT;
+  if (own === DEFAULT_PROJECT) return { id: DEFAULT_PROJECT, name: 'Default', folder: null };
+  const p = projects.get(own);
+  if (!p) throw Object.assign(new Error(`the default project of ${settings.systemBot.name} (Settings) does not exist any more (${own}); name a project. Projects: ${[{ id: DEFAULT_PROJECT, name: 'Default' }, ...projects.list()].map((x) => `${x.name} (${x.id})`).join(', ')}`), { status: 409 });
+  return p;
+}
+/** The bot's default project and the ones there are, for his prompts and Settings. */
+function botProjects() {
+  const list = [{ id: DEFAULT_PROJECT, name: 'Default' }, ...projects.list().map(({ id, name }) => ({ id, name }))];
+  const own = settings.systemBot.project;
+  const current = list.find((p) => p.id === own)?.name || null;
+  return { current, missing: current ? null : own, list };
+}
 
 async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider, project = DEFAULT_PROJECT, label = null }) {
   const stamp = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -1166,8 +1295,10 @@ function quickFeed({ limit, before }) {
 }
 
 // One message = one session: marked before its first turn, so no poll ever shows it as a board card.
-async function startQuick({ text = '', images = [], audio = null, files = [], model, provider }) {
-  const { id } = await gateway.createSession(chatModel({ model, provider }));
+async function startQuick({ text = '', images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT }) {
+  const cwd = projects.cwdFor(project); // the chat runs in the project's folder; the Chat tab stays one feed
+  const { id } = await gateway.createSession({ ...chatModel({ model, provider }), ...(cwd ? { cwd } : {}) });
+  if (project !== DEFAULT_PROJECT) { board.data.cardProject[id] = project; board.save(); }
   quick.add(id, { text: String(text || '').slice(0, 4000) });
   try { await sendPrompt(id, { text, images, audio, files }); } catch (err) {
     // Stays in the feed with the message marked as failed ("send again" in the thread).
@@ -1213,14 +1344,50 @@ const sessionTitle = (sid) => {
 };
 const inboxVisible = (x) => x.source !== 'agent' || agentSources.has(x.provider || '');
 
+/** The inbox entries of a consult's approvals that ran out. */
+const lapsedItems = (consultId) => inbox.items.filter((x) => x.helper?.expired?.consultId === consultId);
+/**
+ * An approval of a helper ran out (Hermes' time limit, a restart, the end of the question): its inbox entry says so,
+ * unread, and offers to ask again. Kept here, not left to Ace. `restored`: only mends an entry a crash left open.
+ */
+function helperLapsed(c, r, { restored = false } = {}) {
+  const id = `req:${r.promptId}`;
+  const cur = inbox.get(id);
+  if (cur?.helper?.expired || (restored && !cur)) return;
+  const { tool, args } = requestOf(r.text);
+  const at = Date.now() / 1000;
+  const recipient = c.title || c.profile;
+  const item = {
+    kind: 'approval', source: 'hermes', sessionId: null, title: t('helperTitle', { name: settings.systemBot.name, profile: recipient }),
+    text: t('helperLapsed', { call: [tool, args].filter(Boolean).join(' ') }),
+    helper: { recipient, question: truncate(c.question, 300), expired: { consultId: c.id, tool, args, asked: false } },
+    read: false, at, resolution: { at, by: 'expired' },
+  };
+  if (cur) inbox.update(id, item); else inbox.add({ id, ...item });
+  inbox.prune(); // newest first again
+  pushInbox();
+}
+/** `patch` on the entries of a consult's expired approvals. */
+function patchLapsed(consultId, expired, more = {}) {
+  for (const x of lapsedItems(consultId)) inbox.update(x.id, { ...more, helper: { ...x.helper, expired: { ...x.helper.expired, ...expired } } });
+  pushInbox();
+}
+
+/** An open request of a hidden helper (ADR 0043): who asks, whom, what for; null for every other session. */
+function helperView(sid) {
+  const c = consults?.owns(sid) ? consults.bySession(sid) : null;
+  return c ? { title: t('helperTitle', { name: settings.systemBot.name, profile: c.title || c.profile }), recipient: c.title || c.profile, question: c.question } : null;
+}
+
 function openItems() {
   const out = [];
   for (const [sid, lv] of live) {
     if (!lv.prompts?.size) continue;
-    const title = sessionTitle(sid);
+    const helper = helperView(sid);
+    const title = helper ? helper.title : sessionTitle(sid);
     if (!title) continue;
     for (const pr of lv.prompts.values()) {
-      out.push({ key: `req:${pr.prompt_id}`, source: 'hermes', kind: pr.kind, sessionId: sid, title, at: (pr.at || Date.now()) / 1000, prompt: promptView(pr), ...(quick.has(sid) ? { quick: true } : {}) });
+      out.push({ ...(helper ? { helper: { recipient: helper.recipient, question: helper.question } } : {}), key: `req:${pr.prompt_id}`, source: 'hermes', kind: pr.kind, sessionId: sid, title, at: (pr.at || Date.now()) / 1000, prompt: promptView(pr), ...(quick.has(sid) ? { quick: true } : {}) });
     }
   }
   out.push(...agentSources.openItems());
@@ -1358,10 +1525,12 @@ plugins = await createPluginHost({
 
 function recordRequest(sid, pr) {
   if (!pr?.prompt_id || inbox.has(`req:${pr.prompt_id}`)) return;
-  const title = sessionTitle(sid) || t('newSession');
+  const helper = helperView(sid);
+  const title = helper?.title || sessionTitle(sid) || t('newSession');
   const v = promptView(pr);
   const item = inbox.add({
-    id: `req:${pr.prompt_id}`, kind: pr.kind, source: 'hermes', sessionId: sid, title,
+    id: `req:${pr.prompt_id}`, kind: pr.kind, source: 'hermes', sessionId: helper ? null : sid, title, // a helper's session cannot be opened
+    ...(helper ? { helper: { recipient: helper.recipient, question: truncate(helper.question, 300) } } : {}),
     text: truncate(pr.kind === 'approval' ? [v.description, v.command].filter(Boolean).join(' · ') : v.question, 400),
     ...(quick.has(sid) ? { quick: true } : {}),
   });
@@ -1369,8 +1538,9 @@ function recordRequest(sid, pr) {
   if (!item) return;
   notify({
     category: 'approval', source: 'hermes', title, body: pr.kind === 'approval' ? t('nApproval') : t('nClarify'),
-    tag: `req:${pr.prompt_id}`, url: `#/inbox/${encodeURIComponent(sid)}`, ttl: Math.max(60, Number(pr.timeout_s) || 300),
-    ...(pr.kind === 'approval' && v.choices.includes('deny') ? {
+    tag: `req:${pr.prompt_id}`, // A helper's session cannot be opened: its request is answered in the inbox.
+    url: helper ? '#/inbox' : `#/inbox/${encodeURIComponent(sid)}`, ttl: Math.max(60, Number(pr.timeout_s) || 300),
+    ...(!helper && pr.kind === 'approval' && v.choices.includes('deny') ? {
       actions: [{ action: 'allow', title: t('nAllow') }, { action: 'deny', title: t('nDeny') }],
       confirm: { promptId: pr.prompt_id, allow: v.choices.find((c) => c !== 'deny') || 'once' },
     } : {}),
@@ -1482,7 +1652,7 @@ async function ensureBotProfile() {
   if (!gateway.connected) throw new Error('Hermes gateway not connected');
   botProfileBusy ||= (async () => {
     const name = settings.systemBot.name;
-    const base = { name: botProfile.name, no_alias: true, description: `${name}, the system bot of the Agentbox UI board of Hermes profile ${PROFILE}`, soul: botSoul(name, PROFILE) };
+    const base = { name: botProfile.name, no_alias: true, description: `${name}, the system bot of the Agentbox board of Hermes profile ${PROFILE}`, soul: botSoul(name, PROFILE) };
     try {
       try {
         // The served profile's config (model, credentials); what is the user's is reset right after (ADR 0035).
@@ -1553,7 +1723,7 @@ function botReply(id) {
  * with the first turn and kept for the next ones. A session the gateway lost (restart) is started again with
  * the conversation so far as context.
  */
-async function botTalk({ sessionId, prompt, transcript, about, title, model, provider }) {
+async function botTalk({ sessionId, prompt, transcript, about, title, model, provider, helper = false }) {
   if (!gateway.connected) throw new Error('Hermes gateway not connected');
   if (sessionId) {
     const reply = botReply(sessionId);
@@ -1569,9 +1739,9 @@ async function botTalk({ sessionId, prompt, transcript, about, title, model, pro
   const { id } = await gateway.createSession({ title, hidden: true, ...(profile ? { profile } : { model, provider }) });
   systemBot.addSession(id);
   const name = settings.systemBot.name;
-  const history = sessionId ? transcript.slice(0, -1).map((m) => `${m.role === 'bot' ? name : 'User'}: ${m.text}`).join('\n\n') : '';
+  const history = sessionId ? (helper ? transcript : transcript.slice(0, -1)).map((m) => `${m.role === 'bot' ? name : 'User'}: ${m.text}`).join('\n\n') : '';
   const text = sessionId
-    ? buildConversationPrompt({ name, autonomy: settings.systemBot.autonomy, post: about.post, context: { ...about.context, conversationSoFar: clip(history, 6000) }, rules: systemBot.data.rules, text: transcript.at(-1)?.text, sources: botSources() })
+    ? buildConversationPrompt({ name, autonomy: settings.systemBot.autonomy, post: about.post, context: { ...about.context, conversationSoFar: clip(history, 6000) }, rules: systemBot.data.rules, text: helper ? prompt : transcript.at(-1)?.text, helper, sources: botSources(), helpers: helperRecipients(), projects: botProjects() })
     : prompt;
   const reply = botReply(id);
   try { await gateway.submit(id, { text }); } catch (err) { botWaiters.get(id)?.resolve(null); throw err; }
@@ -1609,10 +1779,127 @@ function botGatewayEvent(id, ev) {
   }
 }
 
+/** A request of a helper: only "once" or "deny" (nothing here may be allowed for later), its clock stands still. */
+function consultPrompt(id, pr) {
+  const lv = getLive(id);
+  const generation = pr.execution_generation ?? lv.generation;
+  const decline = () => gateway.respondApproval(id, { generation, promptId: pr.prompt_id, choice: 'deny' }).catch((err) => console.warn(`system-bot: decline approval: ${err.message}`));
+  if (pr.kind === 'clarify') {
+    lv.prompts.delete(pr.prompt_id);
+    consults.asked(id, pr.question);
+    gateway.respondClarify(id, { generation, promptId: pr.prompt_id, answer: 'Nobody can answer here. Go on with what you know and put the open question into your answer.' }).catch(() => {});
+    return;
+  }
+  const choices = (pr.choices || []).filter((c) => c === 'once' || c === 'deny');
+  if (!choices.includes('once') || !consults.request(id, pr.prompt_id, [pr.description, pr.command].filter(Boolean).join(' · '))) { lv.prompts.delete(pr.prompt_id); decline(); return; }
+  const mine = { ...pr, choices };
+  lv.prompts.set(pr.prompt_id, mine);
+  recordRequest(id, mine);
+}
+
+/** Gateway events of a helper's session: its reply, its requests. Ace never answers one; the user does (inbox). */
+function consultGatewayEvent(id, ev) {
+  const lv = getLive(id);
+  const p = ev.payload || {};
+  if (ev.execution_generation != null) lv.generation = ev.execution_generation;
+  const settle = (promptId, how) => {
+    const pr = lv.prompts.get(promptId);
+    if (!pr) return; // answered here already
+    lv.prompts.delete(promptId);
+    if (pr.answered) { consults.settled(id, promptId, pr.answered); return; } // being answered here right now
+    // Hermes says only that it is settled: after its time limit nobody answered, before it somebody did elsewhere.
+    // Without a known limit it counts as unanswered, so that it is never lost.
+    const deadline = pr.deadline_at ? Number(pr.deadline_at) * 1000 : pr.timeout_s ? pr.at + Number(pr.timeout_s) * 1000 : 0;
+    const expired = how === 'expired' || Date.now() >= deadline - 1000;
+    consults.settled(id, promptId, expired ? 'expired' : 'elsewhere');
+    settledElsewhere(promptId, expired ? 'expired' : 'elsewhere');
+    pushInbox();
+  };
+  switch (ev.type) {
+    case 'message.delta': if (p.text) consults.delta(id, p.text); break;
+    case 'message.complete':
+      for (const k of [...lv.prompts.keys()]) settle(k, 'expired');
+      consults.complete(id, { text: p.text, error: p.error });
+      break;
+    case 'approval.request':
+    case 'clarify.request':
+      if (p.prompt_id) consultPrompt(id, { kind: ev.type.split('.')[0], ...p, at: Date.now() });
+      break;
+    case 'approval.settled': case 'clarify.settled': settle(p.prompt_id); break;
+    case 'approval.cancelled': for (const k of [...lv.prompts.keys()]) settle(k, 'expired'); break; // nobody answered it
+    default:
+  }
+}
+
+/** Whom Ace can ask: every profile of this Hermes home but Ace himself and other boards' system bots. */
+function helperRecipients() {
+  const root = hermesRoot(HERMES_HOME);
+  return listProfiles(root, { served: PROFILE, ace: botProfile.name })
+    .filter((p) => p.name !== botProfile.name && !fs.existsSync(path.join(profileHome(root, p.name) || root, BOT_STATE_FILE)));
+}
+
+const consultHome = (name) => {
+  const home = name === PROFILE ? HERMES_HOME : profileHome(hermesRoot(HERMES_HOME), name);
+  if (!home) throw new Error(`no Hermes profile ${name}`);
+  return home;
+};
+const consultIo = {
+  served: PROFILE,
+  recipients: helperRecipients,
+  home: consultHome,
+  project: (input) => toolProject(input, true),
+  connected: () => gateway.connected,
+  ready: async (profile, home) => {
+    if (!gateway.connected) throw new Error('Hermes gateway not connected');
+    if (!(await gateway.serves(home))) throw new Error('the gateway does not serve this profile');
+    const busy = consults.open().some((c) => c.profile === profile && c.sessionId);
+    if (await ensureConsultPlugin({ home, busy, run: (args) => hermesAdmin.run(adminProfile(profile), args), reload: (h) => gateway.reloadPlugins(h) })) console.log(`system-bot: ${profile}: Hermes plugin agentbox-consult put in place`);
+  },
+  // The first session of a profile after a gateway start connects its MCP servers: longer than a plain call.
+  create: async ({ title, profile, toolsets, cwd }) => (await gateway.createSession({ title, hidden: true, toolsets, ...(profile === PROFILE ? {} : { profile }), ...(cwd ? { cwd } : {}), timeoutMs: 120000 })).id,
+  // The plugin's own method: a gateway without the plugin (or with it off) does not know it, which refuses the consult.
+  arm: async (id, policy) => {
+    for (let i = 0; ; i++) {
+      try { return await gateway.call('plugin.agentbox-consult.arm', { session_id: id, policy }); } catch (err) {
+        if (i >= 2) throw err;
+        await gateway.reloadPlugins(consultHome(consults.profileOf(id))).catch(() => {});
+        await new Promise((r) => setTimeout(r, 500 * (i + 1)));
+      }
+    }
+  },
+  submit: (id, text) => gateway.submit(id, { text }),
+  resume: (id) => gateway.resume(id),
+  stop: async (id, ended) => {
+    // The policy first: from here on no tool runs in that session, whatever the interrupt does.
+    try { await gateway.call('plugin.agentbox-consult.close', { session_id: id }); } finally {
+      try { if (!ended) await gateway.interrupt(id, live.get(id)?.generation); } finally {
+        gateway.subscribed.delete(id);
+        live.delete(id);
+      }
+    }
+  },
+  lapsed: helperLapsed,
+  // Ace did not post about it: a push, in place of the one that asked.
+  unseen: (c) => {
+    const x = lapsedItems(c.id).find((i) => !i.read && !i.helper.expired.asked);
+    if (x) notify({ category: 'approval', source: 'hermes', title: x.title, body: t('nLapsed'), tag: x.id, url: `#/inbox/item/${encodeURIComponent(x.id)}`, ttl: 86400 });
+  },
+  again: (id, ok) => patchLapsed(id, { asked: ok }, { read: ok }),
+  dropRequests: (id, how) => {
+    const lv = live.get(id);
+    if (!lv?.prompts.size) return;
+    for (const k of lv.prompts.keys()) settledElsewhere(k, how);
+    lv.prompts.clear();
+    pushInbox();
+  },
+};
+
 /** What a run sees: the card (column, override, agents, the last messages) and a signature of its state. */
 async function botContext(key, evs) {
   const cardId = evs.map((e) => e.cardId).find(Boolean);
   const context = { profile: PROFILE, now: new Date().toISOString() };
+  const consultId = evs.map((e) => e.consultId).find(Boolean);
+  if (consultId) context.consult = consults.context(consultId);
   let sig;
   let title;
   if (cardId && !isBotPost(cardId)) {
@@ -1675,6 +1962,8 @@ function botWithdrawPost(postId, reason) {
   snoozes.clear(postId);
   archives.archive(postId, { msgId: 0 });
   broadcast('quick', botPostItem(postId));
+  // The post told of an approval that ran out: without it the inbox entry has to.
+  for (const x of inbox.items.filter((i) => i.helper?.expired?.postId === postId && !i.helper.expired.asked)) patchLapsed(x.helper.expired.consultId, { postId: null }, { read: false });
   return true;
 }
 
@@ -1712,6 +2001,12 @@ async function botUndo(a) {
 /** A post in the Chat tab: a feed entry of its own (no session until the user replies), and a push. */
 function botPost({ name, involve, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason, heldAt = null, chatContext = null }) {
   const id = `${BOT_POST}${crypto.randomUUID()}`;
+  // A run after an approval ran out: the post itself says what was not executed, and the inbox entry is read then.
+  const lapsed = runId ? consults?.list.find((c) => c.runs.includes(runId) && c.requests.some((r) => r.state === 'expired')) : null;
+  if (lapsed) {
+    details = [details, ...lapsed.requests.filter((r) => r.state === 'expired').map((r) => { const { tool, args } = requestOf(r.text); return t('helperLapsed', { call: [tool, args].filter(Boolean).join(' ') }); })].filter(Boolean).join('\n\n');
+    patchLapsed(lapsed.id, { postId: id }, { read: true });
+  }
   // The full text, never cut (0.12.0); the feed shows it collapsed with "Mehr anzeigen".
   // heldAt: a proposal the daily budget held back since then (0.12.1), shown now.
   quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), ...(heldAt ? { heldAt } : {}), ...(chatContext != null ? { chatContext } : {}), actions, runId, reason, state: null } });
@@ -1750,9 +2045,9 @@ function publishInboxItem(item) {
   if (!item?.id || item.resolution || publishedInbox.has(item.id)) return;
   publishedInbox.add(item.id);
   if (publishedInbox.size > 3000) publishedInbox.delete(publishedInbox.values().next().value);
-  if (item.group === 'Agentbox UI') return; // the backend's own notes
+  if (item.group === 'Agentbox') return; // the backend's own notes
   const sid = item.sessionId || null;
-  if (sid && (systemBot?.isOwn(sid) || isBotPost(sid))) return;
+  if (item.helper || (sid && (systemBot?.isOwn(sid) || isBotPost(sid)))) return;
   const type = INBOX_TYPES[item.kind] || 'inbox';
   // Chat-tab turns: the user is in that conversation already.
   if (item.quick && type.startsWith('turn.')) return;
@@ -1771,7 +2066,7 @@ function idleSweep() {
   if (!c.enabled || !c.events.idle || !systemBot) return;
   const now = Date.now() / 1000;
   try {
-    for (const row of store.listSessions({ limit: 300, systemSources: [...SYSTEM_SOURCES], excludeIds: [...quick.ids(), ...systemBot.data.sessions] })) {
+    for (const row of store.listSessions({ limit: 300, systemSources: [...SYSTEM_SOURCES], excludeIds: [...quick.ids(), ...systemBot.ownIds()] })) {
       if (archives.get(row.id) || snoozes.get(row.id) || isEmptyShell(row)) continue;
       const card = toCard(row);
       if (card.system || card.column !== 'waiting' || card.running || card.pending.length || card.limit || now - card.updatedAt < c.idleHours * 3600) continue;
@@ -1796,21 +2091,35 @@ systemBot = new SystemBot(cfg.dataDir, {
   sources: () => botSources(),
   fresh: ({ cardId, since, keepDone }) => botResolved(cardId, since, { keepDone }),
   judgeRule: (prompt) => botJudge(prompt),
+  consults: () => consults,
+  helpers: () => helperRecipients(),
+  projects: () => botProjects(),
   withdraw: (postId, reason) => botWithdrawPost(postId, reason),
   // Runs paused after gateway refusals in a row: one inbox entry per streak (the note is in Settings → Ace).
   paused: (pz) => {
     const name = settings.systemBot.name;
     const code = `${pz.code}${pz.detail ? `: ${pz.detail}` : ''}`;
-    inbox.add(parseNotify({ title: t('botPausedTitle', { name }), group: 'Agentbox UI', level: 'warn', text: t('botPausedText', { name, n: pz.count, code, min: Math.round((pz.until - pz.at) / 60e3) }) }));
+    inbox.add(parseNotify({ title: t('botPausedTitle', { name }), group: 'Agentbox', level: 'warn', text: t('botPausedText', { name, n: pz.count, code, min: Math.round((pz.until - pz.at) / 60e3) }) }));
     pushInbox();
   },
   // A conversation changed: its feed entry, and the open thread refetches.
   changed: (postId) => { if (quick.has(postId)) { broadcast('quick', botPostItem(postId)); broadcast('reload', { id: postId, final: !systemBot?.convo(postId)?.running }); } },
 });
+consults = new Consults(systemBot, consultIo);
+consults.restore();
+let consultsStarted = false;
+gateway.on('status', (up) => {
+  if (!up) return;
+  const started = !consultsStarted;
+  consultsStarted = true;
+  consults.recoverAll({ started }).catch((err) => console.warn(`system-bot: consults: ${err.message}`));
+});
+setInterval(() => consults.sweep(), 15000).unref();
 events.on('event', (e) => systemBot.offer(e));
 // The bot's sessions live in its own Hermes profile: every gateway call about one names that profile (see
 // HermesGateway#call), also for sessions from before a restart (a conversation goes on in its session).
-gateway.profileOf = (id) => (botProfile.mode === 'profile' && systemBot.isOwn(id) ? botProfile.name : null);
+// A helper's session lives in its recipient's profile (none to name when that is the served one).
+gateway.profileOf = (id) => (consults.owns(id) ? (consults.profileOf(id) === PROFILE ? null : consults.profileOf(id)) : botProfile.mode === 'profile' && systemBot.isOwn(id) ? botProfile.name : null);
 function systemBotSettingsChanged(now, before) {
   // A change of the settings may be what fixes refused runs: a paused bot tries again.
   systemBot?.resume('settings');
@@ -1846,7 +2155,8 @@ function trackBotAction(req, res, p) {
  * answer and its thread holds the user's own words).
  */
 function botAllowCtx(p) {
-  const userAsked = !!systemBot?.running?.convo;
+  // A turn woken by a helper's answer has no word of the user in it (ADR 0043).
+  const userAsked = !!systemBot?.running?.convo && !systemBot.running.consult;
   let relay = false;
   const m = p.match(/^\/api\/sessions\/([^/]+)\/messages$/);
   if (m) {
@@ -1892,7 +2202,7 @@ async function hermesAdminRoute(req, p, url) {
   return { ok: true, change: r.kind, target: r.target, before: r.before ?? null, after: r.after ?? null, undoable: !!r.undo, actionId: a.id };
 }
 
-/** Ace's administration of Agentbox UI itself (0.12.1, src/agentbox-admin.mjs); writes go into his action log. */
+/** Ace's administration of Agentbox itself (0.12.1, src/agentbox-admin.mjs); writes go into his action log. */
 async function agentboxAdminRoute(req, p, url) {
   const ab = agentboxAdmin();
   const body = req.method === 'POST' ? (req.jsonBody || {}) : {};
@@ -1972,8 +2282,13 @@ async function executePostAction(postId, act, actor) {
       return act.label;
     }
     case 'create': {
-      const id = await startSession({ title: act.title || '', text: act.prompt });
+      const id = await startSession({ title: act.title || '', text: act.prompt, project: toolProject(act.project, true).id });
       rec({ kind: 'create', cardId: id, title: act.title || clip(act.prompt, 80), undoable: false, detail: act.prompt });
+      return act.label;
+    }
+    case 'consult': {
+      const c = consults.ask({ question: act.question, profile: act.profile, context: act.context, cardId: act.cardId, project: act.project }, { runId: `button:${postId}:${act.id}`, byUser: true, postId, cardId: act.cardId || null, origin: { yourPost: clip(quick.get(postId)?.text || '', 400), theUserPressed: act.label } });
+      console.log(`system-bot: consult ${c.id} to ${c.profile} (${actor})`);
       return act.label;
     }
     default: {
@@ -2058,6 +2373,11 @@ async function botPostChoice(id, choice, actor, arg = null) {
   }
   if (state && state !== 'later') systemBot.closePost(id, state);
   quick.update(id, { bot: { ...b, state, ...(done ? { done } : {}) } });
+  // Answered by a button and nothing left to ask: the post goes to the archive (the toast's Undo or a reply brings it back).
+  if (['yes', 'no', 'undone'].includes(state) && !botPostWaits(id)) {
+    snoozes.clear(id);
+    archives.archive(id, { msgId: 0 });
+  }
   publishFeedback({ reaction, cardId: b.cardId, title: b.cardTitle, message: q.text, ...(b.proposal ? { proposal: b.proposal } : {}) });
   const card = cardById(id);
   const item = card ? quickItem(card) : null;
@@ -2081,6 +2401,13 @@ async function scriptAskPost(body) {
   return { status: 201, body: { id } };
 }
 
+/** Whether a post still waits for the user besides its buttons: Ace is answering, or his last answer asks something. */
+function botPostWaits(id) {
+  const c = systemBot.convo(id);
+  const last = c?.messages?.at(-1);
+  return !!c?.running || (last?.role === 'bot' && /\?\s*$/.test(last.text));
+}
+
 /** A reply to a post: a regular Chat-tab session with the bot's message as context replaces the entry. */
 /**
  * A reply to a post of the bot: a conversation with the bot in its own profile (ADR 0034). Answers at once with
@@ -2100,6 +2427,7 @@ async function replyToBotPost(id, body) {
     try { about.context = (await botContext(`card:${b.cardId}`, [{ cardId: b.cardId }])).context; } catch { /* the card is gone */ }
   }
   snoozes.clear(id);
+  archives.unarchive(id);
   // An own answer closes the post (it is no longer withdrawn by itself); "you do not need to tell me this" mutes
   // similar events like "no" does (ADR 0037).
   systemBot.closePost(id, 'replied');
@@ -2185,6 +2513,8 @@ function botStatusView() {
   const mig = state.migration;
   return {
     ...systemBot.status(),
+    consults: consults.view(),
+    projectMissing: !!botProjects().missing,
     profile: { name: botProfile.name, mode: !settings.systemBot.enabled ? 'off' : botProfile.mode === 'off' ? 'pending' : botProfile.mode, error: botProfile.error },
     memory: entries.length ? entries.map((e) => e.text).join('\n§\n').slice(0, 8000) : null,
     memoryEntries: entries,
@@ -2448,13 +2778,24 @@ const server = http.createServer(async (req, res) => {
     const toolToken = auth.via === 'mcp' || auth.via === BOT_ACTOR;
     // Who is asking, for the MCP server's tool list: the bot gets its Hermes administration tools too.
     if (p === '/api/mcp/info' && req.method === 'GET') return send(res, 200, { bot: auth.via === BOT_ACTOR, profile: PROFILE });
+    // ---- Ace asks a hidden helper (ADR 0043): his token only; autonomy was checked above, limits are in ask() ----
+    if (p === '/api/consults') {
+      if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot asks helpers' });
+      if (req.method === 'GET') return send(res, 200, consults.overview());
+      if (req.method !== 'POST') return send(res, 404, { error: 'not found' });
+      const { question, profile, context, cardId, project } = req.jsonBody || {};
+      try {
+        const c = consults.ask({ question, profile, context, cardId, project }, systemBot.running);
+        return send(res, 200, { id: c.id, profile: c.profile, project: c.project.name });
+      } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+    }
     // ---- Ace's local Hermes administration (ADR 0037): his token only, logged with before/after and undo ----
     if (p.startsWith('/api/admin/hermes/')) {
       if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers Hermes through this route' });
       try { return send(res, 200, await hermesAdminRoute(req, p, url)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
     }
     if (p.startsWith('/api/admin/agentbox/')) {
-      if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers Agentbox UI through this route' });
+      if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers Agentbox through this route' });
       try { return send(res, 200, await agentboxAdminRoute(req, p, url)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
     }
 
@@ -2512,8 +2853,9 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/kanban/stats' && req.method === 'GET') return send(res, 200, { stats: await hermesAdmin.kanbanStats('served').catch(() => null) });
     // Heute "routines" row: active cron jobs, generic over any job, read-only.
     if (p === '/api/kanban/routines' && req.method === 'GET') return send(res, 200, { routines: hermesAdmin.routines('served') });
-    // Heute's own running/blocked Kanban tasks by title, not just counts, read-only.
-    if (p === '/api/kanban/active' && req.method === 'GET') return send(res, 200, { active: await hermesAdmin.kanbanActive('served').catch(() => null) });
+    // Heute's own running/blocked Kanban tasks by title, not just counts, read-only. cfg.kanban.activeTenant
+    // restricts to that tenant's cards (default '' = every task, same as before this setting existed).
+    if (p === '/api/kanban/active' && req.method === 'GET') return send(res, 200, { active: await hermesAdmin.kanbanActive('served', cfg.kanban.activeTenant || null).catch(() => null) });
     if (p === '/api/inbox/read' && req.method === 'POST') {
       const { ids } = await readJson(req);
       const changed = inbox.markRead(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : []);
@@ -2521,11 +2863,25 @@ const server = http.createServer(async (req, res) => {
       pushInbox();
       return send(res, 200, { ok: true, unread: inbox.unread(inboxVisible) });
     }
+    // An approval of a helper that ran out: the question once more, which asks for a new approval (ADR 0043).
+    if ((m0 = p.match(/^\/api\/inbox\/([^/]+)\/ask-again$/)) && req.method === 'POST') {
+      if (toolToken) return send(res, 403, { error: 'only the user asks again' });
+      const x = inbox.get(decodeURIComponent(m0[1]));
+      if (!x?.helper?.expired) return send(res, 404, { error: 'not found' });
+      if (!settings.systemBot.enabled) return send(res, 409, { error: `${settings.systemBot.name} (the system bot) is switched off` });
+      try {
+        const c = consults.askAgain(x.helper.expired.consultId);
+        console.log(`system-bot: consult ${c.id} asks ${c.again} again (${actor})`);
+        return send(res, 200, { ok: true, id: c.id });
+      } catch (err) { return send(res, err.status || 500, { error: err.code === 'open' ? t('askAgainOpen') : t('askAgainNot', { error: err.message }) }); }
+    }
     // Clears stale history entries (not open requests, which are always derived live and never stored
     // here) from the inbox list itself, not just its read/unread state.
     if (p === '/api/inbox/dismiss' && req.method === 'POST') {
       const { ids } = await readJson(req);
-      const removed = inbox.dismiss(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : [], inboxVisible);
+      // An approval of a helper that ran out is the user's to clear away, not an agent's (nor Ace's).
+      const mayGo = (x) => inboxVisible(x) && !(toolToken && x.helper?.expired && !x.helper.expired.asked);
+      const removed = inbox.dismiss(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : [], mayGo);
       broadcast('inbox-dismiss', { ids: removed });
       pushInbox();
       return send(res, 200, { ok: true, removed, unread: inbox.unread(inboxVisible) });
@@ -2568,7 +2924,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/push/unsubscribe' && req.method === 'POST') { push.unsubscribe(deviceKey, body.endpoint); return send(res, 200, { ok: true }); }
       if (p === '/api/push/test' && req.method === 'POST') {
         if (!push.forDevice(deviceKey).some((x) => x.endpoint === body.endpoint)) return send(res, 404, { error: 'subscription not found' });
-        const sent = await push.notify({ category: 'done', source: 'hermes', title: 'Agentbox UI', body: t('nTestBody'), tag: 'test', url: '#/inbox', badge: badgeCount(), ttl: 120 }, { only: body.endpoint });
+        const sent = await push.notify({ category: 'done', source: 'hermes', title: 'Agentbox', body: t('nTestBody'), tag: 'test', url: '#/inbox', badge: badgeCount(), ttl: 120 }, { only: body.endpoint });
         return send(res, sent ? 200 : 502, sent ? { ok: true } : { error: 'push service refused the message' });
       }
       if (p === '/api/push/presence' && req.method === 'POST') { push.setPresence(deviceKey, body.visible); return send(res, 200, { ok: true }); }
@@ -2626,11 +2982,12 @@ const server = http.createServer(async (req, res) => {
       return sendFile(req, res, { file: f.file, type, size: f.size, mtimeMs: f.mtimeMs }, { ...safe, 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Content-Security-Policy': csp });
     }
 
+    if (p === '/api/artifacts' && req.method === 'GET') return send(res, 200, artifactPage(url.searchParams));
     if (p === '/api/search' && req.method === 'GET') {
       const q = (url.searchParams.get('q') || '').slice(0, 200);
       const { title, content } = store.search(q, { includeArchived: url.searchParams.get('archived') === '1', limit: 30 });
       const card = (id) => {
-        const row = store.getSession(id);
+        const row = systemBot.isOwn(id) ? null : store.getSession(id);
         return row && !isEmptyShell(row) ? { ...toCard(row), archived: !!row.archived, messageCount: row.message_count || 0 } : null;
       };
       const byTitle = title.map((id) => { const c = card(id); return c && { session: c }; }).filter(Boolean);
@@ -2649,7 +3006,7 @@ const server = http.createServer(async (req, res) => {
       let page;
       // Chat-tab sessions are never board cards (ADR 0022), archived cards come with GET /api/board/archive
       // (ADR 0028): both left out in SQL, before the LIMIT. `archivedCount` for the board's filter.
-      const excludeIds = [...quick.ids(), ...archives.ids(board), ...systemBot.data.sessions];
+      const excludeIds = [...quick.ids(), ...archives.ids(board), ...systemBot.ownIds()];
       // ?project=<id> (ADR 0038): one project's cards; without it every card (clients from before projects).
       const project = url.searchParams.get('project');
       const place = project ? { project, folders: projects.filter(project) } : {};
@@ -2736,7 +3093,7 @@ const server = http.createServer(async (req, res) => {
       if (!String(body.text || '').trim() && !body.images?.length && !body.audio && !body.files?.length) return send(res, 400, { error: 'empty message' });
       const bad = checkFiles(body.files);
       if (bad) return send(res, bad.status, { error: bad.message });
-      const id = await startQuick(body);
+      const id = await startQuick({ ...body, project: toolProject(toolToken || typeof body.project === 'string' ? body.project : null, auth.via === BOT_ACTOR).id });
       const card = cardById(id);
       if (!card) return send(res, 502, { error: 'Hermes did not create the session' });
       const item = quickItem(card);
@@ -2756,6 +3113,10 @@ const server = http.createServer(async (req, res) => {
             const m = writeBotModel(botProfile.home, patch.models.systemBot || null, HERMES_HOME);
             console.log(`system-bot: model of ${botProfile.name} set to ${m ? `${m.model}${m.provider ? ` (${m.provider})` : ''}` : 'none'} (${actor})`);
           } catch (err) { return send(res, 500, { error: `could not write the model into ${botProfile.name}: ${err.message}` }); }
+        }
+        // Ace's default project: one that exists (ADR 0043).
+        if (patch?.systemBot && typeof patch.systemBot === 'object' && 'project' in patch.systemBot) {
+          try { patch.systemBot.project = projects.resolve(patch.systemBot.project).id; } catch (err) { return send(res, err.status || 400, { error: err.message }); }
         }
         settings.update(patch);
         console.log(`settings changed by ${actor} (system bot ${settings.systemBot.enabled ? 'on' : 'off'}, ${settings.systemBot.autonomy})`);
@@ -2882,7 +3243,11 @@ const server = http.createServer(async (req, res) => {
 
     // The "new chat" model picker: Hermes' model.options for this backend's profile (models.mjs).
     // ---- Projects and labels (ADR 0038) ----
-    if (p === '/api/projects' && req.method === 'GET') return send(res, 200, placesView());
+    if (p === '/api/projects' && req.method === 'GET') {
+      // The tools see ids and names only (no folders, labels or profiles).
+      if (toolToken) return send(res, 200, { projects: botProjects().list, ...(auth.via === BOT_ACTOR ? { default: settings.systemBot.project } : {}) });
+      return send(res, 200, placesView());
+    }
     if (p === '/api/projects' && req.method === 'POST') {
       const body = await readJson(req);
       const project = await projects.create({ name: body.name, folder: body.folder });
@@ -2921,6 +3286,87 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { session: cardById(id) });
     }
 
+    // ---- Settings → Agents (ADR 0040): Hermes profiles and their default model; people only ----
+    if (p === '/api/hermes/profiles' || p.startsWith('/api/hermes/profiles/')) {
+      if (toolToken) return send(res, 403, { error: 'not available to the tools' });
+      if (p === '/api/hermes/profiles' && req.method === 'GET') return send(res, 200, agentProfilesView());
+      if (p === '/api/hermes/profiles' && req.method === 'POST') return profileWrite(res, async () => {
+        const body = await readJson(req);
+        const r = await hermesAdmin.profileCreate(body?.name, { description: body?.description, model: body?.model ? String(body.model).trim() : null, provider: body?.provider ? String(body.provider).trim() : null });
+        console.log(`agents: profile ${r.after.name} created${r.after.model ? ` with ${r.after.model}` : ''} (${actor})${r.modelError ? `; model not set: ${r.modelError}` : ''}`);
+        return r;
+      });
+      if (p === '/api/hermes/profiles/backups' && req.method === 'GET') return send(res, 200, { backups: hermesAdmin.profileBackups() });
+      m = p.match(/^\/api\/hermes\/profiles\/([^/]+)(?:\/(models|model|contents|soul|restore))?$/);
+      const name = m ? decodeURIComponent(m[1]) : '';
+      if (m?.[2] === 'restore' && req.method === 'POST') return profileWrite(res, async () => {
+        const body = await readJson(req);
+        const r = await hermesAdmin.profileRestore(name, String(body?.backup || ''));
+        // The labels the delete unlinked point at the profile again.
+        for (const id of unlinkedLabels.get(name) || []) { try { if (labels.get(id) && !labels.get(id).profile) labels.update(id, { profile: name }); } catch { /* label changed */ } }
+        if (unlinkedLabels.delete(name)) labelsChanged();
+        console.log(`agents: profile ${name} restored from ${body.backup} (${actor})`);
+        return r;
+      });
+      if (!m || !PROFILE_NAME.test(name) || !profileHome(hermesRoot(HERMES_HOME), name)) return send(res, 404, { error: 'no such Hermes profile' });
+      if (!m[2] && req.method === 'PATCH') return profileWrite(res, async () => {
+        const body = await readJson(req);
+        if (typeof body?.name === 'string' && body.name !== name) {
+          const r = await hermesAdmin.profileRename(name, body.name.trim());
+          profileModelOptions.delete(name);
+          // Bot labels follow the new name (Hermes migrates its own state; the labels are this backend's).
+          let moved = 0;
+          for (const l of labels.list()) if (l.profile === name) { labels.update(l.id, { profile: r.after.name }); moved++; }
+          if (moved) labelsChanged();
+          console.log(`agents: profile ${name} renamed to ${r.after.name}${moved ? `, ${moved} label(s) follow` : ''} (${actor})`);
+          return r;
+        }
+        if (body?.description !== undefined) {
+          const r = await hermesAdmin.profileDescribe(name, body.description);
+          console.log(`agents: description of ${name} changed (${actor})`);
+          return r;
+        }
+        throw Object.assign(new Error('name or description'), { status: 400 });
+      });
+      if (!m[2] && req.method === 'DELETE') return profileWrite(res, async () => {
+        const r = await hermesAdmin.profileDelete(name);
+        profileModelOptions.delete(name);
+        const ids = labels.list().filter((l) => l.profile === name).map((l) => l.id);
+        for (const id of ids) labels.update(id, { profile: null });
+        if (ids.length) { unlinkedLabels.set(name, ids); labelsChanged(); }
+        console.log(`agents: profile ${name} deleted, backup ${r.backup}${ids.length ? `, ${ids.length} label(s) unlinked` : ''} (${actor})`);
+        return { ...r, labels: ids.length };
+      });
+      if (m[2] === 'contents' && req.method === 'GET') {
+        return send(res, 200, { name, ...profileContents(profileHome(hermesRoot(HERMES_HOME), name)), labels: labels.list().filter((l) => l.profile === name).map((l) => l.name) });
+      }
+      if (m[2] === 'soul' && req.method === 'GET') {
+        try { return send(res, 200, hermesAdmin.soul(name)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+      }
+      if (m[2] === 'soul' && req.method === 'PUT') return profileWrite(res, async () => {
+        const body = await readJson(req);
+        const r = await hermesAdmin.setSoul(name, body?.text, { base: body?.base });
+        console.log(`agents: SOUL of ${name} saved (${Buffer.byteLength(r.after.text)} bytes, was ${Buffer.byteLength(r.before.text)}) (${actor})`);
+        return r;
+      });
+      if (m[2] === 'models' && req.method === 'GET') {
+        if (!gateway.connected) return send(res, 503, { error: 'Hermes gateway not connected' });
+        try { return send(res, 200, await profileOptions(name)); } catch (err) { return send(res, 502, { error: err.message }); }
+      }
+      if (m[2] === 'model' && req.method === 'PUT') {
+        const body = await readJson(req);
+        const choice = body?.model == null ? { model: null } : { model: String(body.model).trim(), provider: body.provider == null ? null : String(body.provider).trim() || undefined };
+        try {
+          const r = await hermesAdmin.setModel(adminProfile(name), choice);
+          // Ace's model: the settings keep a copy for the fallback mode (as PUT /api/settings does).
+          if (name === botProfile.name) settings.update({ models: { systemBot: r.after.model ? { model: r.after.model, provider: r.after.provider || '' } : null } });
+          console.log(`agents: model of ${name} set to ${r.after.model ? `${r.after.model}${r.after.provider ? ` (${r.after.provider})` : ''}` : 'none'} (was ${r.before.model || 'none'}, ${actor})`);
+          return send(res, 200, { name, before: r.before, after: r.after, ...agentProfilesView() });
+        } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+      }
+      return send(res, 405, { error: 'method not allowed' });
+    }
+
     if (p === '/api/models' && req.method === 'GET') {
       if (!gateway.connected) return send(res, 503, { error: 'Hermes gateway not connected' });
       try { return send(res, 200, await modelOptionsCached()); } catch (err) { return send(res, 502, { error: err.message }); }
@@ -2930,7 +3376,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const bad = checkFiles(body.files);
       if (bad) return send(res, bad.status, { error: bad.message });
-      const place = { project: typeof body.project === 'string' && body.project ? body.project : DEFAULT_PROJECT, label: typeof body.label === 'string' && body.label ? body.label : null };
+      const place = { project: toolToken ? toolProject(body.project, auth.via === BOT_ACTOR).id : typeof body.project === 'string' && body.project ? body.project : DEFAULT_PROJECT, label: typeof body.label === 'string' && body.label ? body.label : null };
       if (body.draft) return send(res, 200, { session: createDraft({ title: body.title || '', text: body.text || '', test: !!body.test, images: body.images || [], audio: body.audio || null, files: body.files || [], ...modelChoice(body), ...place }) });
       const id = await startSession({ ...body, ...place });
       return send(res, 200, { session: cardById(id) });
@@ -3141,13 +3587,28 @@ const server = http.createServer(async (req, res) => {
       let result;
       if (pr.kind === 'approval') {
         if (!(pr.choices || []).includes(choice)) return send(res, 400, { error: t('invalidChoice', { choice }) });
-        result = await gateway.respondApproval(id, { generation, promptId, choice });
+        // The turn can go on (and end) before Hermes' answer is here: what was chosen is known from now on.
+        pr.answered = choice === 'deny' ? 'denied' : 'allowed';
+        try { result = await gateway.respondApproval(id, { generation, promptId, choice }); } catch (err) {
+          delete pr.answered;
+          if (!lv.prompts.has(promptId)) settledElsewhere(promptId); // settled meanwhile; whether by this answer is not known
+          throw err;
+        }
+        // A helper's request that ran out just before: Hermes says so without an error, and nothing was executed.
+        if (result?.status === 'already_resolved' && consults.owns(id)) {
+          delete pr.answered;
+          lv.prompts.delete(promptId);
+          consults.tooLate(id, promptId);
+          pushInbox();
+          return send(res, 409, { error: t('promptGone') });
+        }
       } else {
         // Multi-select answers go over the wire as a JSON array string, like the desktop app sends them.
         const text = Array.isArray(answers) ? JSON.stringify(answers) : String(answer ?? '');
         result = await gateway.respondClarify(id, { generation, promptId, answer: text });
       }
       lv.prompts.delete(promptId);
+      consults.settled(id, promptId, choice === 'deny' ? 'denied' : 'allowed');
       lv.running = true;
       lv.activity = pr.kind === 'approval' ? (choice === 'deny' ? t('denied') : t('approved')) : t('answered');
       lv.at = Date.now();
@@ -3176,11 +3637,12 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   const where = `http://${HOST.includes(':') ? `[${HOST}]` : HOST}:${PORT}${cfg.basePath}`;
   const authInfo = cfg.auth === 'proxy' ? 'auth: proxy (X-Agentbox-User + X-Agentbox-Proxy-Secret)' : `token: AGENTBOX_UI_TOKEN in ${cfg.envFile}`;
-  console.log(`Agentbox UI API on ${where}/api${cfg.ui ? ` · UI on ${where}/` : ' (headless)'} · ${authInfo}`);
+  console.log(`Agentbox API on ${where}/api${cfg.ui ? ` · UI on ${where}/` : ' (headless)'} · ${authInfo}`);
   gateway.connect();
   syncIrohAccess();
   remote.start();
   hermesAgents.scan();
+  artifacts.start();
   // Snoozes that fell due while the backend was down end now; then one timer for the next (ADR 0026).
   snoozes.start();
   if (library) { library.on('change', (d) => broadcast('library', d)); library.start(); }
@@ -3222,7 +3684,7 @@ async function reloadMcp() {
     if (r?.status === 'confirm_required') {
       console.log('mcp: Hermes asks before reloading MCP servers; the board tools come with /reload-mcp or the next gateway start');
       if (shouldNotifyMcpReload(cfg.dataDir, AGENTBOX_VERSION)) {
-        inbox.add(parseNotify({ title: MCP_RELOAD_TITLE, group: 'Agentbox UI', text: 'Agentbox UI put its board tools (mcp_servers.agentbox-ui) into the Hermes profiles\' config.yaml. Hermes asks before reloading MCP servers: send `/reload-mcp now` in a chat, or restart the gateway, to load them.' }));
+        inbox.add(parseNotify({ title: MCP_RELOAD_TITLE, group: 'Agentbox', text: 'Agentbox put its board tools (mcp_servers.agentbox-ui) into the Hermes profiles\' config.yaml. Hermes asks before reloading MCP servers: send `/reload-mcp now` in a chat, or restart the gateway, to load them.' }));
         pushInbox();
       }
     } else console.log(`mcp: Hermes reloaded its MCP servers (${r?.status || 'ok'})`);
@@ -3244,7 +3706,7 @@ if (cfg.update.check && cfg.auth !== 'proxy' && isGitCheckout(ROOT)) {
     current: installedVersion(PKG), repo: cfg.update.repo, prerelease: cfg.update.prerelease,
     onNewer: ({ current, latest }) => {
       inbox.add({
-        ...parseNotify({ title: t('updateTitle', { version: latest.version }), group: 'Agentbox UI', url: latest.url, text: t('updateText', { current, tag: latest.tag, root: ROOT, url: latest.url }) }),
+        ...parseNotify({ title: t('updateTitle', { version: latest.version }), group: 'Agentbox', url: latest.url, text: t('updateText', { current, tag: latest.tag, root: ROOT, url: latest.url }) }),
         id: `update:${latest.tag}`,
       });
     },

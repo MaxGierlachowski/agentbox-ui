@@ -1,7 +1,7 @@
 [package]
 name = "agentbox-ui-desktop"
-version = "0.17.4"
-description = "Agentbox UI desktop app (Tauri 2 shell around the universal app's web build)"
+version = "0.19.1"
+description = "Agentbox desktop app (Tauri 2 shell around the universal app's web build)"
 license = "MIT"
 edition = "2021"
 rust-version = "1.85"
@@ -34,6 +34,8 @@ objc2 = "0.6"
 objc2-foundation = "0.3"
 objc2-user-notifications = "0.3"
 block2 = "0.6"
+# The HTML preview's frame scheme on the WKWebViewConfiguration (src/html_frame.rs).
+objc2-web-kit = { version = "0.3", default-features = false, features = ["std", "objc2-app-kit", "WKURLSchemeHandler", "WKURLSchemeTask", "WKWebView", "WKWebViewConfiguration"] }
 
 [profile.release]
 codegen-units = 1

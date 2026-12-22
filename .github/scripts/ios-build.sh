@@ -35,7 +35,24 @@ if [ -n "${IOS_DIST_P12:-}" ] && [ -n "${IOS_PROFILE:-}" ]; then
   security set-keychain-settings -lut 3600 "$kc"
   security unlock-keychain -p "$kcpw" "$kc"
   printf '%s' "$IOS_DIST_P12" | base64 -d > "$RUNNER_TEMP/dist.p12"
-  security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$IOS_DIST_PASSWORD" -T /usr/bin/codesign
+  if ! security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$IOS_DIST_PASSWORD" -T /usr/bin/codesign 2>/dev/null; then
+    # macOS' importer only reads the legacy PKCS12 format (3DES, SHA-1 MAC). A .p12 exported with
+    # OpenSSL 3 defaults (AES, SHA-256 MAC) fails with "MAC verification failed", so re-wrap it once with
+    # the same password. The key stays in RUNNER_TEMP and is deleted right after.
+    ossl=/opt/homebrew/opt/openssl@3/bin/openssl; [ -x "$ossl" ] || ossl=openssl
+    export IOS_DIST_PASSWORD
+    if ! "$ossl" pkcs12 -in "$RUNNER_TEMP/dist.p12" -passin env:IOS_DIST_PASSWORD -noout 2>/dev/null; then
+      rm -f "$RUNNER_TEMP/dist.p12"
+      echo "::error::IOS_DIST_P12 cannot be opened with IOS_DIST_PASSWORD (also not with OpenSSL): wrong password or damaged base64"
+      exit 1
+    fi
+    echo "IOS_DIST_P12 is in the OpenSSL 3 format; converting it to the legacy format for the keychain"
+    (umask 077
+     "$ossl" pkcs12 -in "$RUNNER_TEMP/dist.p12" -passin env:IOS_DIST_PASSWORD -nodes -out "$RUNNER_TEMP/dist.pem"
+     "$ossl" pkcs12 -export -legacy -in "$RUNNER_TEMP/dist.pem" -passout env:IOS_DIST_PASSWORD -out "$RUNNER_TEMP/dist.p12")
+    rm -f "$RUNNER_TEMP/dist.pem"
+    security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$IOS_DIST_PASSWORD" -T /usr/bin/codesign
+  fi
   rm "$RUNNER_TEMP/dist.p12"
   security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpw" "$kc" > /dev/null
   security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')

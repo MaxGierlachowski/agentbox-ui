@@ -16,7 +16,7 @@ import { showThread } from '@/lib/nav'
 import { takeSharedDraft } from '@/lib/share'
 import { t } from '@/lib/i18n'
 
-/** New chat. Also the target of "Share → Agentbox UI" (text and/or image prefilled). */
+/** New chat. Also the target of "Share → Agentbox" (text and/or image prefilled). */
 export default function NewChat() {
   const insets = useSafeAreaInsets()
   const [initial, setInitial] = useState<{ text?: string; images?: Picked[] } | undefined>()

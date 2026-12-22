@@ -77,7 +77,7 @@ function StagedSummary({ s }: { s: PluginStaged }) {
         </Notice>
       )}
       <Notice tone="warning" icon={ShieldAlert} title={t('Plugins laufen mit den Rechten des Backends')} testID="plugin-install-warning">
-        <Text className="text-xs text-warning-foreground">{t('Ein Plugin ist Code, der auf deinem Backend ausgeführt wird. Die Rechte oben steuern, was es über Agentbox UI darf, sind aber kein Sandkasten. Installiere nur Plugins aus Quellen, denen du vertraust.')}</Text>
+        <Text className="text-xs text-warning-foreground">{t('Ein Plugin ist Code, der auf deinem Backend ausgeführt wird. Die Rechte oben steuern, was es über Agentbox darf, sind aber kein Sandkasten. Installiere nur Plugins aus Quellen, denen du vertraust.')}</Text>
       </Notice>
     </View>
   )

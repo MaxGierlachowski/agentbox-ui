@@ -6,6 +6,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Plus, Search, Settings, X } from 'lucide-react-native'
 import { COLUMNS } from '@shared/types'
@@ -19,6 +20,7 @@ import { TabArea, TabPage } from '@/components/ui/page'
 import { DIALOG, DialogHeader, OVERLAY } from '@/components/ui/dialog'
 import { Inbox } from '@/components/Inbox'
 import { Library, focusLibrarySearch } from '@/components/library/Library'
+import { ArtifactsTab, ArtifactsView, focusArtifactsSearch } from '@/components/artifacts/Artifacts'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { SearchPanel } from '@/components/SearchPanel'
 import { Composer } from '@/components/Composer'
@@ -31,7 +33,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { QuickChat } from '@/components/chat/QuickChat'
 import { BoardBar, BoardColumns, cardMenu } from './BoardColumns'
 import { LabelPicker } from '@/components/places/Places'
-import { badgeCount, createChat, exitDemo, isQuick, setPrefs, toast, useStore, type Tab as TabId } from '@/lib/store'
+import { badgeCount, createChat, exitDemo, isQuick, sessionOf, setPrefs, toast, useStore, type Tab as TabId } from '@/lib/store'
 import { useTabs, type TabDef } from '@/lib/tabs'
 import { PluginTab } from '@/components/plugins/PluginTab'
 import { PluginDetail } from '@/components/plugins/PluginDetail'
@@ -57,10 +59,12 @@ const anim = (kind: 'overlay' | 'dialog' | 'menu') => ({ dataSet: { hkAnim: kind
 
 /** One tab of the header. A component of its own: defined inside Header it was a new type on every render (all tabs remounted). */
 const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, badge, iconOnly }: TabDef & { selected: boolean; badge: number; iconOnly: boolean }) {
+  // Plugin tabs always carry their name as tooltip; another tab only while it shows just its icon (Artifacts, narrow).
+  const tip = plugin || iconOnly
   return (
-    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => showTab(id)} {...(plugin ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(plugin ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }}>
+    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => showTab(id)} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }}>
       <Icon as={icon} size={14} tone={selected ? 'foreground' : 'muted-foreground'} />
-      {!(plugin && iconOnly) && <Text className={cn('text-dense font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
+      {!iconOnly && <Text className={cn('text-dense font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
       {badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}
     </Pressable>
   )
@@ -79,13 +83,17 @@ function Header() {
   // Narrow windows (1024): with two or more plugins their tabs show only the icon (the name is the tooltip and the
   // accessible label), so another plugin does not push "New chat" out of the window.
   const { width } = useWindowDimensions()
-  const iconOnly = width < 1180 && tabs.filter((x) => x.plugin).length > 1
+  // Artifacts (ADR 0044) shows only its icon below 1180 as well; the search field gives way down to 96 px.
+  const narrow = width < 1180
+  const pluginsIconOnly = narrow && tabs.filter((x) => x.plugin).length > 1
+  // iPad: the status bar sits on top of the window, so the header starts below it (0 on web and desktop).
+  const top = useSafeAreaInsets().top
   return (
     // 48 px like the web UI's header; 52 px in the desktop app, where the traffic lights sit in it.
-    <View {...drag} className={cn('flex-row items-center gap-2 border-b border-border bg-background pr-3', isDesktop ? 'h-[52px]' : 'h-12')} style={{ paddingLeft: TRAFFIC_LIGHTS || 16 }}>
+    <View {...drag} className="flex-row items-center gap-2 border-b border-border bg-background pr-3" style={{ paddingLeft: TRAFFIC_LIGHTS || 16, paddingTop: top, height: (isDesktop ? 52 : 48) + top }}>
       <View {...drag} className="mr-1 flex-row items-center gap-2">
         <View className="h-6 w-6 items-center justify-center rounded-md bg-primary"><Text className="text-meta font-bold text-primary-foreground">H</Text></View>
-        <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox UI</Text>
+        <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox</Text>
         <View className={cn('h-1.5 w-1.5 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} {...({ dataSet: { tip: live && gateway ? t('Live mit dem Hermes-Gateway verbunden') : live ? t('Gateway nicht verbunden (nur Lesen)') : t('Nicht verbunden') } } as object)} accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (
           <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
@@ -94,9 +102,9 @@ function Header() {
         )}
       </View>
       <View className="flex-row items-center gap-0.5 rounded-lg bg-muted p-0.5">
-        {tabs.map((x) => <HeaderTab key={x.id} {...x} selected={tab === x.id} badge={x.id === 'inbox' ? badge : 0} iconOnly={iconOnly} />)}
+        {tabs.map((x) => <HeaderTab key={x.id} {...x} selected={tab === x.id} badge={x.id === 'inbox' ? badge : 0} iconOnly={x.plugin ? pluginsIconOnly : !!x.more && narrow} />)}
       </View>
-      <Pressable onPress={showSearch} className="ml-2 h-8 w-64 min-w-32 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted" accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
+      <Pressable onPress={showSearch} className="ml-2 h-8 w-64 min-w-24 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted" accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
         <Icon as={Search} size={14} tone="muted-foreground" />
         <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{t('Suchen oder Befehl …')}</Text>
         <Kbd>⌘K</Kbd>
@@ -111,7 +119,7 @@ function Header() {
 function NewChatDialog() {
   const [title, setTitle] = useState('')
   const [draft, setDraft] = useState(false)
-  // ?compose=<text> (web) hands its text over like "Share → Agentbox UI" on the phone (lib/share.ts).
+  // ?compose=<text> (web) hands its text over like "Share → Agentbox" on the phone (lib/share.ts).
   const [initial] = useState(() => { const d = takeSharedDraft(); return d?.text ? { text: d.text } : undefined })
   // The dialog unmounts when it closes: a choice made without sending is gone the next time (default again).
   const [model, setModel] = useState(DEFAULT_MODEL)
@@ -163,7 +171,7 @@ function Overlay() {
             onCommand={(id) => {
               setOverlay(null)
               if (id === 'new-chat') showNewChat()
-              else if (id === 'board' || id === 'chat' || id === 'inbox' || id === 'library' || id.startsWith('plugin:')) showTab(id as TabId)
+              else if (id === 'board' || id === 'chat' || id === 'inbox' || id === 'library' || id === 'artifacts' || id.startsWith('plugin:')) showTab(id as TabId)
               else if (id === 'settings') showSettings()
               else if (id === 'projects') showSettings('projects')
               else if (id.startsWith('project:')) { showTab('board'); setPrefs({ project: id.slice(8) }) }
@@ -206,6 +214,9 @@ export function DesktopHome() {
   // Plugin tabs mount on their first visit and stay mounted, like the inbox.
   const tabs = useTabs()
   const [seen, setSeen] = useState<TabId[]>([])
+  // The Artifacts tab mounts on its first visit (its first query) and stays mounted, like the inbox.
+  const [seenArtifacts, setSeenArtifacts] = useState(false)
+  useEffect(() => { if (tab === 'artifacts') setSeenArtifacts(true) }, [tab])
   useEffect(() => { if (tab.startsWith('plugin:') && !seen.includes(tab)) setSeen((s) => [...s, tab]) }, [tab])
   const pluginTabIds = tabs.filter((x) => x.plugin).map((x) => x.id)
   // The Chat tab and the other tabs keep their threads apart (ADR 0022): a Chat-tab thread shows in the pane
@@ -213,6 +224,12 @@ export function DesktopHome() {
   const onChat = tab === 'chat'
   const pluginPane = pane.kind === 'plugin' && !onChat ? pane : null
   const threadId = openId && isQuick(openId) === onChat ? openId : null
+  // The agents' full overview and a chat's artifacts, widened, take the whole area under the header (the tabs stay
+  // mounted behind them).
+  const agentsWide = !pluginPane && !!threadId && pane.kind === 'agents' && !!pane.wide
+  const artifactsWide = !pluginPane && !!threadId && pane.kind === 'artifacts' && !!pane.wide
+  const paneWide = agentsWide || artifactsWide
+  const paneTitle = useStore((s) => (threadId && pane.kind === 'artifacts' ? sessionOf(s, threadId)?.title || '' : ''))
 
   // Split view: thread width in px, remembered; the board keeps at least 520 px.
   const [split, setSplit] = useState(Math.round(width * 0.42))
@@ -227,14 +244,14 @@ export function DesktopHome() {
   const act = (id: string) => {
     if (id === 'search') showSearch()
     else if (id === 'new-chat') showNewChat()
-    else if (id === 'board' || id === 'chat' || id === 'inbox' || id === 'library' || id.startsWith('plugin:')) showTab(id as TabId)
+    else if (id === 'board' || id === 'chat' || id === 'inbox' || id === 'library' || id === 'artifacts' || id.startsWith('plugin:')) showTab(id as TabId)
     else if (id === 'settings') { if (settings) closeSettings(); else showSettings() }
     else if (id === 'close') { if (overlay) setOverlay(null); else if (settings) closeSettings(); else if (pluginPane) closePluginItem(); else if (threadId) closeThread() }
     else if (id.startsWith('column-')) { showTab('board'); move(Number(id.slice(7)) - 1, 0) }
   }
   useEffect(() => onShellAction(act), [overlay, threadId, lists, pluginPane, settings])
 
-  // KEYS: ⌘K or / search (in the library: its own search) · ⌘N or n new chat · ⌘B / ⌘J / ⌘I / ⌘L board / chat / inbox / library · ⌘1–4 a column · ⌘5–9 the plugin tabs · ↑ ↓ ← → move
+  // KEYS: ⌘K or / search (in the library and artifacts: their own search) · ⌘N or n new chat · ⌘B / ⌘J / ⌘I / ⌘L / ⌘E board / chat / inbox / library / artifacts · ⌘1–4 a column · ⌘5–9 the plugin tabs · ↑ ↓ ← → move
   // in the board · Enter open · Esc close the dialog, then the chat · ⌘, settings.
   useKeydown((e) => {
     if (hasLayer() || e.prevented) return // a lightbox, sheet, menu or dialog is open (or just closed on this key): the keys are its own
@@ -242,6 +259,7 @@ export function DesktopHome() {
     if (e.meta && e.key.toLowerCase() === 'n') { e.preventDefault(); act('new-chat'); return }
     if (e.meta && e.key === ',') { e.preventDefault(); act('settings'); return }
     if (e.meta && (e.key === 'b' || e.key === 'j' || e.key === 'i' || e.key === 'l')) { e.preventDefault(); showTab(e.key === 'b' ? 'board' : e.key === 'j' ? 'chat' : e.key === 'i' ? 'inbox' : 'library'); return }
+    if (e.meta && !e.shift && e.key.toLowerCase() === 'e') { e.preventDefault(); showTab('artifacts'); return }
     if (e.meta && /^[1-4]$/.test(e.key)) { e.preventDefault(); act(`column-${e.key}`); return }
     if (e.meta && /^[5-9]$/.test(e.key) && pluginTabIds[Number(e.key) - 5]) { e.preventDefault(); showTab(pluginTabIds[Number(e.key) - 5]); return }
     if (e.key === 'Escape') {
@@ -249,7 +267,7 @@ export function DesktopHome() {
       return
     }
     if (e.typing || overlay || e.meta || settings) return
-    if (e.key === '/') { e.preventDefault(); if (tab === 'library') focusLibrarySearch(); else showSearch(); return }
+    if (e.key === '/') { e.preventDefault(); if (tab === 'library') focusLibrarySearch(); else if (tab === 'artifacts') focusArtifactsSearch(); else showSearch(); return }
     if (e.key === 'n' && tab !== 'chat') { e.preventDefault(); showNewChat(); return }
     if (tab !== 'board') return
     if (!sel && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'j', 'k'].includes(e.key)) { e.preventDefault(); move(Math.max(0, COLUMNS.findIndex((c) => lists[c.id].length)), 0); return }
@@ -270,25 +288,28 @@ export function DesktopHome() {
       {/* Settings take the area under the header; board, inbox and the open chat stay mounted behind them. */}
       {settings && <SettingsShell nav={settings} />}
       <View className="flex-1 flex-row" style={settings ? HIDDEN : undefined}>
-        <TabArea>
+        <View className="min-w-0 flex-1 flex-row" style={paneWide ? HIDDEN : undefined}><TabArea>
           {/* The inbox stays mounted after its first visit: switching back is instant and keeps its scroll position.
               Every tab lays itself out for the width the tab area has (the chat pane takes some). */}
           <TabPage id="board" hidden={tab !== 'board'}><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
           <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>
           <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>
           <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>
+          {(tab === 'artifacts' || seenArtifacts) && <TabPage id="artifacts" hidden={tab !== 'artifacts'}><ArtifactsTab /></TabPage>}
           {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}><PluginTab tabId={id} layout="desktop" /></TabPage>)}
-        </TabArea>
+        </TabArea></View>
         {(threadId || pluginPane) && (
           <>
-            <SplitHandle onResize={(dx) => setSplit((w) => Math.max(380, Math.min(w, width - 520)) - dx)} onEnd={() => setSplit((w) => { AsyncStorage.setItem(SPLIT_KEY, String(Math.round(w))); return w })} />
-            <View style={{ width: threadWidth }} className="min-w-0">
+            {!paneWide && <SplitHandle onResize={(dx) => setSplit((w) => Math.max(380, Math.min(w, width - 520)) - dx)} onEnd={() => setSplit((w) => { AsyncStorage.setItem(SPLIT_KEY, String(Math.round(w))); return w })} />}
+            <View style={paneWide ? { flex: 1 } : { width: threadWidth }} className="min-w-0">
               {/* A render error in the pane stays in the pane: the board stays usable (it used to take the whole window down). */}
               <ErrorBoundary resetKey={pluginPane ? `plugin:${pluginPane.plugin}:${pluginPane.item}` : `${pane.kind}:${threadId}:${pane.kind === 'agents' ? pane.agent ?? '' : ''}`} onClose={() => (pluginPane ? closePluginItem() : closeThread())}>
                 {pluginPane
                   ? <PluginDetail key={`${pluginPane.plugin}:${pluginPane.item}`} plugin={pluginPane.plugin} item={pluginPane.item} embedded />
                   : pane.kind === 'agents' && threadId
-                  ? <AgentPane key={`${threadId}:${pane.agent ?? ''}`} id={threadId} agent={pane.agent} embedded onBack={() => setPane({ kind: 'thread' })} />
+                  ? <AgentPane key={`${threadId}:${pane.agent ?? ''}`} id={threadId} agent={pane.agent} embedded wide={agentsWide} onWide={(wide) => setPane({ kind: 'agents', agent: pane.agent, wide })} onBack={() => setPane({ kind: 'thread' })} />
+                  : pane.kind === 'artifacts' && threadId
+                  ? <ArtifactsView key={`artifacts:${threadId}`} session={threadId} title={paneTitle} embedded wide={artifactsWide} onWide={(wide) => setPane({ kind: 'artifacts', wide })} onBack={() => setPane({ kind: 'thread' })} onAll={() => { setPane({ kind: 'thread' }); showTab('artifacts') }} />
                   : threadId ? <ThreadPane key={threadId} sessionId={threadId} embedded /> : null}
               </ErrorBoundary>
             </View>

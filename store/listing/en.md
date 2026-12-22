@@ -6,18 +6,18 @@ has the snippet that counts them.
 
 ## Names (the only place the store-visible name is set)
 
-The working name is **Agentbox UI**. It appears **only** in the two title fields below; every other
+The working name is **Agentbox**. It appears **only** in the two title fields below; every other
 text says "the app" (and "Hermes" always means Hermes Agent), so a rename means editing this section
 only.
 
 <!-- field: apple.name max=30 -->
 ```text
-Agentbox UI for Hermes Agent
+Agentbox for Hermes Agent
 ```
 
 <!-- field: play.title max=30 -->
 ```text
-Agentbox UI for Hermes Agent
+Agentbox for Hermes Agent
 ```
 
 Pattern for other names: `<Name> for Hermes Agent` (the suffix is 17 characters, so the name itself can
@@ -90,7 +90,7 @@ TRY IT WITHOUT A BACKEND
 Tap "Try the demo" on the first screen. The demo shows sample chats, an approval, a question, coding agents and the inbox, and plays a streamed reply when you send a message. Nothing leaves your device.
 
 PRIVACY
-The app has no analytics, no ads and no tracking, and the developer receives none of your data. Chats, images and voice messages travel only between your phone and your own backend, end-to-end encrypted.
+The app has no analytics, no ads and no tracking, and the developer receives nothing except what you write to the support chat yourself. Chats, images and voice messages travel only between your phone and your own backend, end-to-end encrypted.
 
 WHAT YOU NEED
 • Hermes Agent running on your computer

@@ -16,6 +16,9 @@ Data safety section"):
 
 Re-read the current Help page before submitting: Google adjusts these definitions from time to time.
 
+> **Builds with the support chat** (after 0.17.4) need other answers than the "No" in section 1:
+> [Support chat](#support-chat-builds-after-0174). Builds up to 0.17.4 have no support chat.
+
 ## Facts about the app (basis for every answer)
 
 | What | Where it goes | Who can read it |
@@ -50,6 +53,26 @@ Reasoning to keep on file:
 
 If you answer **No**, the form skips the remaining questions of this section and the store listing shows
 "No data collected" and "No data shared with third parties".
+
+### Support chat (builds after 0.17.4)
+
+What a user writes in the support chat goes over HTTPS to a Chatwoot run by the developer and is stored
+there. It is not end-to-end encrypted, so it counts as collected. Google has no exception for support.
+
+| Question | Answer |
+|---|---|
+| Does your app collect or share any of the required user data types? | **Yes** |
+| Is all of the user data collected by your app encrypted in transit? | **Yes** (HTTPS) |
+| Account creation | My app does not allow users to create an account |
+| Do you provide a way for users to request that their data is deleted? | **Yes**: in the support chat or by e-mail, https://maxgierlachowski.github.io/agentbox-ui/privacy/#deletion |
+| Data type | Messages → **Other in-app messages** |
+| Collected / shared | Collected, not shared |
+| Processed ephemerally? | No |
+| Required or optional? | Optional (users can choose) |
+| Purpose | **App functionality** |
+
+The random identifier Chatwoot gives a conversation is not declared as "Device or other IDs": it is
+created only with the first message, belongs to that conversation and identifies neither device nor user.
 
 ### Conservative alternative (only if you decide to declare relay metadata)
 

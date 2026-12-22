@@ -33,7 +33,7 @@ export function ensureMcpToken(file) {
 export function readMcpToken(file) {
   let t = '';
   try { t = fs.readFileSync(file, 'utf8').trim(); } catch (err) {
-    throw new Error(`cannot read the agentbox-ui MCP token (${file}): ${err.code || err.message}. Is the Agentbox UI backend running?`);
+    throw new Error(`cannot read the agentbox-ui MCP token (${file}): ${err.code || err.message}. Is the Agentbox backend running?`);
   }
   if (!t) throw new Error(`the agentbox-ui MCP token file ${file} is empty`);
   return t;
@@ -45,6 +45,7 @@ export const SCOPE = [
   ['GET', /^\/api\/mcp\/info$/],
   ['GET', /^\/api\/sessions$/],
   ['GET', /^\/api\/search$/],
+  ['GET', /^\/api\/artifacts$/], // names and paths of artifacts (artifact_list); their content stays out of reach
   ['GET', /^\/api\/board\/archive$/],
   ['GET', new RegExp(`^/api/sessions/${ID}$`)],
   ['GET', new RegExp(`^/api/sessions/${ID}/messages$`)],
@@ -54,6 +55,7 @@ export const SCOPE = [
   ['GET', /^\/api\/inbox$/],
   ['POST', /^\/api\/inbox\/dismiss$/],
   ['GET', /^\/api\/models$/],
+  ['GET', /^\/api\/projects$/], // ids and names; creating, renaming and archiving stay the user's
   ['POST', /^\/api\/sessions$/],
   ['POST', /^\/api\/quick$/],
   ['POST', new RegExp(`^/api/sessions/${ID}/messages$`)],
@@ -65,7 +67,7 @@ export const SCOPE = [
   ['DELETE', new RegExp(`^/api/(sessions|quick)/${ID}/snooze$`)],
 ];
 
-/** Routes only the system bot's token reaches (ADR 0037): its local Hermes and Agentbox UI administration. */
+/** Routes only the system bot's token reaches (ADR 0037): its local Hermes and Agentbox administration. */
 export const BOT_SCOPE = [
   ['GET', /^\/api\/admin\/hermes\/cron$/],
   ['POST', /^\/api\/admin\/hermes\/cron\/[\w-]{1,80}$/],
@@ -73,7 +75,7 @@ export const BOT_SCOPE = [
   ['POST', /^\/api\/admin\/hermes\/config$/],
   ['POST', /^\/api\/admin\/hermes\/plugins\/[^/]+$/],
   ['POST', /^\/api\/admin\/hermes\/mcp\/[^/]+$/],
-  // 0.12.1: Agentbox UI itself (src/agentbox-admin.mjs): settings, plugins, the served profile's skills.
+  // 0.12.1: Agentbox itself (src/agentbox-admin.mjs): settings, plugins, the served profile's skills.
   ['GET', /^\/api\/admin\/agentbox\/settings$/],
   ['POST', /^\/api\/admin\/agentbox\/settings$/],
   ['GET', /^\/api\/admin\/agentbox\/plugins$/],
@@ -81,6 +83,9 @@ export const BOT_SCOPE = [
   ['GET', /^\/api\/admin\/agentbox\/skills$/],
   ['GET', /^\/api\/admin\/agentbox\/skills\/[^/]+$/],
   ['POST', /^\/api\/admin\/agentbox\/skills\/[^/]+$/],
+  // A question to a hidden helper (src/ace-consult.mjs, ADR 0043).
+  ['GET', /^\/api\/consults$/],
+  ['POST', /^\/api\/consults$/],
 ];
 export const botOnly = (method, p) => BOT_SCOPE.some(([m, re]) => m === method && re.test(p));
 

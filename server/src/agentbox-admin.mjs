@@ -1,10 +1,10 @@
-// Ace administers Agentbox UI itself (0.12.1, ADR 0037 addendum), the same way as Hermes (hermes-admin.mjs):
+// Ace administers Agentbox itself (0.12.1, ADR 0037 addendum), the same way as Hermes (hermes-admin.mjs):
 // Ace-only tools, every change with before/after and an undo, gated by his autonomy in the backend, credentials
 // and his own guardrails locked.
 //
 //   settings  get · set of one runtime setting (settings.mjs). Everything about Ace himself (`systemBot.*`,
 //             `models.systemBot`) is his guardrails: Settings only.
-//   plugins   list · on/off · settings of an Agentbox UI plugin. Never secrets, never consent to capabilities (a
+//   plugins   list · on/off · settings of an Agentbox plugin. Never secrets, never consent to capabilities (a
 //             plugin that needs consent stays off until the user agrees in Settings).
 //   skills    list · on/off · edit · delete of the served profile's skills, through the library (library/index.mjs).
 //             Delete keeps a backup in <data dir>/system-bot-backups/ and is undone from there.
@@ -70,7 +70,7 @@ export class AgentboxAdmin {
     this.settings.update(setPath(key, value));
     const after = getPath(this.settings.data, key) ?? null;
     if (JSON.stringify(after) === JSON.stringify(before ?? null) && JSON.stringify(value ?? null) !== JSON.stringify(before ?? null)) fail(`${key}: the value was not accepted`);
-    return { kind: 'agentbox.setting', target: `Agentbox UI setting ${key}`, before: before ?? null, after, undo: { op: 'abSetting', args: [key, before ?? null] } };
+    return { kind: 'agentbox.setting', target: `Agentbox setting ${key}`, before: before ?? null, after, undo: { op: 'abSetting', args: [key, before ?? null] } };
   }
 
   // ---------- plugins ----------
@@ -82,7 +82,7 @@ export class AgentboxAdmin {
     return r.body;
   }
 
-  /** Agentbox UI's plugins: id, name, on/off, state, settings without secrets (and which secrets are set). */
+  /** Agentbox's plugins: id, name, on/off, state, settings without secrets (and which secrets are set). */
   async pluginsList() {
     const { plugins = [], enabled = false } = await this.#plugin('GET', '/api/plugins');
     return { enabled, plugins: plugins.map((x) => ({ id: x.id, name: x.name, version: x.version, enabled: !!x.enabled, state: x.state || null, settings: Object.fromEntries(Object.entries(x.values || {}).filter(([, v]) => !(v && typeof v === 'object' && 'configured' in v))), settingKeys: (x.settings || []).filter((s) => s.type !== 'secret').map((s) => s.key), needsConsent: (x.capabilities || []).filter((c) => !(x.granted || []).includes(c)) })) };
@@ -112,7 +112,7 @@ export class AgentboxAdmin {
     const keys = Object.keys(body.settings || {});
     const pick = (s) => ({ ...(typeof body.enabled === 'boolean' ? { enabled: s.enabled } : {}), ...(keys.length ? { settings: Object.fromEntries(keys.map((k) => [k, s.settings[k] ?? null])) } : {}) });
     const before = pick(was);
-    return { kind: typeof body.enabled === 'boolean' && !keys.length ? (body.enabled ? 'agentbox.plugin.enable' : 'agentbox.plugin.disable') : 'agentbox.plugin.settings', target: `Agentbox UI plugin ${id}`, before, after: pick(now), undo: { op: 'abPlugin', args: [id, before] } };
+    return { kind: typeof body.enabled === 'boolean' && !keys.length ? (body.enabled ? 'agentbox.plugin.enable' : 'agentbox.plugin.disable') : 'agentbox.plugin.settings', target: `Agentbox plugin ${id}`, before, after: pick(now), undo: { op: 'abPlugin', args: [id, before] } };
   }
 
   // ---------- the served profile's skills ----------
@@ -180,9 +180,9 @@ export class AgentboxAdmin {
     if (u.op === 'abSetting') {
       if (lockedSetting(a)) fail('locked', 403);
       this.settings.update(setPath(a, b));
-      return { kind: 'agentbox.setting', target: `Agentbox UI setting ${a}` };
+      return { kind: 'agentbox.setting', target: `Agentbox setting ${a}` };
     }
-    if (u.op === 'abPlugin') { await this.#plugin('PUT', `/api/plugins/${encodeURIComponent(a)}`, b); return { kind: 'agentbox.plugin', target: `Agentbox UI plugin ${a}` }; }
+    if (u.op === 'abPlugin') { await this.#plugin('PUT', `/api/plugins/${encodeURIComponent(a)}`, b); return { kind: 'agentbox.plugin', target: `Agentbox plugin ${a}` }; }
     const t = this.#lib();
     if (u.op === 'abSkillEnabled') { this.library.setSkillEnabled(a, { target: t.id, enabled: !!b }); return { kind: 'agentbox.skill', target: `skill ${a}` }; }
     if (u.op === 'abSkillFiles') { this.library.updateSkill(a, { target: t.id, files: b, propagate: false }); return { kind: 'agentbox.skill.edit', target: `skill ${a}` }; }

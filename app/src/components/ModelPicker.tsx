@@ -3,6 +3,8 @@
 // there at all while the backend cannot list models (gateway offline, older backend). No visible label:
 // the trigger shows the model. Wide layout: a dropdown under the trigger (a native menu in the desktop
 // app); phone: full width, the list in a bottom sheet. Rate-limited models are listed but not pickable.
+// Settings → Agents (ADR 0040) uses it without the "Standard" row, with extra entries after the models
+// ("Eigene Modell-ID …") and a label for a value the list does not show (a model set by id).
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Check, ChevronDown } from 'lucide-react-native'
@@ -37,13 +39,27 @@ export function useModelOptions() {
 const limitText = (until: string | null) => (until ? t('limitiert bis {time}', { time: hm(Date.parse(until) / 1000) }) : t('limitiert'))
 const defaultText = (current: string | null) => (current ? t('Standard ({model})', { model: current }) : t('Standard'))
 
-function label(rows: PickerRow[], value: string) {
+function label(rows: PickerRow[], value: string, fallback?: string) {
   const row = rows.find((r) => r.kind === 'model' && r.value === value)
-  return row?.kind === 'model' ? row.model : defaultText(rows[0].kind === 'default' ? rows[0].current : null)
+  if (row?.kind === 'model') return row.model
+  if (fallback) return fallback
+  return defaultText(rows[0]?.kind === 'default' ? rows[0].current : null)
 }
 
-export function ModelPicker({ options, value, onChange, wide }: { options: ModelOptions; value: string; onChange: (value: string) => void; wide: boolean }) {
-  const rows = pickerRows(options)
+export type PickerExtra = { value: string; text: string }
+
+export function ModelPicker({ options, value, onChange, wide, withDefault = true, extra = [], fallbackLabel, testID = 'model-picker', label: a11y }: {
+  options: ModelOptions; value: string; onChange: (value: string) => void; wide: boolean
+  /** false: no "Standard" row (a profile's own default is what is being set). */
+  withDefault?: boolean
+  /** Entries after the models, e.g. "Eigene Modell-ID …". */
+  extra?: PickerExtra[]
+  /** The trigger's text when `value` is none of the listed models. */
+  fallbackLabel?: string
+  testID?: string
+  label?: string
+}) {
+  const rows = pickerRows(options, { withDefault })
   const trigger = useRef<ComponentRef<typeof Pressable>>(null)
   const [sheet, setSheet] = useState(false)
   const { height } = useWindowDimensions()
@@ -55,6 +71,7 @@ export function ModelPicker({ options, value, onChange, wide }: { options: Model
       if (r.kind === 'provider') return [{ id: `provider:${i}`, text: r.name, header: true }]
       return [{ id: r.value, text: r.model, checked: value === r.value, enabled: !r.limited, ...(r.limited ? { hint: limitText(r.until) } : {}) }]
     })
+    if (extra.length) items.push(...(items.length ? ['-' as const] : []), ...extra.map((e) => ({ id: e.value, text: e.text })))
     trigger.current?.measureInWindow((x, y, w, h) => openMenu(items, { x, y: y + h + 4, width: Math.max(w, 300) }, onChange))
   }
 
@@ -66,12 +83,12 @@ export function ModelPicker({ options, value, onChange, wide }: { options: Model
         size="sm"
         onPress={open}
         accessibilityRole="combobox"
-        accessibilityLabel={t('Modell')}
-        {...(wide ? ({ dataSet: { tip: t('Modell') } } as object) : {})}
+        accessibilityLabel={a11y || t('Modell')}
+        {...(wide ? ({ dataSet: { tip: a11y || t('Modell') } } as object) : {})}
         className={cn('justify-between', wide ? 'max-w-60' : 'w-full')}
-        testID="model-picker"
+        testID={testID}
       >
-        <Text className="shrink" numberOfLines={1}>{label(rows, value)}</Text>
+        <Text className="shrink" numberOfLines={1}>{label(rows, value, fallbackLabel)}</Text>
         <Icon as={ChevronDown} size={14} tone="muted-foreground" />
       </Button>
       {!wide && (
@@ -94,6 +111,16 @@ export function ModelPicker({ options, value, onChange, wide }: { options: Model
                   {r.kind === 'model' && r.limited && <Text className="text-xs text-muted-foreground">{limitText(r.until)}</Text>}
                 </View>
                 {value === r.value && <Icon as={Check} size={18} tone="primary" />}
+              </Pressable>
+            ))}
+            {extra.map((e) => (
+              <Pressable
+                key={e.value}
+                onPress={() => { setSheet(false); onChange(e.value) }}
+                accessibilityRole="menuitem"
+                className="min-h-12 flex-row items-center gap-3 rounded-lg border-t border-border px-2 active:bg-accent"
+              >
+                <Text className="flex-1 text-touch" numberOfLines={1}>{e.text}</Text>
               </Pressable>
             ))}
           </ScrollView>

@@ -1,13 +1,13 @@
 # Behind an agentbox (proxy mode)
 
-Agentbox UI runs on its own (the default, `AGENTBOX_UI_AUTH=token`) or behind a reverse proxy that signs
+The Agentbox app (repo and component `agentbox-ui`) runs on its own (the default, `AGENTBOX_UI_AUTH=token`) or behind a reverse proxy that signs
 users in and puts it below a path prefix. [agentbox](https://github.com/MaxGierlachowski/agentbox) runs it
 the second way: its Caddy serves `/hermes/*` from `127.0.0.1:8787`, and agentbox owns sign-in, device
 pairing and the iroh gateway. Nothing in this document is needed for a standalone install.
 
 On a box the two surfaces have distinct names: **Agentbox Setup** (agentbox's own console: set up and
-extend the box, its overview) and **Agentbox UI** (this backend and app below `/hermes/`: daily work and
-pairing the phone). Agentbox UI was called Hermes UI up to 0.8.0; the box-side paths that still carry
+extend the box, its overview) and **Agentbox** (this backend and app below `/hermes/`: daily work and
+pairing the phone). The app was called Hermes UI up to 0.8.0 and Agentbox UI up to 0.18.0; the box-side paths that still carry
 that name are listed in [legacy-identifiers.md](legacy-identifiers.md).
 
 Related: [configuration.md](configuration.md) · [security.md](security.md) · [desktop-app.md](desktop-app.md) · [app.md](app.md).

@@ -3,7 +3,7 @@
 <head>
 <!-- Static, self-contained page: no external fonts, scripts, trackers or cookies. The app name appears
      only in <title> and in the header (marked APP NAME). -->
-<title>Datenschutzerklärung · Agentbox UI</title>
+<title>Datenschutzerklärung · Agentbox</title>
 <meta name="description" content="Datenschutzerklärung des inoffiziellen, quelloffenen mobilen Clients für Hermes Agent.">
 <link rel="alternate" hreflang="en" href="../">
 <meta charset="utf-8">
@@ -49,17 +49,17 @@
 <main>
 <header>
   <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#6366f1"/><path d="M10 9v14M22 9v14M10 16h12" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/></svg>
-  <span class="name"><!-- APP NAME -->Agentbox UI</span>
+  <span class="name"><!-- APP NAME -->Agentbox</span>
   <nav><a href="../../support/de/">Support</a><a href="../" hreflang="en" lang="en">English</a></nav>
 </header>
 
 <h1>Datenschutzerklärung</h1>
-<p class="muted">Stand: 25. November 2026</p>
+<p class="muted">Stand: 22. Dezember 2026</p>
 
 <div class="box">
   <strong>Kurz gesagt</strong>
   <ul>
-    <li>Der Entwickler erhebt über die App <strong>keine</strong> personenbezogenen Daten: kein Konto, keine Analyse, keine Werbung, kein Tracking.</li>
+    <li>Kein Konto, keine Analyse, keine Werbung, kein Tracking. Der Entwickler erhält über die App nur dann Daten, wenn <strong>du</strong> dem Support schreibst.</li>
     <li>Deine Chats, Bilder und Sprachnachrichten gehen nur zwischen deinem Handy und <strong>deinem eigenen</strong> Backend hin und her, Ende-zu-Ende-verschlüsselt.</li>
     <li>Was die App speichert, speichert sie auf deinem Gerät. Du kannst es jederzeit löschen.</li>
     <li>Die App ist inoffiziell und quelloffen. Sie steht in keiner Verbindung zu Nous Research, den Machern von Hermes Agent, und wird von ihnen nicht unterstützt.</li>
@@ -74,8 +74,10 @@
 <address class="box">Maximilian Gierlachowski<br>E-Mail: <a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a></address>
 <p>Der Anbieter ist eine Privatperson und veröffentlicht die App kostenlos als Open-Source-Projekt. Einen Datenschutzbeauftragten gibt es nicht; er ist auch nicht vorgeschrieben.</p>
 
-<h2 id="keine-erhebung">3. Keine Datenerhebung durch den Entwickler</h2>
-<p>Der Entwickler betreibt keinen Server für die App. Die App enthält keine Analyse-, Absturzberichts-, Werbe- oder Attributionssoftware und verfolgt dich nicht über Apps oder Websites hinweg. Nichts, was du in der App schreibst, aufnimmst oder anhängst, wird an den Entwickler gesendet.</p>
+<h2 id="keine-erhebung">3. Was der Entwickler erhält</h2>
+<p>Abgesehen vom unten beschriebenen Support-Chat betreibt der Entwickler keinen Server für die App. Die App enthält keine Analyse-, Absturzberichts-, Werbe- oder Attributionssoftware und verfolgt dich nicht über Apps oder Websites hinweg. Nichts, was du in deinen Chats schreibst, aufnimmst oder anhängst, wird an den Entwickler gesendet.</p>
+<h3 id="support">Support-Chat</h3>
+<p>Wenn du uns im Support-Chat schreibst (in der App oder auf diesen Seiten), werden deine Nachrichten, die App-Version, die Plattform (Android, iOS oder Web) und eine zufällige Kennung deiner Unterhaltung über eine verschlüsselte Verbindung (HTTPS) an ein Chatwoot gesendet, das der Entwickler selbst betreibt, und dort gespeichert. Wie bei jeder Verbindung verarbeitet der Server dabei auch deine IP-Adresse. Vor deiner ersten Nachricht wird nichts gesendet. Danach fragt die App den Server nach neuen Antworten, wenn du sie öffnest oder zu ihr zurückkehrst und solange der Chat offen ist. Zweck ist allein, deine Anfrage zu beantworten (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;b DSGVO bzw. unser berechtigtes Interesse an der Beantwortung von Anfragen, Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Die Daten werden nicht weitergegeben und nicht für Werbung genutzt. Auf Wunsch löschen wir sie: Schreib dazu im Chat oder an die Adresse oben.</p>
 <p>Beim Herunterladen der App verarbeiten Apple (App Store) bzw. Google (Google Play) Daten nach ihren eigenen Datenschutzbestimmungen. Die Stores stellen dem Entwickler zusammengefasste, anonyme Statistiken bereit (etwa die Zahl der Downloads) und, wenn du das in den Einstellungen deines Geräts erlaubt hast, Absturzberichte. Dich erkennen kann der Entwickler daraus nicht.</p>
 
 <h2 id="geraet">4. Daten auf deinem Gerät</h2>
@@ -83,6 +85,7 @@
   <tr><th>Was</th><th>Wo</th><th>Wozu</th></tr>
   <tr><td>Kopplungsdaten (Endpoint-ID und Relay deines Backends) und der eigene Geräteschlüssel der App</td><td>Android Keystore / iOS-Schlüsselbund</td><td>Damit dein Backend dein Handy wiedererkennt und die Verbindung verschlüsselt ist</td></tr>
   <tr><td>Ein Cache von Board, Inbox, den neuesten Nachrichten der letzten Chats, Bildern und Sprachnachrichten (höchstens 200&nbsp;MB Medien, älteste zuerst gelöscht)</td><td>Privater Speicher der App</td><td>Damit die App sofort öffnet und offline den letzten Stand zeigt</td></tr>
+  <tr><td>Die zufällige Kennung deiner Support-Unterhaltung, falls du dem Support geschrieben hast</td><td>Privater Speicher der App</td><td>Um dir die Unterhaltung und die Antworten zu zeigen</td></tr>
   <tr><td>Einstellungen (Design, Board-Ansicht, Benachrichtigungen, Hintergrund)</td><td>Privater Speicher der App</td><td>Damit deine Auswahl erhalten bleibt</td></tr>
 </table>
 <p>Die Web-Version speichert das Entsprechende (Geräteschlüssel, Kopplung, Einstellungen) im Speicher deines Browsers.</p>
@@ -120,19 +123,20 @@
 <p>Fotos, Aufnahmen und Kamerabilder gehen nur an dein eigenes Backend, und nur, wenn du sie sendest.</p>
 
 <h2 id="demo">9. Demo-Modus</h2>
-<p>„Demo ansehen“ zeigt die App mit Beispieldaten, die auf dem Gerät erzeugt werden. Dabei wird nichts gesendet, und die Beispieldaten werden gelöscht, wenn du die Demo beendest.</p>
+<p>„Demo ansehen“ zeigt die App mit Beispieldaten, die auf dem Gerät erzeugt werden. Dabei wird nichts gesendet, außer du schreibst dem Support, und die Beispieldaten werden gelöscht, wenn du die Demo beendest.</p>
 
 <h2 id="webseiten">10. Diese Webseiten (GitHub Pages)</h2>
 <p>Diese Seiten und die Web-Version der Oberfläche liegen bei GitHub Pages, einem Dienst der GitHub, Inc., 88 Colin P. Kelly Jr. St, San Francisco, CA 94107, USA. Beim Aufruf verarbeitet GitHub technische Daten wie deine IP-Adresse, Datum und Uhrzeit, die aufgerufene Seite und die Kennung deines Browsers, um die Seiten auszuliefern und den Dienst abzusichern. Der Entwickler erhält diese Protokolle nicht. Rechtsgrundlage ist unser berechtigtes Interesse, diese Seiten sicher bereitzustellen (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Die Daten können in den USA verarbeitet werden; wie GitHub solche Übermittlungen absichert, steht in der <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p>
 <p>Die Seiten verwenden keine Cookies, keine Analyse, keine externen Schriftarten und keine externen Skripte.</p>
 
 <h2 id="rechte">11. Deine Rechte</h2>
-<p>Nach der DSGVO hast du das Recht auf Auskunft (Art.&nbsp;15), Berichtigung (Art.&nbsp;16), Löschung (Art.&nbsp;17), Einschränkung der Verarbeitung (Art.&nbsp;18), Datenübertragbarkeit (Art.&nbsp;20) und Widerspruch (Art.&nbsp;21) sowie das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren, insbesondere in dem EU-Mitgliedstaat, in dem du wohnst oder arbeitest. Da der Entwickler über die App keine personenbezogenen Daten von dir hat, gibt es in der Regel nichts mitzuteilen oder zu löschen; bei Fragen schreib an die Adresse oben.</p>
+<p>Nach der DSGVO hast du das Recht auf Auskunft (Art.&nbsp;15), Berichtigung (Art.&nbsp;16), Löschung (Art.&nbsp;17), Einschränkung der Verarbeitung (Art.&nbsp;18), Datenübertragbarkeit (Art.&nbsp;20) und Widerspruch (Art.&nbsp;21) sowie das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren, insbesondere in dem EU-Mitgliedstaat, in dem du wohnst oder arbeitest. Solange du dem Support nicht geschrieben hast, hat der Entwickler über die App keine personenbezogenen Daten von dir; dann gibt es in der Regel nichts mitzuteilen oder zu löschen; bei Fragen schreib an die Adresse oben.</p>
 
 <h2 id="loeschen">12. Daten löschen</h2>
 <ul>
   <li>In der App: Einstellungen → „Verbindung vergessen“ entfernt Kopplung und Cache vom Gerät.</li>
   <li>Wenn du die App deinstallierst, ist alles gelöscht, was sie gespeichert hat, auch ihr Geräteschlüssel.</li>
+  <li>Support-Chat: Bitte uns im Chat oder per E-Mail, deine Unterhaltung zu löschen.</li>
   <li>Auf deinem Backend: Gerät im Fernzugriff-Dialog widerrufen; Chats wie gewohnt in Hermes Agent löschen. Beides liegt auf deinem eigenen Rechner.</li>
 </ul>
 

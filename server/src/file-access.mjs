@@ -115,6 +115,35 @@ export function createFileAccess({ roots, home = os.homedir(), maxPreviewBytes =
     return { file, path: abs, name: path.basename(abs), size: st.size, mtimeMs: st.mtimeMs, mime: mimeOf(file) };
   }
 
+  /** The real path of `abs`, or for a file that is gone: the real path of its nearest existing directory + the rest. */
+  const realish = (abs) => {
+    let dir = abs;
+    const rest = [];
+    while (dir !== path.dirname(dir)) {
+      const r = real(dir);
+      if (r) return path.join(r, ...rest);
+      rest.unshift(path.basename(dir));
+      dir = path.dirname(dir);
+    }
+    return abs;
+  };
+
+  /**
+   * Like resolve(), but tells a file that is gone from one the rules refuse (the artifact index, ADR 0044):
+   * `ok` (with what resolve() returns), `missing` (would be allowed, but there is no file), `refused` (denylist,
+   * outside the roots, hidden on the way, not a regular file). A missing file is judged by the path it would have.
+   */
+  function check(key, { explicit = false } = {}) {
+    const abs = expand(key);
+    if (!abs || denied(abs)) return { status: 'refused' };
+    const f = resolve(key, { explicit });
+    if (f) return { status: 'ok', ...f };
+    if (real(abs)) return { status: 'refused' }; // there, but refused (or a directory)
+    const would = realish(abs);
+    if (denied(would) || (!explicit && !underRoot(would))) return { status: 'refused' };
+    return { status: 'missing', path: abs, name: path.basename(abs) };
+  }
+
   /** Can the preview show it from the backend (inline response or text JSON) within the limits? */
   function previewable(f) {
     const kind = previewKind(f.file);
@@ -136,7 +165,7 @@ export function createFileAccess({ roots, home = os.homedir(), maxPreviewBytes =
     return { text, truncated: f.size > n, size: f.size };
   }
 
-  return { resolve, expand, previewable, readText, limits: { maxPreviewBytes, maxDownloadBytes, maxTextBytes } };
+  return { resolve, check, expand, previewable, readText, limits: { maxPreviewBytes, maxDownloadBytes, maxTextBytes } };
 }
 
 /** Content-Disposition with an ASCII fallback and the UTF-8 name (RFC 6266). */

@@ -66,7 +66,7 @@ Preparation: fresh install (or "Clear storage"), notifications allowed when aske
 | 5 | 0:40–0:50 | Go back to the board. Open the chat **"Summarise the week for the team"** (column Waiting). | Thread with messages. |
 | 6 | 0:50–1:00 | Type "Please add the open tasks." and tap **Send**. | Message appears; the chat starts working ("Thinking …"). |
 | 7 | 1:00–1:05 | **Immediately** press Home (the simulated reply takes about 3 seconds). | Launcher; the ongoing notification icon appears in the status bar. |
-| 8 | 1:05–1:20 | Pull down the notification shade. | Ongoing notification "Agentbox UI" – "Hermes is working on 1 chat(s) – replies arrive as notifications". |
+| 8 | 1:05–1:20 | Pull down the notification shade. | Ongoing notification "Agentbox" – "Hermes is working on 1 chat(s) – replies arrive as notifications". |
 | 9 | 1:20–1:35 | Wait in the shade. | A new notification "Done · Summarise the week for the team" with the text "Reply ready" appears while the app is in the background. |
 | 10 | 1:35–1:50 | Wait about 30 seconds (cut the wait with a visible jump cut or keep it), then show the shade again. | The ongoing notification is gone: the service stopped by itself. |
 | 11 | 1:50–2:00 | Tap the "Reply ready" notification. | The app opens on the thread with the finished reply. |

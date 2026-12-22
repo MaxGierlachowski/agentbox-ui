@@ -32,8 +32,8 @@ export async function runUpdateCommand(argv, { root = ROOT, pkgDir = PKG, fetchI
     result = await checkForUpdate({ current, repo: cfg.repo, prerelease, fetchImpl });
   } catch (e) { err(`update: could not check for a new release: ${e.message}`); return 1; }
   if (!result.latest) { log(`No release of ${cfg.repo} found; this is ${current}.`); return 0; }
-  if (!result.newer) { log(`Agentbox UI ${current} is up to date (newest release: ${result.latest.version}).`); return 0; }
-  log(`Agentbox UI ${result.latest.version} is available (this is ${current}): ${result.latest.url}`);
+  if (!result.newer) { log(`Agentbox ${current} is up to date (newest release: ${result.latest.version}).`); return 0; }
+  log(`Agentbox ${result.latest.version} is available (this is ${current}): ${result.latest.url}`);
   if (opts.check) return 10;
   if (!isGitCheckout(root)) {
     err(`update: ${root} is not a git checkout. A release tarball or an agentbox is updated by its installer, the desktop app by a new DMG.`);

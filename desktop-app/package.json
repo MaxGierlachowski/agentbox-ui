@@ -1,12 +1,12 @@
 {
   "name": "agentbox-ui-desktop",
-  "version": "0.17.4",
+  "version": "0.19.1",
   "private": true,
-  "description": "Agentbox UI desktop app: the universal app's web build in a Tauri 2 shell, optionally with the backend as a sidecar.",
+  "description": "Agentbox desktop app: the universal app's web build in a Tauri 2 shell, optionally with the backend as a sidecar.",
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "web": "npm --prefix ../app run web:export && rm -rf dist-web && cp -R ../app/dist-web dist-web && node ../app/scripts/web-base.mjs dist-web",
+    "web": "npm --prefix ../app run web:export && rm -rf dist-web && cp -R ../app/dist-web dist-web && node ../app/scripts/web-base.mjs dist-web && node scripts/frame-csp.mjs dist-web",
     "sidecar": "node scripts/prepare-sidecar.mjs",
     "icons": "tauri icon ../app/assets/images/icon.png -o src-tauri/icons",
     "dev": "npm run sidecar && tauri dev",

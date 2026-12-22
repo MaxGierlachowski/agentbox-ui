@@ -11,7 +11,7 @@ const env = (name: string, fallback = '') => raw(name)?.trim() || fallback
 const appId = env('AGENTBOX_UI_APP_ID', 'app.hermesui.mobile')
 const androidPackage = env('AGENTBOX_UI_ANDROID_PACKAGE', appId)
 const iosBundleId = env('AGENTBOX_UI_IOS_BUNDLE_ID', appId)
-const name = env('AGENTBOX_UI_APP_NAME', 'Agentbox UI')
+const name = env('AGENTBOX_UI_APP_NAME', 'Agentbox')
 const scheme = env('AGENTBOX_UI_SCHEME', 'hermesui')
 // Pairing links are https://<static UI>/#iroh=…; the app offers to open them. Default: the hosted UI
 // of this repository. A verified host (App Links / Universal Links) needs a domain you control.
@@ -49,16 +49,26 @@ const config: ExpoConfig = {
       NSSpeechRecognitionUsageDescription: SPEECH,
       NSPhotoLibraryUsageDescription: PHOTOS,
       // iroh connects directly (UDP) when the backend is on the same network; iOS asks once.
-      NSLocalNetworkUsageDescription: 'Connect directly to your own Agentbox UI backend when it is on the same network.',
+      NSLocalNetworkUsageDescription: 'Connect directly to your own Agentbox backend when it is on the same network.',
       // The iroh client brings its own TLS/QUIC (standard algorithms, not Apple's). See docs/releasing.md.
+      // The UI is German and English (src/lib/i18n.ts). Without a German localization in the bundle, iOS
+      // resolves the app's locale to en_DE on a German device and the app shows English.
+      CFBundleLocalizations: ['en', 'de'],
+      CFBundleAllowMixedLocalizations: true,
       ITSAppUsesNonExemptEncryption: env('AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION', 'false') === 'true',
     },
     // Required-reason APIs used by React Native, Expo modules and the Rust library (std: file metadata,
-    // monotonic clock). Collected data: none – chats go only to the user's own backend.
+    // monotonic clock). Collected data: only what the user writes to the support chat (lib/support.ts);
+    // chats go only to the user's own backend.
     privacyManifests: {
       NSPrivacyTracking: false,
       NSPrivacyTrackingDomains: [],
-      NSPrivacyCollectedDataTypes: [],
+      NSPrivacyCollectedDataTypes: [{
+        NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeCustomerSupport',
+        NSPrivacyCollectedDataTypeLinked: false,
+        NSPrivacyCollectedDataTypeTracking: false,
+        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
+      }],
       NSPrivacyAccessedAPITypes: [
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1', '0A2A.1', '3B52.1'] },
@@ -94,6 +104,8 @@ const config: ExpoConfig = {
       ...(verifiedHost ? [{ action: 'VIEW', autoVerify: true, data: [{ scheme: 'https', host: verifiedHost }], category: ['BROWSABLE', 'DEFAULT'] }] : []),
     ],
   },
+  // German permission texts (InfoPlist.strings); English stays in infoPlist above.
+  locales: { de: './locales/de.json' },
   plugins: [
     // Web: one bundle instead of lazy route chunks. Lazy routes suspend the first render, and React
     // holds a revealed Suspense boundary back for up to 300 ms: that was most of the web cold start.

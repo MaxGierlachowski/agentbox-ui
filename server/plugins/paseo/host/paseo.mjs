@@ -148,7 +148,7 @@ export class Paseo extends EventEmitter {
 
   async connectDaemon({ subscribe }) {
     try {
-      // Loaded only here: Agentbox UI without the plugin never imports the Paseo client (an optional dependency).
+      // Loaded only here: Agentbox without the plugin never imports the Paseo client (an optional dependency).
       const { createPaseoClient } = await import('@getpaseo/client');
       this.client = createPaseoClient({ url: this.url, clientId: 'hermes-ui', connectTimeoutMs: 8000, reconnect: { enabled: true }, logger: quiet });
       await this.client.connect();

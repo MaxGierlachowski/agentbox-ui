@@ -82,4 +82,9 @@ test('a message is required, and the tools cannot write such posts', async () =>
   assert.equal((await post({ message: 'x'.repeat(4001) })).status, 400);
   const res = await fetch(`${srv.base}/api/system-bot/posts`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ASK) });
   assert.equal(res.status, 401);
+  // The board tools' own token (the agents' MCP server): only a person's token or a script may ask through Ace.
+  const tools = fs.readFileSync(path.join(srv.dataDir, 'mcp-token'), 'utf8').trim();
+  const before = (await feed()).length;
+  assert.equal((await api('/api/system-bot/posts', { method: 'POST', json: ASK, headers: { Authorization: `Bearer ${tools}` } })).status, 403);
+  assert.equal((await feed()).length, before);
 });

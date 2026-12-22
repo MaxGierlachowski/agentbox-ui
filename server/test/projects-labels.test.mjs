@@ -15,7 +15,7 @@ import { parseUserMessage, previewOf } from '../src/user-markers.mjs';
 
 const tmpDir = () => fs.mkdtempSync(path.join(os.tmpdir(), 'hk-places-'));
 
-/** A projects.db with Hermes' tables (the columns Agentbox UI reads) and a gateway that writes to it. */
+/** A projects.db with Hermes' tables (the columns Agentbox reads) and a gateway that writes to it. */
 function hermesProjects(home) {
   const db = new DatabaseSync(path.join(home, 'projects.db'));
   db.exec(`CREATE TABLE projects (id TEXT PRIMARY KEY, slug TEXT, name TEXT, color TEXT, primary_path TEXT, archived INTEGER DEFAULT 0, created_at REAL);

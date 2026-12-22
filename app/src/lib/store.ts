@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentSourceInfo, type BotSourceOverrides, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
+import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type BotSourceOverrides, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -16,6 +16,7 @@ import { agentTimelinePath } from './agents'
 import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
 import { deadline, makeTrack } from './sync'
 import { emitLibraryEvent } from './library-events'
+import { emitArtifactsEvent } from './artifacts-events'
 import { mergeWindow, oldestId, prependPage } from './thread-window'
 import { DEFAULT_HEARTBEAT_MS, isQuiet, newerBuild, ResyncGate, type Hello } from '@shared/live-stream'
 import { handledBuild, markBuildHandled, reloadPage, runningBuild, servesThisUi } from './ui-build'
@@ -322,7 +323,7 @@ export async function signInHere(token: string) {
 }
 
 /** Demo mode: the app with sample data and no backend, e.g. for a first look or an app review. */
-export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
+export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
   clearTimeout(retryTimer)
   stopEvents()
   clearCache()
@@ -900,6 +901,34 @@ export async function modelOptions() {
   return api<ModelOptions>('/api/models', { timeoutMs: 70_000 })
 }
 
+/** Settings → Agents (ADR 0040): the Hermes profiles, one profile's model list (its own model.options), its model. */
+export const loadAgentProfiles = () => api<AgentProfilesView>('/api/hermes/profiles')
+export const agentModelOptions = (name: string) => api<ModelOptions>(`/api/hermes/profiles/${encodeURIComponent(name)}/models`, { timeoutMs: 70_000 })
+export const setAgentModel = (name: string, choice: { model: string | null; provider?: string | null }) =>
+  api<AgentModelChange>(`/api/hermes/profiles/${encodeURIComponent(name)}/model`, { method: 'PUT', json: choice })
+/** Profile lifecycle and SOUL (ADR 0042): through hermes-admin in the backend, each answer with its undo. */
+const profileUrl = (name: string, sub = '') => `/api/hermes/profiles/${encodeURIComponent(name)}${sub}`
+export const createAgentProfile = (p: { name: string; description?: string; model?: string | null; provider?: string | null }) =>
+  api<ProfileWrite>('/api/hermes/profiles', { method: 'POST', json: p, timeoutMs: 90_000 })
+export const renameAgentProfile = (name: string, to: string) => api<ProfileWrite>(profileUrl(name), { method: 'PATCH', json: { name: to }, timeoutMs: 90_000 })
+export const describeAgentProfile = (name: string, description: string) => api<ProfileWrite>(profileUrl(name), { method: 'PATCH', json: { description } })
+export const deleteAgentProfile = (name: string) => api<ProfileWrite>(profileUrl(name), { method: 'DELETE', timeoutMs: 120_000 })
+export const restoreAgentProfile = (name: string, backup: string) => api<ProfileWrite>(profileUrl(name, '/restore'), { method: 'POST', json: { backup }, timeoutMs: 120_000 })
+export const agentProfileContents = (name: string) => api<ProfileContents>(profileUrl(name, '/contents'))
+export const agentProfileBackups = () => api<{ backups: ProfileBackup[] }>('/api/hermes/profiles/backups')
+export const loadAgentSoul = (name: string) => api<ProfileSoul>(profileUrl(name, '/soul'))
+export const saveAgentSoul = (name: string, text: string, base: string | null) => api<ProfileWrite>(profileUrl(name, '/soul'), { method: 'PUT', json: { text, base } })
+/** Runs the undo a profile write came with (the backend checks each like a fresh write). */
+export function undoProfileChange(u: ProfileUndo): Promise<ProfileWrite> {
+  switch (u.op) {
+    case 'profileDelete': return deleteAgentProfile(u.args[0])
+    case 'profileRename': return renameAgentProfile(u.args[0], u.args[1])
+    case 'profileDescribe': return describeAgentProfile(u.args[0], u.args[1])
+    case 'profileRestore': return restoreAgentProfile(u.args[0], u.args[1])
+    case 'setSoul': return saveAgentSoul(u.args[0], u.args[1], u.args[2].base)
+  }
+}
+
 export type SearchHit = { session: Session & { archived?: boolean }; hit?:{ msgId: number; role: string; ts: number; snippet: string; hits: number } }
 export async function searchChats(q: string) {
   const r = await api<{ q: string; title: SearchHit[]; content: SearchHit[] }>(`/api/search?q=${encodeURIComponent(q)}`)
@@ -961,6 +990,15 @@ export async function markRead(ids: string[] | 'all') {
     const r = await api<{ unread: number }>('/api/inbox/read', { method: 'POST', json: { ids } })
     set((st) => ({ inbox: { ...st.inbox, unread: r.unread } }))
   } catch (err) { handle(err) }
+}
+/** A helper's approval ran out (ADR 0043): its question is asked once more, which leads to a new approval. */
+export async function askAgain(itemId: string) {
+  try {
+    await api(`/api/inbox/${encodeURIComponent(itemId)}/ask-again`, { method: 'POST' })
+    toast(t('Wird noch einmal gefragt'))
+    loadInbox(true)
+    return true
+  } catch (err) { handle(err); return false }
 }
 /** Answers an agent's permission (a plugin's agent source, from the inbox). */
 export async function respondAgentPermission(agentId: string, requestId: string, decision: 'allow' | 'deny', message?: string) {
@@ -1032,6 +1070,8 @@ export function connectEvents() {
       case 'gateway': set({ gateway: d.connected }); break
       // Skills or MCP servers changed (an edit here, an agent, a hand edit): the library tab refetches.
       case 'library': emitLibraryEvent(d); break
+      // Artifacts were found, changed or went (ADR 0044): open artifact views refetch.
+      case 'artifacts': emitArtifactsEvent(d); break
       case 'inbox':
         for (const x of d.open as OpenItem[]) if (x.quick) markQuick(x.sessionId)
         set((st) => ({ inbox: { ...st.inbox, open: d.open, unread: d.unread, agentSources: Array.isArray(d.agentSources) ? d.agentSources : st.inbox.agentSources } })); persistInbox(); break
@@ -1177,12 +1217,16 @@ export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 
     const { item } = await api<{ item: QuickChat | null }>(`/api/system-bot/posts/${encodeURIComponent(id)}/${choice}${actionId ? `/${encodeURIComponent(actionId)}` : ''}`, { method: 'POST' })
     if (item) putQuick(item)
     if (choice === 'later') toast(t('Kommt in 3 Stunden wieder'))
-    if (choice === 'no') toast(t('Verworfen; ähnliches meldet er nicht mehr'))
+    // Answered and nothing else open: the backend archived the post, the toast brings it back.
+    else if (item?.archivedAt && choice !== 'restore') {
+      const text = choice === 'no' ? t('Verworfen; ähnliches meldet er nicht mehr') : t('Erledigt und archiviert')
+      toastAction(text, 'success', { label: t('Rückgängig'), run: () => archiveQuick(id, false, { undo: false }) })
+    } else if (choice === 'no') toast(t('Verworfen; ähnliches meldet er nicht mehr'))
     return true
   } catch (err) { handle(err); return false }
 }
 export const loadBotSettings = () => api<SettingsView>('/api/settings')
-export const saveBotSettings = (patch: { models?: Partial<HermesSettings['models']>; systemBot?: Partial<HermesSettings['systemBot']> }) => api<SettingsView>('/api/settings', { method: 'PUT', json: patch })
+export const saveBotSettings = (patch: { models?: Partial<HermesSettings['models']>; systemBot?: Partial<Omit<HermesSettings['systemBot'], 'consult'>> & { consult?: Partial<HermesSettings['systemBot']['consult']> } }) => api<SettingsView>('/api/settings', { method: 'PUT', json: patch })
 export const undoBotAction = (id: string) => api<SystemBotStatus>(`/api/system-bot/actions/${encodeURIComponent(id)}/undo`, { method: 'POST' })
 export const saveBotRules = (rules: (string | { id: string; text: string })[]) => api<SystemBotStatus>('/api/system-bot/rules', { method: 'PUT', json: { rules } })
 export const removeBotRule = (id: string) => api<SystemBotStatus>(`/api/system-bot/rules/${encodeURIComponent(id)}`, { method: 'DELETE' })

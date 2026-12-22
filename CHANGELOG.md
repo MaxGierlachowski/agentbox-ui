@@ -11,6 +11,80 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   `{ message, details?, context?, urgent? }` writes one question as a post in the Chat tab: no card, no model run. The
   reply opens a normal Hermes chat that carries `context`, so the agent there can finish what the script waits
   for. `PUT /api/quick/:id/archive` takes a post away once it is resolved.
+
+## 0.19.1 – 2026-12-22
+
+- **The app is called Agentbox.** The name shown in the app, on the home screen, in notifications, on the website and in
+  the store texts is now "Agentbox" instead of "Agentbox UI"; the DMG is `Agentbox-vX.Y.Z-aarch64.dmg`. On a Mac, delete
+  the old *Agentbox UI.app*. Bundle ids, stored keys and the `agentbox-ui` package, CLI and variables stay, so pairing and settings carry over
+  ([docs/legacy-identifiers.md](docs/legacy-identifiers.md)).
+- **Support chat on its new host.** The chat goes to the shared Chatwoot at `support.hosting.home.mxgi.io`; the old
+  host is gone.
+
+## 0.19.0 – 2026-12-22
+
+**Backend changed.**
+
+- **Desktop app: HTML artifacts run their scripts.** Interactive reports and charts in the artifact preview now work
+  in the Mac app as in the browser. The page loads from the app's own sandboxed scheme, which Tauri does not know:
+  still no network, no access to the app, its storage or its commands. Other platforms unchanged
+  ([ADR 0044](docs/decisions/0044-artifacts.md#scripts-in-the-desktop-app-amendment-2026-12-22)).
+
+- **Artifacts.** A new tab collects the files chats delivered (attachments, `::preview`, `desktop_preview`, links to
+  pages, PDFs, images, spreadsheets): search (also in text files and by chat title), kinds, *All files* for what a
+  chat only named or wrote, a preview that steps through the list and *Open in chat*, which scrolls to the message.
+  A chat's header shows its count; a tap opens its artifacts next to the board (desktop) or as a screen (phone).
+  HTML and SVG render in a sandbox without network or access to the app. Desktop: ⌘E; phones: the last bar tab is
+  now *More* (Artifacts, then plugin tabs). The backend keeps an index in `data/artifacts/`, built in the background;
+  agents get `artifact_list` ([ADR 0044](docs/decisions/0044-artifacts.md)).
+- `::preview{file=…}` lines show as a file card instead of raw text.
+- **Agents as a tree under Hermes.** The agents button opens a tree instead of a flat list: Hermes on top, the
+  chat's agents under it, successors under their predecessor and each agent's background tasks (subagents, shells)
+  under the agent. Filters Alle / Aktiv / Wartet / Fertig, a Baum / Liste toggle, breadcrumbs and a status card in
+  the agent's detail. On the desktop the pane expands to a full overview (tree left, transcript right). The agent
+  card in a chat shows its successors and background tasks. Design: `design-changes/agent-hierarchy.md`.
+- **Ace's posts archive themselves once answered.** After a button that answers a post (one of its actions,
+  "Nein", or undo of a report) the chat goes to the archive, unless Ace is still answering in its thread or his
+  last answer asks something. The toast says "Erledigt und archiviert" and has *Rückgängig*; a reply in the
+  thread brings the post back. "Später" and 👍/👎 leave it where it is.
+- **Ace asks other agents.** When a fact is missing he asks another Hermes profile in a hidden session (no card, no
+  chat) and goes on once the answer is there. The helper only reads, enforced per tool call by a small Hermes plugin;
+  a write needs your approval, in the inbox and as a push. One that runs out stays in the inbox with *Ask again*. Autonomy *Full* asks on its own, *Normal* on your go,
+  *Cautious* never. *Settings → Ace* has the limits, its log shows question, answer and result
+  ([ADR 0043](docs/decisions/0043-ace-asks-a-hidden-helper.md)).
+- **Ace picks the project.** *Settings → Ace → Project* is the default for his cards, drafts, chats and questions; the
+  board tools of every chat take a `project` and list the projects. An unknown or archived project is an error, never
+  a silent *Default*.
+- After the update send `/reload-mcp now` once in a chat: Hermes keeps the old list of board tools until then.
+- **Support chat.** Settings → About → Support, "Help with connecting" on the pairing screen and the support page
+  on GitHub Pages open a chat with the developer (self-hosted Chatwoot, no push; a new reply shows when the app
+  opens). Nothing is sent before the first message. Privacy policy, privacy manifest and the store answers cover
+  it: the next store build needs "Customer Support" (Apple) and "Other in-app messages" (Google) declared.
+- **Store builds.** The iPad header starts below the status bar, a German device gets the German app on iOS, and
+  store screenshots come from the demo mode. App 0.18.0 (build 33).
+- **Android Automotive (source and CI build).** A separate media app in `automotive/` reads the briefing and chats
+  aloud; not part of this release's downloads ([docs/automotive.md](docs/automotive.md)).
+
+## 0.18.0 – 2026-12-22
+
+**Backend changed.**
+
+- **Settings → Agents: every Hermes profile and its default model.** One row per profile (main, Ace, bots,
+  unused leftovers) with a line about it and its last session. The model picker is the chat's live list for
+  that profile (models Hermes' static catalog lacks included) plus a custom model ID; Hermes' CLI writes it,
+  the row shows the value read back and offers undo. Ace's row is the same value as Settings → Ace, which links
+  there.
+- **Settings → Paseo.** With the Paseo plugin on, Settings gets a Paseo section: providers on/off, each provider's
+  default model (Paseo's catalog or a custom model ID), custom models, agent switches. Written through Paseo's
+  config API (applied live), with a backup of its `config.json` and undo; models added by hand stay. Plugins can
+  now add Settings sections of their own ([ADR 0041](docs/decisions/0041-plugin-settings-sections-and-paseo-config.md)).
+- **Settings → Agents: create, rename and delete profiles, edit their SOUL.** Through Hermes' own CLI with fixed
+  arguments; a delete names what goes and exports a backup first (restorable later), a rename takes bot labels
+  along, the SOUL editor refuses a file changed meanwhile and shows the last save as a diff; every change has
+  undo. The served profile and Ace's stay, Ace's SOUL is read-only here
+  ([ADR 0042](docs/decisions/0042-agents-profile-lifecycle-and-soul.md)).
+- The settings nav showed "Ace" after the bot was renamed; it follows the name again.
+- Settings → Ace showed "Standard" for a model the served profile's list does not contain; it shows the model now.
 - **The desktop DMG is signed with a Developer ID and notarized.** It opens with a double click, without the
   right-click → Open step. `release.yml` imports the certificate from `MACOS_DEVELOPER_ID_*` and notarizes with
   the App Store Connect key; without those secrets the build stays ad-hoc signed. The first signed version asks

@@ -1,7 +1,7 @@
 // The system bot (Ace, ADR 0032) in demo mode: Settings → Ace with its log, actions and rules, and with
 // /demo?bot=1 two posts in the Chat tab (a report with undo, a question with a proposal). Only DemoBackend
 // uses this; the real bot runs in the backend (server/src/system-bot.mjs).
-import type { BotActionEntry, BotBuiltinRule, BotPendingPost, BotRejectedRule, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
+import type { BotActionEntry, BotBuiltinRule, BotConsult, BotPendingPost, BotRejectedRule, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, InboxItem, OpenItem, PendingPrompt, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
 import { lang } from './i18n'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -18,7 +18,7 @@ const DEMO_BUILTIN: BotBuiltinRule[] = [
   { id: 'aggregate', title: 'Berichte bündeln, höchstens 3 Vorschläge', titleEn: 'Bundle reports, at most 3 proposals', text: 'Never relay lists from reports; check what is in progress and compress the rest into at most 3 proposals.', textDe: 'Nie Listen aus Berichten weiterleiten; prüfen, was schon läuft, und den Rest zu höchstens 3 Vorschlägen bündeln.' },
   { id: 'root', title: 'Der Nutzer ist root', titleEn: 'The user is root', text: 'An explicit approval or instruction of the user counts: relay and execute it, never demand proof.', textDe: 'Eine ausdrückliche Freigabe oder Anweisung des Nutzers gilt: weitergeben und ausführen, nie einen Nachweis verlangen.' },
   { id: 'relay', title: 'Worte des Nutzers wörtlich weitergeben', titleEn: 'Relay the user\'s words verbatim', text: 'Quote the user\'s own words when relaying an instruction; never add approvals or facts the user did not say.', textDe: 'Beim Weitergeben einer Anweisung die Worte des Nutzers wörtlich zitieren; nie Freigaben oder Fakten dazuerfinden.' },
-  { id: 'admin', title: 'Hermes und Agentbox UI lokal verwalten', titleEn: 'Manage Hermes and Agentbox UI locally', text: 'Cron jobs, config, plugins, MCP entries, Agentbox UI settings and plugins and the user\'s skills locally, logged with before/after and undo. Never write to external systems.', textDe: 'Cron-Jobs, Konfiguration, Plugins, MCP-Einträge, Einstellungen und Plugins von Agentbox UI und die Skills des Nutzers lokal, protokolliert mit vorher/nachher und Rückgängig. Nie in externe Systeme schreiben.' },
+  { id: 'admin', title: 'Hermes und Agentbox lokal verwalten', titleEn: 'Manage Hermes and Agentbox locally', text: 'Cron jobs, config, plugins, MCP entries, Agentbox settings and plugins and the user\'s skills locally, logged with before/after and undo. Never write to external systems.', textDe: 'Cron-Jobs, Konfiguration, Plugins, MCP-Einträge, Einstellungen und Plugins von Agentbox und die Skills des Nutzers lokal, protokolliert mit vorher/nachher und Rückgängig. Nie in externe Systeme schreiben.' },
   { id: 'optional-done', title: 'Erledigt ist erledigt: nur Optionales offen, dann Done', titleEn: 'Done is done: only optional follow-ups left, then Done', text: 'A verified finished card with only optional follow-ups left goes to Done; ask about the optional step in the same run. Declining it keeps the card in Done.', textDe: 'Eine nachweislich fertige Karte mit nur optionalen Folgeschritten kommt auf Done; im selben Lauf nach dem optionalen Schritt fragen. Ablehnen lässt die Karte auf Done.' },
   { id: 'sources', title: 'Datenquellen nur lesend, aktiv zum Prüfen', titleEn: 'Data sources read-only, used to verify', text: 'Data sources are read-only; use them to verify outcomes before posting.', textDe: 'Datenquellen sind nur lesend; vor dem Posten damit Ergebnisse prüfen.' },
 ]
@@ -26,6 +26,41 @@ const DEMO_BUILTIN: BotBuiltinRule[] = [
 type Post = { id: string; createdAt: number; text: string; bot: Omit<BotPost, 'actions'> & { actions: string[] }; snoozedUntil?: number; archivedAt?: number }
 type ConvoMsg = { id: string; role: 'user' | 'bot'; text: string; at: number; actions?: string[] }
 type Board = { update: (id: string, patch: Partial<Session>) => void; title: (id: string) => string | null; emit?: (event: string, data: unknown) => void; later?: (ms: number, fn: () => void) => void }
+
+/** Ace's questions to other profiles in the demo log: answered, timed out, refused; `waiting`: one more that waits for the user. */
+function demoConsults(T: number, waiting: boolean): BotConsult[] {
+  const base = { error: null, followUp: false, requests: [], questions: [], usage: null, project: 'Default', answer: null, outcome: null }
+  return [
+    ...(waiting ? [{ ...base, id: 'demo-c4', at: (T - 90) * 1000, profile: 'support', recipient: L('Support bot', 'Support-Bot'), question: L('Is the refund for order 1042 recorded in the billing data? If not, record it.', 'Ist die Erstattung für Bestellung 1042 in den Rechnungsdaten erfasst? Falls nicht, erfasse sie.'), status: 'waiting' as const, durationMs: null, requests: [{ text: 'record_refund {"order":1042}', state: 'open' }] }] : []),
+    { ...base, id: 'demo-c1', at: (T - 700) * 1000, profile: 'support', recipient: L('Support bot', 'Support-Bot'), question: L('Is invoice 2026-118 paid, and since when is it due?', 'Ist die Rechnung 2026-118 bezahlt, und seit wann ist sie fällig?'), status: 'answered', durationMs: 42_000,
+      answer: L('**Not paid.** Due since 1 December, one reminder was sent on 8 December.\n\nSource: billing data, `get_invoice`.', '**Nicht bezahlt.** Fällig seit 1. Dezember, eine Erinnerung ging am 8. Dezember raus.\n\nQuelle: Rechnungsdaten, `get_invoice`.'),
+      usage: { input: 8420, output: 312, costUsd: 0.0214 },
+      outcome: { at: (T - 650) * 1000, outcome: 'acted', text: L('second reminder prepared as a card', 'zweite Erinnerung als Karte vorbereitet'), actions: [{ kind: 'draft', title: L('Second reminder for invoice 2026-118', 'Zweite Erinnerung zu Rechnung 2026-118') }] } },
+    { ...base, id: 'demo-c2', at: (T - 5400) * 1000, profile: 'research', recipient: L('Research bot', 'Recherche-Bot'), question: L('Which export format does the reporting tool accept?', 'Welches Exportformat nimmt das Berichtswerkzeug an?'), status: 'timeout', durationMs: 600_000, error: L('no answer within 10 min', 'keine Antwort innerhalb von 10 Min.'), project: 'Carrot Tracker',
+      outcome: { at: (T - 4790) * 1000, outcome: 'posted', text: L('Which format should the export have: CSV or XLSX?', 'Welches Format soll der Export haben: CSV oder XLSX?'), postId: 'sysbot:demo-2', actions: [] } },
+    { ...base, id: 'demo-c3', at: (T - 9000) * 1000, profile: 'ops', recipient: 'ops', question: L('Did last night\'s backup finish?', 'Ist das Backup der letzten Nacht durchgelaufen?'), status: 'refused', durationMs: 1200, error: L('read-only is not in place in ops: the plugin could not be enabled', 'Nur-Lesen ist in ops nicht eingerichtet: Das Plugin ließ sich nicht einschalten'),
+      outcome: { at: (T - 8950) * 1000, outcome: 'silent', text: L('the nightly report covers it', 'der Nacht-Report deckt es ab'), actions: [] } },
+  ]
+}
+
+/** The approval the waiting question needs (inbox). */
+export const demoHelperRequest = (T: number): OpenItem => ({
+  key: 'demo-o-helper', source: 'hermes', kind: 'approval', sessionId: 'demo-helper', title: L('Ace · helper (Support bot)', 'Ace · Helfer (Support-Bot)'), at: T - 60,
+  helper: { recipient: L('Support bot', 'Support-Bot'), question: L('Is the refund for order 1042 recorded in the billing data? If not, record it.', 'Ist die Erstattung für Bestellung 1042 in den Rechnungsdaten erfasst? Falls nicht, erfasse sie.') },
+  prompt: { kind: 'approval', promptId: 'demo-p-helper', at: (T - 60) * 1000, timeoutS: 300, choices: ['once', 'deny'], description: L('A helper of Ace wants to run record_refund', 'Ein Helfer von Ace möchte record_refund ausführen'), command: 'record_refund {"order":1042}' } as PendingPrompt,
+})
+
+/** An approval nobody answered in time (inbox history), and the new one after "ask again". */
+export const demoLapsed = (T: number): InboxItem => ({
+  id: 'demo-lapsed', kind: 'approval', source: 'hermes', sessionId: null, title: L('Ace · helper (Billing bot)', 'Ace · Helfer (Rechnungs-Bot)'), at: T - 1500, read: false,
+  text: L('Approval ran out, not executed: billing: send_reminder {"invoice":"2026-121"}', 'Freigabe abgelaufen, nicht ausgeführt: billing: send_reminder {"invoice":"2026-121"}'),
+  helper: { recipient: L('Billing bot', 'Rechnungs-Bot'), question: L('Did the reminder for invoice 2026-121 go out? If not, send it.', 'Ging die Erinnerung zu Rechnung 2026-121 raus? Falls nicht, schick sie.'), expired: { consultId: 'demo-c5', tool: 'billing: send_reminder', args: '{"invoice":"2026-121"}', asked: false } },
+  resolution: { at: T - 1500, by: 'expired' },
+})
+export const demoAskedAgain = (item: InboxItem, T: number): OpenItem => ({
+  key: 'demo-o-again', source: 'hermes', kind: 'approval', sessionId: 'demo-again', title: item.title || '', at: T, helper: { recipient: item.helper!.recipient, question: item.helper!.question },
+  prompt: { kind: 'approval', promptId: 'demo-p-again', at: T * 1000, timeoutS: 300, choices: ['once', 'deny'], description: L('A helper of Ace wants to run send_reminder', 'Ein Helfer von Ace möchte send_reminder ausführen'), command: `send_reminder ${item.helper!.expired!.args}` } as PendingPrompt,
+})
 
 export class DemoBot {
   settings: HermesSettings
@@ -39,6 +74,9 @@ export class DemoBot {
   private skills: (BotSkill & { text: string })[] = []
   private memory: string[] = []
   private migrationNote = false
+  // Questions to hidden helpers (ADR 0043); /demo?bot=helper: one waits for an approval, the chosen project is gone.
+  private consults: BotConsult[] = []
+  private projectMissing = false
   // Data sources (ADR 0035): the MCP servers of the demo profile, off or read-only for Ace.
   private sources: BotDataSource[] = []
   private probe: Record<string, BotSourceTool[]> = {}
@@ -48,12 +86,13 @@ export class DemoBot {
   private paused: SystemBotStatus['paused'] = null
 
   /** on: the bot switched on, with its posts and history (/demo?bot=1). `move`: the board change of its report. */
-  constructor(on: boolean, private board: Board, { paused = false, held = false }: { paused?: boolean; held?: boolean } = {}) {
+  constructor(on: boolean, private board: Board, { paused = false, held = false, helper = false }: { paused?: boolean; held?: boolean; helper?: boolean } = {}) {
     this.settings = {
       models: { chat: null, systemBot: null },
       systemBot: {
         enabled: on, name: 'Ace', autonomy: 'normal', events: { column: true, turn: true, agent: true, inbox: true, idle: true },
         idleHours: 24, debounceSeconds: 45, budgetPerDay: 10, pauseMinutes: 10, dedupeDays: 7, minConfidence: 70, quietHours: { from: '22:00', to: '07:00' },
+        project: 'default', consult: { perDay: 10, parallel: 2, timeoutMinutes: 10, cooldownHours: 24, answerChars: 6000 },
       },
     }
     if (!on) return
@@ -146,6 +185,9 @@ export class DemoBot {
       L('Backup reports matter only when they fail.', 'Backup-Meldungen zählen nur, wenn sie fehlschlagen.'),
     ]
     this.migrationNote = true
+    this.consults = demoConsults(T, helper)
+    this.projectMissing = helper
+    if (helper) this.settings.systemBot.project = 'demo-p-gone'
     const tool = (name: string, read: boolean, reason: string, description = ''): BotSourceTool => ({ name, read, reason, description })
     this.sources = [
       { name: 'tickets', transport: 'http', enabledForUser: true, level: 'read', granted: ['get_issue', 'list_issues', 'search_issues'], toolsAt: new Date(ms(T - 86400)).toISOString(), toolsFrom: 'cache',
@@ -172,6 +214,12 @@ export class DemoBot {
     }
   }
 
+  /** The user answered the helper's request: the question goes on and is answered. */
+  answerHelper(state: 'allowed' | 'denied') {
+    this.consults = this.consults.map((c) => (c.id !== 'demo-c4' ? c : { ...c, status: 'answered', durationMs: 95_000, requests: c.requests.map((r) => ({ ...r, state })),
+      answer: state === 'allowed' ? L('It was missing; I recorded it.', 'Sie fehlte; ich habe sie erfasst.') : L('It is missing, and I was not allowed to record it.', 'Sie fehlt, und ich durfte sie nicht erfassen.') }))
+  }
+
   private sourcesView() { return { profile: 'default-ace', own: this.settings.systemBot.enabled, sources: this.sources } }
 
   /** A reply to a post: the conversation with Ace (ADR 0034), answered after a moment; `handoff` needs a real backend. */
@@ -182,6 +230,7 @@ export class DemoBot {
     const c = this.convos.get(id) || { messages: [], running: false }
     if (c.running) return { status: 409, body: { error: L('Ace is still answering', 'Ace antwortet noch') } }
     this.convos.set(id, c)
+    delete this.posts.get(id)?.archivedAt
     c.messages.push({ id: `u${Date.now()}`, role: 'user', text, at: now() })
     c.running = true
     const later = this.board.later || ((ms: number, fn: () => void) => setTimeout(fn, ms))
@@ -244,6 +293,8 @@ export class DemoBot {
       inheritedSkills: s.enabled ? 1 : 0,
       builtin: DEMO_BUILTIN,
       paused: this.paused,
+      consults: this.consults,
+      projectMissing: this.projectMissing,
       migration: this.migrationNote ? { version: '0.11.1', at: new Date().toISOString(), memoryRemoved: 16, skillsMoved: 65, backup: 'backup-0.11.1' } : null,
     }
   }
@@ -265,7 +316,8 @@ export class DemoBot {
       // Like the backend: a change of the settings ends a pause after refusals.
       if (this.paused) { this.paused = null; this.log.unshift({ at: Date.now(), key: '*', outcome: 'resumed', reason: 'runs resumed (settings changed)' }) }
       const b = body as Partial<HermesSettings>
-      this.settings = { models: { ...this.settings.models, ...(b.models || {}) }, systemBot: { ...this.settings.systemBot, ...(b.systemBot || {}), events: { ...this.settings.systemBot.events, ...(b.systemBot?.events || {}) } } }
+      this.settings = { models: { ...this.settings.models, ...(b.models || {}) }, systemBot: { ...this.settings.systemBot, ...(b.systemBot || {}), events: { ...this.settings.systemBot.events, ...(b.systemBot?.events || {}) }, consult: { ...this.settings.systemBot.consult, ...(b.systemBot?.consult || {}) } } }
+      if (b.systemBot?.project) this.projectMissing = false
       return { status: 200, body: { settings: this.settings, systemBot: this.status() } }
     }
     if (p === '/api/system-bot' && method === 'GET') return { status: 200, body: this.status() }
@@ -357,6 +409,10 @@ export class DemoBot {
       else if (choice === 'later') post.snoozedUntil = now() + 3 * 3600
       else if (choice === 'up' || choice === 'down') post.bot.reaction = choice
       else return { status: 400, body: { error: 'bad choice' } }
+      // Answered by a button and nothing else open: archived, like on a real box.
+      const last = this.convos.get(post.id)?.messages.at(-1)
+      const waits = this.convos.get(post.id)?.running || (last?.role === 'bot' && /\?\s*$/.test(last.text))
+      if (['yes', 'act', 'no', 'undo'].includes(choice) && !waits) { post.archivedAt = now(); delete post.snoozedUntil }
       return { status: 200, body: { item: this.item(post.id) } }
     }
     return null
