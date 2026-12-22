@@ -197,6 +197,8 @@ export type BotPost = {
   done?: { id: string; label: string; at: number }
   /** Withdrawn by itself because it was resolved (archived; restorable). */
   withdrawn?: { at: number; reason: string }
+  /** A script's question: a reply opens a normal chat with Hermes (there is no conversation with the bot). */
+  opensChat?: boolean
   /** "Later" asks again after this many minutes. */
   laterMinutes?: number
   /** 0.12.1: held back by the daily budget since then (ms), shown now. */

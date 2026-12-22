@@ -11,7 +11,7 @@ import { COLUMNS, type BotAction, type BotChoice, type QuickChat } from '@shared
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
-import { botPostChoice } from '@/lib/store'
+import { botPostChoice, rateBotPost } from '@/lib/store'
 import { showTab, showThread } from '@/lib/nav'
 import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -103,14 +103,14 @@ export function BotPostBody({ item }: { item: QuickChat }) {
   return (
     <View className="gap-2" testID={`bot-post-${item.id}`}>
       <View className="flex-row items-center gap-1" testID={`bot-reaction-${item.id}`}>
-        <Pressable onPress={() => press('up', () => botPostChoice(item.id, 'up'))} disabled={!!busy} accessibilityRole="button" accessibilityLabel={t('Gut, mehr davon')}
-          className="rounded-md p-1.5 web:hover:bg-muted" testID={`bot-up-${item.id}`}>
-          <Icon as={ThumbsUp} size={14} tone={bot.reaction === 'up' ? 'primary' : 'muted-foreground'} />
-        </Pressable>
-        <Pressable onPress={() => press('down', () => botPostChoice(item.id, 'down'))} disabled={!!busy} accessibilityRole="button" accessibilityLabel={t('Seltener so etwas')}
-          className="rounded-md p-1.5 web:hover:bg-muted" testID={`bot-down-${item.id}`}>
-          <Icon as={ThumbsDown} size={14} tone={bot.reaction === 'down' ? 'destructive' : 'muted-foreground'} />
-        </Pressable>
+        {/* The rating (feedback only; a swipe on the post does the same): large targets, 44 px at least. */}
+        {(['up', 'down'] as const).map((v) => (
+          <Pressable key={v} onPress={() => press(v, () => rateBotPost(item.id, v))} disabled={!!busy} accessibilityRole="button"
+            accessibilityLabel={v === 'up' ? t('Gut, mehr davon') : t('Seltener so etwas')} aria-selected={bot.reaction === v}
+            className={cn('min-h-11 min-w-11 items-center justify-center rounded-lg web:hover:bg-muted', bot.reaction === v && 'bg-muted')} testID={`bot-${v}-${item.id}`}>
+            <Icon as={v === 'up' ? ThumbsUp : ThumbsDown} size={20} tone={bot.reaction === v ? (v === 'up' ? 'primary' : 'destructive') : 'muted-foreground'} />
+          </Pressable>
+        ))}
       </View>
       {bot.actions.length > 0 && (
         <View className="gap-0.5">
@@ -158,13 +158,13 @@ export function BotPostBody({ item }: { item: QuickChat }) {
                 <Icon as={AlarmClock} size={14} tone="muted-foreground" /><Text>{t('Später')}</Text>
               </Button>
             )}
-            {asks && (
+            {asks && !bot.opensChat && (
               <Button variant="ghost" size="sm" disabled={!!busy} onPress={() => press('no', () => botPostChoice(item.id, 'no'))} testID={`bot-no-${item.id}`}>
                 <Icon as={X} size={14} tone="muted-foreground" /><Text>{t('Nein')}</Text>
               </Button>
             )}
           </View>
-          {asks && (
+          {asks && !bot.opensChat && (
             <Text className="text-xs text-muted-foreground" testID={`bot-hints-${item.id}`}>
               {t('Eigene Antwort = du schreibst {name} im Thread · Später = in {h} h nochmal · Nein = verwerfen und daraus lernen', { name: bot.name, h: hours })}
             </Text>

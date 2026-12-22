@@ -10,6 +10,24 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **New app icon.** The Agentbox box from the product page replaces the "H" everywhere: phone and desktop app, web app,
   menu bar, notifications, Android Automotive, store graphics and the brand in the app's header. Hermes' avatar in
   chats keeps its "H". All sizes come from one drawing (`store/graphics/src/icons.mjs`).
+**Desktop app only** (no backend change).
+
+- **The desktop app can update itself** ([docs/desktop-app-updates.md](docs/desktop-app-updates.md)): Tauri's
+  updater checks 20 s after start and every 6 hours, shows "Agentbox X.Y.Z is available" with *Install and
+  restart*, and installs only archives signed with the maintainer's key for exactly that version. Also *Check for
+  Updates…* in the menu bar and Settings → About → Updates. `release.yml` signs the re-signed bundle and attaches
+  `.app.tar.gz`, `.sig` and `latest.json`; publishing a release offers it through the release `desktop-latest`
+  (`desktop-update.yml`). Inactive until the maintainer adds the key pair (placeholder public key; CI skips the
+  update files with a notice until then).
+- **A failed rename of Ace's old profile is no longer silent.** When `hermes profile rename` fails, the backend log
+  names the reason and the command that finishes the move (`hermes profile migrate-identity <old> <new>`); Hermes gets
+  three minutes for it instead of one.
+- **Swipe to rate Ace's posts.** Right is 👍, left is 👎, in the feed and in *Heute*; the thumbs are larger, and the
+  notice has *Rückgängig*. A rating never answers the post. `GET /api/feedback` now also exports how a post was answered.
+- **Scripts can ask a question through the system bot.** `POST /api/system-bot/posts`
+  `{ message, details?, context?, urgent? }` writes one question as a post in the Chat tab: no card, no model run. The
+  reply opens a normal Hermes chat that carries `context`, so the agent there can finish what the script waits
+  for. `PUT /api/quick/:id/archive` takes a post away once it is resolved.
 
 ## 0.19.1 – 2026-12-22
 

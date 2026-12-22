@@ -1,0 +1,57 @@
+# Offers a published release to the installed desktop apps (docs/desktop-app-updates.md). The apps fetch
+# releases/download/desktop-latest/latest.json (tauri.conf.json → plugins.updater.endpoints); every vX.Y.Z release is
+# a GitHub pre-release, so GitHub's own releases/latest does not work. When a vX.Y.Z release is published, this copies
+# its latest.json (made by release.yml, with the archive's signature) into the fixed release "desktop-latest".
+# Publishing is the gate: drafts reach nobody. Skipped with a notice for an rc, a release without latest.json (no updater key yet) or an older version.
+name: Desktop update
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Published release to offer, e.g. v0.17.0'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-update
+  cancel-in-progress: false
+
+jobs:
+  offer:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - name: Copy latest.json to the desktop-latest release
+        run: |
+          skip() { echo "::notice title=Desktop update not offered::$1"; exit 0; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || skip "$TAG is not a vX.Y.Z release (release candidates are not offered)."
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft)
+          [[ "$draft" == false ]] || skip "$TAG is still a draft."
+          mkdir new old
+          # A missing file is told apart from a failing download: the latter fails the run (retry it).
+          has_manifest() { local assets; assets=$(gh release view "$1" --json assets --jq '.assets[].name') || exit 1; grep -qx latest.json <<<"$assets"; }
+          has_manifest "$TAG" || skip "$TAG has no latest.json (updater key not set up yet, see docs/desktop-app-updates.md)."
+          gh release download "$TAG" -p latest.json -D new
+          new=$(jq -r .version new/latest.json)
+          [[ "v$new" == "$TAG" ]] || { echo "::error::latest.json of $TAG announces $new"; exit 1; }
+          if gh release view desktop-latest >/dev/null 2>&1; then
+            if has_manifest desktop-latest; then
+              gh release download desktop-latest -p latest.json -D old
+              old=$(jq -r .version old/latest.json)
+              # The same version goes through: a rebuilt archive has a new signature.
+              [[ "$(printf '%s\n%s\n' "$old" "$new" | sort -V | tail -1)" == "$new" ]] || skip "desktop-latest already offers $old (newer than $new)."
+            fi
+          else
+            gh release create desktop-latest --prerelease --title "Desktop app updates" \
+              --notes "latest.json for the desktop app's self-update (docs/desktop-app-updates.md). Updated by .github/workflows/desktop-update.yml when a release is published; do not delete."
+          fi
+          gh release upload desktop-latest new/latest.json --clobber
+          echo "desktop apps are now offered $new"

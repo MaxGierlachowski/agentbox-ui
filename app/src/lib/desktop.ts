@@ -1,6 +1,7 @@
 // Native builds have no desktop shell: the same API as desktop.web.ts, all no-ops.
 import { Linking } from 'react-native'
 import { classifyLink } from './links'
+import type { UpdateCheck } from './desktop-update-core'
 export const isDesktop = false
 export const isMac = false
 export const invoke = async <T,>(_cmd: string, _args?: Record<string, unknown>): Promise<T | null> => null
@@ -16,5 +17,8 @@ export const onShellAction = (_fn: (id: string) => void) => () => {}
 export const setBadge = async (_count: number) => {}
 export const nativeMenu = async (_items: unknown[], _onPick: (id: string) => void) => false
 export const onShellEvent = <T,>(_name: string, _fn: (payload: T) => void) => () => {}
+export const checkAppUpdate = async (): Promise<UpdateCheck | null> => null
+export const downloadAppUpdate = async (): Promise<string | null> => 'not in the desktop app'
+export const installAppUpdate = async (): Promise<string | null> => 'not in the desktop app'
 export const openHtmlFrame = async (_html: string): Promise<string | null> => null
 export const closeHtmlFrame = (_url: string) => {}

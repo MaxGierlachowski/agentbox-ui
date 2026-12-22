@@ -74,5 +74,13 @@
       "entitlements": "Entitlements.plist"
     }
   },
-  "plugins": {}
+  "plugins": {
+    "updater": {
+      "pubkey": "PLACEHOLDER: replace with the maintainer's own public key from `npm run tauri signer generate`, see docs/desktop-app-updates.md. While this placeholder is here the app never checks for updates.",
+      "endpoints": [
+        "https://github.com/MaxGierlachowski/agentbox-ui/releases/download/desktop-latest/latest.json"
+      ],
+      "requireSignedVersion": true
+    }
+  }
 }

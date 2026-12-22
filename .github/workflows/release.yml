@@ -2,7 +2,8 @@
 # the static web app on a version tag (vX.Y.Z) or by hand, keeps both as workflow artifacts and, for a
 # tag, attaches them to the GitHub Release of that tag (created as a draft pre-release if missing). The
 # dmg job builds the macOS desktop app (Apple silicon; Developer ID signed and notarized when the
-# MACOS_DEVELOPER_ID_* and ASC_* secrets are set, ad hoc otherwise) and attaches its DMG as well.
+# MACOS_DEVELOPER_ID_* and ASC_* secrets are set, ad hoc otherwise) and attaches its DMG as well, plus the
+# signed self-update files (latest.json) once the maintainer has set the updater key (docs/desktop-app-updates.md).
 name: Release
 
 on:
@@ -100,12 +101,29 @@ jobs:
           f=Agentbox-v$v-aarch64.dmg
           mkdir -p dist && cp "desktop-app/src-tauri/target/release/bundle/dmg/Agentbox_${v}_aarch64.dmg" "dist/$f"
           (cd dist && shasum -a 256 "$f" > "$f.sha256" && cat "$f.sha256")
+      # The app's self-update: the re-signed bundle as .app.tar.gz, its signature and latest.json. Skipped with a
+      # notice (not an error) while the secrets or the real public key in tauri.conf.json are missing.
+      - name: Updater archive, signature and latest.json
+        working-directory: desktop-app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          tag=${GITHUB_REF#refs/tags/}
+          [[ "$GITHUB_REF" == refs/tags/v* ]] || tag=v$(node -p "require('./package.json').version")
+          node scripts/updater-artifacts.mjs ../dist "https://github.com/${GITHUB_REPOSITORY}/releases/download/$tag"
       - uses: actions/upload-artifact@v4
         with:
           name: agentbox-ui-dmg
-          path: dist/Agentbox-*.dmg*
+          path: |
+            dist/Agentbox-*.dmg*
+            dist/Agentbox-*.app.tar.gz*
+            dist/latest.json
       - name: Attach to the GitHub Release of the tag
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${GITHUB_REF#refs/tags/}" dist/Agentbox-*.dmg dist/Agentbox-*.dmg.sha256 --clobber
+        run: |
+          files=(dist/Agentbox-*.dmg dist/Agentbox-*.dmg.sha256)
+          [[ -f dist/latest.json ]] && files+=(dist/Agentbox-*.app.tar.gz dist/Agentbox-*.app.tar.gz.sig dist/latest.json)
+          gh release upload "${GITHUB_REF#refs/tags/}" "${files[@]}" --clobber

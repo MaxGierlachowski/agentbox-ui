@@ -1,10 +1,12 @@
 // "New version available": the backend serves a newer UI build than the one running in this tab (plain
 // web served by the backend only; never in the desktop app or a native app, see lib/ui-build.web.ts).
-// Stays until reloaded or dismissed (once per build). Bottom right on wide screens (toasts are bottom
+// Stays until reloaded or dismissed (once per build). In the desktop app the same place offers a new
+// version of the app itself (lib/desktop-update.ts). Bottom right on wide screens (toasts are bottom
 // left), above the tab bar and the new-chat button on a phone.
+import type { ReactNode } from 'react'
 import { View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { RefreshCw } from 'lucide-react-native'
+import { Download, RefreshCw } from 'lucide-react-native'
 import { useColorScheme } from 'nativewind'
 import { Notice } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
@@ -13,6 +15,7 @@ import { confirm } from '@/lib/confirm'
 import { t } from '@/lib/i18n'
 import { dismissNewBuild, reloadForBuild, useStore } from '@/lib/store'
 import { unsentState } from '@/lib/unsent'
+import { dismissUpdate, installUpdate, updateNotice, useAppUpdate } from '@/lib/desktop-update'
 import { shadow } from '@/lib/shadow'
 import { TOAST } from './Toast'
 
@@ -24,10 +27,45 @@ async function reload() {
 
 export function NewVersionHint() {
   const build = useStore((s) => s.newBuild)
+  const update = useAppUpdate()
+  const offer = updateNotice()
+  if (offer) {
+    const installing = update.phase === 'installing'
+    return (
+      <Floating>
+        <Notice tone="info" icon={Download} title={t('Agentbox {version} ist verfügbar', { version: offer.version })} testID="app-update-hint">
+          <Text className="text-xs leading-4 text-muted-foreground">
+            {installing
+              ? (update.progress == null ? t('Update wird geladen …') : t('Update wird geladen … {percent} %', { percent: update.progress }))
+              : t('Die App lädt das Update, prüft seine Signatur und startet neu (jetzt {current}).', { current: offer.currentVersion })}
+          </Text>
+          <View className="flex-row gap-2">
+            <Button size="sm" disabled={installing} onPress={installUpdate} testID="app-update-install"><Text>{t('Installieren und neu starten')}</Text></Button>
+            {!installing && <Button size="sm" variant="ghost" onPress={dismissUpdate} testID="app-update-later"><Text>{t('Später')}</Text></Button>}
+          </View>
+        </Notice>
+      </Floating>
+    )
+  }
+  if (!build) return null
+  return (
+    <Floating>
+      <Notice tone="info" icon={RefreshCw} title={t('Neue Version verfügbar')} testID="new-version-hint">
+        <Text className="text-xs leading-4 text-muted-foreground">{t('Das Backend liefert eine neuere Oberfläche. Ungesendeter Text bleibt beim Neuladen erhalten.')}</Text>
+        <View className="flex-row gap-2">
+          <Button size="sm" onPress={reload} testID="new-version-reload"><Text>{t('Neu laden')}</Text></Button>
+          <Button size="sm" variant="ghost" onPress={dismissNewBuild} testID="new-version-later"><Text>{t('Später')}</Text></Button>
+        </View>
+      </Notice>
+    </Floating>
+  )
+}
+
+/** Bottom right on wide screens, above the tab bar on a phone; an opaque card under the tinted notice: it floats over the board. */
+function Floating({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets()
   const wide = useWindowDimensions().width >= 700
   const { colorScheme } = useColorScheme()
-  if (!build) return null
   return (
     <View
       pointerEvents="box-none"
@@ -35,16 +73,7 @@ export function NewVersionHint() {
         ? { position: 'absolute', right: 16, bottom: 16, width: TOAST.width, maxWidth: '90%' }
         : { position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 140 }}
     >
-      {/* An opaque card under the tinted notice: it floats over the board. */}
-      <View className="rounded-xl bg-popover" style={shadow('md', colorScheme === 'dark')}>
-        <Notice tone="info" icon={RefreshCw} title={t('Neue Version verfügbar')} testID="new-version-hint">
-          <Text className="text-xs leading-4 text-muted-foreground">{t('Das Backend liefert eine neuere Oberfläche. Ungesendeter Text bleibt beim Neuladen erhalten.')}</Text>
-          <View className="flex-row gap-2">
-            <Button size="sm" onPress={reload} testID="new-version-reload"><Text>{t('Neu laden')}</Text></Button>
-            <Button size="sm" variant="ghost" onPress={dismissNewBuild} testID="new-version-later"><Text>{t('Später')}</Text></Button>
-          </View>
-        </Notice>
-      </View>
+      <View className="rounded-xl bg-popover" style={shadow('md', colorScheme === 'dark')}>{children}</View>
     </View>
   )
 }
