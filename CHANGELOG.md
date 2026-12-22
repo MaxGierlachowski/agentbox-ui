@@ -11,7 +11,11 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   unused leftovers) with a line about it and its last session. The model picker is the chat's live list for
   that profile (models Hermes' static catalog lacks included) plus a custom model ID; Hermes' CLI writes it,
   the row shows the value read back and offers undo. Ace's row is the same value as Settings → Ace, which links
-  there. Paseo's default model stays Paseo's (finding in [ADR 0040](docs/decisions/0040-agents-settings-profile-model-defaults.md)).
+  there.
+- **Settings → Paseo.** With the Paseo plugin on, Settings gets a Paseo section: providers on/off, each provider's
+  default model (Paseo's catalog or a custom model ID), custom models, agent switches. Written through Paseo's
+  config API (applied live), with a backup of its `config.json` and undo; models added by hand stay. Plugins can
+  now add Settings sections of their own ([ADR 0041](docs/decisions/0041-plugin-settings-sections-and-paseo-config.md)).
 - Settings → Ace showed "Standard" for a model the served profile's list does not contain; it shows the model now.
 - **The desktop DMG is signed with a Developer ID and notarized.** It opens with a double click, without the
   right-click → Open step. `release.yml` imports the certificate from `MACOS_DEVELOPER_ID_*` and notarizes with

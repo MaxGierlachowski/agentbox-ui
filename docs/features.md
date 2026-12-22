@@ -504,12 +504,13 @@ connection, no Paseo package loaded, no chips, inbox filter, push switch, librar
   paseo-multi-account (with the number of accounts), and per profile the MCP entry, the bridge and the skill —
   green, or with the reason and a *Set up* button where Agentbox UI can do it (`paseo plugin install
   github:MaxGierlachowski/paseo-mcp`, retrying the bridge).
-- **Default model of Paseo agents:** not set from Agentbox UI. Paseo picks the provider catalog entry marked
-  `isDefault`; the override lives in `~/.paseo/config.json` (`agents.providers.<id>.models` /
-  `additionalModels` with `isDefault`). To set it by hand: `paseo daemon config set agents.providers '<json>'`
-  with the whole `agents.providers` object (a sub-path is rejected), then `paseo daemon reload`. Agentbox UI does
-  not do this for you: it is undocumented and would make the read-only integration write Paseo's config ([ADR 0040](decisions/0040-agents-settings-profile-model-defaults.md#paseo)).
-  Claude Code's `settings.json` `model` is offered as a choice in Paseo but does not become the default.
+- **Settings → Paseo** (while the plugin is on; [ADR 0041](decisions/0041-plugin-settings-sections-and-paseo-config.md)):
+  providers on/off, the **default model** per provider (Paseo's catalog for it, or a custom model ID with a label),
+  the custom models (`additionalModels`) with remove, and the agent switches (stop idle runtimes, resume on start,
+  archive after merge). Written through Paseo's own config API, applied live, with a backup of `config.json` and
+  undo; relay, credentials and launch options stay in Paseo.
+
+  ![Settings → Paseo](images/paseo-settings/chromium/paseo-settings-desktop-light.png)
 
 ### Mails
 
