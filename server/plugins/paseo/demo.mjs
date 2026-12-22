@@ -3,6 +3,8 @@
 // demo.ts stays generic: it merges `agents(...)` into the chats, threads, inbox and Skills & MCPs while the
 // plugin runs, and takes it out again when it is switched off. Fictional data only.
 
+import { createConfigSection } from './config-section.mjs';
+
 /**
  * @param {{ L: (en: string, de: string) => string, T: number }} o  L picks the demo's language, T is "now" (unix seconds)
  */
@@ -93,6 +95,54 @@ function checks({ L }) {
   ];
 }
 
+/**
+ * Settings → Paseo (ADR 0041) in the demo: the real section (config-section.mjs) against an in-memory daemon
+ * that merges a config patch like Paseo does. Fictional providers and models.
+ */
+function sections() {
+  const config = {
+    idleRuntimeCleanup: true,
+    resumeOnStartup: true,
+    relay: { enabled: false },
+    mcp: { injectIntoAgents: true },
+    providers: {
+      claude: { enabled: true, additionalModels: [{ id: 'claude-opus-5-6', label: 'Opus 5.6', isDefault: true }], options: { thinking: 'on' } },
+      'claude-work': { enabled: true, extends: 'claude', label: 'Claude (Work)' },
+      'claude-team': { enabled: false, extends: 'claude', label: 'Claude (Team)' },
+      codex: { enabled: false },
+    },
+  };
+  const catalog = [['claude-opus-5-5', 'Opus 5.5'], ['claude-sonnet-5-5', 'Sonnet 5.5'], ['claude-haiku-5-5', 'Haiku 5.5']].map(([id, label]) => ({ id, label }));
+  const models = (p) => {
+    const list = catalog.map((m) => ({ ...m }));
+    for (const a of p.additionalModels || []) { const i = list.findIndex((m) => m.id === a.id); if (i >= 0) list[i] = { ...list[i], ...a }; else list.push({ ...a }); }
+    if (!list.some((m) => m.isDefault)) list[0].isDefault = true;
+    return list;
+  };
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const client = {
+    config: {
+      get: async () => ({ config: clone(config) }),
+      patch: async (patch) => {
+        for (const [k, v] of Object.entries(patch)) {
+          if (k === 'providers') for (const [id, p] of Object.entries(v)) config.providers[id] = { ...config.providers[id], ...p };
+          else config[k] = v;
+        }
+        return { config: clone(config) };
+      },
+    },
+    providers: {
+      snapshot: async () => ({
+        entries: Object.entries(config.providers).map(([id, p]) => {
+          const claude = id === 'claude' || p.extends === 'claude';
+          return { provider: id, label: p.label || (id === 'claude' ? 'Claude' : id[0].toUpperCase() + id.slice(1)), enabled: p.enabled !== false, status: claude && p.enabled !== false ? 'ready' : 'unavailable', models: claude ? models(p) : [] };
+        }),
+      }),
+    },
+  };
+  return [createConfigSection({ client: async () => client, backup: () => '~/.local/share/agentbox-ui/plugins/paseo/config-backups/config-demo.json' })];
+}
+
 export default {
   // Off by default, like on a backend (the plugin is opt-in).
   enabled: false,
@@ -101,4 +151,5 @@ export default {
   variants: { on: {} },
   agents,
   checks,
+  sections,
 };

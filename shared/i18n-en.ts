@@ -1308,4 +1308,6 @@ export const EN: Record<string, string> = {
   'Hermes-Profile': 'Hermes profiles',
   "Das Standardmodell jedes Profils (model.default in seiner config.yaml). Die Liste ist die, die Hermes für dieses Profil anbietet.": "Each profile's default model (model.default in its config.yaml). The list is the one Hermes offers for that profile.",
   'Alle Profile und ihre Modelle: Agents': 'All profiles and their models: Agents',
+  'Nicht geladen: {error}': 'Not loaded: {error}',
+  'Provider, Standardmodelle und Agents des Paseo-Daemons': 'Providers, default models and agents of the Paseo daemon',
 }
