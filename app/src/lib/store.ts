@@ -322,7 +322,7 @@ export async function signInHere(token: string) {
 }
 
 /** Demo mode: the app with sample data and no backend, e.g. for a first look or an app review. */
-export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
+export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
   clearTimeout(retryTimer)
   stopEvents()
   clearCache()
@@ -990,6 +990,15 @@ export async function markRead(ids: string[] | 'all') {
     set((st) => ({ inbox: { ...st.inbox, unread: r.unread } }))
   } catch (err) { handle(err) }
 }
+/** A helper's approval ran out (ADR 0043): its question is asked once more, which leads to a new approval. */
+export async function askAgain(itemId: string) {
+  try {
+    await api(`/api/inbox/${encodeURIComponent(itemId)}/ask-again`, { method: 'POST' })
+    toast(t('Wird noch einmal gefragt'))
+    loadInbox(true)
+    return true
+  } catch (err) { handle(err); return false }
+}
 /** Answers an agent's permission (a plugin's agent source, from the inbox). */
 export async function respondAgentPermission(agentId: string, requestId: string, decision: 'allow' | 'deny', message?: string) {
   try {
@@ -1210,7 +1219,7 @@ export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 
   } catch (err) { handle(err); return false }
 }
 export const loadBotSettings = () => api<SettingsView>('/api/settings')
-export const saveBotSettings = (patch: { models?: Partial<HermesSettings['models']>; systemBot?: Partial<HermesSettings['systemBot']> }) => api<SettingsView>('/api/settings', { method: 'PUT', json: patch })
+export const saveBotSettings = (patch: { models?: Partial<HermesSettings['models']>; systemBot?: Partial<Omit<HermesSettings['systemBot'], 'consult'>> & { consult?: Partial<HermesSettings['systemBot']['consult']> } }) => api<SettingsView>('/api/settings', { method: 'PUT', json: patch })
 export const undoBotAction = (id: string) => api<SystemBotStatus>(`/api/system-bot/actions/${encodeURIComponent(id)}/undo`, { method: 'POST' })
 export const saveBotRules = (rules: (string | { id: string; text: string })[]) => api<SystemBotStatus>('/api/system-bot/rules', { method: 'PUT', json: { rules } })
 export const removeBotRule = (id: string) => api<SystemBotStatus>(`/api/system-bot/rules/${encodeURIComponent(id)}`, { method: 'DELETE' })

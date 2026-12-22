@@ -54,6 +54,7 @@ export const SCOPE = [
   ['GET', /^\/api\/inbox$/],
   ['POST', /^\/api\/inbox\/dismiss$/],
   ['GET', /^\/api\/models$/],
+  ['GET', /^\/api\/projects$/], // ids and names; creating, renaming and archiving stay the user's
   ['POST', /^\/api\/sessions$/],
   ['POST', /^\/api\/quick$/],
   ['POST', new RegExp(`^/api/sessions/${ID}/messages$`)],
@@ -81,6 +82,9 @@ export const BOT_SCOPE = [
   ['GET', /^\/api\/admin\/agentbox\/skills$/],
   ['GET', /^\/api\/admin\/agentbox\/skills\/[^/]+$/],
   ['POST', /^\/api\/admin\/agentbox\/skills\/[^/]+$/],
+  // A question to a hidden helper (src/ace-consult.mjs, ADR 0043).
+  ['GET', /^\/api\/consults$/],
+  ['POST', /^\/api\/consults$/],
 ];
 export const botOnly = (method, p) => BOT_SCOPE.some(([m, re]) => m === method && re.test(p));
 

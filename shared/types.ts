@@ -348,7 +348,34 @@ export type HermesSettings = {
     /** Percent: below it the bot's actions are undone and become a suggestion. */
     minConfidence: number
     quietHours: { from: string; to: string } | null
+    /** ADR 0043: the project of everything he creates without naming one ('default': the Default project). */
+    project: string
+    /** ADR 0043: limits of his questions to hidden helpers; perDay 0 = off. */
+    consult: { perDay: number; parallel: number; timeoutMinutes: number; cooldownHours: number; answerChars: number }
   }
+}
+/** One question of the system bot to a hidden helper (ADR 0043), for its log. Times in ms. */
+export type BotConsult = {
+  id: string
+  at: number
+  /** The Hermes profile that was asked, and its readable name. */
+  profile: string
+  recipient: string
+  question: string
+  status: 'starting' | 'running' | 'waiting' | 'answered' | 'empty' | 'timeout' | 'error' | 'refused' | 'approval-open'
+  answer: string | null
+  error: string | null
+  /** null while it is open. */
+  durationMs: number | null
+  project: string
+  /** Asked by a run that an earlier answer had woken. */
+  followUp: boolean
+  usage: { input: number; output: number; costUsd?: number } | null
+  requests: { text: string; state: string }[]
+  /** What the helper would have asked somebody. */
+  questions: string[]
+  /** What the bot did with the answer. */
+  outcome: { at: number; outcome: string; text?: string; postId?: string; actions: { kind: string; title: string }[] } | null
 }
 /** One decision of the system bot in its log (newest first). */
 export type BotLogEntry = {
@@ -419,6 +446,10 @@ export type SystemBotStatus = {
   inheritedSkills?: number
   /** The one-time 0.11.1 migration (his memory and skills apart from yours), until the note is dismissed. */
   migration?: { version: string; at: string; memoryRemoved: number; skillsMoved: number; backup: string | null } | null
+  /** Its questions to hidden helpers, newest first (ADR 0043). */
+  consults?: BotConsult[]
+  /** Its default project (settings) was archived or deleted: creating without a project is refused. */
+  projectMissing?: boolean
   /** Runs paused after gateway refusals in a row (0.11.2): until when (ms), why; they resume by themselves. */
   paused?: (BotRefusal & { at: number; until: number; count: number; backoff: number }) | null
 }
@@ -461,9 +492,13 @@ export type AgentPermission = {
   actions: { id: string; label: string; behavior: 'allow' | 'deny' }[] | null
 }
 
+export type BotHelperRequest = { recipient: string; question: string }
+
 /** Something that needs the user now (derived live by the backend). */
 export type OpenItem =
-  | { key: string; source: 'hermes'; kind: 'approval' | 'clarify'; sessionId: string; title: string; at: number; prompt: PendingPrompt; quick?: boolean }
+  | { key: string; source: 'hermes'; kind: 'approval' | 'clarify'; sessionId: string; title: string; at: number; prompt: PendingPrompt; quick?: boolean
+      /** ADR 0043: asked by a hidden helper of the system bot; its session cannot be opened. */
+      helper?: BotHelperRequest }
   | {
       key: string; source: 'agent'; provider: string; providerLabel: string; kind: 'permission'; sessionId: string | null; title: string | null; at: number
       agent: { id: string; title: string | null; account: string | null; cwd: string | null; deepLink: string | null; deepLinkLabel?: string | null }
@@ -496,6 +531,10 @@ export type InboxItem = {
   providerLabel?: string
   /** The entry is about a Chat-tab session (ADR 0022): opening it goes to the Chat tab, not the board. */
   quick?: boolean
+  helper?: BotHelperRequest & {
+    /** Its approval ran out unanswered: nothing was executed. `asked`: the user had the question asked again. */
+    expired?: { consultId: string; tool: string | null; args: string; asked: boolean; postId?: string | null }
+  }
   resolution?: { at: number; by: 'ui' | 'elsewhere' | 'cancelled' | 'expired'; choice?: string; answer?: string; decision?: string; device?: string }
   // Automations (kind 'automation', source cron | webhook | notify):
   /** Job name (cron), route name (webhook) or the caller's group (notify); the inbox groups by it. */

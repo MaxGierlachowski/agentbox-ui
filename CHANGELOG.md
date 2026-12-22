@@ -7,6 +7,17 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Backend changed.**
+
+- **Ace asks other agents.** When a fact is missing he asks another Hermes profile in a hidden session (no card, no
+  chat) and goes on once the answer is there. The helper only reads, enforced per tool call by a small Hermes plugin;
+  a write needs your approval, in the inbox and as a push. One that runs out stays in the inbox with *Ask again*. Autonomy *Full* asks on its own, *Normal* on your go,
+  *Cautious* never. *Settings → Ace* has the limits, its log shows question, answer and result
+  ([ADR 0043](docs/decisions/0043-ace-asks-a-hidden-helper.md)).
+- **Ace picks the project.** *Settings → Ace → Project* is the default for his cards, drafts, chats and questions; the
+  board tools of every chat take a `project` and list the projects. An unknown or archived project is an error, never
+  a silent *Default*.
+- After the update send `/reload-mcp now` once in a chat: Hermes keeps the old list of board tools until then.
 - **Support chat.** Settings → About → Support, "Help with connecting" on the pairing screen and the support page
   on GitHub Pages open a chat with the developer (self-hosted Chatwoot, no push; a new reply shows when the app
   opens). Nothing is sent before the first message. Privacy policy, privacy manifest and the store answers cover

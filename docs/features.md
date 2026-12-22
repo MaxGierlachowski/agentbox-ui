@@ -379,7 +379,8 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
   outputs shortened), `card_create` (prompt, title, model; `draft: true` only creates), `thread_send`,
   `thread_interrupt`, `card_move` (`new`, `doing`, `waiting`, `done`, `auto`), `card_archive` (and
   `restore`), `card_snooze` (`until`, `minutes` or `cancel`), `chat_list` and `chat_start` (the Chat tab,
-  never board cards), `agents_list` and `agent_timeline`, `inbox_read`.
+  never board cards), `agents_list` and `agent_timeline`, `inbox_read`, `project_list`. `card_create` and
+  `chat_start` take a `project` (name or id); an unknown one is an error that lists the projects.
 - **Always there:** Agentbox UI writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
   of every profile, on start and every few seconds after (a new profile has it at once). Missing, switched
   off or changed, it is put back; the rest of the file and its comments stay. There is no switch to turn it
@@ -438,6 +439,15 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   fallback mode in your profile (Settings say why).
 - **Everything logged:** *What Ace did* (each action with undo) and the *Log* of his runs, the silent ones
   too, with the reason and confidence.
+- **Asks other agents** ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)): when a fact is missing, Ace asks
+  another Hermes profile in the background and goes on once the answer is there. No card, no chat. *Full*: on his
+  own; *Normal*: when you ask for it, or after your tap on his proposal; *Cautious*: never. The helper only reads;
+  a tool that changes something asks **you** first (inbox and push, *once* or *deny*). Hermes waits 5 minutes by default; after that nothing
+  is executed, and the request stays in the inbox, unread, with **Ask again**, which leads to a new approval. *Settings → Ace → Questions to
+  other agents* sets the limits (0 per day switches it off), the *Log* shows question, answer, duration and what Ace
+  did with it. Try it: `/demo?bot=helper`.
+- **Project:** *Settings → Ace → Project* is where his cards, drafts, chats and questions go when he names no other
+  one. When that project was archived or deleted, he creates nothing without naming one until you choose again.
 - **Name:** one setting (default "Ace"); the Chat tab, Settings and push use it.
 
 ## Agents (Hermes profiles and their default model)
