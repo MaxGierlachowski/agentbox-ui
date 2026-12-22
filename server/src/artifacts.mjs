@@ -204,7 +204,12 @@ export class ArtifactIndex extends EventEmitter {
   }
 
   open() {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    // Paths, chat titles and the start of text files: private like the inbox (directory 0700, files 0600; SQLite
+    // gives its -wal and -shm files the database file's mode).
+    fs.mkdirSync(path.dirname(this.file), { recursive: true, mode: 0o700 });
+    try { fs.chmodSync(path.dirname(this.file), 0o700); } catch {}
+    if (!fs.existsSync(this.file)) fs.writeFileSync(this.file, '', { mode: 0o600 });
+    try { fs.chmodSync(this.file, 0o600); } catch {}
     this.db = new DatabaseSync(this.file);
     this.db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL; PRAGMA busy_timeout = 2000;');
     this.db.exec(SCHEMA_SQL);

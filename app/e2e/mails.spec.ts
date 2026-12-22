@@ -100,7 +100,7 @@ test('desktop: create as draft; a suspicious mail shows the recipient warning an
 test('phone: the Mails tab, a thread, feedback and the send confirmation', async ({ browser }, info) => {
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   await page.goto('/demo?tab=plugin:mails')
-  // Phone: the plugin tab sits in the Plugins tab's sheet; the deep link marks Plugins.
+  // Phone: the plugin tab sits in the More tab's sheet; the deep link marks More.
   await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-selected', 'true')
   // All five new threads analysed: Waiting holds them and the draft from before.
   await expect(page.getByRole('tab', { name: 'Waiting 5' })).toBeVisible({ timeout: 20_000 })
@@ -128,7 +128,7 @@ test('phone: the Mails tab, a thread, feedback and the send confirmation', async
 test('phone: Settings → Plugins with Mails', async ({ browser }, info) => {
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   await page.goto('/demo?tab=plugin:mails')
-  // Phone: the plugin tab sits in the Plugins tab's sheet; the deep link marks Plugins.
+  // Phone: the plugin tab sits in the More tab's sheet; the deep link marks More.
   await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('button', { name: 'Einstellungen' }).tap()
   await page.getByTestId('settings-nav-plugins').tap()
@@ -212,7 +212,7 @@ test('phone: labels, Archivieren and "Im Postfach erledigt"', async ({ browser }
 test('phone: the new Mails settings', async ({ browser }, info) => {
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   await page.goto('/demo?tab=plugin:mails')
-  // Phone: the plugin tab sits in the Plugins tab's sheet; the deep link marks Plugins.
+  // Phone: the plugin tab sits in the More tab's sheet; the deep link marks More.
   await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('button', { name: 'Einstellungen' }).tap()
   await page.getByTestId('settings-nav-plugins').tap()

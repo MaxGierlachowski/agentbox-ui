@@ -32,7 +32,7 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
   - A deep link (`paseo://h/<server>/agent/<id>`) opens the agent in the Paseo app.
   - Images that agents reference by local path (`file:///…`, `/Users/…`) are served read-only by `/api/file`: image types only, only below the allowed roots (see `AGENTBOX_UI_IMAGE_ROOTS`), checked on the real path. Missing files show a placeholder; a click opens a lightbox.
   - Files Hermes attaches to a reply with `MEDIA:<path>` (what Slack shows as attachments) appear under the message: images, audio players, other files by name. Only exactly those referenced files become readable, the tags never show up in the text, not even while streaming.
-- **Tabs:** Board, Inbox, [Skills & MCPs](#skills--mcps-the-library) (app: ⌘B / ⌘I / ⌘L) and the tabs of switched-on [plugins](#plugins), in the header on a desktop and as a bottom tab bar on a phone. The tab is part of the URL (`#/board`, `#/inbox`, `#/inbox/<session>`, `#/inbox/item/<entry>`), so a reload or a link keeps it. `g b` / `g i` switch.
+- **Tabs:** Board, Inbox, [Skills & MCPs](#skills--mcps-the-library), [Artifacts](#artifacts) (app: ⌘B / ⌘I / ⌘L / ⌘E) and the tabs of switched-on [plugins](#plugins), in the header on a desktop and as a bottom tab bar on a phone (Artifacts and plugin tabs in the sheet of its last tab, *More*). The tab is part of the URL (`#/board`, `#/inbox`, `#/inbox/<session>`, `#/inbox/item/<entry>`), so a reload or a link keeps it. `g b` / `g i` switch.
 - **Inbox (across all chats):**
   - *Needs you:* every open Hermes approval and clarify question of every followed session, answerable in place with the same controls and countdown as in the thread, and every Paseo agent with a pending permission (agent, tool, command or description), answerable with Allow / Deny via paseo-mcp's `paseo_respond_permission`. Each entry names its chat and links to the thread.
   - *History:* requests and how they were answered (here, elsewhere, expired), finished chats, errors, Paseo agents that finished, failed or hit a usage limit, and automations (below). Read/unread, "mark all read", filters by kind and by source (Chats / Agents / Automations), grouped by day. Stored in `<data-dir>/inbox.json` (30 days / 1000 entries by default).
@@ -368,6 +368,33 @@ connectors. Decision and details: [ADR 0016](decisions/0016-library-skills-and-m
 - **Applies to new chats:** MCP changes take effect in new Hermes chats and newly started agents.
 - **Demo:** `/demo?tab=library` (made-up targets, skills and servers; nothing leaves the device).
 
+## Artifacts
+
+The files chats delivered, in one place: a report as PDF, a chart, a page Hermes built, a spreadsheet. Decision and
+details: [ADR 0044](decisions/0044-artifacts.md).
+
+- **What counts:** files a reply attaches with `MEDIA:<path>`, shows with `::preview{file=…}` or opens with the
+  `desktop_preview` tool, and Markdown / `file://` links to images, pages, PDFs, documents, spreadsheets and
+  audio/video. *All files* adds what a chat only named (source code, archives) or wrote with `write_file`. Files you
+  attached are not listed. A file named in several chats is one entry with all of them.
+- **The tab** (desktop header and ⌘E, the ⌘K palette; on a phone *More → Artifacts*): search over name, path,
+  text content and the chat's title (parts of words, umlauts either way), *Delivered / All files*, a chip per kind
+  that exists (images, HTML, PDF, documents, spreadsheets, audio/video, other) with its count, newest first. Cards
+  with a thumbnail or a type tile, name, kind, size, time and the chat; a list on narrow widths. `/` focuses the
+  search. Follows the board's project; archived chats are included and marked.
+- **Actions:** preview (← → step through the list), *Open in chat* (the chat scrolls to the message and marks
+  it; a Chat-tab chat opens in the Chat tab), download, copy path. A file that is gone stays listed, marked, and
+  leads to its message.
+- **A chat's artifacts:** the pill with the count next to the agents pill in the chat header (hidden at 0). On the
+  desktop the list opens in the pane next to the board and widens over it; on a phone as a screen. *All artifacts*
+  leads to the tab.
+- **HTML and SVG** render in a sandbox: scripts may run, but without network, without access to the app (token,
+  storage, API) and without navigating anywhere; *Source* shows the markup. In the desktop app the page's scripts
+  do not run. Files next to the page and remote content are not loaded (the preview says so).
+- **Index:** `<data-dir>/artifacts/<profile>.db`, built in the background (the tab shows progress on first start),
+  updated with every new reply; deleting the file rebuilds it. `GET /api/artifacts`, MCP tool `artifact_list`.
+- **Demo:** `/demo?tab=artifacts` (made-up files: a page, a chart, a report, a screenshot, one that is gone).
+
 ## Board tools for chats (built-in MCP server)
 
 Every Hermes chat can manage the board itself: *"move the deploy card to Done"*, *"what did the card about the
@@ -379,7 +406,8 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
   outputs shortened), `card_create` (prompt, title, model; `draft: true` only creates), `thread_send`,
   `thread_interrupt`, `card_move` (`new`, `doing`, `waiting`, `done`, `auto`), `card_archive` (and
   `restore`), `card_snooze` (`until`, `minutes` or `cancel`), `chat_list` and `chat_start` (the Chat tab,
-  never board cards), `agents_list` and `agent_timeline`, `inbox_read`, `project_list`. `card_create` and
+  never board cards), `agents_list` and `agent_timeline`, `inbox_read`, `project_list`, `artifact_list` (the
+  files chats delivered, [Artifacts](#artifacts); read-only). `card_create` and
   `chat_start` take a `project` (name or id); an unknown one is an error that lists the projects.
 - **Always there:** Agentbox UI writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
   of every profile, on start and every few seconds after (a new profile has it at once). Missing, switched
@@ -390,7 +418,7 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
   those too); *Test connection* works.
 - **Hermes only:** Claude Code and Codex (the agents Paseo starts) do not get it.
 - **Safe by design:** its own token (`data/mcp-token`, only from this machine, only these actions: no
-  pairing, devices, plugins, library, files or deleting; text only). Each profile's chats reach the board of
+  pairing, devices, plugins, library, files or deleting; text only; artifacts as a list, never their content). Each profile's chats reach the board of
   *that* profile only; a profile without its own Agentbox UI gets a clear error instead of another board.
 - **Your own card:** a chat finds its own id in `$HERMES_SESSION_ID` (the tools' instructions say so).
 - **Live:** whatever a tool does shows on every open board at once, like a click in the UI. Moves by a tool

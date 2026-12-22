@@ -147,6 +147,11 @@ test('a restart continues from the watermark; another state.db starts over', asy
   w.msg('a', `MEDIA:${f1}`);
   await w.index.kick();
   await w.index.stop();
+  // Private like the inbox: the directory 0700, the database and its WAL 0600.
+  if (process.platform !== 'win32') {
+    assert.equal(fs.statSync(path.dirname(w.index.file)).mode & 0o777, 0o700);
+    for (const f of [w.index.file, `${w.index.file}-wal`].filter((f) => fs.existsSync(f))) assert.equal(fs.statSync(f).mode & 0o777, 0o600, f);
+  }
 
   const f2 = w.put('out/two.html', '<p>two</p>');
   w.msg('a', `MEDIA:${f2}`);
