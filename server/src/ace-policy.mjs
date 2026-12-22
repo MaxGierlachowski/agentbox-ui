@@ -119,6 +119,9 @@ export const IGNORE_AFTER_MS = 48 * 3600e3;
 /** One-tap reactions a post of Ace's can carry, independent of how (or whether) it was answered. */
 export const REACTIONS = ['up', 'down'];
 
+/** How a post of Ace's can be answered, as exported for the learning loop ('yes' = an action or yes). */
+export const ANSWERS = ['yes', 'no', 'later', 'undone'];
+
 /**
  * The built-in post policy on one parsed decision (pure): what happens to it.
  * @param {{ involve: string, message?: string, actions?: object[] }} d

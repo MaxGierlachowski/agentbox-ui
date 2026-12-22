@@ -309,6 +309,11 @@ Decision and details: [ADR 0014](decisions/0014-automations-in-the-inbox.md).
   counts up (×N) on the newest entry of its group. Agent runs link to their chat; no-agent scripts have none.
 - **Webhook:** every webhook run whose final reply is not `[SILENT]`, grouped by route (`webhook/<route>`),
   linked to its chat.
+- **A question from a script:** `POST /api/system-bot/posts` `{ message, details?, context?, urgent? }` (`urgent` pushes during quiet hours too; board token, not
+  the tools or notify tokens) writes one question of the system bot into the Chat tab, without a card or a model
+  run, and answers `{ id }`. The reply opens a normal Hermes chat with the question and `context` (not shown in
+  the feed); there is no conversation with the bot about it. Archive the post with `PUT /api/quick/:id/archive`
+  once it is resolved (404 once it was answered). Tests: `server/test/system-bot-script-ask.test.mjs`.
 - **Scripts and other Hermes profiles:** `POST /api/notify` or the CLI:
 
   ```sh
@@ -457,6 +462,11 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   under his name, in his own profile, and can act on what you said (same autonomy, log and undo); follow-up
   replies stay in the same conversation. *Als normalen Chat fortsetzen* above the composer hands it over to
   a normal chat instead. His posts are never board cards.
+- **Rating with a swipe:** swipe one of his posts right for 👍 (useful) or left for 👎 (not useful), in the
+  Chat tab and in *Heute*, with the finger or the mouse held down; or tap the two large thumbs under it. A
+  rating is feedback only (the post stays open), and the notice after it has **Undo**. `GET /api/feedback`
+  exports each post's rating and how it was answered (`answer`: yes, no, later or undone) for an assistant's
+  own learning loop.
 - **Not noisy:** a daily budget (10 posts, then only the log), a pause per card (10 min, questions pass), no
   repeats within 7 days, quiet hours without push (22:00–07:00). Push switch: *Settings → Notifications →
   Ace in the Chat tab*.

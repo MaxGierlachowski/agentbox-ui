@@ -26,7 +26,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { inQuietHours } from './settings.mjs';
-import { BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, keepDoneChoices, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './ace-policy.mjs';
+import { ANSWERS, BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, keepDoneChoices, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './ace-policy.mjs';
 
 export const ACTOR = 'system-bot';
 // 0.12.0 (ADR 0037): silent | act (did it within autonomy: logged) | ask | propose | release; 'report' is the old 'act'.
@@ -791,6 +791,18 @@ export class SystemBot {
     return postId;
   }
 
+  /** A question a script wants the user to answer (POST /api/system-bot/posts): one 'ask' post, no model run. */
+  async postScriptAsk({ message, details = null, chatContext = '', urgent = false }) {
+    const c = this.cfg;
+    const push = urgent || !inQuietHours(c.quietHours, new Date(this.now()));
+    const postId = await this.postOne({ name: c.name, involve: 'ask', message, ...(details ? { details } : {}), chatContext, cardId: null, cardTitle: null, proposal: null, choices: [], actions: [], push, runId: null, reason: null });
+    const key = `script:${postId}`;
+    this.data.posts.push({ at: this.now(), key, postId, involve: 'ask', external: true });
+    this.#log({ key, title: clip(message, 80), outcome: 'posted', involve: 'ask', postId, message, reason: 'a question from a script' });
+    this.save();
+    return postId;
+  }
+
   // ---------- posts the daily budget held back (0.12.1) ----------
 
   #hold(item, base) {
@@ -936,6 +948,29 @@ export class SystemBot {
   /** The reaction on one post ('up'/'down'), or null when there is none. */
   reactionOf(postId) { return this.data.reactions[postId]?.reaction || null; }
 
+  /** Takes a 👍/👎 back (the undo of a rating). Returns whether there was one to take back. */
+  unreact(postId) {
+    const p = this.post(postId);
+    if (!p || !this.data.reactions[postId]) return false;
+    delete this.data.reactions[postId];
+    this.#log({ key: p.key, ...(p.cardId ? { cardId: p.cardId } : {}), outcome: 'reaction-removed', postId, reason: 'the user took the rating back' });
+    this.save();
+    return true;
+  }
+
+  /**
+   * How the user answered a post ('yes' for an action or yes, 'no', 'later', 'undone'): exported with feedback() so
+   * the learning loop can read an answer as an implicit rating. The last answer wins (later, then yes → yes).
+   */
+  recordAnswer(postId, answer) {
+    if (!ANSWERS.includes(answer)) return false;
+    const p = this.post(postId);
+    if (!p) return false;
+    p.answer = { answer, at: this.now() };
+    this.save();
+    return true;
+  }
+
   /**
    * The soft "Nein" candidate sweep: a post that sat `IGNORE_AFTER_MS` or longer with no reaction, still open
    * (not answered, not withdrawn) offers "Seltener so etwas?" once (at most one such nudge a day) — never again for the
@@ -950,7 +985,7 @@ export class SystemBot {
     const cutoff = this.now() - IGNORE_AFTER_MS;
     const oldest = this.now() - PENDING_DAYS * 24 * 3600e3;
     const due = this.data.posts
-      .filter((p) => !p.ignoredAt && !p.nudge && !p.closed && !this.data.reactions[p.postId] && p.at <= cutoff && p.at > oldest && this.isPosted(p.postId))
+      .filter((p) => !p.ignoredAt && !p.nudge && !p.external && !p.closed && !this.data.reactions[p.postId] && p.at <= cutoff && p.at > oldest && this.isPosted(p.postId))
       .sort((a, b) => a.at - b.at)
       .slice(0, 1);
     if (due.length) this.data.lastNudgeAt = this.now();
@@ -987,6 +1022,9 @@ export class SystemBot {
       reactedAt: this.data.reactions[p.postId]?.at || null,
       ignored: !!p.ignoredAt,
       ignoredAt: p.ignoredAt || null,
+      // Posts answered before answers were recorded: how the post was closed says it (withdrawn is no answer).
+      answer: p.answer?.answer || (ANSWERS.includes(p.closed) ? p.closed : null),
+      answeredAt: p.answer?.at || null,
     }));
   }
 

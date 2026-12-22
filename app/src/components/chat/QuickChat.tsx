@@ -25,6 +25,7 @@ import { archiveQuick, loadMoreQuick, sendQuick, unsnooze, useStore } from '@/li
 import { SnoozeBadge, SnoozedFilter, snoozeFrom } from '@/components/snooze/Snooze'
 import { ArchivedFilter, openItemActions } from '@/components/archive/Archive'
 import { BotAvatar, BotMessage, BotPostBody } from './BotPost'
+import { justSwiped, SwipeRate } from './SwipeRate'
 import { haptic } from '@/lib/haptics'
 import { showThread } from '@/lib/nav'
 import { cn } from '@/lib/utils'
@@ -82,11 +83,11 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
   // Desktop: the board's picks as a menu under the clock (ADR 0027).
   const snoozeMenu = () => snoozeButton.current?.measureInWindow((x, y, w, h) => snoozeFrom(item, { x: x + w, y: y + h, align: 'right' }))
   const ts = item.message.ts || item.createdAt
-  return (
+  const body = (
     <Pressable
       testID={`quick-${item.id}`}
       disabled={local}
-      onPress={() => showThread(item.id)}
+      onPress={() => { if (!justSwiped()) showThread(item.id) }}
       onLongPress={D ? undefined : () => { haptic(); openItemActions({ ...item, label: item.title || item.message.text }) }}
       accessibilityRole="button"
       accessibilityLabel={t('Thread öffnen')}
@@ -144,6 +145,8 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
       </View>
     </Pressable>
   )
+  // A post of the system bot: a swipe rates it (👍 right, 👎 left).
+  return item.bot && !local ? <SwipeRate id={item.id}>{body}</SwipeRate> : body
 })
 
 function DayDivider({ ts }: { ts: number }) {
