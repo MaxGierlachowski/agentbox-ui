@@ -5,14 +5,17 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## 0.18.0 – 2026-12-22
-
-**Backend changed.**
+## Unreleased
 
 - **Support chat.** Settings → About → Support, "Help with connecting" on the pairing screen and the support page
   on GitHub Pages open a chat with the developer (self-hosted Chatwoot, no push; a new reply shows when the app
   opens). Nothing is sent before the first message. Privacy policy, privacy manifest and the store answers cover
   it: the next store build needs "Customer Support" (Apple) and "Other in-app messages" (Google) declared.
+
+## 0.18.0 – 2026-12-22
+
+**Backend changed.**
+
 - **Settings → Agents: every Hermes profile and its default model.** One row per profile (main, Ace, bots,
   unused leftovers) with a line about it and its last session. The model picker is the chat's live list for
   that profile (models Hermes' static catalog lacks included) plus a custom model ID; Hermes' CLI writes it,
