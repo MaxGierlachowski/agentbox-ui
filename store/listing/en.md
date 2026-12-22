@@ -90,7 +90,7 @@ TRY IT WITHOUT A BACKEND
 Tap "Try the demo" on the first screen. The demo shows sample chats, an approval, a question, coding agents and the inbox, and plays a streamed reply when you send a message. Nothing leaves your device.
 
 PRIVACY
-The app has no analytics, no ads and no tracking, and the developer receives none of your data. Chats, images and voice messages travel only between your phone and your own backend, end-to-end encrypted.
+The app has no analytics, no ads and no tracking, and the developer receives nothing except what you write to the support chat yourself. Chats, images and voice messages travel only between your phone and your own backend, end-to-end encrypted.
 
 WHAT YOU NEED
 • Hermes Agent running on your computer

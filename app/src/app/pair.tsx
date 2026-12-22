@@ -3,7 +3,7 @@ import { ActivityIndicator, Platform, ScrollView, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
-import { ClipboardPaste, Laptop, LogIn, PlayCircle, QrCode } from 'lucide-react-native'
+import { ClipboardPaste, Laptop, LifeBuoy, LogIn, PlayCircle, QrCode } from 'lucide-react-native'
 import { parsePairingLink } from '@shared/pairing'
 import { bootstrap, connectLocal, pair, signInHere, startDemo, useStore } from '@/lib/store'
 import { pageConfig, startBuiltInBackend } from '@/lib/connection'
@@ -16,6 +16,7 @@ import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { afterConnect } from '@/lib/onboarding'
+import { supportEnabled } from '@/lib/support'
 
 /**
  * Pairing: scan the QR code of `agentbox-ui pair` (or Remote access → Pair device), open the link,
@@ -93,6 +94,12 @@ export default function PairScreen() {
             </Button>
             <Text className="text-center text-xs text-muted-foreground">{t('Ohne eigenes Backend: Beispieldaten, nichts verlässt das Gerät.')}</Text>
           </View>
+          {supportEnabled && (
+            <Button variant="ghost" onPress={() => router.push('/support')} testID="pair-support">
+              <Icon as={LifeBuoy} size={18} />
+              <Text>{t('Hilfe beim Verbinden')}</Text>
+            </Button>
+          )}
         </ScrollView>
       </KeyboardAvoider>
     </SafeAreaView>
