@@ -12,7 +12,7 @@ const jobs = [
   ['feature-graphic.html', 1024, 500, path.join(here, '../feature-graphic.png')],
   ['og.html', 1200, 630, path.join(here, '../../../site/assets/og.png')],
 ]
-const browser = await chromium.launch()
+const browser = await chromium.launch(process.env.CHROME ? { channel: 'chrome' } : {})
 for (const [html, width, height, out] of jobs) {
   const page = await browser.newPage({ viewport: { width, height } })
   await page.goto(pathToFileURL(path.join(here, html)).href)

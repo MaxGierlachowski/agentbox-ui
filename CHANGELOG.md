@@ -7,6 +7,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **New app icon.** The Agentbox box from the product page replaces the "H" everywhere: phone and desktop app, web app,
+  menu bar, notifications, Android Automotive, store graphics and the brand in the app's header. Hermes' avatar in
+  chats keeps its "H". All sizes come from one drawing (`store/graphics/src/icons.mjs`).
 **Desktop app only** (no backend change).
 
 - **The desktop app can update itself** ([docs/desktop-app-updates.md](docs/desktop-app-updates.md)): Tauri's

@@ -81,7 +81,7 @@ const config: ExpoConfig = {
     package: androidPackage,
     versionCode: version.build,
     adaptiveIcon: {
-      backgroundColor: '#6366f1',
+      backgroundColor: '#615fff',
       foregroundImage: './assets/images/android-icon-foreground.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
     },

@@ -7,6 +7,7 @@ import { demoArgHref } from '@/lib/demo-arg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ellipsis, Plus, Search, Settings, WifiOff } from 'lucide-react-native'
 import { COLUMNS, type Session } from '@shared/types'
+import { BrandTile } from '@/components/BrandTile'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -60,7 +61,7 @@ function Header() {
         {tab !== 'board'
           ? <Text className="text-title font-semibold" numberOfLines={1}>{tab === 'inbox' ? 'Inbox' : tabs.find((x) => x.id === tab)?.label || 'Plugin'}</Text>
           : <>
-            <View className="h-7 w-7 items-center justify-center rounded-lg bg-primary"><Text className="text-dense font-bold text-primary-foreground">H</Text></View>
+            <BrandTile size={28} />
             {/* With projects (ADR 0038) the board's title is its project, and a tap switches it. */}
             {places ? <ProjectSwitcher wide={false} /> : <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Agentbox</Text>}
           </>}

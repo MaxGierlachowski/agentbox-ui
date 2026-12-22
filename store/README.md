@@ -134,9 +134,9 @@ It exits with status 1 if any field is over its limit.
 
 ## Graphics
 
-- `icon-1024.png` and `icon-512.png` are rendered from the same vector as `app/public/favicon.svg` and
-  `app/assets/images/icon.png` (white "H" on `#6366f1`), **full bleed** without rounded corners:
-  both stores apply their own mask. Saved as 8-bit RGB PNG, no alpha channel
+- Every icon comes from one drawing, the Agentbox box in white on `#615fff` (the same as on the product page):
+  `node store/graphics/src/icons.mjs`, then `npm --prefix desktop-app run icons`. `icon-1024.png` and `icon-512.png`
+  are **full bleed** without rounded corners: both stores apply their own mask. RGB PNG, no alpha channel
   (`sips -g hasAlpha store/graphics/*.png` → `no`).
 - `feature-graphic.png`: 1024×500, RGB, the icon, the name, the tagline "Your Hermes Agent, in your
   pocket." and an abstract board in zinc tones, Geist font. It contains the name: re-render it after a
