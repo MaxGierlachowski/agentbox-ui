@@ -1,7 +1,7 @@
 import '../global.css'
 import { useEffect } from 'react'
 import { LogBox, Platform, Settings, View } from 'react-native'
-import { Stack, router, DarkTheme, DefaultTheme, ThemeProvider, type ErrorBoundaryProps } from 'expo-router'
+import { Stack, router, useRootNavigationState, DarkTheme, DefaultTheme, ThemeProvider, type ErrorBoundaryProps } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 import * as SystemUI from 'expo-system-ui'
@@ -81,11 +81,13 @@ export default function RootLayout() {
     return onNavigateRequest(openRoute, pairFromLink)
   }, [])
   useEffect(() => { if (auth !== 'unknown') SplashScreen.hideAsync() }, [auth])
+  // Not before the navigator is mounted: a navigation earlier is dropped (on a relaunch auth is known at once).
+  const navReady = !!useRootNavigationState()?.key
   useEffect(() => {
-    if (auth === 'unknown' || demoArg === null) return
+    if (auth === 'unknown' || !navReady || demoArg === null) return
     const query = demoArg; demoArg = null
     router.replace(`/demo?${query}`)
-  }, [auth])
+  }, [auth, navReady])
   useEffect(() => {
     if (auth !== 'ok') return
     if (startLink.route) { openRoute(startLink.route); startLink.route = null }

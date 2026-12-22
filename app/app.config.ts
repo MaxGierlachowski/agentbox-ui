@@ -51,6 +51,10 @@ const config: ExpoConfig = {
       // iroh connects directly (UDP) when the backend is on the same network; iOS asks once.
       NSLocalNetworkUsageDescription: 'Connect directly to your own Agentbox UI backend when it is on the same network.',
       // The iroh client brings its own TLS/QUIC (standard algorithms, not Apple's). See docs/releasing.md.
+      // The UI is German and English (src/lib/i18n.ts). Without a German localization in the bundle, iOS
+      // resolves the app's locale to en_DE on a German device and the app shows English.
+      CFBundleLocalizations: ['en', 'de'],
+      CFBundleAllowMixedLocalizations: true,
       ITSAppUsesNonExemptEncryption: env('AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION', 'false') === 'true',
     },
     // Required-reason APIs used by React Native, Expo modules and the Rust library (std: file metadata,
@@ -94,6 +98,8 @@ const config: ExpoConfig = {
       ...(verifiedHost ? [{ action: 'VIEW', autoVerify: true, data: [{ scheme: 'https', host: verifiedHost }], category: ['BROWSABLE', 'DEFAULT'] }] : []),
     ],
   },
+  // German permission texts (InfoPlist.strings); English stays in infoPlist above.
+  locales: { de: './locales/de.json' },
   plugins: [
     // Web: one bundle instead of lazy route chunks. Lazy routes suspend the first render, and React
     // holds a revealed Suspense boundary back for up to 300 ms: that was most of the web cold start.
