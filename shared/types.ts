@@ -288,6 +288,23 @@ export const MAX_FILES = 10
 /** GET /api/models: what the "new chat" picker offers (Hermes' `model.options` of this backend's profile, usable providers only). */
 export type ModelChoice = { model: string; provider: string }
 
+/**
+ * Settings → Agents (ADR 0040): one Hermes profile of this backend's Hermes home. `kind`: main = the served
+ * profile, ace = the system bot's own, bot = another profile in use, unused = no sessions and no bot entry.
+ * `lastActive`: unix seconds of its last session (state.db), null when it has none.
+ */
+export type AgentProfile = {
+  name: string
+  kind: 'main' | 'ace' | 'bot' | 'unused'
+  title: string | null
+  description: string | null
+  model: { model: string; provider: string | null } | null
+  sessions: number
+  lastActive: number | null
+}
+export type AgentProfilesView = { served: string; ace: string | null; profiles: AgentProfile[] }
+export type AgentModelChange = AgentProfilesView & { name: string; before: { model: string | null; provider: string | null }; after: { model: string | null; provider: string | null } }
+
 /** Settings → Ace (GET/PUT /api/settings, server/src/settings.mjs). null model = the gateway's default. */
 export type BotEventKind = 'column' | 'turn' | 'agent' | 'inbox' | 'idle'
 export type HermesSettings = {

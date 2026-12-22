@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentSourceInfo, type BotSourceOverrides, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
+import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange, type AgentProfilesView, type AgentSourceInfo, type BotSourceOverrides, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -899,6 +899,12 @@ export async function retryOutbox(sessionId: string, outboxId: string, retry = t
 export async function modelOptions() {
   return api<ModelOptions>('/api/models', { timeoutMs: 70_000 })
 }
+
+/** Settings → Agents (ADR 0040): the Hermes profiles, one profile's model list (its own model.options), its model. */
+export const loadAgentProfiles = () => api<AgentProfilesView>('/api/hermes/profiles')
+export const agentModelOptions = (name: string) => api<ModelOptions>(`/api/hermes/profiles/${encodeURIComponent(name)}/models`, { timeoutMs: 70_000 })
+export const setAgentModel = (name: string, choice: { model: string | null; provider?: string | null }) =>
+  api<AgentModelChange>(`/api/hermes/profiles/${encodeURIComponent(name)}/model`, { method: 'PUT', json: choice })
 
 export type SearchHit = { session: Session & { archived?: boolean }; hit?:{ msgId: number; role: string; ts: number; snippet: string; hits: number } }
 export async function searchChats(q: string) {
