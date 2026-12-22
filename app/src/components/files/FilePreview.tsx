@@ -187,7 +187,7 @@ function HtmlBody({ f }: { f: FileInfo }) {
   const svg = extOf(f.name) === 'svg'
   const notes = [
     reply.truncated && t('Gekürzt auf die ersten {shown} von {size}.', { shown: formatBytes(reply.text.length), size: formatBytes(reply.size) }),
-    refs.relative > 0 && t('{n} Dateien neben der Seite (Bilder, Stylesheets, Skripte) werden in der Vorschau nicht geladen.', { n: refs.relative }),
+    refs.relative > 0 && t('Dateien neben der Seite (Bilder, Stylesheets, Skripte: {n}) werden in der Vorschau nicht geladen.', { n: refs.relative }),
     refs.remote > 0 && t('Inhalte aus dem Netz ({n}) sind in der Vorschau blockiert.', { n: refs.remote }),
   ].filter(Boolean) as string[]
   return (

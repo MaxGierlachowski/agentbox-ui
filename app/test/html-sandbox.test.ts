@@ -46,6 +46,7 @@ test('assets the page cannot load: relative files and remote URLs, not links or 
     <a href="https://example.com/page">a link</a><a href="other.html">another</a>
     <style>body{background:url('bg.jpg')} @import "https://fonts.example.com/f.css";</style>`)
   assert.deepEqual(refs, { relative: 4, remote: 3 })
+  assert.deepEqual(assetRefs('<script>const data = [1]; el.src = "x.png"</script>'), { relative: 0, remote: 0 })
 })
 
 test('the native WebView may only show its own document', () => {

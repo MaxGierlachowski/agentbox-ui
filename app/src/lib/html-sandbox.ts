@@ -40,6 +40,8 @@ function classify(url: string, refs: Refs) {
 /** References the page cannot load here: files next to it (relative) and anything on the network. */
 export function assetRefs(html: string): Refs {
   const refs: Refs = { relative: 0, remote: 0 }
+  // Inside a script only its src counts: code like `const data = [...]` is no attribute.
+  html = html.replace(/(<script\b[^>]*>)[\s\S]*?<\/script>/gi, '$1</script>')
   for (const m of html.matchAll(ATTR_URL)) {
     // A link the user would click is no asset: only <a>/<area> hrefs are skipped.
     const before = html.slice(Math.max(0, html.lastIndexOf('<', m.index!)), m.index!)

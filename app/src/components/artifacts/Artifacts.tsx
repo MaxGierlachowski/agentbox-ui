@@ -236,7 +236,7 @@ export function ArtifactsView({ session, embedded, wide, title, onBack, onWide, 
     </View>
   )
   const scopes = (
-    <Segmented value={scope} onChange={setScope} options={[
+    <Segmented value={scope} onChange={setScope} grow={!grid} options={[
       { id: 'delivered', label: t('Geliefert'), testID: 'artifacts-scope-delivered' },
       { id: 'all', label: t('Alle Dateien'), testID: 'artifacts-scope-all' },
     ]} />
@@ -268,7 +268,7 @@ export function ArtifactsView({ session, embedded, wide, title, onBack, onWide, 
       {grid ? (
         <View className="flex-row flex-wrap items-center gap-2">{search}{scopes}</View>
       ) : (
-        <><View className="flex-row">{search}</View><View className="flex-row">{scopes}</View></>
+        <><View className="flex-row">{search}</View>{scopes}</>
       )}
       {chips}
     </TabBar>

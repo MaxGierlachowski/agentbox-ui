@@ -1463,7 +1463,7 @@ export const EN: Record<string, string> = {
   'Quelltext': 'Source',
   'Abgeschottet: ohne Netz, ohne Zugriff auf die App.': 'Sealed off: no network, no access to the app.',
   'Gekürzt auf die ersten {shown} von {size}.': 'Cut to the first {shown} of {size}.',
-  '{n} Dateien neben der Seite (Bilder, Stylesheets, Skripte) werden in der Vorschau nicht geladen.': '{n} files next to the page (images, stylesheets, scripts) are not loaded in the preview.',
+  'Dateien neben der Seite (Bilder, Stylesheets, Skripte: {n}) werden in der Vorschau nicht geladen.': 'Files next to the page (images, stylesheets, scripts: {n}) are not loaded in the preview.',
   'Inhalte aus dem Netz ({n}) sind in der Vorschau blockiert.': 'Content from the web ({n}) is blocked in the preview.',
   'Vorherige': 'Previous',
   'Nächste': 'Next',
