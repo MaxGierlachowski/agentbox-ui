@@ -196,6 +196,8 @@ export class ArtifactIndex extends EventEmitter {
     this.running = null;
     this.counts = new Map();
     this.sessionCache = null;
+    this.version = 0;
+    this.cache = new Map();
     this.lastSessionCount = -1;
     this.stats = { longestSliceMs: 0, slices: 0, buildMs: null, rows: 0 };
     this.timer = null;
@@ -294,7 +296,7 @@ export class ArtifactIndex extends EventEmitter {
       this.recount();
       for (const [id, n] of this.counts) if (before.get(id) !== n) touched.add(id);
       for (const id of before.keys()) if (!this.counts.has(id)) touched.add(id);
-      if (touched.size) { this.sessionCache = null; this.emit('change', [...touched]); }
+      if (touched.size) { this.sessionCache = null; this.bump(); this.emit('change', [...touched]); }
     } while (this.dirty && !this.stopped);
     const last = performance.now() - this.sliceStart;
     if (last > this.stats.longestSliceMs) this.stats.longestSliceMs = last;
@@ -459,7 +461,7 @@ export class ArtifactIndex extends EventEmitter {
 
   /** A file that was ok and is gone now (found by a live check): missing from now on, rechecked by the sweep. */
   markMissing(p) {
-    this.db.prepare("UPDATE files SET status = 'missing', size = NULL WHERE path = ? AND status = 'ok'").run(p);
+    if (this.db.prepare("UPDATE files SET status = 'missing', size = NULL WHERE path = ? AND status = 'ok'").run(p).changes) this.bump();
   }
 
   /** A missing file that is there again: judged again by the next run. */
@@ -480,56 +482,65 @@ export class ArtifactIndex extends EventEmitter {
    * @param {number}  [o.limit]
    */
   query({ visible, session = null, kind = null, scope = 'delivered', q = '', cursor = null, limit = 60 }) {
-    const vis = JSON.stringify(session ? visible.filter((id) => id === session) : visible);
-    const params = { $vis: vis };
-    const where = ["f.status IN ('ok', 'missing')"];
-    if (scope !== 'all') where.push('g.delivered = 1');
-    const search = this.searchClause(q, params);
-    if (search === false) return { items: [], nextCursor: null, counts: { all: 0 }, total: 0 };
-    if (search) where.push(`f.path IN (${search})`);
-    const base = `
-      WITH g AS (
-        SELECT m.path, max(COALESCE(m.ts, 0)) AS at, max(m.delivered) AS delivered, max(m.msg_id) AS last
-        FROM mentions m WHERE m.live = 1 AND m.session_id IN (SELECT value FROM json_each($vis))
-        GROUP BY m.path)
-      SELECT %COLS% FROM g JOIN files f ON f.path = g.path WHERE ${where.join(' AND ')}`;
-    const counts = { all: 0 };
-    for (const r of this.db.prepare(base.replace('%COLS%', 'f.kind AS kind, count(*) AS n') + ' GROUP BY f.kind').all(params)) {
-      counts[r.kind] = r.n;
-      counts.all += r.n;
-    }
-    const pageWhere = [];
-    if (kind && KINDS.includes(kind)) { pageWhere.push('f.kind = $kind'); params.$kind = kind; }
+    const vis = session ? visible.filter((id) => id === session) : visible;
+    // Every matching file once (a few thousand rows at most), newest first; counts, kind and paging from there.
+    // Cached per index version, so paging, switching kinds and the chat pane after the tab cost nothing.
+    const all = this.matching(vis, scope, q);
+    const counts = { all: all.length };
+    for (const r of all) counts[r.kind] = (counts[r.kind] || 0) + 1;
+    let list = kind && KINDS.includes(kind) ? all.filter((r) => r.kind === kind) : all;
     const c = parseCursor(cursor);
-    if (c) { pageWhere.push('(g.at < $cat OR (g.at = $cat AND f.path < $cpath))'); params.$cat = c.at; params.$cpath = c.path; }
+    if (c) list = list.filter((r) => r.at < c.at || (r.at === c.at && r.path < c.path));
     const n = Math.max(1, Math.min(Number(limit) || 60, 200));
-    params.$limit = n + 1;
-    const rows = this.db.prepare(`${base.replace('%COLS%', 'f.path, f.name, f.kind, f.status, f.size, f.mtime, f.mime, g.at, g.delivered, g.last')}
-      ${pageWhere.length ? `AND ${pageWhere.join(' AND ')}` : ''} ORDER BY g.at DESC, f.path DESC LIMIT $limit`).all(params);
-    const more = rows.length > n;
-    const page = rows.slice(0, n);
+    const page = list.slice(0, n);
     // Per item: the chats that name it (latest mention first), with the key their file endpoint knows.
+    const visSet = vis.length > 64 ? new Set(vis) : null;
+    const shown = (id) => (visSet ? visSet.has(id) : vis.includes(id));
     const chats = new Map();
     if (page.length) {
       for (const r of this.db.prepare(`
         SELECT m.path, m.session_id AS id, max(m.msg_id) AS last, min(m.msg_id) AS first, max(COALESCE(m.ts, 0)) AS at, max(m.delivered) AS delivered,
           (SELECT k.key || char(0) || k.explicit FROM mentions k WHERE k.path = m.path AND k.session_id = m.session_id AND k.live = 1
              ORDER BY k.explicit DESC, k.msg_id DESC LIMIT 1) AS keyx
-        FROM mentions m
-        WHERE m.live = 1 AND m.path IN (SELECT value FROM json_each(?)) AND m.session_id IN (SELECT value FROM json_each(?))
-        GROUP BY m.path, m.session_id ORDER BY at DESC`).all(JSON.stringify(page.map((r) => r.path)), vis)) {
+        FROM mentions m INDEXED BY mentions_path
+        WHERE m.path IN (SELECT value FROM json_each(?)) AND m.live = 1
+        GROUP BY m.path, m.session_id ORDER BY at DESC`).all(JSON.stringify(page.map((r) => r.path)))) {
+        if (!shown(r.id)) continue;
         const [key, explicit] = String(r.keyx).split('\0');
         if (!chats.has(r.path)) chats.set(r.path, []);
         chats.get(r.path).push({ id: r.id, msgId: r.last, firstMsgId: r.first, at: r.at, delivered: !!r.delivered, key, explicit: explicit === '1' });
       }
     }
-    const items = page.map((r) => ({
-      path: r.path, name: r.name, kind: r.kind, status: r.status, size: r.size, mtime: r.mtime, mime: r.mime, at: r.at, delivered: !!r.delivered,
-      chats: chats.get(r.path) || [],
-    }));
+    const items = page.map((r) => ({ ...r, delivered: !!r.delivered, chats: chats.get(r.path) || [] }));
     const last = page.at(-1);
-    return { items, nextCursor: more && last ? `${last.at}:${last.path}` : null, counts, total: counts.all };
+    return { items, nextCursor: list.length > n && last ? `${last.at}:${last.path}` : null, counts, total: counts.all };
   }
+
+  /** The files matching visibility, scope and search, newest mention first (cached per index version). */
+  matching(vis, scope, q) {
+    const key = `${this.version}|${scope}|${q}|${vis.join(',')}`;
+    const hit = this.cache.get(key);
+    if (hit) { this.cache.delete(key); this.cache.set(key, hit); return hit; }
+    const params = { $vis: JSON.stringify(vis) };
+    const where = ["f.status IN ('ok', 'missing')"];
+    if (scope !== 'all') where.push('g.delivered = 1');
+    const search = this.searchClause(q, params);
+    if (search) where.push(`f.path IN (${search})`);
+    const rows = this.db.prepare(`
+      WITH g AS (
+        SELECT m.path, max(COALESCE(m.ts, 0)) AS at, max(m.delivered) AS delivered
+        FROM mentions m WHERE m.live = 1 AND m.session_id IN (SELECT value FROM json_each($vis))
+        GROUP BY m.path)
+      SELECT f.path, f.name, f.kind, f.status, f.size, f.mtime, f.mime, g.at, g.delivered
+      FROM g JOIN files f ON f.path = g.path WHERE ${where.join(' AND ')}
+      ORDER BY g.at DESC, f.path DESC`).all(params);
+    this.cache.set(key, rows);
+    if (this.cache.size > 16) this.cache.delete(this.cache.keys().next().value);
+    return rows;
+  }
+
+  /** Anything listed may have changed: cached results go. */
+  bump() { this.version++; this.cache.clear(); }
 
   /**
    * SQL selecting the paths that match the search (every word in the file's name, path or text, or in the
