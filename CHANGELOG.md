@@ -7,6 +7,21 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Backend changed.**
+
+- **Ace asks other agents.** When a fact is missing he asks another Hermes profile in a hidden session (no card, no
+  chat) and goes on once the answer is there. The helper only reads, enforced per tool call by a small Hermes plugin;
+  a write needs your approval, in the inbox and as a push. Autonomy *Full* asks on its own, *Normal* on your go,
+  *Cautious* never. *Settings → Ace* has the limits, its log shows question, answer and result
+  ([ADR 0043](docs/decisions/0043-ace-asks-a-hidden-helper.md)).
+- **Ace picks the project.** *Settings → Ace → Project* is the default for his cards, drafts, chats and questions; the
+  board tools of every chat take a `project` and list the projects. An unknown or archived project is an error, never
+  a silent *Default*.
+
+## 0.18.0 – 2026-12-22
+
+**Backend changed.**
+
 - **Settings → Agents: every Hermes profile and its default model.** One row per profile (main, Ace, bots,
   unused leftovers) with a line about it and its last session. The model picker is the chat's live list for
   that profile (models Hermes' static catalog lacks included) plus a custom model ID; Hermes' CLI writes it,
@@ -16,6 +31,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   default model (Paseo's catalog or a custom model ID), custom models, agent switches. Written through Paseo's
   config API (applied live), with a backup of its `config.json` and undo; models added by hand stay. Plugins can
   now add Settings sections of their own ([ADR 0041](docs/decisions/0041-plugin-settings-sections-and-paseo-config.md)).
+- **Settings → Agents: create, rename and delete profiles, edit their SOUL.** Through Hermes' own CLI with fixed
+  arguments; a delete names what goes and exports a backup first (restorable later), a rename takes bot labels
+  along, the SOUL editor refuses a file changed meanwhile and shows the last save as a diff; every change has
+  undo. The served profile and Ace's stay, Ace's SOUL is read-only here
+  ([ADR 0042](docs/decisions/0042-agents-profile-lifecycle-and-soul.md)).
+- The settings nav showed "Ace" after the bot was renamed; it follows the name again.
 - Settings → Ace showed "Standard" for a model the served profile's list does not contain; it shows the model now.
 - **The desktop DMG is signed with a Developer ID and notarized.** It opens with a double click, without the
   right-click → Open step. `release.yml` imports the certificate from `MACOS_DEVELOPER_ID_*` and notarizes with

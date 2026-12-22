@@ -469,7 +469,7 @@ export class SystemBot {
     this.data.posts = this.data.posts.filter((p) => p.at >= cut);
     for (const [fp, r] of Object.entries(this.data.fingerprints)) if (r.at < cut) delete this.data.fingerprints[fp];
     const tmp = `${this.file}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2));
+    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2), { mode: 0o600 });
     fs.renameSync(tmp, this.file);
   }
 

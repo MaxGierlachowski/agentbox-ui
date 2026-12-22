@@ -47,6 +47,8 @@ supersedes it and says so.
 | [0039](0039-updating-a-self-hosted-backend.md) | Updating a self-hosted backend: `agentbox-ui update` fast-forwards a git checkout to the newest published release, installs, builds, restarts (rollback on failure); a daily check puts new releases into the inbox; unattended updates through the OS scheduler | Accepted |
 | [0040](0040-agents-settings-profile-model-defaults.md) | Settings → Agents: the Hermes profiles and their default model | Accepted |
 | [0041](0041-plugin-settings-sections-and-paseo-config.md) | Plugins add Settings sections; Settings → Paseo writes Paseo's config through its API | Accepted |
+| [0042](0042-agents-profile-lifecycle-and-soul.md) | Settings → Agents: create, rename, delete Hermes profiles and edit their SOUL | Accepted |
+| [0043](0043-ace-asks-a-hidden-helper.md) | Ace asks a hidden, read-only helper in another profile and picks the project of what he creates | Accepted |
 
 ## Adding a record
 

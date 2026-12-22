@@ -151,7 +151,8 @@ test.before(async () => {
   });
   gw = await started;
   await until(async () => (await api('/api/health')).body.gateway);
-  await settings({ enabled: true, debounceSeconds: 0, quietHours: null, autonomy: 'full', budgetPerDay: 50, budgetPerCard: 50, consult: { cooldownHours: 0, perDay: 50 } });
+  // Only inbox events wake him: a card he creates moving to Doing would take a reply meant for the next run.
+  await settings({ enabled: true, events: { column: false, turn: false, agent: false, idle: false }, debounceSeconds: 0, quietHours: null, autonomy: 'full', budgetPerDay: 50, budgetPerCard: 50, consult: { cooldownHours: 0, perDay: 50 } });
   await until(() => fs.existsSync(path.join(homeOf('default-ace'), 'agentbox-ui-mcp.json')) && fs.existsSync(path.join(homeOf('default-ace'), 'config.yaml')));
   ace = await mcpClient(homeOf('default-ace'));
   board = await mcpClient(hermes);

@@ -142,6 +142,12 @@ Runtime settings, not environment variables: **Settings → Ace** in the app, st
 | `systemBot.dedupeDays` | `7` | the same message is not posted again within this |
 | `systemBot.minConfidence` | `70` | below it (percent) his actions are undone and he asks |
 | `systemBot.quietHours` | `22:00`–`07:00` | posts without push; `null` = none |
+| `systemBot.project` | `null` | project (id) of what Ace creates without naming one; `null` = Default ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)) |
+| `systemBot.consult.perDay` | `10` | questions to other agents per day; `0` switches them off |
+| `systemBot.consult.parallel` | `2` | questions open at the same time |
+| `systemBot.consult.timeoutMinutes` | `10` | longest run time of a helper; waiting for your approval does not count |
+| `systemBot.consult.cooldownHours` | `24` | the same question to the same profile again only after this |
+| `systemBot.consult.answerChars` | `6000` | longer answers are cut |
 | `models.systemBot` | gateway default | his model (`{provider, model}`) |
 | `models.chat` | gateway default | model of new chats without a pick of their own |
 
@@ -149,6 +155,13 @@ What the backend writes once Ace is on: the Hermes profile `<profile>-ace` (thro
 `profiles.create`, cloned from the served profile), its `agentbox-ui-mcp.json` (the served board's URL, the
 token file `system-bot-token`, the served profile), plus `settings.json`, `system-bot.json` and
 `system-bot-token` in the data dir.
+
+Once Ace asks another profile, the backend also writes into **that** profile
+([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)): `plugins/agentbox-consult/`, enabled with
+`hermes plugins enable agentbox-consult` and loaded without a gateway restart, and one policy file per question in
+`agentbox-ui-consult/`. To undo it set `systemBot.consult.perDay` to `0`, run
+`hermes -p <profile> plugins disable agentbox-consult` and delete the plugin folder. Keep the policy files as long as
+the helpers' sessions exist: they keep those sessions closed.
 
 So that he improves himself ([ADR 0034](decisions/0034-ace-conversations-and-self-improvement.md)), the
 backend also sets these keys in `<profile>-ace/config.yaml` (once per start, idempotent, comments kept;

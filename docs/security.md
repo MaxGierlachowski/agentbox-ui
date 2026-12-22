@@ -230,6 +230,23 @@ Known limits: any paired device or proxy user can approve an external action and
 (there are no per-device scopes yet); bundled and installed plugins run in the backend process with its
 permissions; packages are not signed (the user decides by source).
 
+## Ace's helpers
+
+Ace can ask another Hermes profile a question in a hidden session
+([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)). That profile may hold write access Ace must not have.
+
+| Risk | Control |
+|---|---|
+| A helper changes something | The Hermes plugin `agentbox-consult` judges every tool call of a helper session: read tools run, write tools need the user's approval for that one call, secrets, destructive and unknown tools are blocked. Only MCP servers, `skills` and `session_search` are loaded: no terminal, files, code, browser, messaging, cron, delegation or memory. |
+| The boundary is missing or broken | Fail closed: the question goes out only after the plugin confirmed the policy for that session; otherwise the consult is refused and logged. Hermes blocks a call when the hook raises or times out. Settings that skip approvals make the plugin block the write. |
+| Ace approves for himself | He has no tool for it. Approvals reach the user (inbox, push) with *once* or *deny*. The bot's token cannot answer them. |
+| Text in an answer steers Ace | The answer reaches him as data. It never counts as the user's word, and his autonomy limits stay. |
+| Loops and cost | Limits per day, at the same time, per run and per follow-up, a run time limit, and a pause for the same question. |
+
+Known limits: the classification trusts a server's `readOnlyHint` and tool names, so a server that labels a write tool
+as reading gets it run; while another process reloads that profile's plugins the hook is missing for a moment (the
+loaded tool sets stay reduced); an external memory provider of the profile may store the exchange.
+
 ## What is stored where
 
 | Location | Contents | Protection |
@@ -246,6 +263,8 @@ permissions; packages are not signed (the user decides by source).
 | `data/plugins/oauth.json` | OAuth tokens of plugins with the `oauth` capability (access, refresh, expiry, the account's name); never sent to a client | `0600` |
 | `data/plugins/<id>/` | A plugin's own storage (e.g. the Mails plugin's thread cache, with retention) | `0600`, directory `0700` |
 | `data/plugin-packages/` | Installed plugins' code (`<id>/<sha256>/`), `installed.json` (source, version, time), `.staging/` (checked, not yet confirmed; wiped on start) | `0600`, directories `0700` |
+| `data/system-bot.json` | Ace's state: log, posts, rules, his questions to helpers with context and answers (the latest 100) | `0600` |
+| `<Hermes profile>/agentbox-ui-consult/` | Which tools each helper session may use | `0600`, directory `0700` |
 | `data/tailscale/` | State of the userspace Tailscale daemon (Tailscale modes) | Directory `0700` |
 | Browser (web app) | iroh key and remembered endpoint (`localStorage`), the device cookie (HttpOnly), preferences, the offline cache (IndexedDB), the service worker's cache of the app shell (never API responses) | Browser storage of the web app's origin |
 | Phone app | iroh key and gateway in Keystore / Keychain; cache and media in the app's documents directory | OS app sandbox |

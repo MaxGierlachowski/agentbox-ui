@@ -140,6 +140,9 @@ export class Consults {
 
   save() { this.bot.save(); }
 
+  /** What the helper's session holds. A profile renamed or deleted meanwhile (Settings → Agents) holds nothing. */
+  #stored(c) { try { return readSession(this.io.home(c.profile), c.sessionId); } catch { return { reply: null, usage: null }; } }
+
   /** Why a question may not be asked now (null: it may). */
   limit({ profile, question, runId, depth }) {
     const c = this.cfg;
@@ -223,7 +226,7 @@ export class Consults {
     const c = this.bySession(sid);
     if (!c || !OPEN.has(c.status)) return;
     if (error) { this.finish(c, 'error', { error }); return; }
-    const reply = String(text || '').trim() || String(this.texts.get(sid) || '').trim() || String(readSession(this.io.home(c.profile), sid).reply || '').trim();
+    const reply = String(text || '').trim() || String(this.texts.get(sid) || '').trim() || String(this.#stored(c).reply || '').trim();
     this.finish(c, reply ? 'answered' : 'empty', { answer: reply });
   }
 
@@ -269,7 +272,7 @@ export class Consults {
     });
     if (c.sessionId) {
       this.texts.delete(c.sessionId);
-      c.usage = readSession(this.io.home(c.profile), c.sessionId).usage;
+      c.usage = this.#stored(c).usage;
       this.io.dropRequests?.(c.sessionId, 'expired');
       // Whatever still runs there gets no tool any more, also when it cannot be interrupted.
       Promise.resolve().then(() => this.io.stop(c.sessionId, ['answered', 'empty'].includes(status))).catch((err) => this.bot.logLine(`system-bot: consult ${c.id}: closing: ${err.message}`));
@@ -369,7 +372,7 @@ export class Consults {
     // Requests of a turn that is gone can no longer be answered.
     for (const r of c.requests.filter((x) => x.state === 'open')) this.settled(c.sessionId, r.promptId, 'expired');
     this.io.dropRequests?.(c.sessionId, 'expired');
-    const { reply } = readSession(this.io.home(c.profile), c.sessionId);
+    const { reply } = this.#stored(c);
     if (reply) { this.recovering.delete(c.id); this.finish(c, 'answered', { answer: reply.trim() }); return; }
     const since = this.recovering.get(c.id);
     if (since == null) { this.recovering.set(c.id, this.now); return; }

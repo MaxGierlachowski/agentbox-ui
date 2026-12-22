@@ -43,7 +43,7 @@ function world(t, { cfg = {}, dir = tmp(t), state = {} } = {}) {
     w.consults = new Consults(bot, {
       served: 'support',
       recipients: () => [{ name: 'support', title: 'Support bot', description: 'Knows the billing data' }, { name: 'ops', title: null, description: '' }],
-      home: () => home,
+      home: () => { if (w.gone) throw new Error('no Hermes profile support'); return home; },
       project: (input) => { if (input && input !== 'garden') throw Object.assign(new Error('no project "x". Projects: Default, Garden'), { status: 404 }); return input ? { id: 'garden', name: 'Garden', folder: '/tmp/garden' } : { id: 'default', name: 'Default', folder: null }; },
       ready: async () => { if (w.readyError) throw new Error(w.readyError); },
       create: async (o) => { w.created.push(o); return w.sameSession || `h-${w.created.length}`; },
@@ -286,6 +286,27 @@ test('restart: an open question goes on, an answer that came meanwhile is found,
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(v.consults.get(lost.id).status, 'error');
   assert.deepEqual(readSession('/nowhere', 'x'), { reply: null, usage: null });
+});
+
+test('a profile renamed or deleted while its helper runs: the question ends and Ace is told', async (t) => {
+  const w = world(t);
+  const c = await w.ask();
+  w.gone = true;
+  w.now += 11 * 60e3;
+  w.consults.sweep();
+  assert.equal(c.status, 'timeout');
+  await w.tick();
+  assert.match(w.runs[0].prompt, /"status": "timeout"/);
+  assert.equal(fs.statSync(path.join(w.dir, 'data', 'system-bot.json')).mode & 0o777, 0o600, 'answers are kept private');
+  const v = world(t);
+  const d = await v.ask();
+  v.gone = true;
+  v.boot();
+  await v.consults.recoverAll({ started: true });
+  v.now += RECOVER_GRACE;
+  v.consults.sweep();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(v.consults.get(d.id).status, 'error');
 });
 
 test('a run without a decision is tried again, three times at most; a gateway that is away does not use a try up', async (t) => {
