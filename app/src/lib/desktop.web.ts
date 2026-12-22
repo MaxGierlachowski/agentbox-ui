@@ -105,3 +105,12 @@ export function onShellEvent<T>(name: string, fn: (payload: T) => void): () => v
   listen<T>(name, (e) => fn(e.payload)).then((u) => { if (dead) u(); else off = u })
   return () => { dead = true; off?.() }
 }
+
+/**
+ * The HTML preview's frame (ADR 0044): the shell keeps the sandboxed document in memory and returns the URL of its
+ * own scheme (`agentbox-frame://localhost/<random id>`, served once, with the page's CSP and `sandbox` as headers),
+ * so the page's inline scripts run without the app's policy. Null in a browser and where the shell cannot do it
+ * (then the frame keeps srcdoc). `closeHtmlFrame` drops a document that was never loaded.
+ */
+export const openHtmlFrame = (html: string) => invoke<string | null>('html_frame_open', { html })
+export const closeHtmlFrame = (url: string) => { void invoke('html_frame_close', { url }) }

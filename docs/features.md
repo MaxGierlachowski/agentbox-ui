@@ -389,13 +389,14 @@ details: [ADR 0044](decisions/0044-artifacts.md).
   desktop the list opens in the pane next to the board and widens over it; on a phone as a screen. *All artifacts*
   leads to the tab.
 - **HTML and SVG** render in a sandbox: scripts may run, but without network, without access to the app (token,
-  storage, API) and without navigating anywhere; *Source* shows the markup. In the desktop app the page's scripts
-  do not run. Files next to the page and remote content are not loaded (the preview says so).
+  storage, API) and without navigating anywhere; *Source* shows the markup. This holds in the desktop app too (macOS; the
+  page comes from the app's own sandboxed scheme). Files next to the page and remote content are not loaded (the preview says so).
 - **Index:** `<data-dir>/artifacts/<profile>.db`, built in the background (the tab shows progress on first start),
   updated with every new reply; deleting the file rebuilds it. `GET /api/artifacts`, MCP tool `artifact_list`.
 - **Demo:** `/demo?tab=artifacts` (made-up files: a page, a chart, a report, a screenshot, one that is gone).
 - **Tests and screenshots:** `server/test/artifacts-*.test.mjs`, `app/test/html-sandbox.test.ts`, `app/e2e/artifacts.spec.ts`
-  (`SHOTS_DIR=… ` writes the screenshots); a selection is in `docs/images/artifacts/`.
+  (`SHOTS_DIR=… ` writes the screenshots), `desktop-app/src-tauri/src/html_frame.rs` (desktop scheme); a selection is
+  in `docs/images/artifacts/` (`desktop-app-html-*`: the Mac app with a page's scripts running).
 
 ## Board tools for chats (built-in MCP server)
 

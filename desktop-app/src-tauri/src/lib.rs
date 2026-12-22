@@ -13,6 +13,8 @@
 //!   system notifications, a single instance.
 //! - **Links**: external links open in the default browser, never inside the window (external.rs).
 //! - **Files from chats**: downloads into the Downloads folder, "Open in system" (files.rs).
+//! - **HTML artifacts**: the preview's sandboxed frame from its own scheme, so the page's scripts run
+//!   without reaching the app (html_frame.rs).
 //!
 //! Configuration: `desktop.json` in the app's config dir; for development the same keys as env vars
 //! (AGENTBOX_UI_DESKTOP_MODE / _PORT / _URL / _TOKEN / _DATA_DIR / _SIDECAR_ARGS / _SHORTCUT).
@@ -40,6 +42,7 @@ use tauri_plugin_shell::{process::CommandChild, process::CommandEvent, ShellExt}
 mod macos_notify;
 mod external;
 mod files;
+mod html_frame;
 
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -442,16 +445,21 @@ pub fn run() {
             tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Allow,
             _ => tauri::webview::PermissionResponse::Default,
         })
-        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file])
+        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, html_frame::html_frame_open, html_frame::html_frame_close])
         .setup(|app| {
             let handle = app.handle().clone();
             // The main window is built here (not from tauri.conf.json) for its new-window handler:
             // target=_blank and window.open go to the default browser instead of being dropped.
             let main = app.config().app.windows.iter().find(|w| w.label == "main").cloned().ok_or("no main window config")?;
             let opener = handle.clone();
-            tauri::WebviewWindowBuilder::from_config(&handle, &main)?
-                .on_new_window(move |url, _features| { external::new_window(&opener, &url); tauri::webview::NewWindowResponse::Deny })
-                .build()?;
+            let builder = tauri::WebviewWindowBuilder::from_config(&handle, &main)?
+                .on_new_window(move |url, _features| { external::new_window(&opener, &url); tauri::webview::NewWindowResponse::Deny });
+            // macOS: the configuration carries the HTML preview's frame scheme (html_frame.rs).
+            #[cfg(target_os = "macos")]
+            let builder = builder.with_webview_configuration(html_frame::webview_configuration(
+                objc2::MainThreadMarker::new().ok_or("setup must run on the main thread")?,
+            ));
+            builder.build()?;
             let config = load_config(&handle);
             let shortcut = config.global_shortcut.clone();
             app.manage(Backend { config: Mutex::new(config), status: Mutex::new(Status::Off), child: Mutex::new(None) });

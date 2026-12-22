@@ -18,6 +18,11 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.**
 
+- **Desktop app: HTML artifacts run their scripts.** Interactive reports and charts in the artifact preview now work
+  in the Mac app as in the browser. The page loads from the app's own sandboxed scheme, which Tauri does not know:
+  still no network, no access to the app, its storage or its commands. Other platforms unchanged
+  ([ADR 0044](docs/decisions/0044-artifacts.md#scripts-in-the-desktop-app-amendment-2026-12-22)).
+
 - **Artifacts.** A new tab collects the files chats delivered (attachments, `::preview`, `desktop_preview`, links to
   pages, PDFs, images, spreadsheets): search (also in text files and by chat title), kinds, *All files* for what a
   chat only named or wrote, a preview that steps through the list and *Open in chat*, which scrolls to the message.

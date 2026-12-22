@@ -16,3 +16,5 @@ export const onShellAction = (_fn: (id: string) => void) => () => {}
 export const setBadge = async (_count: number) => {}
 export const nativeMenu = async (_items: unknown[], _onPick: (id: string) => void) => false
 export const onShellEvent = <T,>(_name: string, _fn: (payload: T) => void) => () => {}
+export const openHtmlFrame = async (_html: string): Promise<string | null> => null
+export const closeHtmlFrame = (_url: string) => {}

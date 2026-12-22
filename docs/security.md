@@ -195,8 +195,11 @@ text in isolation ([ADR 0044](decisions/0044-artifacts.md)): on the web and in t
 `<iframe srcdoc>` with `sandbox="allow-scripts"` only (opaque origin: no access to the token, storage, cookies or
 the app's DOM; no top navigation, popups, forms or downloads) and a CSP of its own that blocks every network
 request (`default-src 'none'`, inline scripts and styles, `data:`/`blob:` images and fonts); the app's page has
-`frame-src 'none'`, so the frame cannot navigate anywhere. In the desktop app the frame inherits
-`script-src 'self'`: the page's scripts do not run. On iOS and Android a WebView with the HTML as a string, no
+`frame-src 'none'`, so the frame cannot navigate anywhere. In the desktop app (macOS) the same frame loads the
+document from the shell's own scheme `agentbox-frame:` (registered on WebKit directly, unknown to Tauri: a remote
+IPC origin that no capability grants anything; served once from memory under a random id, its policy and
+`sandbox allow-scripts` as response headers), so the page's scripts run without reaching the app; the app's own
+policy only gains `frame-src agentbox-frame:`. On iOS and Android a WebView with the HTML as a string, no
 bridge, no file access, storage or cookies, and every navigation refused. `app/test/html-sandbox.test.ts` and
 `app/e2e/artifacts.spec.ts` (a hostile page against Chromium and WebKit) check it. All carry
 `X-Content-Type-Options: nosniff` and a CSP (`default-src 'none'`, `sandbox` for images and

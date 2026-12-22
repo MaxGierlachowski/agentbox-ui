@@ -3,6 +3,10 @@
 // cannot read the token, call /api or navigate the app) is e2e/artifacts.spec.ts.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { SANDBOX_CSP, SANDBOX_FLAGS, allowedNavigation, assetRefs, sandboxDoc } from '../src/lib/html-sandbox.ts'
 import { stripMediaTags } from '../../shared/media-tags.ts'
 
@@ -53,6 +57,38 @@ test('the native WebView may only show its own document', () => {
   assert.ok(allowedNavigation('about:blank'))
   assert.ok(allowedNavigation('about:srcdoc'))
   for (const u of ['https://example.com', 'http://127.0.0.1:8787/api/sessions', 'file:///etc/passwd', 'javascript:alert(1)', 'data:text/html,x', 'agentbox://open', '']) assert.ok(!allowedNavigation(u), u)
+})
+
+// The desktop app (desktop-app/src-tauri/src/html_frame.rs) serves the same document from its own scheme, with this
+// policy and the sandbox as response headers; its own policy allows that scheme as the one frame source.
+const desktop = new URL('../../desktop-app/', import.meta.url)
+
+test('desktop: the frame scheme sends the same page policy, plus the sandbox', () => {
+  const rs = fs.readFileSync(new URL('src-tauri/src/html_frame.rs', desktop), 'utf8')
+  assert.equal(rs.match(/pub const PAGE_CSP: &str = "([^"]+)";/)?.[1], SANDBOX_CSP)
+  assert.match(rs, /format!\("\{PAGE_CSP\}; sandbox allow-scripts"\)/)
+  assert.equal(SANDBOX_FLAGS, 'allow-scripts')
+})
+
+test('desktop: the app keeps its strict script policy; frames only from the preview scheme', () => {
+  const csp = JSON.parse(fs.readFileSync(new URL('src-tauri/tauri.conf.json', desktop), 'utf8')).app.security.csp
+  assert.equal(csp['script-src'], "'self' 'wasm-unsafe-eval'")
+  assert.equal(csp['frame-src'], 'agentbox-frame:')
+  assert.equal(csp['default-src'], "'self'")
+})
+
+test("desktop: only the desktop copy of index.html allows the scheme; the browser build keeps frame-src 'none'", () => {
+  const index = fs.readFileSync(new URL('../public/index.html', import.meta.url), 'utf8')
+  assert.match(index, /<meta http-equiv="Content-Security-Policy" content="frame-src 'none'" \/>/)
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'frame-csp-'))
+  try {
+    fs.writeFileSync(path.join(dir, 'index.html'), index)
+    execFileSync(process.execPath, [new URL('scripts/frame-csp.mjs', desktop).pathname, dir], { stdio: 'pipe' })
+    const out = fs.readFileSync(path.join(dir, 'index.html'), 'utf8')
+    assert.match(out, /content="frame-src agentbox-frame:"/)
+    assert.ok(!out.includes("frame-src 'none'"))
+    assert.equal(out.replace('frame-src agentbox-frame:', "frame-src 'none'"), index)
+  } finally { fs.rmSync(dir, { recursive: true, force: true }) }
 })
 
 test('a ::preview line is hidden while streaming, also half arrived; in code it stays', () => {
