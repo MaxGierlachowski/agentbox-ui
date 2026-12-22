@@ -25,6 +25,7 @@ import { Markdown } from '@/components/Markdown'
 import { DEFAULT_MODEL, decodeChoice, encodeChoice } from '@/lib/models'
 import { lang, relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import { showSettings } from '@/lib/nav'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
 
@@ -188,13 +189,23 @@ export function SystemBotSection() {
           <Segmented fit value={bot.autonomy} onChange={(autonomy) => setBot({ autonomy })} options={[{ id: 'cautious', label: t('Vorsichtig'), testID: 'bot-autonomy-cautious' }, { id: 'normal', label: t('Normal'), testID: 'bot-autonomy-normal' }, { id: 'full', label: t('Voll'), testID: 'bot-autonomy-full' }]} />
         </SettingRow>
         {models && (
-          <SettingRow label={t('Modell von {name}', { name: bot.name })} description={status.profile.mode === 'profile' ? t('Steht in seinem Hermes-Profil ({profile}); Standard = das Modell deines Profils', { profile: status.profile.name }) : t('Für seine Läufe; Standard = das Modell des Gateways')} stack>
-            <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.systemBot)} onChange={pick('systemBot')} />
+          <SettingRow label={t('Modell von {name}', { name: bot.name })} description={(
+            <View className="gap-0.5">
+              <Text className="text-xs text-muted-foreground">{status.profile.mode === 'profile' ? t('Steht in seinem Hermes-Profil ({profile}); Standard = das Modell deines Profils', { profile: status.profile.name }) : t('Für seine Läufe; Standard = das Modell des Gateways')}</Text>
+              {/* Settings → Agents (ADR 0040) edits the same value, next to the other profiles' models. */}
+              {status.profile.mode === 'profile' && (
+                <Pressable onPress={() => showSettings('agents')} accessibilityRole="link" testID="bot-model-agents-link">
+                  <Text className="text-xs text-primary underline">{t('Alle Profile und ihre Modelle: Agents')}</Text>
+                </Pressable>
+              )}
+            </View>
+          )} stack>
+            <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.systemBot)} onChange={pick('systemBot')} fallbackLabel={view.settings.models.systemBot?.model} />
           </SettingRow>
         )}
         {models && (
           <SettingRow label={t('Modell für neue Chats')} description={t('Neue Chats ohne eigene Wahl, auf dem Board und im Chat-Tab')} stack>
-            <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.chat)} onChange={pick('chat')} />
+            <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.chat)} onChange={pick('chat')} fallbackLabel={view.settings.models.chat?.model} />
           </SettingRow>
         )}
       </SettingsGroup>

@@ -11,6 +11,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   on GitHub Pages open a chat with the developer (self-hosted Chatwoot, no push; a new reply shows when the app
   opens). Nothing is sent before the first message. Privacy policy, privacy manifest and the store answers cover
   it: the next store build needs "Customer Support" (Apple) and "Other in-app messages" (Google) declared.
+- **Settings → Agents: every Hermes profile and its default model.** One row per profile (main, Ace, bots,
+  unused leftovers) with a line about it and its last session. The model picker is the chat's live list for
+  that profile (models Hermes' static catalog lacks included) plus a custom model ID; Hermes' CLI writes it,
+  the row shows the value read back and offers undo. Ace's row is the same value as Settings → Ace, which links
+  there. Paseo's default model stays Paseo's (finding in [ADR 0040](docs/decisions/0040-agents-settings-profile-model-defaults.md)).
+- Settings → Ace showed "Standard" for a model the served profile's list does not contain; it shows the model now.
 - **The desktop DMG is signed with a Developer ID and notarized.** It opens with a double click, without the
   right-click → Open step. `release.yml` imports the certificate from `MACOS_DEVELOPER_ID_*` and notarizes with
   the App Store Connect key; without those secrets the build stays ad-hoc signed. The first signed version asks

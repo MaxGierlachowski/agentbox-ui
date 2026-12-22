@@ -45,6 +45,7 @@ supersedes it and says so.
 | [0037](0037-ace-as-an-assistant-built-in-policy.md) | Ace as an assistant: built-in non-negotiable post policy and authority, action buttons on posts, local Hermes administration, data-source overrides; addendum 0.12.1: questions bypass the budget, learned rules checked, verbatim relay, Agentbox UI administration, rules in the UI language, tool-less dry runs | Accepted |
 | [0038](0038-projects-and-labels.md) | Projects and labels: Hermes Projects of the main profile split the board (chats run in the project folder), one label per card, a label's bot profile gets the card by `delegate_task` through the agentbox-labels delegation backend | Accepted |
 | [0039](0039-updating-a-self-hosted-backend.md) | Updating a self-hosted backend: `agentbox-ui update` fast-forwards a git checkout to the newest published release, installs, builds, restarts (rollback on failure); a daily check puts new releases into the inbox; unattended updates through the OS scheduler | Accepted |
+| [0040](0040-agents-settings-profile-model-defaults.md) | Settings → Agents: the Hermes profiles and their default model | Accepted |
 
 ## Adding a record
 

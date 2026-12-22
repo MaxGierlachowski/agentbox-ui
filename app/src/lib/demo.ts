@@ -14,6 +14,7 @@ import { DEMO_FILES_SESSION, demoFileBytes, demoFileMessages, demoFileText, demo
 import { DemoLibrary } from './demo-library'
 import { createDemoPlugins, type DemoPlugins } from './demo-plugins'
 import { DemoBot } from './demo-bot'
+import { DemoAgents } from './demo-agents'
 import { DemoPlaces } from './demo-places'
 import { pageOf } from './thread-window'
 
@@ -465,6 +466,7 @@ export class DemoBackend implements Backend {
   /** `models: false`: GET /api/models answers 503 like a backend whose gateway is offline (no model picker). */
   private models: boolean
   private bot: DemoBot
+  private agents = new DemoAgents()
   private places: DemoPlaces | null = null
 
   constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
@@ -632,6 +634,9 @@ export class DemoBackend implements Backend {
       const r = this.places.handle(p, method, body, params)
       if (r) return reply(r.status, r.body)
     } else if (p === '/api/projects') return reply(404, { error: 'not found' })
+    // Settings → Agents: the Hermes profiles; Ace's row is the same value as Settings → Ace.
+    const agentReply = this.agents.handle(method, p, (body || {}) as Json, (systemBot) => { this.bot.handle('PUT', '/api/settings', { models: { systemBot } }) })
+    if (agentReply) return reply(agentReply.status, agentReply.body)
     const botReply = this.bot.handle(method, p, body)
     if (botReply) return reply(botReply.status, botReply.body)
     // A post of the system bot: a feed entry of its own (its thread is its message; snooze and archive in memory).
