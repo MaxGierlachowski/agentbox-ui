@@ -454,7 +454,18 @@ session and its **default model** on the right. Decision: [ADR 0040](decisions/0
   gateway cannot list models for gets only that.
 - **Written by Hermes:** `hermes config set model.provider/model.default` in that profile, read back, with
   **undo** next to the row. Ace's row is the same value as the model in Settings → Ace.
-- Profiles are not created, renamed or deleted here, and SOUL.md is not edited.
+- **Profile lifecycle and SOUL** ([ADR 0042](decisions/0042-agents-profile-lifecycle-and-soul.md)): a row's **…**
+  menu (bottom sheet on the phone) changes the description, **renames** (Hermes moves sessions, memory, gateway
+  service and wrapper; bot labels follow), **deletes** after a confirmation that names what goes (sessions, memory
+  files, skills, cron jobs, the labels that lose their bot) and an **export backup** first (`hermes profile export`,
+  without credentials), or opens the **SOUL editor** (plain text; refused if the file changed since it was loaded;
+  the saved change shows as a line diff). *Neues Profil* creates one (`hermes profile create --no-alias`, a line
+  about it, optionally its default model). Every write shows with **undo** (create ↔ delete, rename back, old
+  description, the SOUL before, delete ↔ import of the backup); *Backups gelöschter Profile* restores one later.
+- The served profile and Ace's are never renamed or deleted here; Ace's SOUL is read-only (his own rules stay in
+  Settings → Ace). Bot profiles stay off the board (ADR 0020).
+
+![Settings → Agents: SOUL saved, its diff and undo](images/agents-lifecycle/chromium/lifecycle-soul-desktop-light.png)
 
 ## Plugins
 

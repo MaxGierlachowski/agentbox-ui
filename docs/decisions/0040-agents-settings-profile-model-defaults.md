@@ -1,6 +1,6 @@
 # 0040 – Settings → Agents: the Hermes profiles and their default model
 
-- Status: accepted
+- Status: accepted (point 5 superseded by [0042](0042-agents-profile-lifecycle-and-soul.md))
 - Date: 2026-12-22
 
 ## Context
@@ -37,7 +37,7 @@ already offers (from the live `model.options`) can be missing there, so it canno
    checked against a strict pattern first (never a leading dash). People only: tool tokens get 403.
 4. **Ace's row is the same value as Settings → Ace** (his profile is the one source, ADR 0035/0036); the row also
    updates the copy the settings keep for the fallback mode. Settings → Ace links to the new section.
-5. **Out of scope:** creating, renaming or deleting profiles, editing SOUL.md; bot profiles stay off the board
+5. **Out of scope** (now in scope, [ADR 0042](0042-agents-profile-lifecycle-and-soul.md)): creating, renaming or deleting profiles, editing SOUL.md; bot profiles stay off the board
    (ADR 0020).
 
 ## Paseo

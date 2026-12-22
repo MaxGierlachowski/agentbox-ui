@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange, type AgentProfilesView, type AgentSourceInfo, type BotSourceOverrides, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
+import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type BotSourceOverrides, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -905,6 +905,28 @@ export const loadAgentProfiles = () => api<AgentProfilesView>('/api/hermes/profi
 export const agentModelOptions = (name: string) => api<ModelOptions>(`/api/hermes/profiles/${encodeURIComponent(name)}/models`, { timeoutMs: 70_000 })
 export const setAgentModel = (name: string, choice: { model: string | null; provider?: string | null }) =>
   api<AgentModelChange>(`/api/hermes/profiles/${encodeURIComponent(name)}/model`, { method: 'PUT', json: choice })
+/** Profile lifecycle and SOUL (ADR 0042): through hermes-admin in the backend, each answer with its undo. */
+const profileUrl = (name: string, sub = '') => `/api/hermes/profiles/${encodeURIComponent(name)}${sub}`
+export const createAgentProfile = (p: { name: string; description?: string; model?: string | null; provider?: string | null }) =>
+  api<ProfileWrite>('/api/hermes/profiles', { method: 'POST', json: p, timeoutMs: 90_000 })
+export const renameAgentProfile = (name: string, to: string) => api<ProfileWrite>(profileUrl(name), { method: 'PATCH', json: { name: to }, timeoutMs: 90_000 })
+export const describeAgentProfile = (name: string, description: string) => api<ProfileWrite>(profileUrl(name), { method: 'PATCH', json: { description } })
+export const deleteAgentProfile = (name: string) => api<ProfileWrite>(profileUrl(name), { method: 'DELETE', timeoutMs: 120_000 })
+export const restoreAgentProfile = (name: string, backup: string) => api<ProfileWrite>(profileUrl(name, '/restore'), { method: 'POST', json: { backup }, timeoutMs: 120_000 })
+export const agentProfileContents = (name: string) => api<ProfileContents>(profileUrl(name, '/contents'))
+export const agentProfileBackups = () => api<{ backups: ProfileBackup[] }>('/api/hermes/profiles/backups')
+export const loadAgentSoul = (name: string) => api<ProfileSoul>(profileUrl(name, '/soul'))
+export const saveAgentSoul = (name: string, text: string, base: string | null) => api<ProfileWrite>(profileUrl(name, '/soul'), { method: 'PUT', json: { text, base } })
+/** Runs the undo a profile write came with (the backend checks each like a fresh write). */
+export function undoProfileChange(u: ProfileUndo): Promise<ProfileWrite> {
+  switch (u.op) {
+    case 'profileDelete': return deleteAgentProfile(u.args[0])
+    case 'profileRename': return renameAgentProfile(u.args[0], u.args[1])
+    case 'profileDescribe': return describeAgentProfile(u.args[0], u.args[1])
+    case 'profileRestore': return restoreAgentProfile(u.args[0], u.args[1])
+    case 'setSoul': return saveAgentSoul(u.args[0], u.args[1], u.args[2].base)
+  }
+}
 
 export type SearchHit = { session: Session & { archived?: boolean }; hit?:{ msgId: number; role: string; ts: number; snippet: string; hits: number } }
 export async function searchChats(q: string) {
