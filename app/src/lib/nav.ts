@@ -12,7 +12,7 @@ export type Layout = 'phone' | 'tablet' | 'desktop'
 /** Breakpoints (window width in dp/px): tablet = two columns side by side, desktop = four + split. */
 export const layoutFor = (width: number): Layout => (width >= 1024 ? 'desktop' : width >= 700 ? 'tablet' : 'phone')
 
-export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string } | { kind: 'artifacts'; wide?: boolean } | { kind: 'plugin'; plugin: string; item: string }
+export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?: boolean } | { kind: 'artifacts'; wide?: boolean } | { kind: 'plugin'; plugin: string; item: string }
 /** Settings' sections (components/settings/): the left column on the desktop, the list on a phone. */
 export const SETTINGS_SECTIONS = ['general', 'board', 'projects', 'bot', 'agents', 'notifications', 'connection', 'plugins', 'about'] as const
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]

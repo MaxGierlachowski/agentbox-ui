@@ -6,6 +6,7 @@
 import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Plus, Search, Settings, X } from 'lucide-react-native'
 import { COLUMNS } from '@shared/types'
@@ -81,9 +82,11 @@ function Header() {
   // accessible label), so another plugin does not push "New chat" out of the window.
   const { width } = useWindowDimensions()
   const iconOnly = width < 1180 && tabs.filter((x) => x.plugin).length > 1
+  // iPad: the status bar sits on top of the window, so the header starts below it (0 on web and desktop).
+  const top = useSafeAreaInsets().top
   return (
     // 48 px like the web UI's header; 52 px in the desktop app, where the traffic lights sit in it.
-    <View {...drag} className={cn('flex-row items-center gap-2 border-b border-border bg-background pr-3', isDesktop ? 'h-[52px]' : 'h-12')} style={{ paddingLeft: TRAFFIC_LIGHTS || 16 }}>
+    <View {...drag} className="flex-row items-center gap-2 border-b border-border bg-background pr-3" style={{ paddingLeft: TRAFFIC_LIGHTS || 16, paddingTop: top, height: (isDesktop ? 52 : 48) + top }}>
       <View {...drag} className="mr-1 flex-row items-center gap-2">
         <View className="h-6 w-6 items-center justify-center rounded-md bg-primary"><Text className="text-meta font-bold text-primary-foreground">H</Text></View>
         <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox UI</Text>
@@ -217,8 +220,11 @@ export function DesktopHome() {
   const onChat = tab === 'chat'
   const pluginPane = pane.kind === 'plugin' && !onChat ? pane : null
   const threadId = openId && isQuick(openId) === onChat ? openId : null
-  // A chat's artifacts, widened: they take the whole area under the header (the tabs stay mounted behind them).
-  const paneWide = !pluginPane && !!threadId && pane.kind === 'artifacts' && !!pane.wide
+  // The agents' full overview and a chat's artifacts, widened, take the whole area under the header (the tabs stay
+  // mounted behind them).
+  const agentsWide = !pluginPane && !!threadId && pane.kind === 'agents' && !!pane.wide
+  const artifactsWide = !pluginPane && !!threadId && pane.kind === 'artifacts' && !!pane.wide
+  const paneWide = agentsWide || artifactsWide
   const paneTitle = useStore((s) => (threadId && pane.kind === 'artifacts' ? sessionOf(s, threadId)?.title || '' : ''))
 
   // Split view: thread width in px, remembered; the board keeps at least 520 px.
@@ -297,9 +303,9 @@ export function DesktopHome() {
                 {pluginPane
                   ? <PluginDetail key={`${pluginPane.plugin}:${pluginPane.item}`} plugin={pluginPane.plugin} item={pluginPane.item} embedded />
                   : pane.kind === 'agents' && threadId
-                  ? <AgentPane key={`${threadId}:${pane.agent ?? ''}`} id={threadId} agent={pane.agent} embedded onBack={() => setPane({ kind: 'thread' })} />
+                  ? <AgentPane key={`${threadId}:${pane.agent ?? ''}`} id={threadId} agent={pane.agent} embedded wide={agentsWide} onWide={(wide) => setPane({ kind: 'agents', agent: pane.agent, wide })} onBack={() => setPane({ kind: 'thread' })} />
                   : pane.kind === 'artifacts' && threadId
-                  ? <ArtifactsView key={`artifacts:${threadId}`} session={threadId} title={paneTitle} embedded wide={paneWide} onWide={(wide) => setPane({ kind: 'artifacts', wide })} onBack={() => setPane({ kind: 'thread' })} onAll={() => { setPane({ kind: 'thread' }); showTab('artifacts') }} />
+                  ? <ArtifactsView key={`artifacts:${threadId}`} session={threadId} title={paneTitle} embedded wide={artifactsWide} onWide={(wide) => setPane({ kind: 'artifacts', wide })} onBack={() => setPane({ kind: 'thread' })} onAll={() => { setPane({ kind: 'thread' }); showTab('artifacts') }} />
                   : threadId ? <ThreadPane key={threadId} sessionId={threadId} embedded /> : null}
               </ErrorBoundary>
             </View>

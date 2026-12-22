@@ -230,6 +230,7 @@ export class DemoBot {
     const c = this.convos.get(id) || { messages: [], running: false }
     if (c.running) return { status: 409, body: { error: L('Ace is still answering', 'Ace antwortet noch') } }
     this.convos.set(id, c)
+    delete this.posts.get(id)?.archivedAt
     c.messages.push({ id: `u${Date.now()}`, role: 'user', text, at: now() })
     c.running = true
     const later = this.board.later || ((ms: number, fn: () => void) => setTimeout(fn, ms))
@@ -408,6 +409,10 @@ export class DemoBot {
       else if (choice === 'later') post.snoozedUntil = now() + 3 * 3600
       else if (choice === 'up' || choice === 'down') post.bot.reaction = choice
       else return { status: 400, body: { error: 'bad choice' } }
+      // Answered by a button and nothing else open: archived, like on a real box.
+      const last = this.convos.get(post.id)?.messages.at(-1)
+      const waits = this.convos.get(post.id)?.running || (last?.role === 'bot' && /\?\s*$/.test(last.text))
+      if (['yes', 'act', 'no', 'undo'].includes(choice) && !waits) { post.archivedAt = now(); delete post.snoozedUntil }
       return { status: 200, body: { item: this.item(post.id) } }
     }
     return null

@@ -2,7 +2,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Animated, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Pager, type PagerHandle } from '@/components/Pager'
 import { FlashList } from '@shopify/flash-list'
-import { Redirect, router } from 'expo-router'
+import { Redirect, router, type Href } from 'expo-router'
+import { demoArgHref } from '@/lib/demo-arg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ellipsis, Plus, Search, Settings, WifiOff } from 'lucide-react-native'
 import { COLUMNS, type Session } from '@shared/types'
@@ -264,7 +265,7 @@ export default function Home() {
   const insets = useSafeAreaInsets()
   const layout = layoutFor(useWindowDimensions().width)
   if (auth === 'unknown') return <View className="flex-1 bg-background" />
-  if (auth === 'unpaired') return <Redirect href="/pair" />
+  if (auth === 'unpaired') return <Redirect href={(demoArgHref() ?? '/pair') as Href} />
   // With a cached board the app shows it at once, also while connecting or offline.
   const content = auth === 'ok' || (hydrated && (auth === 'connecting' || auth === 'offline'))
   if (layout === 'desktop' && content) return <DesktopHome />

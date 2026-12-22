@@ -1,0 +1,230 @@
+package io.mxgi.agentbox.car
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+
+// Colors of the Doop design (Agentbox UI canvas, feature/android-automotive).
+private val Stage = Color(0xFF050506)
+private val Surface = Color(0xFF141417)
+private val Raised = Color(0xFF1F1F24)
+private val Muted = Color(0xFF9F9FA9)
+private val Primary = Color(0xFF615FFF)
+private val Waiting = Color(0xFFF59E0B)
+private val Doing = Color(0xFF6366F1)
+private val Done = Color(0xFF10B981)
+private val Danger = Color(0xFFFF6467)
+
+/**
+ * Agentbox while parked (the car blocks this activity while driving): pairing, the chats in full,
+ * replies by keyboard, and the approvals that the briefing only reads out.
+ */
+class SettingsActivity : ComponentActivity() {
+  private var link by mutableStateOf("")
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    link = intent?.dataString.orEmpty()
+    setContent {
+      MaterialTheme(colorScheme = darkColorScheme(background = Stage, surface = Surface, primary = Primary)) {
+        Box(Modifier.fillMaxSize().background(Stage).padding(horizontal = 48.dp, vertical = 32.dp)) { App(link) }
+      }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    intent.dataString?.let { link = it }
+  }
+}
+
+@Composable
+private fun App(initialLink: String) {
+  val ctx = LocalContext.current
+  var paired by remember { mutableStateOf(Backend.paired(ctx)) }
+  if (!paired) PairScreen(initialLink) { paired = true } else ChatsScreen { Backend.unpair(ctx); paired = false }
+}
+
+@Composable
+private fun PairScreen(initialLink: String, onPaired: () -> Unit) {
+  val ctx = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var link by remember(initialLink) { mutableStateOf(initialLink) }
+  var code by remember { mutableStateOf("") }
+  var busy by remember { mutableStateOf(false) }
+  var error by remember { mutableStateOf<String?>(null) }
+  val badLink = stringResource(R.string.pair_bad_link)
+
+  fun pair() = scope.launch {
+    if (Backend.parseLink(link, code) == null) { error = badLink; return@launch }
+    busy = true
+    error = runCatching { Backend.pair(ctx, link, code) }.exceptionOrNull()?.let { it.message ?: it.toString() }
+    busy = false
+    if (error == null) onPaired()
+  }
+  LaunchedEffect(initialLink) { if (Backend.parseLink(initialLink) != null) pair() }
+
+  Column(Modifier.width(900.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    Title(stringResource(R.string.pair_title))
+    Body(stringResource(R.string.pair_help), Muted)
+    OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.pair_link)) }, textStyle = MaterialTheme.typography.titleLarge, singleLine = true)
+    OutlinedTextField(code, { code = it.uppercase() }, Modifier.width(320.dp), label = { Text(stringResource(R.string.pair_code)) }, textStyle = MaterialTheme.typography.titleLarge, singleLine = true)
+    error?.let { Body(it, Danger) }
+    Action(stringResource(if (busy) R.string.pairing else R.string.pair_button), primary = true, enabled = !busy) { pair() }
+  }
+}
+
+@Composable
+private fun ChatsScreen(onUnpair: () -> Unit) {
+  val ctx = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var chats by remember { mutableStateOf<List<Chat>>(emptyList()) }
+  var open by remember { mutableStateOf<Chat?>(null) }
+  var error by remember { mutableStateOf<String?>(null) }
+  var micGranted by remember { mutableStateOf(ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+  val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { micGranted = it }
+  val offline = stringResource(R.string.offline)
+
+  fun load() = scope.launch {
+    runCatching { Chats.list(ctx) }.onSuccess { chats = it; error = null }.onFailure { error = if (it is NotPaired) null else offline; if (it is NotPaired) onUnpair() }
+  }
+  LaunchedEffect(Unit) { load() }
+
+  Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+    Column(Modifier.width(560.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Title(stringResource(R.string.chats), Modifier.weight(1f))
+        Action(stringResource(R.string.refresh)) { load() }
+      }
+      if (!micGranted) Action(stringResource(R.string.mic_allow), primary = true) { mic.launch(Manifest.permission.RECORD_AUDIO) }
+      error?.let { Body(it, Danger) }
+      LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items(chats, key = { it.id }) { c -> ChatRow(c, selected = c.id == open?.id) { open = c } }
+      }
+      Body(stringResource(R.string.driving_hint), Muted)
+      Action(stringResource(R.string.unpair)) { onUnpair() }
+    }
+    Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(24.dp)).background(Surface).padding(40.dp)) {
+      open?.let { ChatDetail(it) { load(); open = null } }
+    }
+  }
+}
+
+@Composable
+private fun ChatRow(c: Chat, selected: Boolean, onClick: () -> Unit) {
+  val ctx = LocalContext.current
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 104.dp).clip(RoundedCornerShape(24.dp)).background(if (selected) Raised else Surface).clickable(onClick = onClick).padding(horizontal = 28.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Box(Modifier.size(18.dp).clip(CircleShape).background(dotColor(c)))
+    Spacer(Modifier.width(24.dp))
+    Column {
+      Text(c.title, fontSize = 26.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      Text(Chats.stateLabel(ctx, c), fontSize = 20.sp, color = Muted)
+    }
+  }
+}
+
+@Composable
+private fun ChatDetail(chat: Chat, onDone: () -> Unit) {
+  val ctx = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val speech = remember { Speech(ctx) }
+  var answer by remember(chat.id) { mutableStateOf("") }
+  var reply by remember(chat.id) { mutableStateOf("") }
+  LaunchedEffect(chat.id) { answer = runCatching { Chats.get(ctx, chat.id).second }.getOrDefault("") }
+
+  fun act(block: suspend () -> Unit) = scope.launch { runCatching { block() }; onDone() }
+
+  Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+    Text(Chats.stateLabel(ctx, chat).uppercase(), fontSize = 20.sp, color = dotColor(chat))
+    Title(chat.title)
+    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+      chat.prompt?.let { Body(it.text, Waiting) }
+      Body(answer, Color.White)
+    }
+    if (chat.prompt?.kind == "approval") {
+      Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Action(stringResource(R.string.deny), danger = true) { act { Chats.decide(ctx, chat, allow = false) } }
+        Action(stringResource(R.string.approve), primary = true) { act { Chats.decide(ctx, chat, allow = true) } }
+      }
+    } else {
+      Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedTextField(reply, { reply = it }, Modifier.weight(1f), label = { Text(stringResource(R.string.reply_hint)) }, textStyle = MaterialTheme.typography.titleLarge)
+        Action(stringResource(R.string.send), primary = true, enabled = reply.isNotBlank()) { act { Chats.reply(ctx, chat, reply.trim()) } }
+      }
+    }
+    Action(stringResource(R.string.read_aloud)) { scope.launch { speech.say(Chats.spoken(ctx, chat.id)) } }
+  }
+}
+
+private fun dotColor(c: Chat) = when {
+  c.needsYou -> Waiting
+  c.column == "done" -> Done
+  c.column == "doing" || c.running -> Doing
+  else -> Muted
+}
+
+@Composable
+private fun Title(text: String, modifier: Modifier = Modifier) =
+  Text(text, modifier, fontSize = 36.sp, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+
+@Composable
+private fun Body(text: String, color: Color) = Text(text, fontSize = 24.sp, lineHeight = 34.sp, color = color)
+
+@Composable
+private fun Action(label: String, primary: Boolean = false, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+  val shape = RoundedCornerShape(24.dp)
+  val size = Modifier.heightIn(min = 88.dp)
+  if (primary) Button(onClick, size, enabled = enabled, shape = shape) { Text(label, fontSize = 24.sp) }
+  else OutlinedButton(onClick, size, enabled = enabled, shape = shape, colors = ButtonDefaults.outlinedButtonColors(contentColor = if (danger) Danger else Color.White)) { Text(label, fontSize = 24.sp) }
+}

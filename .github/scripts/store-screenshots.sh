@@ -41,8 +41,11 @@ ios() {
         xcrun simctl ui "$udid" appearance "$theme"
         local n=1
         for s in "${screens[@]}"; do
-          xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
-          xcrun simctl openurl "$udid" "$scheme://demo?paseo=on${s#*|}"
+          # A fresh install per shot: on a relaunch the app restores the last demo state (board).
+          xcrun simctl uninstall "$udid" "$bundle" 2>/dev/null || true
+          xcrun simctl install "$udid" "$bin"
+          # A launch argument instead of `simctl openurl`: openurl asks "Open in …?" first (_layout.tsx).
+          xcrun simctl launch "$udid" "$bundle" -AgentboxDemo "paseo=on${s#*|}" >/dev/null
           sleep "$wait_s"
           local file="$out/$folder/$locale/$theme-$n-${s%%|*}"
           xcrun simctl io "$udid" screenshot "$file.png" >/dev/null
@@ -58,7 +61,21 @@ ios() {
 }
 
 android() {
-  local pkg; pkg=$(aapt2 dump packagename "$bin" 2>/dev/null || "$ANDROID_HOME"/build-tools/*/aapt2 dump packagename "$bin")
+  local aapt; aapt=$(command -v aapt2 || ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+  local pkg; pkg=$("$aapt" dump packagename "$bin")
+  # The emulator boots slowly on CI; wait until the launcher is idle and close an "isn't responding" dialog.
+  adb wait-for-device
+  until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1 ]; do sleep 2; done
+  sleep 30
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
+  in_front() {
+    for _ in $(seq 1 30); do
+      adb shell dumpsys activity activities | grep -E 'ResumedActivity' | grep -q "$pkg" && return 0
+      adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
+      sleep 3
+    done
+    return 1
+  }
   adb install -r "$bin"
   adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS || true
   adb shell wm density 480
@@ -77,11 +94,19 @@ android() {
       local n=1
       for s in "${screens[@]}"; do
         adb shell am force-stop "$pkg"
-        adb shell am start -W -a android.intent.action.VIEW -d "'$scheme://demo?paseo=on${s#*|}'" "$pkg" >/dev/null
+        adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null || true
+        adb shell am start -W -a android.intent.action.VIEW -d "'$scheme://demo?paseo=on${s#*|}'" "$pkg"
+        if ! in_front; then
+          echo "::error::$pkg is not in front after the deep link ($locale, $theme, ${s%%|*})"
+          adb shell dumpsys activity activities | grep -E 'ResumedActivity' || true
+          adb logcat -d > "$out/logcat.txt" || true
+          adb exec-out screencap -p > "$out/failed.png" || true
+          exit 1
+        fi
         sleep "$wait_s"
         local file="$out/android-phone/$locale/$theme-$n-${s%%|*}"
         adb exec-out screencap -p > "$file.png"
-        convert "$file.png" -quality 90 "$file.jpg" && rm "$file.png"
+        if command -v convert >/dev/null; then convert "$file.png" -quality 90 "$file.jpg" && rm "$file.png"; fi
         n=$((n + 1))
       done
     done
