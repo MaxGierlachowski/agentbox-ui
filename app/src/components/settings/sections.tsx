@@ -23,6 +23,7 @@ import { confirm } from '@/lib/confirm'
 import { automationPush, loadAutomationPush, saveAutomationPush, type AutomationPush } from '@/lib/push-settings'
 import { installState, onInstallChange, promptInstall, webPushEndpoint, type InstallState } from '@/lib/pwa'
 import { isDesktop } from '@/lib/desktop'
+import { supportEnabled } from '@/lib/support'
 import type { SettingsSection } from '@/lib/nav'
 import { relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -41,7 +42,7 @@ export const SECTION_META: Record<SettingsSection, { label: string; description:
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
   connection: { label: 'Verbindung & Geräte', description: 'Backend, Verbindungsweg und gekoppelte Geräte', icon: Smartphone },
   plugins: { label: 'Plugins', description: 'Erweiterungen, die auf dem Backend laufen', icon: Blocks },
-  about: { label: 'Über', description: 'Version, Lizenz und Tastenkürzel', icon: Info },
+  about: { label: 'Über', description: 'Version, Support und Tastenkürzel', icon: Info },
 }
 export const sectionLabel = (s: SettingsSection) => t(SECTION_META[s].label)
 
@@ -245,6 +246,11 @@ function AboutSection() {
         <SettingRow label={t('Einführung')}>
           <Button variant="outline" size="sm" testID="settings-onboarding" onPress={() => router.push('/onboarding')}><Text>{t('Noch einmal ansehen')}</Text></Button>
         </SettingRow>
+        {supportEnabled && (
+          <SettingRow label={t('Support')} description={t('Fragen, Fehler und Wünsche direkt an den Entwickler')}>
+            <Button variant="outline" size="sm" testID="settings-support" onPress={() => router.push('/support')}><Text>{t('Schreib uns')}</Text></Button>
+          </SettingRow>
+        )}
       </SettingsGroup>
       <BoxUpdateGroup />
       {D && (

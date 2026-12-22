@@ -7,6 +7,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **Support chat.** Settings → About → Support, "Help with connecting" on the pairing screen and the support page
+  on GitHub Pages open a chat with the developer (self-hosted Chatwoot, no push; a new reply shows when the app
+  opens). Nothing is sent before the first message. Privacy policy, privacy manifest and the store answers cover
+  it: the next store build needs "Customer Support" (Apple) and "Other in-app messages" (Google) declared.
 - **The desktop DMG is signed with a Developer ID and notarized.** It opens with a double click, without the
   right-click → Open step. `release.yml` imports the certificate from `MACOS_DEVELOPER_ID_*` and notarizes with
   the App Store Connect key; without those secrets the build stays ad-hoc signed. The first signed version asks
