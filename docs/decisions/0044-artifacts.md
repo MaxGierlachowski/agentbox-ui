@@ -90,8 +90,10 @@ A page Hermes built runs code the user did not write. It is shown, never on the 
   `connect-src`, `frame-src`, `form-action`, `base-uri` `'none'`. Meta refresh and `<base>` are removed. The app's
   page has `frame-src 'none'` (`app/public/index.html`): the frame cannot navigate itself anywhere (a `srcdoc`
   document is not fetched and still loads, checked in Chromium and WebKit).
-- **In the desktop app** the frame inherits the app's own `script-src 'self'`: the page is shown, its scripts do
-  not run. That is the stricter side and stays.
+- **In the desktop app (macOS)** the page's scripts run too (amended below, *Scripts in the desktop app*): the
+  same frame and flags, but the document comes from the shell's own scheme `agentbox-frame:` with its policy as a
+  response header, because a `srcdoc` document inherits the app's `script-src 'self'`. Other desktop platforms keep
+  `srcdoc` (scripts do not run).
 - **Native (iOS, Android):** a `react-native-webview` with the HTML as a string, base `about:blank`, no bridge
   (`onMessage` unset), no file access, no DOM storage, cookies or cache, incognito, every navigation except its own
   document refused (`onShouldStartLoadWithRequest`; `originWhitelist: ['*']` so a refused link is not handed to the
@@ -103,6 +105,49 @@ Tested: `app/test/html-sandbox.test.ts` (flags, policy, document, navigation fil
 (a hostile page tries to read the token and the parent, call `/api`, navigate the app, open a window, post a form,
 load a remote script: nothing reaches the backend, the app stays where it was, Chromium and WebKit).
 
+### Scripts in the desktop app (amendment, 2026-12-22)
+
+Interactive reports and charts stayed empty in the Mac app: a `srcdoc` (or `blob:` / `data:`) document inherits the
+policy of the page that creates it, and the app's own policy is `script-src 'self' 'wasm-unsafe-eval'`. Loosening
+that policy (`'unsafe-inline'`) or `allow-same-origin` was not an option; neither was a normal window.
+
+A document with its own URL has its own policy. The first idea, a URI scheme registered through Tauri, would have
+**weakened** the isolation: Tauri 2 counts every URL of a scheme registered through it as a *local* IPC origin
+(`Webview::is_local_url`), and WebKit gives `window.webkit.messageHandlers.ipc` to every frame, cross-origin and
+sandboxed ones included. Such a frame reaches every command the app's capability allows; only Tauri's invoke key,
+a secret of the main frame, would stand in its way. A throwaway build proved it: with the key, a page in such a
+frame wrote a Keychain item, changed `desktop.json` and opened a URL in the default browser.
+
+So the scheme is registered **outside Tauri**, on the main window's `WKWebViewConfiguration`
+(`desktop-app/src-tauri/src/html_frame.rs`, through `WebviewWindowBuilder::with_webview_configuration`):
+
+- Tauri does not know `agentbox-frame:`, so a frame there is a *remote* IPC origin. No capability grants remote
+  origins anything: every command is refused, even with the invoke key. The frame does not get the key either
+  (Tauri's scripts, `__TAURI_INTERNALS__` and `window.ipc` run in the main frame only).
+- The app hands the finished `sandboxDoc` over IPC (`html_frame_open`) and gets
+  `agentbox-frame://localhost/<128-bit random id>`. The document lives in memory only, is served **once** and then
+  dropped; closing the preview drops one that was never loaded (`html_frame_close`); at most 16 wait. No file
+  path, no file access, no other content.
+- Served only into the app's own page (the request's main document must be the app), never top-level.
+- Response headers: `Content-Security-Policy` = the page policy (`SANDBOX_CSP`, also still first in the document)
+  plus `sandbox allow-scripts`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
+  `Cache-Control: no-store`. The frame element keeps `sandbox="allow-scripts"`.
+- The app's policy gains exactly one source: `frame-src agentbox-frame:` (Tauri config and the desktop copy of
+  `index.html`, `desktop-app/scripts/frame-csp.mjs`); `script-src` is unchanged. The browser build keeps
+  `frame-src 'none'`; browser, iOS and Android are unchanged. The navigation guard lets only
+  `agentbox-frame://localhost` through.
+
+Tested in a built desktop app (WKWebView, macOS 26, own bundle identifier), with a probe page and an interactive
+page: the page's scripts run (canvas, SVG, tabs, sorting), its origin is `null`; no `__TAURI__`,
+`__TAURI_INTERNALS__`, `isTauri` or `window.ipc`; `fetch` to the backend, `ipc://`, `http://ipc.localhost`,
+`tauri://` and `agentbox-frame://`, WebSockets, storage, `parent`, `top`, top navigation, popups, forms, its own
+navigation and link clicks (also `target=_blank`) are blocked, nothing reached the backend and nothing opened
+outside. Five IPC messages posted through `window.webkit.messageHandlers.ipc` (`secret_set`, `set_backend_mode`,
+`html_frame_open`, `plugin:notification|notify`, `open_external`) were refused with a guessed key and, sent again
+with the real key, had no effect either (no Keychain item, no config change, no notification, nothing opened).
+Rust tests (`html_frame.rs`, `external.rs`) cover ids, one-time serving, limits and the header policy;
+`app/test/html-sandbox.test.ts` checks that the Rust policy equals `SANDBOX_CSP` and the app's policies.
+
 ## Consequences
 
 - A second small database per profile (about 40 MB for 49 000 sessions / 280 000 messages); it can be deleted at
@@ -112,5 +157,8 @@ load a remote script: nothing reaches the backend, the app stays where it was, C
   the current index version, 200 new replies indexed in about 30 ms.
 - `write_file` and `desktop_preview` paths are now readable through the per-chat file endpoint (they were not
   before); the file rules and the denylist apply unchanged.
-- Not tested: the HTML preview in the native apps on a device and in the installed desktop app (the engines are:
-  Chromium and WebKit in Playwright).
+- Not tested: the HTML preview in the native apps on a device (the engines are: Chromium and WebKit in
+  Playwright), and the desktop app on Windows and Linux (they keep `srcdoc`; scripts do not run there).
+- `window.webkit.messageHandlers.ipc` stays visible in the frame (WebKit offers script message handlers to every
+  frame); what holds is that Tauri refuses its messages (no invoke key, remote origin). A Tauri update that
+  changed either rule would need a new look (`html_frame.rs` says why).

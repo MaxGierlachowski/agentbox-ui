@@ -179,6 +179,9 @@ The bundle version and the DMG's name come from `src-tauri/tauri.conf.json` (kee
   connections to `127.0.0.1`, HTTPS / WSS (iroh relays), and `blob:` / `data:` (reading back the app's own
   in-memory files; without them `fetch(blob:)` failed, which broke voice messages in the early builds)
   and nothing else.
+- HTML artifacts: the preview's sandboxed frame loads from `agentbox-frame://localhost/<id>`, a scheme registered on
+  WebKit directly, not through Tauri, so it is a remote IPC origin without any capability; the CSP's only frame
+  source is that scheme ([ADR 0044](decisions/0044-artifacts.md#scripts-in-the-desktop-app-amendment-2026-12-22)).
 - The backend answers CORS only for `tauri://localhost` (and `AGENTBOX_UI_CORS_ORIGINS`), and only with the
   Bearer token: no cookies across origins.
 - The built-in backend listens on 127.0.0.1 only, like any agentbox-ui backend. Other local processes can
