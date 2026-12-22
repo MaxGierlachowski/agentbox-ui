@@ -11,11 +11,11 @@ app never checks for updates (Settings → About says so), and releases build ex
 ```
  tag vX.Y.Z ─▶ release.yml (dmg job)                 publish the draft ─▶ desktop-update.yml
               tauri build → sign-adhoc.sh → DMG                          latest.json of vX.Y.Z
-              Agentbox-UI-vX.Y.Z-aarch64.app.tar.gz (+ .sig)             → release "desktop-latest"
+              Agentbox-vX.Y.Z-aarch64.app.tar.gz (+ .sig)             → release "desktop-latest"
               latest.json → attached to the draft                                │
                                                                                   ▼
  installed app: 20 s after start, then every 6 h ── GET releases/download/desktop-latest/latest.json
-              newer version? → notice "Agentbox UI X.Y.Z is available" → Install and restart
+              newer version? → notice "Agentbox X.Y.Z is available" → Install and restart
               download → check the signature (+ the version it was signed for) → replace the app → restart
 ```
 
@@ -34,7 +34,7 @@ app never checks for updates (Settings → About says so), and releases build ex
 - **Everything updates together.** The built-in backend is part of the app and updates with it; the update
   stops it, and the restarted app starts the new one.
 - **In the app.** The notice at the bottom right (*Install and restart* / *Later*; *Later* hides that version
-  until the next start), *Agentbox UI → Check for Updates…* in the menu bar, and Settings → About → Updates. The
+  until the next start), *Agentbox → Check for Updates…* in the menu bar, and Settings → About → Updates. The
   restart asks first if a composer holds something unsent once the download is done. Code:
   `desktop-app/src-tauri/src/updates.rs` (commands `update_check`, `update_download`, `update_install`), `app/src/lib/desktop-update.ts`.
 
@@ -63,7 +63,7 @@ Only the maintainer does this: whoever holds the private key can ship code to ev
    ```
 
 4. **Release as usual** ([releasing.md](releasing.md#release-vxyz)). The draft now also carries
-   `Agentbox-UI-vX.Y.Z-aarch64.app.tar.gz`, its `.sig` and `latest.json`; publishing it runs *Desktop update*,
+   `Agentbox-vX.Y.Z-aarch64.app.tar.gz`, its `.sig` and `latest.json`; publishing it runs *Desktop update*,
    which creates the release `desktop-latest` the first time (leave it in place). Check:
    `curl -sL https://github.com/MaxGierlachowski/agentbox-ui/releases/download/desktop-latest/latest.json`.
 

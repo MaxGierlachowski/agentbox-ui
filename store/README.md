@@ -1,9 +1,12 @@
 # store/ – App Store and Google Play material
 
-Everything needed to fill in App Store Connect and the Play Console for the mobile app
-(`app/`), except screenshots. Nothing here is uploaded automatically; copy the texts in by hand.
+Everything needed to fill in App Store Connect and the Play Console for the mobile app (`app/`): texts,
+graphics and screenshots (`screenshots/<device>/<locale>/`). The manual workflow **Store listing** uploads
+them through the store APIs (`scripts/upload-*.mjs`, settings in `store.json`, see
+[docs/releasing.md](../docs/releasing.md#store-listing-upload)); the forms the APIs don't cover are filled
+in by hand from the files below.
 
-The working name is **Agentbox UI** (store title pattern `<Name> for Hermes Agent` / `<Name> für Hermes
+The working name is **Agentbox** (store title pattern `<Name> for Hermes Agent` / `<Name> für Hermes
 Agent`). Each file sets the store-visible name in one place (marked there); the other texts say "the
 app". Every listing carries the disclaimer that the app is unofficial and not affiliated with or
 endorsed by Nous Research.
@@ -87,14 +90,14 @@ for reference, Apple's keyword field is sometimes reported to count bytes – bo
 
 | File | Field | Characters | Limit |
 |---|---|---:|---:|
-| `listing/en.md` | apple.name / play.title | 26 | 30 |
+| `listing/en.md` | apple.name / play.title | 25 | 30 |
 | | apple.subtitle | 30 | 30 |
 | | play.short | 73 | 80 |
 | | apple.promo | 138 | 170 |
 | | description | 2671 | 4000 |
 | | apple.keywords | 98 (98 bytes) | 100 |
 | | whatsnew | 317 | 500 |
-| `listing/de.md` | apple.name / play.title | 26 | 30 |
+| `listing/de.md` | apple.name / play.title | 25 | 30 |
 | | apple.subtitle | 30 | 30 |
 | | play.short | 79 | 80 |
 | | apple.promo | 148 | 170 |
@@ -148,4 +151,4 @@ It exits with status 1 if any field is over its limit.
   App access text link to it.
 - Publish `../site/` (merge to `main`; the Pages workflow copies it) and open both URLs once.
 - Store build without Firebase (`GOOGLE_SERVICES_JSON` / `GOOGLE_SERVICES_PLIST` unset): the privacy
-  answers assume it. `AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION` stays `true`.
+  answers assume it. `AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION` stays `false` (export compliance answered, France excluded; `apple/app-privacy.md` §2).

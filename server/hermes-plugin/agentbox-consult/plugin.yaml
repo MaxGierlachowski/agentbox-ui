@@ -1,0 +1,6 @@
+name: agentbox-consult
+version: 1.0.0
+description: "Agentbox: keeps the hidden helper sessions Ace asks a question in read-only. Every other chat is left alone."
+author: Agentbox
+provides_hooks:
+  - pre_tool_call

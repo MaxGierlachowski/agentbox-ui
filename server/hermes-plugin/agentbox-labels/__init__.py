@@ -1,12 +1,12 @@
-"""Delegation backend ``agentbox-labels`` (Agentbox UI, ADR 0038).
+"""Delegation backend ``agentbox-labels`` (Agentbox, ADR 0038).
 
-A card on the Agentbox UI board can carry a label that names a Hermes profile (a specialist bot). The main
+A card on the Agentbox board can carry a label that names a Hermes profile (a specialist bot). The main
 assistant keeps the chat, reads the task and hands it over with ``delegate_task``; this backend adds the
 ``profile`` parameter and routes such a task to that profile, so the child runs with the profile's SOUL,
 skills and model while its transcript stays in the main chat. Tasks without ``profile`` take the default route.
 
 The allowed profiles come from ``delegation.backends.agentbox-labels.profiles`` in config.yaml, which the
-Agentbox UI backend writes when labels change: ``[{name, labels: [label names]}]``.
+Agentbox backend writes when labels change: ``[{name, labels: [label names]}]``.
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ class AgentboxLabels(DelegationProvider):
 
     @property
     def summary(self) -> str:
-        return "Delegated tasks can run as the bot profile of an Agentbox UI label; the rest takes the default route."
+        return "Delegated tasks can run as the bot profile of an Agentbox label; the rest takes the default route."
 
     def _profiles(self, config: Mapping[str, Any]) -> list[dict]:
         out = []

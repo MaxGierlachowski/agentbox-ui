@@ -105,7 +105,7 @@ const norm = (field, v) => (field === 'assignees' || field === 'labels' ? [...(A
 export const same = (field, a, b) => norm(field, a) === norm(field, b);
 
 /**
- * A write from Agentbox UI against Plane's current item: fields Plane changed since our last sync (`synced`: the
+ * A write from Agentbox against Plane's current item: fields Plane changed since our last sync (`synced`: the
  * values we saw then) are left alone (Plane wins) and come back as conflicts; the rest is the PATCH.
  */
 export function resolveWrite(changes, remote, synced) {

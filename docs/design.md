@@ -1,6 +1,6 @@
 # Design
 
-Agentbox UI is a tool you glance at many times a day: which chats need me, what is running, what just
+Agentbox is a tool you glance at many times a day: which chats need me, what is running, what just
 finished. The design keeps that calm and fast. This page describes the direction, the tokens as they
 are in the code, and the rules that came out of real use. Phone-specific standards are in
 [mobile-audit.md](mobile-audit.md).
@@ -202,7 +202,7 @@ the backend generates (card activity lines, notification labels) follow `AGENTBO
 
 ## Naming
 
-The product is called **Agentbox UI** everywhere a user sees a name: page title, PWA manifest,
+The product is called **Agentbox** everywhere a user sees a name: page title, PWA manifest,
 Home Screen title, app name, icons. "Kanban" describes the layout, not the product.
 
 ## Checking a design change

@@ -1,0 +1,78 @@
+package io.mxgi.agentbox.car
+
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
+import uniffi.hermes_iroh.Header
+import uniffi.hermes_iroh.IrohClient
+
+class NotPaired : Exception("not paired")
+class ApiException(val status: Int, message: String) : Exception(message)
+
+/**
+ * The car's one connection to the Agentbox backend on the box, over iroh (the phone app's Rust
+ * client). Same API as the phone app: JSON under {base}/api/…, this device allow-listed by pairing.
+ */
+object Backend {
+  private var client: IrohClient? = null
+  private val lock = Mutex()
+
+  fun paired(ctx: Context) = Vault.target(ctx) != null
+
+  private suspend fun client(ctx: Context): IrohClient = lock.withLock {
+    client ?: IrohClient.create(null, null, Vault.secretKey(ctx)).also {
+      client = it
+      Vault.saveSecretKey(ctx, it.secretKey())
+    }
+  }
+
+  suspend fun api(ctx: Context, method: String, path: String, json: JSONObject? = null): JSONObject =
+    call(ctx, Vault.target(ctx) ?: throw NotPaired(), method, path, json)
+
+  private suspend fun call(ctx: Context, t: Target, method: String, path: String, json: JSONObject?): JSONObject {
+    val headers = listOf(Header("content-type", "application/json"), Header("accept", "application/json"))
+    val body = json?.toString()?.toByteArray() ?: ByteArray(0)
+    val res = client(ctx).request(t.endpointId, t.relay, method, t.base + path, headers, body, 30_000uL)
+    try {
+      val status = res.status().toInt()
+      val text = String(res.bytes(), Charsets.UTF_8)
+      if (status == 401 || status == 403) throw NotPaired()
+      val parsed = runCatching { JSONObject(text.ifBlank { "{}" }) }.getOrElse { JSONObject().put("error", text.take(200)) }
+      if (status !in 200..299) throw ApiException(status, parsed.optString("error", "HTTP $status"))
+      return parsed
+    } finally {
+      res.destroy()
+    }
+  }
+
+  /**
+   * Pairs with a link from Agentbox Setup (…#iroh=<id>&relay=…&pair=<code>&base=/hermes), or with a
+   * box id and code typed by hand (then the agentbox defaults: n0 relays, base /hermes).
+   */
+  suspend fun pair(ctx: Context, linkOrId: String, typedCode: String) {
+    val (target, code) = parseLink(linkOrId, typedCode) ?: throw IllegalArgumentException()
+    call(ctx, target, "POST", "/api/pair/redeem", JSONObject().put("code", code).put("name", "${Build.MANUFACTURER} ${Build.MODEL}".trim()))
+    Vault.saveTarget(ctx, target)
+  }
+
+  fun unpair(ctx: Context) = Vault.saveTarget(ctx, null)
+
+  fun parseLink(input: String, typedCode: String = ""): Pair<Target, String>? {
+    val text = input.trim()
+    val params = when {
+      text.contains('#') -> text.substringAfter('#')
+      text.contains('?') -> text.substringAfter('?')
+      else -> null
+    }?.let { Uri.parse("x:/?$it") }
+    val id = (params?.getQueryParameter("iroh") ?: text).lowercase()
+    if (!Regex("^[0-9a-f]{64}$").matches(id)) return null
+    val code = params?.getQueryParameter("pair") ?: typedCode.trim()
+    if (code.isEmpty()) return null
+    val base = (params?.getQueryParameter("base") ?: if (params == null) "/hermes" else "").trimEnd('/')
+    if (base.isNotEmpty() && !Regex("^(/[A-Za-z0-9._~-]+)+$").matches(base)) return null
+    return Target(id, params?.getQueryParameter("relay"), base) to code
+  }
+}

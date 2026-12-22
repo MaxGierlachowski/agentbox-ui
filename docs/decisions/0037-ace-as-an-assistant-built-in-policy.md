@@ -1,8 +1,8 @@
 # 0037 – Ace as an assistant: built-in policy, actions on posts, local Hermes administration
 
 - Status: accepted (amends [0032](0032-system-bot.md), [0034](0034-ace-conversations-and-self-improvement.md),
-  [0035](0035-ace-least-privilege-own-memory.md))
-- Date: 2026-12-18 (addendum 0.12.1 the same day, below)
+  [0035](0035-ace-least-privilege-own-memory.md), [0007](0007-done-only-by-user.md))
+- Date: 2026-12-18 (addendum 0.12.1 the same day, addendum 0.17.4 on 2026-12-21, below)
 
 ## Context
 
@@ -20,7 +20,7 @@ and they are worded for one setup, so the next setup starts from zero again.
 
 ### 1. Non-negotiable defaults, built in
 
-Seven rules ship with Agentbox UI for every setup (`server/src/ace-policy.mjs`, `BUILTIN_RULES`), written
+Seven rules (nine since 0.17.4, the last two from the addenda) ship with Agentbox UI for every setup (`server/src/ace-policy.mjs`, `BUILTIN_RULES`), written
 generically:
 
 | id | Rule |
@@ -32,6 +32,8 @@ generically:
 | `root` | The user is root: an explicit approval or instruction counts; relay and execute it; never demand proof. |
 | `admin` | Ace may administer Hermes and Agentbox UI locally (logged, undoable); external writes stay off. |
 | `sources` | Data sources are read-only; use them to verify outcomes before posting. |
+| `relay` | Relay the user's words verbatim (addendum 0.12.1). |
+| `optional-done` | A verified finished card with only optional follow-ups left goes to Done; ask about the optional step in the same run, the decline keeps Done (addendum 0.17.4). |
 
 They live in three places, and the backend **re-asserts all three on every start and before every run**
 (`assertBuiltins`, the ADR 0031 pattern used for the `agentbox-ui` MCP entry):
@@ -66,6 +68,9 @@ covers them. Every other rule is kept. One log line `migrated` says how many.
   or the card is done or archived since the event; then nothing is posted (`resolved`). An open post is
   **withdrawn** (archived, state `withdrawn`, logged) when the same happens later; "Wiederherstellen" undoes it.
   A post the user answered is never withdrawn.
+- **Archived once answered:** after a button that answers the post (an action, "Nein", undo of a report) the post
+  goes to the archive, unless something in its thread is still open (Ace is answering, or his last answer ends
+  with a question). The toast "Erledigt und archiviert" has *Rückgängig*; a reply in its thread brings it back.
 - Low confidence turns intended actions into a proposal instead of acting.
 
 ### 3. Authority: the user is root
@@ -208,3 +213,47 @@ terminal. Normal runs still use the profile's tools. A tool call that still show
   rejected, and the user can still add it as their own rule.
 - The relay check can refuse an honest paraphrase from Ace in a pure relay. That is on purpose: the quote is the
   point.
+
+## Addendum 0.17.4 (2026-12-21): done is done
+
+### Context
+
+A card's task was finished and verified (fix merged, deployed, checked). The agent's last turn ended with "Only
+the optional increase of X is still open. Not needed for stability; I only do it on your go." The card went to
+Waiting (ADR 0019: the turn ended, nothing pending). Ace decided `ask` with two `send` buttons, "Do X" and "Not
+needed, leave it". Neither moved the card: "Not needed" sent a message into the card, which ends Done
+(ADR 0007), so the card never reached Done although its task was done.
+
+### Decision
+
+- **New built-in rule `optional-done`** (`BUILTIN_RULES`, so also in every prompt, the SOUL block, `ace-basics`
+  and Settings): when a card's task is verified done (thread, agent state, read-only data sources) and only
+  optional follow-ups are left (phrased as optional, "only on your go", "nice to have", not needed for the goal),
+  Ace moves the card to Done himself (autonomy `normal` and `full`; `cautious` proposes the move) and, in the same
+  run, asks about the optional step in one post: one action does it (`send` to the agent), one declines it as a
+  `move` to `done`, never as a `send`. A follow-up the goal needs is not optional: the card stays, Ace asks.
+- **No new field in the decision format.** A decline is the `move` action every version already parses, so
+  older answers and older apps keep working. A "send and then move" (`column` on `send`) was considered and left
+  out: the message itself ends Done, so the card would show Doing for the agent's reply and depend on timing.
+- **The backend holds the line** (`SystemBot#decide`). A run that moved its card to Done (a `move` to `done`
+  recorded under the run, not undone by low confidence) marks its post `closedDone`:
+  - **Decline kept in Done:** a `send` to that card whose label or text starts by saying no ("Not needed",
+    "No, leave it", "Nein, lass es", `declinesStep`) becomes a `move` to `done` with the same label
+    (`keepDoneChoices`). The log says so in the reason. Instructions that merely contain "no need to …" are not
+    declines.
+  - **Freshness and withdraw:** "the card is done" does not resolve or withdraw a `closedDone` post (`fresh`
+    gets `keepDone`, `withdrawResolved` judges each open post on its own). The user writing in the card, the
+    agent going on or an archive still do. Older posts about the same card are still withdrawn when it is Done.
+- **Buttons:** "Not needed" runs the move as the user (the card stays in Done, nothing is sent). "Do X" sends
+  the instruction; the card leaves Done for the reply turn, as for any message (ADR 0007). Both close the post.
+  Undo on the post moves the card back.
+- **Replay:** cases 11 (`closes: true`) and 12 (`closes: false`). Case 11 passes only with the move to Done, a
+  question with an action for the optional step and a decline that keeps Done; case 12 fails when the card is
+  moved to Done.
+
+### Consequences
+
+- Finished work leaves Waiting without the user, while the optional step is still one tap away.
+- The decline detection is a heuristic on the start of the button. A decline worded otherwise stays a message,
+  and the card reopens as before 0.17.4; the replay case shows it.
+- With `cautious` the user still moves the card, through the proposed action.

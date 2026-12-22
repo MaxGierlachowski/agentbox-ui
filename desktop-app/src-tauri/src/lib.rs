@@ -1,4 +1,4 @@
-//! Agentbox UI desktop shell (Tauri 2).
+//! Agentbox desktop shell (Tauri 2).
 //!
 //! The window shows the universal app's web build (app → `expo export -p web`). This file adds
 //! what a web page cannot do on its own:
@@ -14,6 +14,8 @@
 //! - **Links**: external links open in the default browser, never inside the window (external.rs).
 //! - **Files from chats**: downloads into the Downloads folder, "Open in system" (files.rs).
 //! - **Updates of the app**: signed updates from the GitHub releases (updates.rs).
+//! - **HTML artifacts**: the preview's sandboxed frame from its own scheme, so the page's scripts run
+//!   without reaching the app (html_frame.rs).
 //!
 //! Configuration: `desktop.json` in the app's config dir; for development the same keys as env vars
 //! (AGENTBOX_UI_DESKTOP_MODE / _PORT / _URL / _TOKEN / _DATA_DIR / _SIDECAR_ARGS / _SHORTCUT).
@@ -42,6 +44,7 @@ mod macos_notify;
 mod external;
 mod files;
 mod updates;
+mod html_frame;
 
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -346,8 +349,8 @@ fn action(app: &AppHandle, id: &str) {
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, accel: &str| MenuItemBuilder::with_id(id, text).accelerator(accel).build(app);
-    let app_menu = SubmenuBuilder::new(app, "Agentbox UI")
-        .item(&PredefinedMenuItem::about(app, Some("About Agentbox UI"), None)?)
+    let app_menu = SubmenuBuilder::new(app, "Agentbox")
+        .item(&PredefinedMenuItem::about(app, Some("About Agentbox"), None)?)
         .item(&MenuItemBuilder::with_id("check-updates", "Check for Updates…").build(app)?)
         .separator()
         .item(&item("settings", "Settings…", "CmdOrCtrl+,")?)
@@ -356,7 +359,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .item(&PredefinedMenuItem::hide_others(app, None)?)
         .item(&PredefinedMenuItem::show_all(app, None)?)
         .separator()
-        .item(&MenuItemBuilder::with_id("quit", "Quit Agentbox UI").accelerator("CmdOrCtrl+Q").build(app)?)
+        .item(&MenuItemBuilder::with_id("quit", "Quit Agentbox").accelerator("CmdOrCtrl+Q").build(app)?)
         .build()?;
     let file = SubmenuBuilder::new(app, "File")
         .item(&item("new-chat", "New Chat", "CmdOrCtrl+N")?)
@@ -391,7 +394,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .checked(app.autolaunch().is_enabled().unwrap_or(false))
         .build(app)?;
     let menu = MenuBuilder::new(app)
-        .item(&MenuItemBuilder::with_id("show", "Show Agentbox UI").build(app)?)
+        .item(&MenuItemBuilder::with_id("show", "Show Agentbox").build(app)?)
         .item(&MenuItemBuilder::with_id("new-chat", "New Chat").build(app)?)
         .item(&MenuItemBuilder::with_id("search", "Search…").build(app)?)
         .separator()
@@ -403,7 +406,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id("main")
         .icon(icon)
         .icon_as_template(true)
-        .tooltip("Agentbox UI")
+        .tooltip("Agentbox")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(move |app, ev| match ev.id().as_ref() {
@@ -446,16 +449,21 @@ pub fn run() {
             tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Allow,
             _ => tauri::webview::PermissionResponse::Default,
         })
-        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, updates::update_check, updates::update_download, updates::update_install])
+        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, html_frame::html_frame_open, html_frame::html_frame_close, updates::update_check, updates::update_download, updates::update_install])
         .setup(|app| {
             let handle = app.handle().clone();
             // The main window is built here (not from tauri.conf.json) for its new-window handler:
             // target=_blank and window.open go to the default browser instead of being dropped.
             let main = app.config().app.windows.iter().find(|w| w.label == "main").cloned().ok_or("no main window config")?;
             let opener = handle.clone();
-            tauri::WebviewWindowBuilder::from_config(&handle, &main)?
-                .on_new_window(move |url, _features| { external::new_window(&opener, &url); tauri::webview::NewWindowResponse::Deny })
-                .build()?;
+            let builder = tauri::WebviewWindowBuilder::from_config(&handle, &main)?
+                .on_new_window(move |url, _features| { external::new_window(&opener, &url); tauri::webview::NewWindowResponse::Deny });
+            // macOS: the configuration carries the HTML preview's frame scheme (html_frame.rs).
+            #[cfg(target_os = "macos")]
+            let builder = builder.with_webview_configuration(html_frame::webview_configuration(
+                objc2::MainThreadMarker::new().ok_or("setup must run on the main thread")?,
+            ));
+            builder.build()?;
             let config = load_config(&handle);
             let shortcut = config.global_shortcut.clone();
             app.manage(updates::Updates::default());
@@ -491,7 +499,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while building the Agentbox UI desktop app");
+        .expect("error while building the Agentbox desktop app");
 
     app.run(|app, event| match event {
         // Dock icon clicked while the window is hidden.

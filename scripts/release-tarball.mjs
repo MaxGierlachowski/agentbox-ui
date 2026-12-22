@@ -134,7 +134,7 @@ async function verify(tgz) {
       let text = '';
       child.stdout.on('data', (d) => { text += d; });
       child.stderr.on('data', (d) => { text += d; });
-      for (let i = 0; i < 200 && !/Agentbox UI API on/.test(text) && child.exitCode === null; i++) await new Promise((r) => setTimeout(r, 50));
+      for (let i = 0; i < 200 && !/Agentbox API on/.test(text) && child.exitCode === null; i++) await new Promise((r) => setTimeout(r, 50));
       return { base: `http://127.0.0.1:${port}`, out: () => text, stop: () => child.kill('SIGTERM') };
     };
     // Proxy mode below /hermes (what agentbox runs).

@@ -1,5 +1,5 @@
 // `agentbox-ui mcp`: the built-in MCP server (stdio, ADR 0031). Chats (Hermes, Claude Code, Codex …) manage
-// the Agentbox UI board with it: list and search cards, read threads, create and start cards, write into a
+// the Agentbox board with it: list and search cards, read threads, create and start cards, write into a
 // thread, move cards between columns, archive, snooze, the Chat tab, agents and the inbox.
 //
 // It has no logic of its own: every tool is one or a few calls of the backend's REST API on loopback, with the
@@ -13,17 +13,19 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 const COLUMNS = ['new', 'doing', 'waiting', 'done'];
 const ID_HINT = 'Card/session id as returned by board_list (a Hermes session id, or "draft:…" for a card that was not started yet).';
 
-export const INSTRUCTIONS = `Tools of Agentbox UI, the Kanban board for Hermes chats. Every card is one Hermes chat (session).
+export const INSTRUCTIONS = `Tools of Agentbox, the Kanban board for Hermes chats. Every card is one Hermes chat (session).
 Columns: new (created, not answered yet), doing (an agent works on it), waiting (waits for the user), done (finished; only a person or these tools move a card there).
 The Chat tab holds one-message chats; they never appear on the board (use chat_list / chat_start for them).
 Your own chat: Hermes puts your session id into the terminal environment as HERMES_SESSION_ID (run \`echo $HERMES_SESSION_ID\` with the terminal tool); use it as session_id to act on your own card.
 Ids: board_list returns them. Nothing is ever deleted: archive cards instead (card_archive), they can be restored.`;
 
+const PROJECT_ARG = { type: 'string', description: 'Project it belongs to: id or exact name from project_list. Leave it out for the default.' };
+
 /** Tool definitions (JSON Schema inputs). Kept in step with SCOPE in src/mcp-access.mjs. */
 export const TOOLS = [
   {
     name: 'board_list',
-    description: 'List or search the cards on the Agentbox UI board, newest first. One line per card: id, column, title, what it is doing. Use `query` to search titles and message text. Snoozed and archived cards are left out unless asked for.',
+    description: 'List or search the cards on the Agentbox board, newest first. One line per card: id, column, title, what it is doing. Use `query` to search titles and message text. Snoozed and archived cards are left out unless asked for.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -36,6 +38,12 @@ export const TOOLS = [
       },
     },
     annotations: { title: 'List board cards', readOnlyHint: true },
+  },
+  {
+    name: 'project_list',
+    description: 'The projects of the board (id and name): what `project` of card_create and chat_start takes.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { title: 'List projects', readOnlyHint: true },
   },
   {
     name: 'thread_read',
@@ -64,6 +72,7 @@ export const TOOLS = [
         model: { type: 'string', description: 'Model id, only if a specific one is wanted (default: the profile\'s model).' },
         provider: { type: 'string', description: 'Provider of that model, if needed.' },
         draft: { type: 'boolean', description: 'Only create, do not start (default false).' },
+        project: PROJECT_ARG,
       },
     },
     annotations: { title: 'Create a card', destructiveHint: false },
@@ -134,7 +143,7 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       required: ['text'],
-      properties: { text: { type: 'string' }, model: { type: 'string' }, provider: { type: 'string' } },
+      properties: { text: { type: 'string' }, model: { type: 'string' }, provider: { type: 'string' }, project: PROJECT_ARG },
     },
     annotations: { title: 'Start a quick chat', destructiveHint: false },
   },
@@ -156,7 +165,7 @@ export const TOOLS = [
   },
   {
     name: 'inbox_read',
-    description: 'Read the Agentbox UI inbox: open requests (approvals, questions, agent permissions waiting for a person) and the latest notifications.',
+    description: 'Read the Agentbox inbox: open requests (approvals, questions, agent permissions waiting for a person) and the latest notifications.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -178,6 +187,21 @@ export const TOOLS = [
     },
     annotations: { title: 'Dismiss inbox entries', readOnlyHint: false, destructiveHint: true },
   },
+  {
+    name: 'artifact_list',
+    description: 'Find files earlier chats delivered (artifacts: MEDIA attachments, previews, linked documents), newest first: name, kind, path, size, the chat and message that produced it. Searches file names, paths, the text of text files and chat titles. Read-only; it lists files, it does not return their content (read a file with your own file tools).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Search text (partial words work).' },
+        session_id: { type: 'string', description: `Only this chat's artifacts. ${ID_HINT}` },
+        kind: { type: 'string', enum: ['image', 'html', 'pdf', 'document', 'table', 'media', 'other'], description: 'Only this kind of file.' },
+        all_files: { type: 'boolean', description: 'Also files a chat only mentioned or wrote (source code and the like); default false.' },
+        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Default 20.' },
+      },
+    },
+    annotations: { title: 'Find artifacts of chats', readOnlyHint: true },
+  },
 ];
 
 // ---------- formatting ----------
@@ -185,7 +209,7 @@ const one = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); r
 const cut = (s, n) => { const t = String(s ?? '').trim(); return t.length > n ? `${t.slice(0, n)}… [${t.length - n} more chars]` : t; };
 const iso = (sec) => (sec ? new Date(sec * 1000).toISOString().replace(/\.\d+Z$/, 'Z') : '');
 
-export function cardLine(c) {
+export function cardLine(c, projects = null) {
   const flags = [
     c.draft && 'draft',
     c.running && 'running',
@@ -195,16 +219,22 @@ export function cardLine(c) {
     c.archivedAt && 'archived',
     c.agents?.length && `${c.agents.length} agent${c.agents.length > 1 ? 's' : ''}`,
   ].filter(Boolean);
-  return `${c.id} | ${c.column} | ${one(c.title, 80)}${flags.length ? ` | ${flags.join(', ')}` : ''} | updated ${iso(c.updatedAt)}${c.activity ? ` | ${one(c.activity, 140)}` : ''}`;
+  const project = projects && projectName(projects, c.project);
+  return `${c.id} | ${c.column} | ${one(c.title, 80)}${project ? ` | project ${one(project, 60)}` : ''}${flags.length ? ` | ${flags.join(', ')}` : ''} | updated ${iso(c.updatedAt)}${c.activity ? ` | ${one(c.activity, 140)}` : ''}`;
 }
 
-function cardHeader(c) {
+const projectName = (projects, id) => projects.find((p) => p.id === (id || 'default'))?.name || null;
+/** The projects (ids and names) for the card lines; null when the backend does not tell. */
+const projectsOf = async (api) => { try { return (await api('GET', '/api/projects')).projects || null; } catch { return null; } };
+
+function cardHeader(c, projects = null) {
   const lines = [
     `id: ${c.id}`,
     `title: ${c.title}`,
     `column: ${c.column}${c.override ? ' (moved by hand)' : ''}${c.running ? ', running' : ''}`,
     `created: ${iso(c.createdAt)} · updated: ${iso(c.updatedAt)} · messages: ${c.messageCount ?? 0}`,
   ];
+  if (projects && projectName(projects, c.project)) lines.push(`project: ${projectName(projects, c.project)}`);
   if (c.quick) lines.push('chat tab: yes (not a board card)');
   if (c.snoozedUntil) lines.push(`snoozed until: ${iso(c.snoozedUntil)}`);
   if (c.archivedAt) lines.push(`archived: ${iso(c.archivedAt)}`);
@@ -278,18 +308,41 @@ export const ADMIN_TOOLS = [
     inputSchema: { type: 'object', required: ['name', 'enabled'], properties: { name: { type: 'string' }, enabled: { type: 'boolean' } } },
     annotations: { title: 'MCP server on/off', destructiveHint: false },
   },
-  // 0.12.1: Agentbox UI itself (server/src/agentbox-admin.mjs).
+  // A question to a hidden helper (server/src/ace-consult.mjs, ADR 0043).
+  {
+    name: 'agent_ask',
+    description: 'Ask another Hermes profile a question in the background when a fact is missing that you cannot look up yourself. Nobody sees a card or a chat; the helper only reads (a write waits for the user\'s approval). Returns at once: end your run, the answer wakes you with your context. One question per run.',
+    inputSchema: {
+      type: 'object',
+      required: ['question'],
+      properties: {
+        question: { type: 'string', description: 'One complete question; the helper knows nothing of your run.' },
+        profile: { type: 'string', description: 'Hermes profile to ask, from agent_list (default: the profile this board serves).' },
+        context: { type: 'string', description: 'What the helper needs to know, and what you want to do with the answer (you get it back with the answer).' },
+        card_id: { type: 'string', description: 'The card it is about (default: the one of your run).' },
+        project: PROJECT_ARG,
+      },
+    },
+    annotations: { title: 'Ask a helper', destructiveHint: false },
+  },
+  {
+    name: 'agent_list',
+    description: 'Whom agent_ask can ask (Hermes profiles with their description), your open questions and how many are left today. Not the agents of a card: that is agents_list.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { title: 'List helpers', readOnlyHint: true },
+  },
+  // 0.12.1: Agentbox itself (server/src/agentbox-admin.mjs).
   {
     name: 'agentbox_settings',
-    description: 'Read (op get) or change (op set) one Agentbox UI setting, e.g. models.chat (the default model for new chats: {"model": "…", "provider": "…"} or null). Your own settings (switch, autonomy, limits, your model) are the user\'s and refused.',
+    description: 'Read (op get) or change (op set) one Agentbox setting, e.g. models.chat (the default model for new chats: {"model": "…", "provider": "…"} or null). Your own settings (switch, autonomy, limits, your model) are the user\'s and refused.',
     inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['get', 'set'] }, key: { type: 'string' }, value: { type: ['object', 'string', 'number', 'boolean', 'null'] } } },
-    annotations: { title: 'Agentbox UI settings', destructiveHint: false },
+    annotations: { title: 'Agentbox settings', destructiveHint: false },
   },
   {
     name: 'agentbox_plugin',
-    description: 'List Agentbox UI plugins (op list), or switch one on/off and change its settings (op set). Secrets and consent to capabilities stay the user\'s: a plugin that needs consent stays off.',
+    description: 'List Agentbox plugins (op list), or switch one on/off and change its settings (op set). Secrets and consent to capabilities stay the user\'s: a plugin that needs consent stays off.',
     inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['list', 'set'] }, id: { type: 'string' }, enabled: { type: 'boolean' }, settings: { type: 'object', description: 'setting key → value (no secrets)' } } },
-    annotations: { title: 'Agentbox UI plugins', destructiveHint: false },
+    annotations: { title: 'Agentbox plugins', destructiveHint: false },
   },
   {
     name: 'agentbox_skill',
@@ -348,7 +401,12 @@ export async function runTool(name, args, api) {
       const total = cards.length;
       cards = cards.slice(0, limit);
       if (!cards.length) return 'No cards match.';
-      return `${cards.length}${total > cards.length ? ` of ${total}` : ''} card(s), newest first. Fields: id | column | title | flags | updated | activity\n${cards.map(cardLine).join('\n')}`;
+      const projects = await projectsOf(api);
+      return `${cards.length}${total > cards.length ? ` of ${total}` : ''} card(s), newest first. Fields: id | column | title${projects ? ' | project' : ''} | flags | updated | activity\n${cards.map((c) => cardLine(c, projects)).join('\n')}`;
+    }
+    case 'project_list': {
+      const r = await api('GET', '/api/projects');
+      return `${r.projects.length} project(s). Fields: id | name\n${r.projects.map((p) => `${p.id} | ${p.name}${p.id === r.default ? ' (your default)' : ''}`).join('\n')}${r.default && !r.projects.some((p) => p.id === r.default) ? `\nYour default project (${r.default}) does not exist any more: name one, and tell the user to choose another in Settings.` : ''}`;
     }
     case 'thread_read': {
       const id = str(args.session_id, 'session_id');
@@ -373,14 +431,19 @@ export async function runTool(name, args, api) {
       const shown = msgs.slice(-last);
       const older = hasMore || shown.length < msgs.length;
       const lowest = shown.find((m) => m.id != null)?.id;
-      return `${cardHeader(r.session)}\n\n${shown.length} message(s)${older && lowest ? `; older ones exist (before_message_id=${lowest})` : ''}:\n\n${shown.map((m) => messageLine(m, max)).join('\n\n')}`;
+      return `${cardHeader(r.session, await projectsOf(api))}\n\n${shown.length} message(s)${older && lowest ? `; older ones exist (before_message_id=${lowest})` : ''}:\n\n${shown.map((m) => messageLine(m, max)).join('\n\n')}`;
     }
     case 'card_create': {
       const prompt = str(args.prompt, 'prompt');
-      const body = { text: prompt, ...(args.title ? { title: String(args.title) } : {}), ...(args.model ? { model: String(args.model) } : {}), ...(args.provider ? { provider: String(args.provider) } : {}), ...(args.draft ? { draft: true } : {}) };
+      const body = { text: prompt, ...(args.title ? { title: String(args.title) } : {}), ...(args.model ? { model: String(args.model) } : {}), ...(args.provider ? { provider: String(args.provider) } : {}), ...(args.draft ? { draft: true } : {}), ...(args.project != null ? { project: String(args.project) } : {}) };
       const { session } = await api('POST', '/api/sessions', body);
       if (!session) throw new Error('the card was not created');
-      return `${args.draft ? 'Created (not started)' : 'Created and started'}: ${cardLine(session)}`;
+      const projects = await projectsOf(api);
+      // The folder decides (ADR 0038): with overlapping folders a card can end up in another project than asked for.
+      const got = projectName(projects || [], session.project);
+      const want = String(args.project ?? '').trim().toLowerCase();
+      const other = want && got && ![got.toLowerCase(), String(session.project || 'default').toLowerCase()].includes(want);
+      return `${args.draft ? 'Created (not started)' : 'Created and started'}: ${cardLine(session, projects)}${other ? `\nNote: the board shows it under "${got}", because that project owns the folder it runs in.` : ''}`;
     }
     case 'thread_send': {
       const id = str(args.session_id, 'session_id');
@@ -430,7 +493,7 @@ export async function runTool(name, args, api) {
     }
     case 'chat_start': {
       const text = str(args.text, 'text');
-      const { item } = await api('POST', '/api/quick', { text, ...(args.model ? { model: String(args.model) } : {}), ...(args.provider ? { provider: String(args.provider) } : {}) });
+      const { item } = await api('POST', '/api/quick', { text, ...(args.model ? { model: String(args.model) } : {}), ...(args.provider ? { provider: String(args.provider) } : {}), ...(args.project != null ? { project: String(args.project) } : {}) });
       return `Started chat ${item.id} in the Chat tab. Read the answer with thread_read(session_id="${item.id}").`;
     }
     case 'agents_list': {
@@ -448,6 +511,22 @@ export async function runTool(name, args, api) {
       const items = (r.items || []).slice(-limit);
       const a = r.agent || {};
       return `agent ${a.id || id}${a.title ? ` "${one(a.title, 80)}"` : ''} · ${a.state || a.status || '?'}${r.hasOlder ? ' · older entries exist' : ''}\n\n${items.map((it) => `${it.role}${it.toolName ? ` ${it.toolName}` : ''} ${iso(it.ts)}: ${it.role === 'todo' ? (it.todos || []).map((t) => `[${t.done ? 'x' : ' '}] ${t.text}`).join('; ') : cut(it.summary || it.text, it.role === 'tool' ? 300 : 2000)}`).join('\n') || '(empty)'}`;
+    }
+    case 'artifact_list': {
+      const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100);
+      const qs = new URLSearchParams({ limit: String(limit) });
+      if (args.query && String(args.query).trim()) qs.set('q', String(args.query).trim());
+      if (args.session_id) qs.set('session', String(args.session_id));
+      if (args.kind) qs.set('kind', String(args.kind));
+      if (args.all_files) qs.set('scope', 'all');
+      const r = await api('GET', `/api/artifacts?${qs}`);
+      const building = r.index?.state === 'building' ? `\n(The index is still being built: ${r.index.scanned} of ${r.index.total} messages read; more may follow.)` : '';
+      if (!r.items.length) return `No artifacts match.${building}`;
+      const lines = r.items.map((a) => {
+        const c = a.chats?.[0];
+        return `${a.name} | ${a.kind} | ${a.status === 'missing' ? 'MISSING' : a.size != null ? `${a.size} B` : ''} | ${a.path} | ${c ? `${c.id} #${c.msgId} "${one(c.title, 60)}"${a.chatCount > 1 ? ` (+${a.chatCount - 1} more chats)` : ''}` : ''} | ${iso(a.at)}`;
+      });
+      return `${r.items.length} of ${r.counts?.all ?? r.items.length} artifact(s), newest first. Fields: name | kind | size | path | chat #message "title" | when${building}\n${lines.join('\n')}`;
     }
     case 'inbox_read': {
       const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 200);
@@ -487,10 +566,18 @@ export async function runTool(name, args, api) {
       return changeText(await api('POST', `/api/admin/hermes/plugins/${enc(str(args.name, 'name'))}`, { enabled: args.enabled !== false, profile: args.profile === 'own' ? 'own' : 'served' }));
     case 'hermes_mcp_server':
       return changeText(await api('POST', `/api/admin/hermes/mcp/${enc(str(args.name, 'name'))}`, { enabled: args.enabled !== false }));
+    case 'agent_ask': {
+      const r = await api('POST', '/api/consults', { question: str(args.question, 'question'), ...(args.profile ? { profile: String(args.profile) } : {}), ...(args.context ? { context: String(args.context) } : {}), ...(args.card_id ? { cardId: String(args.card_id) } : {}), ...(args.project != null ? { project: String(args.project) } : {}) });
+      return `Asked ${r.profile} (consult ${r.id}, project ${r.project}). Do not wait for it: end this run, the answer wakes you with your question and context.`;
+    }
+    case 'agent_list': {
+      const r = await api('GET', '/api/consults');
+      return `${r.recipients.length} profile(s) you can ask. Fields: name | description\n${r.recipients.map((x) => `${x.name}${x.name === r.default ? ' (default)' : ''} | ${one(x.description || x.title || '-', 200)}`).join('\n')}\nOpen questions: ${r.open.map((x) => `${x.id} to ${x.profile} (${x.status}): ${one(x.question, 120)}`).join('; ') || 'none'}\nLeft: ${r.left.today} today, ${r.left.parallel} at the same time.`;
+    }
     case 'agentbox_settings': {
       if (!args.op || args.op === 'get') {
         const r = await api('GET', `/api/admin/agentbox/settings${args.key ? `?key=${enc(String(args.key))}` : ''}`);
-        return args.key ? `${args.key} = ${JSON.stringify(r.value)}` : `Agentbox UI settings: ${JSON.stringify(r.models)}; you may change: ${r.changeable.join(', ')}`;
+        return args.key ? `${args.key} = ${JSON.stringify(r.value)}` : `Agentbox settings: ${JSON.stringify(r.models)}; you may change: ${r.changeable.join(', ')}`;
       }
       return changeText(await api('POST', '/api/admin/agentbox/settings', { key: str(args.key, 'key'), value: args.value ?? null }));
     }
@@ -553,7 +640,7 @@ export function backendApi({ target, fetchImpl = fetch }) {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     } catch (err) {
-      throw new Error(`Agentbox UI backend not reachable at ${base} (${err.cause?.code || err.message})`);
+      throw new Error(`Agentbox backend not reachable at ${base} (${err.cause?.code || err.message})`);
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);

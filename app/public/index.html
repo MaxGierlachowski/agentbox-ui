@@ -6,6 +6,9 @@
          app/scripts/web-base.mjs. Everything below is relative to this base. -->
     <base href="/__agentbox_ui_base__/" />
     <meta charset="utf-8" />
+    <!-- No frames may load anything (ADR 0044): an HTML artifact's sandboxed srcdoc frame renders, but cannot navigate itself to the network.
+         The desktop app's copy allows its preview scheme only (desktop-app/scripts/frame-csp.mjs). -->
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>%WEB_TITLE%</title>
     <meta name="description" content="Board and chat for Hermes Agent sessions" />
@@ -19,9 +22,9 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-title" content="Agentbox UI" />
+    <meta name="apple-mobile-web-app-title" content="Agentbox" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="application-name" content="Agentbox UI" />
+    <meta name="application-name" content="Agentbox" />
     <!-- The react-native-web style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
     <style id="expo-reset">
       html, body { height: 100%; }
@@ -30,7 +33,7 @@
     </style>
   </head>
   <body>
-    <noscript>Agentbox UI needs JavaScript.</noscript>
+    <noscript>Agentbox needs JavaScript.</noscript>
     <div id="root"></div>
   </body>
 </html>

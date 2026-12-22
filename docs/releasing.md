@@ -1,6 +1,6 @@
 # Releasing
 
-Two kinds of release: an **Agentbox UI release** `vX.Y.Z` (backend, web app and desktop app, on GitHub
+Two kinds of release: an **Agentbox release** `vX.Y.Z` (backend, web app and desktop app, on GitHub
 Releases; [below](#release-vxyz)), and the **phone app** in Google Play and the App Store under **your
 own** accounts (the rest of this document). Nothing here needs a service of the project: every account,
 key and listing is yours.
@@ -36,16 +36,16 @@ One version for everything in the repository (semver; pre-releases `X.Y.Z-rc.N`)
      [agentbox.md](agentbox.md#release-tarball);
    - `agentbox-ui-web-X.Y.Z.zip` + `.sha256`: the static web app for any host, base path `/` (another
      path: `node app/scripts/web-base.mjs <dir> /path`).
-5. **Desktop app:** the `dmg` job of `release.yml` builds it on a macOS runner (Apple silicon, ad-hoc
-   signed) and attaches `Agentbox-UI-vX.Y.Z-aarch64.dmg` and its `.sha256` to the same draft, the asset
+5. **Desktop app:** the `dmg` job of `release.yml` builds it on a macOS runner (Apple silicon, signed
+   with the Developer ID and notarized, [Desktop app (macOS)](#desktop-app-macos)) and attaches `Agentbox-vX.Y.Z-aarch64.dmg` and its `.sha256` to the same draft, the asset
    name agentbox's installer pins. With the updater key set up it also attaches the signed self-update files
-   (`Agentbox-UI-vX.Y.Z-aarch64.app.tar.gz`, `.sig`, `latest.json`; [desktop-app-updates.md](desktop-app-updates.md)). To build it by hand on a Mac with Node 24, Rust and Xcode's command
+   (`Agentbox-vX.Y.Z-aarch64.app.tar.gz`, `.sig`, `latest.json`; [desktop-app-updates.md](desktop-app-updates.md)). To build it by hand on a Mac with Node 24, Rust and Xcode's command
    line tools:
 
    ```bash
    cd desktop-app && npm ci && npm run build     # web export, sidecar, tauri build, sign-adhoc.sh → DMG
-   f=Agentbox-UI-vX.Y.Z-aarch64.dmg
-   cp "src-tauri/target/release/bundle/dmg/Agentbox UI_X.Y.Z_aarch64.dmg" "$f"
+   f=Agentbox-vX.Y.Z-aarch64.dmg
+   cp "src-tauri/target/release/bundle/dmg/Agentbox_X.Y.Z_aarch64.dmg" "$f"
    shasum -a 256 "$f" > "$f.sha256"
    gh release upload vX.Y.Z "$f" "$f.sha256" --clobber
    ```
@@ -86,7 +86,9 @@ to the store version: uninstall them first.
   "Hermes Client for Hermes Agent", "Companion for Hermes Agent", "ERMIS - Client for Hermes", "Hermex",
   "HermesPilot", "Hermes Conduit", "Hermes HQ"; Play: "Hermes Agent WebUI", "Pomelu for Hermes Agent",
   "Hermes-Relay", "Hermes Mobile: AI Agent Leash", …). Apple lets the pattern through.
-- No store app is called exactly "Agentbox UI". The npm name `agentbox-ui` is taken (an empty placeholder
+- The name "Agentbox" is not unique (checked 2026-12-22): the App Store has "Agentbox: AI Agent Inbox", an
+  unrelated inbox for coding agents, and Google Play has several apps called "AgentBox". Our titles keep the
+  "for Hermes Agent" suffix. The npm name `agentbox-ui` is taken (an empty placeholder
   from 2024), so the backend is not published to npm under that name.
 - Other risks: "HERMES" is a famous mark of Hermès International, there is a pending US application
   "HERMES" for AI chatbot software (class 9/42), and React Native's JavaScript engine is called Hermes.
@@ -229,7 +231,7 @@ eas submit -p android --profile production         # needs the Play service acco
    children), data safety (→ `store/play/data-safety.md`), government app: no, financial features: no,
    health: no, **foreground service permissions** (→ `store/play/foreground-service.md`, with the video).
 3. **Store listing**: texts from `store/listing/`, icon `store/graphics/icon-512.png`, feature graphic
-   `store/graphics/feature-graphic.png`, phone + tablet screenshots `store/screenshots/`.
+   `store/graphics/feature-graphic.png`, phone + tablet screenshots `store/screenshots/` (or run the Store listing workflow).
 4. Closed testing (personal accounts): a track with ≥ 12 testers (a Google Group or e-mail list),
    14 days continuously opted in, then **Apply for production**.
 
@@ -240,7 +242,8 @@ eas submit -p android --profile production         # needs the Play service acco
 3. **Export compliance**: the iroh library brings its own TLS 1.3 / QUIC (rustls) = standard algorithms
    outside Apple's OS. Answer *uses encryption: yes → standard algorithms*; App Store Connect then wants
    the **French encryption declaration** only if the app is offered in France (or leave France out).
-   The build sets `ITSAppUsesNonExemptEncryption = true` (`AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION`) so this
+   Answered for io.mxgi.agentbox (France excluded): App Store Connect requires no documents, so the build sets
+   `ITSAppUsesNonExemptEncryption = NO` (`AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION=false`, the default) and this
    is answered once per app, not per build. Details and the US self-classification question:
    `store/apple/app-privacy.md`.
 4. Archive in Xcode → Distribute App → App Store Connect (or Transporter) → **TestFlight**: internal
@@ -249,6 +252,21 @@ eas submit -p android --profile production         # needs the Play service acco
    reviewers use **Try the demo** on the first screen. Guideline 2.1 says a demo mode "in lieu of a
    demo account" needs Apple's prior approval: ask in the notes (text prepared), and be ready to offer
    a demo backend if they insist.
+
+### Store listing upload
+
+The texts, screenshots and graphics in `store/` are uploaded by the manual workflow **Store listing**
+(`.github/workflows/store-listing.yml`, choose store, `all`/`texts`/`screenshots`, optional dry run):
+`store/scripts/upload-appstore.mjs` fills the App Store version that is being prepared (creates it if there
+is none: version string from `app/version.json`), app information, categories, content rights, age rating
+and App Review information; `store/scripts/upload-play.mjs` saves the Play listing (texts, contact, icon,
+feature graphic, phone screenshots) in one edit. Settings that are not texts are in `store/store.json`.
+Screenshots go in `store/screenshots/<device>/<locale>/` (light ones first, then by name); a locale
+without a folder keeps what the store has. The manual workflow **Store screenshots** takes them from the real app
+in its demo mode (simulators and an Android emulator, every locale, light and dark) and leaves them as an
+artifact in that layout. Neither script selects a build, submits for review or
+touches a release track. Not covered by the APIs and done in the browser: App Privacy (Apple), App
+content (Play), export compliance documentation (Apple).
 
 ## 6. Store-specific details
 
@@ -297,23 +315,27 @@ custom domain can. Then set `AGENTBOX_UI_VERIFIED_LINK_HOST`.
 
 ## Desktop app (macOS)
 
-The desktop app ([desktop-app.md](desktop-app.md)) ships as an **ad-hoc signed** DMG for Apple silicon,
-attached by hand to the `vX.Y.Z` releases ([Release vX.Y.Z](#release-vxyz)). To sign and notarize it:
+The desktop app ([desktop-app.md](desktop-app.md)) ships as a DMG for Apple silicon, **signed with a
+Developer ID and notarized** by the `dmg` job of `release.yml` ([Release vX.Y.Z](#release-vxyz)). It opens
+with a double click, without Gatekeeper's warning.
 
-1. **Developer ID**: the Apple Developer Program (same account as for the App Store) → certificate
-   "Developer ID Application" in Xcode → Settings → Accounts. Signing identity e.g.
-   `Developer ID Application: <Name> (<TEAMID>)`.
-2. **Sign**: `APPLE_SIGNING_IDENTITY="Developer ID Application: …"` and `tauri build --bundles app,dmg`
-   in `desktop-app/` (or `bundle.macOS.signingIdentity` in `tauri.conf.json`, today `-` = ad hoc), and
-   drop `scripts/sign-adhoc.sh` from `npm run build`. The bundled Node binary is signed with the same
-   identity; `Entitlements.plist` (JIT, microphone, camera) applies to both. The Developer ID signature
-   replaces the ad-hoc identity: users are asked once more for microphone, camera, notifications and
-   Keychain access; after that the decisions stay across updates (same Team ID + identifier).
-3. **Notarize**: set `APPLE_API_ISSUER`, `APPLE_API_KEY` and `APPLE_API_KEY_PATH` (an App Store Connect
-   API key with the Developer role) or `APPLE_ID`, `APPLE_PASSWORD` (app-specific password) and
-   `APPLE_TEAM_ID`; `tauri build` notarizes and staples the app and the DMG.
-4. **Check**: `spctl -a -vvv -t install "Agentbox UI.app"` says "Notarized Developer ID";
-   `codesign -dv --verbose=4 "Agentbox UI.app/Contents/MacOS/node"` shows the hardened runtime.
+1. **Developer ID**: certificate "Developer ID Application" (developer.apple.com → Certificates; only the
+   Account Holder can create it). Identity e.g. `Developer ID Application: <Name> (<TEAMID>)`.
+2. **CI secrets**: `MACOS_DEVELOPER_ID_P12` (base64 of the certificate with its private key as .p12) and
+   `MACOS_DEVELOPER_ID_PASSWORD`. Notarization uses the App Store Connect key that the iOS upload uses
+   (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`). Without the certificate secrets the job falls back to
+   the ad-hoc signature.
+3. **What happens**: `scripts/sign-adhoc.sh` signs the Node sidecar, the executable and the bundle with
+   the hardened runtime and `Entitlements.plist` (JIT, microphone, camera), builds the DMG, signs it,
+   notarizes it with `notarytool` and staples the ticket. By hand on a Mac with the certificate in the
+   keychain: `AGENTBOX_UI_SIGNING_IDENTITY="Developer ID Application: …"` plus `AGENTBOX_UI_NOTARY_KEY_ID`,
+   `AGENTBOX_UI_NOTARY_ISSUER`, `AGENTBOX_UI_NOTARY_KEY_PATH` (the .p8), then `npm run build` in
+   `desktop-app/`. Not the `APPLE_*` names: `tauri build` would sign and notarize with those itself.
+   The first Developer ID build replaces the ad-hoc identity: users are asked once more for
+   microphone, camera, notifications and Keychain access; after that the decisions stay across updates
+   (same Team ID + identifier).
+4. **Check**: `spctl -a -vvv -t open --context context:primary-signature Agentbox-vX.Y.Z-aarch64.dmg`
+   and `spctl -a -vvv "Agentbox.app"` say "Notarized Developer ID".
 5. **Universal binary** (Intel + Apple silicon): `rustup target add x86_64-apple-darwin`,
    `tauri build --target universal-apple-darwin`, and a universal Node binary for the sidecar
    (`lipo -create` of the arm64 and x64 builds).
@@ -321,5 +343,4 @@ attached by hand to the `vX.Y.Z` releases ([Release vX.Y.Z](#release-vxyz)). To 
    one-time key setup ([desktop-app-updates.md](desktop-app-updates.md#setup-once-maintainer)). After
    switching to a Developer ID, keep `scripts/updater-artifacts.mjs` after the final signing step.
 
-Until then: right-click → Open on first launch (see [desktop-app.md](desktop-app.md#install)).
 

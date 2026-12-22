@@ -85,7 +85,12 @@ export class UpdateController {
 
   /** False when nothing was installed (no offer, already running, restart declined, or it failed: see state.error). */
   async install(): Promise<boolean> {
-    if (!this.state.available || this.state.phase !== 'idle') return false
+    if (!this.state.available || this.state.phase === 'installing') return false
+    // A background check may be running: wait for it, or the click would do nothing (and its answer would reset the phase).
+    if (this.checking) {
+      await this.checking
+      if (!this.state.available || this.state.phase !== 'idle') return false
+    }
     this.set({ phase: 'installing', progress: null, error: null })
     let error = await this.deps.download()
     if (!error) {

@@ -55,8 +55,8 @@ export function Detail() {
     >
       {row.kind === 'skill' && !!row.description && <Text className={cn('text-foreground/90', D ? 'text-dense leading-5' : 'text-touch leading-6')}>{row.description}</Text>}
       {locked && (
-        <Notice tone="info" icon={Lock} title={t('Eingebaut in Agentbox UI')} testID="builtin-notice">
-          <Text className={cn('text-foreground/90', D ? 'text-dense' : 'text-sm')}>{t('Die Board-Tools für Hermes-Chats: Karten auflisten, Threads lesen, Karten anlegen, verschieben, archivieren und mehr. In jedem Hermes-Profil immer an; fehlt der Eintrag oder wird er geändert, stellt Agentbox UI ihn wieder her. Claude Code und Codex (die Agents weiterer Agent-Runner) bekommen ihn nicht.')}</Text>
+        <Notice tone="info" icon={Lock} title={t('Eingebaut in Agentbox')} testID="builtin-notice">
+          <Text className={cn('text-foreground/90', D ? 'text-dense' : 'text-sm')}>{t('Die Board-Tools für Hermes-Chats: Karten auflisten, Threads lesen, Karten anlegen, verschieben, archivieren und mehr. In jedem Hermes-Profil immer an; fehlt der Eintrag oder wird er geändert, stellt Agentbox ihn wieder her. Claude Code und Codex (die Agents weiterer Agent-Runner) bekommen ihn nicht.')}</Text>
         </Notice>
       )}
       {row.outOfSync && !locked && <DriftNotice row={row} targets={targets} />}
@@ -284,7 +284,7 @@ function Danger({ row, targets }: { row: SkillRow | McpRow; targets: LibraryTarg
     <Section title={t('Gefahrenzone')}>
       {!asking ? (
         <Card className="flex-row items-center gap-3 p-3">
-          <Text className={cn('flex-1 text-muted-foreground', D ? 'text-xs' : 'text-sm')}>{row.kind === 'skill' ? t('Entfernt den Skill aus den gewählten Zielen (in den Papierkorb von Agentbox UI).') : t('Entfernt den Server aus der Konfiguration der gewählten Ziele.')}</Text>
+          <Text className={cn('flex-1 text-muted-foreground', D ? 'text-xs' : 'text-sm')}>{row.kind === 'skill' ? t('Entfernt den Skill aus den gewählten Zielen (in den Papierkorb von Agentbox).') : t('Entfernt den Server aus der Konfiguration der gewählten Ziele.')}</Text>
           <Button size="sm" variant="destructive" testID="delete" onPress={() => { setPick(present.map((tg) => tg.id)); setAsking(true) }}><Icon as={Trash2} size={13} tone="destructive" /><Text>{t('Entfernen …')}</Text></Button>
         </Card>
       ) : (

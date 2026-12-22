@@ -109,6 +109,25 @@ test('install without an offer does nothing; a second click while installing nei
   assert.equal(calls, 1)
 })
 
+test('Install while a background check runs waits for it, then installs', async () => {
+  let answer: (r: UpdateCheck | null) => void = () => {}
+  let installs = 0
+  const c = new UpdateController({
+    check: () => new Promise((r) => { answer = r }),
+    download: async () => null, mayRestart: async () => true, install: async () => { installs++; return null },
+  }, () => {})
+  const first = c.check(); answer(available('0.17.0')); await first
+  const background = c.check()
+  const clicks = [c.install(), c.install()]
+  answer(null) // the check itself fails (offline for a moment): the offer stays
+  await background
+  assert.deepEqual(await Promise.all(clicks), [true, false])
+  assert.equal(installs, 1)
+
+  const again = c.check(); answer({ state: 'none' }); await again
+  assert.equal(await c.install(), false, 'the offer is gone')
+})
+
 test('progress in percent, unknown without a total', () => {
   assert.equal(progressPercent(0, 100), 0)
   assert.equal(progressPercent(33, 100), 33)

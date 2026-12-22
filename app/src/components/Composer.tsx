@@ -46,6 +46,9 @@ const BTN = isWebDesktop ? 'h-7 w-7' : 'h-12 w-12'
 
 // RN-web gives a multiline field two rows; one row, growing with the text (field-sizing in PlatformShell.web.tsx).
 const WEB_ROWS = Platform.OS === 'web' ? ({ rows: 1 } as object) : {}
+// Set once the device's recognizer ended without a word (macOS with Dictation off): every composer
+// then uses Hermes right away instead of trying it again.
+let recognizerFailed = false
 
 /**
  * Text, images (gallery / camera), files (PDF, Office, text …), voice message, send — or stop while
@@ -78,7 +81,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // Live dictation: the words appear in the field while they are spoken (like the Claude apps). Where
   // no speech recognizer works (Firefox, a refused service), the microphone records a voice message.
   const dictation = useDictation()
-  const [canDictate, setCanDictate] = useState(dictation.available)
+  const [canDictate, setCanDictate] = useState(dictation.available && !recognizerFailed)
   // Otherwise Hermes' own speech to text fills the field (lib/hermes-dictation.ts).
   const live = useHermesDictation(rec)
   const listening = dictation.listening || live.phase === 'listening'
@@ -128,9 +131,12 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     if (live.phase === 'listening') {
       haptic('select')
       const secs = Math.round(rec.millis / 1000)
-      let audio: Upload | null
-      try { audio = await live.stop(onText) } catch (e) { toast(`${t('Aufnahme fehlgeschlagen')}: ${errText(e)}`, 'error'); return }
-      if (audio) { toast(t('Transkription nicht verfügbar, als Sprachnachricht gesendet'), 'error'); await send(audio, secs) }
+      let failed: Awaited<ReturnType<typeof live.stop>>
+      try { failed = await live.stop(onText) } catch (e) { toast(`${t('Aufnahme fehlgeschlagen')}: ${errText(e)}`, 'error'); return }
+      if (failed) {
+        toast(`${t('Transkription nicht verfügbar, als Sprachnachricht gesendet')}: ${errText(failed.error)}`, 'error')
+        await send(failed.audio, secs)
+      }
       return
     }
     try {
@@ -154,12 +160,13 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     const onText = (spoken: string) => { heard ||= !!spoken; setText(joinWords(before, spoken)) }
     const onEnd = (error?: string) => {
       if (heard) { if (error && error !== 'aborted' && error !== 'no-speech') toast(`${t('Diktat beendet')}: ${error}`, 'error'); return }
-      if (stoppedByUser.current || error === 'aborted') return
+      if (stoppedByUser.current) return
       // A long silence: nothing was said.
       if (Date.now() - startedAt > 3000 && (!error || error === 'no-speech')) { toast(t('Nichts gehört – Mikrofon prüfen'), 'error'); return }
       // Ended by itself right away without a word: the recognizer is not usable here (service refused,
       // offline, language missing; on a Mac with Dictation off the WebView ends without any error).
-      // From now on Hermes transcribes, starting with this take.
+      // WebKit may call that "aborted". From now on Hermes transcribes, starting with this take.
+      recognizerFailed = true
       setCanDictate(false)
       toggleLive()
     }

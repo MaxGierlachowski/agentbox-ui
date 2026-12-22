@@ -20,3 +20,5 @@ export const onShellEvent = <T,>(_name: string, _fn: (payload: T) => void) => ()
 export const checkAppUpdate = async (): Promise<UpdateCheck | null> => null
 export const downloadAppUpdate = async (): Promise<string | null> => 'not in the desktop app'
 export const installAppUpdate = async (): Promise<string | null> => 'not in the desktop app'
+export const openHtmlFrame = async (_html: string): Promise<string | null> => null
+export const closeHtmlFrame = (_url: string) => {}

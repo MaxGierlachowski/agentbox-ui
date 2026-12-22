@@ -44,3 +44,10 @@ test('a picker only for a list with providers', () => {
   assert.equal(usableOptions({ current: null, providers: [] }), null)
   assert.equal(usableOptions(OPTIONS), OPTIONS)
 })
+
+test('Settings → Agents: no default row, the models only', () => {
+  const rows = pickerRows(OPTIONS, { withDefault: false })
+  assert.equal(rows.filter((r) => r.kind === 'default').length, 0)
+  assert.equal(rows[0].kind, 'provider')
+  assert.equal(rows.filter((r) => r.kind === 'model').length, 5)
+})

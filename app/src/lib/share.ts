@@ -1,4 +1,4 @@
-// Hand-over from "Share → Agentbox UI" to the new-chat screen.
+// Hand-over from "Share → Agentbox" to the new-chat screen.
 export type SharedDraft = { text: string; imageUri: string | null; mimeType?: string }
 let draft: SharedDraft | null = null
 export const setSharedDraft = (d: SharedDraft) => { draft = d }

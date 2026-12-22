@@ -22,7 +22,7 @@ test('an app update goes first; "Später" then shows that the backend is older',
   const backend = page.getByTestId('backend-version-hint')
   await expect(backend).toBeVisible()
   await page.clock.fastForward(20_000)
-  await expect(update).toContainText('Agentbox UI 99.0.0 ist verfügbar')
+  await expect(update).toContainText('Agentbox 99.0.0 ist verfügbar')
   await expect(backend).toHaveCount(0)
   await page.getByTestId('app-update-later').click()
   await expect(update).toHaveCount(0)

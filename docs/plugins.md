@@ -24,8 +24,9 @@ Deep links: `/settings?section=plugins`, `/settings/plugins/<id>` (also in the d
 inside the home screen); in the demo `/demo?settings=plugins/<id>`.
 
 A switched-on plugin's tab appears in the desktop header (⌘5 … ⌘9, in header order) and in the ⌘K palette.
-On a phone or tablet the bottom bar keeps its four home tabs and gathers every plugin tab under one
-*Plugins* tab: it opens a bottom sheet listing them (selected while one of them is open). A card opens its detail: on a phone as a screen, on the desktop next to the
+On a phone or tablet the bottom bar keeps its four home tabs and gathers every plugin tab under the
+*More* tab ([ADR 0044](decisions/0044-artifacts.md)): it opens a bottom sheet with *Artifacts* in its first row,
+then the plugin tabs and *Manage plugins* (selected while one of them is open). A card opens its detail: on a phone as a screen, on the desktop next to the
 board. Cards move by the menu (right click on the desktop, long press on touch screens) or by dragging
 them onto another column (desktop).
 
@@ -301,7 +302,7 @@ not possible (`prepare()` should refuse them too).
 
 ### Host parts of bundled plugins ([ADR 0033](decisions/0033-paseo-as-a-bundled-plugin.md))
 
-A plugin **shipped with Agentbox UI** may add to the host itself: agents on the board, usage limits, library
+A plugin **shipped with Agentbox** may add to the host itself: agents on the board, usage limits, library
 targets, setup in Hermes. That code runs with the backend's rights, so it is never available to installed
 plugins: `validateManifest` refuses `host`, `host.*` capabilities and `consentNote` in a package, and the core
 never starts a host part of an installed plugin. The sandbox above is unchanged.
@@ -334,6 +335,15 @@ backend's configuration as fallback), `secret(key)`, `status(state, message)`, `
 ok|warn|error|pending|off, detail, action: { id, label } | null }`); the app shows them above the capabilities,
 and an action button calls `POST /api/plugins/:id/checks/:check/:action`, answered by `fix(check, action)`
 (`{ message? }`; throw for an error).
+
+A host part can also add **Settings sections of its own** ([ADR 0041](decisions/0041-plugin-settings-sections-and-paseo-config.md)):
+`sections: [{ id, label, description, icon, view(lang), action(id, input, actor) }]` in the handle. While the plugin
+runs they appear in Settings after *Agents* (`ext:<plugin>:<id>`). `view` returns a `PluginSectionView`
+(`shared/plugins.ts`: an optional notice with one button, groups of rows whose control is a `switch`, a `select`
+with an optional `custom` entry, a `button` or a `text` value; `row.input` is sent along with the action);
+`action` gets `{ value?, label?, …row.input }` and returns `{ message?, view? }` (throw with `status` for an error).
+Label and description are translation keys of the app. Settings → Paseo (`config-section.mjs`) is the
+reference.
 
 The bundled Paseo plugin (`server/plugins/paseo/`) is the reference: `host/source.mjs` (its agent source),
 `host/hermes-setup.mjs` (per-profile setup with ownership), `host/paseo-setup.mjs` (checks in Paseo).
@@ -397,6 +407,8 @@ Views take `?v=<viewVersion>&lang=de|en`.
 | DELETE | `/api/plugins/:id` | – | `{ ok }` (installed plugins only; bundled: 409) |
 | POST | `/api/plugins/:id/reload` | – | `PluginInfo` |
 | POST | `/api/plugins/:id/checks/:check/:action` | – | `{ ok, message?, plugin }` (a host part's "Set up"; 409 when the check has no such action) |
+| GET | `/api/plugins/:id/sections/:sid` | – | `PluginSectionView` (a host part's Settings section; 404 when it has none) |
+| POST | `/api/plugins/:id/sections/:sid/actions/:action` | `{ input }` | `{ ok, message?, view }` |
 | GET | `/api/plugins/:id/logs` | – | `{ logs: { at, level, message }[] }` (newest last, ≤ 200) |
 | POST | `/api/plugins/:id/oauth/start` | – | `{ url, redirectUri, expiresAt }` (the client opens `url`) |
 | GET | `/api/plugins/:id/oauth/callback` | `?code&state` (or `?error&state`) | an HTML page; **outside the auth gate**, only a valid, unused state counts (else 400) |

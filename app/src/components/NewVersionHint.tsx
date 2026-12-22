@@ -33,7 +33,7 @@ export function NewVersionHint() {
     const installing = update.phase === 'installing'
     return (
       <Floating>
-        <Notice tone="info" icon={Download} title={t('Agentbox UI {version} ist verfügbar', { version: offer.version })} testID="app-update-hint">
+        <Notice tone="info" icon={Download} title={t('Agentbox {version} ist verfügbar', { version: offer.version })} testID="app-update-hint">
           <Text className="text-xs leading-4 text-muted-foreground">
             {installing
               ? (update.progress == null ? t('Update wird geladen …') : t('Update wird geladen … {percent} %', { percent: update.progress }))

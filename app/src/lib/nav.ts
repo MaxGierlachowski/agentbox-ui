@@ -12,11 +12,18 @@ export type Layout = 'phone' | 'tablet' | 'desktop'
 /** Breakpoints (window width in dp/px): tablet = two columns side by side, desktop = four + split. */
 export const layoutFor = (width: number): Layout => (width >= 1024 ? 'desktop' : width >= 700 ? 'tablet' : 'phone')
 
-export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string } | { kind: 'plugin'; plugin: string; item: string }
+export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?: boolean } | { kind: 'artifacts'; wide?: boolean } | { kind: 'plugin'; plugin: string; item: string }
 /** Settings' sections (components/settings/): the left column on the desktop, the list on a phone. */
-export const SETTINGS_SECTIONS = ['general', 'board', 'projects', 'bot', 'notifications', 'connection', 'plugins', 'about'] as const
-export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
-export const isSettingsSection = (s: unknown): s is SettingsSection => SETTINGS_SECTIONS.includes(s as SettingsSection)
+export const SETTINGS_SECTIONS = ['general', 'board', 'projects', 'bot', 'agents', 'notifications', 'connection', 'plugins', 'about'] as const
+export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]
+/** A section a running plugin adds (ADR 0041): `ext:<plugin>:<section>`. */
+export type PluginSettingsSection = `ext:${string}`
+export type SettingsSection = BuiltinSettingsSection | PluginSettingsSection
+const EXT_SECTION = /^ext:[a-z0-9][\w-]*:[a-z][\w-]*$/
+export const isPluginSection = (s: unknown): s is PluginSettingsSection => typeof s === 'string' && EXT_SECTION.test(s)
+export const isSettingsSection = (s: unknown): s is SettingsSection => SETTINGS_SECTIONS.includes(s as BuiltinSettingsSection) || isPluginSection(s)
+/** `ext:<plugin>:<section>` → its parts. */
+export const pluginSectionOf = (s: PluginSettingsSection) => { const [, plugin, section] = s.split(':'); return { plugin, section } }
 /** Settings open in the wide layout: a section, or one plugin's settings inside Plugins. */
 export type SettingsNav = { section: SettingsSection; plugin?: string }
 type Nav = { pane: Pane; overlay: 'search' | 'new' | null; settings: SettingsNav | null }
@@ -69,6 +76,21 @@ export function showThread(id: string, opts: { replace?: boolean; highlight?: nu
 export function showAgents(sessionId: string, agent?: string) {
   if (isWide()) { openThread(sessionId); set({ pane: { kind: 'agents', agent }, settings: null }); return }
   router.push({ pathname: '/agents/[id]', params: agent ? { id: sessionId, agent } : { id: sessionId } })
+}
+
+/** The artifacts of a chat (ADR 0044): the pane next to the board (wide), a screen (phone). */
+export function showArtifacts(sessionId: string) {
+  if (isWide()) { openThread(sessionId); set({ pane: { kind: 'artifacts' }, settings: null }); return }
+  router.push({ pathname: '/artifacts/[id]', params: { id: sessionId } })
+}
+
+/**
+ * The message an artifact came from: its chat, scrolled to the message and marked. A Chat-tab chat opens in the
+ * Chat tab, a board chat in the board's thread (from the Chat tab: on the board).
+ */
+export function showArtifactSource(sessionId: string, msgId: number) {
+  if (!isQuick(sessionId) && getState().tab === 'chat') showTab('board')
+  showThread(sessionId, { highlight: msgId })
 }
 
 /**

@@ -137,6 +137,51 @@ describe('host parts of bundled plugins', () => {
     assert.equal(reasons.filter((r) => r === 'disabled').length, 1, 'stopping the backend is not switching off');
   });
 
+  test('a Settings section of its own (ADR 0041): listed while it runs, view cleaned, actions routed, gone when off', async () => {
+    const calls = [];
+    const hostPart = {
+      async start() {
+        return {
+          stop() {},
+          sections: [{
+            id: 'cfg', label: 'HP config', description: 'Its own section', icon: 'bot',
+            view: (lang) => ({ notice: { tone: 'weird', title: `lang ${lang}` }, groups: [{ id: 'g', title: 'G', rows: [
+              { id: 'a', label: 'A', control: { kind: 'switch', value: 1, action: 'flip' }, input: { provider: 'x', bad: { nested: true } } },
+              { id: 'b', label: 'B', control: { kind: 'select', value: 'm1', action: 'pick', options: [{ value: 'm1' }], custom: { label: 'Own …' } } },
+              { id: 'c', label: 'C', control: { kind: 'evil', action: 'x' } },
+              { id: 'd', label: 'D', control: { kind: 'button', label: 'Go', action: 'Bad Action' } },
+            ] }] }),
+            action: async (id, input, actor) => { calls.push([id, input, actor]); if (id === 'boom') throw Object.assign(new Error('nope'), { status: 409 }); return { message: 'flipped' }; },
+          }, { id: '../bad', label: 'x', view: () => ({}) }],
+        };
+      },
+    };
+    const { c } = core({ hostPart });
+    await c.startAll();
+    const info = (await c.handle('GET', '/api/plugins', null)).body.plugins.find((p) => p.id === 'hp');
+    assert.deepEqual(info.sections, [{ id: 'cfg', label: 'HP config', description: 'Its own section', icon: 'bot' }]);
+    const v = (await c.handle('GET', '/api/plugins/hp/sections/cfg', null, { query: new URLSearchParams('lang=de') })).body;
+    assert.equal(v.notice.tone, 'default');
+    const rows = v.groups[0].rows;
+    assert.deepEqual(rows[0].control, { kind: 'switch', value: true, action: 'flip' });
+    assert.deepEqual(rows[0].input, { provider: 'x' });
+    assert.deepEqual(rows[1].control.options, [{ value: 'm1', label: 'm1' }]);
+    assert.equal(rows[2].control, undefined);
+    assert.equal(rows[3].control, undefined);
+    const r = await c.handle('POST', '/api/plugins/hp/sections/cfg/actions/flip', { input: { value: true, provider: 'x' } }, { actor: 'max' });
+    assert.equal(r.status, 200);
+    assert.equal(r.body.message, 'flipped');
+    assert.ok(r.body.view.groups.length);
+    assert.deepEqual(calls[0].slice(0, 2), ['flip', { value: true, provider: 'x' }]);
+    assert.equal((await c.handle('POST', '/api/plugins/hp/sections/cfg/actions/boom', {})).status, 409);
+    assert.equal((await c.handle('GET', '/api/plugins/hp/sections/other', null)).status, 404);
+    await c.handle('PUT', '/api/plugins/hp', { enabled: false });
+    const off = (await c.handle('GET', '/api/plugins', null)).body.plugins.find((p) => p.id === 'hp');
+    assert.equal(off.sections, undefined);
+    assert.notEqual((await c.handle('GET', '/api/plugins/hp/sections/cfg', null)).status, 200);
+    await c.stopAll();
+  });
+
   test('off by default: the host part never starts; an installed package never gets one', async () => {
     let started = 0;
     const hostPart = { async start() { started++; return { stop() {} }; } };

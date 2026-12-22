@@ -1,5 +1,5 @@
 // The host part of the Paseo plugin (ADR 0033): started when the plugin is switched on, stopped when it is
-// switched off. Nothing of Paseo is imported before start(): Agentbox UI without the plugin loads no Paseo code
+// switched off. Nothing of Paseo is imported before start(): Agentbox without the plugin loads no Paseo code
 // and no Paseo package (@getpaseo/client is an optional dependency, imported when the daemon is first reached).
 //
 // On start it registers
@@ -69,7 +69,7 @@ export default {
       const pp = ownership.sameUser ? paseoPlugins(conf.paseoHome) : null;
       const cli = findPaseoCli();
       for (const [key, p] of Object.entries(PASEO_PLUGINS)) {
-        out.push(pluginCheckRow(key, p, { ownership, pp, mcpMode: source.paseo.mode, mcpConnected: st.connected, accountsPool: source.accounts.pool(), cli }));
+        out.push(pluginCheckRow(key, p, { ownership, pp, mcpMode: source.paseo.mode, mcpConnected: st.connected, accountsPool: source.accounts.pool(), accountsPending: source.accounts.pending, cli }));
       }
       if (setup) {
         for (const [home, s] of setup.status) {
@@ -82,8 +82,42 @@ export default {
       return out;
     };
 
+    // Settings → Paseo (ADR 0041): Paseo's config through its own client API. The daemon connection of the agent
+    // source when it has one, else a short-lived one of its own (paseo-mcp mode, or not connected yet).
+    const sections = [];
+    if (api.granted('host.agents')) {
+      const { createConfigSection } = await import('../config-section.mjs');
+      let own = null;
+      const client = async () => {
+        if (source.paseo.client && source.paseo.daemonOk) return source.paseo.client;
+        if (own) return own;
+        const { createPaseoClient } = await import('@getpaseo/client');
+        const quiet = { trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {}, child() { return quiet; } };
+        const c = createPaseoClient({ url: conf.url, clientId: 'hermes-ui-settings', connectTimeoutMs: 8000, logger: quiet });
+        try { await c.connect(); } catch (err) { throw Object.assign(new Error(`Paseo daemon not reachable (${conf.url}): ${err.message}`), { status: 503 }); }
+        own = c;
+        return c;
+      };
+      // A copy of the daemon's config.json before each write (last 10), when it is ours to read.
+      const backup = () => {
+        const src = path.join(conf.paseoHome, 'config.json');
+        try {
+          const dir = path.join(api.dataDir, 'config-backups');
+          fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+          const file = path.join(dir, `config-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
+          fs.copyFileSync(src, file);
+          fs.chmodSync(file, 0o600);
+          for (const old of fs.readdirSync(dir).filter((f) => f.startsWith('config-')).sort().slice(0, -10)) fs.rmSync(path.join(dir, old), { force: true });
+          return file;
+        } catch (err) { api.log.warn(`paseo config: no backup of ${src} (${err.code || err.message})`); return null; }
+      };
+      sections.push(createConfigSection({ client, backup, log: { info: (m) => api.log.info(m), warn: (m) => api.log.warn(m) } }));
+      disposers.push(() => { const c = own; own = null; return c?.close?.(); });
+    }
+
     return {
       checks,
+      sections,
       async fix(check, action) {
         if (PASEO_PLUGINS[check] && action === 'install') {
           const cli = findPaseoCli();

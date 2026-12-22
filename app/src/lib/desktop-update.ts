@@ -37,7 +37,7 @@ export function startUpdateChecks(): () => void {
 /** The user asked (menu, Settings → About): check now and say what came out; a found update shows the notice. */
 export async function checkForUpdates() {
   const r = await updates.check(true)
-  if (r === 'none') toast(t('Agentbox UI ist aktuell'), 'success')
+  if (r === 'none') toast(t('Agentbox ist aktuell'), 'success')
   else if (r === 'off') toast(t('Updates sind in dieser Version nicht eingerichtet'), 'info')
   else if (r === 'failed') toast(t('Suche nach Updates fehlgeschlagen'), 'error')
 }

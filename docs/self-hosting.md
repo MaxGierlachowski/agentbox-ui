@@ -1,6 +1,6 @@
 # Self-hosting
 
-Agentbox UI runs on the same machine as Hermes Agent. You run the backend there. It serves the web app
+Agentbox runs on the same machine as Hermes Agent. You run the backend there. It serves the web app
 itself; a static copy of the web app can also live on any other host. See also [architecture.md](architecture.md) and [security.md](security.md).
 
 ## Requirements
@@ -164,7 +164,7 @@ instead of failing silently.
 
 ```ini
 [Unit]
-Description=Agentbox UI backend
+Description=Agentbox backend
 After=network-online.target
 
 [Service]
@@ -190,7 +190,7 @@ Make sure `node` on the unit's `PATH` is version 24 or newer; otherwise put its 
 
 ## Updating
 
-A backend running from a git checkout looks for a new release once a day and puts "Agentbox UI X.Y.Z is
+A backend running from a git checkout looks for a new release once a day and puts "Agentbox X.Y.Z is
 available" into the inbox (`AGENTBOX_UI_UPDATE_CHECK=off` to stop it). One command updates it
 ([ADR 0039](decisions/0039-updating-a-self-hosted-backend.md)):
 

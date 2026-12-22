@@ -60,7 +60,7 @@ export class FcmSender {
     const message = {
       token,
       data,
-      notification: { title: payload.title || 'Agentbox UI', body: payload.body || '' },
+      notification: { title: payload.title || 'Agentbox', body: payload.body || '' },
       android: {
         priority: urgent ? 'HIGH' : 'NORMAL',
         ttl: `${ttl}s`,

@@ -1,8 +1,8 @@
 {
   "name": "agentbox-ui-monorepo",
-  "version": "0.17.1",
+  "version": "0.19.1",
   "private": true,
-  "description": "Agentbox UI: a Kanban board for Hermes Agent sessions. Backend (server/), the app for web, iOS, Android and desktop (app/, desktop-app/), shared TypeScript (shared/).",
+  "description": "Agentbox: a Kanban board for Hermes Agent sessions. Backend (server/), the app for web, iOS, Android and desktop (app/, desktop-app/), shared TypeScript (shared/).",
   "type": "module",
   "license": "MIT",
   "engines": { "node": ">=24" },

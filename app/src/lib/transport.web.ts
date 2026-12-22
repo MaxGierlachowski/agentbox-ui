@@ -207,5 +207,5 @@ export async function closeTransport() {
 }
 
 export const isTransportError = (e: unknown) => e instanceof TransportError
-export const deviceName = () => `${isDesktop ? 'Desktop app' : 'Browser'} · Agentbox UI`
-export const libraryInfo = () => (isDesktop ? 'Agentbox UI desktop (Tauri 2) · web transport' : 'Agentbox UI web (react-native-web) · fetch / iroh-fetch WASM')
+export const deviceName = () => `${isDesktop ? 'Desktop app' : 'Browser'} · Agentbox`
+export const libraryInfo = () => (isDesktop ? 'Agentbox desktop (Tauri 2) · web transport' : 'Agentbox web (react-native-web) · fetch / iroh-fetch WASM')

@@ -35,7 +35,8 @@ before(async () => {
     NODE_OPTIONS: `--import=${HOOK}`,
   }, {
     sessions: [{ id: 's1', title: 'Fix the build', messages: [{ role: 'user', content: 'fix it' }, { role: 'assistant', content: 'on it' }] }],
-    home: (tmp) => fs.mkdirSync(path.join(tmp, 'hermes', 'profiles', 'bot'), { recursive: true }),
+    // A bot profile without a config.yaml yet (a SOUL.md makes it a profile for Hermes): the setup writes one.
+    home: (tmp) => { fs.mkdirSync(path.join(tmp, 'hermes', 'profiles', 'bot'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'hermes', 'profiles', 'bot', 'SOUL.md'), 'A bot.\n'); },
   });
 });
 after(async () => { await srv?.stop(); });

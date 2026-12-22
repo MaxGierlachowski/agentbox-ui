@@ -119,3 +119,12 @@ async function updateStep(command: 'update_download' | 'update_install'): Promis
 export const downloadAppUpdate = () => updateStep('update_download')
 /** Installs the downloaded update, then the app restarts. Resolves with an error message if it fails. */
 export const installAppUpdate = () => updateStep('update_install')
+
+/**
+ * The HTML preview's frame (ADR 0044): the shell keeps the sandboxed document in memory and returns the URL of its
+ * own scheme (`agentbox-frame://localhost/<random id>`, served once, with the page's CSP and `sandbox` as headers),
+ * so the page's inline scripts run without the app's policy. Null in a browser and where the shell cannot do it
+ * (then the frame keeps srcdoc). `closeHtmlFrame` drops a document that was never loaded.
+ */
+export const openHtmlFrame = (html: string) => invoke<string | null>('html_frame_open', { html })
+export const closeHtmlFrame = (url: string) => { void invoke('html_frame_close', { url }) }

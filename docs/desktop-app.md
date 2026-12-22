@@ -9,7 +9,7 @@ window, plus what a browser tab cannot do: a menu bar, a tray icon, a global sho
 Keychain, launch at login, and optionally the backend itself, so one app contains everything.
 
 ```
- Agentbox UI.app
+ Agentbox.app
 ┌──────────────────────────────────────────────────────────────┐
 │ WKWebView: the app's web export                               │
 │   board · split chat · inbox · ⌘K       ── HTTP + token ──┐   │
@@ -21,11 +21,12 @@ Keychain, launch at login, and optionally the backend itself, so one app contain
 
 ## Install
 
-The DMG (`Agentbox-UI-v<version>-aarch64.dmg`, attached to the `vX.Y.Z` releases) is ad-hoc signed, not
-notarized yet. macOS refuses to open it with a double click: **right-click the app → Open → Open**, once.
-(Or `xattr -dr com.apple.quarantine "/Applications/Agentbox UI.app"`.)
+The DMG (`Agentbox-v<version>-aarch64.dmg`, attached to the `vX.Y.Z` releases) is signed with a
+Developer ID and notarized: open it and drag the app to *Applications*. Builds made without the signing
+secrets (forks, local builds) are ad-hoc signed; macOS refuses to open those with a double click:
+**right-click the app → Open → Open**, once (or `xattr -dr com.apple.quarantine "/Applications/Agentbox.app"`).
 
-Coming from *Hermes UI.app* (up to 0.8.0): install *Agentbox UI.app* and delete the old app. Both have
+Coming from *Hermes UI.app* (up to 0.8.0) or *Agentbox UI.app* (up to 0.18.0): install *Agentbox.app* and delete the old app. Both have
 the same bundle id, so pairing, settings, data and permissions carry over
 ([legacy-identifiers.md](legacy-identifiers.md)); quit the old app first, it uses the same port.
 
@@ -58,7 +59,7 @@ opens its chat.
 
 **Unsigned builds and remembered decisions.** macOS remembers these decisions (and Keychain access) per
 code signature. A plain ad-hoc signature changes with every build, so every new build would ask again.
-`scripts/sign-adhoc.sh` (part of `npm run build`) signs ad hoc with the bundle identifier as the
+`scripts/sign-adhoc.sh` (part of `npm run build`) signs ad hoc when no Developer ID is set, with the bundle identifier as the
 designated requirement, so decisions survive rebuilds. They are still lost when the identifier or the
 signing changes, e.g. the first time a Developer ID build replaces an ad-hoc one. To test the dialogs
 again:
@@ -66,7 +67,7 @@ again:
 ```bash
 tccutil reset Microphone io.github.hermes-ui.desktop
 tccutil reset Camera io.github.hermes-ui.desktop
-# notifications: System Settings → Notifications → Agentbox UI (remove or toggle)
+# notifications: System Settings → Notifications → Agentbox (remove or toggle)
 ```
 
 `/demo?selftest=microphone` (or `camera`) asks for the device right after start, e.g.
@@ -179,6 +180,9 @@ The bundle version and the DMG's name come from `src-tauri/tauri.conf.json` (kee
   connections to `127.0.0.1`, HTTPS / WSS (iroh relays), and `blob:` / `data:` (reading back the app's own
   in-memory files; without them `fetch(blob:)` failed, which broke voice messages in the early builds)
   and nothing else.
+- HTML artifacts: the preview's sandboxed frame loads from `agentbox-frame://localhost/<id>`, a scheme registered on
+  WebKit directly, not through Tauri, so it is a remote IPC origin without any capability; the CSP's only frame
+  source is that scheme ([ADR 0044](decisions/0044-artifacts.md#scripts-in-the-desktop-app-amendment-2026-12-22)).
 - The backend answers CORS only for `tauri://localhost` (and `AGENTBOX_UI_CORS_ORIGINS`), and only with the
   Bearer token: no cookies across origins.
 - Updates install only with a valid signature of the maintainer's updater key, bound to the announced version

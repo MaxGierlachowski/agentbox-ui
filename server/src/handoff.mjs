@@ -19,9 +19,9 @@ const FILES = ['plugin.yaml', '__init__.py'];
 
 const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
 
-/** Copies the plugin into <home>/plugins/agentbox-labels where it is missing or outdated. Returns whether it changed. */
-export function placePlugin(home, src = PLUGIN_SRC) {
-  const dest = path.join(home, 'plugins', PLUGIN);
+/** Copies a bundled Hermes plugin (default: agentbox-labels) into <home>/plugins/<name> where it is missing or outdated. Returns whether it changed. */
+export function placePlugin(home, src = PLUGIN_SRC, name = PLUGIN) {
+  const dest = path.join(home, 'plugins', name);
   const stale = FILES.filter((f) => read(path.join(src, f)) !== read(path.join(dest, f)));
   if (!stale.length) return false;
   fs.mkdirSync(dest, { recursive: true });
@@ -29,7 +29,42 @@ export function placePlugin(home, src = PLUGIN_SRC) {
   return true;
 }
 
-const enabledIn = (cfg) => [].concat(cfg?.plugins?.enabled || []).includes(PLUGIN);
+const enabledIn = (cfg, name = PLUGIN) => [].concat(cfg?.plugins?.enabled || []).includes(name);
+
+/** `hermes plugins enable <name>`. Hermes refuses while config.yaml changes under it ("retry"): a few tries. */
+async function enablePlugin(run, name, retryMs) {
+  for (let i = 0; ; i++) {
+    try { await run(['plugins', 'enable', name]); return; } catch (err) {
+      if (i >= 3 || !/retry/i.test(err.message)) throw err;
+      await new Promise((r) => setTimeout(r, retryMs * (i + 1)));
+    }
+  }
+}
+
+export const CONSULT_PLUGIN_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'hermes-plugin', 'agentbox-consult');
+
+/**
+ * The read-only plugin of Ace's helpers (ADR 0043) in the profile `home`: its files, switched on, loaded into the
+ * running gateway (`reload`; an enable does that itself). `busy`: a helper runs in that profile, and loading the
+ * plugin again would leave its hook out for a moment, so an outdated copy is not replaced now. Throws when it is not
+ * in place. Returns whether something changed.
+ */
+export async function ensureConsultPlugin({ home, run, reload, busy = false, src = CONSULT_PLUGIN_SRC, retryMs = 1500 }) {
+  const name = path.basename(src);
+  const on = () => {
+    const doc = parseHermesDoc(read(path.join(home, 'config.yaml')) ?? '', { keepSourceTokens: true });
+    if (doc.errors.length) throw new Error(`config.yaml does not parse: ${doc.errors[0].message}`);
+    const p = doc.toJSON()?.plugins;
+    return enabledIn({ plugins: p }, name) && ![].concat(p?.disabled || []).includes(name);
+  };
+  const stale = FILES.some((f) => read(path.join(src, f)) !== read(path.join(home, 'plugins', name, f)));
+  if (stale && busy) throw new Error('the plugin is updated once the open question to this profile is answered');
+  const placed = placePlugin(home, src, name);
+  if (on()) { if (placed) await reload(home); return placed; }
+  await enablePlugin(run, name, retryMs);
+  if (!on()) throw new Error(`${name} is not enabled in config.yaml`);
+  return true;
+}
 
 /**
  * @param {{ home: string, profiles: { name: string, labels: string[] }[], run: (args: string[]) => Promise<string>, src?: string, retryMs?: number }} o
@@ -48,14 +83,7 @@ export async function ensureHandoff({ home, profiles, run, src = PLUGIN_SRC, ret
 
   let changed = placePlugin(home, src);
   if (!enabledIn(cfg)) {
-    // Hermes refuses an enable while config.yaml changes under it (another writer, e.g. the MCP registration):
-    // "…changed while preparing publication; retry". A few tries, a moment apart.
-    for (let i = 0; ; i++) {
-      try { await run(['plugins', 'enable', PLUGIN]); break; } catch (err) {
-        if (i >= 3 || !/retry/i.test(err.message)) return { status: 'error', error: err.message.split('\n').pop().slice(0, 300), changed };
-        await new Promise((r) => setTimeout(r, retryMs * (i + 1)));
-      }
-    }
+    try { await enablePlugin(run, PLUGIN, retryMs); } catch (err) { return { status: 'error', error: err.message.split('\n').pop().slice(0, 300), changed }; }
     changed = true;
   }
   // Read again: `hermes plugins enable` rewrote config.yaml.

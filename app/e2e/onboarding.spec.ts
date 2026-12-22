@@ -72,7 +72,7 @@ for (const form of ['desktop', 'phone'] as const) {
     const ctx = await browser.newContext({ ...FORMS[form], locale: 'de-DE', baseURL, colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' })
     const page = await ctx.newPage()
     await page.goto('/demo?tour=1')
-    const tabs = ['tab-board', 'tab-chat', 'tab-inbox', 'tab-library', form === 'phone' ? 'tab-plugins' : 'tab-plugin:']
+    const tabs = ['tab-board', 'tab-chat', 'tab-inbox', 'tab-library', form === 'phone' ? 'tab-more' : 'tab-plugin:']
     for (const [i, id] of tabs.entries()) {
       await expect(page.getByTestId(`tour-step-${i + 1}`)).toBeVisible({ timeout: 20_000 })
       // The coach mark's arrow side faces the tab: under a header tab, above a bottom tab.
@@ -103,9 +103,12 @@ test('without plugins the fifth step points at Settings; Esc skips', async ({ br
   for (let i = 0; i < 4; i++) await page.getByTestId('tour-next').click()
   await expect(page.getByTestId('tour-step-5')).toBeVisible()
   const gear = (await page.getByTestId('header-settings').boundingBox())!
-  const mark = (await page.getByTestId('tour-step-5').boundingBox())!
-  expect(mark.x + mark.width).toBeGreaterThan(gear.x)
-  expect(mark.x + mark.width).toBeLessThanOrEqual(1440 - 16 + 0.5)
+  // The coach mark moves there a frame or more after the step changed: it measures its target first.
+  await expect(async () => {
+    const mark = (await page.getByTestId('tour-step-5').boundingBox())!
+    expect(mark.x + mark.width).toBeGreaterThan(gear.x)
+    expect(mark.x + mark.width).toBeLessThanOrEqual(1440 - 16 + 0.5)
+  }).toPass({ timeout: 5_000 })
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('tour')).toHaveCount(0)
   await ctx.close()
