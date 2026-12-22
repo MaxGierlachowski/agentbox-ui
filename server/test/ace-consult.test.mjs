@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fakeHermesSchema } from './helpers/server.mjs';
 import { SystemBot, buildPrompt, parseAction } from '../src/system-bot.mjs';
-import { APPROVAL_WAIT_MAX, ConsultError, Consults, RECOVER_GRACE, buildPolicy, readSession } from '../src/ace-consult.mjs';
+import { APPROVAL_WAIT_MAX, ConsultError, Consults, RECOVER_GRACE, buildPolicy, canAskAgain, readSession, requestOf } from '../src/ace-consult.mjs';
 import { ensureConsultPlugin } from '../src/handoff.mjs';
 import { normalize } from '../src/settings.mjs';
 import { evaluate, replayPrompt } from '../src/ace-replay.mjs';
@@ -29,7 +29,7 @@ const CACHE = { billing: tools('get_invoice', 'refund_invoice'), 'agentbox-ui': 
 /** A bot with Consults over a fake io; `w.replies` is what "the model" of Ace says per run. */
 function world(t, { cfg = {}, dir = tmp(t), state = {} } = {}) {
   const home = profileHome(path.join(dir, 'support'), { config: CONFIG, cache: CACHE });
-  const w = { now: Date.parse('2026-06-15T12:00:00Z'), runs: [], replies: [], posts: [], created: [], armed: [], sent: [], stopped: [], up: true, running: new Set(), dir, home, readyError: null, armAnswer: null, ...state };
+  const w = { now: Date.parse('2026-06-15T12:00:00Z'), runs: [], replies: [], posts: [], created: [], armed: [], sent: [], stopped: [], lapsed: [], unseen: [], again: [], up: true, running: new Set(), dir, home, readyError: null, armAnswer: null, ...state };
   const settings = normalize({ systemBot: { enabled: true, debounceSeconds: 0, quietHours: null, autonomy: 'full', ...cfg } });
   w.settings = settings;
   const boot = () => {
@@ -46,7 +46,7 @@ function world(t, { cfg = {}, dir = tmp(t), state = {} } = {}) {
       served: 'support',
       recipients: () => [{ name: 'support', title: 'Support bot', description: 'Knows the billing data' }, { name: 'ops', title: null, description: '' }],
       home: () => { if (w.gone) throw new Error('no Hermes profile support'); return home; },
-      project: (input) => { if (input && input !== 'garden') throw Object.assign(new Error('no project "x". Projects: Default, Garden'), { status: 404 }); return input ? { id: 'garden', name: 'Garden', folder: '/tmp/garden' } : { id: 'default', name: 'Default', folder: null }; },
+      project: (input) => { if (input === 'default') input = null; if (input && input !== 'garden') throw Object.assign(new Error('no project "x". Projects: Default, Garden'), { status: 404 }); return input ? { id: 'garden', name: 'Garden', folder: '/tmp/garden' } : { id: 'default', name: 'Default', folder: null }; },
       ready: async () => { if (w.readyError) throw new Error(w.readyError); },
       create: async (o) => { w.created.push(o); return w.sameSession || `h-${w.created.length}`; },
       arm: async (id, policy) => { w.armed.push({ id, policy }); if (w.armAnswer instanceof Error) throw w.armAnswer; return w.armAnswer || { ok: true, version: 1, session_id: id }; },
@@ -54,6 +54,7 @@ function world(t, { cfg = {}, dir = tmp(t), state = {} } = {}) {
       resume: async (id) => { if (!w.up) throw new Error('not connected'); return { running: w.running.has(id) }; },
       stop: async (id, ended) => { w.stopped.push({ id, ended }); },
       connected: () => w.up,
+      lapsed: (c, r, o) => { if (!o?.restored) w.lapsed.push([c.id, r.promptId]); }, unseen: (c) => w.unseen.push(c.id), again: (id, ok) => w.again.push([id, ok]),
     });
   };
   boot();
@@ -223,7 +224,7 @@ test('time: run time ends it, an approval stops the clock, an unanswered approva
   w.consults.complete('h-2', { text: 'I could not.' });
   assert.equal(d.status, 'approval-open');
   assert.equal(d.answer, 'I could not.');
-  assert.deepEqual(w.consults.context(d.id).approvalsAsked, [{ what: 'refund', result: 'nobody answered' }]);
+  assert.deepEqual(w.consults.context(d.id).approvalsAsked, [{ what: 'refund', result: 'ran out unanswered, nothing executed; the user has it in the inbox with a button to ask again' }]);
   const e = await w.ask({ question: 'Three?' });
   w.consults.request('h-3', 'p3', 'refund');
   w.now += APPROVAL_WAIT_MAX;
@@ -300,6 +301,53 @@ test('an answer is read although Hermes is writing at that moment', async (t) =>
   await once(writer.stdout, 'data');
   assert.equal(readSession(home, 'h-1').reply, 'Paid in May.');
   await once(writer, 'close');
+});
+
+test('an approval that ran out is handed over once; asked again in vain it can be asked once more, within every other limit', async (t) => {
+  const w = world(t);
+  const c = await w.ask({ context: 'Order 7' });
+  const text = 'A helper of Ace wants to run mcp__billing__refund_invoice with {"id": 7}. It was asked: Is invoice 7 paid?';
+  w.consults.request('h-1', 'p1', text);
+  w.consults.settled('h-1', 'p1', 'expired');
+  w.consults.settled('h-1', 'p1', 'expired');
+  assert.throws(() => w.consults.askAgain(c.id), code(/still working/, 'open'));
+  w.consults.complete('h-1', { text: 'Not refunded.' });
+  assert.deepEqual([c.status, w.lapsed], ['approval-open', [[c.id, 'p1']]]);
+  await w.tick();
+  assert.match(w.runs[0].prompt, /ran out unanswered, nothing executed/);
+  assert.deepEqual(w.unseen, [c.id]);
+  w.readyError = 'plugins are managed';
+  const a = w.consults.askAgain(c.id);
+  await w.consults.starting;
+  assert.deepEqual([a.status, a.context, w.again], ['refused', 'Order 7', [[c.id, true], [c.id, false]]]);
+  assert.ok(canAskAgain(c));
+  w.readyError = null;
+  w.settings.systemBot.consult.perDay = 0;
+  assert.throws(() => w.consults.askAgain(c.id), code(/switched off/, 'limit'));
+  assert.ok(canAskAgain(c), 'a refusal uses nothing up');
+  w.settings.systemBot.consult.perDay = 10;
+  w.settings.systemBot.autonomy = 'cautious';
+  assert.throws(() => w.consults.askAgain(c.id), code(/cautious/, 'limit'));
+  w.settings.systemBot.autonomy = 'normal';
+  w.consults.askAgain(c.id);
+  await w.consults.starting;
+  assert.match(w.sent.at(-1).text, /no approval[\s\S]*refund_invoice/);
+  assert.throws(() => w.consults.askAgain(c.id), code(/asked again already/, 'again'));
+  assert.throws(() => w.consults.askAgain('nope'), code(/not kept/, 'gone'));
+  assert.deepEqual(requestOf(text), { tool: 'billing: refund_invoice', args: '{"id": 7}' });
+  assert.deepEqual(requestOf('something else'), { tool: null, args: 'something else' });
+});
+
+test('an answer Hermes refuses as too late: the request counts as run out, not as allowed', async (t) => {
+  const w = world(t);
+  const c = await w.ask();
+  w.consults.request('h-1', 'p1', 'x');
+  w.consults.settled('h-1', 'p1', 'allowed');
+  w.consults.complete('h-1', { text: 'Not done.' });
+  assert.equal(c.status, 'answered');
+  w.consults.tooLate('h-1', 'p1');
+  w.consults.tooLate('h-1', 'p1');
+  assert.deepEqual([c.status, c.requests[0].state, w.lapsed.length], ['approval-open', 'expired', 1]);
 });
 
 test('a profile renamed or deleted while its helper runs: the question ends and Ace is told', async (t) => {

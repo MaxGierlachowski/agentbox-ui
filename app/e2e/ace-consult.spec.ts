@@ -89,6 +89,24 @@ for (const form of forms) test.describe(form, () => {
     await expect(page.getByText('Ace · Helfer (Support-Bot)').filter({ visible: true })).toHaveCount(0)
   })
 
+  test('an approval that ran out stays in the inbox; asking again leads to a new approval', async ({ page }) => {
+    await open(page, 'bot=helper&tab=inbox')
+    const row = page.getByTestId('inbox-lapsed-demo-lapsed').filter({ visible: true })
+    await row.scrollIntoViewIfNeeded()
+    await expect(row).toContainText('Ace · Helfer (Rechnungs-Bot)')
+    await expect(row).toContainText('abgelaufen')
+    await expect(row).toContainText('Hat gefragt: Ging die Erinnerung zu Rechnung 2026-121 raus?')
+    await expect(row).toContainText('billing: send_reminder')
+    await expect(row).toContainText('{"invoice":"2026-121"}')
+    await expect(row).toContainText('Nicht ausgeführt.')
+    await row.getByTestId('inbox-ask-again').click()
+    await expect(row.getByTestId('inbox-ask-again')).toHaveCount(0)
+    await expect(row).toContainText('Die Frage wurde noch einmal gestellt.')
+    const fresh = page.getByTestId('inbox-open').filter({ visible: true })
+    await expect(fresh).toContainText('Ein Helfer von Ace möchte send_reminder ausführen')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  })
+
   for (const scheme of ['light', 'dark'] as const) test(`${scheme}: screenshots of the log, the limits, the project and the inbox`, async ({ page }, info) => {
     test.skip(!process.env.SHOTS_DIR, 'only with SHOTS_DIR')
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: 'reduce' })
@@ -101,5 +119,7 @@ for (const form of forms) test.describe(form, () => {
     }
     await open(page, 'bot=helper&tab=inbox')
     await shot('inbox')
+    await page.getByTestId('inbox-lapsed-demo-lapsed').filter({ visible: true }).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    await shot('lapsed')
   })
 })

@@ -6,7 +6,7 @@ import { RefreshControl, ScrollView, View, Pressable } from 'react-native'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { showPluginItem, showThread } from '@/lib/nav'
-import { AlarmClock, Bot, Check, CheckCheck, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, ExternalLink, MessageSquareShare, Puzzle, ShieldAlert, SquareTerminal, TriangleAlert, Webhook, X, type LucideIcon } from 'lucide-react-native'
+import { AlarmClock, Bot, Check, CheckCheck, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, ExternalLink, MessageSquareShare, RotateCcw, Puzzle, ShieldAlert, SquareTerminal, TriangleAlert, Webhook, X, type LucideIcon } from 'lucide-react-native'
 import type { InboxItem, InboxSource, OpenItem } from '@shared/types'
 import { groupKey, historyEntries, isAgentSource, isAutomation, isFailure, isRequest, matchesKind, matchesSource, sourceFilterFrom, type InboxGroup, type InboxKindFilter, type InboxSourceFilter } from '@shared/inbox-groups'
 import { Button, BUTTON_ICON } from '@/components/ui/button'
@@ -19,7 +19,7 @@ import { MEASURE, TabBar, usePage, type Page } from '@/components/ui/page'
 import { Markdown } from './Markdown'
 import { PendingPrompt } from './PendingPrompt'
 import { Heute } from './Heute'
-import { focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setInboxView, setTab, sourceLabel, useStore } from '@/lib/store'
+import { askAgain, focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setInboxView, setTab, sourceLabel, useStore } from '@/lib/store'
 import { openExternal } from '@/lib/desktop'
 import { lang, relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -164,10 +164,11 @@ const HistoryRow = memo(function HistoryRow({ item, first, last, flash }: { item
   const res = resolutionText(item)
   const agent = isAgentSource(item.source)
   const title = agent ? item.agentTitle || item.title : item.title
-  return (
+  const expired = item.helper?.expired
+  const row = (
     <Pressable
       onPress={() => { if (!item.read) markRead([item.id]); if (item.sessionId) showThread(item.sessionId) }}
-      className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', CARD_ROW, D ? 'py-2.5' : 'min-h-14 py-3', cardEdges(first, last), flash && 'bg-primary/5')}
+      className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', !expired && CARD_ROW, D ? 'py-2.5' : 'min-h-14 py-3', !expired && cardEdges(first, last), flash && 'bg-primary/5')}
     >
       <Icon as={icon} size={16} tone={tone} style={{ marginTop: 2 }} />
       <View className="min-w-0 flex-1">
@@ -182,11 +183,41 @@ const HistoryRow = memo(function HistoryRow({ item, first, last, flash }: { item
           {agent && item.title && item.agentTitle && item.title !== item.agentTitle ? ` · ${t('aus „{chat}“', { chat: item.title })}` : ''}
           {res ? ` · ${res}` : ''}
         </Text>
-        {!!item.text && <Text className={cn('mt-0.5 text-muted-foreground/90', D ? 'text-xs' : 'text-dense')} style={MEASURED} numberOfLines={2}>{item.text}</Text>}
+        {expired
+          ? <Text className={cn('mt-0.5 text-muted-foreground/90', D ? 'text-xs' : 'text-dense')} style={MEASURED} numberOfLines={3}>{t('Hat gefragt: {question}', { question: item.helper!.question })}</Text>
+          : !!item.text && <Text className={cn('mt-0.5 text-muted-foreground/90', D ? 'text-xs' : 'text-dense')} style={MEASURED} numberOfLines={2}>{item.text}</Text>}
       </View>
     </Pressable>
   )
+  if (!expired) return row
+  return (
+    <View className={cn('overflow-hidden bg-card', CARD_ROW, cardEdges(first, last))} testID={`inbox-lapsed-${item.id}`}>
+      {row}
+      <LapsedCall item={item} expired={expired} />
+    </View>
+  )
 })
+
+/** A helper's approval that ran out (ADR 0043): the call that was not executed, and the way to a new approval. */
+function LapsedCall({ item, expired }: { item: InboxItem; expired: NonNullable<NonNullable<InboxItem['helper']>['expired']> }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <View className={cn('gap-2 pl-10 pr-3', D ? 'pb-2.5' : 'pb-3')}>
+      <View className="rounded-md border border-border bg-background/80 p-2" style={MEASURED}>
+        {!!expired.tool && <Text selectable className="font-mono text-xs">{expired.tool}</Text>}
+        {!!expired.args && <Text selectable className="font-mono text-xs text-muted-foreground">{expired.args}</Text>}
+      </View>
+      <Text className={cn('text-muted-foreground', D ? 'text-xs' : 'text-dense')} style={MEASURED}>{expired.asked ? t('Nicht ausgeführt. Die Frage wurde noch einmal gestellt.') : t('Nicht ausgeführt. Nochmal fragen führt zu einer neuen Freigabe, falls der Helfer sie noch braucht.')}</Text>
+      {!expired.asked && (
+        <View className="flex-row">
+          <Button size={SIZE} variant="outline" disabled={busy} testID="inbox-ask-again" onPress={async () => { haptic(); setBusy(true); await askAgain(item.id); setBusy(false) }}>
+            <Icon as={RotateCcw} size={BUTTON_ICON - 2} /><Text>{t('Nochmal fragen')}</Text>
+          </Button>
+        </View>
+      )}
+    </View>
+  )
+}
 
 // ---------- automations (cron runs, webhook runs, POST /api/notify) ----------
 // One row per job, route or notify group (shared/inbox-groups.ts); expanded, its entries follow as rows

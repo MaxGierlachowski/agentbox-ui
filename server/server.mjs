@@ -22,7 +22,7 @@ import { Board } from './src/board.mjs';
 import { DEFAULT_PROJECT, Projects } from './src/projects.mjs';
 import { Labels } from './src/labels.mjs';
 import { botProfiles, ensureConsultPlugin, ensureHandoff } from './src/handoff.mjs';
-import { Consults } from './src/ace-consult.mjs';
+import { Consults, requestOf } from './src/ace-consult.mjs';
 import { HermesGateway } from './src/hermes-ws.mjs';
 import { Remote } from './src/remote.mjs';
 import { Devices } from './src/devices.mjs';
@@ -1274,6 +1274,35 @@ const sessionTitle = (sid) => {
 };
 const inboxVisible = (x) => x.source !== 'agent' || agentSources.has(x.provider || '');
 
+/** The inbox entries of a consult's approvals that ran out. */
+const lapsedItems = (consultId) => inbox.items.filter((x) => x.helper?.expired?.consultId === consultId);
+/**
+ * An approval of a helper ran out (Hermes' time limit, a restart, the end of the question): its inbox entry says so,
+ * unread, and offers to ask again. Kept here, not left to Ace. `restored`: only mends an entry a crash left open.
+ */
+function helperLapsed(c, r, { restored = false } = {}) {
+  const id = `req:${r.promptId}`;
+  const cur = inbox.get(id);
+  if (cur?.helper?.expired || (restored && !cur)) return;
+  const { tool, args } = requestOf(r.text);
+  const at = Date.now() / 1000;
+  const recipient = c.title || c.profile;
+  const item = {
+    kind: 'approval', source: 'hermes', sessionId: null, title: t('helperTitle', { name: settings.systemBot.name, profile: recipient }),
+    text: t('helperLapsed', { call: [tool, args].filter(Boolean).join(' ') }),
+    helper: { recipient, question: truncate(c.question, 300), expired: { consultId: c.id, tool, args, asked: false } },
+    read: false, at, resolution: { at, by: 'expired' },
+  };
+  if (cur) inbox.update(id, item); else inbox.add({ id, ...item });
+  inbox.prune(); // newest first again
+  pushInbox();
+}
+/** `patch` on the entries of a consult's expired approvals. */
+function patchLapsed(consultId, expired, more = {}) {
+  for (const x of lapsedItems(consultId)) inbox.update(x.id, { ...more, helper: { ...x.helper, expired: { ...x.helper.expired, ...expired } } });
+  pushInbox();
+}
+
 /** An open request of a hidden helper (ADR 0043): who asks, whom, what for; null for every other session. */
 function helperView(sid) {
   const c = consults?.owns(sid) ? consults.bySession(sid) : null;
@@ -1709,7 +1738,8 @@ function consultGatewayEvent(id, ev) {
     lv.prompts.delete(promptId);
     if (pr.answered) { consults.settled(id, promptId, pr.answered); return; } // being answered here right now
     // Hermes says only that it is settled: after its time limit nobody answered, before it somebody did elsewhere.
-    const deadline = pr.deadline_at ? Number(pr.deadline_at) * 1000 : pr.timeout_s ? pr.at + Number(pr.timeout_s) * 1000 : Infinity;
+    // Without a known limit it counts as unanswered, so that it is never lost.
+    const deadline = pr.deadline_at ? Number(pr.deadline_at) * 1000 : pr.timeout_s ? pr.at + Number(pr.timeout_s) * 1000 : 0;
     const expired = how === 'expired' || Date.now() >= deadline - 1000;
     consults.settled(id, promptId, expired ? 'expired' : 'elsewhere');
     settledElsewhere(promptId, expired ? 'expired' : 'elsewhere');
@@ -1726,7 +1756,7 @@ function consultGatewayEvent(id, ev) {
       if (p.prompt_id) consultPrompt(id, { kind: ev.type.split('.')[0], ...p, at: Date.now() });
       break;
     case 'approval.settled': case 'clarify.settled': settle(p.prompt_id); break;
-    case 'approval.cancelled': for (const k of [...lv.prompts.keys()]) settle(k); break;
+    case 'approval.cancelled': for (const k of [...lv.prompts.keys()]) settle(k, 'expired'); break; // nobody answered it
     default:
   }
 }
@@ -1778,6 +1808,13 @@ const consultIo = {
       }
     }
   },
+  lapsed: helperLapsed,
+  // Ace did not post about it: a push, in place of the one that asked.
+  unseen: (c) => {
+    const x = lapsedItems(c.id).find((i) => !i.read && !i.helper.expired.asked);
+    if (x) notify({ category: 'approval', source: 'hermes', title: x.title, body: t('nLapsed'), tag: x.id, url: `#/inbox/item/${encodeURIComponent(x.id)}`, ttl: 86400 });
+  },
+  again: (id, ok) => patchLapsed(id, { asked: ok }, { read: ok }),
   dropRequests: (id, how) => {
     const lv = live.get(id);
     if (!lv?.prompts.size) return;
@@ -1855,6 +1892,8 @@ function botWithdrawPost(postId, reason) {
   snoozes.clear(postId);
   archives.archive(postId, { msgId: 0 });
   broadcast('quick', botPostItem(postId));
+  // The post told of an approval that ran out: without it the inbox entry has to.
+  for (const x of inbox.items.filter((i) => i.helper?.expired?.postId === postId && !i.helper.expired.asked)) patchLapsed(x.helper.expired.consultId, { postId: null }, { read: false });
   return true;
 }
 
@@ -1892,6 +1931,12 @@ async function botUndo(a) {
 /** A post in the Chat tab: a feed entry of its own (no session until the user replies), and a push. */
 function botPost({ name, involve, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason, heldAt = null }) {
   const id = `${BOT_POST}${crypto.randomUUID()}`;
+  // A run after an approval ran out: the post itself says what was not executed, and the inbox entry is read then.
+  const lapsed = runId ? consults?.list.find((c) => c.runs.includes(runId) && c.requests.some((r) => r.state === 'expired')) : null;
+  if (lapsed) {
+    details = [details, ...lapsed.requests.filter((r) => r.state === 'expired').map((r) => { const { tool, args } = requestOf(r.text); return t('helperLapsed', { call: [tool, args].filter(Boolean).join(' ') }); })].filter(Boolean).join('\n\n');
+    patchLapsed(lapsed.id, { postId: id }, { read: true });
+  }
   // The full text, never cut (0.12.0); the feed shows it collapsed with "Mehr anzeigen".
   // heldAt: a proposal the daily budget held back since then (0.12.1), shown now.
   quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), ...(heldAt ? { heldAt } : {}), actions, runId, reason, state: null } });
@@ -2172,7 +2217,7 @@ async function executePostAction(postId, act, actor) {
       return act.label;
     }
     case 'consult': {
-      const c = consults.ask({ question: act.question, profile: act.profile, context: act.context, cardId: act.cardId, project: act.project }, { runId: `button:${postId}:${act.id}`, postId, cardId: act.cardId || null, origin: { yourPost: clip(quick.get(postId)?.text || '', 400), theUserPressed: act.label } });
+      const c = consults.ask({ question: act.question, profile: act.profile, context: act.context, cardId: act.cardId, project: act.project }, { runId: `button:${postId}:${act.id}`, byUser: true, postId, cardId: act.cardId || null, origin: { yourPost: clip(quick.get(postId)?.text || '', 400), theUserPressed: act.label } });
       console.log(`system-bot: consult ${c.id} to ${c.profile} (${actor})`);
       return act.label;
     }
@@ -2717,11 +2762,25 @@ const server = http.createServer(async (req, res) => {
       pushInbox();
       return send(res, 200, { ok: true, unread: inbox.unread(inboxVisible) });
     }
+    // An approval of a helper that ran out: the question once more, which asks for a new approval (ADR 0043).
+    if ((m0 = p.match(/^\/api\/inbox\/([^/]+)\/ask-again$/)) && req.method === 'POST') {
+      if (toolToken) return send(res, 403, { error: 'only the user asks again' });
+      const x = inbox.get(decodeURIComponent(m0[1]));
+      if (!x?.helper?.expired) return send(res, 404, { error: 'not found' });
+      if (!settings.systemBot.enabled) return send(res, 409, { error: `${settings.systemBot.name} (the system bot) is switched off` });
+      try {
+        const c = consults.askAgain(x.helper.expired.consultId);
+        console.log(`system-bot: consult ${c.id} asks ${c.again} again (${actor})`);
+        return send(res, 200, { ok: true, id: c.id });
+      } catch (err) { return send(res, err.status || 500, { error: err.code === 'open' ? t('askAgainOpen') : t('askAgainNot', { error: err.message }) }); }
+    }
     // Clears stale history entries (not open requests, which are always derived live and never stored
     // here) from the inbox list itself, not just its read/unread state.
     if (p === '/api/inbox/dismiss' && req.method === 'POST') {
       const { ids } = await readJson(req);
-      const removed = inbox.dismiss(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : [], inboxVisible);
+      // An approval of a helper that ran out is the user's to clear away, not an agent's (nor Ace's).
+      const mayGo = (x) => inboxVisible(x) && !(toolToken && x.helper?.expired && !x.helper.expired.asked);
+      const removed = inbox.dismiss(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : [], mayGo);
       broadcast('inbox-dismiss', { ids: removed });
       pushInbox();
       return send(res, 200, { ok: true, removed, unread: inbox.unread(inboxVisible) });
@@ -3423,7 +3482,19 @@ const server = http.createServer(async (req, res) => {
         if (!(pr.choices || []).includes(choice)) return send(res, 400, { error: t('invalidChoice', { choice }) });
         // The turn can go on (and end) before Hermes' answer is here: what was chosen is known from now on.
         pr.answered = choice === 'deny' ? 'denied' : 'allowed';
-        try { result = await gateway.respondApproval(id, { generation, promptId, choice }); } catch (err) { delete pr.answered; throw err; }
+        try { result = await gateway.respondApproval(id, { generation, promptId, choice }); } catch (err) {
+          delete pr.answered;
+          if (!lv.prompts.has(promptId)) settledElsewhere(promptId); // settled meanwhile; whether by this answer is not known
+          throw err;
+        }
+        // A helper's request that ran out just before: Hermes says so without an error, and nothing was executed.
+        if (result?.status === 'already_resolved' && consults.owns(id)) {
+          delete pr.answered;
+          lv.prompts.delete(promptId);
+          consults.tooLate(id, promptId);
+          pushInbox();
+          return send(res, 409, { error: t('promptGone') });
+        }
       } else {
         // Multi-select answers go over the wire as a JSON array string, like the desktop app sends them.
         const text = Array.isArray(answers) ? JSON.stringify(answers) : String(answer ?? '');

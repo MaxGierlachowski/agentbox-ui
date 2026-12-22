@@ -24,6 +24,9 @@ const aceReplies = []; // what Ace's model does per run
 const helperReplies = []; // what the helper's model does per question
 const failures = [];
 const approvals = new Map(); // prompt id -> resolve(choice)
+const prompts = new Map(); // session id -> its open approval, as session.resume lists it
+const late = new Set(); // approvals that ran out a moment before the answer comes
+const running = new Set(); // sessions with a turn
 const loaded = new Set(); // homes whose plugins the gateway loaded since agentbox-consult is there
 let n = 0;
 
@@ -31,6 +34,8 @@ const homeOf = (profile) => (!profile || profile === 'default' ? hermes : path.j
 const pluginOn = (home) => fs.existsSync(path.join(home, 'plugins', 'agentbox-consult', '__init__.py')) && !!YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8'))?.plugins?.enabled?.includes('agentbox-consult');
 const policyFile = (home, id) => path.join(home, 'agentbox-ui-consult', `${id}.json`);
 const write = (home, sql, ...args) => { const db = new DatabaseSync(path.join(home, 'state.db'), { timeout: 5000 }); db.prepare(sql).run(...args); db.close(); };
+
+const answerApproval = (p) => { approvals.get(p.prompt_id)?.(p.choice); return { status: 'resolved', prompt_id: p.prompt_id }; };
 
 async function until(fn, ms = 20000) {
   const end = Date.now() + ms;
@@ -52,7 +57,7 @@ const decide = (o) => JSON.stringify({ involve: 'silent', confidence: 90, reason
 const event = (title, sessionId = 's-invoice') => api('/api/notify', 'POST', { title, group: 'support', ...(sessionId ? { sessionId } : {}) });
 
 /** A tool call of a helper, decided like the real plugin does it: ran | blocked | denied. */
-async function helperTool(id, server, tool) {
+async function helperTool(id, server, tool, { expire = false } = {}) {
   const s = sessions.get(id);
   const home = homeOf(s.profile);
   let policy = null;
@@ -62,8 +67,15 @@ async function helperTool(id, server, tool) {
   if (has(policy.ask)) {
     const promptId = `ap-${++n}`;
     const answer = new Promise((r) => approvals.set(promptId, r));
-    gw.emit({ type: 'approval.request', session_id: id, execution_generation: 3, payload: { prompt_id: promptId, description: `A helper of Ace wants to run ${tool}`, command: tool, choices: ['once', 'session', 'always', 'deny'], timeout_s: 300 } });
-    return (await answer) === 'once' ? 'ran' : 'denied';
+    const payload = { prompt_id: promptId, kind: 'approval', description: `A helper of Ace wants to run mcp__${server}__${tool} with {"invoice": 7}. It was asked: ${policy.question}`, choices: ['once', 'session', 'always', 'deny'], timeout_s: expire === true ? 0 : 300 };
+    prompts.set(id, payload);
+    gw.emit({ type: 'approval.request', session_id: id, execution_generation: 3, payload });
+    // Hermes' own time limit: the request is settled without an answer, the tool does not run.
+    if (expire === 'late') late.add(promptId);
+    else if (expire) setTimeout(() => { prompts.delete(id); gw.emit({ type: 'approval.settled', session_id: id, payload: { prompt_id: promptId } }); approvals.get(promptId)('timeout'); }, 60);
+    const choice = await answer;
+    prompts.delete(id);
+    return choice === 'once' ? 'ran' : choice === 'timeout' ? 'expired' : 'denied';
   }
   return has(policy.allow) || (policy.native || []).includes(tool) ? 'ran' : 'blocked';
 }
@@ -107,7 +119,13 @@ test.before(async () => {
             return { ok: true, version: 1, session_id: id, home };
           },
           'plugin.agentbox-consult.close': ({ session_id: id }) => { fs.writeFileSync(policyFile(homeOf(sessions.get(id).profile), id), JSON.stringify({ closed: true })); return { ok: true }; },
-          'approval.respond': (p) => { approvals.get(p.prompt_id)?.(p.choice); return { status: 'resolved', prompt_id: p.prompt_id }; },
+          'session.resume': (p) => ({ running: running.has(p.session_id), prompts: prompts.has(p.session_id) ? [prompts.get(p.session_id)] : [], execution_generation: 3 }),
+          'approval.respond': (p) => {
+            if (!late.has(p.prompt_id)) return answerApproval(p);
+            gw.emit({ type: 'approval.settled', session_id: p.session_id, payload: { prompt_id: p.prompt_id } });
+            approvals.get(p.prompt_id)('timeout');
+            return new Promise((r) => setTimeout(() => r({ status: 'already_resolved', prompt_id: p.prompt_id }), 100));
+          },
           'session.create': async (p) => {
             const id = `${p.profile || 'default'}-${++n}`;
             const home = homeOf(p.profile);
@@ -128,10 +146,13 @@ test.before(async () => {
             if (!own && !s.params.hidden) return { status: 'streaming' };
             // The run about the user's reaction to a post comes in between: silent.
             const reply = own ? (!p.text.includes('"type": "feedback"') && aceReplies.shift()) || (async () => decide()) : helperReplies.shift() || (async () => 'no idea');
+            running.add(id);
             setTimeout(async () => {
               let text;
               try { text = await reply(p.text, id); } catch (err) { failures.push(err); text = 'failed'; }
               if (text == null) return; // never ends
+              if (!(text instanceof Error)) write(home, 'INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)', id, 'assistant', text, Date.now() / 1000);
+              running.delete(id);
               gw.emit({ type: 'message.delta', session_id: id, payload: { text } });
               gw.emit({ type: 'message.complete', session_id: id, payload: text instanceof Error ? { error: text.message } : {} });
             }, 20);
@@ -161,10 +182,10 @@ test.after(async () => { await ace?.close(); await board?.close(); await gw?.clo
 
 const finished = (id) => until(async () => (await consults()).find((c) => c.id === id && c.outcome));
 /** Ace asks in a run started by an event; resolves with the consult's id. */
-async function askInRun(args, title = `Question ${++n}`) {
+async function askInRun(args, title = `Question ${++n}`, card = 's-invoice') {
   let out;
   aceReplies.push(async (prompt) => { assert.match(prompt, new RegExp(title)); try { out = { text: await ace.call('agent_ask', args) }; } catch (err) { out = { error: err.message }; } return decide({ reason: 'asked' }); });
-  await event(title);
+  await event(title, card);
   await until(() => out);
   return { ...out, id: out.text?.match(/consult (\w+)/)?.[1] };
 }
@@ -255,6 +276,106 @@ test('a write of the helper waits in the inbox of the user, Ace cannot answer it
     assert.ok(!(await api('/api/inbox')).body.open.some((o) => o.helper));
     const hist = (await api('/api/inbox')).body.items.find((i) => i.id === open.key);
     assert.equal(hist.sessionId ?? null, null, 'no link to a hidden session');
+  }
+});
+
+const lapsedItems = async () => (await api('/api/inbox')).body.items.filter((i) => i.helper?.expired);
+const refund = (seen, o) => async (text, id) => { seen.push({ text, id, result: await helperTool(id, 'billing', 'refund_invoice', o) }); return `refund: ${seen.at(-1).result}`; };
+
+test('an approval runs out and Ace stays silent: the inbox keeps it; asking again leads to a new approval, not to the call', async () => {
+  await settings({ consult: { cooldownHours: 24, perDay: 50 } });
+  const seen = [];
+  helperReplies.push(refund(seen, { expire: true }));
+  const { id } = await askInRun({ question: 'Refund invoice 7 if it is due?', profile: 'support', context: 'Order 1042', project: 'default' });
+  const c = await finished(id);
+  assert.deepEqual([c.status, c.outcome.outcome, seen[0].result], ['approval-open', 'silent', 'expired']);
+  const [item, ...more] = await lapsedItems();
+  assert.equal(more.length, 0);
+  assert.deepEqual([item.read, item.sessionId, item.resolution.by, item.helper.recipient, item.helper.question], [false, null, 'expired', 'support', 'Refund invoice 7 if it is due?']);
+  assert.deepEqual(item.helper.expired, { consultId: id, tool: 'billing: refund_invoice', args: '{"invoice": 7}', asked: false });
+  assert.match(item.text, /ran out, not executed: billing: refund_invoice/);
+  // Neither Ace nor another chat clears it away or asks again for the user.
+  const botToken = fs.readFileSync(path.join(srv.dataDir, 'system-bot-token'), 'utf8').trim();
+  const mcpToken = fs.readFileSync(path.join(srv.dataDir, 'mcp-token'), 'utf8').trim();
+  for (const tk of [botToken, mcpToken]) {
+    const h = { ...auth, Authorization: `Bearer ${tk}` };
+    await api('/api/inbox/dismiss', 'POST', { ids: 'all' }, h);
+    await api('/api/inbox/dismiss', 'POST', { ids: [item.id] }, h);
+    assert.equal((await api(`/api/inbox/${encodeURIComponent(item.id)}/ask-again`, 'POST', {}, h)).status, 403);
+  }
+  assert.equal((await lapsedItems()).length, 1);
+  // Ace himself is held by the pause for the same question; the user is not.
+  assert.match((await askInRun({ question: 'Refund invoice 7 if it is due?', profile: 'support' })).error, /asked the same within/);
+  helperReplies.push(refund(seen));
+  const again = () => api(`/api/inbox/${encodeURIComponent(item.id)}/ask-again`, 'POST', {});
+  const [a, b] = await Promise.all([again(), again()]);
+  assert.deepEqual([a.status, b.status].sort(), [200, 409], 'a double tap asks once');
+  const open = await until(async () => (await api('/api/inbox')).body.open.find((o) => o.helper));
+  assert.notEqual(open.key, item.id, 'a new approval');
+  assert.equal(seen.length, 1, 'asking again ran nothing');
+  assert.match(gw.calls.findLast((x) => x.method === 'prompt.submit' && x.params.profile === 'support').params.text, /That is no approval[\s\S]*refund_invoice[\s\S]*Refund invoice 7/);
+  assert.deepEqual((await lapsedItems()).map((i) => [i.read, i.helper.expired.asked]), [[true, true]]);
+  assert.equal((await api(`/api/sessions/${open.sessionId}/respond`, 'POST', { promptId: open.key.slice(4), choice: 'once' })).status, 200);
+  const next = await finished((await until(async () => (await consults()).find((x) => x.id === [a, b].find((r) => r.status === 200).body.id))).id);
+  assert.deepEqual([next.status, seen[1].result], ['answered', 'ran']);
+  await settings({ consult: { cooldownHours: 0, perDay: 50 } });
+});
+
+test('an approval runs out and Ace posts about it: one inbox entry, read, and the post says what was not executed', async () => {
+  const before = (await lapsedItems()).length;
+  const seen = [];
+  helperReplies.push(async (text, id) => { aceReplies.push(async () => decide({ involve: 'ask', message: 'The refund for invoice 12 is still open. Shall support go on?', actions: [{ label: 'Ask again', do: 'consult', profile: 'support', question: 'Refund invoice 12?' }, { label: 'Leave it', do: 'send', cardId: 's-invoice', text: 'Leave invoice 12' }] })); return refund(seen, { expire: true })(text, id); });
+  await settings({ consult: { cooldownHours: 24, perDay: 50 } });
+  const c = await finished((await askInRun({ question: 'Refund invoice 12?', profile: 'support' }, 'Invoice 12 came in', null)).id);
+  assert.equal(c.outcome.outcome, 'posted');
+  const items = await lapsedItems();
+  assert.equal(items.length, before + 1);
+  const item = items.find((i) => i.helper.expired.consultId === c.id);
+  assert.deepEqual([item.read, item.helper.expired.postId], [true, c.outcome.postId]);
+  const posts = (await api('/api/quick')).body.items.filter((i) => /invoice 12/.test(i.message.text));
+  assert.equal(posts.length, 1);
+  assert.match(posts[0].bot.details, /not executed: billing: refund_invoice/);
+  // The post's button asks again too, in spite of the pause.
+  helperReplies.push(refund(seen));
+  const r = await api(`/api/system-bot/posts/${encodeURIComponent(posts[0].id)}/act/${posts[0].bot.choices[0].id}`, 'POST', {});
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const open = await until(async () => (await api('/api/inbox')).body.open.find((o) => o.helper));
+  assert.equal((await lapsedItems()).find((i) => i.id === item.id).helper.expired.asked, true);
+  assert.equal((await api(`/api/sessions/${open.sessionId}/respond`, 'POST', { promptId: open.key.slice(4), choice: 'deny' })).status, 200);
+  await until(async () => (await consults()).filter((x) => x.question === 'Refund invoice 12?' && x.outcome).length === 2);
+  assert.equal(seen[1].result, 'denied');
+  await settings({ consult: { cooldownHours: 0, perDay: 50 } });
+});
+
+test('the answer comes a moment too late: not counted as allowed, the inbox keeps it', async () => {
+  const seen = [];
+  helperReplies.push(refund(seen, { expire: 'late' }));
+  const { id } = await askInRun({ question: 'Too late?', profile: 'support' });
+  const open = await until(async () => (await api('/api/inbox')).body.open.find((o) => o.helper));
+  assert.equal((await api(`/api/sessions/${open.sessionId}/respond`, 'POST', { promptId: open.key.slice(4), choice: 'once' })).status, 409);
+  await finished(id);
+  const c = (await consults()).find((x) => x.id === id);
+  assert.deepEqual([c.status, c.requests[0].state, seen[0].result], ['approval-open', 'expired', 'expired']);
+  const item = (await lapsedItems()).find((i) => i.id === open.key);
+  assert.deepEqual([item.read, item.resolution.by], [false, 'expired']);
+});
+
+test('an approval runs out while the backend is down: the inbox has it after the start', async () => {
+  // Once the helper is done meanwhile, once it still works on its answer.
+  for (const done of [true, false]) {
+    const seen = [];
+    let go;
+    const wait = new Promise((r) => { go = r; });
+    helperReplies.push(async (_t, id) => { const result = await helperTool(id, 'billing', 'refund_invoice'); seen.push(id, result); if (!done) await wait; return `refund: ${result}`; });
+    const { id } = await askInRun({ question: `Down, done ${done}?`, profile: 'support' });
+    const open = await until(async () => (await api('/api/inbox')).body.open.find((o) => o.helper));
+    await srv.restart(async () => { approvals.get(open.key.slice(4))('timeout'); while (!seen.length || (done && running.has(seen[0]))) await new Promise((r) => setTimeout(r, 20)); });
+    const item = await until(async () => (await lapsedItems()).find((i) => i.helper.expired.consultId === id));
+    assert.deepEqual([item.id, item.read, item.helper.expired.asked, item.resolution.by], [open.key, false, false, 'expired']);
+    go();
+    assert.equal((await finished(id)).status, 'approval-open');
+    assert.equal((await lapsedItems()).filter((i) => i.helper.expired.consultId === id).length, 1);
+    assert.equal(seen[1], 'expired');
   }
 });
 

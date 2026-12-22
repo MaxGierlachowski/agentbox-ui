@@ -1,7 +1,7 @@
 // The system bot (Ace, ADR 0032) in demo mode: Settings → Ace with its log, actions and rules, and with
 // /demo?bot=1 two posts in the Chat tab (a report with undo, a question with a proposal). Only DemoBackend
 // uses this; the real bot runs in the backend (server/src/system-bot.mjs).
-import type { BotActionEntry, BotBuiltinRule, BotConsult, BotPendingPost, BotRejectedRule, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, OpenItem, PendingPrompt, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
+import type { BotActionEntry, BotBuiltinRule, BotConsult, BotPendingPost, BotRejectedRule, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, InboxItem, OpenItem, PendingPrompt, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
 import { lang } from './i18n'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -48,6 +48,18 @@ export const demoHelperRequest = (T: number): OpenItem => ({
   key: 'demo-o-helper', source: 'hermes', kind: 'approval', sessionId: 'demo-helper', title: L('Ace · helper (Support bot)', 'Ace · Helfer (Support-Bot)'), at: T - 60,
   helper: { recipient: L('Support bot', 'Support-Bot'), question: L('Is the refund for order 1042 recorded in the billing data? If not, record it.', 'Ist die Erstattung für Bestellung 1042 in den Rechnungsdaten erfasst? Falls nicht, erfasse sie.') },
   prompt: { kind: 'approval', promptId: 'demo-p-helper', at: (T - 60) * 1000, timeoutS: 300, choices: ['once', 'deny'], description: L('A helper of Ace wants to run record_refund', 'Ein Helfer von Ace möchte record_refund ausführen'), command: 'record_refund {"order":1042}' } as PendingPrompt,
+})
+
+/** An approval nobody answered in time (inbox history), and the new one after "ask again". */
+export const demoLapsed = (T: number): InboxItem => ({
+  id: 'demo-lapsed', kind: 'approval', source: 'hermes', sessionId: null, title: L('Ace · helper (Billing bot)', 'Ace · Helfer (Rechnungs-Bot)'), at: T - 1500, read: false,
+  text: L('Approval ran out, not executed: billing: send_reminder {"invoice":"2026-121"}', 'Freigabe abgelaufen, nicht ausgeführt: billing: send_reminder {"invoice":"2026-121"}'),
+  helper: { recipient: L('Billing bot', 'Rechnungs-Bot'), question: L('Did the reminder for invoice 2026-121 go out? If not, send it.', 'Ging die Erinnerung zu Rechnung 2026-121 raus? Falls nicht, schick sie.'), expired: { consultId: 'demo-c5', tool: 'billing: send_reminder', args: '{"invoice":"2026-121"}', asked: false } },
+  resolution: { at: T - 1500, by: 'expired' },
+})
+export const demoAskedAgain = (item: InboxItem, T: number): OpenItem => ({
+  key: 'demo-o-again', source: 'hermes', kind: 'approval', sessionId: 'demo-again', title: item.title || '', at: T, helper: { recipient: item.helper!.recipient, question: item.helper!.question },
+  prompt: { kind: 'approval', promptId: 'demo-p-again', at: T * 1000, timeoutS: 300, choices: ['once', 'deny'], description: L('A helper of Ace wants to run send_reminder', 'Ein Helfer von Ace möchte send_reminder ausführen'), command: `send_reminder ${item.helper!.expired!.args}` } as PendingPrompt,
 })
 
 export class DemoBot {

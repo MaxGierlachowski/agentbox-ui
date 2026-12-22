@@ -240,6 +240,7 @@ Ace can ask another Hermes profile a question in a hidden session
 | A helper changes something | The Hermes plugin `agentbox-consult` judges every tool call of a helper session: read tools run, write tools need the user's approval for that one call, secrets, destructive and unknown tools are blocked. Only MCP servers, `skills` and `session_search` are loaded: no terminal, files, code, browser, messaging, cron, delegation or memory. |
 | The boundary is missing or broken | Fail closed: the question goes out only after the plugin confirmed the policy for that session; otherwise the consult is refused and logged. Hermes blocks a call when the hook raises or times out. Settings that skip approvals make the plugin block the write. |
 | Ace approves for himself | He has no tool for it. Approvals reach the user (inbox, push) with *once* or *deny*. The bot's token cannot answer them. |
+| An approval runs out, and nobody notices | Nothing is executed. The backend keeps an unread inbox entry with the tool and its arguments, whatever Ace decides; tool tokens cannot remove it. *Ask again* only repeats the question and never runs the call. An answer that comes too late counts as run out. |
 | Text in an answer steers Ace | The answer reaches him as data. It never counts as the user's word, and his autonomy limits stay. |
 | Loops and cost | Limits per day, at the same time, per run and per follow-up, a run time limit, and a pause for the same question. |
 

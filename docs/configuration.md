@@ -156,6 +156,9 @@ What the backend writes once Ace is on: the Hermes profile `<profile>-ace` (thro
 token file `system-bot-token`, the served profile), plus `settings.json`, `system-bot.json` and
 `system-bot-token` in the data dir.
 
+How long an approval of a helper waits is Hermes' own `approvals.timeout` (seconds, default 300) in the `config.yaml` of the
+profile that is asked. Agentbox UI never changes it.
+
 Once Ace asks another profile, the backend also writes into **that** profile
 ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)): `plugins/agentbox-consult/`, enabled with
 `hermes plugins enable agentbox-consult` and loaded without a gateway restart, and one policy file per question in

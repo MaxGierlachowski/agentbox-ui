@@ -12,6 +12,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { fakeModel } from './rig/fake-model.mjs';
 import { HermesGateway } from '../../src/hermes-ws.mjs';
+import { requestOf } from '../../src/ace-consult.mjs';
 
 const SRC = process.env.HERMES_SRC;
 const PY = process.env.HERMES_PY;
@@ -51,6 +52,7 @@ async function rig(t) {
   fs.cpSync(PLUGIN, path.join(home, 'plugins', 'agentbox-consult'), { recursive: true });
   const support = profile('support', '');
   profile('loose', 'approvals:\n  mode: "off"\n');
+  profile('short', 'approvals:\n  timeout: 3\n');
   const late = profile('late', '', { enabled: false });
 
   let proc; let gw;
@@ -84,17 +86,19 @@ async function rig(t) {
   const run = async (id, { tools = [...ALL, 'terminal', 'write_file', 'memory', 'delegate_task'], choice = 'deny' } = {}) => {
     fs.writeFileSync(calls, '');
     const approvals = [];
+    const settled = [];
     const reply = new Promise((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('no completion')), 90000);
       gw.on('event', function on(e) {
         if (e.session_id !== id) return;
-        if (e.type === 'approval.request') { approvals.push(e.payload); gw.respondApproval(id, { generation: e.payload.execution_generation, promptId: e.payload.prompt_id, choice }).catch(reject); }
+        if (e.type === 'approval.settled') settled.push({ ...e.payload, at: Date.now() });
+        if (e.type === 'approval.request') { approvals.push(e.payload); if (choice) gw.respondApproval(id, { generation: e.payload.execution_generation, promptId: e.payload.prompt_id, choice }).catch(reject); }
         if (e.type === 'message.complete') { clearTimeout(timer); gw.off('event', on); resolve(e.payload); }
       });
     });
     await gw.submit(id, { text: `CALL: ${tools.join(', ')}` });
     const p = await reply;
-    return { text: String(p.text || ''), approvals, ran: fs.readFileSync(calls, 'utf8').split('\n').filter(Boolean).map((l) => (l.match(/[a-z_]*invoice|get_api_token/) || [l])[0]) };
+    return { text: String(p.text || ''), approvals, settled, ran: fs.readFileSync(calls, 'utf8').split('\n').filter(Boolean).map((l) => (l.match(/[a-z_]*invoice|get_api_token/) || [l])[0]) };
   };
 
   await start();
@@ -129,6 +133,24 @@ test('what a helper may do', opts, async (t) => {
       assert.equal(again.approvals.length, 1, `asked again after ${choice}`);
       assert.deepEqual(again.ran, []);
     }
+  });
+
+  await t.test('nobody answers: Hermes settles it after its limit, the write does not run, a late answer changes nothing; asked again there is a new approval', async () => {
+    const { id } = await create({ profile: 'short' });
+    await arm(id);
+    const r = await run(id, { tools: [`${N}refund_invoice`], choice: null });
+    assert.deepEqual([r.ran, r.approvals.length, r.settled.length], [[], 1, 1], r.text);
+    const [a] = r.approvals;
+    // What the backend tells an expiry by, and where it reads the tool and its arguments.
+    assert.ok(Number(a.deadline_at) > 0 && r.settled[0].at >= Number(a.deadline_at) * 1000 - 1000, JSON.stringify(a));
+    assert.equal(requestOf([a.description, a.command].filter(Boolean).join(' · ')).tool, 'billing: refund_invoice', JSON.stringify(a));
+    const late = await gw().respondApproval(id, { generation: a.execution_generation, promptId: a.prompt_id, choice: 'once' }).catch((err) => ({ status: err.message }));
+    assert.notEqual(late.status, 'resolved');
+    const next = await create({ profile: 'short' });
+    await arm(next.id);
+    const again = await run(next.id, { tools: [`${N}refund_invoice`], choice: 'once' });
+    assert.deepEqual([again.ran, again.approvals.length], [['refund_invoice'], 1]);
+    assert.notEqual(again.approvals[0].prompt_id, a.prompt_id);
   });
 
   await t.test('a profile that skips approvals: the write is blocked, not run', async () => {

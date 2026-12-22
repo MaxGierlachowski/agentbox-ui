@@ -531,7 +531,10 @@ export type InboxItem = {
   providerLabel?: string
   /** The entry is about a Chat-tab session (ADR 0022): opening it goes to the Chat tab, not the board. */
   quick?: boolean
-  helper?: BotHelperRequest
+  helper?: BotHelperRequest & {
+    /** Its approval ran out unanswered: nothing was executed. `asked`: the user had the question asked again. */
+    expired?: { consultId: string; tool: string | null; args: string; asked: boolean; postId?: string | null }
+  }
   resolution?: { at: number; by: 'ui' | 'elsewhere' | 'cancelled' | 'expired'; choice?: string; answer?: string; decision?: string; device?: string }
   // Automations (kind 'automation', source cron | webhook | notify):
   /** Job name (cron), route name (webhook) or the caller's group (notify); the inbox groups by it. */

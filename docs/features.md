@@ -442,7 +442,8 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
 - **Asks other agents** ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)): when a fact is missing, Ace asks
   another Hermes profile in the background and goes on once the answer is there. No card, no chat. *Full*: on his
   own; *Normal*: when you ask for it, or after your tap on his proposal; *Cautious*: never. The helper only reads;
-  a tool that changes something asks **you** first (inbox and push, *once* or *deny*). *Settings → Ace → Questions to
+  a tool that changes something asks **you** first (inbox and push, *once* or *deny*). Hermes waits 5 minutes by default; after that nothing
+  is executed, and the request stays in the inbox, unread, with **Ask again**, which leads to a new approval. *Settings → Ace → Questions to
   other agents* sets the limits (0 per day switches it off), the *Log* shows question, answer, duration and what Ace
   did with it. Try it: `/demo?bot=helper`.
 - **Project:** *Settings → Ace → Project* is where his cards, drafts, chats and questions go when he names no other

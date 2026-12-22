@@ -990,6 +990,15 @@ export async function markRead(ids: string[] | 'all') {
     set((st) => ({ inbox: { ...st.inbox, unread: r.unread } }))
   } catch (err) { handle(err) }
 }
+/** A helper's approval ran out (ADR 0043): its question is asked once more, which leads to a new approval. */
+export async function askAgain(itemId: string) {
+  try {
+    await api(`/api/inbox/${encodeURIComponent(itemId)}/ask-again`, { method: 'POST' })
+    toast(t('Wird noch einmal gefragt'))
+    loadInbox(true)
+    return true
+  } catch (err) { handle(err); return false }
+}
 /** Answers an agent's permission (a plugin's agent source, from the inbox). */
 export async function respondAgentPermission(agentId: string, requestId: string, decision: 'allow' | 'deny', message?: string) {
   try {

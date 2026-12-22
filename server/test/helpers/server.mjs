@@ -37,7 +37,7 @@ export function fakeUi(dir) {
  *   sessions: Hermes sessions to put into state.db; stateDb: builds state.db itself (large fixtures);
  *   data: files to put into the data dir before the start (relative path → JSON value);
  *   home: fills the throwaway HOME before the server starts (HERMES_HOME is <home>/hermes)
- * @returns {Promise<{ port: number, base: string, dataDir: string, home: string, log: () => string, stop: () => Promise<void> }>}
+ * @returns {Promise<{ port: number, base: string, dataDir: string, home: string, log: () => string, stop: () => Promise<void>, restart: (whileDown?: () => any) => Promise<void> }>}
  */
 export async function startServer(env = {}, { sessions, stateDb, data, home } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-test-'));
@@ -50,38 +50,46 @@ export async function startServer(env = {}, { sessions, stateDb, data, home } = 
   if (sessions) await fakeHermesState(path.join(tmp, 'hermes', 'state.db'), sessions);
   if (stateDb) { fs.mkdirSync(path.join(tmp, 'hermes'), { recursive: true }); await stateDb(path.join(tmp, 'hermes', 'state.db')); }
   const port = await freePort();
-  const child = spawn(process.execPath, [path.join(ROOT, 'bin', 'agentbox-ui.mjs'), 'serve'], {
-    env: {
-      PATH: process.env.PATH,
-      HOME: tmp,
-      HERMES_HOME: path.join(tmp, 'hermes'),
-      PASEO_HOME: path.join(tmp, 'paseo'),
-      PASEO_MCP_CONFIG: path.join(tmp, 'paseo-mcp.json'),
-      AGENTBOX_UI_DATA_DIR: path.join(tmp, 'data'),
-      AGENTBOX_UI_ENV_FILE: path.join(tmp, '.env'),
-      AGENTBOX_UI_DIR: fakeUi(path.join(tmp, 'ui')),
-      AGENTBOX_UI_PASEO: 'off',
-      AGENTBOX_UI_PUSH: 'off',
-      AGENTBOX_UI_HERMES_BIN: 'off',
-      AGENTBOX_UI_UPDATE_CHECK: 'off', // no GitHub requests from tests
-      AGENTBOX_UI_PORT: String(port),
-      ...env,
-    },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  let child;
   let out = '';
-  child.stdout.on('data', (d) => { out += d; });
-  child.stderr.on('data', (d) => { out += d; });
-  const exited = new Promise((resolve) => child.on('exit', resolve));
-  const deadline = Date.now() + 10000;
-  let started = false;
-  while (child.exitCode === null && Date.now() < deadline) {
-    if (/Agentbox UI API on/.test(out)) { started = true; break; }
-    await new Promise((r) => setTimeout(r, 25));
-  }
-  const stop = async () => { if (child.exitCode === null && child.signalCode === null) { child.kill('SIGTERM'); await exited; } fs.rmSync(tmp, { recursive: true, force: true }); };
-  if (!started) { await stop(); throw Object.assign(new Error(`server did not start:\n${out}`), { output: out }); }
-  return { port, base: `http://127.0.0.1:${port}`, dataDir: path.join(tmp, 'data'), home: tmp, log: () => out, stop };
+  let exited;
+  const launch = async () => {
+    child = spawn(process.execPath, [path.join(ROOT, 'bin', 'agentbox-ui.mjs'), 'serve'], {
+      env: {
+        PATH: process.env.PATH,
+        HOME: tmp,
+        HERMES_HOME: path.join(tmp, 'hermes'),
+        PASEO_HOME: path.join(tmp, 'paseo'),
+        PASEO_MCP_CONFIG: path.join(tmp, 'paseo-mcp.json'),
+        AGENTBOX_UI_DATA_DIR: path.join(tmp, 'data'),
+        AGENTBOX_UI_ENV_FILE: path.join(tmp, '.env'),
+        AGENTBOX_UI_DIR: fakeUi(path.join(tmp, 'ui')),
+        AGENTBOX_UI_PASEO: 'off',
+        AGENTBOX_UI_PUSH: 'off',
+        AGENTBOX_UI_HERMES_BIN: 'off',
+        AGENTBOX_UI_UPDATE_CHECK: 'off', // no GitHub requests from tests
+        AGENTBOX_UI_PORT: String(port),
+        ...env,
+      },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const from = out.length;
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { out += d; });
+    exited = new Promise((resolve) => child.on('exit', resolve));
+    const deadline = Date.now() + 10000;
+    while (child.exitCode === null && Date.now() < deadline) {
+      if (/Agentbox UI API on/.test(out.slice(from))) return true;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    return false;
+  };
+  const end = async () => { if (child.exitCode === null && child.signalCode === null) { child.kill('SIGTERM'); await exited; } };
+  const stop = async () => { await end(); fs.rmSync(tmp, { recursive: true, force: true }); };
+  /** Stops the backend, runs `whileDown`, starts it again with the same data and port. */
+  const restart = async (whileDown) => { await end(); await whileDown?.(); if (!await launch()) throw new Error(`server did not start again:\n${out}`); };
+  if (!await launch()) { await stop(); throw Object.assign(new Error(`server did not start:\n${out}`), { output: out }); }
+  return { port, base: `http://127.0.0.1:${port}`, dataDir: path.join(tmp, 'data'), home: tmp, log: () => out, stop, restart };
 }
 
 /** Runs the server expecting it to refuse to start; resolves with its output. */

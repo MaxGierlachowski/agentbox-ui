@@ -55,7 +55,24 @@ question ends it says *closed*, which blocks every further call in that session.
 such file and are not touched. The plugin is loaded into the running gateway; no gateway restart.
 
 **Approvals go to the user**, in the inbox and as a push ("Ace's helper …"), with *once* or *deny* only. Ace has no
-tool to answer them. When Hermes is set to skip approvals (`approvals.mode: off`, yolo, an allow-list), the plugin
+tool to answer them.
+
+**An approval nobody answers is not lost.** Hermes gives up after `approvals.timeout` (300 s unless the profile sets
+it; not changed by us), the call does not run and the helper goes on. The backend, not Ace, then keeps the request as an
+**unread inbox entry**: who asked, for what, which tool and arguments, that it ran out and nothing was executed. It is the
+request's own entry, so there is only one, and it is written too when the approval ran out while the backend was down, when
+the turn was cancelled, or when the user's answer came too late (Hermes answers `already_resolved`: never counted as
+allowed). No tool token, so neither Ace nor a chat, can clear it away.
+
+- Ace does not post about it: a push replaces the one that asked.
+- Ace posts: the post itself names the call that was not executed, the entry is marked read, no second push. When that
+  post is withdrawn, the entry is unread again.
+- **Ask again** on the entry has the same question asked once more, in a new session with a new policy. The helper is
+  told that this is no approval; if it still needs the call, a **new approval** appears. The button executes nothing. It
+  ignores only the pause for the same question; every other limit, and *Cautious*, stays. A button of Ace's post with the
+  same question counts the same. When asking again ends without an answer or a new request, the button is back.
+
+When Hermes is set to skip approvals (`approvals.mode: off`, yolo, an allow-list), the plugin
 blocks the write instead.
 
 ### The project of what Ace creates
@@ -73,6 +90,7 @@ project's folder as its working directory.
 - Tools come from Hermes' schema cache. A server it never listed is left out, and Ace is told which.
 - While someone else reloads the plugins of that profile, the hook is missing for a moment; the pinned tool sets stay.
 - An external memory provider of the recipient's profile may store the exchange like any other session.
+- *Ask again* repeats the whole question, not the single call: the helper decides anew what it needs.
 - A profile renamed or deleted while its helper runs ends that question with an error or at its time limit.
 
 ## Alternatives considered
