@@ -8,7 +8,7 @@ window, plus what a browser tab cannot do: a menu bar, a tray icon, a global sho
 Keychain, launch at login, and optionally the backend itself, so one app contains everything.
 
 ```
- Agentbox UI.app
+ Agentbox.app
 ┌──────────────────────────────────────────────────────────────┐
 │ WKWebView: the app's web export                               │
 │   board · split chat · inbox · ⌘K       ── HTTP + token ──┐   │
@@ -20,12 +20,12 @@ Keychain, launch at login, and optionally the backend itself, so one app contain
 
 ## Install
 
-The DMG (`Agentbox-UI-v<version>-aarch64.dmg`, attached to the `vX.Y.Z` releases) is signed with a
+The DMG (`Agentbox-v<version>-aarch64.dmg`, attached to the `vX.Y.Z` releases) is signed with a
 Developer ID and notarized: open it and drag the app to *Applications*. Builds made without the signing
 secrets (forks, local builds) are ad-hoc signed; macOS refuses to open those with a double click:
-**right-click the app → Open → Open**, once (or `xattr -dr com.apple.quarantine "/Applications/Agentbox UI.app"`).
+**right-click the app → Open → Open**, once (or `xattr -dr com.apple.quarantine "/Applications/Agentbox.app"`).
 
-Coming from *Hermes UI.app* (up to 0.8.0): install *Agentbox UI.app* and delete the old app. Both have
+Coming from *Hermes UI.app* (up to 0.8.0) or *Agentbox UI.app* (up to 0.18.0): install *Agentbox.app* and delete the old app. Both have
 the same bundle id, so pairing, settings, data and permissions carry over
 ([legacy-identifiers.md](legacy-identifiers.md)); quit the old app first, it uses the same port.
 
@@ -66,7 +66,7 @@ again:
 ```bash
 tccutil reset Microphone io.github.hermes-ui.desktop
 tccutil reset Camera io.github.hermes-ui.desktop
-# notifications: System Settings → Notifications → Agentbox UI (remove or toggle)
+# notifications: System Settings → Notifications → Agentbox (remove or toggle)
 ```
 
 `/demo?selftest=microphone` (or `camera`) asks for the device right after start, e.g.

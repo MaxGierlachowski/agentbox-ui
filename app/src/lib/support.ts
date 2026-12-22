@@ -11,7 +11,7 @@ import { supportApi, UnknownContact, type SupportMessage } from './support-api'
 
 /** A fork points this at its own Chatwoot API inbox, or sets it to '' to leave the support chat out. */
 const INBOX_URL = process.env.EXPO_PUBLIC_SUPPORT_INBOX_URL
-  ?? 'https://support.agentbox.hosting.home.mxgi.io/public/api/v1/inboxes/4vjZ7NdFqgbmVWwvFgEihYWc'
+  ?? 'https://support.hosting.home.mxgi.io/public/api/v1/inboxes/4vjZ7NdFqgbmVWwvFgEihYWc'
 export const supportEnabled = !!INBOX_URL
 export const SUPPORT_PRIVACY_URL = 'https://maxgierlachowski.github.io/agentbox-ui/privacy/#support'
 
@@ -35,7 +35,7 @@ export async function loadSupport(): Promise<SupportMessage[]> {
 }
 
 async function createContact() {
-  const contact = await api.createContact('Agentbox UI', { app_version: String(Constants.expoConfig?.version || ''), platform: Platform.OS })
+  const contact = await api.createContact('Agentbox', { app_version: String(Constants.expoConfig?.version || ''), platform: Platform.OS })
   await AsyncStorage.setItem(CONTACT_KEY, contact)
   return contact
 }

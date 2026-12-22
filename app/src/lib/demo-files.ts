@@ -153,7 +153,7 @@ const byKey = (k: string) => FILES.find((f) => f.key === k) || UPLOADS.find((f) 
 /** A file sent from the composer: kept in memory, shown as the backend shows it (a card that previews). */
 export function demoUpload(session: string, u: Upload, ts: number): Attachment {
   const name = u.name || 'file'
-  const key = `~/Library/Agentbox UI/media/${session}/files/${UPLOADS.length + 1}/${name}`
+  const key = `~/Library/Agentbox/media/${session}/files/${UPLOADS.length + 1}/${name}`
   const f: DemoFile = { key, mime: u.type || 'application/octet-stream', dataUrl: `data:${u.type || 'application/octet-stream'};base64,${u.data}`, session }
   UPLOADS.push(f)
   return { kind: 'file', name, file: info(f, ts) }

@@ -5,6 +5,15 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **The app is called Agentbox.** The name shown in the app, on the home screen, in notifications, on the website and in
+  the store texts is now "Agentbox" instead of "Agentbox UI"; the DMG is `Agentbox-vX.Y.Z-aarch64.dmg`. On a Mac, delete
+  the old *Agentbox UI.app*. Bundle ids, stored keys and the `agentbox-ui` package, CLI and variables stay, so pairing and settings carry over
+  ([docs/legacy-identifiers.md](docs/legacy-identifiers.md)).
+- **Support chat on its new host.** The chat goes to the shared Chatwoot at `support.hosting.home.mxgi.io`; the old
+  host is gone.
+
 ## 0.19.0 – 2026-12-22
 
 **Backend changed.**

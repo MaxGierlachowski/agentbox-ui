@@ -1,5 +1,5 @@
 // The support chat's Chatwoot client: the public client API of an API inbox, called straight from the app.
-// Agentbox UI has no server of its own in between, so there is no secret here either: the inbox identifier is
+// Agentbox has no server of its own in between, so there is no secret here either: the inbox identifier is
 // public, and a contact's random source id (returned once, kept on this device) is the key to its messages.
 export type SupportMessage = { id: number; text: string; fromTeam: boolean; author: string | null; at: number }
 

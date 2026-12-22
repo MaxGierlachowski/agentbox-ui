@@ -94,6 +94,6 @@ export function PlatformShell({ children }: { children: ReactNode }) {
     return () => { el.remove(); stopTips(); stopLinks() }
   }, [])
   useEffect(() => { setBadge(badge) }, [badge])
-  useEffect(() => { document.title = badge ? `(${badge}) Agentbox UI` : 'Agentbox UI' }, [badge])
+  useEffect(() => { document.title = badge ? `(${badge}) Agentbox` : 'Agentbox' }, [badge])
   return <>{children}</>
 }

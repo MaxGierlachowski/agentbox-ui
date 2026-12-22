@@ -1,4 +1,4 @@
-# Agentbox UI
+# Agentbox
 
 A Kanban board for [Hermes Agent](https://hermes-agent.nousresearch.com) sessions: every chat (desktop,
 Slack, cron, CLI, or one started from the board) is a card that moves through **New Task → Doing →
@@ -13,7 +13,7 @@ no account. *Unofficial client, not affiliated with Nous Research.*
 Formerly **Hermes UI** (renamed in 0.9.0; old settings, pairings and `HERMES_UI_*` variables keep working,
 [docs/legacy-identifiers.md](docs/legacy-identifiers.md)). On an [agentbox](https://github.com/MaxGierlachowski/agentbox)
 there are two surfaces: **Agentbox Setup** sets the box up, extends it and shows its overview;
-**Agentbox UI** (this repository) is where you work every day and pair your phone.
+**Agentbox** (this repository) is where you work every day and pair your phone.
 
 | Web (desktop) | App: board | App: thread | App: inbox |
 |---|---|---|---|
@@ -80,7 +80,7 @@ Repository: `server/` backend + CLI · `app/` the app (phone, web, desktop) · `
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Agentbox UI is released under the
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Agentbox is released under the
 **MIT** license ([LICENSE](LICENSE)); third-party components and their licenses:
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 

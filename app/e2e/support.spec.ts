@@ -39,7 +39,7 @@ for (const [form, viewport] of [['desktop', { width: 1440, height: 900 }], ['pho
     await page.getByTestId('support-send').click()
     await expect(page.getByTestId('support-own')).toContainText('Der QR Code wird nicht erkannt.')
     await expect(input).toHaveValue('')
-    expect(chatwoot.contacts).toEqual([{ name: 'Agentbox UI', custom_attributes: { app_version: expect.any(String), platform: 'web' } }])
+    expect(chatwoot.contacts).toEqual([{ name: 'Agentbox', custom_attributes: { app_version: expect.any(String), platform: 'web' } }])
 
     chatwoot.reply('Hilft ein neuer Code mit agentbox-ui pair?')
     await expect(page.getByTestId('support-reply').last()).toContainText('Hilft ein neuer Code', { timeout: 10_000 })

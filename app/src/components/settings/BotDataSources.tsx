@@ -135,7 +135,7 @@ function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel
       >
         {!source.tools && (
           <>
-            <Text className={cn('text-muted-foreground', small)}>{t('Hermes hat noch keine Toolliste dieses Servers. Agentbox UI kann den Server einmal starten und seine Tools abfragen; freigegeben wird dabei nichts.')}</Text>
+            <Text className={cn('text-muted-foreground', small)}>{t('Hermes hat noch keine Toolliste dieses Servers. Agentbox kann den Server einmal starten und seine Tools abfragen; freigegeben wird dabei nichts.')}</Text>
             <View className="flex-row gap-2">
               <Button size="sm" onPress={onLoad} disabled={busy} testID={`bot-source-load-${source.name}`}><Text>{busy ? t('Lädt …') : t('Tools laden')}</Text></Button>
               {edit && <Button size="sm" variant="ghost" onPress={onCancel} testID={`bot-source-cancel-${source.name}`}><Text>{t('Abbrechen')}</Text></Button>}

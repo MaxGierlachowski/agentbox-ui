@@ -11,7 +11,7 @@ const env = (name: string, fallback = '') => raw(name)?.trim() || fallback
 const appId = env('AGENTBOX_UI_APP_ID', 'app.hermesui.mobile')
 const androidPackage = env('AGENTBOX_UI_ANDROID_PACKAGE', appId)
 const iosBundleId = env('AGENTBOX_UI_IOS_BUNDLE_ID', appId)
-const name = env('AGENTBOX_UI_APP_NAME', 'Agentbox UI')
+const name = env('AGENTBOX_UI_APP_NAME', 'Agentbox')
 const scheme = env('AGENTBOX_UI_SCHEME', 'hermesui')
 // Pairing links are https://<static UI>/#iroh=…; the app offers to open them. Default: the hosted UI
 // of this repository. A verified host (App Links / Universal Links) needs a domain you control.
@@ -49,7 +49,7 @@ const config: ExpoConfig = {
       NSSpeechRecognitionUsageDescription: SPEECH,
       NSPhotoLibraryUsageDescription: PHOTOS,
       // iroh connects directly (UDP) when the backend is on the same network; iOS asks once.
-      NSLocalNetworkUsageDescription: 'Connect directly to your own Agentbox UI backend when it is on the same network.',
+      NSLocalNetworkUsageDescription: 'Connect directly to your own Agentbox backend when it is on the same network.',
       // The iroh client brings its own TLS/QUIC (standard algorithms, not Apple's). See docs/releasing.md.
       // The UI is German and English (src/lib/i18n.ts). Without a German localization in the bundle, iOS
       // resolves the app's locale to en_DE on a German device and the app shows English.

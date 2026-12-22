@@ -21,7 +21,7 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `AGENTBOX_UI_CORS_ORIGINS` | `--cors-origins` | – | Extra origins (comma separated) whose pages may call the API with the token (Bearer, no cookies). The desktop app's `tauri://localhost` is always allowed. |
 | `AGENTBOX_UI_REMOTE` | `--remote` | `off` | `off` \| `iroh` \| `tailscale-funnel` \| `tailscale-serve` \| `cloudflare`. Always `off` in proxy mode. |
 | `AGENTBOX_UI_LANG` | `--lang` | `en` | Language of server-generated texts (`en`, `de`). The app follows the language of the browser or the system. |
-| `AGENTBOX_UI_DATA_DIR` | `--data-dir` | `./data` | Everything Agentbox UI keeps: `board.json` (columns, drafts, links, snoozes, archive), `quick-chat.json` (Chat tab, archive, snoozes), `inbox.json`, `automations.json`, `media/`, paired devices, tunnel state, VAPID keys and push subscriptions. Moving it moves the board. |
+| `AGENTBOX_UI_DATA_DIR` | `--data-dir` | `./data` | Everything Agentbox keeps: `board.json` (columns, drafts, links, snoozes, archive), `quick-chat.json` (Chat tab, archive, snoozes), `inbox.json`, `automations.json`, `media/`, paired devices, tunnel state, VAPID keys and push subscriptions. Moving it moves the board. |
 | `AGENTBOX_UI_IMAGE_ROOTS` | `--image-roots` | – | Extra directories (separated by `:`) whose images transcripts may show. Always allowed: Hermes' image cache; while the Paseo plugin is on also `PASEO_HOME` and Paseo's `paseo-attachments-*` temp dirs. |
 | `AGENTBOX_UI_FILE_ROOTS` | `--file-roots` | home directory | Directories (separated by `:`) whose files chats may open in the preview and download, hidden directories excluded. MEDIA attachments are allowed outside them. Rules and denylist: [security.md](security.md#files-in-chats). |
 | `AGENTBOX_UI_FILE_PREVIEW_MB` | `--file-preview-mb` | `25` | Largest image, audio or PDF shown inline in the file preview. |
@@ -85,7 +85,7 @@ The library tab finds its targets itself ([ADR 0016](decisions/0016-library-skil
 | Extra | `AGENTBOX_UI_LIBRARY_TARGETS=claude=/srv/claude-ci=CI:hermes=/opt/hermes-lab` | by kind | by kind |
 
 Disabled Paseo providers are listed as optional targets (not preselected). A target whose folder is not
-writable is read-only in the UI. What Agentbox UI keeps for the library, in `AGENTBOX_UI_DATA_DIR`:
+writable is read-only in the UI. What Agentbox keeps for the library, in `AGENTBOX_UI_DATA_DIR`:
 
 - `library.json` (`0600`): per item the target set ("always synced"), the hash of the last edit, copy or link, auto-sync.
 - `library/disabled-mcp.json` (`0600`): Claude servers switched off (Claude Code has no off switch), with their values.
@@ -157,7 +157,7 @@ token file `system-bot-token`, the served profile), plus `settings.json`, `syste
 `system-bot-token` in the data dir.
 
 How long an approval of a helper waits is Hermes' own `approvals.timeout` (seconds, default 300) in the `config.yaml` of the
-profile that is asked. Agentbox UI never changes it.
+profile that is asked. Agentbox never changes it.
 
 Once Ace asks another profile, the backend also writes into **that** profile
 ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)): `plugins/agentbox-consult/`, enabled with

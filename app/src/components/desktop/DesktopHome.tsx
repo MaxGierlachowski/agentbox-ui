@@ -93,7 +93,7 @@ function Header() {
     <View {...drag} className="flex-row items-center gap-2 border-b border-border bg-background pr-3" style={{ paddingLeft: TRAFFIC_LIGHTS || 16, paddingTop: top, height: (isDesktop ? 52 : 48) + top }}>
       <View {...drag} className="mr-1 flex-row items-center gap-2">
         <View className="h-6 w-6 items-center justify-center rounded-md bg-primary"><Text className="text-meta font-bold text-primary-foreground">H</Text></View>
-        <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox UI</Text>
+        <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox</Text>
         <View className={cn('h-1.5 w-1.5 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} {...({ dataSet: { tip: live && gateway ? t('Live mit dem Hermes-Gateway verbunden') : live ? t('Gateway nicht verbunden (nur Lesen)') : t('Nicht verbunden') } } as object)} accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (
           <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
@@ -119,7 +119,7 @@ function Header() {
 function NewChatDialog() {
   const [title, setTitle] = useState('')
   const [draft, setDraft] = useState(false)
-  // ?compose=<text> (web) hands its text over like "Share → Agentbox UI" on the phone (lib/share.ts).
+  // ?compose=<text> (web) hands its text over like "Share → Agentbox" on the phone (lib/share.ts).
   const [initial] = useState(() => { const d = takeSharedDraft(); return d?.text ? { text: d.text } : undefined })
   // The dialog unmounts when it closes: a choice made without sending is gone the next time (default again).
   const [model, setModel] = useState(DEFAULT_MODEL)

@@ -302,7 +302,7 @@ not possible (`prepare()` should refuse them too).
 
 ### Host parts of bundled plugins ([ADR 0033](decisions/0033-paseo-as-a-bundled-plugin.md))
 
-A plugin **shipped with Agentbox UI** may add to the host itself: agents on the board, usage limits, library
+A plugin **shipped with Agentbox** may add to the host itself: agents on the board, usage limits, library
 targets, setup in Hermes. That code runs with the backend's rights, so it is never available to installed
 plugins: `validateManifest` refuses `host`, `host.*` capabilities and `consentNote` in a package, and the core
 never starts a host part of an installed plugin. The sandbox above is unchanged.

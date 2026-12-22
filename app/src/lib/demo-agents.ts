@@ -13,7 +13,7 @@ const H = 3600
 function profiles(now: number): AgentProfile[] {
   return [
     { name: 'default', kind: 'main', title: null, description: L('Your everyday assistant on this box.', 'Dein Alltagsassistent auf dieser Box.'), model: { model: 'claude-opus-5-6', provider: 'anthropic' }, sessions: 214, lastActive: now - 600 },
-    { name: 'default-ace', kind: 'ace', title: null, description: L('You are Ace, the system bot of an Agentbox UI board.', 'Du bist Ace, der System-Bot eines Agentbox-UI-Boards.'), model: { model: 'claude-sonnet-5-5', provider: 'anthropic' }, sessions: 38, lastActive: now - 2 * H },
+    { name: 'default-ace', kind: 'ace', title: null, description: L('You are Ace, the system bot of an Agentbox board.', 'Du bist Ace, der System-Bot eines Agentbox-Boards.'), model: { model: 'claude-sonnet-5-5', provider: 'anthropic' }, sessions: 38, lastActive: now - 2 * H },
     { name: 'support', kind: 'bot', title: 'Support', description: L('Answers tickets and drafts replies.', 'Beantwortet Tickets und entwirft Antworten.'), model: { model: 'claude-sonnet-5-5', provider: 'anthropic' }, sessions: 51, lastActive: now - 5 * H },
     { name: 'data', kind: 'bot', title: 'Data', description: L('Builds the weekly numbers report.', 'Baut den wöchentlichen Zahlenbericht.'), model: { model: 'google/gemini-2.5-pro', provider: 'openrouter' }, sessions: 12, lastActive: now - 26 * H },
     { name: 'infra', kind: 'bot', title: 'Infra', description: L('Watches deploys and disk space.', 'Beobachtet Deploys und Plattenplatz.'), model: { model: 'claude-haiku-5-5', provider: 'anthropic' }, sessions: 7, lastActive: now - 3 * 24 * H },
@@ -31,7 +31,7 @@ function options(name: string, current: AgentProfile['model']): ModelOptions | n
 const NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/
 const SOUL: Record<string, string> = {
   default: L('# Assistant\n\nYou help with everyday work on this box: code, notes, small chores.\nKeep answers short.\n', '# Assistent\n\nDu hilfst bei der Alltagsarbeit auf dieser Box: Code, Notizen, kleine Aufgaben.\nAntworte knapp.\n'),
-  'default-ace': L('You are Ace, the system bot of an Agentbox UI board.\n\n<!-- built-in rules -->\n', 'Du bist Ace, der System-Bot eines Agentbox-UI-Boards.\n\n<!-- eingebaute Regeln -->\n'),
+  'default-ace': L('You are Ace, the system bot of an Agentbox board.\n\n<!-- built-in rules -->\n', 'Du bist Ace, der System-Bot eines Agentbox-Boards.\n\n<!-- eingebaute Regeln -->\n'),
   support: L('# Support\n\nYou answer support tickets.\nBe friendly and precise.\nDraft replies; never send them yourself.\n', '# Support\n\nDu beantwortest Support-Tickets.\nSei freundlich und genau.\nEntwirf Antworten; schick sie nie selbst ab.\n'),
 }
 const CONTENTS: Record<string, { memory: number; skills: number; crons: number }> = { support: { memory: 2, skills: 4, crons: 1 }, data: { memory: 1, skills: 2, crons: 1 }, infra: { memory: 1, skills: 3, crons: 2 } }

@@ -104,7 +104,7 @@ export function validateManifest(m, dirName, { privileged = false } = {}) {
   // The host part (ADR 0033): only bundled plugins; host.* capabilities only with a host part, and a host part only with them.
   const hostCaps = Array.isArray(m.capabilities) ? m.capabilities.filter(isHostCap) : [];
   if (m.host != null || hostCaps.length) {
-    if (!privileged) errors.push('a host part (host, host.* capabilities) is only for plugins bundled with Agentbox UI');
+    if (!privileged) errors.push('a host part (host, host.* capabilities) is only for plugins bundled with Agentbox');
     else if (typeof m.host !== 'string' || !HOST_MODULE_RE.test(m.host)) errors.push('host must name a module host/<name>.mjs');
     else if (!hostCaps.length) errors.push('a host part needs at least one host.* capability');
   }
@@ -850,7 +850,7 @@ export function createPluginCore({ plugins, deps }) {
   async function oauthCallback(id, query) {
     const q = { code: query?.get?.('code') || '', state: query?.get?.('state') || '', error: query?.get?.('error') || '' };
     const p = reg.get(id);
-    if (!p || !oauth || oauth.pluginOf(q.state) !== id) return { status: 400, ok: false, message: 'This link is not valid (any more). Start the connection again in Agentbox UI.' };
+    if (!p || !oauth || oauth.pluginOf(q.state) !== id) return { status: 400, ok: false, message: 'This link is not valid (any more). Start the connection again in Agentbox.' };
     try {
       const r = await oauthFinish(p, q);
       return { status: 200, ok: true, message: `${p.manifest.name} is connected to ${p.manifest.oauth.provider}${r.account ? ` as ${r.account}` : ''}. You can close this tab.` };

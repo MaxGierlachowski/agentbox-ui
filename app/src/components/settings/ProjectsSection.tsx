@@ -138,7 +138,7 @@ export function ProjectsSection() {
   const places = useStore((s) => s.places)
   const project = useStore((s) => s.project)
   const labels = useProjectLabels()
-  if (!places) return <Text className="text-sm text-muted-foreground">{t('Dieses Backend kennt noch keine Projekte und Labels. Aktualisiere Agentbox UI.')}</Text>
+  if (!places) return <Text className="text-sm text-muted-foreground">{t('Dieses Backend kennt noch keine Projekte und Labels. Aktualisiere Agentbox.')}</Text>
   const archive = async (id: string, name: string) => {
     if (!(await confirm(t('Projekt archivieren?'), t('„{name}“ wird in Hermes archiviert. Seine Chats erscheinen danach unter Standard.', { name }), t('Archivieren')))) return
     archiveProject(id).catch(fail)

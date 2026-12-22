@@ -62,7 +62,7 @@ function Header() {
           : <>
             <View className="h-7 w-7 items-center justify-center rounded-lg bg-primary"><Text className="text-dense font-bold text-primary-foreground">H</Text></View>
             {/* With projects (ADR 0038) the board's title is its project, and a tap switches it. */}
-            {places ? <ProjectSwitcher wide={false} /> : <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Agentbox UI</Text>}
+            {places ? <ProjectSwitcher wide={false} /> : <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Agentbox</Text>}
           </>}
         <View className={cn('h-2 w-2 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (

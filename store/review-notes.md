@@ -7,14 +7,14 @@ Texts for the reviewers of both stores. The fenced blocks are meant to be pasted
 - **Play Console:** *Policy → App content → App access* → "All or some functionality in my app is
   restricted" → *Add instructions* (see below).
 
-The app's name appears in these texts as "Agentbox UI"; replace it there if the name changes.
+The app's name appears in these texts as "Agentbox"; replace it there if the name changes.
 
 ## App Store: App Review notes
 
 <!-- field: apple.review-notes max=4000 -->
 ```text
 WHAT THE APP IS
-Agentbox UI is an unofficial, open-source (MIT) mobile client for Hermes Agent, an AI agent that people run on their own computer. It is not affiliated with Nous Research, the makers of Hermes Agent. The app has no accounts, and apart from an optional support chat the developer runs no server: each user runs the open-source agentbox-ui backend on their own computer next to Hermes Agent. The app pairs with that backend once by scanning a QR code and then connects end-to-end encrypted over iroh (peer-to-peer QUIC, directly or through a relay that only forwards encrypted traffic).
+Agentbox is an unofficial, open-source (MIT) mobile client for Hermes Agent, an AI agent that people run on their own computer. It is not affiliated with Nous Research, the makers of Hermes Agent. The app has no accounts, and apart from an optional support chat the developer runs no server: each user runs the open-source agentbox-ui backend on their own computer next to Hermes Agent. The app pairs with that backend once by scanning a QR code and then connects end-to-end encrypted over iroh (peer-to-peer QUIC, directly or through a relay that only forwards encrypted traffic).
 
 HOW TO REVIEW: USE THE BUILT-IN DEMO (no login, no backend)
 1. Open the app. The first screen is the pairing screen ("Not connected", with "Scan QR code" and a field for a pairing link).
@@ -63,7 +63,7 @@ Subject: Approval of a built-in demo mode instead of a demo account (Guideline 2
 
 Hello App Review team,
 
-our app Agentbox UI (bundle ID {{IOS_BUNDLE_ID}}) is an open-source client for a self-hosted AI agent. Every user runs the backend on their own computer and pairs the app with it by QR code; there are no user accounts and no central server, so we cannot provide a demo account or a reachable test backend without exposing a private computer.
+our app Agentbox (bundle ID {{IOS_BUNDLE_ID}}) is an open-source client for a self-hosted AI agent. Every user runs the backend on their own computer and pairs the app with it by QR code; there are no user accounts and no central server, so we cannot provide a demo account or a reachable test backend without exposing a private computer.
 
 The app therefore includes a built-in demo mode, reachable from the first screen via "Try the demo", without login or network access. It shows every screen and feature of the app (board, threads with streamed replies, approvals, questions, inbox, search, settings) on sample data generated on the device.
 

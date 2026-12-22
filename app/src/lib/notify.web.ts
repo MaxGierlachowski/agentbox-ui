@@ -54,7 +54,7 @@ export async function notifyInboxItem(item: InboxItem, label: string, title: str
 
 export async function testNotification() {
   if (!(await setupNotifications(true))) return
-  setTimeout(() => notifyInboxItem({ id: 'test', kind: 'done', source: 'hermes', sessionId: null, title: null, text: 'Lokale Benachrichtigung funktioniert.', at: 0, read: true } as InboxItem, 'Agentbox UI', 'Test'), 2000)
+  setTimeout(() => notifyInboxItem({ id: 'test', kind: 'done', source: 'hermes', sessionId: null, title: null, text: 'Lokale Benachrichtigung funktioniert.', at: 0, read: true } as InboxItem, 'Agentbox', 'Test'), 2000)
 }
 
 /**

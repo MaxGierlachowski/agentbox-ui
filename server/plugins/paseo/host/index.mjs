@@ -1,5 +1,5 @@
 // The host part of the Paseo plugin (ADR 0033): started when the plugin is switched on, stopped when it is
-// switched off. Nothing of Paseo is imported before start(): Agentbox UI without the plugin loads no Paseo code
+// switched off. Nothing of Paseo is imported before start(): Agentbox without the plugin loads no Paseo code
 // and no Paseo package (@getpaseo/client is an optional dependency, imported when the daemon is first reached).
 //
 // On start it registers

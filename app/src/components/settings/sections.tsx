@@ -266,7 +266,7 @@ const KEYS: [string, string][] = [
 function AboutSection() {
   return (
     <>
-      <SettingsGroup title="Agentbox UI">
+      <SettingsGroup title="Agentbox">
         <InfoRow label={t('Version')} value={String(Constants.expoConfig?.version || '–')} />
         <InfoRow label={t('Lizenz')} value="MIT" />
         <InfoRow label={t('Laufzeit')} value={libraryInfo()} />

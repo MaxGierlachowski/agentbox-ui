@@ -48,7 +48,7 @@ export function BoxUpdateGroup() {
   if (state === 'old') {
     const command = UPDATE_COMMAND.agentbox!
     return (
-      <SettingsGroup title="Agentbox">
+      <SettingsGroup title="Box">
         <SettingRow stack label={t('Box updaten')} description={t('Diese Box kann sich noch nicht selbst updaten. Einmal auf der Box ausführen, danach geht es hier:')}>
           <Text selectable className="font-mono text-xs leading-4" testID="box-update-command">{command}</Text>
           <Button size="sm" variant="outline" className="mt-2 self-start" onPress={() => copyText(command)}><Text>{t('Befehl kopieren')}</Text></Button>
@@ -75,7 +75,7 @@ export function BoxUpdateGroup() {
     : state.latest ? t('Aktuell') : t('Konnte nicht prüfen, ob es ein Update gibt.')
 
   return (
-    <SettingsGroup title="Agentbox">
+    <SettingsGroup title="Box">
       <InfoRow label={t('Version')} value={state.current} />
       <SettingRow label={t('Box updaten')} description={error || status} testID="box-update">
         {state.available && !running && (

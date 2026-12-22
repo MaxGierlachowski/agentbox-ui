@@ -24,7 +24,7 @@ const model = (m, p, extra = '') => `model:\n  default: ${m}\n  provider: ${p}\n
 async function hermesRoot(root) {
   write(path.join(root, 'config.yaml'), model('claude-opus-5-6', 'anthropic', '  base_url: https://api.anthropic.com\n'));
   write(path.join(root, 'profiles', 'default-ace', 'config.yaml'), model('claude-sonnet-5-6', 'anthropic'));
-  write(path.join(root, 'profiles', 'default-ace', 'SOUL.md'), '# Ace\n\nYou are Ace, the system bot of an Agentbox UI board.\n');
+  write(path.join(root, 'profiles', 'default-ace', 'SOUL.md'), '# Ace\n\nYou are Ace, the system bot of an Agentbox board.\n');
   write(path.join(root, 'profiles', 'support', 'config.yaml'), model('gpt-6', 'openai'));
   write(path.join(root, 'profiles', 'support', 'profile.yaml'), "description: 'Support specialist: tickets\n  and replies.'\nui_meta:\n  hermes-bots:\n    title: Support\n");
   write(path.join(root, 'profiles', 'research', 'config.yaml'), 'model: some-model\n');
@@ -55,7 +55,7 @@ test('the rows: kind, description, model and last session of every profile', asy
   assert.equal(by['default-mat'].model, null);
   assert.equal(by.support.description, 'Support specialist: tickets and replies.');
   assert.equal(by.support.title, 'Support');
-  assert.equal(by['default-ace'].description, 'You are Ace, the system bot of an Agentbox UI board.');
+  assert.equal(by['default-ace'].description, 'You are Ace, the system bot of an Agentbox board.');
   assert.equal(by.research.description, 'Digs into questions.');
   assert.equal(by.research.lastActive, 2000);
   assert.equal(by.research.sessions, 1);

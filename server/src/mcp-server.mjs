@@ -1,5 +1,5 @@
 // `agentbox-ui mcp`: the built-in MCP server (stdio, ADR 0031). Chats (Hermes, Claude Code, Codex …) manage
-// the Agentbox UI board with it: list and search cards, read threads, create and start cards, write into a
+// the Agentbox board with it: list and search cards, read threads, create and start cards, write into a
 // thread, move cards between columns, archive, snooze, the Chat tab, agents and the inbox.
 //
 // It has no logic of its own: every tool is one or a few calls of the backend's REST API on loopback, with the
@@ -13,7 +13,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprot
 const COLUMNS = ['new', 'doing', 'waiting', 'done'];
 const ID_HINT = 'Card/session id as returned by board_list (a Hermes session id, or "draft:…" for a card that was not started yet).';
 
-export const INSTRUCTIONS = `Tools of Agentbox UI, the Kanban board for Hermes chats. Every card is one Hermes chat (session).
+export const INSTRUCTIONS = `Tools of Agentbox, the Kanban board for Hermes chats. Every card is one Hermes chat (session).
 Columns: new (created, not answered yet), doing (an agent works on it), waiting (waits for the user), done (finished; only a person or these tools move a card there).
 The Chat tab holds one-message chats; they never appear on the board (use chat_list / chat_start for them).
 Your own chat: Hermes puts your session id into the terminal environment as HERMES_SESSION_ID (run \`echo $HERMES_SESSION_ID\` with the terminal tool); use it as session_id to act on your own card.
@@ -25,7 +25,7 @@ const PROJECT_ARG = { type: 'string', description: 'Project it belongs to: id or
 export const TOOLS = [
   {
     name: 'board_list',
-    description: 'List or search the cards on the Agentbox UI board, newest first. One line per card: id, column, title, what it is doing. Use `query` to search titles and message text. Snoozed and archived cards are left out unless asked for.',
+    description: 'List or search the cards on the Agentbox board, newest first. One line per card: id, column, title, what it is doing. Use `query` to search titles and message text. Snoozed and archived cards are left out unless asked for.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -165,7 +165,7 @@ export const TOOLS = [
   },
   {
     name: 'inbox_read',
-    description: 'Read the Agentbox UI inbox: open requests (approvals, questions, agent permissions waiting for a person) and the latest notifications.',
+    description: 'Read the Agentbox inbox: open requests (approvals, questions, agent permissions waiting for a person) and the latest notifications.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -331,18 +331,18 @@ export const ADMIN_TOOLS = [
     inputSchema: { type: 'object', properties: {} },
     annotations: { title: 'List helpers', readOnlyHint: true },
   },
-  // 0.12.1: Agentbox UI itself (server/src/agentbox-admin.mjs).
+  // 0.12.1: Agentbox itself (server/src/agentbox-admin.mjs).
   {
     name: 'agentbox_settings',
-    description: 'Read (op get) or change (op set) one Agentbox UI setting, e.g. models.chat (the default model for new chats: {"model": "…", "provider": "…"} or null). Your own settings (switch, autonomy, limits, your model) are the user\'s and refused.',
+    description: 'Read (op get) or change (op set) one Agentbox setting, e.g. models.chat (the default model for new chats: {"model": "…", "provider": "…"} or null). Your own settings (switch, autonomy, limits, your model) are the user\'s and refused.',
     inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['get', 'set'] }, key: { type: 'string' }, value: { type: ['object', 'string', 'number', 'boolean', 'null'] } } },
-    annotations: { title: 'Agentbox UI settings', destructiveHint: false },
+    annotations: { title: 'Agentbox settings', destructiveHint: false },
   },
   {
     name: 'agentbox_plugin',
-    description: 'List Agentbox UI plugins (op list), or switch one on/off and change its settings (op set). Secrets and consent to capabilities stay the user\'s: a plugin that needs consent stays off.',
+    description: 'List Agentbox plugins (op list), or switch one on/off and change its settings (op set). Secrets and consent to capabilities stay the user\'s: a plugin that needs consent stays off.',
     inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['list', 'set'] }, id: { type: 'string' }, enabled: { type: 'boolean' }, settings: { type: 'object', description: 'setting key → value (no secrets)' } } },
-    annotations: { title: 'Agentbox UI plugins', destructiveHint: false },
+    annotations: { title: 'Agentbox plugins', destructiveHint: false },
   },
   {
     name: 'agentbox_skill',
@@ -577,7 +577,7 @@ export async function runTool(name, args, api) {
     case 'agentbox_settings': {
       if (!args.op || args.op === 'get') {
         const r = await api('GET', `/api/admin/agentbox/settings${args.key ? `?key=${enc(String(args.key))}` : ''}`);
-        return args.key ? `${args.key} = ${JSON.stringify(r.value)}` : `Agentbox UI settings: ${JSON.stringify(r.models)}; you may change: ${r.changeable.join(', ')}`;
+        return args.key ? `${args.key} = ${JSON.stringify(r.value)}` : `Agentbox settings: ${JSON.stringify(r.models)}; you may change: ${r.changeable.join(', ')}`;
       }
       return changeText(await api('POST', '/api/admin/agentbox/settings', { key: str(args.key, 'key'), value: args.value ?? null }));
     }
@@ -640,7 +640,7 @@ export function backendApi({ target, fetchImpl = fetch }) {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
     } catch (err) {
-      throw new Error(`Agentbox UI backend not reachable at ${base} (${err.cause?.code || err.message})`);
+      throw new Error(`Agentbox backend not reachable at ${base} (${err.cause?.code || err.message})`);
     }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);

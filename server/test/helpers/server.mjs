@@ -79,7 +79,7 @@ export async function startServer(env = {}, { sessions, stateDb, data, home } = 
     exited = new Promise((resolve) => child.on('exit', resolve));
     const deadline = Date.now() + 10000;
     while (child.exitCode === null && Date.now() < deadline) {
-      if (/Agentbox UI API on/.test(out.slice(from))) return true;
+      if (/Agentbox API on/.test(out.slice(from))) return true;
       await new Promise((r) => setTimeout(r, 25));
     }
     return false;

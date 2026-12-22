@@ -6,18 +6,18 @@ enthält das Skript, das sie zählt.
 
 ## Namen (die einzige Stelle, an der der sichtbare Name steht)
 
-Der Arbeitsname ist **Agentbox UI**. Er steht **nur** in den beiden Titelfeldern unten; alle anderen
+Der Arbeitsname ist **Agentbox**. Er steht **nur** in den beiden Titelfeldern unten; alle anderen
 Texte sagen „die App“ (und „Hermes“ meint immer Hermes Agent). Für eine Umbenennung reicht es, diesen
 Abschnitt zu ändern.
 
 <!-- field: apple.name max=30 -->
 ```text
-Agentbox UI für Hermes Agent
+Agentbox für Hermes Agent
 ```
 
 <!-- field: play.title max=30 -->
 ```text
-Agentbox UI für Hermes Agent
+Agentbox für Hermes Agent
 ```
 
 Muster für andere Namen: `<Name> für Hermes Agent` (der Zusatz hat 17 Zeichen, der Name selbst also

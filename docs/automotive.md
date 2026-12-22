@@ -1,12 +1,12 @@
 # Android Automotive OS
 
-`automotive/` is Agentbox UI for cars with Google built-in (Android Automotive OS, e.g. Polestar 4).
+`automotive/` is Agentbox for cars with Google built-in (Android Automotive OS, e.g. Polestar 4).
 It is its own small Android project (Kotlin), next to the Expo app and independent of it. It shares
 two things with the phone app: the iroh client (`app/modules/expo-iroh`, Rust and its UniFFI
 bindings, referenced, not copied) and the Play listing (same application id, own version codes from
 1,000,000 up).
 
-Design: Doop, Agentbox UI canvas, page `feature/android-automotive`.
+Design: Doop, Agentbox canvas, page `feature/android-automotive`.
 
 ## Why a media app
 

@@ -1,4 +1,4 @@
-// Agentbox UI service worker (the web build of app/, served by the backend or from a static host such as
+// Agentbox service worker (the web build of app/, served by the backend or from a static host such as
 // GitHub Pages). It lives at the same path as the old web UI's sw.js, so an installed old PWA updates in
 // place: the browser finds a changed sw.js, this worker takes over at once (skipWaiting + claim) and
 // drops every cache it does not own. Three jobs:
@@ -91,7 +91,7 @@ self.addEventListener('push', (event) => {
     if (typeof data.badge === 'number' && self.navigator && self.navigator.setAppBadge) {
       try { await (data.badge ? self.navigator.setAppBadge(data.badge) : self.navigator.clearAppBadge()) } catch { /* unsupported */ }
     }
-    await self.registration.showNotification(data.title || 'Agentbox UI', {
+    await self.registration.showNotification(data.title || 'Agentbox', {
       body: data.body || '',
       tag: data.tag || undefined,
       renotify: !!data.tag,

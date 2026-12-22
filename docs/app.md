@@ -4,7 +4,7 @@ The app in [`app/`](../app). Related: [releasing.md](releasing.md) ·
 [development.md](development.md) · [architecture.md](architecture.md) · [security.md](security.md).
 
 A React Native app (Expo SDK 58, New Architecture, Expo Router) for the agentbox-ui backend, and the only
-UI of Agentbox UI: the same code runs on iOS and Android, in the browser (its web export is the web app
+UI of Agentbox: the same code runs on iOS and Android, in the browser (its web export is the web app
 the backend serves) and in the desktop app. On phones it is not a WebView wrapper: the screens are
 native, and the connection to the backend is a **native iroh client** (`modules/expo-iroh`, Rust through
 UniFFI) that speaks the same protocol as the browser's `iroh-fetch`. The backend and its `iroh-gateway`
@@ -42,7 +42,7 @@ stay unchanged.
 | Composer: text, gallery / camera images, voice messages, send / stop, above the keyboard | ✅ |
 | Inbox: open approvals and clarify questions (answer in place), Paseo permissions, history | ✅ |
 | New chat, search, Paseo agents + read-only transcripts, settings (path, theme, board, notifications) | ✅ |
-| Share sheet "Share → Agentbox UI" (text, image) starts a new chat | ✅ (Android) |
+| Share sheet "Share → Agentbox" (text, image) starts a new chat | ✅ (Android) |
 | Hardware back (closes lightbox / sheets first), haptics, edge-to-edge system bars in theme colours | ✅ |
 | Cache: board, inbox, newest messages per chat, Paseo transcripts and images on the device; shown at once, refreshed in the background (progress bar), last state offline | ✅ |
 | Notifications while the app runs; in the background via a keep-alive foreground service (Android) | ✅ |

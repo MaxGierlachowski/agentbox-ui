@@ -60,7 +60,7 @@ function AgentPermissionCard({ item }: { item: Extract<OpenItem, { source: 'agen
   const go = async (decision: 'allow' | 'deny') => {
     haptic()
     setBusy(true)
-    const ok = await respondAgentPermission(item.agent.id, p.id, decision, decision === 'deny' ? reason.trim() || t('Abgelehnt in Agentbox UI') : undefined)
+    const ok = await respondAgentPermission(item.agent.id, p.id, decision, decision === 'deny' ? reason.trim() || t('Abgelehnt in Agentbox') : undefined)
     if (!ok) setBusy(false)
   }
   return (

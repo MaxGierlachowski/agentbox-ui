@@ -4,6 +4,6 @@
     "NSMicrophoneUsageDescription": "Nachrichten diktieren und Sprachnachrichten für deinen Agent aufnehmen.",
     "NSSpeechRecognitionUsageDescription": "Deine Worte beim Diktieren im Nachrichtenfeld anzeigen.",
     "NSPhotoLibraryUsageDescription": "Bilder an einen Chat anhängen.",
-    "NSLocalNetworkUsageDescription": "Direkt mit deinem eigenen Agentbox UI Backend verbinden, wenn es im selben Netzwerk ist."
+    "NSLocalNetworkUsageDescription": "Direkt mit deinem eigenen Agentbox Backend verbinden, wenn es im selben Netzwerk ist."
   }
 }

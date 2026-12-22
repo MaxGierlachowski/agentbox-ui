@@ -33,7 +33,7 @@ export function ensureMcpToken(file) {
 export function readMcpToken(file) {
   let t = '';
   try { t = fs.readFileSync(file, 'utf8').trim(); } catch (err) {
-    throw new Error(`cannot read the agentbox-ui MCP token (${file}): ${err.code || err.message}. Is the Agentbox UI backend running?`);
+    throw new Error(`cannot read the agentbox-ui MCP token (${file}): ${err.code || err.message}. Is the Agentbox backend running?`);
   }
   if (!t) throw new Error(`the agentbox-ui MCP token file ${file} is empty`);
   return t;
@@ -67,7 +67,7 @@ export const SCOPE = [
   ['DELETE', new RegExp(`^/api/(sessions|quick)/${ID}/snooze$`)],
 ];
 
-/** Routes only the system bot's token reaches (ADR 0037): its local Hermes and Agentbox UI administration. */
+/** Routes only the system bot's token reaches (ADR 0037): its local Hermes and Agentbox administration. */
 export const BOT_SCOPE = [
   ['GET', /^\/api\/admin\/hermes\/cron$/],
   ['POST', /^\/api\/admin\/hermes\/cron\/[\w-]{1,80}$/],
@@ -75,7 +75,7 @@ export const BOT_SCOPE = [
   ['POST', /^\/api\/admin\/hermes\/config$/],
   ['POST', /^\/api\/admin\/hermes\/plugins\/[^/]+$/],
   ['POST', /^\/api\/admin\/hermes\/mcp\/[^/]+$/],
-  // 0.12.1: Agentbox UI itself (src/agentbox-admin.mjs): settings, plugins, the served profile's skills.
+  // 0.12.1: Agentbox itself (src/agentbox-admin.mjs): settings, plugins, the served profile's skills.
   ['GET', /^\/api\/admin\/agentbox\/settings$/],
   ['POST', /^\/api\/admin\/agentbox\/settings$/],
   ['GET', /^\/api\/admin\/agentbox\/plugins$/],
