@@ -30,6 +30,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   for. `PUT /api/quick/:id/archive` takes a post away once it is resolved.
 - **The "History / Today" switch in the phone inbox has its full height again.** It was squashed and covered the first
   heading.
+- **Cards waiting for an approval say "Approval:" in English.** The label was always German ("Freigabe:").
 
 ## 0.19.1 – 2026-12-22
 

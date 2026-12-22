@@ -46,7 +46,7 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
         <View className="flex-row items-start gap-1.5 rounded-md bg-warning/10 px-2 py-1.5">
           <Icon as={pending.kind === 'approval' ? ShieldAlert : CircleHelp} size={D ? 14 : 15} tone="warning-foreground" style={{ marginTop: 1 }} />
           <Text className={cn('flex-1 text-warning-foreground', D ? 'text-xs leading-4' : 'text-dense')} numberOfLines={2}>
-            {pending.kind === 'approval' ? 'Freigabe: ' : t('Rückfrage: ')}
+            {pending.kind === 'approval' ? t('Freigabe: ') : t('Rückfrage: ')}
             {pending.kind === 'approval' ? pending.description || pending.command : pending.question}
           </Text>
         </View>
