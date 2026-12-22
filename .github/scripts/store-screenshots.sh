@@ -42,7 +42,8 @@ ios() {
         local n=1
         for s in "${screens[@]}"; do
           xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
-          xcrun simctl openurl "$udid" "$scheme://demo?paseo=on${s#*|}"
+          # A launch argument instead of `simctl openurl`: openurl asks "Open in …?" first (_layout.tsx).
+          xcrun simctl launch "$udid" "$bundle" -AgentboxDemo "paseo=on${s#*|}" >/dev/null
           sleep "$wait_s"
           local file="$out/$folder/$locale/$theme-$n-${s%%|*}"
           xcrun simctl io "$udid" screenshot "$file.png" >/dev/null
