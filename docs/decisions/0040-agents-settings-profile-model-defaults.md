@@ -42,6 +42,8 @@ already offers (from the live `model.options`) can be missing there, so it canno
 
 ## Paseo
 
+*Superseded by [ADR 0041](0041-plugin-settings-sections-and-paseo-config.md): Settings → Paseo now sets it through Paseo's config API. The finding as it stood:*
+
 Paseo takes an agent's default model from its provider catalog: the entry marked `isDefault` (for Claude the
 built-in entry with the highest priority). It can be overridden per provider in `~/.paseo/config.json`
 (`agents.providers.<id>.models` / `additionalModels`, entries `{ id, label, isDefault }`, schema in

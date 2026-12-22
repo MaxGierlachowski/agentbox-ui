@@ -3,7 +3,7 @@
 // plugin code runs here. Views are cached like the board, so a plugin tab opens with the last state.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Blocks, BookOpen, Bookmark, Bot, Bug, Calendar, CheckSquare, FileText, Folder, GitBranch, Globe, Inbox, ListTodo, Mail, Puzzle, Rss, Star, type LucideIcon } from 'lucide-react-native'
-import { VIEW_VERSION, isSettingHostCap, type ActionResult, type Approval, type BoardView, type ButtonDef, type DetailView, type OAuthStart, type PluginCapability, type PluginInfo, type PluginInstallRequest, type PluginLogEntry, type PluginStaged, type PluginUpdate, scopeNames } from '@shared/plugins'
+import { VIEW_VERSION, isSettingHostCap, type ActionResult, type Approval, type BoardView, type ButtonDef, type DetailView, type OAuthStart, type PluginCapability, type PluginInfo, type PluginInstallRequest, type PluginLogEntry, type PluginStaged, type PluginUpdate, type PluginSectionView, type SectionActionResult, scopeNames } from '@shared/plugins'
 export { scopeNames, whenHolds } from '@shared/plugins'
 import { api, ApiError } from './connection'
 import { loadPlugins, putPlugin, toast, useStore } from './store'
@@ -47,6 +47,10 @@ const enc = encodeURIComponent
 const query = () => `v=${VIEW_VERSION}&lang=${lang}`
 export const boardPath = (plugin: string, tab: string) => `/api/plugins/${enc(plugin)}/tabs/${enc(tab)}?${query()}`
 export const detailPath = (plugin: string, item: string) => `/api/plugins/${enc(plugin)}/items/${enc(item)}?${query()}`
+/** A Settings section a running plugin adds (ADR 0041): its view, and one of its actions (the view afresh). */
+export const loadPluginSection = (plugin: string, section: string) => api<PluginSectionView>(`/api/plugins/${enc(plugin)}/sections/${enc(section)}?${query()}`, { timeoutMs: 30_000 })
+export const runSectionAction = (plugin: string, section: string, action: string, input: Record<string, unknown>) =>
+  api<SectionActionResult>(`/api/plugins/${enc(plugin)}/sections/${enc(section)}/actions/${enc(action)}?${query()}`, { method: 'POST', json: { input }, timeoutMs: 120_000 })
 const cacheKey = (path: string) => `pview:${path.split('?')[0]}`
 
 type ViewState<T> = { view: T | null; error: string | null; loading: boolean }

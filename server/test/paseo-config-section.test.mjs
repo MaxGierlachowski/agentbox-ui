@@ -1,0 +1,115 @@
+// Settings → Paseo (ADR 0041): the plugin's section reads the daemon's config and catalog and writes only through
+// Paseo's config API (a fake client here: config.get / config.patch / providers.snapshot, merging a patch the
+// way the daemon does). A default model is an additionalModels entry with isDefault; entries already there stay;
+// every write backs up config.json and can be undone; credentials never reach the view.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createConfigSection } from '../plugins/paseo/config-section.mjs';
+
+function fakeDaemon() {
+  const config = {
+    idleRuntimeCleanup: true,
+    relay: { enabled: false },
+    providers: {
+      claude: { enabled: true, additionalModels: [{ id: 'claude-opus-5-6', label: 'Opus 5.6', isDefault: true }], options: { thinking: 'high' } },
+      'claude-work': { enabled: false, extends: 'claude', label: 'Claude (Work)', env: { CLAUDE_CONFIG_DIR: '/secret/dir', ANTHROPIC_API_KEY: 'sk-secret' } },
+      codex: { enabled: false },
+    },
+  };
+  const catalog = [{ id: 'claude-opus-5-5', label: 'Opus 5.5' }, { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' }];
+  const patches = [];
+  // Like Paseo: providers merged per id and field, everything else replaced.
+  const merge = (patch) => {
+    for (const [k, v] of Object.entries(patch)) {
+      if (k === 'providers') for (const [id, p] of Object.entries(v)) config.providers[id] = { ...config.providers[id], ...p };
+      else config[k] = v;
+    }
+  };
+  const snapshot = () => ({
+    entries: Object.entries(config.providers).map(([id, p]) => {
+      if (id !== 'claude') return { provider: id, label: p.label || id, status: 'unavailable', enabled: p.enabled !== false, models: [] };
+      const models = catalog.map((m) => ({ ...m }));
+      for (const a of p.additionalModels || []) { const i = models.findIndex((m) => m.id === a.id); if (i >= 0) models[i] = { ...models[i], ...a }; else models.push({ ...a }); }
+      if (!models.some((m) => m.isDefault)) models[0].isDefault = true;
+      return { provider: id, label: 'Claude', status: 'ready', enabled: p.enabled !== false, models };
+    }),
+  });
+  const client = { config: { get: async () => ({ config: structuredClone(config) }), patch: async (p) => { patches.push(structuredClone(p)); merge(p); return { config: structuredClone(config) }; } }, providers: { snapshot: async () => snapshot() } };
+  return { config, patches, client };
+}
+
+function setup() {
+  const d = fakeDaemon();
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'paseo-home-'));
+  fs.writeFileSync(path.join(home, 'config.json'), JSON.stringify({ version: 1 }));
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'paseo-data-'));
+  let t = 1_700_000_000_000;
+  let n = 0;
+  const backup = () => { const file = path.join(dataDir, `config-${++n}.json`); fs.copyFileSync(path.join(home, 'config.json'), file); return file; };
+  const section = createConfigSection({ client: async () => d.client, backup, now: () => (t += 1000) });
+  return { d, section, dataDir };
+}
+const row = (view, group, id) => view.groups.find((g) => g.id === group)?.rows.find((r) => r.id === id);
+
+test('the view: providers, the default model with the hand-made entry, custom models, no credentials', async () => {
+  const { section } = setup();
+  const v = await section.view('de');
+  assert.deepEqual(v.groups.map((g) => g.id), ['providers', 'default-model', 'custom-models', 'agents', 'read-only']);
+  assert.deepEqual(v.groups[0].rows.map((r) => r.input.provider), ['claude', 'claude-work', 'codex']);
+  const def = row(v, 'default-model', 'default:claude');
+  assert.equal(def.control.value, 'claude-opus-5-6');
+  assert.ok(def.control.options.some((o) => o.value === 'claude-opus-5-6'));
+  assert.ok(def.control.custom);
+  assert.equal(row(v, 'custom-models', 'custom:claude:claude-opus-5-6').badge.text, 'Standard');
+  assert.equal(row(v, 'agents', 'idleRuntimeCleanup').control.value, true);
+  assert.equal(row(v, 'read-only', 'options:claude').control.value, 'thinking');
+  const text = JSON.stringify(v);
+  for (const secret of ['sk-secret', '/secret/dir', 'CLAUDE_CONFIG_DIR', 'high']) assert.ok(!text.includes(secret), secret);
+});
+
+test('a catalog model as default: the flag moves, the hand-made entry stays; backup and undo', async () => {
+  const { d, section, dataDir } = setup();
+  await section.action('default-model', { provider: 'claude', value: 'claude-sonnet-5-5' });
+  assert.deepEqual(d.patches.at(-1), { providers: { claude: { additionalModels: [{ id: 'claude-opus-5-6', label: 'Opus 5.6' }, { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5', isDefault: true }] } } });
+  assert.equal(row(await section.view('en'), 'default-model', 'default:claude').control.value, 'claude-sonnet-5-5');
+  assert.equal(fs.readdirSync(dataDir).length, 1);
+  const v = await section.view('en');
+  assert.equal(v.notice.button.action, 'undo');
+  await section.action('undo', {});
+  assert.deepEqual(d.config.providers.claude.additionalModels, [{ id: 'claude-opus-5-6', label: 'Opus 5.6', isDefault: true }]);
+  assert.equal((await section.view('en')).notice, undefined);
+  await assert.rejects(section.action('undo', {}), (e) => e.status === 409);
+});
+
+test('a custom id with a label; Paseo default clears the flag only; remove; other providers untouched', async () => {
+  const { d, section } = setup();
+  await section.action('default-model', { provider: 'claude-work', value: 'claude-opus-6-preview', label: 'Opus 6 Preview' });
+  assert.deepEqual(d.config.providers['claude-work'].additionalModels, [{ id: 'claude-opus-6-preview', label: 'Opus 6 Preview', isDefault: true }]);
+  assert.equal(d.config.providers['claude-work'].env.ANTHROPIC_API_KEY, 'sk-secret');
+  assert.deepEqual(d.config.providers.claude.additionalModels, [{ id: 'claude-opus-5-6', label: 'Opus 5.6', isDefault: true }]);
+  await section.action('default-model', { provider: 'claude', value: '' });
+  assert.deepEqual(d.config.providers.claude.additionalModels, [{ id: 'claude-opus-5-6', label: 'Opus 5.6' }]);
+  await section.action('remove-model', { provider: 'claude-work', model: 'claude-opus-6-preview' });
+  assert.deepEqual(d.config.providers['claude-work'].additionalModels, []);
+  // Every write was a providers patch of exactly one provider, never env or options.
+  for (const p of d.patches) { assert.deepEqual(Object.keys(p), ['providers']); for (const v of Object.values(p.providers)) assert.deepEqual(Object.keys(v), ['additionalModels']); }
+});
+
+test('switches and checks: providers on/off, agent switches, refusals', async () => {
+  const { d, section } = setup();
+  await section.action('enabled', { provider: 'codex', value: true });
+  assert.equal(d.config.providers.codex.enabled, true);
+  await section.action('switch', { key: 'resumeOnStartup', value: true });
+  assert.equal(d.config.resumeOnStartup, true);
+  await assert.rejects(section.action('switch', { key: 'relay', value: true }), (e) => e.status === 400);
+  await assert.rejects(section.action('enabled', { provider: 'nope', value: true }), (e) => e.status === 404);
+  await assert.rejects(section.action('enabled', { provider: '../x', value: true }), (e) => e.status === 404);
+  await assert.rejects(section.action('default-model', { provider: 'claude', value: '--flag' }), (e) => e.status === 400);
+  await assert.rejects(section.action('remove-model', { provider: 'claude', model: 'unknown' }), (e) => e.status === 404);
+  await assert.rejects(section.action('drop-everything', {}), (e) => e.status === 404);
+  await section.action('undo', {});
+  assert.equal(d.config.resumeOnStartup, false);
+});

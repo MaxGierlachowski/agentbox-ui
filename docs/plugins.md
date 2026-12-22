@@ -335,6 +335,15 @@ ok|warn|error|pending|off, detail, action: { id, label } | null }`); the app sho
 and an action button calls `POST /api/plugins/:id/checks/:check/:action`, answered by `fix(check, action)`
 (`{ message? }`; throw for an error).
 
+A host part can also add **Settings sections of its own** ([ADR 0041](decisions/0041-plugin-settings-sections-and-paseo-config.md)):
+`sections: [{ id, label, description, icon, view(lang), action(id, input, actor) }]` in the handle. While the plugin
+runs they appear in Settings after *Agents* (`ext:<plugin>:<id>`). `view` returns a `PluginSectionView`
+(`shared/plugins.ts`: an optional notice with one button, groups of rows whose control is a `switch`, a `select`
+with an optional `custom` entry, a `button` or a `text` value; `row.input` is sent along with the action);
+`action` gets `{ value?, label?, …row.input }` and returns `{ message?, view? }` (throw with `status` for an error).
+Label and description are translation keys of the app. Settings → Paseo (`config-section.mjs`) is the
+reference.
+
 The bundled Paseo plugin (`server/plugins/paseo/`) is the reference: `host/source.mjs` (its agent source),
 `host/hermes-setup.mjs` (per-profile setup with ownership), `host/paseo-setup.mjs` (checks in Paseo).
 
@@ -397,6 +406,8 @@ Views take `?v=<viewVersion>&lang=de|en`.
 | DELETE | `/api/plugins/:id` | – | `{ ok }` (installed plugins only; bundled: 409) |
 | POST | `/api/plugins/:id/reload` | – | `PluginInfo` |
 | POST | `/api/plugins/:id/checks/:check/:action` | – | `{ ok, message?, plugin }` (a host part's "Set up"; 409 when the check has no such action) |
+| GET | `/api/plugins/:id/sections/:sid` | – | `PluginSectionView` (a host part's Settings section; 404 when it has none) |
+| POST | `/api/plugins/:id/sections/:sid/actions/:action` | `{ input }` | `{ ok, message?, view }` |
 | GET | `/api/plugins/:id/logs` | – | `{ logs: { at, level, message }[] }` (newest last, ≤ 200) |
 | POST | `/api/plugins/:id/oauth/start` | – | `{ url, redirectUri, expiresAt }` (the client opens `url`) |
 | GET | `/api/plugins/:id/oauth/callback` | `?code&state` (or `?error&state`) | an HTML page; **outside the auth gate**, only a valid, unused state counts (else 400) |
