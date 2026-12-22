@@ -17,6 +17,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **Ace picks the project.** *Settings → Ace → Project* is the default for his cards, drafts, chats and questions; the
   board tools of every chat take a `project` and list the projects. An unknown or archived project is an error, never
   a silent *Default*.
+- After the update send `/reload-mcp now` once in a chat: Hermes keeps the old list of board tools until then.
 
 ## 0.18.0 – 2026-12-22
 
