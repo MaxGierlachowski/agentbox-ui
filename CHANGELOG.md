@@ -5,7 +5,7 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.19.1 – 2026-12-22
 
 - **The app is called Agentbox.** The name shown in the app, on the home screen, in notifications, on the website and in
   the store texts is now "Agentbox" instead of "Agentbox UI"; the DMG is `Agentbox-vX.Y.Z-aarch64.dmg`. On a Mac, delete
