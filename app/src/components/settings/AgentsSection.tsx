@@ -3,23 +3,33 @@
 // model.options of THAT profile (the same list the new-chat picker shows, so models Hermes' static catalog
 // does not know yet are there), plus "Eigene Modell-ID …" for an id the list does not show. A change is written
 // by Hermes' CLI into that profile, read back and shown with an undo. Ace's row is the same value as the model
-// in Settings → Ace (one source: Ace's profile). No profile is created, renamed or deleted here.
-import { useEffect, useState } from 'react'
-import { View } from 'react-native'
-import type { AgentModelChange, AgentProfile, AgentProfilesView, ModelOptions } from '@shared/types'
+// in Settings → Ace (one source: Ace's profile).
+// Profile lifecycle and SOUL (ADR 0042): a row's "…" menu describes, renames, deletes (after an export backup) or
+// opens the SOUL editor; "Neues Profil" creates one; a delete's backup can be restored. The served profile and
+// Ace's are not renamed or deleted, Ace's SOUL is read-only here. The last change shows with its undo.
+import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { Pressable, View } from 'react-native'
+import { Ellipsis, History } from 'lucide-react-native'
+import type { AgentModelChange, AgentProfile, AgentProfilesView, ModelOptions, ProfileWrite } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Badge, type BadgeVariant } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { Icon } from '@/components/ui/icon'
+import { Notice } from '@/components/ui/notice'
+import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { ModelPicker } from '@/components/ModelPicker'
-import { agentModelOptions, loadAgentProfiles, setAgentModel } from '@/lib/store'
+import { agentModelOptions, loadAgentProfiles, setAgentModel, undoProfileChange } from '@/lib/store'
+import { openMenu } from '@/lib/menu'
+import { showSettings } from '@/lib/nav'
 import { encodeChoice } from '@/lib/models'
 import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
 import { botName } from './SystemBotSection'
+import { Backups, DeleteConfirm, DescribeForm, NewProfile, RenameForm, SoulDiff, SoulEditor } from './AgentProfileForms'
 
 const CUSTOM = 'custom'
 const KIND: Record<AgentProfile['kind'], { label: () => string; variant: BadgeVariant }> = {
@@ -58,7 +68,50 @@ function CustomModel({ profile, onSave, onCancel }: { profile: AgentProfile; onS
   )
 }
 
-function AgentRow({ profile, options, onChanged }: { profile: AgentProfile; options: Options | undefined; onChanged: (v: AgentModelChange) => void }) {
+type Panel = 'describe' | 'rename' | 'soul' | 'delete' | null
+type RowAction = Exclude<Panel, null> | 'ace'
+
+/** What the "…" menu of a row offers: the served profile and Ace's keep their name and stay; Ace's SOUL is his. */
+function rowActions(profile: AgentProfile): { id: RowAction; text: string; destructive?: boolean }[] {
+  const fixed = profile.kind === 'main' || profile.kind === 'ace' || profile.name === 'default'
+  return [
+    profile.kind === 'ace' ? { id: 'ace' as const, text: t('Einstellungen von {name}', { name: botName() }) } : { id: 'describe' as const, text: t('Beschreibung ändern') },
+    { id: 'soul', text: profile.kind === 'ace' ? t('SOUL ansehen') : t('SOUL bearbeiten') },
+    ...(fixed ? [] : [{ id: 'rename' as const, text: t('Umbenennen') }, { id: 'delete' as const, text: t('Löschen …'), destructive: true }]),
+  ]
+}
+
+function RowMenu({ profile, onAction }: { profile: AgentProfile; onAction: (a: RowAction) => void }) {
+  const more = useRef<ComponentRef<typeof View>>(null)
+  const [sheet, setSheet] = useState(false)
+  const items = rowActions(profile)
+  const open = () => {
+    if (!D) { setSheet(true); return }
+    more.current?.measureInWindow((x, y, w, h) => {
+      const plain = items.filter((i) => !i.destructive)
+      const danger = items.filter((i) => i.destructive)
+      openMenu([...plain, ...(danger.length ? ['-' as const, ...danger] : [])], { x: x + w, y: y + h + 4, align: 'right' }, (id) => onAction(id as RowAction))
+    })
+  }
+  return (
+    <View ref={more} collapsable={false}>
+      <Button variant="ghost" size="icon-sm" onPress={open} accessibilityLabel={t('Mehr zu {name}', { name: profile.name })} testID={`agent-more-${profile.name}`}><Icon as={Ellipsis} size={16} /></Button>
+      {!D && (
+        <BottomSheet open={sheet} onClose={() => setSheet(false)}>
+          <Text className="px-1 pb-2 text-sm font-semibold">{profile.name}</Text>
+          {items.map((a) => (
+            <Pressable key={a.id} onPress={() => { setSheet(false); onAction(a.id) }} className="min-h-12 justify-center rounded-lg px-1 active:bg-accent" accessibilityRole="button" testID={`agent-action-${a.id}`}>
+              <Text className={cn('text-touch', a.destructive && 'text-destructive')}>{a.text}</Text>
+            </Pressable>
+          ))}
+        </BottomSheet>
+      )}
+    </View>
+  )
+}
+
+function AgentRow({ profile, options, onChanged, onWrite }: { profile: AgentProfile; options: Options | undefined; onChanged: (v: AgentModelChange) => void; onWrite: (r: ProfileWrite) => void }) {
+  const [panel, setPanel] = useState<Panel>(null)
   const [custom, setCustom] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -83,10 +136,15 @@ function AgentRow({ profile, options, onChanged }: { profile: AgentProfile; opti
     profile.title && profile.title !== profile.name ? profile.title : '',
     profile.lastActive ? t('zuletzt aktiv {when}', { when: relTime(profile.lastActive) }) : profile.kind === 'main' ? '' : t('noch keine Sitzung'),
   ].filter(Boolean).join(' · ')
+  const action = (a: RowAction) => (a === 'ace' ? showSettings('bot') : setPanel((p) => (p === a ? null : a)))
+  const written = (r: ProfileWrite) => { setPanel(null); onWrite(r) }
   const label = (
-    <View className="flex-row flex-wrap items-center gap-2">
-      <Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')} numberOfLines={1}>{profile.name}</Text>
-      <Badge variant={kind.variant} size="sm"><Text>{kind.label()}</Text></Badge>
+    <View className="flex-row items-center gap-2">
+      <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-2">
+        <Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')} numberOfLines={1}>{profile.name}</Text>
+        <Badge variant={kind.variant} size="sm"><Text>{kind.label()}</Text></Badge>
+      </View>
+      {!D && <RowMenu profile={profile} onAction={action} />}
     </View>
   )
   const description = (
@@ -104,6 +162,7 @@ function AgentRow({ profile, options, onChanged }: { profile: AgentProfile; opti
   return (
     <View testID={`agent-row-${profile.name}`}>
       <SettingRow label={label} description={description} stack>
+        <View className="flex-row items-center gap-1">
         {busy || options?.state === 'loading' || !options ? (
           <View className={cn('flex-row items-center gap-2', D ? 'h-8' : 'h-10')}><Spinner /><Text className="text-xs text-muted-foreground" numberOfLines={1}>{current?.model || ''}</Text></View>
         ) : options.state === 'ok' ? (
@@ -113,6 +172,8 @@ function AgentRow({ profile, options, onChanged }: { profile: AgentProfile; opti
             <Text className="shrink" numberOfLines={1}>{fallback}</Text>
           </Button>
         )}
+        {D && <RowMenu profile={profile} onAction={action} />}
+        </View>
       </SettingRow>
       {options?.state === 'none' && !custom && <Text className="px-4 pb-2 text-xs text-muted-foreground">{t('Keine Modellliste für dieses Profil ({error}); eine Modell-ID geht trotzdem.', { error: options.error })}</Text>}
       {custom && <CustomModel profile={profile} onSave={(model, provider) => write({ model, provider })} onCancel={() => setCustom(false)} />}
@@ -123,6 +184,10 @@ function AgentRow({ profile, options, onChanged }: { profile: AgentProfile; opti
         </View>
       )}
       {!!error && <Text className="px-4 pb-3 text-xs text-destructive" testID={`agent-error-${profile.name}`}>{error}</Text>}
+      {panel === 'describe' && <DescribeForm profile={profile} onDone={written} onCancel={() => setPanel(null)} />}
+      {panel === 'rename' && <RenameForm profile={profile} onDone={written} onCancel={() => setPanel(null)} />}
+      {panel === 'soul' && <SoulEditor profile={profile} locked={profile.kind === 'ace'} onDone={written} onCancel={() => setPanel(null)} />}
+      {panel === 'delete' && <DeleteConfirm profile={profile} onDone={written} onCancel={() => setPanel(null)} />}
     </View>
   )
 }
@@ -131,6 +196,11 @@ export function AgentsSection() {
   const [view, setView] = useState<AgentProfilesView | null>(null)
   const [error, setError] = useState('')
   const [options, setOptions] = useState<Record<string, Options>>({})
+  const [last, setLast] = useState<ProfileWrite['change'] | null>(null)
+  const [showDiff, setShowDiff] = useState(false)
+  const [undoing, setUndoing] = useState(false)
+  const [undoError, setUndoError] = useState('')
+  const [version, setVersion] = useState(0)
   useEffect(() => {
     let active = true
     loadAgentProfiles().then((v) => {
@@ -150,9 +220,62 @@ export function AgentsSection() {
   if (error) return <Text className="text-sm text-muted-foreground">{t('Profile nicht geladen: {error}', { error })}</Text>
   if (!view) return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
   const onChanged = (r: AgentModelChange) => setView({ served: r.served, ace: r.ace, profiles: r.profiles })
+  const onWrite = (r: ProfileWrite, undone = false) => {
+    onChanged({ ...r, name: '', before: { model: null, provider: null }, after: { model: null, provider: null } })
+    setLast(undone ? null : r.change)
+    setShowDiff(false)
+    setVersion((v) => v + 1)
+    // A new or renamed profile: its own model list.
+    for (const p of r.profiles) {
+      if (options[p.name]) continue
+      setOptions((all) => ({ ...all, [p.name]: { state: 'loading' } }))
+      agentModelOptions(p.name)
+        .then((o): Options => (o?.providers?.length ? { state: 'ok', options: o } : { state: 'none', error: t('keine Provider') }))
+        .catch((e): Options => ({ state: 'none', error: String(e?.message || e) }))
+        .then((o) => setOptions((all) => ({ ...all, [p.name]: o })))
+    }
+  }
+  const undo = () => {
+    if (!last?.undo) return
+    setUndoing(true); setUndoError('')
+    undoProfileChange(last.undo).then((r) => onWrite(r, true)).catch((e) => setUndoError(String(e?.message || e))).finally(() => setUndoing(false))
+  }
+  const served = options[view.served]
+  const taken = view.profiles.map((p) => p.name)
   return (
-    <SettingsGroup title={t('Hermes-Profile')} description={t('Das Standardmodell jedes Profils (model.default in seiner config.yaml). Die Liste ist die, die Hermes für dieses Profil anbietet.')} testID="agents-list">
-      {view.profiles.map((p) => <AgentRow key={p.name} profile={p} options={options[p.name]} onChanged={onChanged} />)}
-    </SettingsGroup>
+    <View className="gap-6">
+      {!!last && (
+        <Notice tone={last.kind === 'profile.delete' ? 'warning' : 'success'} icon={History} title={changeText(last)} testID="agents-change"
+          right={last.undo ? <Button size="sm" variant="ghost" onPress={undo} disabled={undoing} testID="agents-undo">{undoing ? <Spinner /> : null}<Text>{t('Rückgängig')}</Text></Button> : undefined}>
+          {last.kind === 'soul.set' && (
+            <Button size="sm" variant="ghost" className="self-start" onPress={() => setShowDiff((v) => !v)} testID="agents-diff-toggle"><Text>{showDiff ? t('Änderungen ausblenden') : t('Änderungen anzeigen')}</Text></Button>
+          )}
+          {last.kind === 'soul.set' && showDiff && <SoulDiff before={String(last.before?.text ?? '')} after={String(last.after?.text ?? '')} />}
+          {!!last.modelError && <Text className="text-xs text-destructive">{t('Modell nicht gesetzt: {error}', { error: last.modelError })}</Text>}
+          {!!undoError && <Text className="text-xs text-destructive">{undoError}</Text>}
+        </Notice>
+      )}
+      <SettingsGroup title={t('Hermes-Profile')} description={t('Das Standardmodell jedes Profils (model.default in seiner config.yaml). Die Liste ist die, die Hermes für dieses Profil anbietet.')} testID="agents-list">
+        {view.profiles.map((p) => <AgentRow key={p.name} profile={p} options={options[p.name]} onChanged={onChanged} onWrite={onWrite} />)}
+      </SettingsGroup>
+      <NewProfile options={served?.state === 'ok' ? served.options : null} taken={taken} onDone={onWrite} />
+      <Backups taken={taken} version={version} onDone={onWrite} />
+    </View>
   )
+}
+
+/** One line about a profile write for the change notice. */
+function changeText(c: ProfileWrite['change']): string {
+  const a = (c.after || {}) as Record<string, unknown>
+  const b = (c.before || {}) as Record<string, unknown>
+  switch (c.kind) {
+    case 'profile.create': return t('Profil {name} angelegt', { name: String(a.name) })
+    case 'profile.rename': return t('{from} heißt jetzt {to}', { from: String(b.name), to: String(a.name) })
+    case 'profile.describe': return t('Beschreibung von {name} geändert', { name: c.target.replace(/^profile /, '') })
+    case 'profile.delete': return c.labels
+      ? t('{name} gelöscht · Backup {file} · {n} Labels ohne Bot', { name: String(b.name), file: c.backup || '', n: c.labels })
+      : t('{name} gelöscht · Backup {file}', { name: String(b.name), file: c.backup || '' })
+    case 'profile.restore': return t('{name} aus dem Backup wiederhergestellt', { name: String(a.name) })
+    case 'soul.set': return t('SOUL von {name} gespeichert', { name: c.target.replace(/^SOUL of /, '') })
+  }
 }
