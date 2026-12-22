@@ -7,19 +7,19 @@ Texts for the reviewers of both stores. The fenced blocks are meant to be pasted
 - **Play Console:** *Policy → App content → App access* → "All or some functionality in my app is
   restricted" → *Add instructions* (see below).
 
-The app's name appears in these texts as "Agentbox UI"; replace it there if the name changes.
+The app's name appears in these texts as "Agentbox"; replace it there if the name changes.
 
 ## App Store: App Review notes
 
 <!-- field: apple.review-notes max=4000 -->
 ```text
 WHAT THE APP IS
-Agentbox UI is an unofficial, open-source (MIT) mobile client for Hermes Agent, an AI agent that people run on their own computer. It is not affiliated with Nous Research, the makers of Hermes Agent. The app has no accounts and the developer runs no server: each user runs the open-source agentbox-ui backend on their own computer next to Hermes Agent. The app pairs with that backend once by scanning a QR code and then connects end-to-end encrypted over iroh (peer-to-peer QUIC, directly or through a relay that only forwards encrypted traffic).
+Agentbox is an unofficial, open-source (MIT) mobile client for Hermes Agent, an AI agent that people run on their own computer. It is not affiliated with Nous Research, the makers of Hermes Agent. The app has no accounts, and apart from an optional support chat the developer runs no server: each user runs the open-source agentbox-ui backend on their own computer next to Hermes Agent. The app pairs with that backend once by scanning a QR code and then connects end-to-end encrypted over iroh (peer-to-peer QUIC, directly or through a relay that only forwards encrypted traffic).
 
 HOW TO REVIEW: USE THE BUILT-IN DEMO (no login, no backend)
 1. Open the app. The first screen is the pairing screen ("Not connected", with "Scan QR code" and a field for a pairing link).
 2. Tap "Try the demo" at the bottom of that screen.
-3. The app now runs exactly as with a real backend, but on sample data generated on the device. Nothing is sent anywhere.
+3. The app now runs exactly as with a real backend, but on sample data generated on the device. Nothing is sent anywhere, unless you write to the support chat.
 
 What the demo shows:
 - Board: eight sample chats in the columns New Task, Doing, Waiting and Done (swipe sideways between columns; chats in Doing show live activity).
@@ -41,7 +41,7 @@ PERMISSIONS, ALL ASKED ONLY WHEN THE FEATURE IS USED
 - Photo library: attach an image from the library to a chat.
 - Notifications: tell the user when the agent has finished a reply or needs an approval.
 - Local network: connect directly to the user's own backend when it is on the same Wi-Fi (asked when pairing with a real backend; not used in the demo).
-The app collects no data: no analytics, no ads, no tracking, no third-party SDKs that collect data. Chats, images and voice messages travel only between the phone and the user's own backend.
+No analytics, no ads, no tracking, no third-party SDKs that collect data. The only data the developer receives is what a user writes in the optional support chat (Settings > About > Support, or "Help with connecting" on the first screen). Chats, images and voice messages travel only between the phone and the user's own backend.
 
 ENCRYPTION
 The app contains standard encryption (TLS 1.3 / QUIC via rustls inside the open-source iroh library) to protect the connection to the user's own backend. ITSAppUsesNonExemptEncryption is set accordingly.
@@ -63,7 +63,7 @@ Subject: Approval of a built-in demo mode instead of a demo account (Guideline 2
 
 Hello App Review team,
 
-our app Agentbox UI (bundle ID {{IOS_BUNDLE_ID}}) is an open-source client for a self-hosted AI agent. Every user runs the backend on their own computer and pairs the app with it by QR code; there are no user accounts and no central server, so we cannot provide a demo account or a reachable test backend without exposing a private computer.
+our app Agentbox (bundle ID {{IOS_BUNDLE_ID}}) is an open-source client for a self-hosted AI agent. Every user runs the backend on their own computer and pairs the app with it by QR code; there are no user accounts and no central server, so we cannot provide a demo account or a reachable test backend without exposing a private computer.
 
 The app therefore includes a built-in demo mode, reachable from the first screen via "Try the demo", without login or network access. It shows every screen and feature of the app (board, threads with streamed replies, approvals, questions, inbox, search, settings) on sample data generated on the device.
 

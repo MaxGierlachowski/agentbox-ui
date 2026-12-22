@@ -6,18 +6,18 @@ enthält das Skript, das sie zählt.
 
 ## Namen (die einzige Stelle, an der der sichtbare Name steht)
 
-Der Arbeitsname ist **Agentbox UI**. Er steht **nur** in den beiden Titelfeldern unten; alle anderen
+Der Arbeitsname ist **Agentbox**. Er steht **nur** in den beiden Titelfeldern unten; alle anderen
 Texte sagen „die App“ (und „Hermes“ meint immer Hermes Agent). Für eine Umbenennung reicht es, diesen
 Abschnitt zu ändern.
 
 <!-- field: apple.name max=30 -->
 ```text
-Agentbox UI für Hermes Agent
+Agentbox für Hermes Agent
 ```
 
 <!-- field: play.title max=30 -->
 ```text
-Agentbox UI für Hermes Agent
+Agentbox für Hermes Agent
 ```
 
 Muster für andere Namen: `<Name> für Hermes Agent` (der Zusatz hat 17 Zeichen, der Name selbst also
@@ -90,7 +90,7 @@ OHNE BACKEND AUSPROBIEREN
 Tipp auf dem ersten Bildschirm auf „Demo ansehen“. Die Demo zeigt Beispiel-Chats, eine Freigabe, eine Rückfrage, Coding-Agenten und die Inbox und spielt eine Antwort ab, wenn du eine Nachricht schickst. Dabei verlässt nichts dein Gerät.
 
 DATENSCHUTZ
-Keine Analyse, keine Werbung, kein Tracking – und der Entwickler bekommt keine deiner Daten. Chats, Bilder und Sprachnachrichten gehen nur zwischen deinem Handy und deinem eigenen Backend hin und her, Ende-zu-Ende-verschlüsselt.
+Keine Analyse, keine Werbung, kein Tracking – und der Entwickler bekommt nur, was du selbst in den Support-Chat schreibst. Chats, Bilder und Sprachnachrichten gehen nur zwischen deinem Handy und deinem eigenen Backend hin und her, Ende-zu-Ende-verschlüsselt.
 
 WAS DU BRAUCHST
 • Hermes Agent auf deinem Rechner

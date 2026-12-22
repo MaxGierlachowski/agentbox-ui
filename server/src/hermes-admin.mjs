@@ -8,6 +8,11 @@
 //            guardrails (approvals, disabled toolsets, his MCP servers) are refused
 //   plugins  enable · disable
 //   mcp      a served-profile server entry on/off (Ace's own servers are his data sources: Settings only)
+//   model    a profile's default model (model.default + model.provider), for any profile of this Hermes home
+//            (Settings → Agents, ADR 0040): `profile:<name>` names it, people only
+//   profile  create · describe · rename · delete (after an export backup; undo: import) · SOUL.md read/write
+//            (Settings → Agents, ADR 0042), run with the Hermes root as HERMES_HOME; the served profile, Ace's and
+//            the root profile are never renamed or deleted, Ace's SOUL is not written here
 //
 // Why the CLI and not Hermes' `cronjob` toolset in Ace's profile: that toolset acts on the profile it runs in
 // (Ace's own home, which has no jobs), it would give Ace a create tool for jobs that run with the full tool set,
@@ -18,10 +23,20 @@ import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { parseHermesYaml } from './library/fsutil.mjs';
+import { modelOf, PROFILE_NAME } from './hermes-profiles.mjs';
 
 const JOB_ID = /^[\w-]{1,80}$/;
 const KEY = /^[A-Za-z_][\w-]*(\.[\w-]+){0,6}$/;
 const NAME = /^[\w.@/-]{1,120}$/;
+// A model id and a provider slug for `hermes config set` (never a leading dash: no CLI flag by accident).
+export const MODEL_ID = /^[A-Za-z0-9][\w.:/@+-]{0,199}$/;
+export const PROVIDER_ID = /^[A-Za-z0-9][\w.:-]{0,79}$/;
+// A profile's one-line description (profile.yaml), passed as `--description=`/`--text=` (never read as a flag).
+export const DESCRIPTION_MAX = 300;
+// SOUL.md is the profile's prompt: plain text, kept small enough to read and diff in the editor.
+export const SOUL_MAX = 64 * 1024;
+// The export archives this backend made before a delete (<backupDir>/<name>-<stamp>.tar.gz).
+export const BACKUP_FILE = /^[a-z0-9][a-z0-9_-]{0,63}-\d{8}-\d{6}\.tar\.gz$/;
 // Keys whose value is or leads to a credential, or that would widen what runs unattended.
 const SECRET_KEY = /(^|[._-])(api[_-]?keys?|keys?|tokens?|secrets?|passwords?|passwd|credentials?|auth|headers?|env|oauth|cookies?|private)([._-]|$)/i;
 // Ace's own guardrails (system-bot-profile.mjs BOT_CONFIG, BOT_DISABLED_TOOLSETS; data sources): Settings only.
@@ -38,7 +53,7 @@ export function lockedKey(key, profile) {
   if (!KEY.test(String(key || ''))) return 'not a config key';
   if (SECRET_KEY.test(key)) return 'keys that hold credentials are never changed by the bot';
   if (profile === 'own' && OWN_LOCKED.some((re) => re.test(key))) return 'the bot\'s own guardrails are set in Settings only';
-  if (profile === 'served' && SERVED_LOCKED.some((re) => re.test(key))) return 'approval and security settings are the user\'s';
+  if ((profile === 'served' || String(profile).startsWith('profile:')) && SERVED_LOCKED.some((re) => re.test(key))) return 'approval and security settings are the user\'s';
   return null;
 }
 
@@ -54,13 +69,27 @@ const plainJob = (j) => (j ? {
 
 export class HermesAdmin {
   /**
-   * @param {{ bin: string, homes: () => { served: string, own: string|null }, exec?: Function, timeoutMs?: number }} o
+   * @param {{ bin: string, homes: () => { served: string, own: string|null }, named?: (name: string) => string|null, exec?: Function, timeoutMs?: number }} o
+   * `named`: the home of a profile by its name (Settings → Agents); `profile:<name>` addresses it.
+   * `root`: the Hermes root (profile lifecycle runs there); `keep`: the profile names that are never renamed or
+   * deleted (served, Ace's, default); `soulLocked`: the profiles whose SOUL.md is not written here (Ace's);
+   * `backupDir`: where a delete keeps its export.
    */
-  constructor({ bin, homes, exec = execFile, timeoutMs = 60000 }) {
-    Object.assign(this, { bin, homes, exec, timeoutMs });
+  constructor({ bin, homes, named = () => null, root = () => null, keep = () => [], soulLocked = () => [], backupDir = null, exec = execFile, timeoutMs = 60000 }) {
+    Object.assign(this, { bin, homes, named, root, keep, soulLocked, backupDir, exec, timeoutMs });
   }
 
   home(profile) {
+    if (profile === 'root') {
+      const root = this.root();
+      if (!root) throw new AdminError('no Hermes root', 409);
+      return root;
+    }
+    if (typeof profile === 'string' && profile.startsWith('profile:')) {
+      const home = this.named(profile.slice(8));
+      if (!home) throw new AdminError(`no Hermes profile ${profile.slice(8)}`, 404);
+      return home;
+    }
     const h = this.homes();
     const home = profile === 'own' ? h.own : profile === 'served' || !profile ? h.served : null;
     if (!home) throw new AdminError(profile === 'own' ? 'the bot has no profile of its own yet' : 'profile: served or own', 409);
@@ -166,13 +195,20 @@ export class HermesAdmin {
   /**
    * Hermes Kanban's own running/blocked tasks for the served profile (id + title only), so the Heute view
    * can name what is actually going on instead of just a count. Null on any CLI failure (older CLI, no board).
+   *
+   * `tenant` restricts to tasks tagged with that Hermes Kanban `tenant` field (`kanban list --tenant`,
+   * hermes_cli's own multi-tenant filter -- no title heuristics). Unset (the default, and upstream's only
+   * mode) keeps every running/blocked task, whoever it's for. The caller decides what `tenant` means for
+   * its own board (e.g. cfg.kanban.activeTenant in server.mjs); this method just passes it through to the
+   * CLI unchanged.
    */
-  async kanbanActive(profile = 'served') {
+  async kanbanActive(profile = 'served', tenant = null) {
     try {
       const pick = (out) => JSON.parse(out).map((t) => ({ id: t.id, title: t.title || t.id }));
+      const tenantArgs = tenant ? ['--tenant', tenant] : [];
       const [running, blocked] = await Promise.all([
-        this.run(profile, ['kanban', 'list', '--status', 'running', '--json']),
-        this.run(profile, ['kanban', 'list', '--status', 'blocked', '--json']),
+        this.run(profile, ['kanban', 'list', '--status', 'running', '--json', ...tenantArgs]),
+        this.run(profile, ['kanban', 'list', '--status', 'blocked', '--json', ...tenantArgs]),
       ]);
       return { running: pick(running), blocked: pick(blocked) };
     } catch { return null; }
@@ -206,6 +242,196 @@ export class HermesAdmin {
     return { kind: `config.${op}`, target: `${profile === 'own' ? 'own ' : ''}config ${key}`, before, after, undo };
   }
 
+  // ---------- a profile's default model (Settings → Agents) ----------
+
+  /** The profile's model.default and model.provider as they are in its config.yaml now. */
+  async model(profile) {
+    // The whole `model` entry: Hermes also takes the scalar shorthand `model: <id>` (hermes-profiles.mjs modelOf).
+    const m = modelOf({ model: await this.configGet('model', profile) });
+    return { model: m?.model || null, provider: m?.provider || null };
+  }
+
+  /**
+   * Sets the profile's default model through Hermes' CLI: `config set model.provider` (Hermes drops the old
+   * provider's base_url/api_mode on a switch) and `config set model.default`. `model` null = unset both (the
+   * undo of a profile that had none). Returns before/after read back from the file and the undo.
+   */
+  async setModel(profile, { model, provider } = {}) {
+    const before = await this.model(profile);
+    if (model == null) {
+      if (before.provider) await this.run(profile, ['config', 'unset', 'model.provider']);
+      if (before.model) await this.run(profile, ['config', 'unset', 'model.default']);
+    } else {
+      if (!MODEL_ID.test(String(model))) throw new AdminError('model: a model id (letters, digits, . : / @ + - _)');
+      if (provider != null && provider !== '' && !PROVIDER_ID.test(String(provider))) throw new AdminError('provider: a provider slug');
+      if (provider && provider !== before.provider) await this.run(profile, ['config', 'set', 'model.provider', String(provider)]);
+      // An explicit null (the undo of a profile whose model named no provider) takes the provider out again.
+      else if (provider === null && before.provider) await this.run(profile, ['config', 'unset', 'model.provider']);
+      if (model !== before.model) await this.run(profile, ['config', 'set', 'model.default', String(model)]);
+    }
+    const after = await this.model(profile);
+    if (model != null && after.model !== String(model)) throw new AdminError(`model: Hermes kept ${after.model || 'none'} instead of ${model}`, 502);
+    const undo = { op: 'setModel', args: [profile, before.model ? before : { model: null }] };
+    return { kind: 'model.set', target: `${profile.replace(/^profile:/, '')} model`, before, after, undo };
+  }
+
+  // ---------- profile lifecycle and SOUL.md (Settings → Agents, ADR 0042) ----------
+
+  /** A profile name as Hermes takes it; `exists`: true = must exist, false = must not. */
+  profileName(name, exists) {
+    const n = String(name ?? '');
+    if (!PROFILE_NAME.test(n)) throw new AdminError('name: lowercase letters, digits, - and _ (up to 64, starting with a letter or digit)');
+    if (exists === true && !this.named(n)) throw new AdminError(`no Hermes profile ${n}`, 404);
+    if (exists === false && this.named(n)) throw new AdminError(`a profile named ${n} exists already`, 409);
+    return n;
+  }
+
+  /** Refuses renaming or deleting the served profile, Ace's and the root profile. */
+  kept(name, what) {
+    if (name === 'default' || this.keep().includes(name)) throw new AdminError(`${name} cannot be ${what} here: the served profile, the bot's own and the root profile stay`, 403);
+  }
+
+  /** profile.yaml's description (null when there is none). */
+  description(name) {
+    try {
+      const d = parseHermesYaml(fs.readFileSync(path.join(this.named(name), 'profile.yaml'), 'utf8'));
+      return typeof d?.description === 'string' && d.description.trim() ? d.description.trim() : null;
+    } catch { return null; }
+  }
+
+  static cleanDescription(text) {
+    const d = String(text ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (d.length > DESCRIPTION_MAX) throw new AdminError(`description: up to ${DESCRIPTION_MAX} characters`);
+    return d;
+  }
+
+  /**
+   * `hermes profile create <name> --no-alias [--description=…]` (a fresh profile: Hermes' default SOUL, the shared
+   * logins), then its default model when one is given. Undo: delete (with the export backup).
+   */
+  async profileCreate(name, { description, model, provider } = {}) {
+    const n = this.profileName(name, false);
+    const d = HermesAdmin.cleanDescription(description);
+    if (model != null && model !== '' && !MODEL_ID.test(String(model))) throw new AdminError('model: a model id (letters, digits, . : / @ + - _)');
+    await this.run('root', ['profile', 'create', n, '--no-alias', ...(d ? [`--description=${d}`] : [])]);
+    if (!this.named(n)) throw new AdminError(`Hermes did not create ${n}`, 502);
+    let modelError = null;
+    if (model) {
+      try { await this.setModel(`profile:${n}`, { model: String(model), provider: provider || undefined }); } catch (err) { modelError = err.message; }
+    }
+    const after = { name: n, description: this.description(n), model: (await this.model(`profile:${n}`).catch(() => null))?.model || null };
+    return { kind: 'profile.create', target: `profile ${n}`, before: null, after, modelError, undo: { op: 'profileDelete', args: [n] } };
+  }
+
+  /** `hermes profile describe <name> --text=…`. Hermes cannot clear a description: an empty one is refused. */
+  async profileDescribe(name, text) {
+    const n = this.profileName(name, true);
+    const d = HermesAdmin.cleanDescription(text);
+    if (!d) throw new AdminError('description: Hermes keeps a description once set; write a new one instead');
+    const before = this.description(n);
+    if (d !== before) await this.run('root', ['profile', 'describe', n, `--text=${d}`]);
+    const after = this.description(n);
+    if (after !== d) throw new AdminError(`description: Hermes kept "${after || ''}"`, 502);
+    return { kind: 'profile.describe', target: `profile ${n}`, before: { description: before }, after: { description: after }, undo: before ? { op: 'profileDescribe', args: [n, before] } : null };
+  }
+
+  /**
+   * `hermes profile rename <old> <new>`: Hermes moves the directory and migrates what is keyed by the name
+   * (sessions, routing, memory provider, gateway service, wrapper script). Undo: the rename back.
+   */
+  async profileRename(from, to) {
+    const a = this.profileName(from, true);
+    this.kept(a, 'renamed');
+    const b = this.profileName(to, false);
+    if (b === 'default') throw new AdminError('default is the root profile\'s name', 409);
+    await this.run('root', ['profile', 'rename', a, b]);
+    if (!this.named(b) || this.named(a)) throw new AdminError(`Hermes did not rename ${a} to ${b}`, 502);
+    return { kind: 'profile.rename', target: `profile ${a} → ${b}`, before: { name: a }, after: { name: b }, undo: { op: 'profileRename', args: [b, a] } };
+  }
+
+  /**
+   * Exports the profile (`hermes profile export -o <backupDir>/<name>-<stamp>.tar.gz`: everything but its
+   * credentials), then `hermes profile delete <name> -y`. Undo: `hermes profile import <archive> --name <name>`.
+   */
+  async profileDelete(name) {
+    const n = this.profileName(name, true);
+    this.kept(n, 'deleted');
+    if (!this.backupDir) throw new AdminError('no backup directory', 503);
+    fs.mkdirSync(this.backupDir, { recursive: true, mode: 0o700 });
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+    const file = `${n}-${stamp}.tar.gz`;
+    const archive = path.join(this.backupDir, file);
+    await this.run('root', ['profile', 'export', n, '-o', archive]);
+    let size = 0;
+    try { size = fs.statSync(archive).size; } catch { /* missing */ }
+    if (!size) throw new AdminError(`the export of ${n} failed, nothing was deleted`, 502);
+    fs.chmodSync(archive, 0o600);
+    await this.run('root', ['profile', 'delete', n, '-y']);
+    if (this.named(n)) throw new AdminError(`Hermes did not delete ${n} (backup: ${file})`, 502);
+    return { kind: 'profile.delete', target: `profile ${n}`, before: { name: n }, after: null, backup: file, undo: { op: 'profileRestore', args: [n, file] } };
+  }
+
+  /** The export archives a delete kept, newest first. */
+  profileBackups() {
+    let files = [];
+    try { files = fs.readdirSync(this.backupDir || '').filter((f) => BACKUP_FILE.test(f)); } catch { return []; }
+    return files.map((f) => ({ file: f, profile: f.replace(/-\d{8}-\d{6}\.tar\.gz$/, ''), size: fs.statSync(path.join(this.backupDir, f)).size })).sort((a, b) => b.file.slice(-22).localeCompare(a.file.slice(-22)));
+  }
+
+  /** `hermes profile import <archive> --name <name>` from a backup a delete kept. Undo: delete again. */
+  async profileRestore(name, file) {
+    const n = this.profileName(name, false);
+    if (!BACKUP_FILE.test(String(file || '')) || !this.backupDir) throw new AdminError('backup: an archive from the backup list');
+    const archive = path.join(this.backupDir, file);
+    if (!fs.existsSync(archive)) throw new AdminError(`backup ${file} is gone`, 404);
+    await this.run('root', ['profile', 'import', archive, '--name', n]);
+    if (!this.named(n)) throw new AdminError(`Hermes did not import ${n}`, 502);
+    return { kind: 'profile.restore', target: `profile ${n}`, before: null, after: { name: n }, undo: { op: 'profileDelete', args: [n] } };
+  }
+
+  /** The SOUL.md of a profile: its file, refused when it leaves the profile's home (a symlink out). */
+  soulFile(name) {
+    const n = this.profileName(name, true);
+    const home = fs.realpathSync(this.named(n));
+    const file = path.join(home, 'SOUL.md');
+    if (fs.existsSync(file)) {
+      const real = fs.realpathSync(file);
+      if (path.dirname(real) !== home) throw new AdminError('SOUL.md points outside the profile', 409);
+    }
+    return file;
+  }
+
+  /** SOUL.md as it is now ('' when the profile has none); `locked`: not written here (Ace's). */
+  soul(name) {
+    const file = this.soulFile(name);
+    let text = '';
+    try {
+      if (fs.statSync(file).size > SOUL_MAX * 4) throw new AdminError('SOUL.md is too large to edit here', 413);
+      text = fs.readFileSync(file, 'utf8');
+    } catch (err) { if (err instanceof AdminError) throw err; }
+    return { name, text, locked: this.soulLocked().includes(name) };
+  }
+
+  /**
+   * Writes SOUL.md (temp file + rename, the old mode kept). `base`: the text the editor loaded; refused (409) when
+   * the file changed since. Undo: the text before, guarded the same way.
+   */
+  async setSoul(name, text, { base } = {}) {
+    const file = this.soulFile(name);
+    if (this.soulLocked().includes(name)) throw new AdminError('the bot\'s SOUL is kept in Settings → Ace', 403);
+    const next = String(text ?? '');
+    if (next.includes('\u0000')) throw new AdminError('SOUL.md: plain text');
+    if (Buffer.byteLength(next) > SOUL_MAX) throw new AdminError(`SOUL.md: up to ${SOUL_MAX / 1024} KB`, 413);
+    const { text: before } = this.soul(name);
+    if (base != null && String(base) !== before) throw new AdminError('SOUL.md changed since it was loaded; reload it first', 409);
+    let mode = 0o644;
+    try { mode = fs.statSync(file).mode & 0o777; } catch { /* new file */ }
+    const tmp = path.join(path.dirname(file), `.SOUL.md.${process.pid}.${Date.now()}.tmp`);
+    fs.writeFileSync(tmp, next, { mode });
+    fs.renameSync(tmp, file);
+    return { kind: 'soul.set', target: `SOUL of ${name}`, before: { text: before }, after: { text: next }, undo: { op: 'setSoul', args: [name, before, { base: next }] } };
+  }
+
   // ---------- plugins, MCP entries ----------
 
   async plugin(name, enabled, profile = 'served') {
@@ -225,7 +451,7 @@ export class HermesAdmin {
 
   /** Runs an undo recorded with a change. */
   async undo(u) {
-    if (!u || !['cron', 'cronCreate', 'config', 'plugin', 'mcpServer'].includes(u.op)) throw new AdminError('nothing to undo', 409);
+    if (!u || !['cron', 'cronCreate', 'config', 'plugin', 'mcpServer', 'setModel', 'profileDelete', 'profileRename', 'profileDescribe', 'profileRestore', 'setSoul'].includes(u.op)) throw new AdminError('nothing to undo', 409);
     return this[u.op](...u.args);
   }
 }

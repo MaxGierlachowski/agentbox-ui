@@ -94,7 +94,7 @@ export async function netFetch(fetchImpl, url, init, { allow, timeoutMs = 30_000
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 /** The page the browser shows after the provider's redirect (no app around it, no script). */
 function callbackPage(ok, message) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agentbox UI</title>
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agentbox</title>
 <style>body{font:15px/1.5 system-ui,sans-serif;margin:0;display:grid;place-items:center;min-height:100vh;background:Canvas;color:CanvasText}main{max-width:28rem;padding:2rem}h1{font-size:1.1rem}</style></head>
 <body><main><h1>${ok ? 'Connected' : 'Not connected'}</h1><p>${esc(message)}</p></main></body></html>`;
 }

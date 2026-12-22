@@ -56,7 +56,7 @@ export function renderUnit(opts = {}) {
   const exec = [node, path.join(workdir, 'bin', 'agentbox-ui.mjs'), 'serve', ...(opts.serve || [])].map(word).join(' ');
   const lines = [
     '[Unit]',
-    `Description=Agentbox UI (${opts.name || 'agentbox-ui'})`,
+    `Description=Agentbox (${opts.name || 'agentbox-ui'})`,
     'After=network.target',
     '',
     '[Service]',

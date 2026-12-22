@@ -9,7 +9,7 @@ const SHOTS = process.env.SHOTS_DIR
 
 type Speak = { results: [string, boolean][] }
 
-async function fakeSpeech(page: Page, mode: 'works' | 'refused' | 'silent' | 'missing') {
+async function fakeSpeech(page: Page, mode: 'works' | 'refused' | 'silent' | 'aborted' | 'missing') {
   await page.addInitScript((mode) => {
     const w = window as unknown as Record<string, unknown>
     // A microphone and a recorder that need no audio device (WebKit's test build has none).
@@ -45,9 +45,12 @@ async function fakeSpeech(page: Page, mode: 'works' | 'refused' | 'silent' | 'mi
       onend: (() => void) | null = null
       start() {
         w.__recognizer = this
+        w.__starts = ((w.__starts as number) || 0) + 1
         if (mode === 'refused') setTimeout(() => { this.onerror?.({ error: 'service-not-allowed' }); this.onend?.() }, 50)
         // The macOS WebView: ends right away, without an error.
         if (mode === 'silent') setTimeout(() => this.onend?.(), 50)
+        // Or reports it as aborted.
+        if (mode === 'aborted') setTimeout(() => { this.onerror?.({ error: 'aborted' }); this.onend?.() }, 50)
       }
       // The browser's results list: every part of the session, each with its best alternative.
       speak({ results }: Speak) {
@@ -118,6 +121,16 @@ test('desktop: a recognizer that ends at once without a word (macOS with Dictati
   await page.getByLabel('Senden').filter({ visible: true }).click()
   await expect(field(page)).toHaveValue('')
   await hermesDictates(page)
+})
+
+test('desktop: a recognizer that reports "aborted" at once (WebKit) hands over to Hermes', async ({ page }) => {
+  await fakeSpeech(page, 'aborted')
+  await openThread(page)
+  await hermesDictates(page)
+  await page.getByLabel('Senden').filter({ visible: true }).click()
+  await expect(field(page)).toHaveValue('')
+  await hermesDictates(page)
+  expect(await page.evaluate(() => (window as unknown as { __starts?: number }).__starts)).toBe(1)
 })
 
 test('desktop: without a recognizer (Firefox) Hermes transcribes', async ({ page }) => {

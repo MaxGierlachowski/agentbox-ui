@@ -298,6 +298,39 @@ test('Accounts: runs the CLI, parses the pool, maps agents to accounts; off with
   assert.equal(bad.pool(), null);
 });
 
+// Right after a restart, pool() is null while the CLI is configured and about to answer. pluginCheckRow
+// needs to tell that apart from "no command configured at all" (never going to prove anything) so it can
+// show neutral "checking…" instead of "not installed" in just that window.
+test('Accounts#pending: true only while a configured CLI has not proven anything yet', async () => {
+  const run = (_f, _a, _o, cb) => { setImmediate(() => cb(null, JSON.stringify({ accounts: [] }))); };
+  const acc = new Accounts({ command: '/opt/pma/bin/paseo-claude-accounts.mjs', run });
+  assert.equal(acc.pending, true); // fresh instance, nothing fetched yet
+  acc.pool(); // starts the refresh
+  assert.equal(acc.pending, true); // still in flight
+  await new Promise((r) => acc.once('change', r));
+  assert.equal(acc.pending, false); // proven (even an empty pool is proof)
+
+  assert.equal(new Accounts({ command: 'off' }).pending, false); // no command: never going to prove anything
+});
+
+// A transient refresh failure (daemon hiccup, CLI timeout) must not erase an already-proven pool: the UI
+// would otherwise flip from "2 accounts" back to "not installed" every time a single refresh fails.
+test('Accounts: a refresh failure keeps the last proven pool instead of wiping it to null', async () => {
+  let fail = false;
+  const run = (_f, _a, _o, cb) => {
+    setImmediate(() => (fail ? cb(new Error('timed out')) : cb(null, JSON.stringify({ accounts: [{ id: 'a' }, { id: 'b' }] }))));
+  };
+  const acc = new Accounts({ command: '/opt/pma/bin/paseo-claude-accounts.mjs', run, ttl: 0 });
+  acc.pool();
+  await new Promise((r) => acc.once('change', r));
+  assert.equal(acc.pool().length, 2);
+  fail = true;
+  acc.refresh(); // simulate the next (failing) refresh directly
+  await new Promise((r) => setTimeout(r, 5));
+  assert.equal(acc.pool().length, 2); // stale proof kept, not nulled
+  assert.equal(acc.pending, false);
+});
+
 test('Hermes: a turn ending on a rate/usage limit blocks the chat; billing and other errors do not', () => {
   const lim = hermesLimit({ error: 'Rate limited after 3 retries', error_surface: { layer: 'provider', code: 'rate_limit', retryable: true, resets_at: NOW + 1800, provider: 'anthropic' } }, { now: NOW });
   assert.deepEqual([lim.resetAt, lim.provider], [NOW + 1800, 'anthropic']);

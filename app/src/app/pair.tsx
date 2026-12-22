@@ -3,7 +3,7 @@ import { ActivityIndicator, Platform, ScrollView, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
-import { ClipboardPaste, Laptop, LogIn, PlayCircle, QrCode } from 'lucide-react-native'
+import { ClipboardPaste, Laptop, LifeBuoy, LogIn, PlayCircle, QrCode } from 'lucide-react-native'
 import { parsePairingLink } from '@shared/pairing'
 import { bootstrap, connectLocal, pair, signInHere, startDemo, useStore } from '@/lib/store'
 import { pageConfig, startBuiltInBackend } from '@/lib/connection'
@@ -16,6 +16,7 @@ import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { afterConnect } from '@/lib/onboarding'
+import { supportEnabled } from '@/lib/support'
 
 /**
  * Pairing: scan the QR code of `agentbox-ui pair` (or Remote access → Pair device), open the link,
@@ -58,13 +59,13 @@ export default function PairScreen() {
           <View className="flex-row items-center gap-3">
             <View className="h-12 w-12 items-center justify-center rounded-xl bg-primary"><Text className="text-xl font-bold text-primary-foreground">H</Text></View>
             <View>
-              <Text className="text-xl font-semibold">Agentbox UI</Text>
+              <Text className="text-xl font-semibold">Agentbox</Text>
               <Text className="text-sm text-muted-foreground">{busy ? t('Gerät wird gekoppelt …') : pageConfig ? t('Anmelden') : t('Nicht verbunden')}</Text>
             </View>
           </View>
           {pageConfig && <SignInHere busy={busy} setBusy={setBusy} />}
           <Text className="text-touch leading-6 text-muted-foreground">
-            {pageConfig ? t('Oder dieses Gerät mit einem anderen Agentbox-UI-Backend über iroh koppeln: den Kopplungslink (#iroh=…) hier einfügen.') : t('Diese Oberfläche enthält keine Daten. Sie verbindet sich per iroh mit deinem Agentbox-UI-Backend. Starte dort {cmd} (oder Fernzugriff → Gerät koppeln) und scanne den QR-Code – oder füge den Link hier ein.', { cmd: 'agentbox-ui pair' })}
+            {pageConfig ? t('Oder dieses Gerät mit einem anderen Agentbox-Backend über iroh koppeln: den Kopplungslink (#iroh=…) hier einfügen.') : t('Diese Oberfläche enthält keine Daten. Sie verbindet sich per iroh mit deinem Agentbox-Backend. Starte dort {cmd} (oder Fernzugriff → Gerät koppeln) und scanne den QR-Code – oder füge den Link hier ein.', { cmd: 'agentbox-ui pair' })}
           </Text>
           {Platform.OS !== 'web' && (
             <Button size="lg" onPress={() => router.push('/scan')} disabled={busy}>
@@ -93,6 +94,12 @@ export default function PairScreen() {
             </Button>
             <Text className="text-center text-xs text-muted-foreground">{t('Ohne eigenes Backend: Beispieldaten, nichts verlässt das Gerät.')}</Text>
           </View>
+          {supportEnabled && (
+            <Button variant="ghost" onPress={() => router.push('/support')} testID="pair-support">
+              <Icon as={LifeBuoy} size={18} />
+              <Text>{t('Hilfe beim Verbinden')}</Text>
+            </Button>
+          )}
         </ScrollView>
       </KeyboardAvoider>
     </SafeAreaView>
@@ -109,7 +116,7 @@ function SignInHere({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) =>
   if (pageConfig?.auth === 'proxy') {
     return (
       <View className="gap-3 border-b border-border pb-5" testID="sign-in-proxy">
-        <Text className="text-sm text-muted-foreground">{t('Diese Agentbox UI läuft hinter einem Proxy, der die Anmeldung übernimmt. Melde dich dort an und öffne sie erneut.')}</Text>
+        <Text className="text-sm text-muted-foreground">{t('Agentbox läuft hier hinter einem Proxy, der die Anmeldung übernimmt. Melde dich dort an und öffne sie erneut.')}</Text>
         <Button disabled={busy} onPress={() => bootstrap()}><Text>{t('Erneut versuchen')}</Text></Button>
       </View>
     )

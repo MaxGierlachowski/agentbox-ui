@@ -1,4 +1,4 @@
-// Hides MEDIA:<path> tags while a reply streams in. The grammar mirrors src/media-tags.mjs (and Hermes'
+// Hides MEDIA:<path> tags and `::preview{file=…}` lines (ADR 0044) while a reply streams in. The grammar mirrors src/media-tags.mjs (and Hermes'
 // MEDIA_TAG_CLEANUP_RE); the finished message comes from the backend with the tags already turned into
 // attachments.
 
@@ -22,8 +22,20 @@ const MEDIA_TAG_RE = new RegExp(
   'gi',
 )
 
-/** Text without MEDIA tags; tags inside code and blockquotes stay. A tag still arriving at the end is hidden too. */
-export function stripMediaTags(text: string) {
+// A `::preview{…}` directive on its own line (server/src/artifacts.mjs PREVIEW_LINE), and one still arriving at the end.
+const PREVIEW_LINE = /^[ \t]*::preview\{[^}\n]*\}[ \t]*(?:\n|$)/gm
+const PREVIEW_TAIL = /(?:^|\n)[ \t]*::p(?:r(?:e(?:v(?:i(?:e(?:w(?:\{[^}\n]*)?)?)?)?)?)?)?$/
+
+/** The text without `::preview` lines outside fenced code. */
+function stripPreviews(text: string) {
+  if (!text.includes('::p')) return text
+  const parts = text.split(/(```[^\n]*\n[\s\S]*?(?:```|$))/)
+  return parts.map((p, i) => (i % 2 ? p : p.replace(PREVIEW_LINE, '').replace(PREVIEW_TAIL, ''))).join('')
+}
+
+/** Text without MEDIA tags and preview lines; tags inside code and blockquotes stay. A tag still arriving at the end is hidden too. */
+export function stripMediaTags(raw: string) {
+  const text = stripPreviews(raw)
   if (!/MEDIA:/i.test(text)) return text
   const spans: [number, number][] = [...text.matchAll(/```[^\n]*\n[\s\S]*?```/g)].map((m) => [m.index, m.index + m[0].length])
   for (const m of text.matchAll(/`[^`\n]+`/g)) {

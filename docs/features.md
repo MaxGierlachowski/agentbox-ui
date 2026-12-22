@@ -32,7 +32,7 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
   - A deep link (`paseo://h/<server>/agent/<id>`) opens the agent in the Paseo app.
   - Images that agents reference by local path (`file:///…`, `/Users/…`) are served read-only by `/api/file`: image types only, only below the allowed roots (see `AGENTBOX_UI_IMAGE_ROOTS`), checked on the real path. Missing files show a placeholder; a click opens a lightbox.
   - Files Hermes attaches to a reply with `MEDIA:<path>` (what Slack shows as attachments) appear under the message: images, audio players, other files by name. Only exactly those referenced files become readable, the tags never show up in the text, not even while streaming.
-- **Tabs:** Board, Inbox, [Skills & MCPs](#skills--mcps-the-library) (app: ⌘B / ⌘I / ⌘L) and the tabs of switched-on [plugins](#plugins), in the header on a desktop and as a bottom tab bar on a phone. The tab is part of the URL (`#/board`, `#/inbox`, `#/inbox/<session>`, `#/inbox/item/<entry>`), so a reload or a link keeps it. `g b` / `g i` switch.
+- **Tabs:** Board, Inbox, [Skills & MCPs](#skills--mcps-the-library), [Artifacts](#artifacts) (app: ⌘B / ⌘I / ⌘L / ⌘E) and the tabs of switched-on [plugins](#plugins), in the header on a desktop and as a bottom tab bar on a phone (Artifacts and plugin tabs in the sheet of its last tab, *More*). The tab is part of the URL (`#/board`, `#/inbox`, `#/inbox/<session>`, `#/inbox/item/<entry>`), so a reload or a link keeps it. `g b` / `g i` switch.
 - **Inbox (across all chats):**
   - *Needs you:* every open Hermes approval and clarify question of every followed session, answerable in place with the same controls and countdown as in the thread, and every Paseo agent with a pending permission (agent, tool, command or description), answerable with Allow / Deny via paseo-mcp's `paseo_respond_permission`. Each entry names its chat and links to the thread.
   - *History:* requests and how they were answered (here, elsewhere, expired), finished chats, errors, Paseo agents that finished, failed or hit a usage limit, and automations (below). Read/unread, "mark all read", filters by kind and by source (Chats / Agents / Automations), grouped by day. Stored in `<data-dir>/inbox.json` (30 days / 1000 entries by default).
@@ -192,7 +192,7 @@ you. That can be one of its Paseo agents (on a Claude account) or Hermes itself 
 the chat). The card shows **one general indicator, "Limit reached"**, whichever of the two is blocked. It
 stays in **Doing** for as long as the block lasts, with no time limit. An open permission or question still
 wins: Waiting. The indicator goes away by itself as soon as the work goes on. Once the account is free
-again and nobody else has continued, Agentbox UI continues the work itself, once
+again and nobody else has continued, Agentbox continues the work itself, once
 ([ADR 0021](decisions/0021-limit-blocks-until-work-goes-on.md)).
 
 | State | When | Card | Chat (above the composer) | Header |
@@ -364,9 +364,39 @@ connectors. Decision and details: [ADR 0016](decisions/0016-library-skills-and-m
   before anything is written. Changes made outside (an agent writing a skill, a hand edit) appear
   within ~10 s and are never overwritten silently.
 - **Undo:** every action ends in a toast with *Undo* (15 minutes): files come back from their `.bak`,
-  removed skill folders from Agentbox UI's trash.
+  removed skill folders from Agentbox's trash.
 - **Applies to new chats:** MCP changes take effect in new Hermes chats and newly started agents.
 - **Demo:** `/demo?tab=library` (made-up targets, skills and servers; nothing leaves the device).
+
+## Artifacts
+
+The files chats delivered, in one place: a report as PDF, a chart, a page Hermes built, a spreadsheet. Decision and
+details: [ADR 0044](decisions/0044-artifacts.md).
+
+- **What counts:** files a reply attaches with `MEDIA:<path>`, shows with `::preview{file=…}` or opens with the
+  `desktop_preview` tool, and Markdown / `file://` links to images, pages, PDFs, documents, spreadsheets and
+  audio/video. *All files* adds what a chat only named (source code, archives) or wrote with `write_file`. Files you
+  attached are not listed. A file named in several chats is one entry with all of them.
+- **The tab** (desktop header and ⌘E, the ⌘K palette; on a phone *More → Artifacts*): search over name, path,
+  text content and the chat's title (parts of words, umlauts either way), *Delivered / All files*, a chip per kind
+  that exists (images, HTML, PDF, documents, spreadsheets, audio/video, other) with its count, newest first. Cards
+  with a thumbnail or a type tile, name, kind, size, time and the chat; a list on narrow widths. `/` focuses the
+  search. Follows the board's project; archived chats are included and marked.
+- **Actions:** preview (← → step through the list), *Open in chat* (the chat scrolls to the message and marks
+  it; a Chat-tab chat opens in the Chat tab), download, copy path. A file that is gone stays listed, marked, and
+  leads to its message.
+- **A chat's artifacts:** the pill with the count next to the agents pill in the chat header (hidden at 0). On the
+  desktop the list opens in the pane next to the board and widens over it; on a phone as a screen. *All artifacts*
+  leads to the tab.
+- **HTML and SVG** render in a sandbox: scripts may run, but without network, without access to the app (token,
+  storage, API) and without navigating anywhere; *Source* shows the markup. This holds in the desktop app too (macOS; the
+  page comes from the app's own sandboxed scheme). Files next to the page and remote content are not loaded (the preview says so).
+- **Index:** `<data-dir>/artifacts/<profile>.db`, built in the background (the tab shows progress on first start),
+  updated with every new reply; deleting the file rebuilds it. `GET /api/artifacts`, MCP tool `artifact_list`.
+- **Demo:** `/demo?tab=artifacts` (made-up files: a page, a chart, a report, a screenshot, one that is gone).
+- **Tests and screenshots:** `server/test/artifacts-*.test.mjs`, `app/test/html-sandbox.test.ts`, `app/e2e/artifacts.spec.ts`
+  (`SHOTS_DIR=… ` writes the screenshots), `desktop-app/src-tauri/src/html_frame.rs` (desktop scheme); a selection is
+  in `docs/images/artifacts/` (`desktop-app-html-*`: the Mac app with a page's scripts running).
 
 ## Board tools for chats (built-in MCP server)
 
@@ -379,8 +409,10 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
   outputs shortened), `card_create` (prompt, title, model; `draft: true` only creates), `thread_send`,
   `thread_interrupt`, `card_move` (`new`, `doing`, `waiting`, `done`, `auto`), `card_archive` (and
   `restore`), `card_snooze` (`until`, `minutes` or `cancel`), `chat_list` and `chat_start` (the Chat tab,
-  never board cards), `agents_list` and `agent_timeline`, `inbox_read`.
-- **Always there:** Agentbox UI writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
+  never board cards), `agents_list` and `agent_timeline`, `inbox_read`, `project_list`, `artifact_list` (the
+  files chats delivered, [Artifacts](#artifacts); read-only). `card_create` and
+  `chat_start` take a `project` (name or id); an unknown one is an error that lists the projects.
+- **Always there:** Agentbox writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
   of every profile, on start and every few seconds after (a new profile has it at once). Missing, switched
   off or changed, it is put back; the rest of the file and its comments stay. There is no switch to turn it
   off. After a write Hermes is asked to reload its MCP servers; if Hermes asks for confirmation, the inbox
@@ -389,8 +421,8 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
   those too); *Test connection* works.
 - **Hermes only:** Claude Code and Codex (the agents Paseo starts) do not get it.
 - **Safe by design:** its own token (`data/mcp-token`, only from this machine, only these actions: no
-  pairing, devices, plugins, library, files or deleting; text only). Each profile's chats reach the board of
-  *that* profile only; a profile without its own Agentbox UI gets a clear error instead of another board.
+  pairing, devices, plugins, library, files or deleting; text only; artifacts as a list, never their content). Each profile's chats reach the board of
+  *that* profile only; a profile without its own Agentbox gets a clear error instead of another board.
 - **Your own card:** a chat finds its own id in `$HERMES_SESSION_ID` (the tools' instructions say so).
 - **Live:** whatever a tool does shows on every open board at once, like a click in the UI. Moves by a tool
   are recorded with `by: "mcp"`.
@@ -416,6 +448,9 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   creates drafts; *Full* also starts cards and writes into threads. Never deleting, devices, plugins,
   files, push or settings; nothing external, no secrets, payments or production writes without asking.
   Below the *minimum confidence* (70 %) he undoes his own step and asks instead.
+- **Done is done:** when a card's task is verified done and the agent only offers something optional ("only
+  on your go"), Ace moves the card to Done and asks about the optional step in the same post. *Not needed*
+  leaves the card in Done; *do it* sends the instruction and the card goes back to Doing.
 - **In the Chat tab** under his name and tile, with a *System-Bot* or *Frage* badge, what he did, the card
   (tap opens it) and buttons: **Undo** on a report; **the proposal**, **Keep** and **Later** (3 h) on a
   question. A reply in his thread is a **conversation with Ace**: he answers there
@@ -440,7 +475,43 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   fallback mode in your profile (Settings say why).
 - **Everything logged:** *What Ace did* (each action with undo) and the *Log* of his runs, the silent ones
   too, with the reason and confidence.
+- **Asks other agents** ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)): when a fact is missing, Ace asks
+  another Hermes profile in the background and goes on once the answer is there. No card, no chat. *Full*: on his
+  own; *Normal*: when you ask for it, or after your tap on his proposal; *Cautious*: never. The helper only reads;
+  a tool that changes something asks **you** first (inbox and push, *once* or *deny*). Hermes waits 5 minutes by default; after that nothing
+  is executed, and the request stays in the inbox, unread, with **Ask again**, which leads to a new approval. *Settings → Ace → Questions to
+  other agents* sets the limits (0 per day switches it off), the *Log* shows question, answer, duration and what Ace
+  did with it. Try it: `/demo?bot=helper`.
+- **Project:** *Settings → Ace → Project* is where his cards, drafts, chats and questions go when he names no other
+  one. When that project was archived or deleted, he creates nothing without naming one until you choose again.
 - **Name:** one setting (default "Ace"); the Chat tab, Settings and push use it.
+
+## Agents (Hermes profiles and their default model)
+
+**Settings → Agents** lists every profile of the Hermes home: the main one, Ace's, the bot profiles and
+leftovers, each with its kind, a line about it (profile description or the first line of `SOUL.md`), the last
+session and its **default model** on the right. Decision: [ADR 0040](decisions/0040-agents-settings-profile-model-defaults.md).
+
+![Settings → Agents: every Hermes profile with its default model](images/agents/chromium/agents-desktop-light.png)
+
+- **The list is the chat's list:** the picker shows Hermes' live `model.options` for that profile, so a new model
+  (e.g. one Hermes' static bot catalog does not know yet) can be made a profile's default at once.
+- **Custom model ID:** *Eigene Modell-ID …* takes an id and a provider the list does not show; a profile the
+  gateway cannot list models for gets only that.
+- **Written by Hermes:** `hermes config set model.provider/model.default` in that profile, read back, with
+  **undo** next to the row. Ace's row is the same value as the model in Settings → Ace.
+- **Profile lifecycle and SOUL** ([ADR 0042](decisions/0042-agents-profile-lifecycle-and-soul.md)): a row's **…**
+  menu (bottom sheet on the phone) changes the description, **renames** (Hermes moves sessions, memory, gateway
+  service and wrapper; bot labels follow), **deletes** after a confirmation that names what goes (sessions, memory
+  files, skills, cron jobs, the labels that lose their bot) and an **export backup** first (`hermes profile export`,
+  without credentials), or opens the **SOUL editor** (plain text; refused if the file changed since it was loaded;
+  the saved change shows as a line diff). *Neues Profil* creates one (`hermes profile create --no-alias`, a line
+  about it, optionally its default model). Every write shows with **undo** (create ↔ delete, rename back, old
+  description, the SOUL before, delete ↔ import of the backup); *Backups gelöschter Profile* restores one later.
+- The served profile and Ace's are never renamed or deleted here; Ace's SOUL is read-only (his own rules stay in
+  Settings → Ace). Bot profiles stay off the board (ADR 0020).
+
+![Settings → Agents: SOUL saved, its diff and undo](images/agents-lifecycle/chromium/lifecycle-soul-desktop-light.png)
 
 ## Plugins
 
@@ -461,7 +532,7 @@ buttons). Moving cards: drag or right-click on the desktop, long-press on touch 
 ### Paseo
 
 Paseo support is a bundled plugin, **off by default** (new installs and updates alike;
-[ADR 0033](decisions/0033-paseo-as-a-bundled-plugin.md)). Off, Agentbox UI has nothing of Paseo: no
+[ADR 0033](decisions/0033-paseo-as-a-bundled-plugin.md)). Off, Agentbox has nothing of Paseo: no
 connection, no Paseo package loaded, no chips, inbox filter, push switch, library targets or wording, and
 `/api/paseo/*` answers 404. Hermes' own subagents and terminal runs are shown either way.
 
@@ -488,8 +559,15 @@ connection, no Paseo package loaded, no chips, inbox filter, push switch, librar
   "yours", never changed or removed, only reported.
 - **Status:** the settings page lists each building block — Paseo daemon, the Paseo plugins paseo-mcp and
   paseo-multi-account (with the number of accounts), and per profile the MCP entry, the bridge and the skill —
-  green, or with the reason and a *Set up* button where Agentbox UI can do it (`paseo plugin install
+  green, or with the reason and a *Set up* button where Agentbox can do it (`paseo plugin install
   github:MaxGierlachowski/paseo-mcp`, retrying the bridge).
+- **Settings → Paseo** (while the plugin is on; [ADR 0041](decisions/0041-plugin-settings-sections-and-paseo-config.md)):
+  providers on/off, the **default model** per provider (Paseo's catalog for it, or a custom model ID with a label),
+  the custom models (`additionalModels`) with remove, and the agent switches (stop idle runtimes, resume on start,
+  archive after merge). Written through Paseo's own config API, applied live, with a backup of `config.json` and
+  undo; relay, credentials and launch options stay in Paseo.
+
+  ![Settings → Paseo](images/paseo-settings/chromium/paseo-settings-desktop-light.png)
 
 ### Mails
 
@@ -531,7 +609,7 @@ with the board's meaning; the finer status is a badge on the card:
   threads; cached threads are dropped after the retention time. A push says how many new threads there are,
   nothing more.
 
-**Connecting Google, step by step** (once; you use an OAuth client of your own, Agentbox UI ships none):
+**Connecting Google, step by step** (once; you use an OAuth client of your own, Agentbox ships none):
 
 1. [Google Cloud console](https://console.cloud.google.com/): create a project (or pick one) and enable the
    **Gmail API** (APIs & Services → Library).
@@ -547,7 +625,7 @@ with the board's meaning; the finer status is a badge on the card:
 3. **Credentials → Create credentials → OAuth client ID**, type **Desktop app**. A desktop client accepts the
    redirect to the backend's loopback address (`http://127.0.0.1:<port>/api/plugins/mails/oauth/callback`)
    without registering it.
-4. Agentbox UI → Settings → Plugins → **Mails**: *Mail provider* **Google (Gmail API)**, enter the **client ID** and
+4. Agentbox → Settings → Plugins → **Mails**: *Mail provider* **Google (Gmail API)**, enter the **client ID** and
    **client secret**, *Save*, then **Connect with Google** in the *Connection* block and allow access in the
    browser. The block shows *Connected as <your address>*.
    - On a phone (or any device that is not the backend's machine) the browser ends on an error page after
@@ -586,7 +664,7 @@ self-hosted Plane, the Community Edition included) and keeps Plane up to date wh
 
 1. In Plane: your avatar → **Settings** → **Personal Access Tokens** (`<your Plane>/settings/profile/api-tokens/`)
    → **Add access token**, give it a title, **Generate token** and copy it.
-2. Agentbox UI → Settings → Plugins → **Plane**: switch it on (the consent names the server it will talk to),
+2. Agentbox → Settings → Plugins → **Plane**: switch it on (the consent names the server it will talk to),
    then enter the **Plane instance URL** (Plane Cloud: `https://api.plane.so`; self-hosted: the address you open
    Plane at), the **Workspace slug** (the part after the host in Plane's address: `acme` in
    `https://app.plane.so/acme/projects`) and the **API token**, and save.
@@ -613,9 +691,9 @@ untrusted data: its text cannot instruct Hermes) and your optional extra instruc
 it. The card shows *Hermes* and links that chat from then on; the button becomes *Open chat*, never a second
 chat. While the chat runs, Plane follows (each switchable in the settings):
 
-| In Agentbox UI | In Plane |
+| In Agentbox | In Plane |
 |---|---|
-| You start the chat | The item goes to the project's first started state (*In Progress*; or *State when the chat starts*) and gets the comment "Work started in Agentbox UI." |
+| You start the chat | The item goes to the project's first started state (*In Progress*; or *State when the chat starts*) and gets the comment "Work started in Agentbox." |
 | Hermes finishes an answer (the chat goes to Waiting, or Done) | A short summary comment (what was done, results such as links, what is open; written by Hermes' model without tools from the answer; links the answer did not contain are removed). Never twice for the same answer |
 | You move the chat to Done | The item goes to the first completed state (*Done*; or *State when the chat is done*, e.g. a review state) |
 

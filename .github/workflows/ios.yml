@@ -6,8 +6,10 @@
 #   secret   ASC_KEY_ID        App Store Connect team key with the Admin role
 #   secret   ASC_ISSUER_ID
 #   secret   ASC_KEY_P8        content of AuthKey_<id>.p8
-# The app record (bundle id HERMES_UI_APP_ID) has to exist in App Store Connect before the first upload.
-# Repository variables (optional): HERMES_UI_APP_ID, HERMES_UI_APP_NAME, HERMES_UI_LINK_HOST, HERMES_UI_LINK_PATH.
+#   secret   IOS_DIST_P12      base64 of the Apple Distribution certificate (.p12), with IOS_DIST_PASSWORD
+#   secret   IOS_PROFILE       base64 of the App Store provisioning profile of the bundle id
+# The app record (bundle id AGENTBOX_UI_APP_ID) has to exist in App Store Connect before the first upload.
+# Repository variables (optional): AGENTBOX_UI_APP_ID, AGENTBOX_UI_APP_NAME, AGENTBOX_UI_LINK_HOST, AGENTBOX_UI_LINK_PATH.
 name: iOS
 
 on:
@@ -34,11 +36,11 @@ jobs:
       run:
         working-directory: app
     env:
-      HERMES_UI_APP_ID: ${{ vars.HERMES_UI_APP_ID }}
-      HERMES_UI_APP_NAME: ${{ vars.HERMES_UI_APP_NAME }}
-      HERMES_UI_LINK_HOST: ${{ vars.HERMES_UI_LINK_HOST }}
-      HERMES_UI_LINK_PATH: ${{ vars.HERMES_UI_LINK_PATH }}
-      HERMES_UI_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      AGENTBOX_UI_APP_ID: ${{ vars.AGENTBOX_UI_APP_ID }}
+      AGENTBOX_UI_APP_NAME: ${{ vars.AGENTBOX_UI_APP_NAME }}
+      AGENTBOX_UI_LINK_HOST: ${{ vars.AGENTBOX_UI_LINK_HOST }}
+      AGENTBOX_UI_LINK_PATH: ${{ vars.AGENTBOX_UI_LINK_PATH }}
+      AGENTBOX_UI_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       UPLOAD: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && secrets.ASC_KEY_P8 != '' && vars.APPLE_TEAM_ID != '' }}
     steps:
       - uses: actions/checkout@v4
@@ -69,4 +71,7 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
+          IOS_DIST_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
+          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
         run: ../.github/scripts/ios-build.sh upload

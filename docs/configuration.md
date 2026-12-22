@@ -21,7 +21,7 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `AGENTBOX_UI_CORS_ORIGINS` | `--cors-origins` | – | Extra origins (comma separated) whose pages may call the API with the token (Bearer, no cookies). The desktop app's `tauri://localhost` is always allowed. |
 | `AGENTBOX_UI_REMOTE` | `--remote` | `off` | `off` \| `iroh` \| `tailscale-funnel` \| `tailscale-serve` \| `cloudflare`. Always `off` in proxy mode. |
 | `AGENTBOX_UI_LANG` | `--lang` | `en` | Language of server-generated texts (`en`, `de`). The app follows the language of the browser or the system. |
-| `AGENTBOX_UI_DATA_DIR` | `--data-dir` | `./data` | Everything Agentbox UI keeps: `board.json` (columns, drafts, links, snoozes, archive), `quick-chat.json` (Chat tab, archive, snoozes), `inbox.json`, `automations.json`, `media/`, paired devices, tunnel state, VAPID keys and push subscriptions. Moving it moves the board. |
+| `AGENTBOX_UI_DATA_DIR` | `--data-dir` | `./data` | Everything Agentbox keeps: `board.json` (columns, drafts, links, snoozes, archive), `quick-chat.json` (Chat tab, archive, snoozes), `inbox.json`, `automations.json`, `media/`, paired devices, tunnel state, VAPID keys and push subscriptions. Moving it moves the board. |
 | `AGENTBOX_UI_IMAGE_ROOTS` | `--image-roots` | – | Extra directories (separated by `:`) whose images transcripts may show. Always allowed: Hermes' image cache; while the Paseo plugin is on also `PASEO_HOME` and Paseo's `paseo-attachments-*` temp dirs. |
 | `AGENTBOX_UI_FILE_ROOTS` | `--file-roots` | home directory | Directories (separated by `:`) whose files chats may open in the preview and download, hidden directories excluded. MEDIA attachments are allowed outside them. Rules and denylist: [security.md](security.md#files-in-chats). |
 | `AGENTBOX_UI_FILE_PREVIEW_MB` | `--file-preview-mb` | `25` | Largest image, audio or PDF shown inline in the file preview. |
@@ -85,7 +85,7 @@ The library tab finds its targets itself ([ADR 0016](decisions/0016-library-skil
 | Extra | `AGENTBOX_UI_LIBRARY_TARGETS=claude=/srv/claude-ci=CI:hermes=/opt/hermes-lab` | by kind | by kind |
 
 Disabled Paseo providers are listed as optional targets (not preselected). A target whose folder is not
-writable is read-only in the UI. What Agentbox UI keeps for the library, in `AGENTBOX_UI_DATA_DIR`:
+writable is read-only in the UI. What Agentbox keeps for the library, in `AGENTBOX_UI_DATA_DIR`:
 
 - `library.json` (`0600`): per item the target set ("always synced"), the hash of the last edit, copy or link, auto-sync.
 - `library/disabled-mcp.json` (`0600`): Claude servers switched off (Claude Code has no off switch), with their values.
@@ -142,6 +142,12 @@ Runtime settings, not environment variables: **Settings → Ace** in the app, st
 | `systemBot.dedupeDays` | `7` | the same message is not posted again within this |
 | `systemBot.minConfidence` | `70` | below it (percent) his actions are undone and he asks |
 | `systemBot.quietHours` | `22:00`–`07:00` | posts without push; `null` = none |
+| `systemBot.project` | `null` | project (id) of what Ace creates without naming one; `null` = Default ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)) |
+| `systemBot.consult.perDay` | `10` | questions to other agents per day; `0` switches them off |
+| `systemBot.consult.parallel` | `2` | questions open at the same time |
+| `systemBot.consult.timeoutMinutes` | `10` | longest run time of a helper; waiting for your approval does not count |
+| `systemBot.consult.cooldownHours` | `24` | the same question to the same profile again only after this |
+| `systemBot.consult.answerChars` | `6000` | longer answers are cut |
 | `models.systemBot` | gateway default | his model (`{provider, model}`) |
 | `models.chat` | gateway default | model of new chats without a pick of their own |
 
@@ -149,6 +155,16 @@ What the backend writes once Ace is on: the Hermes profile `<profile>-ace` (thro
 `profiles.create`, cloned from the served profile), its `agentbox-ui-mcp.json` (the served board's URL, the
 token file `system-bot-token`, the served profile), plus `settings.json`, `system-bot.json` and
 `system-bot-token` in the data dir.
+
+How long an approval of a helper waits is Hermes' own `approvals.timeout` (seconds, default 300) in the `config.yaml` of the
+profile that is asked. Agentbox never changes it.
+
+Once Ace asks another profile, the backend also writes into **that** profile
+([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)): `plugins/agentbox-consult/`, enabled with
+`hermes plugins enable agentbox-consult` and loaded without a gateway restart, and one policy file per question in
+`agentbox-ui-consult/`. To undo it set `systemBot.consult.perDay` to `0`, run
+`hermes -p <profile> plugins disable agentbox-consult` and delete the plugin folder. Keep the policy files as long as
+the helpers' sessions exist: they keep those sessions closed.
 
 So that he improves himself ([ADR 0034](decisions/0034-ace-conversations-and-self-improvement.md)), the
 backend also sets these keys in `<profile>-ace/config.yaml` (once per start, idempotent, comments kept;

@@ -102,23 +102,23 @@ test('registration: the entry is in config.yaml, comments and the user\'s server
   await until(() => gw.calls.some((c) => c.method === 'reload.mcp'));
 });
 
-test('a profile no Agentbox UI serves: the tools say so instead of showing another profile\'s board', async () => {
+test('a profile no Agentbox serves: the tools say so instead of showing another profile\'s board', async () => {
   const work = path.join(hermesHome, 'profiles', 'work');
   fs.mkdirSync(work, { recursive: true });
   const c = new Client({ name: 'mcp-test-work', version: '1.0.0' });
   await c.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(import.meta.dirname, '..', 'bin', 'agentbox-ui.mjs'), 'mcp'], env: { PATH: process.env.PATH, AGENTBOX_UI_MCP_HERMES_HOME: work, AGENTBOX_UI_MCP_PROFILE: 'work' }, stderr: 'pipe' }));
   try {
-    assert.equal((await c.listTools()).tools.length, 14);
+    assert.equal((await c.listTools()).tools.length, 16);
     const r = await c.callTool({ name: 'board_list', arguments: {} });
     assert.ok(r.isError);
-    assert.match(text(r), /no Agentbox UI serves the board of Hermes profile "work"/);
+    assert.match(text(r), /no Agentbox serves the board of Hermes profile "work"/);
   } finally { await c.close(); fs.rmSync(path.join(hermesHome, 'profiles'), { recursive: true, force: true }); }
 });
 
 test('tools/list: every tool with a description and an input schema', async () => {
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((t) => t.name).sort(), TOOLS.map((t) => t.name).sort());
-  assert.equal(tools.length, 14);
+  assert.equal(tools.length, 16);
   for (const t of tools) { assert.ok(t.description.length > 40, t.name); assert.equal(t.inputSchema.type, 'object'); }
   assert.match(client.getInstructions(), /HERMES_SESSION_ID/);
 });

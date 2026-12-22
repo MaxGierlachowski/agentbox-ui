@@ -42,7 +42,7 @@ export function actionText(a: Pick<BotAction, 'kind' | 'column' | 'title'>) {
     case 'draft': return t('Entwurf angelegt')
     case 'create': return t('Karte angelegt und gestartet')
     case 'chat': return t('Chat gestartet')
-    case 'hermes': return a.title?.startsWith('agentbox.') ? t('Agentbox UI geändert') : t('Hermes geändert')
+    case 'hermes': return a.title?.startsWith('agentbox.') ? t('Agentbox geändert') : t('Hermes geändert')
   }
 }
 

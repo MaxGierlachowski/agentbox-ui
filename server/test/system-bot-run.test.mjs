@@ -129,6 +129,8 @@ test.before(async () => {
       db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, ?)').run('s-deploy', 'cli', 'Deploy the alpha service', now - 3600, now - 600, 2);
       db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run('s-deploy', 'user', 'Deploy the alpha service and check it', now - 3600);
       db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run('s-deploy', 'assistant', 'Deployed, all checks green.', now - 600);
+      db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, ?)').run('s-release', 'cli', 'Prepare the release notes', now - 3000, now - 500, 1);
+      db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run('s-release', 'user', 'Prepare the release notes', now - 3000);
       for (const id of ['s-smoke', 's-smoke-2']) {
         db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, ?)').run(id, 'cli', `Run the smoke tests (${id})`, now - 3000, now - 500, 1);
         db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run(id, 'user', 'Run the smoke tests', now - 3000);
@@ -281,6 +283,9 @@ test('a suggestion: yes applies the proposal as the user; "continue as a normal 
   assert.equal(yes.status, 200);
   assert.equal(yes.body.item.bot.state, 'yes');
   assert.ok((await api('/api/sessions/s-deploy')).body.session.archivedAt);
+  // Answered and nothing else open: the post itself went to the archive.
+  assert.ok(yes.body.item.archivedAt);
+  assert.ok((await api('/api/quick')).body.items.find((x) => x.id === post.id).archivedAt);
 
   // Handoff: a real Chat-tab session with Hermes, the bot's message as context, replaces the entry.
   const r = await api(`/api/sessions/${encodeURIComponent(post.id)}/messages`, { method: 'POST', json: { text: 'Why archive it?', handoff: true } });
@@ -439,4 +444,26 @@ test('ratings: a 👍/👎 on a post can be taken back (unrate); answers are exp
   assert.equal(last.answer, 'no');
   assert.ok(last.answeredAt > 0);
   assert.equal(last.reaction, null);
+});
+
+test('a button leaves the post in the feed while Ace still asks something in its thread; a reply brings it back', async () => {
+  await until(async () => { const st = (await api('/api/system-bot')).body; return !st.running && !st.queued; });
+  answers.push(async () => JSON.stringify({ involve: 'ask', message: 'The release notes look finished. Move it to Done?', cardId: 's-release', proposal: { action: 'move', column: 'done' }, confidence: 80, reason: 'finished' }));
+  await api('/api/notify', { method: 'POST', json: { title: 'Release check', group: 'release', sessionId: 's-release' } });
+  const post = await until(async () => (await api('/api/quick')).body.items.find((x) => x.bot?.cardId === 's-release' && !x.bot.state));
+
+  answers.push(async () => 'Yes. Should I tell the agent to go on to production afterwards?');
+  await api(`/api/sessions/${encodeURIComponent(post.id)}/messages`, { method: 'POST', json: { text: 'Is it really finished?' } });
+  await until(async () => { const t = (await api(`/api/sessions/${encodeURIComponent(post.id)}`)).body; return t.messages.length === 3 && !t.session.running; });
+  const act = await api(`/api/system-bot/posts/${encodeURIComponent(post.id)}/act/a1`, { method: 'POST' });
+  assert.equal(act.status, 200, JSON.stringify(act.body));
+  assert.equal(act.body.item.bot.state, 'yes');
+  assert.equal(act.body.item.archivedAt, undefined);
+
+  // Archived by hand, a reply in its thread brings it back for Ace's answer.
+  await api(`/api/quick/${encodeURIComponent(post.id)}/archive`, { method: 'PUT' });
+  answers.push(async () => 'Okay, I will leave it there.');
+  assert.ok((await api('/api/quick')).body.items.find((x) => x.id === post.id).archivedAt);
+  await api(`/api/sessions/${encodeURIComponent(post.id)}/messages`, { method: 'POST', json: { text: 'No, not yet.' } });
+  assert.equal((await api('/api/quick')).body.items.find((x) => x.id === post.id).archivedAt, undefined);
 });

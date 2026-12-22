@@ -6,7 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } 
 import { ActivityIndicator, Pressable, View } from 'react-native'
 import { useNavigation } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AlarmClock, Archive, ArchiveRestore, ArrowLeft, Bot, Check, Columns3, MessagesSquare, Undo2, X } from 'lucide-react-native'
+import { AlarmClock, Archive, ArchiveRestore, ArrowLeft, Check, Columns3, MessagesSquare, Undo2, X } from 'lucide-react-native'
+import { AgentsButton } from '@/components/agents/AgentTree'
 import { COLUMNS, type Column, type FileInfo, type OutgoingMessage, type AgentChip, type QuickChat, type ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { threadSummary } from '@shared/quick-chat'
@@ -31,7 +32,8 @@ import { LimitBanner, LimitHeaderChip } from '@/components/LimitIndicator'
 import { SUMMARY_PILL_SPACE, SummaryPill, useSummaryPill } from './SummaryPill'
 import { archiveCard, clearHighlight, getState, interrupt, isQuick, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, toast, useStore } from '@/lib/store'
 import { snoozeFrom } from '@/components/snooze/Snooze'
-import { closeThread, showAgents, showThread } from '@/lib/nav'
+import { closeThread, showAgents, showArtifacts, showThread } from '@/lib/nav'
+import { ArtifactsButton } from '@/components/artifacts/Artifacts'
 import { openMenu } from '@/lib/menu'
 import { cn } from '@/lib/utils'
 import { atTime, clock, t } from '@/lib/i18n'
@@ -178,6 +180,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
 
   const agents = session?.agents?.length || 0
   const agentsRunning = session?.agents?.filter((a) => agentBusy(a.state) && a.rel !== 'watches').length || 0
+  const agentsWaiting = session?.agents?.filter((a) => a.state === 'needs-attention').length || 0
   return (
     <View className="flex-1 bg-background">
       <View className={cn('flex-row gap-1 border-b border-border', embedded ? 'items-start px-2 py-2' : 'items-center px-1 pb-1')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
@@ -215,12 +218,9 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
           </View>
         )}
         {session?.limit && <View className={embedded ? 'h-8 justify-center' : undefined}><LimitHeaderChip limit={session.limit} /></View>}
-        {agents > 0 && (
-          <Button variant="ghost" size="sm" onPress={() => showAgents(sessionId)} accessibilityLabel={t('Agents')} {...({ dataSet: { tip: agentsRunning ? t('Agents ({n} laufen)', { n: agentsRunning }) : t('Agents') } } as object)}>
-            <Icon as={Bot} size={embedded ? 16 : 18} /><Text className="text-sm tabular-nums">{agents}</Text>
-            {agentsRunning > 0 && <View className="h-1.5 w-1.5 rounded-full bg-info web:animate-pulse" />}
-          </Button>
-        )}
+        {agents > 0 && <View className={embedded ? 'h-8 justify-center' : 'pr-1'}><AgentsButton count={agents} running={agentsRunning} waiting={agentsWaiting} desktop={embedded} onPress={() => showAgents(sessionId)} /></View>}
+        {/* The chat's artifacts (ADR 0044): the files it delivered, from the card's count; hidden at 0. */}
+        {(session?.artifacts || 0) > 0 && <View className={embedded ? 'h-8 justify-center' : 'pr-1'}><ArtifactsButton count={session!.artifacts!} desktop={embedded} onPress={() => showArtifacts(sessionId)} /></View>}
         {/* Archive (Chat tab ADR 0026, board ADR 0028); drafts are deleted, not archived. */}
         {session && !session.id.startsWith('local:') && !session.draft && (
           <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={() => archiveCard(sessionId, !archived)} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')} testID="thread-archive" {...({ dataSet: { tip: archived ? t('Wiederherstellen') : t('Archivieren') } } as object)}>

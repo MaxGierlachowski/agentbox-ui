@@ -1,4 +1,4 @@
-// Native-only wrappers around the app: "Share → Agentbox UI" and taps on notifications. The web and
+// Native-only wrappers around the app: "Share → Agentbox" and taps on notifications. The web and
 // desktop build uses PlatformShell.web.tsx (keyboard shortcuts, native menu, dock badge).
 import { useEffect, type ReactNode } from 'react'
 import { router } from 'expo-router'
@@ -8,7 +8,7 @@ import { setTab, useStore } from '@/lib/store'
 import { openTarget, showThread } from '@/lib/nav'
 import { setSharedDraft } from '@/lib/share'
 
-/** "Share → Agentbox UI": text or an image becomes the draft of a new chat. */
+/** "Share → Agentbox": text or an image becomes the draft of a new chat. */
 function ShareIntentRouter() {
   const { hasShareIntent, shareIntent, resetShareIntent } = useShareIntentContext()
   const auth = useStore((s) => s.auth)

@@ -202,6 +202,14 @@ export function loadConfig(argv = []) {
       prerelease: get('AGENTBOX_UI_UPDATE_PRERELEASE', 'update-prerelease', 'off') === 'on',
     },
     tailscale: { authKey: get('TS_AUTHKEY', 'ts-authkey', ''), hostname: get('TS_HOSTNAME', 'ts-hostname', 'hermes-ui') },
+    // Heute's "running now / blocked" row (HermesAdmin.kanbanActive, GET /api/kanban/active): which Hermes
+    // Kanban tasks it may name. '' (default) = every running/blocked task, as before -- a single-user or
+    // dev install where every card is the viewer's own work. Set to a Hermes Kanban `tenant` value (see
+    // `hermes kanban create --tenant`, hermes_cli/tools/kanban_tools.py _TASK_SUMMARY_FIELDS) to restrict
+    // the row to only tasks tagged with that tenant -- e.g. an assistant whose own internal/ops work runs
+    // as untagged cards the human never needs to see, and only the tasks that are actually for them carry
+    // the tenant tag.
+    kanban: { activeTenant: get('AGENTBOX_UI_KANBAN_TENANT', 'kanban-tenant', '') },
     // Any other key, for a bundled plugin's settings that fall back to the environment (ADR 0033): '' when unset.
     setting: (key, flag) => String(get(key, flag, '') ?? ''),
   };

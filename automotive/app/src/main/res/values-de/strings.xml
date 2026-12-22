@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="briefing">Briefing abspielen</string>
+  <string name="briefing_sub">Alles, was auf dich wartet, vorgelesen</string>
+  <string name="action_reply">Antworten</string>
+  <string name="action_new_chat">Neuer Chat</string>
+  <string name="action_later">Später</string>
+  <string name="state_waiting">Wartet auf dich</string>
+  <string name="state_doing">Läuft</string>
+  <string name="state_done">Fertig</string>
+  <string name="state_new">Neu</string>
+  <string name="pair_needed">Koppel das Auto im Stand mit deiner Agentbox</string>
+  <string name="pair_action">Koppeln</string>
+  <string name="offline">Deine Agentbox ist gerade nicht erreichbar</string>
+
+  <string name="say_answer">%1$s. %2$s</string>
+  <string name="say_question">%1$s. Hermes fragt: %2$s. Tippe auf Antworten und sag deine Antwort.</string>
+  <string name="say_approval">%1$s. Hermes möchte etwas ausführen und braucht deine Freigabe. Das wartet, bis du parkst.</string>
+  <string name="say_running">%1$s. Läuft noch. %2$s</string>
+  <string name="say_no_answer">%1$s. Noch keine Antwort.</string>
+  <string name="say_code_skipped">Code ausgelassen.</string>
+  <string name="say_empty">Gerade wartet nichts auf dich.</string>
+  <string name="ask_reply">Was soll ich antworten?</string>
+  <string name="ask_new_chat">Was soll Hermes erledigen?</string>
+  <string name="sent">Gesendet.</string>
+  <string name="sent_new">Gesendet. Ich sage Bescheid, wenn Hermes fertig ist.</string>
+  <string name="not_heard">Das habe ich nicht verstanden.</string>
+  <string name="no_mic">Erlaube im Stand das Mikrofon in den Agentbox Einstellungen.</string>
+  <string name="send_failed">Senden hat nicht geklappt. Deine Agentbox ist nicht erreichbar.</string>
+  <string name="ready">Hermes ist fertig: %1$s. Es liegt in deinem Briefing.</string>
+  <string name="nothing_selected">Starte zuerst das Briefing oder wähle einen Chat.</string>
+
+  <string name="pair_title">Mit deiner Agentbox koppeln</string>
+  <string name="pair_help">Öffne in Agentbox Setup Geräte, Gerät koppeln, und kopiere den Link hierher. Oder gib die Box ID und den 8 stelligen Code ein.</string>
+  <string name="pair_link">Kopplungslink oder Box ID</string>
+  <string name="pair_code">Code</string>
+  <string name="pair_button">Koppeln</string>
+  <string name="pairing">Kopple…</string>
+  <string name="pair_bad_link">Das ist kein Kopplungslink.</string>
+  <string name="chats">Chats</string>
+  <string name="mic_allow">Mikrofon für Sprachantworten erlauben</string>
+  <string name="read_aloud">Vorlesen</string>
+  <string name="reply_hint">Deine Antwort</string>
+  <string name="send">Senden</string>
+  <string name="approve">Einmal erlauben</string>
+  <string name="deny">Ablehnen</string>
+  <string name="unpair">Auto entkoppeln</string>
+  <string name="back">Zurück</string>
+  <string name="refresh">Aktualisieren</string>
+  <string name="driving_hint">Während der Fahrt steckt Agentbox in der Medien App: Briefing, Antworten und Neuer Chat per Stimme.</string>
+</resources>

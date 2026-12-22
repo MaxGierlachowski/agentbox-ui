@@ -158,7 +158,7 @@ test('PWA: manifest and service worker below the base path', async ({ page }) =>
     return { url: url.pathname, body: await (await fetch(url)).json() }
   })
   expect(manifest.url).toBe('/hermes/manifest.webmanifest')
-  expect(manifest.body).toMatchObject({ start_url: './', scope: './', display: 'standalone', name: 'Agentbox UI' })
+  expect(manifest.body).toMatchObject({ start_url: './', scope: './', display: 'standalone', name: 'Agentbox' })
   expect(manifest.body.icons.map((i: { sizes: string }) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']))
   expect(await page.evaluate(() => document.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href'))).toBe('apple-touch-icon.png')
   const reg = await page.evaluate(async () => {

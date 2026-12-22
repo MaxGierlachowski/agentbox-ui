@@ -76,18 +76,31 @@ export function paseoPlugins(paseoHome) {
  *                          mode === 'mcp' while connected proves paseo-mcp itself is present and working.
  *   accountsPool           Accounts#pool() — non-null (even empty) proves the account-pool CLI reached a
  *                          real paseo-multi-account; null means we have no evidence either way.
+ *   accountsPending        Accounts#pending — true while a configured account-pool CLI has not answered
+ *                          yet (no successful fetch so far: fresh start, or every refresh since has failed).
+ *                          Distinguishes "about to be proven, don't flip to a negative" from "no command
+ *                          configured, never going to prove anything" (accountsPool stays null forever then
+ *                          too, but accountsPending is false so the row keeps today's fallback).
  */
-export function pluginCheckRow(key, p, { ownership, pp, mcpMode, mcpConnected, accountsPool, cli } = {}) {
+export function pluginCheckRow(key, p, { ownership, pp, mcpMode, mcpConnected, accountsPool, accountsPending, cli } = {}) {
   const proven = key === 'paseo-mcp' ? (mcpMode === 'mcp' && !!mcpConnected) : Array.isArray(accountsPool);
+  // Pending: the proof source (the account-pool CLI, TTL'd in accounts.mjs) has not answered yet — right
+  // after a restart, or while a refresh is still in flight/retrying. Not proven, but not a negative either:
+  // show neutral "checking…" rather than flipping to "not installed"/"unknown" before the CLI gets a chance.
+  // Only applies to paseo-multi-account: paseo-mcp's proof is a live socket connection, answered immediately.
+  const pending = key !== 'paseo-mcp' && !proven && !!accountsPending;
   const foreign = ownership && !ownership.sameUser;
-  const homeMissingButProven = ownership && ownership.sameUser && ownership.code === 'ENOENT' && proven;
+  const enoent = ownership && ownership.sameUser && ownership.code === 'ENOENT';
+  const homeMissingButProven = enoent && proven;
   if (foreign || homeMissingButProven) {
+    if (pending) return { id: key, label: p.label, state: 'warn', detail: 'checking…', action: null };
     const suffix = foreign ? '(daemon runs as another OS user)' : "(daemon not on this user's PASEO_HOME)";
     const detail = !proven ? `unknown — daemon ${foreign ? 'runs as another OS user' : "not on this user's PASEO_HOME"}`
       : key === 'paseo-mcp' ? `connected ${suffix}`
         : `${accountsPool.length} account${accountsPool.length === 1 ? '' : 's'} ${suffix}`;
     return { id: key, label: p.label, state: proven ? 'ok' : 'warn', detail, action: null };
   }
+  if (enoent && pending) return { id: key, label: p.label, state: 'warn', detail: 'checking…', action: null };
   const s = pp[key];
   let detail = s.enabled ? 'loaded' : s.installed ? (s.pluginsOn ? 'installed, switched off in Paseo' : 'installed; Paseo plugins are off ("pluginsEnabled": true in config.json)') : 'not installed';
   if (key === 'paseo-mcp' && s.discovery) detail += s.discovery.error ? ` · ${s.discovery.error}` : s.discovery.server ? ` · ${s.discovery.server}` : '';
