@@ -865,34 +865,38 @@ export class SystemBot {
   }
 
   /**
-   * Home Assistant pattern proposals -> one model-free confirm/reject post. Reads `haProposalsPath`
-   * (`{ proposals: [{ entity, kind, detail, window_days }, ...] }`, written by an external detector) and posts one
-   * combined message through the normal model-free pipeline (dedupe, budget). Confirm/reject is the 👍/👎 reaction
-   * every post already has; GET /api/feedback exports it under the key `ha-pattern-proposal`. The same proposal
-   * set never posts twice (fingerprint over the set); a different set posts again. Returns 0 or 1.
+   * Home Assistant pattern proposals -> one model-free confirm/reject post each. Reads `haProposalsPath`
+   * (`{ proposals: [{ entity, kind, action, effect }, ...] }`, written by an external detector). A proposal
+   * without a concrete `action` question and its `effect` is never posted. Confirm/reject is the 👍/👎 reaction;
+   * GET /api/feedback exports it under `ha-pattern-proposal:<entity>:<kind>`. The same proposal never posts
+   * twice. Returns the number of posts made.
    */
   async checkHaPatternProposals() {
     if (!this.haProposalsPath) return 0;
     let payload;
     try { payload = JSON.parse(fs.readFileSync(this.haProposalsPath, 'utf8')); } catch { return 0; }
-    const proposals = Array.isArray(payload?.proposals) ? payload.proposals : [];
-    if (!proposals.length) return 0;
-    const fingerprint = hash(['ha-pattern', proposals.map((p) => [p.entity, p.kind, p.window_days])]);
-    if (this.data.fingerprints[fingerprint]) return 0; // this exact set was already posted
-    const lines = proposals.map((p) => `- ${p.entity} (${p.kind}): ${p.detail}`);
-    const message = `${proposals.length === 1 ? 'Ein Home-Assistant-Muster' : `${proposals.length} Home-Assistant-Muster`} zum Gegenlesen — 👍 übernehmen, 👎 verwerfen:\n${lines.join('\n')}`;
-    const reason = 'Home Assistant pattern proposals ready for review';
-    const item = { key: HA_PATTERN_KEY, types: ['ha_pattern'], title: HA_PATTERN_KEY, involve: 'propose', message, cardId: null, cardTitle: null, choices: [], acted: [], runId: null, reason, match: null, fingerprint };
-    const base = { key: HA_PATTERN_KEY, types: ['ha_pattern'], title: HA_PATTERN_KEY, involve: 'propose', confidence: 100, reason, actions: 0 };
-    const limit = this.limit({ key: HA_PATTERN_KEY, fingerprint, involve: 'propose', message });
-    if (limit.action === 'refuse') {
-      if (limit.reason === 'budget') this.#hold(item, base);
-      else this.#log({ ...base, outcome: limit.reason, message });
-      return 0;
+    const text = (v) => (typeof v === 'string' ? v.trim() : '');
+    const proposals = (Array.isArray(payload?.proposals) ? payload.proposals : [])
+      .filter((p) => text(p?.action) && text(p?.effect));
+    let made = 0;
+    for (const p of proposals) {
+      const key = `${HA_PATTERN_KEY}:${p.entity}:${p.kind}`;
+      const fingerprint = hash(['ha-pattern', p.entity, p.kind, text(p.action)]);
+      if (this.data.fingerprints[fingerprint]) continue;
+      const message = `${text(p.action)}\n${text(p.effect)}\n👍 machen, 👎 verwerfen`;
+      const reason = 'Home Assistant proposal ready for review';
+      const base = { key, types: ['ha_pattern'], title: HA_PATTERN_KEY, involve: 'propose', confidence: 100, reason, actions: 0 };
+      const item = { key, types: ['ha_pattern'], title: HA_PATTERN_KEY, involve: 'propose', message, cardId: null, cardTitle: null, choices: [], acted: [], runId: null, reason, match: null, fingerprint };
+      const limit = this.limit({ key, fingerprint, involve: 'propose', message });
+      if (limit.action === 'refuse') {
+        if (limit.reason === 'budget') this.#hold(item, base);
+        else this.#log({ ...base, outcome: limit.reason, message });
+        continue;
+      }
+      if (await this.#publish(item, base, limit)) made += 1;
     }
-    const postId = await this.#publish(item, base, limit);
-    if (postId) this.save();
-    return postId ? 1 : 0;
+    if (made) this.save();
+    return made;
   }
 
   /**

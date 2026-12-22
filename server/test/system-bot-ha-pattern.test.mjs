@@ -32,10 +32,9 @@ function writeProposals(dir, proposals) {
   return p;
 }
 
-const SAMPLE = [
-  { entity: 'alarm_control_panel.alarm', kind: 'weekday_routine', detail: '2.0x more active on weekdays', confidence: 'low', window_days: 9 },
-  { entity: 'binary_sensor.x', kind: 'near_constant', detail: '2.0 state changes/day', confidence: 'low', window_days: 12 },
-];
+const MUTE = { entity: 'binary_sensor.door', kind: 'mute_weekend', action: 'Tür-Alarm am Wochenende stumm schalten?', effect: 'Keine Tür-Meldungen mehr am Samstag und Sonntag.' };
+const DELAY = { entity: 'alert.window', kind: 'later_alert', action: 'Fenster-Alarm erst nach 10 Minuten melden?', effect: 'Kurzes Lüften löst nichts mehr aus.' };
+const SAMPLE = [MUTE, DELAY];
 
 test('checkHaPatternProposals: no path configured -> 0, never throws', async () => {
   const r = rig({ haProposalsPath: null });
@@ -64,40 +63,40 @@ test('checkHaPatternProposals: empty proposals list -> 0, no post', async () => 
   assert.equal(r.posts.length, 0);
 });
 
-test('checkHaPatternProposals: proposals -> exactly one post, involve=propose, listing every proposal', async () => {
+test('checkHaPatternProposals: one post per proposal, showing the question and its effect only', async () => {
   const r = rig({ haProposalsPath: writeProposals(tmp(), SAMPLE) });
-  assert.equal(await r.bot.checkHaPatternProposals(), 1);
-  assert.equal(r.posts.length, 1, 'one combined post, not one per proposal');
+  assert.equal(await r.bot.checkHaPatternProposals(), 2);
   assert.equal(r.posts[0].involve, 'propose');
-  assert.match(r.posts[0].message, /alarm_control_panel\.alarm/);
-  assert.match(r.posts[0].message, /binary_sensor\.x/);
+  assert.ok(r.posts[0].message.includes(MUTE.action) && r.posts[0].message.includes(MUTE.effect));
+  assert.doesNotMatch(r.posts[0].message, /binary_sensor|mute_weekend/);
   // no custom action buttons: confirm/reject is the existing 👍/👎 reaction.
   assert.deepEqual(r.posts[0].choices, []);
 });
 
-test('checkHaPatternProposals: the same unanswered proposal set never posts twice', async () => {
-  const r = rig({ haProposalsPath: writeProposals(tmp(), SAMPLE) });
-  assert.equal(await r.bot.checkHaPatternProposals(), 1);
-  assert.equal(await r.bot.checkHaPatternProposals(), 0, 'same fingerprint, no second post');
-  assert.equal(r.posts.length, 1);
+test('checkHaPatternProposals: a proposal without an action or an effect is never posted', async () => {
+  const statistics = { entity: 'sensor.a', kind: 'weekday_routine', detail: '2.0x more active on weekdays' };
+  const r = rig({ haProposalsPath: writeProposals(tmp(), [statistics, { ...MUTE, action: '' }, { ...DELAY, effect: ' ' }]) });
+  assert.equal(await r.bot.checkHaPatternProposals(), 0);
+  assert.equal(r.posts.length, 0);
 });
 
-test('checkHaPatternProposals: a different proposal set posts again', async () => {
+test('checkHaPatternProposals: the same proposal never posts twice, a new one does', async () => {
   const dir = tmp();
-  const r = rig({ haProposalsPath: writeProposals(dir, SAMPLE) });
+  const r = rig({ haProposalsPath: writeProposals(dir, [MUTE]) });
   assert.equal(await r.bot.checkHaPatternProposals(), 1);
-  writeProposals(dir, [{ entity: 'sensor.new', kind: 'weekend_routine', detail: 'x', confidence: 'medium', window_days: 15 }]);
-  assert.equal(await r.bot.checkHaPatternProposals(), 1, 'different fingerprint -> posts again');
+  writeProposals(dir, [{ ...MUTE, window_days: 30 }]);
+  assert.equal(await r.bot.checkHaPatternProposals(), 0, 'more history is not a new proposal');
+  writeProposals(dir, SAMPLE);
+  assert.equal(await r.bot.checkHaPatternProposals(), 1);
   assert.equal(r.posts.length, 2);
 });
 
-test('checkHaPatternProposals: the 👍/👎 reaction on the post is the confirm/reject signal in GET /api/feedback', async () => {
+test('checkHaPatternProposals: the 👍/👎 in GET /api/feedback names the reacted proposal', async () => {
   const r = rig({ haProposalsPath: writeProposals(tmp(), SAMPLE) });
   await r.bot.checkHaPatternProposals();
-  const postId = [...r.posted][0];
+  const postId = [...r.posted][1];
   assert.equal(r.bot.react(postId, 'up'), true);
-  assert.equal(r.bot.reactionOf(postId), 'up');
   const fb = r.bot.feedback().find((x) => x.postId === postId);
-  assert.equal(fb.key, 'ha-pattern-proposal', 'the feedback export identifies the post by its key');
+  assert.equal(fb.key, 'ha-pattern-proposal:alert.window:later_alert');
   assert.equal(fb.reaction, 'up');
 });
