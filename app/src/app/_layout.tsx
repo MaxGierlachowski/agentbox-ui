@@ -1,7 +1,7 @@
 import '../global.css'
 import { useEffect } from 'react'
-import { LogBox, Platform, Settings, View } from 'react-native'
-import { Stack, router, useRootNavigationState, DarkTheme, DefaultTheme, ThemeProvider, type ErrorBoundaryProps } from 'expo-router'
+import { LogBox, Platform, View } from 'react-native'
+import { Stack, router, DarkTheme, DefaultTheme, ThemeProvider, type ErrorBoundaryProps } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
 import * as SystemUI from 'expo-system-ui'
@@ -40,12 +40,6 @@ async function demoTour() {
   await wait(8000)
   router.back(); setTab('inbox')
 }
-// Store screenshots on iOS simulators: `simctl launch <udid> <bundle> -AgentboxDemo 'paseo=on&tab=inbox'`
-// opens /demo?<query> without the "Open in Agentbox UI?" prompt that `simctl openurl` shows. A launch
-// argument lands in NSUserDefaults' argument domain for that launch only; the demo route ignores it
-// while the app is paired.
-let demoArg: string | null = null
-if (Platform.OS === 'ios') { try { const v = Settings.get('AgentboxDemo'); demoArg = typeof v === 'string' ? v : null } catch {} }
 // Dev builds only: library deprecation warnings would cover the composer and tab bar.
 if (__DEV__) LogBox.ignoreAllLogs(true)
 
@@ -83,13 +77,6 @@ export default function RootLayout() {
   }, [])
   useEffect(watchSupportReplies, [])
   useEffect(() => { if (auth !== 'unknown') SplashScreen.hideAsync() }, [auth])
-  // Not before the navigator is mounted: a navigation earlier is dropped (on a relaunch auth is known at once).
-  const navReady = !!useRootNavigationState()?.key
-  useEffect(() => {
-    if (auth === 'unknown' || !navReady || demoArg === null) return
-    const query = demoArg; demoArg = null
-    router.replace(`/demo?${query}`)
-  }, [auth, navReady])
   useEffect(() => {
     if (auth !== 'ok') return
     if (startLink.route) { openRoute(startLink.route); startLink.route = null }
