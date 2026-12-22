@@ -17,7 +17,11 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   now *More* (Artifacts, then plugin tabs). The backend keeps an index in `data/artifacts/`, built in the background;
   agents get `artifact_list` ([ADR 0044](docs/decisions/0044-artifacts.md)).
 - `::preview{file=…}` lines show as a file card instead of raw text.
-
+- **Agents as a tree under Hermes.** The agents button opens a tree instead of a flat list: Hermes on top, the
+  chat's agents under it, successors under their predecessor and each agent's background tasks (subagents, shells)
+  under the agent. Filters Alle / Aktiv / Wartet / Fertig, a Baum / Liste toggle, breadcrumbs and a status card in
+  the agent's detail. On the desktop the pane expands to a full overview (tree left, transcript right). The agent
+  card in a chat shows its successors and background tasks. Design: `design-changes/agent-hierarchy.md`.
 - **Ace's posts archive themselves once answered.** After a button that answers a post (one of its actions,
   "Nein", or undo of a report) the chat goes to the archive, unless Ace is still answering in its thread or his
   last answer asks something. The toast says "Erledigt und archiviert" and has *Rückgängig*; a reply in the
@@ -35,6 +39,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   on GitHub Pages open a chat with the developer (self-hosted Chatwoot, no push; a new reply shows when the app
   opens). Nothing is sent before the first message. Privacy policy, privacy manifest and the store answers cover
   it: the next store build needs "Customer Support" (Apple) and "Other in-app messages" (Google) declared.
+- **Store builds.** The iPad header starts below the status bar, a German device gets the German app on iOS, and
+  store screenshots come from the demo mode. App 0.18.0 (build 33).
+- **Android Automotive (source and CI build).** A separate media app in `automotive/` reads the briefing and chats
+  aloud; not part of this release's downloads ([docs/automotive.md](docs/automotive.md)).
 
 ## 0.18.0 – 2026-12-22
 
@@ -85,11 +93,6 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   back to Doing as before. That question is not dropped or withdrawn because the card is Done (it is still
   withdrawn when you write in the card). A follow-up the goal needs is not optional: the card stays and Ace asks.
   New replay cases 11 and 12 cover both.
-- **Agents as a tree under Hermes.** The agents button opens a tree instead of a flat list: Hermes on top, the
-  chat's agents under it, successors under their predecessor and each agent's background tasks (subagents, shells)
-  under the agent. Filters Alle / Aktiv / Wartet / Fertig, a Baum / Liste toggle, breadcrumbs and a status card in
-  the agent's detail. On the desktop the pane expands to a full overview (tree left, transcript right). The agent
-  card in a chat shows its successors and background tasks. Design: `design-changes/agent-hierarchy.md`.
 
 ## 0.17.3 – 2026-12-21
 
