@@ -30,7 +30,7 @@ let n = 0;
 const homeOf = (profile) => (!profile || profile === 'default' ? hermes : path.join(hermes, 'profiles', profile));
 const pluginOn = (home) => fs.existsSync(path.join(home, 'plugins', 'agentbox-consult', '__init__.py')) && !!YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8'))?.plugins?.enabled?.includes('agentbox-consult');
 const policyFile = (home, id) => path.join(home, 'agentbox-ui-consult', `${id}.json`);
-const write = (home, sql, ...args) => { const db = new DatabaseSync(path.join(home, 'state.db')); db.prepare(sql).run(...args); db.close(); };
+const write = (home, sql, ...args) => { const db = new DatabaseSync(path.join(home, 'state.db'), { timeout: 5000 }); db.prepare(sql).run(...args); db.close(); };
 
 async function until(fn, ms = 20000) {
   const end = Date.now() + ms;
@@ -89,7 +89,7 @@ test.before(async () => {
           'slash.exec': () => ({ output: 'ok' }),
           'profiles.create': (p) => { const home = homeOf(p.name); fs.mkdirSync(home, { recursive: true }); fs.writeFileSync(path.join(home, 'SOUL.md'), p.soul || ''); return { ok: true, name: p.name, path: home, warnings: [] }; },
           'projects.create': (p) => {
-            const db = new DatabaseSync(path.join(hermes, 'projects.db'));
+            const db = new DatabaseSync(path.join(hermes, 'projects.db'), { timeout: 5000 });
             db.exec('CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, slug TEXT, name TEXT, color TEXT, primary_path TEXT, archived INTEGER DEFAULT 0, created_at REAL); CREATE TABLE IF NOT EXISTS project_folders (project_id TEXT, path TEXT, is_primary INTEGER, added_at REAL);');
             const id = `proj${++n}`;
             db.prepare('INSERT INTO projects VALUES (?, ?, ?, NULL, ?, 0, ?)').run(id, id, p.name, p.primary_path, n);
@@ -97,7 +97,7 @@ test.before(async () => {
             db.close();
             return { project: { id, slug: id } };
           },
-          'projects.archive': (p) => { const db = new DatabaseSync(path.join(hermes, 'projects.db')); db.prepare('UPDATE projects SET archived = 1 WHERE id = ?').run(p.id); db.close(); return {}; },
+          'projects.archive': (p) => { const db = new DatabaseSync(path.join(hermes, 'projects.db'), { timeout: 5000 }); db.prepare('UPDATE projects SET archived = 1 WHERE id = ?').run(p.id); db.close(); return {}; },
           'plugin.agentbox-consult.arm': ({ session_id: id, policy }) => {
             const home = homeOf(sessions.get(id).profile);
             // Loaded by a reload, or by `hermes plugins enable`, which loads it into the running gateway itself.
@@ -400,7 +400,7 @@ test('projects: explicit by id and name, the setting, neither; for cards, drafts
 });
 
 test('overlapping folders: a project that owns the home folder takes Default\'s cards, and the tool says so', async () => {
-  const db = new DatabaseSync(path.join(hermes, 'projects.db'));
+  const db = new DatabaseSync(path.join(hermes, 'projects.db'), { timeout: 5000 });
   db.prepare("INSERT INTO projects VALUES ('homely', 'homely', 'Homely', NULL, ?, 0, 99)").run(srv.home);
   db.prepare("INSERT INTO project_folders VALUES ('homely', ?, 1, 99)").run(srv.home);
   db.close();

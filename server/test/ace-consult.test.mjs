@@ -4,6 +4,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
 import { fakeHermesSchema } from './helpers/server.mjs';
@@ -286,6 +288,18 @@ test('restart: an open question goes on, an answer that came meanwhile is found,
   await new Promise((r) => setTimeout(r, 10));
   assert.equal(v.consults.get(lost.id).status, 'error');
   assert.deepEqual(readSession('/nowhere', 'x'), { reply: null, usage: null });
+});
+
+test('an answer is read although Hermes is writing at that moment', async (t) => {
+  const home = profileHome(tmp(t));
+  const file = path.join(home, 'state.db');
+  const db = await fakeHermesSchema(file);
+  db.prepare("INSERT INTO messages (session_id, role, content) VALUES ('h-1', 'assistant', 'Paid in May.')").run();
+  db.close();
+  const writer = spawn(process.execPath, ['--input-type=module', '-e', `import { DatabaseSync } from 'node:sqlite'; const db = new DatabaseSync(${JSON.stringify(file)}); db.exec('BEGIN EXCLUSIVE'); console.log('locked'); setTimeout(() => db.exec('COMMIT'), 400);`], { stdio: ['ignore', 'pipe', 'inherit'] });
+  await once(writer.stdout, 'data');
+  assert.equal(readSession(home, 'h-1').reply, 'Paid in May.');
+  await once(writer, 'close');
 });
 
 test('a profile renamed or deleted while its helper runs: the question ends and Ace is told', async (t) => {

@@ -103,7 +103,7 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
     if (handlers[method]) return handlers[method](params);
     if (method === 'session.create') {
       const id = `fake-${++n}-${crypto.randomUUID().slice(0, 8)}`;
-      const db = new DatabaseSync(dbFile);
+      const db = new DatabaseSync(dbFile, { timeout: 5000 });
       const now = Date.now() / 1000;
       db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, 0)').run(id, 'gui', params.title || null, now, now);
       db.close();
@@ -112,7 +112,7 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
     if (method === 'prompt.submit') {
       // Hermes writes the turn as submitted: the text with its notes, the image uploads' paths as markers.
       const images = (params.attachments || []).map((a) => `\n\n[Image attached at: ${a.path}]`).join('');
-      const db = new DatabaseSync(dbFile);
+      const db = new DatabaseSync(dbFile, { timeout: 5000 });
       db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run(params.session_id, 'user', `${params.text}${images}`, Date.now() / 1000);
       db.prepare('UPDATE sessions SET message_count = message_count + 1, last_activity_at = ? WHERE id = ?').run(Date.now() / 1000, params.session_id);
       db.close();

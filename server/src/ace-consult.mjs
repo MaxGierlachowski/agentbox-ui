@@ -101,7 +101,7 @@ export function helperPrompt({ name, question, context, answerChars, project = n
 export function readSession(home, sessionId) {
   let db;
   try {
-    db = new DatabaseSync(path.join(home, 'state.db'), { readOnly: true });
+    db = new DatabaseSync(path.join(home, 'state.db'), { readOnly: true, timeout: 3000 }); // Hermes may be writing: wait, or an answer reads as none
     const row = db.prepare('SELECT * FROM sessions WHERE id = ?').get(sessionId);
     const last = db.prepare("SELECT role, content, tool_calls FROM messages WHERE session_id = ? AND active = 1 AND role IN ('user','assistant','tool') ORDER BY id DESC LIMIT 1").get(sessionId);
     const reply = last?.role === 'assistant' && !(last.tool_calls && last.tool_calls !== '[]') && String(last.content || '').trim() ? String(last.content) : null;
