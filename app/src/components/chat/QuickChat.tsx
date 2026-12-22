@@ -37,7 +37,7 @@ type Row = { key: string; kind: 'msg'; item: Item } | { key: string; kind: 'day'
 /** Where an entry sits in the feed: the time it came back from a snooze (Gmail: on top again), else its message's. */
 const feedTs = (x: Item) => x.returnedAt || x.message.ts || x.createdAt
 
-/** Hermes' tile (the app's "H") or the user's; `size` in px. */
+/** Hermes' tile (an "H") or the user's; `size` in px. */
 export function ChatAvatar({ who, size }: { who: 'hermes' | 'user'; size: number }) {
   const box = { width: size, height: size }
   return who === 'hermes'

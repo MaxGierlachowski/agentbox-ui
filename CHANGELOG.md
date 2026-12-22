@@ -5,6 +5,12 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **New app icon.** The Agentbox box from the product page replaces the "H" everywhere: phone and desktop app, web app,
+  menu bar, notifications, Android Automotive, store graphics and the brand in the app's header. Hermes' avatar in
+  chats keeps its "H". All sizes come from one drawing (`store/graphics/src/icons.mjs`).
+
 ## 0.19.1 – 2026-12-22
 
 - **The app is called Agentbox.** The name shown in the app, on the home screen, in notifications, on the website and in

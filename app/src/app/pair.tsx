@@ -10,6 +10,7 @@ import { pageConfig, startBuiltInBackend } from '@/lib/connection'
 import { isDesktop } from '@/lib/desktop'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { BrandTile } from '@/components/BrandTile'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
@@ -57,7 +58,7 @@ export default function PairScreen() {
       <KeyboardAvoider className="flex-1">
         <ScrollView contentContainerClassName="w-full max-w-[560px] flex-grow justify-center gap-6 self-center p-6" keyboardShouldPersistTaps="handled">
           <View className="flex-row items-center gap-3">
-            <View className="h-12 w-12 items-center justify-center rounded-xl bg-primary"><Text className="text-xl font-bold text-primary-foreground">H</Text></View>
+            <BrandTile size={48} />
             <View>
               <Text className="text-xl font-semibold">Agentbox</Text>
               <Text className="text-sm text-muted-foreground">{busy ? t('Gerät wird gekoppelt …') : pageConfig ? t('Anmelden') : t('Nicht verbunden')}</Text>
