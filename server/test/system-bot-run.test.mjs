@@ -416,6 +416,36 @@ test('learning: a reply is a conversation with Ace in his profile; Hermes\' revi
   } finally { await tools?.close(); }
 });
 
+test('ratings: a 👍/👎 on a post can be taken back (unrate); answers are exported for the learning loop', async () => {
+  await api('/api/settings', { method: 'PUT', json: { systemBot: { enabled: true, debounceSeconds: 0, quietHours: null, autonomy: 'normal', pauseMinutes: 0, dedupeDays: 0 } } });
+  await until(async () => { const st = (await api('/api/system-bot')).body; return !st.running && !st.queued; });
+  answers.push(async () => JSON.stringify({ involve: 'ask', message: 'The nightly export failed twice. Pause it?', confidence: 60, reason: 'repeated failure' }));
+  await api('/api/notify', { method: 'POST', json: { title: 'Nightly export failed', group: 'export', text: 'exit 1' } });
+  const post = await until(async () => (await api('/api/quick')).body.items.find((x) => x.bot && /nightly export/i.test(x.message?.text || '')));
+  const choose = (c) => api(`/api/system-bot/posts/${encodeURIComponent(post.id)}/${c}`, { method: 'POST' });
+  const exported = async () => (await api('/api/feedback')).body.reactions.find((x) => x.postId === post.id);
+
+  const up = await choose('up');
+  assert.equal(up.status, 200);
+  assert.equal(up.body.item.bot.reaction, 'up');
+  assert.equal((await exported()).reaction, 'up');
+  // The undo of a rating: back to no reaction at all, in the store and in the feed item.
+  const unrate = await choose('unrate');
+  assert.equal(unrate.status, 200, JSON.stringify(unrate.body));
+  assert.equal(unrate.body.item.bot.reaction, null);
+  assert.equal((await exported()).reaction, null);
+  assert.equal((await choose('unrate')).status, 409, 'nothing left to take back');
+
+  // An answer is exported too (an implicit rating for the learning loop); the rating stays independent of it.
+  assert.equal((await choose('later')).status, 200);
+  assert.equal((await exported()).answer, 'later');
+  assert.equal((await choose('no')).status, 200);
+  const last = await exported();
+  assert.equal(last.answer, 'no');
+  assert.ok(last.answeredAt > 0);
+  assert.equal(last.reaction, null);
+});
+
 test('a button leaves the post in the feed while Ace still asks something in its thread; a reply brings it back', async () => {
   await until(async () => { const st = (await api('/api/system-bot')).body; return !st.running && !st.queued; });
   answers.push(async () => JSON.stringify({ involve: 'ask', message: 'The release notes look finished. Move it to Done?', cardId: 's-release', proposal: { action: 'move', column: 'done' }, confidence: 80, reason: 'finished' }));

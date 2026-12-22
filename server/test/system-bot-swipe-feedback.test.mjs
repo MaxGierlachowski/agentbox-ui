@@ -56,9 +56,43 @@ test('feedback(): one entry per post, its reaction (or null) and whether it was 
   assert.equal(out.length, 2);
   const p1 = out.find((x) => x.postId === 'p1');
   const p2 = out.find((x) => x.postId === 'p2');
-  assert.deepEqual(p1, { postId: 'p1', cardId: 'c1', key: 'card:c1', involve: 'ask', at: NOON, reaction: 'up', reactedAt: NOON, ignored: false, ignoredAt: null });
+  assert.deepEqual(p1, { postId: 'p1', cardId: 'c1', key: 'card:c1', involve: 'ask', at: NOON, reaction: 'up', reactedAt: NOON, ignored: false, ignoredAt: null, answer: null, answeredAt: null });
   assert.equal(p2.reaction, null);
   assert.equal(p2.ignored, false);
+});
+
+test('unreact: takes a 👍/👎 back (the undo of a rating); false when there is none or the post is unknown', () => {
+  const r = rig();
+  r.bot.data.posts.push({ at: NOON, key: 'card:c1', postId: 'p1', involve: 'ask', fingerprint: 'f1', cardId: 'c1' });
+  assert.equal(r.bot.unreact('p1'), false, 'nothing to take back yet');
+  r.bot.react('p1', 'down');
+  assert.equal(r.bot.unreact('p1'), true);
+  assert.equal(r.bot.reactionOf('p1'), null);
+  assert.equal(r.bot.feedback()[0].reaction, null);
+  assert.equal(r.bot.feedback()[0].reactedAt, null);
+  assert.equal(r.bot.unreact('does-not-exist'), false);
+  assert.equal(r.bot.status().log[0].outcome, 'reaction-removed');
+});
+
+test('recordAnswer: how the user answered a post (yes/no/later/undone) is exported with feedback(), the last answer wins', () => {
+  const r = rig();
+  r.bot.data.posts.push({ at: NOON, key: 'notify:backup', postId: 'p1', involve: 'propose', fingerprint: 'f1' });
+  assert.equal(r.bot.recordAnswer('p1', 'later'), true);
+  assert.deepEqual([r.bot.feedback()[0].answer, r.bot.feedback()[0].answeredAt], ['later', NOON]);
+  r.advance(3 * 3600e3);
+  assert.equal(r.bot.recordAnswer('p1', 'yes'), true);
+  assert.deepEqual([r.bot.feedback()[0].answer, r.bot.feedback()[0].answeredAt], ['yes', NOON + 3 * 3600e3]);
+  assert.equal(r.bot.recordAnswer('p1', 'maybe'), false, 'an unknown answer is rejected');
+  assert.equal(r.bot.recordAnswer('nope', 'no'), false, 'an unknown post is rejected');
+});
+
+test('feedback(): a post answered before answers were recorded still exports its answer from how it was closed', () => {
+  const r = rig();
+  r.bot.data.posts.push({ at: NOON, key: 'card:c1', postId: 'old-yes', involve: 'ask', fingerprint: 'f1', closed: 'yes' });
+  r.bot.data.posts.push({ at: NOON, key: 'card:c2', postId: 'old-no', involve: 'ask', fingerprint: 'f2', closed: 'no' });
+  r.bot.data.posts.push({ at: NOON, key: 'card:c3', postId: 'withdrawn', involve: 'ask', fingerprint: 'f3', closed: 'withdrawn' });
+  const by = Object.fromEntries(r.bot.feedback().map((x) => [x.postId, x.answer]));
+  assert.deepEqual(by, { 'old-yes': 'yes', 'old-no': 'no', withdrawn: null });
 });
 
 test('checkIgnored: a post with no reaction, still open, 48h+ old offers "Seltener so etwas?" once, never again', async () => {
