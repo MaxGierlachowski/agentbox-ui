@@ -5,6 +5,12 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **A failed rename of Ace's old profile is no longer silent.** When `hermes profile rename` fails, the backend log
+  names the reason and the command that finishes the move (`hermes profile migrate-identity <old> <new>`); Hermes gets
+  three minutes for it instead of one.
+
 ## 0.19.1 – 2026-12-22
 
 - **The app is called Agentbox.** The name shown in the app, on the home screen, in notifications, on the website and in

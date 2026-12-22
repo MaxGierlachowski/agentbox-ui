@@ -158,8 +158,8 @@ const botWaiters = new Map();
 const botProfile = { name: botProfileName(profileOf(HERMES_HOME)), home: path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME))), mode: 'off', error: null, failedAt: 0 };
 // 0.17.0: the bot was called Mat before; its profile <profile>-mat moves to <profile>-ace once.
 try {
-  const rename = (from, to) => execFileSync(cfg.library.hermesBin, ['profile', 'rename', from, to], { env: { ...process.env, HERMES_HOME: hermesRoot(HERMES_HOME) }, timeout: 60000, stdio: 'ignore' });
-  if (migrateFromMat(path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME), 'mat')), botProfile.home, { rename })) console.log(`system-bot: profile moved to ${botProfile.name} (Mat is now Ace)`);
+  const rename = (from, to) => execFileSync(cfg.library.hermesBin, ['profile', 'rename', from, to], { env: { ...process.env, HERMES_HOME: hermesRoot(HERMES_HOME) }, timeout: 180000, stdio: ['ignore', 'ignore', 'pipe'] });
+  if (migrateFromMat(path.join(hermesRoot(HERMES_HOME), 'profiles', botProfileName(profileOf(HERMES_HOME), 'mat')), botProfile.home, { rename, warn: (m) => console.warn(`system-bot: ${m}`) })) console.log(`system-bot: profile moved to ${botProfile.name} (Mat is now Ace)`);
 } catch (err) { console.warn(`system-bot: could not move the old profile to ${botProfile.name}: ${err.message}`); }
 // Ace's local Hermes administration (ADR 0037): Hermes' own CLI, fixed argv, the profile's HERMES_HOME.
 const hermesAdmin = new HermesAdmin({
