@@ -31,6 +31,10 @@ export const DEFAULTS = {
     dedupeDays: 7, // the same fingerprint within this time: no second post
     minConfidence: 70, // below (percent): actions are undone and become a suggestion
     quietHours: { from: '22:00', to: '07:00' }, // no push in this window (null = none); the post still lands
+    project: 'default', // the project of everything he creates without naming one (ADR 0043)
+    // Questions to hidden helpers (ADR 0043): per day (0 = off), open at the same time, run time without waiting
+    // for approvals, how long the same question to the same profile is refused, how much of an answer is kept.
+    consult: { perDay: 10, parallel: 2, timeoutMinutes: 10, cooldownHours: 24, answerChars: 6000 },
   },
 };
 
@@ -57,6 +61,8 @@ export function normalize(input = {}, base = DEFAULTS) {
   const quietIn = s.quietHours;
   const quiet = quietIn === null ? null : quietIn && clock(quietIn.from) && clock(quietIn.to) ? { from: quietIn.from, to: quietIn.to } : b.quietHours;
   const d = DEFAULTS.systemBot;
+  const askBase = { ...d.consult, ...b.consult };
+  const ask = { ...askBase, ...(s.consult && typeof s.consult === 'object' ? s.consult : {}) };
   return {
     models,
     systemBot: {
@@ -71,6 +77,14 @@ export function normalize(input = {}, base = DEFAULTS) {
       dedupeDays: int(s.dedupeDays, b.dedupeDays ?? d.dedupeDays, 0, 365),
       minConfidence: int(s.minConfidence, b.minConfidence ?? d.minConfidence, 0, 100),
       quietHours: quiet,
+      project: str(s.project, 100) || b.project || d.project,
+      consult: {
+        perDay: int(ask.perDay, askBase.perDay, 0, 100),
+        parallel: int(ask.parallel, askBase.parallel, 1, 5),
+        timeoutMinutes: int(ask.timeoutMinutes, askBase.timeoutMinutes, 1, 120),
+        cooldownHours: int(ask.cooldownHours, askBase.cooldownHours, 0, 24 * 30),
+        answerChars: int(ask.answerChars, askBase.answerChars, 500, 30000),
+      },
     },
   };
 }

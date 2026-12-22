@@ -19,6 +19,8 @@ The Chat tab holds one-message chats; they never appear on the board (use chat_l
 Your own chat: Hermes puts your session id into the terminal environment as HERMES_SESSION_ID (run \`echo $HERMES_SESSION_ID\` with the terminal tool); use it as session_id to act on your own card.
 Ids: board_list returns them. Nothing is ever deleted: archive cards instead (card_archive), they can be restored.`;
 
+const PROJECT_ARG = { type: 'string', description: 'Project it belongs to: id or exact name from project_list. Leave it out for the default.' };
+
 /** Tool definitions (JSON Schema inputs). Kept in step with SCOPE in src/mcp-access.mjs. */
 export const TOOLS = [
   {
@@ -36,6 +38,12 @@ export const TOOLS = [
       },
     },
     annotations: { title: 'List board cards', readOnlyHint: true },
+  },
+  {
+    name: 'project_list',
+    description: 'The projects of the board (id and name): what `project` of card_create and chat_start takes.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { title: 'List projects', readOnlyHint: true },
   },
   {
     name: 'thread_read',
@@ -64,6 +72,7 @@ export const TOOLS = [
         model: { type: 'string', description: 'Model id, only if a specific one is wanted (default: the profile\'s model).' },
         provider: { type: 'string', description: 'Provider of that model, if needed.' },
         draft: { type: 'boolean', description: 'Only create, do not start (default false).' },
+        project: PROJECT_ARG,
       },
     },
     annotations: { title: 'Create a card', destructiveHint: false },
@@ -134,7 +143,7 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       required: ['text'],
-      properties: { text: { type: 'string' }, model: { type: 'string' }, provider: { type: 'string' } },
+      properties: { text: { type: 'string' }, model: { type: 'string' }, provider: { type: 'string' }, project: PROJECT_ARG },
     },
     annotations: { title: 'Start a quick chat', destructiveHint: false },
   },
@@ -185,7 +194,7 @@ const one = (s, n) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); r
 const cut = (s, n) => { const t = String(s ?? '').trim(); return t.length > n ? `${t.slice(0, n)}… [${t.length - n} more chars]` : t; };
 const iso = (sec) => (sec ? new Date(sec * 1000).toISOString().replace(/\.\d+Z$/, 'Z') : '');
 
-export function cardLine(c) {
+export function cardLine(c, projects = null) {
   const flags = [
     c.draft && 'draft',
     c.running && 'running',
@@ -195,16 +204,22 @@ export function cardLine(c) {
     c.archivedAt && 'archived',
     c.agents?.length && `${c.agents.length} agent${c.agents.length > 1 ? 's' : ''}`,
   ].filter(Boolean);
-  return `${c.id} | ${c.column} | ${one(c.title, 80)}${flags.length ? ` | ${flags.join(', ')}` : ''} | updated ${iso(c.updatedAt)}${c.activity ? ` | ${one(c.activity, 140)}` : ''}`;
+  const project = projects && projectName(projects, c.project);
+  return `${c.id} | ${c.column} | ${one(c.title, 80)}${project ? ` | project ${one(project, 60)}` : ''}${flags.length ? ` | ${flags.join(', ')}` : ''} | updated ${iso(c.updatedAt)}${c.activity ? ` | ${one(c.activity, 140)}` : ''}`;
 }
 
-function cardHeader(c) {
+const projectName = (projects, id) => projects.find((p) => p.id === (id || 'default'))?.name || null;
+/** The projects (ids and names) for the card lines; null when the backend does not tell. */
+const projectsOf = async (api) => { try { return (await api('GET', '/api/projects')).projects || null; } catch { return null; } };
+
+function cardHeader(c, projects = null) {
   const lines = [
     `id: ${c.id}`,
     `title: ${c.title}`,
     `column: ${c.column}${c.override ? ' (moved by hand)' : ''}${c.running ? ', running' : ''}`,
     `created: ${iso(c.createdAt)} · updated: ${iso(c.updatedAt)} · messages: ${c.messageCount ?? 0}`,
   ];
+  if (projects && projectName(projects, c.project)) lines.push(`project: ${projectName(projects, c.project)}`);
   if (c.quick) lines.push('chat tab: yes (not a board card)');
   if (c.snoozedUntil) lines.push(`snoozed until: ${iso(c.snoozedUntil)}`);
   if (c.archivedAt) lines.push(`archived: ${iso(c.archivedAt)}`);
@@ -278,6 +293,29 @@ export const ADMIN_TOOLS = [
     inputSchema: { type: 'object', required: ['name', 'enabled'], properties: { name: { type: 'string' }, enabled: { type: 'boolean' } } },
     annotations: { title: 'MCP server on/off', destructiveHint: false },
   },
+  // A question to a hidden helper (server/src/ace-consult.mjs, ADR 0043).
+  {
+    name: 'agent_ask',
+    description: 'Ask another Hermes profile a question in the background when a fact is missing that you cannot look up yourself. Nobody sees a card or a chat; the helper only reads (a write waits for the user\'s approval). Returns at once: end your run, the answer wakes you with your context. One question per run.',
+    inputSchema: {
+      type: 'object',
+      required: ['question'],
+      properties: {
+        question: { type: 'string', description: 'One complete question; the helper knows nothing of your run.' },
+        profile: { type: 'string', description: 'Hermes profile to ask, from agent_list (default: the profile this board serves).' },
+        context: { type: 'string', description: 'What the helper needs to know, and what you want to do with the answer (you get it back with the answer).' },
+        card_id: { type: 'string', description: 'The card it is about (default: the one of your run).' },
+        project: PROJECT_ARG,
+      },
+    },
+    annotations: { title: 'Ask a helper', destructiveHint: false },
+  },
+  {
+    name: 'agent_list',
+    description: 'Whom agent_ask can ask (Hermes profiles with their description), your open questions and how many are left today. Not the agents of a card: that is agents_list.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { title: 'List helpers', readOnlyHint: true },
+  },
   // 0.12.1: Agentbox UI itself (server/src/agentbox-admin.mjs).
   {
     name: 'agentbox_settings',
@@ -348,7 +386,12 @@ export async function runTool(name, args, api) {
       const total = cards.length;
       cards = cards.slice(0, limit);
       if (!cards.length) return 'No cards match.';
-      return `${cards.length}${total > cards.length ? ` of ${total}` : ''} card(s), newest first. Fields: id | column | title | flags | updated | activity\n${cards.map(cardLine).join('\n')}`;
+      const projects = await projectsOf(api);
+      return `${cards.length}${total > cards.length ? ` of ${total}` : ''} card(s), newest first. Fields: id | column | title${projects ? ' | project' : ''} | flags | updated | activity\n${cards.map((c) => cardLine(c, projects)).join('\n')}`;
+    }
+    case 'project_list': {
+      const r = await api('GET', '/api/projects');
+      return `${r.projects.length} project(s). Fields: id | name\n${r.projects.map((p) => `${p.id} | ${p.name}${p.id === r.default ? ' (your default)' : ''}`).join('\n')}${r.default && !r.projects.some((p) => p.id === r.default) ? `\nYour default project (${r.default}) does not exist any more: name one, and tell the user to choose another in Settings.` : ''}`;
     }
     case 'thread_read': {
       const id = str(args.session_id, 'session_id');
@@ -373,14 +416,19 @@ export async function runTool(name, args, api) {
       const shown = msgs.slice(-last);
       const older = hasMore || shown.length < msgs.length;
       const lowest = shown.find((m) => m.id != null)?.id;
-      return `${cardHeader(r.session)}\n\n${shown.length} message(s)${older && lowest ? `; older ones exist (before_message_id=${lowest})` : ''}:\n\n${shown.map((m) => messageLine(m, max)).join('\n\n')}`;
+      return `${cardHeader(r.session, await projectsOf(api))}\n\n${shown.length} message(s)${older && lowest ? `; older ones exist (before_message_id=${lowest})` : ''}:\n\n${shown.map((m) => messageLine(m, max)).join('\n\n')}`;
     }
     case 'card_create': {
       const prompt = str(args.prompt, 'prompt');
-      const body = { text: prompt, ...(args.title ? { title: String(args.title) } : {}), ...(args.model ? { model: String(args.model) } : {}), ...(args.provider ? { provider: String(args.provider) } : {}), ...(args.draft ? { draft: true } : {}) };
+      const body = { text: prompt, ...(args.title ? { title: String(args.title) } : {}), ...(args.model ? { model: String(args.model) } : {}), ...(args.provider ? { provider: String(args.provider) } : {}), ...(args.draft ? { draft: true } : {}), ...(args.project != null ? { project: String(args.project) } : {}) };
       const { session } = await api('POST', '/api/sessions', body);
       if (!session) throw new Error('the card was not created');
-      return `${args.draft ? 'Created (not started)' : 'Created and started'}: ${cardLine(session)}`;
+      const projects = await projectsOf(api);
+      // The folder decides (ADR 0038): with overlapping folders a card can end up in another project than asked for.
+      const got = projectName(projects || [], session.project);
+      const want = String(args.project ?? '').trim().toLowerCase();
+      const other = want && got && ![got.toLowerCase(), String(session.project || 'default').toLowerCase()].includes(want);
+      return `${args.draft ? 'Created (not started)' : 'Created and started'}: ${cardLine(session, projects)}${other ? `\nNote: the board shows it under "${got}", because that project owns the folder it runs in.` : ''}`;
     }
     case 'thread_send': {
       const id = str(args.session_id, 'session_id');
@@ -430,7 +478,7 @@ export async function runTool(name, args, api) {
     }
     case 'chat_start': {
       const text = str(args.text, 'text');
-      const { item } = await api('POST', '/api/quick', { text, ...(args.model ? { model: String(args.model) } : {}), ...(args.provider ? { provider: String(args.provider) } : {}) });
+      const { item } = await api('POST', '/api/quick', { text, ...(args.model ? { model: String(args.model) } : {}), ...(args.provider ? { provider: String(args.provider) } : {}), ...(args.project != null ? { project: String(args.project) } : {}) });
       return `Started chat ${item.id} in the Chat tab. Read the answer with thread_read(session_id="${item.id}").`;
     }
     case 'agents_list': {
@@ -487,6 +535,14 @@ export async function runTool(name, args, api) {
       return changeText(await api('POST', `/api/admin/hermes/plugins/${enc(str(args.name, 'name'))}`, { enabled: args.enabled !== false, profile: args.profile === 'own' ? 'own' : 'served' }));
     case 'hermes_mcp_server':
       return changeText(await api('POST', `/api/admin/hermes/mcp/${enc(str(args.name, 'name'))}`, { enabled: args.enabled !== false }));
+    case 'agent_ask': {
+      const r = await api('POST', '/api/consults', { question: str(args.question, 'question'), ...(args.profile ? { profile: String(args.profile) } : {}), ...(args.context ? { context: String(args.context) } : {}), ...(args.card_id ? { cardId: String(args.card_id) } : {}), ...(args.project != null ? { project: String(args.project) } : {}) });
+      return `Asked ${r.profile} (consult ${r.id}, project ${r.project}). Do not wait for it: end this run, the answer wakes you with your question and context.`;
+    }
+    case 'agent_list': {
+      const r = await api('GET', '/api/consults');
+      return `${r.recipients.length} profile(s) you can ask. Fields: name | description\n${r.recipients.map((x) => `${x.name}${x.name === r.default ? ' (default)' : ''} | ${one(x.description || x.title || '-', 200)}`).join('\n')}\nOpen questions: ${r.open.map((x) => `${x.id} to ${x.profile} (${x.status}): ${one(x.question, 120)}`).join('; ') || 'none'}\nLeft: ${r.left.today} today, ${r.left.parallel} at the same time.`;
+    }
     case 'agentbox_settings': {
       if (!args.op || args.op === 'get') {
         const r = await api('GET', `/api/admin/agentbox/settings${args.key ? `?key=${enc(String(args.key))}` : ''}`);

@@ -7,12 +7,30 @@
 // socket's ticket is bound to the served profile ("default"); a request naming another profile (`profile`) is
 // routed to that profile's authority. A session created in another profile is only known there: a call about it
 // without its `profile` is refused like Hermes refuses it (prompt.submit: permission_denied, other verbs:
-// not_found; JSON-RPC code 4001, `data.reason`), and so is one naming a profile it does not live in.
+// not_found; JSON-RPC code 4001, `data.reason`), and so is one naming a profile it does not live in. A parameter
+// Hermes' contract does not know is refused too (invalid_params).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
+
+// The parameters Hermes' wire contract knows (tui_gateway/contracts, `extra="forbid"`), besides `profile` and
+// `session_id`: any other key is refused with invalid_params. Methods not listed here (plugins' own) take anything.
+const PARAMS = {
+  'session.create': ['request_id', 'source', 'cwd', 'row_cwd', 'project_id', 'model', 'provider', 'base_url', 'api_key', 'toolsets', 'reasoning', 'max_turns', 'ignore_rules', 'yolo', 'safe_mode', 'ignore_user_config', 'skills', 'checkpoints', 'accept_hooks', 'pass_session_id', 'editor', 'title', 'hidden', 'follow_profile_config', 'service_tier', 'cwd_explicit', 'run_budget', 'verbose', 'client_env', 'client', 'cols'],
+  'session.resume': ['title', 'latest', 'workspace', 'source', 'editor', 'api_key', 'defer_history', 'omit_messages', 'cols', 'display_projection'],
+  'session.interrupt': ['execution_generation', 'hold_queue'],
+  'session.detach': ['subscription_id', 'end_reason', 'reset_to_session_id'],
+  'session.steer': ['execution_generation', 'text', 'voice_aside', 'attachments'],
+  'prompt.submit': ['text', 'submission_id', 'input_id', 'queued', 'interrupt_admission_id', 'attachments', 'finite', 'unattended', 'hermes_launched', 'surface', 'voice_context', 'interrupted', 'voice_turn', 'voice_aside', 'display_kind', 'title_preview', 'reply_to', 'turn_author', 'api_text', 'goal_resume', 'model_override', 'clarify_batch'],
+  'approval.respond': ['execution_generation', 'prompt_id', 'choice'],
+  'clarify.respond': ['execution_generation', 'prompt_id', 'answer'],
+  'model.options': ['picker_usage', 'explicit_only', 'include_unconfigured', 'refresh'],
+  'slash.exec': ['command', 'ask_owner', 'attachments'],
+  'reload.mcp': ['confirm', 'always', 'answer', 'rev'],
+  'profiles.create': ['name', 'description', 'clone_from', 'clone_all', 'clone_channels', 'no_skills', 'no_alias', 'soul', 'model', 'provider', 'share_auth', 'mirror_credentials', 'clone_config', 'sync_imports', 'report'],
+};
 
 /** One WebSocket text frame from the server (unmasked). */
 function frame(text) {
@@ -44,7 +62,8 @@ function readFrames(buf) {
 
 /**
  * @param {string} hermesHome the server's HERMES_HOME (state.db is read and written there)
- * @param {{ handlers?: Record<string, (params: any) => any> }} [opts] answers for further JSON-RPC methods
+ * @param {{ handlers?: Record<string, (params: any) => any>, control?: Record<string, (params: any) => any> }} [opts]
+ *   answers for further JSON-RPC methods, and for further verbs of the control socket (e.g. reload-plugins)
  * A handler may return a promise. `emit(params)` sends a gateway event (`{ method: 'event', params }`) to every
  * connected client, as Hermes streams a session's live events.
  * @returns {Promise<{ calls: { method: string, params: any }[], uploads: any[], submitted: () => any[], emit: (params: object) => void, close: () => Promise<void> }>}
@@ -53,7 +72,7 @@ const listProfiles = (home) => {
   try { return fs.readdirSync(path.join(home, 'profiles')).map((n) => path.join(home, 'profiles', n)).filter((d) => fs.existsSync(path.join(d, 'config.yaml'))); } catch { return []; }
 };
 
-export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
+export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = {} } = {}) {
   const { DatabaseSync } = await import('node:sqlite');
   const calls = [];
   const uploads = [];
@@ -66,6 +85,8 @@ export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
 
   const rpc = async (method, params) => {
     calls.push({ method, params });
+    const extra = PARAMS[method] && Object.keys(params).filter((k) => !['profile', 'session_id', ...PARAMS[method]].includes(k));
+    if (extra?.length) throw Object.assign(new Error('invalid_params'), { code: 4001, data: { reason: 'invalid_params', fields: extra } });
     if (method !== 'session.create' && typeof params.session_id === 'string') {
       const lives = owner.get(params.session_id) || SERVED;
       const named = params.profile || SERVED;
@@ -158,7 +179,8 @@ export async function fakeGateway(hermesHome, { handlers = {} } = {}) {
       const served = () => [hermesHome, ...listProfiles(hermesHome)].map((h) => ({ profile_id: h }));
       const result = req.verb === 'identify' ? { api_origin: origin, instance_id: 'fake', served_profiles: served() }
         : req.verb === 'rescan-profiles' ? { served_profiles: served() }
-          : { ticket: crypto.randomUUID() };
+          : verbs[req.verb] ? verbs[req.verb](req.params || req)
+            : { ticket: crypto.randomUUID() };
       c.end(`${JSON.stringify({ id: req.id, result })}\n`);
     });
     c.on('error', () => {});
