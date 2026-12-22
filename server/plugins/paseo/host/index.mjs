@@ -69,7 +69,7 @@ export default {
       const pp = ownership.sameUser ? paseoPlugins(conf.paseoHome) : null;
       const cli = findPaseoCli();
       for (const [key, p] of Object.entries(PASEO_PLUGINS)) {
-        out.push(pluginCheckRow(key, p, { ownership, pp, mcpMode: source.paseo.mode, mcpConnected: st.connected, accountsPool: source.accounts.pool(), cli }));
+        out.push(pluginCheckRow(key, p, { ownership, pp, mcpMode: source.paseo.mode, mcpConnected: st.connected, accountsPool: source.accounts.pool(), accountsPending: source.accounts.pending, cli }));
       }
       if (setup) {
         for (const [home, s] of setup.status) {
