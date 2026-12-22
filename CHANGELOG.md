@@ -76,6 +76,11 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   back to Doing as before. That question is not dropped or withdrawn because the card is Done (it is still
   withdrawn when you write in the card). A follow-up the goal needs is not optional: the card stays and Ace asks.
   New replay cases 11 and 12 cover both.
+- **Agents as a tree under Hermes.** The agents button opens a tree instead of a flat list: Hermes on top, the
+  chat's agents under it, successors under their predecessor and each agent's background tasks (subagents, shells)
+  under the agent. Filters Alle / Aktiv / Wartet / Fertig, a Baum / Liste toggle, breadcrumbs and a status card in
+  the agent's detail. On the desktop the pane expands to a full overview (tree left, transcript right). The agent
+  card in a chat shows its successors and background tasks. Design: `design-changes/agent-hierarchy.md`.
 
 ## 0.17.3 – 2026-12-21
 
