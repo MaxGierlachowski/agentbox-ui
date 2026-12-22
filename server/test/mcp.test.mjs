@@ -102,7 +102,7 @@ test('registration: the entry is in config.yaml, comments and the user\'s server
   await until(() => gw.calls.some((c) => c.method === 'reload.mcp'));
 });
 
-test('a profile no Agentbox UI serves: the tools say so instead of showing another profile\'s board', async () => {
+test('a profile no Agentbox serves: the tools say so instead of showing another profile\'s board', async () => {
   const work = path.join(hermesHome, 'profiles', 'work');
   fs.mkdirSync(work, { recursive: true });
   const c = new Client({ name: 'mcp-test-work', version: '1.0.0' });
@@ -111,7 +111,7 @@ test('a profile no Agentbox UI serves: the tools say so instead of showing anoth
     assert.equal((await c.listTools()).tools.length, 15);
     const r = await c.callTool({ name: 'board_list', arguments: {} });
     assert.ok(r.isError);
-    assert.match(text(r), /no Agentbox UI serves the board of Hermes profile "work"/);
+    assert.match(text(r), /no Agentbox serves the board of Hermes profile "work"/);
   } finally { await c.close(); fs.rmSync(path.join(hermesHome, 'profiles'), { recursive: true, force: true }); }
 });
 

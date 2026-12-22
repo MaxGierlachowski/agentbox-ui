@@ -234,7 +234,7 @@ describe('working a ticket with Hermes', () => {
     const chatId = body.chat.sessionId;
     await h.core.chatStarted(chatId, 'sess-1');
     await until(() => h.fake.items.get('p-web-i-15').state === 'p-web-s-progress');
-    await until(() => h.fake.comments.get('p-web-i-15').some((c) => /Work started in Agentbox UI/.test(c.comment_html)));
+    await until(() => h.fake.comments.get('p-web-i-15').some((c) => /Work started in Agentbox/.test(c.comment_html)));
     await h.core.chatSeen({ sessionId: 'sess-1', column: 'doing', running: true });
     const answer = 'Shortened the plans to three. PR https://git.example.com/acme/web/pull/7 and https://evil.example.net/x';
     await Promise.all([

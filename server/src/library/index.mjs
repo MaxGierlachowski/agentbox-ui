@@ -27,14 +27,14 @@ const GROUPS = ['all', 'kind:hermes', 'kind:claude', 'kind:codex'];
 export class Library extends EventEmitter {
   /**
    * @param {object} o
-   * @param {string} o.dataDir     Agentbox UI's data dir (library.json, library/ for parked and deleted items)
+   * @param {string} o.dataDir     Agentbox's data dir (library.json, library/ for parked and deleted items)
    * @param {string} [o.home]      the user's home
    * @param {string} [o.hermesHome]
    * @param {() => object} [o.providers] agent providers of plugins' library targets (ADR 0033, discoverTargets)
    * @param {object} [o.env]       AGENTBOX_UI_CLAUDE_DIR, CODEX_HOME, AGENTBOX_UI_LIBRARY_TARGETS
    * @param {string} [o.hermesBin] the hermes CLI ('' = never call it)
    * @param {number} [o.intervalS] polling interval for outside changes
-   * @param {{ names?: string[], beforeScan?: () => void }} [o.builtin] MCP servers that are part of Agentbox UI
+   * @param {{ names?: string[], beforeScan?: () => void }} [o.builtin] MCP servers that are part of Agentbox
    *   (ADR 0031): shown as built in, never added, edited, synced, switched off or removed here; beforeScan puts
    *   them back where they belong before every scan.
    */
@@ -71,7 +71,7 @@ export class Library extends EventEmitter {
   refresh() { this.targets = discoverTargets({ ...this.opts, providers: this.providers() || {} }); return this.targets; }
   /** Built-in servers (ADR 0031) are not changed through the library: 403. */
   #locked(name) {
-    if (this.builtin.has(name)) throw err(`${name} is built into Agentbox UI and cannot be changed in the library`, 403);
+    if (this.builtin.has(name)) throw err(`${name} is built into Agentbox and cannot be changed in the library`, 403);
   }
   target(id) {
     const t = this.targets.find((x) => x.id === id) || this.refresh().find((x) => x.id === id);
@@ -478,7 +478,7 @@ export class Library extends EventEmitter {
     this.fileCache.delete(t.id);
   }
 
-  /** On/off per target. Hermes: skills.disabled in config.yaml; Claude/Codex: parked in Agentbox UI's data dir. */
+  /** On/off per target. Hermes: skills.disabled in config.yaml; Claude/Codex: parked in Agentbox's data dir. */
   setSkillEnabled(name, { target, enabled }) {
     const t = this.#writable(this.target(target));
     const c = this.#skillCopy(t, name);

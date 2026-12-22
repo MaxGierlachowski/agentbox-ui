@@ -6,7 +6,7 @@
 //   - the rest of config.yaml stays as it is (the library's YAML writer keeps comments and other keys).
 // Claude Code and Codex configs (coding agents' own) are never written: the tools are for Hermes chats only.
 //
-// The entry is the same whichever Agentbox UI writes it: it names the profile's home only, never a URL or a
+// The entry is the same whichever Agentbox writes it: it names the profile's home only, never a URL or a
 // token. The MCP process finds the backend serving that profile through <profile home>/agentbox-ui-mcp.json,
 // which only that backend writes (writeDiscovery). So a profile's chats reach their own profile's board, never
 // another one's, and two backends for two profiles do not fight over the entries.
@@ -99,7 +99,7 @@ export function readDiscovery(home) {
   const file = path.join(path.resolve(home), DISCOVERY_FILE);
   let info;
   try { info = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {
-    throw new Error(`no Agentbox UI serves the board of Hermes profile "${profileName(home)}" (${file} is missing); its board is the one of an Agentbox UI started with HERMES_HOME=${path.resolve(home)}`);
+    throw new Error(`no Agentbox serves the board of Hermes profile "${profileName(home)}" (${file} is missing); its board is the one of an Agentbox started with HERMES_HOME=${path.resolve(home)}`);
   }
   if (!info?.url || !info?.tokenFile) throw new Error(`${file} is incomplete`);
   return info;

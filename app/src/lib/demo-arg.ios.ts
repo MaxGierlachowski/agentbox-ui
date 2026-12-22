@@ -1,7 +1,7 @@
 import { Settings } from 'react-native'
 
 // Store screenshots on iOS simulators: `simctl launch <udid> <bundle> -AgentboxDemo 'paseo=on&tab=inbox'`
-// opens /demo?<query> without the "Open in Agentbox UI?" prompt that `simctl openurl` shows. A launch
+// opens /demo?<query> without the "Open in Agentbox?" prompt that `simctl openurl` shows. A launch
 // argument lands in NSUserDefaults' argument domain for that launch only. The unpaired start screen
 // redirects there instead of to /pair (index.tsx): a navigation from the root layout raced that redirect.
 let arg: string | null = null

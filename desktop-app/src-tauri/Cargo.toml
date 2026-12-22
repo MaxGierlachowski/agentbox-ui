@@ -1,7 +1,7 @@
 [package]
 name = "agentbox-ui-desktop"
 version = "0.18.0"
-description = "Agentbox UI desktop app (Tauri 2 shell around the universal app's web build)"
+description = "Agentbox desktop app (Tauri 2 shell around the universal app's web build)"
 license = "MIT"
 edition = "2021"
 rust-version = "1.85"

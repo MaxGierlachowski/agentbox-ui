@@ -6,7 +6,7 @@ them through the store APIs (`scripts/upload-*.mjs`, settings in `store.json`, s
 [docs/releasing.md](../docs/releasing.md#store-listing-upload)); the forms the APIs don't cover are filled
 in by hand from the files below.
 
-The working name is **Agentbox UI** (store title pattern `<Name> for Hermes Agent` / `<Name> für Hermes
+The working name is **Agentbox** (store title pattern `<Name> for Hermes Agent` / `<Name> für Hermes
 Agent`). Each file sets the store-visible name in one place (marked there); the other texts say "the
 app". Every listing carries the disclaimer that the app is unofficial and not affiliated with or
 endorsed by Nous Research.
@@ -90,14 +90,14 @@ for reference, Apple's keyword field is sometimes reported to count bytes – bo
 
 | File | Field | Characters | Limit |
 |---|---|---:|---:|
-| `listing/en.md` | apple.name / play.title | 26 | 30 |
+| `listing/en.md` | apple.name / play.title | 25 | 30 |
 | | apple.subtitle | 30 | 30 |
 | | play.short | 73 | 80 |
 | | apple.promo | 138 | 170 |
 | | description | 2671 | 4000 |
 | | apple.keywords | 98 (98 bytes) | 100 |
 | | whatsnew | 317 | 500 |
-| `listing/de.md` | apple.name / play.title | 26 | 30 |
+| `listing/de.md` | apple.name / play.title | 25 | 30 |
 | | apple.subtitle | 30 | 30 |
 | | play.short | 79 | 80 |
 | | apple.promo | 148 | 170 |

@@ -332,7 +332,7 @@ export function SystemBotSection() {
         ))}
       </SettingsGroup>
 
-      <SettingsGroup title={t('Grundregeln (eingebaut)')} description={t('Gehören zu Agentbox UI und gelten in jedem Lauf von {name}. Sie stehen in seiner SOUL und seinem Skill ace-basics und werden bei jedem Start wiederhergestellt; ändern lassen sie sich nicht. Deine eigenen Regeln kommen darunter dazu.', { name: bot.name })} testID="bot-builtin">
+      <SettingsGroup title={t('Grundregeln (eingebaut)')} description={t('Gehören zu Agentbox und gelten in jedem Lauf von {name}. Sie stehen in seiner SOUL und seinem Skill ace-basics und werden bei jedem Start wiederhergestellt; ändern lassen sie sich nicht. Deine eigenen Regeln kommen darunter dazu.', { name: bot.name })} testID="bot-builtin">
         {(status.builtin || []).map((r) => {
           const b = builtinText(r)
           return (

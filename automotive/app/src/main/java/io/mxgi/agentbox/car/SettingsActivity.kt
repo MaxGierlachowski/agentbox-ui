@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-// Colors of the Doop design (Agentbox UI canvas, feature/android-automotive).
+// Colors of the Doop design (Agentbox canvas, feature/android-automotive).
 private val Stage = Color(0xFF050506)
 private val Surface = Color(0xFF141417)
 private val Raised = Color(0xFF1F1F24)

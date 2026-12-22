@@ -13,7 +13,7 @@ class NotPaired : Exception("not paired")
 class ApiException(val status: Int, message: String) : Exception(message)
 
 /**
- * The car's one connection to the Agentbox UI backend on the box, over iroh (the phone app's Rust
+ * The car's one connection to the Agentbox backend on the box, over iroh (the phone app's Rust
  * client). Same API as the phone app: JSON under {base}/api/…, this device allow-listed by pairing.
  */
 object Backend {

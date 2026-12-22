@@ -1,4 +1,4 @@
-//! Agentbox UI desktop shell (Tauri 2).
+//! Agentbox desktop shell (Tauri 2).
 //!
 //! The window shows the universal app's web build (app → `expo export -p web`). This file adds
 //! what a web page cannot do on its own:
@@ -344,8 +344,8 @@ fn action(app: &AppHandle, id: &str) {
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, accel: &str| MenuItemBuilder::with_id(id, text).accelerator(accel).build(app);
-    let app_menu = SubmenuBuilder::new(app, "Agentbox UI")
-        .item(&PredefinedMenuItem::about(app, Some("About Agentbox UI"), None)?)
+    let app_menu = SubmenuBuilder::new(app, "Agentbox")
+        .item(&PredefinedMenuItem::about(app, Some("About Agentbox"), None)?)
         .separator()
         .item(&item("settings", "Settings…", "CmdOrCtrl+,")?)
         .separator()
@@ -353,7 +353,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .item(&PredefinedMenuItem::hide_others(app, None)?)
         .item(&PredefinedMenuItem::show_all(app, None)?)
         .separator()
-        .item(&MenuItemBuilder::with_id("quit", "Quit Agentbox UI").accelerator("CmdOrCtrl+Q").build(app)?)
+        .item(&MenuItemBuilder::with_id("quit", "Quit Agentbox").accelerator("CmdOrCtrl+Q").build(app)?)
         .build()?;
     let file = SubmenuBuilder::new(app, "File")
         .item(&item("new-chat", "New Chat", "CmdOrCtrl+N")?)
@@ -388,7 +388,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         .checked(app.autolaunch().is_enabled().unwrap_or(false))
         .build(app)?;
     let menu = MenuBuilder::new(app)
-        .item(&MenuItemBuilder::with_id("show", "Show Agentbox UI").build(app)?)
+        .item(&MenuItemBuilder::with_id("show", "Show Agentbox").build(app)?)
         .item(&MenuItemBuilder::with_id("new-chat", "New Chat").build(app)?)
         .item(&MenuItemBuilder::with_id("search", "Search…").build(app)?)
         .separator()
@@ -400,7 +400,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     TrayIconBuilder::with_id("main")
         .icon(icon)
         .icon_as_template(true)
-        .tooltip("Agentbox UI")
+        .tooltip("Agentbox")
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(move |app, ev| match ev.id().as_ref() {
@@ -486,7 +486,7 @@ pub fn run() {
             }
         })
         .build(tauri::generate_context!())
-        .expect("error while building the Agentbox UI desktop app");
+        .expect("error while building the Agentbox desktop app");
 
     app.run(|app, event| match event {
         // Dock icon clicked while the window is hidden.

@@ -134,7 +134,7 @@ test('discovery: each profile reaches the backend serving it, or a clear error',
     assert.equal(writeDiscovery(w.home, { url: 'http://127.0.0.1:8787', tokenFile: '/d/mcp-token', profile: 'default' }), false, 'unchanged: not rewritten');
     assert.equal(fs.statSync(path.join(w.home, DISCOVERY_FILE)).mode & 0o777, 0o600);
     assert.equal(readDiscovery(w.home).url, 'http://127.0.0.1:8787');
-    assert.throws(() => readDiscovery(w.work), /no Agentbox UI serves the board of Hermes profile "work"/);
+    assert.throws(() => readDiscovery(w.work), /no Agentbox serves the board of Hermes profile "work"/);
   } finally { fs.rmSync(w.root, { recursive: true, force: true }); }
 });
 

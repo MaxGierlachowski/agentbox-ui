@@ -1,6 +1,6 @@
 # Architecture
 
-Agentbox UI shows every [Hermes Agent](https://hermes-agent.nousresearch.com) session as a card on a
+Agentbox shows every [Hermes Agent](https://hermes-agent.nousresearch.com) session as a card on a
 Kanban board. It has one backend and one app that runs everywhere:
 
 - **Backend** (`server/`): a headless Node 24 process on `127.0.0.1:8787`. It reads Hermes, writes

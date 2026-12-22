@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Agentbox UI: local web UI for Hermes sessions. Binds to 127.0.0.1 only.
+// Agentbox: local web UI for Hermes sessions. Binds to 127.0.0.1 only.
 //   reads   ~/.hermes/state.db (read-only) for the board and transcripts,
 //   writes  through the gateway WebSocket the Hermes desktop app uses (session.create / prompt.submit),
 //   pushes  live updates to the browser via Server-Sent Events.
@@ -170,7 +170,7 @@ const hermesAdmin = new HermesAdmin({
   soulLocked: () => [botProfile.name],
   backupDir: path.join(cfg.dataDir, 'profile-backups'),
 });
-// 0.12.1: Ace administers Agentbox UI itself too: settings, plugins, the served profile's skills (made on first use:
+// 0.12.1: Ace administers Agentbox itself too: settings, plugins, the served profile's skills (made on first use:
 // settings, the plugin host and the library exist by then).
 let agentboxAdminObj = null;
 const agentboxAdmin = () => (agentboxAdminObj ||= new AgentboxAdmin({ settings, plugins, library, target: () => servedTarget(), backupDir: path.join(cfg.dataDir, 'system-bot-backups') }));
@@ -1582,7 +1582,7 @@ async function ensureBotProfile() {
   if (!gateway.connected) throw new Error('Hermes gateway not connected');
   botProfileBusy ||= (async () => {
     const name = settings.systemBot.name;
-    const base = { name: botProfile.name, no_alias: true, description: `${name}, the system bot of the Agentbox UI board of Hermes profile ${PROFILE}`, soul: botSoul(name, PROFILE) };
+    const base = { name: botProfile.name, no_alias: true, description: `${name}, the system bot of the Agentbox board of Hermes profile ${PROFILE}`, soul: botSoul(name, PROFILE) };
     try {
       try {
         // The served profile's config (model, credentials); what is the user's is reset right after (ADR 0035).
@@ -1975,7 +1975,7 @@ function publishInboxItem(item) {
   if (!item?.id || item.resolution || publishedInbox.has(item.id)) return;
   publishedInbox.add(item.id);
   if (publishedInbox.size > 3000) publishedInbox.delete(publishedInbox.values().next().value);
-  if (item.group === 'Agentbox UI') return; // the backend's own notes
+  if (item.group === 'Agentbox') return; // the backend's own notes
   const sid = item.sessionId || null;
   if (item.helper || (sid && (systemBot?.isOwn(sid) || isBotPost(sid)))) return;
   const type = INBOX_TYPES[item.kind] || 'inbox';
@@ -2029,7 +2029,7 @@ systemBot = new SystemBot(cfg.dataDir, {
   paused: (pz) => {
     const name = settings.systemBot.name;
     const code = `${pz.code}${pz.detail ? `: ${pz.detail}` : ''}`;
-    inbox.add(parseNotify({ title: t('botPausedTitle', { name }), group: 'Agentbox UI', level: 'warn', text: t('botPausedText', { name, n: pz.count, code, min: Math.round((pz.until - pz.at) / 60e3) }) }));
+    inbox.add(parseNotify({ title: t('botPausedTitle', { name }), group: 'Agentbox', level: 'warn', text: t('botPausedText', { name, n: pz.count, code, min: Math.round((pz.until - pz.at) / 60e3) }) }));
     pushInbox();
   },
   // A conversation changed: its feed entry, and the open thread refetches.
@@ -2132,7 +2132,7 @@ async function hermesAdminRoute(req, p, url) {
   return { ok: true, change: r.kind, target: r.target, before: r.before ?? null, after: r.after ?? null, undoable: !!r.undo, actionId: a.id };
 }
 
-/** Ace's administration of Agentbox UI itself (0.12.1, src/agentbox-admin.mjs); writes go into his action log. */
+/** Ace's administration of Agentbox itself (0.12.1, src/agentbox-admin.mjs); writes go into his action log. */
 async function agentboxAdminRoute(req, p, url) {
   const ab = agentboxAdmin();
   const body = req.method === 'POST' ? (req.jsonBody || {}) : {};
@@ -2708,7 +2708,7 @@ const server = http.createServer(async (req, res) => {
       try { return send(res, 200, await hermesAdminRoute(req, p, url)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
     }
     if (p.startsWith('/api/admin/agentbox/')) {
-      if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers Agentbox UI through this route' });
+      if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers Agentbox through this route' });
       try { return send(res, 200, await agentboxAdminRoute(req, p, url)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
     }
 
@@ -2836,7 +2836,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/push/unsubscribe' && req.method === 'POST') { push.unsubscribe(deviceKey, body.endpoint); return send(res, 200, { ok: true }); }
       if (p === '/api/push/test' && req.method === 'POST') {
         if (!push.forDevice(deviceKey).some((x) => x.endpoint === body.endpoint)) return send(res, 404, { error: 'subscription not found' });
-        const sent = await push.notify({ category: 'done', source: 'hermes', title: 'Agentbox UI', body: t('nTestBody'), tag: 'test', url: '#/inbox', badge: badgeCount(), ttl: 120 }, { only: body.endpoint });
+        const sent = await push.notify({ category: 'done', source: 'hermes', title: 'Agentbox', body: t('nTestBody'), tag: 'test', url: '#/inbox', badge: badgeCount(), ttl: 120 }, { only: body.endpoint });
         return send(res, sent ? 200 : 502, sent ? { ok: true } : { error: 'push service refused the message' });
       }
       if (p === '/api/push/presence' && req.method === 'POST') { push.setPresence(deviceKey, body.visible); return send(res, 200, { ok: true }); }
@@ -3543,7 +3543,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, HOST, () => {
   const where = `http://${HOST.includes(':') ? `[${HOST}]` : HOST}:${PORT}${cfg.basePath}`;
   const authInfo = cfg.auth === 'proxy' ? 'auth: proxy (X-Agentbox-User + X-Agentbox-Proxy-Secret)' : `token: AGENTBOX_UI_TOKEN in ${cfg.envFile}`;
-  console.log(`Agentbox UI API on ${where}/api${cfg.ui ? ` · UI on ${where}/` : ' (headless)'} · ${authInfo}`);
+  console.log(`Agentbox API on ${where}/api${cfg.ui ? ` · UI on ${where}/` : ' (headless)'} · ${authInfo}`);
   gateway.connect();
   syncIrohAccess();
   remote.start();
@@ -3589,7 +3589,7 @@ async function reloadMcp() {
     if (r?.status === 'confirm_required') {
       console.log('mcp: Hermes asks before reloading MCP servers; the board tools come with /reload-mcp or the next gateway start');
       if (shouldNotifyMcpReload(cfg.dataDir, AGENTBOX_VERSION)) {
-        inbox.add(parseNotify({ title: MCP_RELOAD_TITLE, group: 'Agentbox UI', text: 'Agentbox UI put its board tools (mcp_servers.agentbox-ui) into the Hermes profiles\' config.yaml. Hermes asks before reloading MCP servers: send `/reload-mcp now` in a chat, or restart the gateway, to load them.' }));
+        inbox.add(parseNotify({ title: MCP_RELOAD_TITLE, group: 'Agentbox', text: 'Agentbox put its board tools (mcp_servers.agentbox-ui) into the Hermes profiles\' config.yaml. Hermes asks before reloading MCP servers: send `/reload-mcp now` in a chat, or restart the gateway, to load them.' }));
         pushInbox();
       }
     } else console.log(`mcp: Hermes reloaded its MCP servers (${r?.status || 'ok'})`);
@@ -3611,7 +3611,7 @@ if (cfg.update.check && cfg.auth !== 'proxy' && isGitCheckout(ROOT)) {
     current: installedVersion(PKG), repo: cfg.update.repo, prerelease: cfg.update.prerelease,
     onNewer: ({ current, latest }) => {
       inbox.add({
-        ...parseNotify({ title: t('updateTitle', { version: latest.version }), group: 'Agentbox UI', url: latest.url, text: t('updateText', { current, tag: latest.tag, root: ROOT, url: latest.url }) }),
+        ...parseNotify({ title: t('updateTitle', { version: latest.version }), group: 'Agentbox', url: latest.url, text: t('updateText', { current, tag: latest.tag, root: ROOT, url: latest.url }) }),
         id: `update:${latest.tag}`,
       });
     },

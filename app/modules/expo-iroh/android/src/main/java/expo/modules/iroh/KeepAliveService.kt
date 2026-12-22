@@ -25,7 +25,7 @@ class KeepAliveService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    val n = build(this, intent?.getStringExtra(EXTRA_TITLE) ?: "Agentbox UI", intent?.getStringExtra(EXTRA_TEXT) ?: "")
+    val n = build(this, intent?.getStringExtra(EXTRA_TITLE) ?: "Agentbox", intent?.getStringExtra(EXTRA_TEXT) ?: "")
     val type = declaredType(this)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && type != 0) startForeground(ID, n, type) else startForeground(ID, n)
     running = true

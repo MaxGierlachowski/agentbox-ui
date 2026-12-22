@@ -1,7 +1,7 @@
-"""The read-only boundary of Ace's helpers (Agentbox UI, ADR 0043).
+"""The read-only boundary of Ace's helpers (Agentbox, ADR 0043).
 
 Ace can ask another Hermes profile a question in a hidden session. What that session may do is decided here, in
-the tool call itself, not in its prompt: the Agentbox UI backend registers ("arms") the session with a policy
+the tool call itself, not in its prompt: the Agentbox backend registers ("arms") the session with a policy
 through ``plugin.agentbox-consult.arm`` before it sends the question, and ``pre_tool_call`` then judges every call:
 
     allow   a read tool: runs

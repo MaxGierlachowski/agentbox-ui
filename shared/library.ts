@@ -73,7 +73,7 @@ export type McpRow = RowBase & {
   transport: McpTransport
   summary: string
   copies: Record<string, McpView>
-  /** Part of Agentbox UI (its board tools, ADR 0031): in every Hermes profile, always on, not changeable here. */
+  /** Part of Agentbox (its board tools, ADR 0031): in every Hermes profile, always on, not changeable here. */
   builtin?: boolean
 }
 

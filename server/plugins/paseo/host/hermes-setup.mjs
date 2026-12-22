@@ -178,7 +178,7 @@ export class HermesSetup {
     const cur = data?.mcp_servers?.[MCP_NAME];
     if (!this.launcher) {
       st.mcp = cur !== undefined
-        ? { state: 'ok', detail: r.mcp ? 'set up by Agentbox UI' : 'yours (already there)' }
+        ? { state: 'ok', detail: r.mcp ? 'set up by Agentbox' : 'yours (already there)' }
         : { state: 'error', detail: 'paseo-mcp not found on this machine: install the Paseo plugin paseo-mcp (it keeps the launcher ~/.local/bin/paseo-mcp) or set its command in the settings' };
       return false;
     }
@@ -189,7 +189,7 @@ export class HermesSetup {
       r.mcp = { entry: want, at: Date.now() };
       this.save();
       this.log('info', `${profileName(home)}: added mcp_servers.${MCP_NAME}`);
-      st.mcp = { state: 'ok', detail: 'set up by Agentbox UI' };
+      st.mcp = { state: 'ok', detail: 'set up by Agentbox' };
       return true;
     }
     if (r.mcp && sameEntry(cur, r.mcp.entry)) {
@@ -197,10 +197,10 @@ export class HermesSetup {
         writeHermesServer(file, MCP_NAME, want);
         r.mcp = { entry: want, at: Date.now() };
         this.save();
-        st.mcp = { state: 'ok', detail: 'set up by Agentbox UI (updated)' };
+        st.mcp = { state: 'ok', detail: 'set up by Agentbox (updated)' };
         return true;
       }
-      st.mcp = { state: 'ok', detail: 'set up by Agentbox UI' };
+      st.mcp = { state: 'ok', detail: 'set up by Agentbox' };
       return false;
     }
     // Made by hand, or ours and changed by hand since: the user's (adopted, never removed).
@@ -223,7 +223,7 @@ export class HermesSetup {
       r.skill = { hash: want, at: Date.now() };
       this.save();
       this.log('info', `${profileName(home)}: installed the skill ${SKILL}`);
-      st.skill = okDetail('set up by Agentbox UI');
+      st.skill = okDetail('set up by Agentbox');
       return;
     }
     const have = dirHash(dest);
@@ -234,7 +234,7 @@ export class HermesSetup {
         r.skill = { hash: want, at: Date.now() };
         this.save();
       }
-      st.skill = okDetail('set up by Agentbox UI');
+      st.skill = okDetail('set up by Agentbox');
       return;
     }
     if (r.skill) { r.skill = null; this.save(); this.log('info', `${profileName(home)}: the skill ${SKILL} was changed by hand; it is yours now`); }
@@ -277,7 +277,7 @@ export class HermesSetup {
       this.save();
       this.log('info', `${profileName(home)}: set plugins.entries.${BRIDGE}.allow_gateway_injection`);
     }
-    st.bridge = { state: 'ok', detail: r.bridge ? 'set up by Agentbox UI' : 'yours (already there)' };
+    st.bridge = { state: 'ok', detail: r.bridge ? 'set up by Agentbox' : 'yours (already there)' };
   }
 
   /** Installs (or enables) the bridge in the background; the next ensure() reports the result. */
@@ -337,7 +337,7 @@ export class HermesSetup {
     } else if (isDir(path.join(home, 'plugins', BRIDGE))) out.kept.push(BRIDGE);
     delete this.state.homes[home];
     this.save();
-    this.log('info', `${profileName(home)}: removed what Agentbox UI had set up${out.kept.length ? `; kept (yours): ${out.kept.join(', ')}` : ''}`);
+    this.log('info', `${profileName(home)}: removed what Agentbox had set up${out.kept.length ? `; kept (yours): ${out.kept.join(', ')}` : ''}`);
     return out;
   }
 

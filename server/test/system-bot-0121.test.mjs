@@ -4,7 +4,7 @@
 //   2. Rules Ace learns are checked against the built-in rules (heuristics + model judge), generic only; rejected
 //      ones are logged; kept ones remember their origin and can be removed with one click.
 //   3. The user's words are relayed verbatim; an invented approval fails (replay case 6).
-//   4. Ace administers Agentbox UI: settings, plugins, the served profile's skills, with before/after and undo.
+//   4. Ace administers Agentbox: settings, plugins, the served profile's skills, with before/after and undo.
 //   5. The built-in rules in German and English.
 //   6. Dry runs get no tools at all.
 import test from 'node:test';
@@ -244,7 +244,7 @@ test('relay: a post action that invents an approval is replaced by the user\'s w
   assert.deepEqual(userWords({ thread: [{ role: 'user', text: 'a' }, { role: 'assistant', text: 'b' }], userSaidLast: { text: 'c' } }), ['a', 'c']);
 });
 
-// ---------- 4. Agentbox UI administration ----------
+// ---------- 4. Agentbox administration ----------
 
 test('agentbox admin: Ace-only routes and tools; normal autonomy changes only on the user\'s word', () => {
   for (const [m, p] of [['GET', '/api/admin/agentbox/settings'], ['POST', '/api/admin/agentbox/settings'], ['GET', '/api/admin/agentbox/plugins'], ['POST', '/api/admin/agentbox/plugins/mails'], ['GET', '/api/admin/agentbox/skills'], ['GET', '/api/admin/agentbox/skills/x'], ['POST', '/api/admin/agentbox/skills/x']]) assert.ok(botOnly(m, p), `${m} ${p}`);

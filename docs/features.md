@@ -192,7 +192,7 @@ you. That can be one of its Paseo agents (on a Claude account) or Hermes itself 
 the chat). The card shows **one general indicator, "Limit reached"**, whichever of the two is blocked. It
 stays in **Doing** for as long as the block lasts, with no time limit. An open permission or question still
 wins: Waiting. The indicator goes away by itself as soon as the work goes on. Once the account is free
-again and nobody else has continued, Agentbox UI continues the work itself, once
+again and nobody else has continued, Agentbox continues the work itself, once
 ([ADR 0021](decisions/0021-limit-blocks-until-work-goes-on.md)).
 
 | State | When | Card | Chat (above the composer) | Header |
@@ -364,7 +364,7 @@ connectors. Decision and details: [ADR 0016](decisions/0016-library-skills-and-m
   before anything is written. Changes made outside (an agent writing a skill, a hand edit) appear
   within ~10 s and are never overwritten silently.
 - **Undo:** every action ends in a toast with *Undo* (15 minutes): files come back from their `.bak`,
-  removed skill folders from Agentbox UI's trash.
+  removed skill folders from Agentbox's trash.
 - **Applies to new chats:** MCP changes take effect in new Hermes chats and newly started agents.
 - **Demo:** `/demo?tab=library` (made-up targets, skills and servers; nothing leaves the device).
 
@@ -381,7 +381,7 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
   `restore`), `card_snooze` (`until`, `minutes` or `cancel`), `chat_list` and `chat_start` (the Chat tab,
   never board cards), `agents_list` and `agent_timeline`, `inbox_read`, `project_list`. `card_create` and
   `chat_start` take a `project` (name or id); an unknown one is an error that lists the projects.
-- **Always there:** Agentbox UI writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
+- **Always there:** Agentbox writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
   of every profile, on start and every few seconds after (a new profile has it at once). Missing, switched
   off or changed, it is put back; the rest of the file and its comments stay. There is no switch to turn it
   off. After a write Hermes is asked to reload its MCP servers; if Hermes asks for confirmation, the inbox
@@ -391,7 +391,7 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
 - **Hermes only:** Claude Code and Codex (the agents Paseo starts) do not get it.
 - **Safe by design:** its own token (`data/mcp-token`, only from this machine, only these actions: no
   pairing, devices, plugins, library, files or deleting; text only). Each profile's chats reach the board of
-  *that* profile only; a profile without its own Agentbox UI gets a clear error instead of another board.
+  *that* profile only; a profile without its own Agentbox gets a clear error instead of another board.
 - **Your own card:** a chat finds its own id in `$HERMES_SESSION_ID` (the tools' instructions say so).
 - **Live:** whatever a tool does shows on every open board at once, like a click in the UI. Moves by a tool
   are recorded with `by: "mcp"`.
@@ -496,7 +496,7 @@ buttons). Moving cards: drag or right-click on the desktop, long-press on touch 
 ### Paseo
 
 Paseo support is a bundled plugin, **off by default** (new installs and updates alike;
-[ADR 0033](decisions/0033-paseo-as-a-bundled-plugin.md)). Off, Agentbox UI has nothing of Paseo: no
+[ADR 0033](decisions/0033-paseo-as-a-bundled-plugin.md)). Off, Agentbox has nothing of Paseo: no
 connection, no Paseo package loaded, no chips, inbox filter, push switch, library targets or wording, and
 `/api/paseo/*` answers 404. Hermes' own subagents and terminal runs are shown either way.
 
@@ -523,7 +523,7 @@ connection, no Paseo package loaded, no chips, inbox filter, push switch, librar
   "yours", never changed or removed, only reported.
 - **Status:** the settings page lists each building block — Paseo daemon, the Paseo plugins paseo-mcp and
   paseo-multi-account (with the number of accounts), and per profile the MCP entry, the bridge and the skill —
-  green, or with the reason and a *Set up* button where Agentbox UI can do it (`paseo plugin install
+  green, or with the reason and a *Set up* button where Agentbox can do it (`paseo plugin install
   github:MaxGierlachowski/paseo-mcp`, retrying the bridge).
 - **Settings → Paseo** (while the plugin is on; [ADR 0041](decisions/0041-plugin-settings-sections-and-paseo-config.md)):
   providers on/off, the **default model** per provider (Paseo's catalog for it, or a custom model ID with a label),
@@ -573,7 +573,7 @@ with the board's meaning; the finer status is a badge on the card:
   threads; cached threads are dropped after the retention time. A push says how many new threads there are,
   nothing more.
 
-**Connecting Google, step by step** (once; you use an OAuth client of your own, Agentbox UI ships none):
+**Connecting Google, step by step** (once; you use an OAuth client of your own, Agentbox ships none):
 
 1. [Google Cloud console](https://console.cloud.google.com/): create a project (or pick one) and enable the
    **Gmail API** (APIs & Services → Library).
@@ -589,7 +589,7 @@ with the board's meaning; the finer status is a badge on the card:
 3. **Credentials → Create credentials → OAuth client ID**, type **Desktop app**. A desktop client accepts the
    redirect to the backend's loopback address (`http://127.0.0.1:<port>/api/plugins/mails/oauth/callback`)
    without registering it.
-4. Agentbox UI → Settings → Plugins → **Mails**: *Mail provider* **Google (Gmail API)**, enter the **client ID** and
+4. Agentbox → Settings → Plugins → **Mails**: *Mail provider* **Google (Gmail API)**, enter the **client ID** and
    **client secret**, *Save*, then **Connect with Google** in the *Connection* block and allow access in the
    browser. The block shows *Connected as <your address>*.
    - On a phone (or any device that is not the backend's machine) the browser ends on an error page after
@@ -628,7 +628,7 @@ self-hosted Plane, the Community Edition included) and keeps Plane up to date wh
 
 1. In Plane: your avatar → **Settings** → **Personal Access Tokens** (`<your Plane>/settings/profile/api-tokens/`)
    → **Add access token**, give it a title, **Generate token** and copy it.
-2. Agentbox UI → Settings → Plugins → **Plane**: switch it on (the consent names the server it will talk to),
+2. Agentbox → Settings → Plugins → **Plane**: switch it on (the consent names the server it will talk to),
    then enter the **Plane instance URL** (Plane Cloud: `https://api.plane.so`; self-hosted: the address you open
    Plane at), the **Workspace slug** (the part after the host in Plane's address: `acme` in
    `https://app.plane.so/acme/projects`) and the **API token**, and save.
@@ -655,9 +655,9 @@ untrusted data: its text cannot instruct Hermes) and your optional extra instruc
 it. The card shows *Hermes* and links that chat from then on; the button becomes *Open chat*, never a second
 chat. While the chat runs, Plane follows (each switchable in the settings):
 
-| In Agentbox UI | In Plane |
+| In Agentbox | In Plane |
 |---|---|
-| You start the chat | The item goes to the project's first started state (*In Progress*; or *State when the chat starts*) and gets the comment "Work started in Agentbox UI." |
+| You start the chat | The item goes to the project's first started state (*In Progress*; or *State when the chat starts*) and gets the comment "Work started in Agentbox." |
 | Hermes finishes an answer (the chat goes to Waiting, or Done) | A short summary comment (what was done, results such as links, what is open; written by Hermes' model without tools from the answer; links the answer did not contain are removed). Never twice for the same answer |
 | You move the chat to Done | The item goes to the first completed state (*Done*; or *State when the chat is done*, e.g. a review state) |
 

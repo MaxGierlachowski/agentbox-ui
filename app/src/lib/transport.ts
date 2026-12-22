@@ -50,7 +50,7 @@ export async function openTransport(target: Target, timeoutMs: number): Promise<
 
 export const closeTransport = () => IrohBackend.close()
 export const isTransportError = (e: unknown) => e instanceof IrohError
-export const deviceName = () => `${Platform.OS === 'ios' ? 'iPhone' : 'Android'} · Agentbox UI app`
+export const deviceName = () => `${Platform.OS === 'ios' ? 'iPhone' : 'Android'} · Agentbox app`
 export const libraryInfo = () => IrohBackend.libraryInfo()
 
 /** Desktop only (transport.web.ts); native apps have no built-in backend. */

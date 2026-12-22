@@ -157,7 +157,7 @@ export function SkillEditor({ name: editName, target: editTarget, onClose }: { n
         {problems.length > 0 && (
           <Notice tone="danger" icon={AlertCircle} testID="skill-problems" title={<View className="gap-1 pt-px">{problems.map((p) => <Text key={p} className="text-xs text-destructive">{p}</Text>)}</View>} />
         )}
-        {D && <Text className="text-meta text-muted-foreground">{t('Vor jedem Speichern legt Agentbox UI eine .bak-Kopie neben die Datei.')}</Text>}
+        {D && <Text className="text-meta text-muted-foreground">{t('Vor jedem Speichern legt Agentbox eine .bak-Kopie neben die Datei.')}</Text>}
       </View>
     </Panel>
   )

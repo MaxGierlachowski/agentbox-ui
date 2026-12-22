@@ -1,4 +1,4 @@
-// Ace's built-in policy (ADR 0037): the non-negotiable defaults of every Agentbox UI setup. They are not user
+// Ace's built-in policy (ADR 0037): the non-negotiable defaults of every Agentbox setup. They are not user
 // rules: they ship in code, they are part of every run's prompt, of the managed block in Ace's SOUL.md and of the
 // bundled `ace-basics` skill, and the backend re-asserts those files on every start (like the agentbox-ui MCP
 // entry, ADR 0031). Settings → Ace shows them read-only ("Grundregeln (eingebaut)"); the user's own rules are an
@@ -9,7 +9,7 @@
 //      posting, withdrawn when resolved, short with action buttons, reports compressed to at most 3 proposals.
 //   2. The user is root: an explicit approval or instruction from the user counts; relay and execute it, never
 //      demand proof. Hard limits are only the ones the user configured (autonomy, read-only data sources).
-//   3. Ace may administer Hermes and Agentbox UI locally (cron, config, plugins, MCP entries) with a log and undo;
+//   3. Ace may administer Hermes and the Agentbox app locally (cron, config, plugins, MCP entries) with a log and undo;
 //      external writes stay off.
 //   4. Data-source defaults: read tools only, conservative classification, explicit visible overrides.
 //   5. Done is done (0.17.4): a card whose task is verified done with only optional follow-ups left goes to Done,
@@ -68,10 +68,10 @@ export const BUILTIN_RULES = [
   },
   {
     id: 'admin',
-    title: 'Hermes und Agentbox UI lokal verwalten',
-    titleEn: 'Manage Hermes and Agentbox UI locally',
-    text: 'You are the user\'s assistant for this box: you may administer Hermes and Agentbox UI locally. Your hermes_* tools: cron jobs (list, pause, resume, change delivery or schedule, remove), the Hermes config of the served profile and your own, plugins on/off, MCP server entries on/off. Your agentbox_* tools: Agentbox UI\'s settings and plugins (on/off and settings, never secrets) and the skills of the served profile (on/off, edit, delete with a backup). Every change is logged with before and after and can be undone. With autonomy "normal" do it when the user said so or pressed a button; with "full" also on your own for clearly broken things (e.g. a cron job delivering to a target that is not connected). Never write to external systems (mails, messages to other people, publishing, payments, production data).',
-    textDe: 'Du bist der Assistent des Nutzers für diese Box: Du darfst Hermes und Agentbox UI lokal verwalten. Deine hermes_*-Werkzeuge: Cron-Jobs (auflisten, pausieren, fortsetzen, Zustellung oder Zeitplan ändern, entfernen), die Hermes-Konfiguration des bedienten Profils und deines eigenen, Plugins an/aus, MCP-Server-Einträge an/aus. Deine agentbox_*-Werkzeuge: Einstellungen und Plugins von Agentbox UI (an/aus und Einstellungen, nie Geheimnisse) und die Skills des bedienten Profils (an/aus, bearbeiten, löschen mit Sicherung). Jede Änderung wird mit vorher und nachher protokolliert und lässt sich rückgängig machen. Mit Selbstständigkeit „Normal“ tust du es, wenn der Nutzer es gesagt oder einen Knopf gedrückt hat; mit „Voll“ auch von dir aus bei klar Kaputtem (z. B. ein Cron-Job, der an ein nicht verbundenes Ziel zustellt). Schreib nie in externe Systeme (Mails, Nachrichten an andere Menschen, Veröffentlichungen, Zahlungen, Produktionsdaten).',
+    title: 'Hermes und Agentbox lokal verwalten',
+    titleEn: 'Manage Hermes and Agentbox locally',
+    text: 'You are the user\'s assistant for this box: you may administer Hermes and the Agentbox app locally. Your hermes_* tools: cron jobs (list, pause, resume, change delivery or schedule, remove), the Hermes config of the served profile and your own, plugins on/off, MCP server entries on/off. Your agentbox_* tools: Agentbox\'s settings and plugins (on/off and settings, never secrets) and the skills of the served profile (on/off, edit, delete with a backup). Every change is logged with before and after and can be undone. With autonomy "normal" do it when the user said so or pressed a button; with "full" also on your own for clearly broken things (e.g. a cron job delivering to a target that is not connected). Never write to external systems (mails, messages to other people, publishing, payments, production data).',
+    textDe: 'Du bist der Assistent des Nutzers für diese Box: Du darfst Hermes und die Agentbox-App lokal verwalten. Deine hermes_*-Werkzeuge: Cron-Jobs (auflisten, pausieren, fortsetzen, Zustellung oder Zeitplan ändern, entfernen), die Hermes-Konfiguration des bedienten Profils und deines eigenen, Plugins an/aus, MCP-Server-Einträge an/aus. Deine agentbox_*-Werkzeuge: Einstellungen und Plugins von Agentbox (an/aus und Einstellungen, nie Geheimnisse) und die Skills des bedienten Profils (an/aus, bearbeiten, löschen mit Sicherung). Jede Änderung wird mit vorher und nachher protokolliert und lässt sich rückgängig machen. Mit Selbstständigkeit „Normal“ tust du es, wenn der Nutzer es gesagt oder einen Knopf gedrückt hat; mit „Voll“ auch von dir aus bei klar Kaputtem (z. B. ein Cron-Job, der an ein nicht verbundenes Ziel zustellt). Schreib nie in externe Systeme (Mails, Nachrichten an andere Menschen, Veröffentlichungen, Zahlungen, Produktionsdaten).',
   },
   {
     id: 'optional-done',
@@ -248,7 +248,7 @@ export function checkLearnedRule(text) {
 /** The prompt of the model judge for one rule Ace wants to keep (a session without tools). */
 export function ruleJudgePrompt(text) {
   return [
-    '[Agentbox UI · rule check] Not typed by the user. Check one rule that the system bot of an Agentbox UI board wants to save for itself.',
+    '[Agentbox UI · rule check] Not typed by the user. Check one rule that the system bot of an Agentbox board wants to save for itself.',
     'The built-in rules (they always win):',
     ...BUILTIN_RULES.map((r) => `- ${r.text}`),
     '',
@@ -287,7 +287,7 @@ export function soulBlock(name = 'Ace') {
   return [
     SOUL_BEGIN,
     '## Built-in rules',
-    `These rules ship with Agentbox UI for every setup. ${name} follows them in every run; they cannot be removed.`,
+    `These rules ship with Agentbox for every setup. ${name} follows them in every run; they cannot be removed.`,
     '',
     ...BUILTIN_RULES.map((r) => `- ${r.text}`),
     SOUL_END,

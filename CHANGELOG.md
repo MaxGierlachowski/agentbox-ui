@@ -9,6 +9,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.**
 
+- **The app is called Agentbox.** The name shown in the app, on the home screen, in notifications, on the website and in
+  the store texts is now "Agentbox" instead of "Agentbox UI"; the DMG is `Agentbox-vX.Y.Z-aarch64.dmg`. On a Mac, delete
+  the old *Agentbox UI.app*. Bundle ids, stored keys and the `agentbox-ui` package, CLI and variables stay, so pairing and settings carry over
+  ([docs/legacy-identifiers.md](docs/legacy-identifiers.md)).
+- **Support chat on its new host.** The chat goes to the shared Chatwoot at `support.hosting.home.mxgi.io`; the old
+  host is gone.
 - **Ace's posts archive themselves once answered.** After a button that answers a post (one of its actions,
   "Nein", or undo of a report) the chat goes to the archive, unless Ace is still answering in its thread or his
   last answer asks something. The toast says "Erledigt und archiviert" and has *Rückgängig*; a reply in the

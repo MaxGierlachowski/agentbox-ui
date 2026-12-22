@@ -19,7 +19,7 @@
 #   AGENTBOX_UI_DESKTOP_IDENTIFIER=…   when the build used another identifier (tauri build --config)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-app="src-tauri/target/release/bundle/macos/Agentbox UI.app"
+app="src-tauri/target/release/bundle/macos/Agentbox.app"
 id="${AGENTBOX_UI_DESKTOP_IDENTIFIER:-${HERMES_UI_DESKTOP_IDENTIFIER:-$(node -p "require('./src-tauri/tauri.conf.json').identifier")}}"
 version="$(node -p "require('./src-tauri/tauri.conf.json').version")"
 ent="src-tauri/Entitlements.plist"
@@ -44,11 +44,11 @@ codesign -d -r- "$app" 2>&1 | grep designated
 
 # DMG: the app and a link to /Applications.
 arch="$(uname -m | sed 's/arm64/aarch64/')"
-out="src-tauri/target/release/bundle/dmg/Agentbox UI_${version}_${arch}.dmg"
+out="src-tauri/target/release/bundle/dmg/Agentbox_${version}_${arch}.dmg"
 stage="$(mktemp -d)"; trap 'rm -rf "$stage"' EXIT
 cp -R "$app" "$stage/" && ln -s /Applications "$stage/Applications"
 mkdir -p "$(dirname "$out")" && rm -f "$out"
-hdiutil create -quiet -volname "Agentbox UI" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$out"
+hdiutil create -quiet -volname "Agentbox" -srcfolder "$stage" -fs HFS+ -format UDZO -ov "$out"
 
 if [[ -n "$identity" ]]; then
   codesign --force --timestamp --sign "$identity" "$out"

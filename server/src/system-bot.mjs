@@ -83,7 +83,7 @@ const ASK_CLOSES_THAT_LIFT_COOLDOWN = new Set(['replied', 'answering', 'yes', 'a
 /** What the bot may do on its own at each autonomy level (enforced by the backend on its token, server.mjs). */
 export const AUTONOMY_TEXT = {
   cautious: 'You may only read. Every change is a proposal for the user (involve "propose" with actions).',
-  normal: 'You may move cards between columns, snooze and archive cards and Chat-tab entries, create drafts (card_create with draft: true), relay an explicit instruction the user already gave in a card to its waiting agent (thread_send), and read the Hermes and Agentbox UI administration (hermes_* and agentbox_* list/get/read). Changing Hermes (cron, config, plugins, MCP entries) or Agentbox UI (settings, plugins, the user\'s skills) only when the user said so or pressed a button. Starting cards and starting Chat-tab chats: propose them.',
+  normal: 'You may move cards between columns, snooze and archive cards and Chat-tab entries, create drafts (card_create with draft: true), relay an explicit instruction the user already gave in a card to its waiting agent (thread_send), and read the Hermes and Agentbox administration (hermes_* and agentbox_* list/get/read). Changing Hermes (cron, config, plugins, MCP entries) or Agentbox (settings, plugins, the user\'s skills) only when the user said so or pressed a button. Starting cards and starting Chat-tab chats: propose them.',
   full: 'You may use every board tool (move, snooze, archive, create and start cards, write into threads, interrupt, start Chat-tab chats) and every hermes_* and agentbox_* tool, also on your own for clearly broken things (e.g. a cron job delivering to a target that is not connected).',
 };
 
@@ -145,7 +145,7 @@ export const HELPER_ANSWER_TEXT = 'You asked a hidden helper a question; this is
  */
 export function buildPrompt({ name, autonomy, events, context = {}, rules = [], feedback = false, sources = [], helpers = [], projects = null, dryRun = false }) {
   const lines = [
-    `[Agentbox UI · ${name}] Automatic run of ${name}, the system bot of the user's Agentbox UI board. Not typed by the user.`,
+    `[Agentbox UI · ${name}] Automatic run of ${name}, the system bot of the user's Agentbox board. Not typed by the user.`,
     `You are ${name}, the user's assistant for this box. You watch the board, chats, agents, scheduled jobs and notifications. For the events below decide:`,
     '- "silent": nothing the user needs (the usual case; it goes to your log only);',
     '- "act": you handled it yourself within your autonomy (logged with undo, not posted);',
@@ -196,7 +196,7 @@ export function buildPrompt({ name, autonomy, events, context = {}, rules = [], 
  */
 export function buildConversationPrompt({ name, autonomy, post = {}, context = {}, rules = [], text, sources = [], helpers = [], projects = null, helper = false }) {
   const lines = [
-    `[Agentbox UI · ${name}] Conversation with the user about one of your posts as ${name}, the system bot of their Agentbox UI board.`,
+    `[Agentbox UI · ${name}] Conversation with the user about one of your posts as ${name}, the system bot of their Agentbox board.`,
     `You are ${name}, the user's assistant. Earlier you wrote the post below into the user's Chat tab; the user answered it. Talk with them like a colleague: short, concrete, in the user's language.`,
     'Do what the user asks: act through the board tools and the hermes_* and agentbox_* tools; relay an instruction to the agent of a card with thread_send, quoting the user\'s words verbatim. The user\'s explicit word is the approval: do not ask again and never demand proof.',
     '',
