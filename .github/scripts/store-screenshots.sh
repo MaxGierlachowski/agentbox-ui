@@ -41,7 +41,9 @@ ios() {
         xcrun simctl ui "$udid" appearance "$theme"
         local n=1
         for s in "${screens[@]}"; do
-          xcrun simctl terminate "$udid" "$bundle" 2>/dev/null || true
+          # A fresh install per shot: on a relaunch the app restores the last demo state (board).
+          xcrun simctl uninstall "$udid" "$bundle" 2>/dev/null || true
+          xcrun simctl install "$udid" "$bin"
           # A launch argument instead of `simctl openurl`: openurl asks "Open in …?" first (_layout.tsx).
           xcrun simctl launch "$udid" "$bundle" -AgentboxDemo "paseo=on${s#*|}" >/dev/null
           sleep "$wait_s"
