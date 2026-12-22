@@ -1,7 +1,7 @@
 // Settings → Agents (ADR 0040) against the demo backend (lib/demo-agents.ts): one row per Hermes profile with its
 // kind, a line about it and its default model. The picker lists THAT profile's models (the main one includes
 // claude-opus-5-6), has no "Standard" row and ends with "Eigene Modell-ID …"; a pick is written, read back and
-// can be undone; Ace's row is the same value as the model in Settings → Ace; the leftover profile (no model list)
+// can be undone; Ace's row is the same value as the model in Settings → Ace; the unused profile (no model list)
 // still takes a custom id. With SHOTS_DIR set, the last test writes
 // $SHOTS_DIR/agents-<form>-<scheme>-<engine>.png (desktop 1440×900, phone 390×844, light and dark) plus the board.
 import { expect, test, type Browser, type Page } from '@playwright/test'
@@ -22,13 +22,13 @@ async function openAgents(page: Page) {
 test('one row per profile: kind, description, model', async ({ page }) => {
   await openAgents(page)
   const names = await page.locator('[data-testid^="agent-row-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.slice(10)))
-  expect(names).toEqual(['default', 'default-ace', 'support', 'data', 'infra', 'default-mat'])
+  expect(names).toEqual(['default', 'default-ace', 'support', 'data', 'infra', 'scratch'])
   await expect(row(page, 'default')).toContainText('Hauptprofil')
   await expect(row(page, 'default-ace')).toContainText('Ace')
   await expect(row(page, 'support')).toContainText('Beantwortet Tickets')
-  await expect(row(page, 'default-mat')).toContainText('ungenutzt')
+  await expect(row(page, 'scratch')).toContainText('ungenutzt')
   await expect(picker(page, 'data')).toHaveText('google/gemini-2.5-pro')
-  await expect(picker(page, 'default-mat')).toHaveText('kein Modell gesetzt')
+  await expect(picker(page, 'scratch')).toHaveText('kein Modell gesetzt')
 })
 
 test('a pick from the profile\'s own list is written, read back and undone', async ({ page }) => {
@@ -53,13 +53,13 @@ test('a custom model id the list does not show', async ({ page }) => {
   await expect(page.getByTestId('agent-custom-provider')).toHaveValue('anthropic')
   await page.getByTestId('agent-custom-save').click()
   await expect(picker(page, 'infra')).toHaveText('claude-opus-6-preview')
-  // The leftover profile has no model list: its button opens the custom entry right away.
-  await expect(row(page, 'default-mat')).toContainText('Keine Modellliste')
-  await picker(page, 'default-mat').click()
+  // The unused profile has no model list: its button opens the custom entry right away.
+  await expect(row(page, 'scratch')).toContainText('Keine Modellliste')
+  await picker(page, 'scratch').click()
   await page.getByTestId('agent-custom-model').fill('claude-haiku-5-5')
   await page.getByTestId('agent-custom-provider').fill('anthropic')
   await page.getByTestId('agent-custom-model').press('Enter')
-  await expect(picker(page, 'default-mat')).toHaveText('claude-haiku-5-5')
+  await expect(picker(page, 'scratch')).toHaveText('claude-haiku-5-5')
 })
 
 test('Ace\'s row is the same value as Settings → Ace', async ({ page }) => {

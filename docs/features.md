@@ -446,6 +446,8 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
 leftovers, each with its kind, a line about it (profile description or the first line of `SOUL.md`), the last
 session and its **default model** on the right. Decision: [ADR 0040](decisions/0040-agents-settings-profile-model-defaults.md).
 
+![Settings → Agents: every Hermes profile with its default model](images/agents/chromium/agents-desktop-light.png)
+
 - **The list is the chat's list:** the picker shows Hermes' live `model.options` for that profile, so a new model
   (e.g. one Hermes' static bot catalog does not know yet) can be made a profile's default at once.
 - **Custom model ID:** *Eigene Modell-ID …* takes an id and a provider the list does not show; a profile the

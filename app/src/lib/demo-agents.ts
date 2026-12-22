@@ -1,6 +1,6 @@
-// Settings → Agents of the demo (ADR 0040): a Hermes home with the main profile, Ace's, three bots and a leftover
-// from the rename to Ace. Each profile answers its own model list (the main one lists claude-opus-5-6, which
-// Hermes' static catalog does not know yet); the leftover answers 502 like a profile the gateway does not serve,
+// Settings → Agents of the demo (ADR 0040): a Hermes home with the main profile, Ace's, three bots and an unused
+// scratch profile. Each profile answers its own model list (the main one lists claude-opus-5-6, which
+// Hermes' static catalog does not know yet); the scratch profile answers 502 like a profile the gateway does not serve,
 // so its row offers the custom id only. A change is kept in memory and read back like the backend does.
 import type { AgentProfile, AgentProfilesView, ModelOptions } from '@shared/types'
 import { lang } from './i18n'
@@ -15,12 +15,12 @@ function profiles(now: number): AgentProfile[] {
     { name: 'support', kind: 'bot', title: 'Support', description: L('Answers tickets and drafts replies.', 'Beantwortet Tickets und entwirft Antworten.'), model: { model: 'claude-sonnet-5-5', provider: 'anthropic' }, sessions: 51, lastActive: now - 5 * H },
     { name: 'data', kind: 'bot', title: 'Data', description: L('Builds the weekly numbers report.', 'Baut den wöchentlichen Zahlenbericht.'), model: { model: 'google/gemini-2.5-pro', provider: 'openrouter' }, sessions: 12, lastActive: now - 26 * H },
     { name: 'infra', kind: 'bot', title: 'Infra', description: L('Watches deploys and disk space.', 'Beobachtet Deploys und Plattenplatz.'), model: { model: 'claude-haiku-5-5', provider: 'anthropic' }, sessions: 7, lastActive: now - 3 * 24 * H },
-    { name: 'default-mat', kind: 'unused', title: null, description: null, model: null, sessions: 0, lastActive: null },
+    { name: 'scratch', kind: 'unused', title: null, description: null, model: null, sessions: 0, lastActive: null },
   ]
 }
 
 function options(name: string, current: AgentProfile['model']): ModelOptions | null {
-  if (name === 'default-mat') return null
+  if (name === 'scratch') return null
   const anthropic = { slug: 'anthropic', name: 'Anthropic', models: ['claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] }
   const openrouter = { slug: 'openrouter', name: 'OpenRouter', models: ['google/gemini-2.5-pro', 'openai/gpt-5'] }
   return { current: current ? { model: current.model, provider: current.provider } : null, providers: name === 'infra' ? [anthropic] : [anthropic, openrouter] }

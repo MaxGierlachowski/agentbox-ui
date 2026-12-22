@@ -21,6 +21,10 @@ already offers (from the live `model.options`) can be missing there, so it canno
    *unused* = neither), a line about it (`profile.yaml` `description`, else the first line of `SOUL.md`), the
    default model and the last session (`state.db`, read-only). Read straight from each profile's files on every
    request; nothing cached, nothing written (`server/src/hermes-profiles.mjs`, `GET /api/hermes/profiles`).
+   A profile is what Hermes counts as one: a valid id, one of its identity files (`config.yaml`, `SOUL.md`, …) and
+   no tombstone in `profiles/.deleted/`. A profile Hermes deleted can leave its directory behind (Hermes then
+   refuses every CLI call in it); it is not listed. The board-tools MCP setup (`mcp-register.mjs`) uses the same
+   rule, so it no longer writes a `config.yaml` into such a shell, which used to bring it back as a "profile".
 2. **The model list of a row is Hermes' `model.options` of that profile** (`GET /api/hermes/profiles/:name/models`),
    the same live list the new-chat picker uses, so new models appear without waiting for Hermes' catalog. The
    gateway routes a call to a sibling profile only when it names it, so every call names `profile` (the served
