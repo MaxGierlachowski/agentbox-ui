@@ -120,7 +120,7 @@ export class Consults {
    *   project(input) → { id, name, folder } (throws when there is no such project)
    *   ready(profile, home): the plugin is there and on (throws) · create({ title, profile, toolsets, cwd }) → id
    *   arm(id, policy) → the plugin's answer · submit(id, text) · resume(id) → snapshot · stop(id): interrupt and close
-   *   connected() · dropRequests(id, how): its open approvals leave the inbox · changed(): the log changed
+   *   connected() · dropRequests(id, how): its open approvals leave the inbox
    */
   constructor(bot, io) {
     Object.assign(this, { bot, io, texts: new Map(), recovering: new Map() });
@@ -138,7 +138,7 @@ export class Consults {
   open() { return this.list.filter((c) => OPEN.has(c.status)); }
   today() { const day = new Date(this.now).toDateString(); return this.list.filter((c) => c.status !== 'refused' && new Date(c.at).toDateString() === day).length; }
 
-  save() { this.bot.save(); this.io.changed?.(); }
+  save() { this.bot.save(); }
 
   /** Why a question may not be asked now (null: it may). */
   limit({ profile, question, runId, depth }) {

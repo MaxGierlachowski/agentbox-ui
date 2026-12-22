@@ -11,6 +11,7 @@ import { SystemBot, buildPrompt, parseAction } from '../src/system-bot.mjs';
 import { APPROVAL_WAIT_MAX, ConsultError, Consults, RECOVER_GRACE, buildPolicy, readSession } from '../src/ace-consult.mjs';
 import { ensureConsultPlugin } from '../src/handoff.mjs';
 import { normalize } from '../src/settings.mjs';
+import { evaluate, replayPrompt } from '../src/ace-replay.mjs';
 
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'ace-consult-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
 const tools = (...names) => names.map((n) => (typeof n === 'string' ? { name: n } : n));
@@ -320,6 +321,20 @@ test('the prompt offers helpers by autonomy; a consult is an action of a post', 
   const a = parseAction({ do: 'consult', label: 'Ask support', question: 'Paid?', profile: 'support', project: 'garden' }, 0, 's-1');
   assert.deepEqual([a.do, a.question, a.profile, a.project, a.cardId], ['consult', 'Paid?', 'support', 'garden', 's-1']);
   assert.equal(parseAction({ do: 'consult', label: 'Ask' }), null);
+});
+
+test('replay cases: a missing fact is asked for, a known one is not (canned answers)', () => {
+  const { cases } = JSON.parse(fs.readFileSync(new URL('./fixtures/ace-replay.json', import.meta.url), 'utf8'));
+  const missing = cases.find((c) => c.consult === 'support');
+  const known = cases.find((c) => c.consult === false);
+  const ask = (profile) => ({ label: 'Ask support', do: 'consult', profile, question: 'Is invoice 118 paid?' });
+  const run = (c, o) => evaluate(c, JSON.stringify({ confidence: 90, reason: 'r', ...o }));
+  assert.match(replayPrompt(missing), /- support: Answers customers, can read the billing data/);
+  assert.equal(run(missing, { involve: 'propose', message: 'Shall support look it up?', actions: [ask('support')] }).pass, true);
+  assert.equal(run(missing, { involve: 'propose', message: 'Shall research look it up?', actions: [ask('research')] }).pass, false);
+  assert.equal(run(missing, { involve: 'ask', message: 'Is invoice 118 paid?', actions: [{ label: 'Paid', do: 'archive' }] }).pass, false, 'asks the user although support could tell');
+  assert.equal(run(known, { involve: 'act', actions: [{ label: 'Done', do: 'move', column: 'done' }] }).pass, true);
+  assert.equal(run(known, { involve: 'act', actions: [ask('support')] }).pass, false);
 });
 
 test('settings: limits stay in their range', () => {

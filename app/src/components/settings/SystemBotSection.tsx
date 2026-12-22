@@ -18,8 +18,9 @@ import { Badge } from '@/components/ui/badge'
 import { Notice } from '@/components/ui/notice'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { actionText } from '@/components/chat/BotPost'
-import { dismissBotMigrationNote, dropPendingBotPost, loadBotSettings, readBotSkill, removeBotMemory, removeBotRule, removeBotSkill, saveBotRules, saveBotSettings, showPendingBotPost, toggleBotSkill, undoBotAction } from '@/lib/store'
+import { dismissBotMigrationNote, dropPendingBotPost, loadBotSettings, readBotSkill, removeBotMemory, removeBotRule, removeBotSkill, saveBotRules, saveBotSettings, showPendingBotPost, toggleBotSkill, undoBotAction, useStore } from '@/lib/store'
 import { BotDataSources } from './BotDataSources'
+import { BotProjectPicker, ConsultRow } from './BotConsults'
 import { confirm } from '@/lib/confirm'
 import { Markdown } from '@/components/Markdown'
 import { DEFAULT_MODEL, decodeChoice, encodeChoice } from '@/lib/models'
@@ -148,6 +149,7 @@ export function SystemBotSection() {
   const [error, setError] = useState('')
   const [rule, setRule] = useState('')
   const models = useModelOptions()
+  const places = useStore((s) => s.places)
   useEffect(() => {
     loadBotSettings().then((v) => { setView(v); setShownName(v.settings.systemBot.name) }).catch((e) => setError(String(e?.message || e)))
   }, [])
@@ -158,6 +160,8 @@ export function SystemBotSection() {
   const save = (patch: Parameters<typeof saveBotSettings>[0]) =>
     saveBotSettings(patch).then((v) => { setView(v); setShownName(v.settings.systemBot.name) }).catch((e) => setError(String(e?.message || e)))
   const setBot = (p: Partial<Bot>) => save({ systemBot: p })
+  // Only what changed (the backend merges): two quick edits must not undo each other.
+  const setConsult = (p: Partial<Bot['consult']>) => save({ systemBot: { consult: p } })
   const withStatus = (p: Promise<SystemBotStatus>) => p.then((s) => setView((v) => (v ? { ...v, systemBot: s } : v))).catch((e) => setError(String(e?.message || e)))
   const modelValue = (m: HermesSettings['models']['chat']) => (m ? encodeChoice(m) : DEFAULT_MODEL)
   const pick = (k: 'chat' | 'systemBot') => (v: string) => save({ models: { [k]: decodeChoice(v) ?? null } })
@@ -165,6 +169,13 @@ export function SystemBotSection() {
   const addRule = () => { if (!rule.trim()) return; withStatus(saveBotRules([...rules.map((r) => ({ id: r.id, text: r.text })), rule.trim()])); setRule('') }
   const editRule = (id: string, text: string) => withStatus(saveBotRules(rules.map((r) => ({ id: r.id, text: r.id === id ? text : r.text }))))
   const dropRule = (id: string) => withStatus(removeBotRule(id))
+  // His questions to helpers stand in the log at their time; the run an answer woke is shown with its question.
+  const consults = status.consults || []
+  const asked = new Set(consults.filter((c) => c.outcome).map((c) => `consult:${c.id}`))
+  const log = [
+    ...status.log.filter((e) => e.outcome === 'error' || e.outcome === 'bad-answer' || !asked.has(e.key)).map((e) => ({ at: e.at, e, c: null })),
+    ...consults.map((c) => ({ at: c.at, e: null, c })),
+  ].sort((a, b) => b.at - a.at).slice(0, 40)
   return (
     <>
       <SettingsGroup
@@ -188,6 +199,11 @@ export function SystemBotSection() {
         <SettingRow label={t('Selbstständigkeit')} description={t('Vorsichtig: nur fragen. Normal: verschieben, archivieren, snoozen, Entwürfe. Voll: auch Karten starten und in Threads schreiben. Löschen, Externes, Geheimnisse und Zahlungen nie ohne Frage.')} stack>
           <Segmented fit value={bot.autonomy} onChange={(autonomy) => setBot({ autonomy })} options={[{ id: 'cautious', label: t('Vorsichtig'), testID: 'bot-autonomy-cautious' }, { id: 'normal', label: t('Normal'), testID: 'bot-autonomy-normal' }, { id: 'full', label: t('Voll'), testID: 'bot-autonomy-full' }]} />
         </SettingRow>
+        {places && <SettingRow label={t('Projekt')} testID="bot-project-row" description={status.projectMissing
+          ? <Text className="text-xs text-warning-foreground" testID="bot-project-missing">{t('Das gewählte Projekt gibt es nicht mehr. Bis du ein anderes wählst, legt {name} ohne ausdrückliches Projekt nichts an.', { name: bot.name })}</Text>
+          : t('Hier landen Karten, Entwürfe, Chats und Fragen von {name}, wenn er kein anderes Projekt nennt', { name: bot.name })}>
+          <BotProjectPicker value={bot.project} missing={!!status.projectMissing} onChange={(project) => setBot({ project })} />
+        </SettingRow>}
         {models && (
           <SettingRow label={t('Modell von {name}', { name: bot.name })} description={(
             <View className="gap-0.5">
@@ -249,6 +265,24 @@ export function SystemBotSection() {
             <TextField value={bot.quietHours.to} onSave={(to) => setBot({ quietHours: { ...bot.quietHours!, to } })} className="w-20 text-center" testID="bot-quiet-to" />
           </SettingRow>
         )}
+      </SettingsGroup>
+
+      <SettingsGroup title={t('Fragen an andere Agents')} description={t('Fehlt {name} eine Auskunft, fragt er im Hintergrund ein anderes Hermes-Profil, ohne Karte und ohne Chat. Der Helfer liest nur; will er etwas ändern, landet die Freigabe bei dir in der Inbox. „Voll“: er fragt selbst, „Normal“: nur auf deinen Wunsch, „Vorsichtig“: nie.', { name: bot.name })} testID="bot-consult-limits">
+        <SettingRow label={t('Fragen pro Tag')} description={t('0 schaltet sie ab')}>
+          <NumberField value={bot.consult.perDay} onSave={(perDay) => setConsult({ perDay })} testID="bot-consult-per-day" />
+        </SettingRow>
+        <SettingRow label={t('Gleichzeitig offen')}>
+          <NumberField value={bot.consult.parallel} onSave={(parallel) => setConsult({ parallel })} testID="bot-consult-parallel" />
+        </SettingRow>
+        <SettingRow label={t('Höchste Laufzeit')} description={t('Je Frage; das Warten auf deine Freigabe zählt nicht')}>
+          <NumberField value={bot.consult.timeoutMinutes} onSave={(timeoutMinutes) => setConsult({ timeoutMinutes })} suffix={t('Min.')} testID="bot-consult-timeout" />
+        </SettingRow>
+        <SettingRow label={t('Gleiche Frage erst wieder nach')} description={t('An dasselbe Profil')}>
+          <NumberField value={bot.consult.cooldownHours} onSave={(cooldownHours) => setConsult({ cooldownHours })} suffix={t('Std.')} testID="bot-consult-cooldown" />
+        </SettingRow>
+        <SettingRow label={t('Längste Antwort')} description={t('Was darüber liegt, wird gekürzt')}>
+          <NumberField value={bot.consult.answerChars} onSave={(answerChars) => setConsult({ answerChars })} suffix={t('Zeichen')} testID="bot-consult-answer" />
+        </SettingRow>
       </SettingsGroup>
 
       <SettingsGroup title={t('Profil und Gedächtnis')} description={t('{name} läuft in einem eigenen Hermes-Profil mit eigener SOUL, eigenem Gedächtnis und eigenen Skills. Dein Gedächtnis und deine Skills sind nicht darin.', { name: bot.name })} testID="bot-profile-group">
@@ -343,14 +377,14 @@ export function SystemBotSection() {
         ))}
       </SettingsGroup>
 
-      <SettingsGroup title={t('Log')} description={t('Die letzten Läufe, auch die stillen: was er gesehen und warum er so entschieden hat.')} testID="bot-log">
-        {status.log.length === 0 && <SettingRow label={t('Noch nichts')} />}
-        {status.log.slice(0, 40).map((e, i) => (
+      <SettingsGroup title={t('Log')} description={t('Die letzten Läufe, auch die stillen: was er gesehen und warum er so entschieden hat. Dazu seine Fragen an andere Agents; ein Tipp zeigt die Antwort.')} testID="bot-log">
+        {log.length === 0 && <SettingRow label={t('Noch nichts')} />}
+        {log.map(({ e, c }, i) => (c ? <ConsultRow key={c.id} c={c} name={bot.name} outcomeText={(o) => t(OUTCOME[o] || o)} /> : e && (
           <SettingRow key={`${e.at}-${i}`} label={<Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')} numberOfLines={1}>{e.title || e.key}</Text>}
             description={[logText(e, bot.name), e.confidence != null ? `${e.confidence} %` : '', relTime(e.at / 1000)].filter(Boolean).join(' · ')}>
             <Badge variant={e.outcome === 'posted' ? 'info' : e.outcome === 'error' || e.outcome === 'bad-answer' ? 'danger' : e.outcome === 'paused' ? 'warning' : 'muted'} size="sm"><Text>{t(OUTCOME[e.outcome] || e.outcome)}</Text></Badge>
           </SettingRow>
-        ))}
+        )))}
       </SettingsGroup>
     </>
   )

@@ -102,7 +102,7 @@ function OpenCard({ item }: { item: OpenItem }) {
     <View className="rounded-xl border border-border/70 bg-card p-3">
       {item.source === 'hermes' ? (
         <>
-          <OpenHeader source="hermes" title={item.title || 'Hermes'} sub="Hermes" at={item.at} sessionId={item.sessionId} />
+          <OpenHeader source="hermes" title={item.title || 'Hermes'} sub={item.helper ? t('Hat gefragt: {question}', { question: item.helper.question }) : 'Hermes'} at={item.at} sessionId={item.helper ? null : item.sessionId} />
           <PendingPrompt sessionId={item.sessionId} prompt={item.prompt} />
         </>
       ) : (
