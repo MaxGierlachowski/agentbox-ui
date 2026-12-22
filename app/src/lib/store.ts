@@ -1212,7 +1212,7 @@ export { ApiError }
  * A button of a post of the system bot: one of its actions ('act' + the action's id), undo what it did, no
  * (dropped, similar events muted), later (back in 3 h), restore a withdrawn post; 'yes' = a pre-0.12 proposal.
  */
-export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 'later' | 'act' | 'restore' | 'up' | 'down', actionId?: string) {
+export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 'later' | 'act' | 'restore' | 'up' | 'down' | 'unrate', actionId?: string) {
   try {
     const { item } = await api<{ item: QuickChat | null }>(`/api/system-bot/posts/${encodeURIComponent(id)}/${choice}${actionId ? `/${encodeURIComponent(actionId)}` : ''}`, { method: 'POST' })
     if (item) putQuick(item)
@@ -1224,6 +1224,20 @@ export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 
     } else if (choice === 'no') toast(t('Verworfen; ähnliches meldet er nicht mehr'))
     return true
   } catch (err) { handle(err); return false }
+}
+/**
+ * A 👍/👎 rating of a post (a swipe or a tap): feedback only, the post stays open. The notice offers undo, which
+ * puts back the rating it had before (or none).
+ */
+export async function rateBotPost(id: string, reaction: 'up' | 'down') {
+  const before = state.quick.items[id]?.bot?.reaction || null
+  if (before === reaction) return true
+  if (!(await botPostChoice(id, reaction))) return false
+  toastAction(reaction === 'up' ? t('Als nützlich bewertet') : t('Als nicht nützlich bewertet'), 'success', {
+    label: t('Rückgängig'),
+    run: () => { void botPostChoice(id, before || 'unrate') },
+  })
+  return true
 }
 export const loadBotSettings = () => api<SettingsView>('/api/settings')
 export const saveBotSettings = (patch: { models?: Partial<HermesSettings['models']>; systemBot?: Partial<Omit<HermesSettings['systemBot'], 'consult'>> & { consult?: Partial<HermesSettings['systemBot']['consult']> } }) => api<SettingsView>('/api/settings', { method: 'PUT', json: patch })

@@ -26,7 +26,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { inQuietHours } from './settings.mjs';
-import { BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, keepDoneChoices, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './ace-policy.mjs';
+import { ANSWERS, BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, keepDoneChoices, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './ace-policy.mjs';
 
 export const ACTOR = 'system-bot';
 // 0.12.0 (ADR 0037): silent | act (did it within autonomy: logged) | ask | propose | release; 'report' is the old 'act'.
@@ -948,6 +948,29 @@ export class SystemBot {
   /** The reaction on one post ('up'/'down'), or null when there is none. */
   reactionOf(postId) { return this.data.reactions[postId]?.reaction || null; }
 
+  /** Takes a 👍/👎 back (the undo of a rating). Returns whether there was one to take back. */
+  unreact(postId) {
+    const p = this.post(postId);
+    if (!p || !this.data.reactions[postId]) return false;
+    delete this.data.reactions[postId];
+    this.#log({ key: p.key, ...(p.cardId ? { cardId: p.cardId } : {}), outcome: 'reaction-removed', postId, reason: 'the user took the rating back' });
+    this.save();
+    return true;
+  }
+
+  /**
+   * How the user answered a post ('yes' for an action or yes, 'no', 'later', 'undone'): exported with feedback() so
+   * the learning loop can read an answer as an implicit rating. The last answer wins (later, then yes → yes).
+   */
+  recordAnswer(postId, answer) {
+    if (!ANSWERS.includes(answer)) return false;
+    const p = this.post(postId);
+    if (!p) return false;
+    p.answer = { answer, at: this.now() };
+    this.save();
+    return true;
+  }
+
   /**
    * The soft "Nein" candidate sweep: a post that sat `IGNORE_AFTER_MS` or longer with no reaction, still open
    * (not answered, not withdrawn) offers "Seltener so etwas?" once (at most one such nudge a day) — never again for the
@@ -999,6 +1022,9 @@ export class SystemBot {
       reactedAt: this.data.reactions[p.postId]?.at || null,
       ignored: !!p.ignoredAt,
       ignoredAt: p.ignoredAt || null,
+      // Posts answered before answers were recorded: how the post was closed says it (withdrawn is no answer).
+      answer: p.answer?.answer || (ANSWERS.includes(p.closed) ? p.closed : null),
+      answeredAt: p.answer?.at || null,
     }));
   }
 
