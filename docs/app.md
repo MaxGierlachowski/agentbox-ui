@@ -165,6 +165,23 @@ answering an approval continues the chat. Nothing is stored in the keystore and 
 device; "Demo · exit" in the header (or Settings) returns to pairing. App reviewers use it
 ([`store/review-notes.md`](../store/review-notes.md)), and the store screenshots come from it.
 
+## Support chat
+
+Settings → About → Support, "Help with connecting" on the pairing screen and the support page on GitHub Pages
+(`/app/support/`) open a chat with the developer (`src/app/support.tsx`, `src/lib/support.ts`). The app talks
+directly to the public client API of an API inbox on a self-hosted Chatwoot (`src/lib/support-api.ts`); the
+backend is not involved, so it also helps people who cannot connect.
+
+- Nothing is sent before the first message. It creates a contact (app version and platform, no name) whose
+  random id is the only key to the conversation; the app keeps it on the device.
+- No push: the chat reloads every 6 s while it is open, and an unread reply shows as a toast when the app
+  starts or comes back to the foreground, once per start until the chat was opened.
+- A fork builds with `EXPO_PUBLIC_SUPPORT_INBOX_URL=https://<chatwoot>/public/api/v1/inboxes/<identifier>`
+  (HMAC verification off, there is no server to sign), or with an empty value to leave the chat out.
+- It is the one thing the developer receives from the app; the store privacy answers depend on it
+  ([Apple](../store/apple/app-privacy.md#support-chat-builds-after-0174),
+  [Google](../store/play/data-safety.md#support-chat-builds-after-0174)).
+
 ## Cache
 
 `src/lib/cache.ts` keeps what the screens showed last as small JSON files in the app's documents
@@ -207,7 +224,7 @@ the keychain refuses `expo-secure-store` ("A required entitlement isn't present"
 hides `net/route.h` constants on iOS that iroh's `netwatch` needs.
 
 Store-relevant settings in `app.config.ts`: privacy manifest (required-reason APIs: UserDefaults,
-file timestamps, system boot time, disk space; no data collected, no tracking), usage texts for camera,
+file timestamps, system boot time, disk space; collected data: customer support only, no tracking), usage texts for camera,
 microphone, photos and local network, `ITSAppUsesNonExemptEncryption`, no background audio mode, no
 Face ID. A device build, TestFlight and push (APNs) need an Apple developer account
 ([releasing.md](releasing.md)).

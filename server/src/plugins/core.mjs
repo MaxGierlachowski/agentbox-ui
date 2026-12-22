@@ -12,6 +12,43 @@ const CAP_RE = /^(storage|inbox|push|oauth|hermes\.chat|hermes\.chat\.events|her
 // host.*: extension points of the host itself (an agent source, a limit source, library targets), reached by the
 // privileged host part of a BUNDLED plugin (manifest `host`, ADR 0033). An installed package can never declare
 // them, so no plugin from outside the repository gets these rights, with or without consent.
+// Settings sections of host parts (ADR 0041): ids, and the declarative view cut to what the app renders.
+const SECTION_ID = /^[a-z][\w-]{0,40}$/;
+const TONES = ['default', 'info', 'success', 'warning', 'danger', 'muted'];
+const str = (v, n) => (v == null ? undefined : String(v).slice(0, n));
+const tone = (v) => (TONES.includes(v) ? v : 'default');
+function cleanControl(c) {
+  if (!c || typeof c !== 'object' || !SECTION_ID.test(String(c.action || 'text'))) return undefined;
+  if (c.kind === 'switch') return { kind: 'switch', value: !!c.value, action: String(c.action), ...(c.disabled ? { disabled: true } : {}) };
+  if (c.kind === 'select') {
+    return {
+      kind: 'select', value: c.value == null ? null : String(c.value).slice(0, 200), action: String(c.action),
+      ...(c.placeholder ? { placeholder: str(c.placeholder, 80) } : {}), ...(c.disabled ? { disabled: true } : {}),
+      options: (Array.isArray(c.options) ? c.options : []).slice(0, 200).map((o) => ({ value: String(o.value).slice(0, 200), label: String(o.label ?? o.value).slice(0, 120), ...(o.group ? { group: str(o.group, 60) } : {}), ...(o.hint ? { hint: str(o.hint, 80) } : {}) })),
+      ...(c.custom ? { custom: { label: String(c.custom.label || 'Custom …').slice(0, 60), ...(c.custom.placeholder ? { placeholder: str(c.custom.placeholder, 80) } : {}), ...(c.custom.labelPlaceholder ? { labelPlaceholder: str(c.custom.labelPlaceholder, 80) } : {}) } } : {}),
+    };
+  }
+  if (c.kind === 'button') return { kind: 'button', label: String(c.label || c.action).slice(0, 40), action: String(c.action), ...(c.tone === 'danger' ? { tone: 'danger' } : {}) };
+  if (c.kind === 'text') return { kind: 'text', value: String(c.value ?? '').slice(0, 300), ...(c.mono ? { mono: true } : {}) };
+  return undefined;
+}
+function cleanSection(v) {
+  const groups = (Array.isArray(v?.groups) ? v.groups : []).slice(0, 30).map((g, gi) => ({
+    id: String(g.id ?? gi).slice(0, 60), ...(g.title ? { title: str(g.title, 80) } : {}), ...(g.description ? { description: str(g.description, 400) } : {}),
+    rows: (Array.isArray(g.rows) ? g.rows : []).slice(0, 60).map((r, ri) => {
+      const control = cleanControl(r.control);
+      const input = r.input && typeof r.input === 'object' ? Object.fromEntries(Object.entries(r.input).slice(0, 10).filter(([, x]) => ['string', 'number', 'boolean'].includes(typeof x)).map(([k, x]) => [k.slice(0, 40), typeof x === 'string' ? x.slice(0, 200) : x])) : null;
+      return {
+        id: String(r.id ?? ri).slice(0, 80), label: String(r.label ?? '').slice(0, 120), ...(r.description ? { description: str(r.description, 400) } : {}),
+        ...(r.badge?.text ? { badge: { text: str(r.badge.text, 30), tone: tone(r.badge.tone) } } : {}), ...(control ? { control } : {}), ...(input ? { input } : {}),
+      };
+    }),
+  }));
+  const n = v?.notice;
+  const notice = n?.title ? { tone: tone(n.tone), title: str(n.title, 160), ...(n.text ? { text: str(n.text, 600) } : {}), ...(n.button?.action && SECTION_ID.test(n.button.action) ? { button: { label: str(n.button.label, 40), action: String(n.button.action) } } : {}) } : undefined;
+  return { ...(notice ? { notice } : {}), groups };
+}
+
 export const HOST_CAPS = ['host.agents', 'host.limits', 'host.library', 'host.hermes'];
 const isHostCap = (c) => String(c).startsWith('host.');
 const HOST_MODULE_RE = /^host\/[\w-]+\.mjs$/;
@@ -268,7 +305,39 @@ export function createPluginCore({ plugins, deps }) {
       ...(p.manifest.oauth && oauth ? { oauth: oauth.status(oauthView(p)) } : {}),
       ...(p.manifest.consentNote ? { consentNote: p.manifest.consentNote } : {}),
       ...(p.hostPart ? { checks: checksOf(p) } : {}),
+      ...(p.hostPart && sectionsOf(p).length ? { sections: sectionsOf(p).map(({ id, label, description, icon }) => ({ id, label, description, icon })) } : {}),
     };
+  }
+  // ---------- Settings sections of a host part (ADR 0041) ----------
+  // A running host part's handle may list `sections`: { id, label, description, icon, view(lang), action(id, input, actor) }.
+  // The app shows each as its own Settings section while the plugin runs; the view is declarative and checked here.
+  function sectionsOf(p) {
+    const list = ['ok', 'setup'].includes(p.state) && Array.isArray(p.hostHandle?.sections) ? p.hostHandle.sections : [];
+    return list.filter((x) => SECTION_ID.test(String(x?.id || '')) && typeof x.view === 'function').slice(0, 4).map((x) => ({
+      ...x, id: String(x.id), label: String(x.label || x.id).slice(0, 40), description: String(x.description || '').slice(0, 120), icon: String(x.icon || p.manifest.icon || 'puzzle').slice(0, 40),
+    }));
+  }
+  function section(id, sid) {
+    const p = running(id);
+    const sec = sectionsOf(p).find((x) => x.id === sid);
+    if (!sec) throw fail('this plugin has no such settings section', 404);
+    return { p, sec };
+  }
+  async function sectionView(id, sid, lang) {
+    const { p, sec } = section(id, sid);
+    return cleanSection(await withTimeout(Promise.resolve(sec.view(lang)), hookMs, `${p.id}.section.${sid}`, timers));
+  }
+  async function sectionAction(id, sid, actionId, body, actor, lang) {
+    const { p, sec } = section(id, sid);
+    if (!SECTION_ID.test(actionId) || typeof sec.action !== 'function') throw fail('no such action', 404);
+    const input = body?.input && typeof body.input === 'object' && !Array.isArray(body.input) ? body.input : {};
+    let r;
+    try { r = await withTimeout(Promise.resolve(sec.action(actionId, input, actor)), 2 * 60_000, `${p.id}.section.${sid}.${actionId}`, timers); } catch (err) {
+      log('warn', id, `settings ${sid}: ${actionId}: ${err?.message || err}`);
+      throw fail(String(err?.message || err), err?.status && err.status < 500 ? err.status : 502);
+    }
+    log('info', id, `settings ${sid}: ${actionId} by ${actor || 'unknown'}${r?.message ? ` (${String(r.message).slice(0, 200)})` : ''}`);
+    return { ok: true, ...(r?.message ? { message: String(r.message).slice(0, 300) } : {}), view: cleanSection(r?.view || await sec.view(lang)) };
   }
   /** The status of each building block a host part reports (ADR 0033), with a fix the user can run. */
   function checksOf(p) {
@@ -962,6 +1031,8 @@ export function createPluginCore({ plugins, deps }) {
         return { status: 200, body: { logs: (logs.get(id) || []).map((e) => ({ ...e })) } };
       }
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/reload$/)) && method === 'POST') return { status: 200, body: await reload(seg(m[1]), actor) };
+      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/sections\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await sectionView(seg(m[1]), seg(m[2]), lang) };
+      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/sections\/([^/]+)\/actions\/([^/]+)$/)) && method === 'POST') return { status: 200, body: await sectionAction(seg(m[1]), seg(m[2]), seg(m[3]), body, actor, lang) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/checks\/([^/]+)\/([^/]+)$/)) && method === 'POST') return { status: 200, body: await runCheck(seg(m[1]), seg(m[2]), seg(m[3]), actor) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/tabs\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await board(seg(m[1]), seg(m[2]), lang) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/tabs\/([^/]+)\/actions\/([^/]+)$/)) && method === 'POST') return await tabAction(seg(m[1]), seg(m[2]), seg(m[3]), body, actor, lang);

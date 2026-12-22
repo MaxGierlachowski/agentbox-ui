@@ -1,6 +1,6 @@
 # 0002: Paseo integration is read-only
 
-- **Status:** Accepted (amended by [0021](0021-limit-blocks-until-work-goes-on.md): continuing an agent once after its usage limit)
+- **Status:** Accepted (amended by [0021](0021-limit-blocks-until-work-goes-on.md): continuing an agent once after its usage limit; by [0041](0041-plugin-settings-sections-and-paseo-config.md): Settings → Paseo changes Paseo's config through its API)
 - **Date:** 2026-11
 
 ## Context

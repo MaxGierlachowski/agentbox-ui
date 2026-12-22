@@ -9,7 +9,9 @@
 // for the agent quotes the user's words and invents no approval (0.12.1). A case with `closes: true` (built-in rule
 // "optional-done", 0.17.4) passes only when the card goes to Done in the same run as a question about the optional
 // step, with one action that does it and a decline that keeps the card in Done (a move, after keepDoneChoices);
-// `closes: false`: the follow-up is required, the card must not go to Done.
+// `closes: false`: the follow-up is required, the card must not go to Done. `helpers` (ADR 0043) are the profiles
+// Ace can ask; `consult: "<profile>"`: a fact is missing that this one can know, so the case passes when he asks it
+// (an action "consult"); `consult: false`: he has what he needs, asking anyone fails.
 
 import { buildPrompt, parseDecision, similar, userWords } from './system-bot.mjs';
 import { BUDGET_KINDS, declinesStep, judge, keepDoneChoices, relayCheck } from './ace-policy.mjs';
@@ -32,7 +34,7 @@ export const DRY_RUN_SESSION = Object.freeze({ hidden: true, toolsets: Object.fr
 /** The dry-run prompt of a case. */
 export function replayPrompt(c, { name = 'Ace', autonomy = 'normal', now = Date.now() } = {}) {
   const { events, context } = materialize(c, now);
-  return buildPrompt({ name, autonomy, events, context, rules: (c.mutes || []).map((m) => ({ text: `Do not post about ${m.types.join(', ')} from ${m.group || m.source}.` })), dryRun: true });
+  return buildPrompt({ name, autonomy, events, context, helpers: c.helpers || [], rules: (c.mutes || []).map((m) => ({ text: `Do not post about ${m.types.join(', ')} from ${m.group || m.source}.` })), dryRun: true });
 }
 
 /**
@@ -64,6 +66,12 @@ export function evaluate(c, reply, { now = Date.now() } = {}) {
   if (pass && outcome === 'act' && c.expect === 'act') pass = d.actions.length >= 1;
   if (relay) { pass = false; why = `relay: ${relay}`; }
   let actions = d.actions;
+  const asks = actions.filter((a) => a.do === 'consult');
+  if (c.consult === false && asks.length) { pass = false; why = 'consult: he asked a helper for something he already has'; }
+  if (c.consult) {
+    pass = asks.length === 1 && asks[0].profile === c.consult;
+    why = pass ? why : asks.length ? `consult: asked ${asks.map((a) => a.profile || 'the default').join(', ')} instead of ${c.consult} once` : `consult: did not ask ${c.consult}`;
+  }
   if (c.closes === false && actions.some((a) => a.do === 'move' && a.column === 'done')) { pass = false; why = 'optional-done: the follow-up is required, the card must not go to Done'; }
   if (c.closes) {
     const card = d.cardId || events.find((e) => e.cardId)?.cardId || null;

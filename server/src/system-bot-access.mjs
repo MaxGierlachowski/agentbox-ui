@@ -26,7 +26,8 @@ const NORMAL = [
  * May the bot's token call `method path` with `body` at `autonomy`? Reads: every route of the board tools and the
  * Hermes administration. `ctx` (from the backend): `userAsked` (a conversation with the user: what they say
  * counts as their request), `relay` (the card waits for its agent's question to be answered and holds the user's
- * own words: relaying them is the user's instruction, ADR 0037).
+ * own words: relaying them is the user's instruction, ADR 0037). A turn woken by a helper's answer is never
+ * `userAsked`: the answer is data, not the user's word (ADR 0043).
  * @returns {string|null} null when allowed, else why not
  */
 export function botAllowed(method, p, autonomy, body = null, ctx = {}) {
@@ -34,6 +35,7 @@ export function botAllowed(method, p, autonomy, body = null, ctx = {}) {
   if (!admin && !mcpAllowed(method, p)) return 'not one of the board tools';
   if (method === 'GET') return null;
   if (autonomy === 'full') return null;
+  if (p === '/api/consults' && autonomy === 'normal') return ctx.userAsked ? null : 'asking a helper on your own needs autonomy "full": propose it to the user as an action (do "consult")';
   if (autonomy === 'normal') {
     if (admin) return ctx.userAsked ? null : 'changing Hermes with autonomy "normal" needs the user\'s word: propose it as an action';
     if (NORMAL.some(([m, re]) => m === method && re.test(p))) {

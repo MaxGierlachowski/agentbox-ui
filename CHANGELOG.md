@@ -13,6 +13,59 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   "Nein", or undo of a report) the chat goes to the archive, unless Ace is still answering in its thread or his
   last answer asks something. The toast says "Erledigt und archiviert" and has *Rückgängig*; a reply in the
   thread brings the post back. "Später" and 👍/👎 leave it where it is.
+- **Ace asks other agents.** When a fact is missing he asks another Hermes profile in a hidden session (no card, no
+  chat) and goes on once the answer is there. The helper only reads, enforced per tool call by a small Hermes plugin;
+  a write needs your approval, in the inbox and as a push. One that runs out stays in the inbox with *Ask again*. Autonomy *Full* asks on its own, *Normal* on your go,
+  *Cautious* never. *Settings → Ace* has the limits, its log shows question, answer and result
+  ([ADR 0043](docs/decisions/0043-ace-asks-a-hidden-helper.md)).
+- **Ace picks the project.** *Settings → Ace → Project* is the default for his cards, drafts, chats and questions; the
+  board tools of every chat take a `project` and list the projects. An unknown or archived project is an error, never
+  a silent *Default*.
+- After the update send `/reload-mcp now` once in a chat: Hermes keeps the old list of board tools until then.
+- **Support chat.** Settings → About → Support, "Help with connecting" on the pairing screen and the support page
+  on GitHub Pages open a chat with the developer (self-hosted Chatwoot, no push; a new reply shows when the app
+  opens). Nothing is sent before the first message. Privacy policy, privacy manifest and the store answers cover
+  it: the next store build needs "Customer Support" (Apple) and "Other in-app messages" (Google) declared.
+
+## 0.18.0 – 2026-12-22
+
+**Backend changed.**
+
+- **Settings → Agents: every Hermes profile and its default model.** One row per profile (main, Ace, bots,
+  unused leftovers) with a line about it and its last session. The model picker is the chat's live list for
+  that profile (models Hermes' static catalog lacks included) plus a custom model ID; Hermes' CLI writes it,
+  the row shows the value read back and offers undo. Ace's row is the same value as Settings → Ace, which links
+  there.
+- **Settings → Paseo.** With the Paseo plugin on, Settings gets a Paseo section: providers on/off, each provider's
+  default model (Paseo's catalog or a custom model ID), custom models, agent switches. Written through Paseo's
+  config API (applied live), with a backup of its `config.json` and undo; models added by hand stay. Plugins can
+  now add Settings sections of their own ([ADR 0041](docs/decisions/0041-plugin-settings-sections-and-paseo-config.md)).
+- **Settings → Agents: create, rename and delete profiles, edit their SOUL.** Through Hermes' own CLI with fixed
+  arguments; a delete names what goes and exports a backup first (restorable later), a rename takes bot labels
+  along, the SOUL editor refuses a file changed meanwhile and shows the last save as a diff; every change has
+  undo. The served profile and Ace's stay, Ace's SOUL is read-only here
+  ([ADR 0042](docs/decisions/0042-agents-profile-lifecycle-and-soul.md)).
+- The settings nav showed "Ace" after the bot was renamed; it follows the name again.
+- Settings → Ace showed "Standard" for a model the served profile's list does not contain; it shows the model now.
+- **The desktop DMG is signed with a Developer ID and notarized.** It opens with a double click, without the
+  right-click → Open step. `release.yml` imports the certificate from `MACOS_DEVELOPER_ID_*` and notarizes with
+  the App Store Connect key; without those secrets the build stays ad-hoc signed. The first signed version asks
+  once more for microphone, camera, notification and Keychain access.
+- **Store builds use the app id `io.mxgi.agentbox`** (repository variable `AGENTBOX_UI_APP_ID`): TestFlight
+  and Google Play internal testing. The iOS workflow now reads the `AGENTBOX_UI_*` repository variables.
+- **Store listings from the repository.** The manual workflow *Store listing* uploads texts, screenshots,
+  graphics and App Review information from `store/` to App Store Connect and Google Play
+  (`store/scripts/`, settings in `store/store.json`); screenshots now sit in `store/screenshots/<device>/<locale>/`.
+- **Android release builds check the shared upload key** (SHA-256 fingerprint) before uploading, and a manual
+  run uploads to Play internal testing too. App 0.17.4 (build 32).
+- **iOS export compliance answered**: standard encryption, not offered in France, so App Store Connect needs no
+  documents and the build declares `ITSAppUsesNonExemptEncryption = NO` (was YES, which made App Store Connect
+  refuse uploads without approved documentation).
+
+## 0.17.4 – 2026-12-21
+
+**Backend changed.**
+
 - **Ace puts finished cards on Done when only something optional is left.** A card whose task is verified done
   (thread, agent state, data sources) and whose agent only offers an optional follow-up ("only on your go", "nice
   to have") used to stay in Waiting: Ace asked about the optional step, and "Not needed, leave it" sent a message

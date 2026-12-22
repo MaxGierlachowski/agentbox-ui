@@ -58,6 +58,21 @@ export class Projects {
 
   get(id) { return this.list().find((p) => p.id === id) || null; }
 
+  /**
+   * The project a tool names, by id or by its exact name (upper and lower case alike). Never a guess: unknown, or a
+   * name two projects share, is an error that lists the projects there are.
+   */
+  resolve(input) {
+    const want = String(input ?? '').trim().toLowerCase();
+    const all = [{ id: DEFAULT_PROJECT, name: 'Default', folder: null }, ...this.list()];
+    const listed = all.map((p) => `${p.name} (${p.id})`).join(', ');
+    const byId = all.filter((p) => p.id.toLowerCase() === want);
+    const hits = byId.length ? byId : all.filter((p) => p.name.toLowerCase() === want);
+    if (!want || !hits.length) throw new ProjectError(`no project "${String(input ?? '').trim().slice(0, 80)}". Projects: ${listed}`, 404);
+    if (hits.length > 1) throw new ProjectError(`"${String(input).trim()}" is the name of several projects, use the id. Projects: ${listed}`, 400);
+    return hits[0];
+  }
+
   /** The project a working directory belongs to (the innermost folder wins), else `default`. */
   forPath(cwd) {
     if (!cwd) return DEFAULT_PROJECT;

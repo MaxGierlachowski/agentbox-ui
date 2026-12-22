@@ -14,9 +14,16 @@ export const layoutFor = (width: number): Layout => (width >= 1024 ? 'desktop' :
 
 export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string } | { kind: 'plugin'; plugin: string; item: string }
 /** Settings' sections (components/settings/): the left column on the desktop, the list on a phone. */
-export const SETTINGS_SECTIONS = ['general', 'board', 'projects', 'bot', 'notifications', 'connection', 'plugins', 'about'] as const
-export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]
-export const isSettingsSection = (s: unknown): s is SettingsSection => SETTINGS_SECTIONS.includes(s as SettingsSection)
+export const SETTINGS_SECTIONS = ['general', 'board', 'projects', 'bot', 'agents', 'notifications', 'connection', 'plugins', 'about'] as const
+export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]
+/** A section a running plugin adds (ADR 0041): `ext:<plugin>:<section>`. */
+export type PluginSettingsSection = `ext:${string}`
+export type SettingsSection = BuiltinSettingsSection | PluginSettingsSection
+const EXT_SECTION = /^ext:[a-z0-9][\w-]*:[a-z][\w-]*$/
+export const isPluginSection = (s: unknown): s is PluginSettingsSection => typeof s === 'string' && EXT_SECTION.test(s)
+export const isSettingsSection = (s: unknown): s is SettingsSection => SETTINGS_SECTIONS.includes(s as BuiltinSettingsSection) || isPluginSection(s)
+/** `ext:<plugin>:<section>` → its parts. */
+export const pluginSectionOf = (s: PluginSettingsSection) => { const [, plugin, section] = s.split(':'); return { plugin, section } }
 /** Settings open in the wide layout: a section, or one plugin's settings inside Plugins. */
 export type SettingsNav = { section: SettingsSection; plugin?: string }
 type Nav = { pane: Pane; overlay: 'search' | 'new' | null; settings: SettingsNav | null }

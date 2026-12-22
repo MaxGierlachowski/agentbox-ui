@@ -4,6 +4,9 @@ Answers for the iOS build as it is meant to ship: **without Firebase and without
 (no `GOOGLE_SERVICES_PLIST`), notifications only while the app runs. What changes with push is
 described in each section.
 
+> **Builds with the support chat** (after 0.17.4) need other answers than the "No" below: section
+> [Support chat](#support-chat-builds-after-0174). Builds up to 0.17.4 have no support chat.
+
 ## 1. App Privacy ("nutrition label")
 
 App Store Connect → App → *App Privacy* → *Get Started*.
@@ -24,8 +27,23 @@ answer is "No":
 | Demo mode | nothing leaves the device | No |
 | Analytics, crash reporting, ads, attribution SDKs | none in the app | – |
 
+### Support chat (builds after 0.17.4)
+
+What a user writes in the support chat goes to a Chatwoot run by the developer and is stored there, so
+the app collects data in Apple's sense. The exception for optional disclosure does not apply: it requires
+the user's name or account name in the form, and the app has neither.
+
+**Do you or your third-party partners collect data from this app?** → **Yes**, exactly one data type:
+
+| Data type | Purpose | Linked to the user? | Tracking? |
+|---|---|---|---|
+| User Content → **Customer Support** (messages, with app version and platform) | App Functionality | No (no account or name; a random identifier per conversation) | No |
+
+Result on the product page: **"Data Not Linked to You: User Content"** instead of "Data Not Collected".
+The table above stays right for everything else.
+
 The build's privacy manifest matches this: `NSPrivacyTracking = false`, no tracking domains,
-`NSPrivacyCollectedDataTypes = []` (set in `app/app.config.ts`), plus the required-reason API
+`NSPrivacyCollectedDataTypes` = customer support, not linked, app functionality (set in `app/app.config.ts`), plus the required-reason API
 declarations.
 
 **Tracking (ATT):** the app does not track. No `NSUserTrackingUsageDescription`, no IDFA.
@@ -52,11 +70,19 @@ A self-built app with the user's own Apple team and backend changes nothing for 
 
 The app ships its own cryptography: the iroh library (Rust) brings QUIC with **TLS 1.3 via rustls**
 (standard algorithms: X25519, Ed25519, AES-GCM / ChaCha20-Poly1305, SHA-2), independent of Apple's
-frameworks. That is "non-exempt" in Apple's wording, so the build declares it:
+frameworks.
 
-- `Info.plist`: `ITSAppUsesNonExemptEncryption = YES`, set in `app.config.ts` from
-  **`AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION=true`** (the default). Keep it `true` for store builds.
-- With the key in the Info.plist, App Store Connect asks the questions once per app (not per build).
+**Answered on 2026-12-21** in App Store Connect → App Information → App Encryption Documentation:
+standard encryption algorithms in addition to Apple's, **not distributed in France**. App Store Connect's
+result: *no documents need to be uploaded; declare in the Info.plist that the app uses no non-exempt
+encryption.* So the build sets:
+
+- `Info.plist`: `ITSAppUsesNonExemptEncryption = NO`, from `app.config.ts`
+  (**`AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION=false`**, the default). With `true` and no approved
+  documentation, App Store Connect refuses the upload (error 90592).
+- France is excluded from the app's availability (Pricing and Availability: 174 of 175 countries). Before
+  adding France, file the French declaration (below) and upload the documentation in App Store Connect;
+  then the build needs `true` plus the `ITSEncryptionExportComplianceCode` Apple issues.
 
 Draft answers to App Store Connect's questions (wording varies slightly between versions of the form):
 
@@ -98,7 +124,7 @@ models and tools the user chose. It contains no content of its own besides the b
 | Age assurance | No | |
 | Unrestricted web access | **No** | The app contains no browser and no web search. Links in messages open in the system browser. |
 | User-generated content | **No** | Users don't see content from other users. The only content is the user's own conversation with their own agent. |
-| Messaging and chat (with other users) | **No** | The "chat" is with the user's own agent, not with other people. Chats that came in through e.g. Slack show the user's own agent history only. |
+| Messaging and chat (with other users) | **No** | The "chat" is with the user's own agent, not with other people; the support chat reaches only the developer. Chats that came in through e.g. Slack show the user's own agent history only. |
 | Advertising | No | |
 | Profanity or crude humour, horror/fear, mature or suggestive themes, violence (cartoon / realistic / graphic), sexual content or nudity, alcohol/tobacco/drugs, simulated gambling, contests, medical or treatment information, guns/weapons | **None** | for content generated **by the app** |
 | Gambling / loot boxes | No | |
@@ -139,7 +165,7 @@ product): then also answer "Yes, I have the necessary rights" – the content be
 | Item | Value |
 |---|---|
 | Privacy Policy URL | https://maxgierlachowski.github.io/agentbox-ui/privacy/ (de: …/privacy/de/) |
-| User Privacy Choices URL (optional) | leave empty – there are no choices to make, nothing is collected |
+| User Privacy Choices URL (optional) | leave empty – there are no choices to make |
 | Sign-in required | No |
 | Account deletion (5.1.1(v)) | not applicable – no accounts |
 | EU Digital Services Act: trader status | Decide: a private individual offering a free app without commercial intent may declare "not a trader"; a trader must publish address, phone and e-mail ({{PROVIDER_NAME}}, {{PROVIDER_ADDRESS}}, {{CONTACT_EMAIL}}) on the product page |

@@ -13,7 +13,8 @@ import { DEMO_IMAGE_URI } from './demo-image'
 import { DEMO_FILES_SESSION, demoFileBytes, demoFileMessages, demoFileText, demoFileUrl, demoUpload } from './demo-files'
 import { DemoLibrary } from './demo-library'
 import { createDemoPlugins, type DemoPlugins } from './demo-plugins'
-import { DemoBot } from './demo-bot'
+import { DemoBot, demoAskedAgain, demoHelperRequest, demoLapsed } from './demo-bot'
+import { DemoAgents } from './demo-agents'
 import { DemoPlaces } from './demo-places'
 import { pageOf } from './thread-window'
 
@@ -465,9 +466,10 @@ export class DemoBackend implements Backend {
   /** `models: false`: GET /api/models answers 503 like a backend whose gateway is offline (no model picker). */
   private models: boolean
   private bot: DemoBot
+  private agents = new DemoAgents()
   private places: DemoPlaces | null = null
 
-  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
+  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
     this.data = build()
     this.backend = opts.backend
     this.models = opts.models !== false
@@ -479,7 +481,8 @@ export class DemoBackend implements Backend {
     if (opts.board) addBoard(this.data, opts.board)
     if (opts.perf) addPerf(this.data)
     // The system bot (Ace, ADR 0032): Settings → Ace always; switched on with posts in the feed with /demo?bot=1.
-    this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null, emit: (event, data) => this.emit(event, data), later: (ms, fn) => this.later(ms, fn) }, { paused: !!opts.botPaused, held: !!opts.botHeld })
+    this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null, emit: (event, data) => this.emit(event, data), later: (ms, fn) => this.later(ms, fn) }, { paused: !!opts.botPaused, held: !!opts.botHeld, helper: !!opts.botHelper })
+    if (opts.botHelper) { this.data.open.unshift(demoHelperRequest(now())); this.data.items.unshift(demoLapsed(now())) }
     this.plugins = createDemoPlugins({
       on: opts.plugins !== false,
       enable: opts.enable,
@@ -632,6 +635,9 @@ export class DemoBackend implements Backend {
       const r = this.places.handle(p, method, body, params)
       if (r) return reply(r.status, r.body)
     } else if (p === '/api/projects') return reply(404, { error: 'not found' })
+    // Settings → Agents: the Hermes profiles; Ace's row is the same value as Settings → Ace.
+    const agentReply = this.agents.handle(method, p, (body || {}) as Json, (systemBot) => { this.bot.handle('PUT', '/api/settings', { models: { systemBot } }) })
+    if (agentReply) return reply(agentReply.status, agentReply.body)
     const botReply = this.bot.handle(method, p, body)
     if (botReply) return reply(botReply.status, botReply.body)
     // A post of the system bot: a feed entry of its own (its thread is its message; snooze and archive in memory).
@@ -723,6 +729,13 @@ export class DemoBackend implements Backend {
     }
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/respond$/))) {
       const id = decodeURIComponent(m[1])
+      // A hidden helper's request (ADR 0043): no chat behind it.
+      if (d.open.some((o) => o.source === 'hermes' && o.helper && o.sessionId === id)) {
+        d.open = d.open.filter((o) => !(o.source === 'hermes' && o.sessionId === id))
+        if (id === 'demo-helper') this.bot.answerHelper(body.choice === 'deny' ? 'denied' : 'allowed')
+        this.emitInbox()
+        return reply(200, { ok: true })
+      }
       const s = d.sessions.get(id)
       if (!s) return reply(404, { error: 'not found' })
       const prompt = s.pending.find((x) => x.promptId === body.promptId)
@@ -789,6 +802,16 @@ export class DemoBackend implements Backend {
       { id: 'r2', purpose: 'Mailabgleich', schedule: '*/15 * * * *', lastStatus: 'error', nextRunAt: '2099-01-01T12:15:00+01:00' },
     ] })
     if (p === '/api/push' && method === 'GET') return reply(200, { subscriptions: [], agentSources: this.agentSources() })
+    if ((m = p.match(/^\/api\/inbox\/([^/]+)\/ask-again$/))) {
+      const id = decodeURIComponent(m[1])
+      const it = d.items.find((x) => x.id === id)
+      if (!it?.helper?.expired || it.helper.expired.asked) return reply(409, { error: 'asked already' })
+      const next = { ...it, read: true, helper: { ...it.helper, expired: { ...it.helper.expired, asked: true } } }
+      d.items = d.items.map((x) => (x.id === id ? next : x))
+      d.open.unshift(demoAskedAgain(next, now()))
+      this.emitInbox()
+      return reply(200, { ok: true })
+    }
     if (p === '/api/inbox/read') {
       const ids = body.ids as string[] | 'all'
       d.items = d.items.map((x) => (ids === 'all' || ids.includes(x.id) ? { ...x, read: true } : x))

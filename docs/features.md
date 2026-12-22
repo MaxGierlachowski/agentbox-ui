@@ -379,7 +379,8 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
   outputs shortened), `card_create` (prompt, title, model; `draft: true` only creates), `thread_send`,
   `thread_interrupt`, `card_move` (`new`, `doing`, `waiting`, `done`, `auto`), `card_archive` (and
   `restore`), `card_snooze` (`until`, `minutes` or `cancel`), `chat_list` and `chat_start` (the Chat tab,
-  never board cards), `agents_list` and `agent_timeline`, `inbox_read`.
+  never board cards), `agents_list` and `agent_timeline`, `inbox_read`, `project_list`. `card_create` and
+  `chat_start` take a `project` (name or id); an unknown one is an error that lists the projects.
 - **Always there:** Agentbox UI writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
   of every profile, on start and every few seconds after (a new profile has it at once). Missing, switched
   off or changed, it is put back; the rest of the file and its comments stay. There is no switch to turn it
@@ -438,7 +439,43 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   fallback mode in your profile (Settings say why).
 - **Everything logged:** *What Ace did* (each action with undo) and the *Log* of his runs, the silent ones
   too, with the reason and confidence.
+- **Asks other agents** ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)): when a fact is missing, Ace asks
+  another Hermes profile in the background and goes on once the answer is there. No card, no chat. *Full*: on his
+  own; *Normal*: when you ask for it, or after your tap on his proposal; *Cautious*: never. The helper only reads;
+  a tool that changes something asks **you** first (inbox and push, *once* or *deny*). Hermes waits 5 minutes by default; after that nothing
+  is executed, and the request stays in the inbox, unread, with **Ask again**, which leads to a new approval. *Settings → Ace → Questions to
+  other agents* sets the limits (0 per day switches it off), the *Log* shows question, answer, duration and what Ace
+  did with it. Try it: `/demo?bot=helper`.
+- **Project:** *Settings → Ace → Project* is where his cards, drafts, chats and questions go when he names no other
+  one. When that project was archived or deleted, he creates nothing without naming one until you choose again.
 - **Name:** one setting (default "Ace"); the Chat tab, Settings and push use it.
+
+## Agents (Hermes profiles and their default model)
+
+**Settings → Agents** lists every profile of the Hermes home: the main one, Ace's, the bot profiles and
+leftovers, each with its kind, a line about it (profile description or the first line of `SOUL.md`), the last
+session and its **default model** on the right. Decision: [ADR 0040](decisions/0040-agents-settings-profile-model-defaults.md).
+
+![Settings → Agents: every Hermes profile with its default model](images/agents/chromium/agents-desktop-light.png)
+
+- **The list is the chat's list:** the picker shows Hermes' live `model.options` for that profile, so a new model
+  (e.g. one Hermes' static bot catalog does not know yet) can be made a profile's default at once.
+- **Custom model ID:** *Eigene Modell-ID …* takes an id and a provider the list does not show; a profile the
+  gateway cannot list models for gets only that.
+- **Written by Hermes:** `hermes config set model.provider/model.default` in that profile, read back, with
+  **undo** next to the row. Ace's row is the same value as the model in Settings → Ace.
+- **Profile lifecycle and SOUL** ([ADR 0042](decisions/0042-agents-profile-lifecycle-and-soul.md)): a row's **…**
+  menu (bottom sheet on the phone) changes the description, **renames** (Hermes moves sessions, memory, gateway
+  service and wrapper; bot labels follow), **deletes** after a confirmation that names what goes (sessions, memory
+  files, skills, cron jobs, the labels that lose their bot) and an **export backup** first (`hermes profile export`,
+  without credentials), or opens the **SOUL editor** (plain text; refused if the file changed since it was loaded;
+  the saved change shows as a line diff). *Neues Profil* creates one (`hermes profile create --no-alias`, a line
+  about it, optionally its default model). Every write shows with **undo** (create ↔ delete, rename back, old
+  description, the SOUL before, delete ↔ import of the backup); *Backups gelöschter Profile* restores one later.
+- The served profile and Ace's are never renamed or deleted here; Ace's SOUL is read-only (his own rules stay in
+  Settings → Ace). Bot profiles stay off the board (ADR 0020).
+
+![Settings → Agents: SOUL saved, its diff and undo](images/agents-lifecycle/chromium/lifecycle-soul-desktop-light.png)
 
 ## Plugins
 
@@ -488,6 +525,13 @@ connection, no Paseo package loaded, no chips, inbox filter, push switch, librar
   paseo-multi-account (with the number of accounts), and per profile the MCP entry, the bridge and the skill —
   green, or with the reason and a *Set up* button where Agentbox UI can do it (`paseo plugin install
   github:MaxGierlachowski/paseo-mcp`, retrying the bridge).
+- **Settings → Paseo** (while the plugin is on; [ADR 0041](decisions/0041-plugin-settings-sections-and-paseo-config.md)):
+  providers on/off, the **default model** per provider (Paseo's catalog for it, or a custom model ID with a label),
+  the custom models (`additionalModels`) with remove, and the agent switches (stop idle runtimes, resume on start,
+  archive after merge). Written through Paseo's own config API, applied live, with a backup of `config.json` and
+  undo; relay, credentials and launch options stay in Paseo.
+
+  ![Settings → Paseo](images/paseo-settings/chromium/paseo-settings-desktop-light.png)
 
 ### Mails
 

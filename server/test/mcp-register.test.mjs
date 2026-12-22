@@ -31,6 +31,13 @@ function world() {
   const research = path.join(home, 'profiles', 'research');
   fs.mkdirSync(work, { recursive: true });
   fs.mkdirSync(research, { recursive: true }); // no config.yaml yet
+  fs.writeFileSync(path.join(research, 'SOUL.md'), 'Research.\n'); // a profile for Hermes all the same
+  // Deleted in Hermes (tombstone), its shell left behind; and a directory without any identity file: never written.
+  fs.mkdirSync(path.join(home, 'profiles', 'gone'), { recursive: true });
+  fs.mkdirSync(path.join(home, 'profiles', '.deleted'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'profiles', '.deleted', 'gone'), 'x');
+  fs.writeFileSync(path.join(home, 'profiles', 'gone', 'SOUL.md'), 'Old.\n');
+  fs.mkdirSync(path.join(home, 'profiles', 'heartbeat', 'cron'), { recursive: true });
   fs.writeFileSync(path.join(home, 'config.yaml'), MAIN);
   fs.writeFileSync(path.join(work, 'config.yaml'), WORK);
   return { root, home, work, research };
@@ -51,6 +58,8 @@ test('every profile gets the entry with its own home; comments and other servers
     assert.deepEqual(servers(w.home)[SERVER_NAME], { command: '/usr/bin/node', args: [BIN, 'mcp'], env: { AGENTBOX_UI_MCP_HERMES_HOME: w.home, AGENTBOX_UI_MCP_PROFILE: 'default' } });
     assert.deepEqual(servers(w.work)[SERVER_NAME].env, { AGENTBOX_UI_MCP_HERMES_HOME: w.work, AGENTBOX_UI_MCP_PROFILE: 'work' });
     assert.deepEqual(servers(w.research)[SERVER_NAME].env.AGENTBOX_UI_MCP_PROFILE, 'research', 'a profile without config.yaml gets one');
+    assert.ok(!fs.existsSync(path.join(w.home, 'profiles', 'gone', 'config.yaml')), 'a profile Hermes deleted is not brought back');
+    assert.ok(!fs.existsSync(path.join(w.home, 'profiles', 'heartbeat', 'config.yaml')), 'a directory without identity files is no profile');
     assert.ok(!JSON.stringify(servers(w.home)[SERVER_NAME]).match(/token|http:/i), 'no URL, no token in config.yaml');
   } finally { fs.rmSync(w.root, { recursive: true, force: true }); }
 });

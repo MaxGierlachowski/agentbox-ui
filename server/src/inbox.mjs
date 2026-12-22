@@ -32,7 +32,8 @@ export class Inbox extends EventEmitter {
 
   prune() {
     const cut = Date.now() / 1000 - this.maxDays * 86400;
-    this.items = this.items.filter((x) => x.at >= cut).sort((a, b) => b.at - a.at).slice(0, this.maxItems);
+    this.items = this.items.filter((x) => x.at >= cut).sort((a, b) => b.at - a.at) // An approval of a helper that ran out (ADR 0043) is not pushed out by newer entries, only by age.
+      .filter((x, i) => i < this.maxItems || (!!x.helper?.expired && !x.helper.expired.asked));
     this.byId = new Map(this.items.map((x) => [x.id, x]));
   }
 

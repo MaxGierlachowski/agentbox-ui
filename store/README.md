@@ -1,7 +1,10 @@
 # store/ – App Store and Google Play material
 
-Everything needed to fill in App Store Connect and the Play Console for the mobile app
-(`app/`), except screenshots. Nothing here is uploaded automatically; copy the texts in by hand.
+Everything needed to fill in App Store Connect and the Play Console for the mobile app (`app/`): texts,
+graphics and screenshots (`screenshots/<device>/<locale>/`). The manual workflow **Store listing** uploads
+them through the store APIs (`scripts/upload-*.mjs`, settings in `store.json`, see
+[docs/releasing.md](../docs/releasing.md#store-listing-upload)); the forms the APIs don't cover are filled
+in by hand from the files below.
 
 The working name is **Agentbox UI** (store title pattern `<Name> for Hermes Agent` / `<Name> für Hermes
 Agent`). Each file sets the store-visible name in one place (marked there); the other texts say "the
@@ -148,4 +151,4 @@ It exits with status 1 if any field is over its limit.
   App access text link to it.
 - Publish `../site/` (merge to `main`; the Pages workflow copies it) and open both URLs once.
 - Store build without Firebase (`GOOGLE_SERVICES_JSON` / `GOOGLE_SERVICES_PLIST` unset): the privacy
-  answers assume it. `AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION` stays `true`.
+  answers assume it. `AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION` stays `false` (export compliance answered, France excluded; `apple/app-privacy.md` §2).

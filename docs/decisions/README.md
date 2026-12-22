@@ -7,7 +7,7 @@ supersedes it and says so.
 | # | Decision | Status |
 |---|---|---|
 | [0001](0001-iroh-instead-of-tunnels.md) | iroh for remote access instead of tunnels | Accepted |
-| [0002](0002-paseo-integration-read-only.md) | Paseo integration is read-only (except answering permissions) | Accepted |
+| [0002](0002-paseo-integration-read-only.md) | Paseo integration is read-only (except answering permissions) | Accepted (amended by 0041) |
 | [0003](0003-native-app-expo-with-native-iroh.md) | Native mobile app with Expo and a native iroh client (UniFFI) | Accepted |
 | [0004](0004-tauri-option.md) | Tauri 2 as an option for desktop or a universal app | Open (see 0012) |
 | [0005](0005-headless-backend-standalone-ui.md) | Headless backend and a standalone static UI | Accepted (UI: see 0023) |
@@ -45,6 +45,10 @@ supersedes it and says so.
 | [0037](0037-ace-as-an-assistant-built-in-policy.md) | Ace as an assistant: built-in non-negotiable post policy and authority, action buttons on posts, local Hermes administration, data-source overrides; addendum 0.12.1: questions bypass the budget, learned rules checked, verbatim relay, Agentbox UI administration, rules in the UI language, tool-less dry runs | Accepted |
 | [0038](0038-projects-and-labels.md) | Projects and labels: Hermes Projects of the main profile split the board (chats run in the project folder), one label per card, a label's bot profile gets the card by `delegate_task` through the agentbox-labels delegation backend | Accepted |
 | [0039](0039-updating-a-self-hosted-backend.md) | Updating a self-hosted backend: `agentbox-ui update` fast-forwards a git checkout to the newest published release, installs, builds, restarts (rollback on failure); a daily check puts new releases into the inbox; unattended updates through the OS scheduler | Accepted |
+| [0040](0040-agents-settings-profile-model-defaults.md) | Settings → Agents: the Hermes profiles and their default model | Accepted |
+| [0041](0041-plugin-settings-sections-and-paseo-config.md) | Plugins add Settings sections; Settings → Paseo writes Paseo's config through its API | Accepted |
+| [0042](0042-agents-profile-lifecycle-and-soul.md) | Settings → Agents: create, rename, delete Hermes profiles and edit their SOUL | Accepted |
+| [0043](0043-ace-asks-a-hidden-helper.md) | Ace asks a hidden, read-only helper in another profile and picks the project of what he creates | Accepted |
 
 ## Adding a record
 

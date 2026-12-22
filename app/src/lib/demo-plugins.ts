@@ -41,6 +41,8 @@ type Demo = {
   agents?: (o: { L: (en: string, de: string) => string; T: number }) => unknown
   /** Status per building block on the plugin's settings page while it runs (PluginInfo.checks); an action flips its check to ok. */
   checks?: (o: { L: (en: string, de: string) => string }) => PluginCheck[]
+  /** Settings sections of its own (ADR 0041), as the host part returns them. */
+  sections?: () => unknown[]
 }
 /** Switched on (true) or off (false): the plugin's agent source comes or goes; `build` makes its demo data. */
 export type DemoAgentsHook = (plugin: string, on: boolean, build: NonNullable<Demo['agents']>) => void
@@ -205,9 +207,12 @@ export function createDemoPlugins(opts: {
         if (probe.status) ctx.status('ok', probe.status)
         // Its building blocks (PluginInfo.checks); a fix takes a moment, then the block is ok.
         const checks = b.demo.checks?.({ L }) ?? []
+        // Its own Settings sections (ADR 0041), e.g. Settings → Paseo against an in-memory daemon.
+        const sections = b.demo.sections?.() ?? []
         return {
           stop: async () => { opts.onAgents?.(id, false, build) },
           checks: () => checks,
+          sections,
           fix: async (check: string) => {
             await new Promise((res) => setTimeout(res, b.demo.delayMs?.check ?? 1200))
             const c = checks.find((x) => x.id === check)
