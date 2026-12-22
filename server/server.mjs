@@ -1236,6 +1236,7 @@ function botView(q) {
     proposal: b.proposal || null,
     choices: postChoices(b),
     ...(b.details ? { details: b.details } : {}),
+    ...(b.chatContext != null ? { opensChat: true } : {}),
     ...(b.done ? { done: b.done } : {}),
     ...(b.withdrawn ? { withdrawn: b.withdrawn } : {}),
     laterMinutes: LATER_MINUTES,
@@ -1998,7 +1999,7 @@ async function botUndo(a) {
 }
 
 /** A post in the Chat tab: a feed entry of its own (no session until the user replies), and a push. */
-function botPost({ name, involve, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason, heldAt = null }) {
+function botPost({ name, involve, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason, heldAt = null, chatContext = null }) {
   const id = `${BOT_POST}${crypto.randomUUID()}`;
   // A run after an approval ran out: the post itself says what was not executed, and the inbox entry is read then.
   const lapsed = runId ? consults?.list.find((c) => c.runs.includes(runId) && c.requests.some((r) => r.state === 'expired')) : null;
@@ -2008,7 +2009,7 @@ function botPost({ name, involve, message, details, cardId, cardTitle, proposal,
   }
   // The full text, never cut (0.12.0); the feed shows it collapsed with "Mehr anzeigen".
   // heldAt: a proposal the daily budget held back since then (0.12.1), shown now.
-  quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), ...(heldAt ? { heldAt } : {}), actions, runId, reason, state: null } });
+  quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), ...(heldAt ? { heldAt } : {}), ...(chatContext != null ? { chatContext } : {}), actions, runId, reason, state: null } });
   broadcast('quick', botPostItem(id));
   if (push) notify({ category: 'systemBot', source: 'hermes', urgent: involve === 'ask', title: name, body: truncate(message, 160), tag: `sysbot:${id}`, url: `#/chat/${encodeURIComponent(id)}`, ttl: 86400 });
   console.log(`system-bot: ${name} ${involve}: "${truncate(message, 100)}"${push ? '' : ' (quiet)'}`);
@@ -2393,6 +2394,22 @@ async function botPostChoice(id, choice, actor, arg = null) {
   return { status: 200, item };
 }
 
+/**
+ * A question from a script (POST /api/system-bot/posts): { message, details?, context?, urgent? } becomes one post of the
+ * bot that asks the user. `context` is not shown; it goes to the chat the user's reply opens.
+ */
+async function scriptAskPost(body) {
+  const fields = { message: 4000, details: 8000, context: 4000 };
+  for (const [name, max] of Object.entries(fields)) {
+    const v = body?.[name];
+    if (v != null && (typeof v !== 'string' || v.length > max)) return { status: 400, body: { error: `${name}: a string of at most ${max} characters` } };
+  }
+  const message = String(body?.message || '').trim();
+  if (!message) return { status: 400, body: { error: 'message is required' } };
+  const id = await systemBot.postScriptAsk({ message, details: body.details || null, chatContext: body.context || '', urgent: body.urgent === true });
+  return { status: 201, body: { id } };
+}
+
 /** Whether a post still waits for the user besides its buttons: Ace is answering, or his last answer asks something. */
 function botPostWaits(id) {
   const c = systemBot.convo(id);
@@ -2407,7 +2424,8 @@ function botPostWaits(id) {
  * Chat-tab chat with Hermes instead (handoffBotPost).
  */
 async function replyToBotPost(id, body) {
-  if (body.handoff) return handoffBotPost(id, body);
+  // A script's question is always answered in a normal chat: the script's context goes there.
+  if (body.handoff || quick.get(id).bot?.chatContext != null) return handoffBotPost(id, body);
   const text = String(body.text || '').trim();
   if (!text) throw Object.assign(new Error('text required (images and files go to a normal chat: handoff)'), { status: 400 });
   if (systemBot.convo(id)?.running) throw Object.assign(new Error(`${settings.systemBot.name} is still answering`), { status: 409 });
@@ -2465,7 +2483,7 @@ async function handoffBotPost(id, body) {
   const q = quick.get(id);
   const b = q.bot || {};
   const name = settings.systemBot.name;
-  const ctx = [BOT_REPLY_OPEN(name), q.text, ...(b.cardId ? [`(About the board card "${b.cardTitle || sessionTitle(b.cardId) || ''}", id ${b.cardId}.)`] : []), BOT_REPLY_CLOSE].join('\n');
+  const ctx = [BOT_REPLY_OPEN(name), q.text, ...(b.cardId ? [`(About the board card "${b.cardTitle || sessionTitle(b.cardId) || ''}", id ${b.cardId}.)`] : []), ...(b.chatContext ? [b.chatContext] : []), BOT_REPLY_CLOSE].join('\n');
   const { id: sid } = await gateway.createSession(chatModel({}));
   quick.add(sid, { createdAt: q.createdAt, text: q.text, author: BOT_ACTOR, bot: { ...b, from: id } });
   snoozes.clear(id);
@@ -3176,6 +3194,11 @@ const server = http.createServer(async (req, res) => {
         if (!systemBot.removeRule(m[1])) return send(res, 404, { error: 'not found' });
         console.log(`system-bot: rule removed (${actor})`);
         return send(res, 200, botStatusView());
+      }
+      if (p === '/api/system-bot/posts' && req.method === 'POST') {
+        const r = await scriptAskPost(await readJson(req));
+        if (r.status === 201) console.log(`system-bot: question from a script (${actor})`);
+        return send(res, r.status, r.body);
       }
       // Posts the daily budget held back (0.12.1): show one now (POST), or drop it (DELETE).
       if ((m = p.match(/^\/api\/system-bot\/pending\/([0-9a-f-]{36})$/)) && (req.method === 'POST' || req.method === 'DELETE')) {
