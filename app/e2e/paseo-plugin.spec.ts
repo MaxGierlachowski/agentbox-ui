@@ -125,7 +125,7 @@ test('desktop: ?paseo=on starts with it on; ?plugins=off&paseo=on has it as the 
   await expect(page.locator('[role=tab][data-testid^="tab-plugin:"]')).toHaveCount(0)
 })
 
-test('phone: off by default; on (?paseo=on), its agents and pane, no Plugins tab for a tab-less plugin, its settings page', async ({ browser }, info) => {
+test('phone: off by default; on (?paseo=on), its agents and pane, no plugin row for a tab-less plugin, its settings page', async ({ browser }, info) => {
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   const errors = watchErrors(page)
   await page.goto('/demo?plugins=off&paseo=off')
@@ -143,7 +143,12 @@ test('phone: off by default; on (?paseo=on), its agents and pane, no Plugins tab
   await p.goto('/demo?plugins=off&paseo=on')
   await expect(visible(p, 'agent-chip-paseo').first()).toBeVisible()
   const tabs = await p.locator('[role=tab][data-testid^="tab-"]').evaluateAll((els) => els.filter((e) => (e as HTMLElement).offsetParent).map((e) => e.getAttribute('data-testid')))
-  expect(tabs).toEqual(['tab-board', 'tab-chat', 'tab-inbox', 'tab-library'])
+  // A plugin without tabs adds none: the bar is the four home tabs and More (ADR 0044), whose sheet has no plugin row.
+  expect(tabs).toEqual(['tab-board', 'tab-chat', 'tab-inbox', 'tab-library', 'tab-more'])
+  await p.getByTestId('tab-more').tap()
+  await expect(p.getByTestId('more-sheet-artifacts')).toBeVisible()
+  await expect(p.locator('[data-testid^="more-sheet-plugin:"]')).toHaveCount(0)
+  await p.getByTestId('more-sheet-scrim').tap({ position: { x: 195, y: 100 } })
   await p.getByText(SITE).filter({ visible: true }).first().tap()
   await p.getByRole('button', { name: 'Agents' }).filter({ visible: true }).first().tap()
   await expect(p.getByText('Fix Astro build').filter({ visible: true }).first()).toBeVisible()

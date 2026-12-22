@@ -259,7 +259,7 @@ flowchart LR
 - `core.mjs` has no Node imports: `host.mjs` connects it to files, crypto, the gateway, inbox, push and
   HTTP; the app's demo mode connects it to memory (`app/src/lib/demo-plugins.ts`).
 - Views are JSON (`shared/plugins.ts`, `viewVersion` 1). The app has one tab list (`lib/tabs.ts`) for the
-  bottom bar (plugin tabs gathered in its Plugins sheet, `lib/bottom-bar.ts`), the header, ⌘5–⌘9 and the palette; a plugin item opens in the split pane (desktop) or as
+  bottom bar (the Artifacts tab and plugin tabs gathered in its More sheet, `lib/bottom-bar.ts`), the header, ⌘5–⌘9 and the palette; a plugin item opens in the split pane (desktop) or as
   `/plugin/<id>/<item>` (phone).
 
 ## Caches

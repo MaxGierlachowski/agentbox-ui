@@ -43,6 +43,14 @@ measure it. Rules first; the numbers of the performance pass from 2026-12 at the
   props, state or hook results. Reanimated shared values only in worklets, effects and handlers. A component
   the compiler cannot handle is left as it was (no error); `'use no memo'` opts one out on purpose.
 
+### Artifacts (ADR 0044)
+- The tab mounts on its first visit and then stays mounted, hidden in `<Activity>` like the other tabs; its data
+  reloads only on its own events (`artifacts`, the chats it shows), at most once a second.
+- The grid is a virtualized `FlatList` (`numColumns` from the view's own width, `windowSize={7}`); a thumbnail
+  is fetched when its card mounts, so only cards near the screen load images. Pages of 60 by the backend's cursor.
+- The backend index works in 8 ms slices and answers from a per-version cache: 12–18 ms cold, about 1 ms warm on
+  49 000 sessions / 280 000 messages (`node server/scripts/bench-artifacts.mjs`).
+
 ### Web and the desktop app
 - Hidden tabs cost layout, not only React: keep off-screen DOM small (virtualized lists, small windows).
 - Don't use `content-visibility` on cards: its paint containment cuts off shadows and focus rings.
@@ -57,7 +65,7 @@ render twice.
   in `globalThis.__hkPerf` and as `[perf] tab:<id> <ms>` lines in the console / logcat. Off otherwise.
 - **Web**: `npm run build`, then in `app/`:
   `node scripts/measure-tabs.mjs --engine chromium|webkit --layout phone|desktop [--cpu 4] [--cycles 8]`.
-  Board → Chat → Inbox → Skills & MCPs → (phone: Plugins sheet →) a plugin tab → Board; first visit and
+  Board → Chat → Inbox → Skills & MCPs → (phone: More sheet →) a plugin tab → Board; first visit and
   warm median / p90. `--renders` also counts the components rendered per switch (a minimal React DevTools
   hook; its timings are not comparable). `--cpu 4` (Chromium) is roughly a mid-range phone.
 - **Android**: a release APK on a device or emulator, then

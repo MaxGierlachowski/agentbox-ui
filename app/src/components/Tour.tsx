@@ -65,8 +65,8 @@ function Overlay({ step }: { step: number }) {
   const shown = useRef(false)
   const v = useRef({ x: new Animated.Value(0), y: new Animated.Value(0), w: new Animated.Value(0), h: new Animated.Value(0), left: new Animated.Value(0), edge: new Animated.Value(0), enter: new Animated.Value(0) }).current
   const last = step === STEPS.length - 1
-  // The fifth step points at the first plugin tab (the phone's "Plugins" tab), without plugins at Settings.
-  const ids = (s: number) => (STEPS[s].target === 'plugins' ? ['tab-plugins', ...tabs.filter((x) => x.plugin).map((x) => `tab-${x.id}`), 'header-settings'] : [STEPS[s].target])
+  // The fifth step points at the phone's "More" tab (artifacts and plugin tabs), on the desktop at the first plugin tab, without plugins at Settings.
+  const ids = (s: number) => (STEPS[s].target === 'plugins' ? ['tab-more', ...tabs.filter((x) => x.plugin).map((x) => `tab-${x.id}`), 'header-settings'] : [STEPS[s].target])
 
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setReduced).catch(() => {}) }, [])
   // Measure the tab (again on resize / rotation); a tab that is not laid out yet is tried a few times.

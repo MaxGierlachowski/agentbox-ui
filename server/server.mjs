@@ -27,9 +27,10 @@ import { HermesGateway } from './src/hermes-ws.mjs';
 import { Remote } from './src/remote.mjs';
 import { Devices } from './src/devices.mjs';
 import { createImageResolver, real, sendFile } from './src/local-files.mjs';
-import { extractMediaTags, mediaKind } from './src/media-tags.mjs';
+import { mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
 import { fileRefKeys } from '../shared/file-refs.ts';
+import { ArtifactIndex, KINDS as ARTIFACT_KINDS, deliveredFiles, toolFiles } from './src/artifacts.mjs';
 import { Inbox } from './src/inbox.mjs';
 import { Push } from './src/push.mjs';
 import { parseNotify, readNotifyBody } from './src/notify.mjs';
@@ -89,6 +90,8 @@ const SYSTEM_SOURCES = new Set(['cron', 'tool', 'subagent', 'oneshot', 'webhook'
 const WEB_DIST = cfg.uiDir;
 
 const store = new Store(path.join(HERMES_HOME, 'state.db'));
+// Artifacts of all chats (ADR 0044, src/artifacts.mjs): an index in our own data dir, one per Hermes profile.
+const artifacts = new ArtifactIndex({ file: path.join(cfg.dataDir, 'artifacts', `${profileOf(HERMES_HOME)}.db`), store, files, source: store.path });
 // Hermes' own child agents (delegate_task, terminal `hermes chat`): always there, part of the core.
 const hermesAgents = new HermesAgents({ store, hermesHome: HERMES_HOME });
 // Agents of other tools, registered by bundled plugins while they are on (ADR 0033, src/agent-sources.mjs).
@@ -416,7 +419,7 @@ function toCard(row) {
   else if (limit && autoColumn === 'doing') activity = `⏳ ${agentNote || t('limitNote', { title: limit.agentTitle })}`;
   else if (autoColumn === 'doing') activity = lv?.activity || row.last_activity_description || (row.message_count ? t('working') : t('starting'));
   else if (eventActivity(row)) activity = eventActivity(row);
-  else if (row.last_assistant) activity = `💬 ${clip(extractMediaTags(row.last_assistant).text, 180)}`;
+  else if (row.last_assistant) activity = `💬 ${clip(deliveredFiles(row.last_assistant).text, 180)}`;
   else if (row.last_activity_description) activity = row.last_activity_description;
   const prompt = cleanPrompt(row.first_prompt);
   const running = autoColumn === 'doing' || ((!!agentNote || wake || !!limit) && column === 'doing');
@@ -446,6 +449,8 @@ function toCard(row) {
     ...snoozeFields(row.id),
     ...(archives.get(row.id) ? { archivedAt: archives.get(row.id).at } : {}),
     ...(quick.has(row.id) ? { quick: true } : {}),
+    // Delivered artifacts of the chat (ADR 0044): the count on its header button, no request per card.
+    ...(artifacts.countFor(row.id) ? { artifacts: artifacts.countFor(row.id) } : {}),
     ...placeFields(row.id, row.cwd),
   };
 }
@@ -707,6 +712,7 @@ function poll() {
       const parent = hermesAgents.parentOf(id);
       if (parent) changed.push(parent);
     }
+    artifacts.kick([...new Set(changed)]);
     for (const id of new Set(changed)) {
       const row = store.getSession(id);
       if (row && (row.admitted || row.leased) && !SYSTEM_SOURCES.has(row.source)) follow(id);
@@ -836,9 +842,10 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
     const msg = { id: r.id, role: r.role, text: r.content, ts: r.timestamp, attachments: [] };
     // Files Hermes sends along with a reply (Slack shows them as attachments); only these exact files
     // become readable through /api/hermes-file, nothing else in their directories.
-    const { text, paths } = extractMediaTags(msg.text);
+    // ::preview{file="…"} directives (Hermes' desktop app shows the file there) are handed over the same way.
+    const { text, media: paths, previews } = deliveredFiles(msg.text);
     msg.text = text;
-    for (const file of paths) msg.attachments.push(fileAttachment({ kind: mediaKind(file), path: file }, id));
+    for (const file of [...paths, ...previews]) msg.attachments.push(fileAttachment({ kind: mediaKind(file), path: file }, id));
     // Paths and file:// links in the reply: chips for the ones that exist and may be opened.
     const found = fileInfos(id, fileRefKeys(text));
     if (found.length) msg.files = found;
@@ -903,9 +910,12 @@ function sessionRefs(id) {
     if (r.role === 'user') {
       for (const f of parseUserMessage(text, { kind: r.display_kind, meta: r.display_metadata }).files || []) if (f.path) keys.set(f.path, true);
     } else if (r.role === 'assistant') {
-      for (const p of extractMediaTags(text).paths) keys.set(p, true);
+      const d = deliveredFiles(text);
+      for (const p of [...d.media, ...d.previews]) keys.set(p, true);
+      // Files its tool calls opened (desktop_preview) or wrote (write_file): artifacts of the chat (ADR 0044).
+      for (const f of toolFiles(r.tool_calls)) if (!keys.has(f.key)) keys.set(f.key, false);
     }
-    for (const k of fileRefKeys(r.role === 'assistant' ? extractMediaTags(text).text : text)) if (!keys.has(k)) keys.set(k, false);
+    for (const k of fileRefKeys(r.role === 'assistant' ? deliveredFiles(text).text : text)) if (!keys.has(k)) keys.set(k, false);
   }
   if (sessionRefCache.size > 200) sessionRefCache.delete(sessionRefCache.keys().next().value);
   sessionRefCache.set(id, { stamp, keys });
@@ -920,6 +930,65 @@ function fileInfo(sessionId, key, { explicit = false } = {}) {
   return { key, path: f.path, name: f.name, size: f.size, mtime: Math.floor(f.mtimeMs / 1000), mime: f.mime, url: fileUrl(sessionId, key), preview: files.previewable(f) };
 }
 const fileInfos = (sessionId, keys) => keys.map((k) => fileInfo(sessionId, k)).filter(Boolean);
+
+// ---------- artifacts (ADR 0044) ----------
+// The chats whose artifacts may show: this profile's (ADR 0020), no hidden rows, no child sessions, nothing of the
+// system bot (its own runs, its helpers' questions, ADR 0032/0043). Archived ones stay (marked). `project`: ADR 0038.
+function artifactChats({ project = null } = {}) {
+  const out = new Map();
+  for (const s of artifacts.sessions()) {
+    if (s.hidden || s.parent || (s.profile && s.profile !== PROFILE)) continue;
+    if (systemBot?.isOwn(s.id) || consults?.owns(s.id)) continue;
+    if (project && placeFields(s.id, s.cwd).project !== project) continue;
+    out.set(s.id, s);
+  }
+  return out;
+}
+
+function artifactChat(s, c) {
+  return {
+    id: s.id, title: s.title || clip(cleanPrompt(s.first_prompt || ''), 70) || t('newSession'), msgId: c.msgId, firstMsgId: c.firstMsgId, at: c.at,
+    ...(quick.has(s.id) ? { quick: true } : {}), ...(s.archived || archives.get(s.id) ? { archived: true } : {}),
+  };
+}
+
+/** GET /api/artifacts: one page (shared/types.ts ArtifactPage). Files are served by the chat's own file endpoint. */
+function artifactPage(params) {
+  const project = params.get('project') || null;
+  const chats = artifactChats({ project });
+  const scope = params.get('scope') === 'all' ? 'all' : 'delivered';
+  const kind = ARTIFACT_KINDS.includes(params.get('kind')) ? params.get('kind') : null;
+  const r = artifacts.query({
+    visible: [...chats.keys()], session: params.get('session') || null, kind, scope,
+    q: (params.get('q') || '').slice(0, 200), cursor: params.get('cursor'), limit: Number(params.get('limit')) || 60,
+  });
+  const items = r.items.map((a) => {
+    const named = a.chats.filter((c) => chats.has(c.id));
+    // The file comes through a chat that names it: one that attached it itself first (it may lie outside the roots).
+    const via = named.find((c) => c.explicit) || named[0];
+    let file = null;
+    let status = a.status;
+    // Checked again for the page (a few stats): a file that went or came back shows so at once.
+    if (via) {
+      file = fileInfo(via.id, via.key, { explicit: via.explicit });
+      if (!file && status === 'ok') artifacts.markMissing(a.path);
+      if (file && status === 'missing') artifacts.markRecheck(a.path);
+      status = file ? 'ok' : 'missing';
+    }
+    return {
+      id: a.path, path: a.path, name: a.name, kind: a.kind, status, size: status === 'ok' ? (file?.size ?? a.size) : null,
+      mtime: file?.mtime ?? (a.mtime ? Math.floor(a.mtime) : null), mime: file?.mime ?? a.mime, at: a.at, delivered: a.delivered,
+      ...(file ? { file } : {}),
+      chats: named.slice(0, 5).map((c) => artifactChat(chats.get(c.id), c)), chatCount: named.length,
+    };
+  });
+  return { items, nextCursor: r.nextCursor, counts: r.counts, index: artifacts.status() };
+}
+artifacts.on('change', (ids) => {
+  // Counts on the cards follow (toCard), and open artifact views reload.
+  for (const id of ids) pushCard(id);
+  broadcast('artifacts', { ids: ids.slice(0, 200), index: artifacts.status() });
+});
 
 // ---------- sending ----------
 async function sendPrompt(id, { text = '', images = [], audio = null, files = [] }) {
@@ -2894,6 +2963,7 @@ const server = http.createServer(async (req, res) => {
       return sendFile(req, res, { file: f.file, type, size: f.size, mtimeMs: f.mtimeMs }, { ...safe, 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Content-Security-Policy': csp });
     }
 
+    if (p === '/api/artifacts' && req.method === 'GET') return send(res, 200, artifactPage(url.searchParams));
     if (p === '/api/search' && req.method === 'GET') {
       const q = (url.searchParams.get('q') || '').slice(0, 200);
       const { title, content } = store.search(q, { includeArchived: url.searchParams.get('archived') === '1', limit: 30 });
@@ -3548,6 +3618,7 @@ server.listen(PORT, HOST, () => {
   syncIrohAccess();
   remote.start();
   hermesAgents.scan();
+  artifacts.start();
   // Snoozes that fell due while the backend was down end now; then one timer for the next (ADR 0026).
   snoozes.start();
   if (library) { library.on('change', (d) => broadcast('library', d)); library.start(); }

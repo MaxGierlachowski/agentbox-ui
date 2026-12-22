@@ -16,7 +16,7 @@ const session = (id, title) => ({
 })
 
 /**
- * @param {{ bootId: string, build: string | null, heartbeatMs: number, title: string, streams: number, sessionLoads: number }} server
+ * @param {{ bootId: string, build: string | null, heartbeatMs: number, title: string, streams: number, sessionLoads: number, seen?: string[], route?: (p: string, q: URLSearchParams, json: (body: unknown) => void) => boolean, sessions?: object[] }} server
  * @param {string} testDir the e2e folder; the export is ../dist-web
  * @returns {Promise<{ origin: string, openStreams: () => number, endStreams: () => void, close: () => Promise<void> }>}
  */
@@ -29,6 +29,9 @@ export async function startBackend(server, testDir) {
   const backend = http.createServer((req, res) => {
     const p = new URL(req.url || '/', 'http://x').pathname
     const json = (body) => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(body)) }
+    // Optional (artifacts.spec.ts): every request path is recorded, and a test's own routes answer first.
+    server.seen?.push(p)
+    if (server.route?.(p, new URL(req.url || '/', 'http://x').searchParams, json)) return
     switch (p) {
       case '/api/events': {
         server.streams++
@@ -41,7 +44,7 @@ export async function startBackend(server, testDir) {
       }
       case '/api/sessions':
         server.sessionLoads++
-        return json({ sessions: [session('s1', server.title), session('s2', 'Logs vom Staging-Deploy prüfen')], nextCursor: null, gateway: true })
+        return json({ sessions: server.sessions ?? [session('s1', server.title), session('s2', 'Logs vom Staging-Deploy prüfen')], nextCursor: null, gateway: true })
       case '/api/quick': return json({ items: [], nextCursor: null, profile: null, gateway: true })
       case '/api/inbox': return json({ open: [], items: [], unread: 0, paseo: { connected: false, canRespond: false } })
       case '/api/plugins': return json({ plugins: [], viewVersion: 1, enabled: false })

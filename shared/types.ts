@@ -111,6 +111,8 @@ export type Session = {
   pending: PendingPrompt[]
   /** The chat's agents: Hermes' own children and those of plugin agent sources (ADR 0033). */
   agents: AgentChip[]
+  /** Delivered artifacts of the chat (ADR 0044): the count on its header button; missing = none. */
+  artifacts?: number
   /** Why the card stays in Doing / Waiting because of its agents ('' = nothing). */
   agentNote: string
   limit?: SessionLimit
@@ -222,6 +224,24 @@ export type QuickProfile = { id: string; label: string }
 // docs/security.md "Files in chats"). `key` is the path as the message wrote it (shared/file-refs.ts),
 // `url` serves it (preview; `&download=1` as attachment), `text` its first MB as JSON for text previews.
 export type FileInfo = { key: string; path: string; name: string; size: number; mtime: number; mime: string; url: string; preview: boolean }
+
+// ---------- artifacts (ADR 0044) ----------
+/** What the artifact views filter by (server/src/artifacts.mjs KINDS). */
+export type ArtifactKind = 'image' | 'html' | 'pdf' | 'document' | 'table' | 'media' | 'other'
+export const ARTIFACT_KINDS: ArtifactKind[] = ['image', 'html', 'pdf', 'document', 'table', 'media', 'other']
+/** A chat that delivered or named the file: its latest and first message with it. `quick`: a Chat-tab chat (opens there). */
+export type ArtifactChat = { id: string; title: string; msgId: number; firstMsgId: number; at: number; quick?: boolean; archived?: boolean }
+/**
+ * A file of a chat (GET /api/artifacts). One entry per file across all chats; `chats` latest first (up to five of
+ * `chatCount`). `file` only while it exists (status ok): the preview goes through the first chat's file endpoint.
+ */
+export type Artifact = {
+  id: string; path: string; name: string; kind: ArtifactKind; status: 'ok' | 'missing'; size: number | null; mtime: number | null; mime: string | null
+  at: number; delivered: boolean; file?: FileInfo; chats: ArtifactChat[]; chatCount: number
+}
+/** The index while it is built for the first time ("wird aufgebaut"): messages read of all. */
+export type ArtifactIndexState = { state: 'building' | 'ready' | 'off'; scanned: number; total: number }
+export type ArtifactPage = { items: Artifact[]; nextCursor: string | null; counts: Partial<Record<ArtifactKind | 'all', number>>; index: ArtifactIndexState }
 
 export type Attachment = { kind: 'image'; url: string } | { kind: 'audio'; url: string } | { kind: 'file'; name: string; file?: FileInfo }
 
@@ -480,7 +500,7 @@ export type SettingsView = { settings: HermesSettings; systemBot: SystemBotStatu
 export type ModelOptions = { current: { model: string; provider: string | null } | null; providers: { slug: string; name: string; models: string[]; limited?: Record<string, string | null> }[] }
 
 /** A home tab: board, the Chat tab (ADR 0022), inbox, the Skills & MCPs library or a plugin's tab (`plugin:<id>`, shared/plugins.ts). */
-export type Tab = 'board' | 'chat' | 'inbox' | 'library' | `plugin:${string}`
+export type Tab = 'board' | 'chat' | 'inbox' | 'library' | 'artifacts' | `plugin:${string}`
 
 export type AgentPermission = {
   id: string

@@ -187,6 +187,21 @@ export const TOOLS = [
     },
     annotations: { title: 'Dismiss inbox entries', readOnlyHint: false, destructiveHint: true },
   },
+  {
+    name: 'artifact_list',
+    description: 'Find files earlier chats delivered (artifacts: MEDIA attachments, previews, linked documents), newest first: name, kind, path, size, the chat and message that produced it. Searches file names, paths, the text of text files and chat titles. Read-only; it lists files, it does not return their content (read a file with your own file tools).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Search text (partial words work).' },
+        session_id: { type: 'string', description: `Only this chat's artifacts. ${ID_HINT}` },
+        kind: { type: 'string', enum: ['image', 'html', 'pdf', 'document', 'table', 'media', 'other'], description: 'Only this kind of file.' },
+        all_files: { type: 'boolean', description: 'Also files a chat only mentioned or wrote (source code and the like); default false.' },
+        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'Default 20.' },
+      },
+    },
+    annotations: { title: 'Find artifacts of chats', readOnlyHint: true },
+  },
 ];
 
 // ---------- formatting ----------
@@ -496,6 +511,22 @@ export async function runTool(name, args, api) {
       const items = (r.items || []).slice(-limit);
       const a = r.agent || {};
       return `agent ${a.id || id}${a.title ? ` "${one(a.title, 80)}"` : ''} · ${a.state || a.status || '?'}${r.hasOlder ? ' · older entries exist' : ''}\n\n${items.map((it) => `${it.role}${it.toolName ? ` ${it.toolName}` : ''} ${iso(it.ts)}: ${it.role === 'todo' ? (it.todos || []).map((t) => `[${t.done ? 'x' : ' '}] ${t.text}`).join('; ') : cut(it.summary || it.text, it.role === 'tool' ? 300 : 2000)}`).join('\n') || '(empty)'}`;
+    }
+    case 'artifact_list': {
+      const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 100);
+      const qs = new URLSearchParams({ limit: String(limit) });
+      if (args.query && String(args.query).trim()) qs.set('q', String(args.query).trim());
+      if (args.session_id) qs.set('session', String(args.session_id));
+      if (args.kind) qs.set('kind', String(args.kind));
+      if (args.all_files) qs.set('scope', 'all');
+      const r = await api('GET', `/api/artifacts?${qs}`);
+      const building = r.index?.state === 'building' ? `\n(The index is still being built: ${r.index.scanned} of ${r.index.total} messages read; more may follow.)` : '';
+      if (!r.items.length) return `No artifacts match.${building}`;
+      const lines = r.items.map((a) => {
+        const c = a.chats?.[0];
+        return `${a.name} | ${a.kind} | ${a.status === 'missing' ? 'MISSING' : a.size != null ? `${a.size} B` : ''} | ${a.path} | ${c ? `${c.id} #${c.msgId} "${one(c.title, 60)}"${a.chatCount > 1 ? ` (+${a.chatCount - 1} more chats)` : ''}` : ''} | ${iso(a.at)}`;
+      });
+      return `${r.items.length} of ${r.counts?.all ?? r.items.length} artifact(s), newest first. Fields: name | kind | size | path | chat #message "title" | when${building}\n${lines.join('\n')}`;
     }
     case 'inbox_read': {
       const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 200);
