@@ -52,6 +52,10 @@ export const PENDING_DAYS = 7;
 const PENDING_MAX = 30;
 const REJECTED_MAX = 20;
 const IGNORE_CHECK_MS = 3600e3; // how often the ignored-post sweep runs
+// Home Assistant pattern proposals: an external, model-free detector writes a few candidate behaviour patterns
+// to a JSON file (`haProposalsPath`); a sweep turns each new set into one post (see checkHaPatternProposals).
+const HA_PATTERN_CHECK_MS = 6 * 3600e3;
+const HA_PATTERN_KEY = 'ha-pattern-proposal';
 // Gateway refusals in a row before the runs pause, and how long a pause lasts (doubling up to the max).
 export const REFUSALS_TO_PAUSE = 3;
 export const PAUSE_MIN = 15 * 60e3;
@@ -336,13 +340,13 @@ export class SystemBot {
    * @param {(p: {code: string, detail?: string, until: number, count: number}) => void} [o.paused] the runs paused
    *        after gateway refusals in a row (called once per streak: the inbox entry)
    */
-  constructor(dir, { settings, context = async () => ({}), run, undo = () => false, post = () => null, isPosted = () => true, talk = null, review = null, changed = () => {}, sources = () => [], paused = () => {}, fresh = () => null, withdraw = () => false, judgeRule = null, now = () => Date.now(), timers = true, log = (s) => console.log(s) }) {
+  constructor(dir, { settings, context = async () => ({}), run, undo = () => false, post = () => null, isPosted = () => true, talk = null, review = null, changed = () => {}, sources = () => [], paused = () => {}, fresh = () => null, withdraw = () => false, judgeRule = null, now = () => Date.now(), timers = true, log = (s) => console.log(s), haProposalsPath = null }) {
     this.file = path.join(dir, 'system-bot.json');
     // fresh({ cardId, since, involve, keepDone }): why a post about that card is no longer needed (the user wrote
     // there since, the agent goes on, the card is done …) or null; keepDone: the run moved the card to Done itself,
     // so Done does not resolve the post (built-in rule "optional-done"). withdraw(postId, reason): archives an open post.
     // judgeRule(prompt): the model judge of a rule Ace wants to keep (a session without tools), its reply text.
-    Object.assign(this, { settings, contextOf: context, runOne: run, undoOne: undo, postOne: post, isPosted, talkOne: talk, reviewOne: review, changed, sourcesOf: sources, onPaused: paused, freshOf: fresh, withdrawOne: withdraw, judgeOne: judgeRule, now, timers, logLine: log });
+    Object.assign(this, { settings, contextOf: context, runOne: run, undoOne: undo, postOne: post, isPosted, talkOne: talk, reviewOne: review, changed, sourcesOf: sources, onPaused: paused, freshOf: fresh, withdrawOne: withdraw, judgeOne: judgeRule, now, timers, logLine: log, haProposalsPath });
     fs.mkdirSync(dir, { recursive: true });
     try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { this.data = {}; }
     this.data.queue ||= {}; // key -> { events: [...], due }
@@ -372,6 +376,10 @@ export class SystemBot {
     if (timers) {
       this.ignoreTimer = setInterval(() => this.checkIgnored().catch((err) => this.logLine(`system-bot: ignored-post check: ${err.message}`)), IGNORE_CHECK_MS);
       this.ignoreTimer.unref?.();
+      if (haProposalsPath) {
+        this.haPatternTimer = setInterval(() => this.checkHaPatternProposals().catch((err) => this.logLine(`system-bot: ha-pattern check: ${err.message}`)), HA_PATTERN_CHECK_MS);
+        this.haPatternTimer.unref?.();
+      }
     }
   }
 
@@ -873,6 +881,41 @@ export class SystemBot {
     }
     if (due.length) this.save();
     return due.length;
+  }
+
+  /**
+   * Home Assistant pattern proposals -> one model-free confirm/reject post each. Reads `haProposalsPath`
+   * (`{ proposals: [{ entity, kind, action, effect }, ...] }`, written by an external detector). A proposal
+   * without a concrete `action` question and its `effect` is never posted. Confirm/reject is the 👍/👎 reaction;
+   * GET /api/feedback exports it under `ha-pattern-proposal:<entity>:<kind>`. The same proposal never posts
+   * twice. Returns the number of posts made.
+   */
+  async checkHaPatternProposals() {
+    if (!this.haProposalsPath) return 0;
+    let payload;
+    try { payload = JSON.parse(fs.readFileSync(this.haProposalsPath, 'utf8')); } catch { return 0; }
+    const text = (v) => (typeof v === 'string' ? v.trim() : '');
+    const proposals = (Array.isArray(payload?.proposals) ? payload.proposals : [])
+      .filter((p) => text(p?.action) && text(p?.effect));
+    let made = 0;
+    for (const p of proposals) {
+      const key = `${HA_PATTERN_KEY}:${p.entity}:${p.kind}`;
+      const fingerprint = hash(['ha-pattern', p.entity, p.kind, text(p.action)]);
+      if (this.data.fingerprints[fingerprint]) continue;
+      const message = `${text(p.action)}\n${text(p.effect)}\n👍 machen, 👎 verwerfen`;
+      const reason = 'Home Assistant proposal ready for review';
+      const base = { key, types: ['ha_pattern'], title: HA_PATTERN_KEY, involve: 'propose', confidence: 100, reason, actions: 0 };
+      const item = { key, types: ['ha_pattern'], title: HA_PATTERN_KEY, involve: 'propose', message, cardId: null, cardTitle: null, choices: [], acted: [], runId: null, reason, match: null, fingerprint };
+      const limit = this.limit({ key, fingerprint, involve: 'propose', message });
+      if (limit.action === 'refuse') {
+        if (limit.reason === 'budget') this.#hold(item, base);
+        else this.#log({ ...base, outcome: limit.reason, message });
+        continue;
+      }
+      if (await this.#publish(item, base, limit)) made += 1;
+    }
+    if (made) this.save();
+    return made;
   }
 
   /**

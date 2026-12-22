@@ -439,6 +439,11 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
 - **Everything logged:** *What Ace did* (each action with undo) and the *Log* of his runs, the silent ones
   too, with the reason and confidence.
 - **Name:** one setting (default "Ace"); the Chat tab, Settings and push use it.
+- **Home Assistant pattern proposals:** an external, model-free detector can write proposals to
+  `<HERMES_HOME>/state/ha-pattern-proposals.json` (`{ "proposals": [{ "entity", "kind", "action", "effect" }] }`,
+  `action` a yes/no question, `effect` what changes for you). Ace turns each new one into its own post (checked
+  every 6 h, no model call, same budget and dedupe); a proposal missing `action` or `effect` is not posted.
+  👍 confirms, 👎 rejects, read back through `GET /api/feedback` (key `ha-pattern-proposal:<entity>:<kind>`).
 
 ## Plugins
 
