@@ -182,7 +182,7 @@ test('authority: the user is root in every run, conversation, SOUL and skill; bu
   assert.match(c, /The user's explicit word is the approval: do not ask again and never demand proof/);
   assert.match(botSoul('Ace', 'default'), new RegExp(SOUL_BEGIN.replace(/[()]/g, '\\$&')));
   assert.match(ACE_BASICS, /final authority/);
-  assert.deepEqual(BUILTIN_RULES.map((r) => r.id), ['post-policy', 'freshness', 'format', 'aggregate', 'root', 'relay', 'admin', 'optional-done', 'sources']);
+  assert.deepEqual(BUILTIN_RULES.map((r) => r.id), ['post-policy', 'freshness', 'format', 'aggregate', 'root', 'relay', 'admin', 'optional-done', 'done-archive', 'sources']);
   const r = rig();
   assert.equal(r.bot.status().builtin.length, BUILTIN_RULES.length);
   // Generic: no names of people, companies or projects in the built-in text.
@@ -386,7 +386,7 @@ test('hermes admin: config keys with credentials and the bot\'s own guardrails a
 test('replay harness: the dry-run prompt has no tools; the first 8 generic cases with typical answers end as expected', async () => {
   const { replayPrompt, evaluate } = await import('../src/ace-replay.mjs');
   const { cases } = JSON.parse(fs.readFileSync(new URL('./fixtures/ace-replay.json', import.meta.url), 'utf8'));
-  assert.equal(cases.length, 14);
+  assert.equal(cases.length, 19);
   assert.match(replayPrompt(cases[0]), /DRY RUN: this session has no tools at all/);
   // What 0.11.2 answered (a status report, an FYI, a list relayed, a stale question) and what 0.12 expects.
   const canned = {

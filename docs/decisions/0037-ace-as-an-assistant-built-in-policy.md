@@ -2,7 +2,7 @@
 
 - Status: accepted (amends [0032](0032-system-bot.md), [0034](0034-ace-conversations-and-self-improvement.md),
   [0035](0035-ace-least-privilege-own-memory.md), [0007](0007-done-only-by-user.md))
-- Date: 2026-12-18 (addendum 0.12.1 the same day, addendum 0.17.4 on 2026-12-21, below)
+- Date: 2026-12-18 (addendum 0.12.1 the same day, addendum 0.17.4 on 2026-12-21, addendum 0.20.1 on 2026-12-23, below)
 
 ## Context
 
@@ -20,7 +20,7 @@ and they are worded for one setup, so the next setup starts from zero again.
 
 ### 1. Non-negotiable defaults, built in
 
-Seven rules (nine since 0.17.4, the last two from the addenda) ship with Agentbox UI for every setup (`server/src/ace-policy.mjs`, `BUILTIN_RULES`), written
+Seven rules (nine since 0.17.4, ten since 0.20.1, the later ones from the addenda) ship with Agentbox UI for every setup (`server/src/ace-policy.mjs`, `BUILTIN_RULES`), written
 generically:
 
 | id | Rule |
@@ -34,6 +34,7 @@ generically:
 | `sources` | Data sources are read-only; use them to verify outcomes before posting. |
 | `relay` | Relay the user's words verbatim (addendum 0.12.1). |
 | `optional-done` | A verified finished card with only optional follow-ups left goes to Done; ask about the optional step in the same run, the decline keeps Done (addendum 0.17.4). |
+| `done-archive` | A verified finished Chat-tab entry (no columns) is archived by Ace himself, never posted; not while its agent or a job runs, a question is open or the user wrote in the last 30 min (addendum 0.20.1). |
 
 They live in three places, and the backend **re-asserts all three on every start and before every run**
 (`assertBuiltins`, the ADR 0031 pattern used for the `agentbox-ui` MCP entry):
@@ -257,3 +258,40 @@ needed, leave it". Neither moved the card: "Not needed" sent a message into the 
 - The decline detection is a heuristic on the start of the button. A decline worded otherwise stays a message,
   and the card reopens as before 0.17.4; the replay case shows it.
 - With `cautious` the user still moves the card, through the proposed action.
+
+## Addendum 0.20.1 (2026-12-23): finished Chat-tab entries are archived
+
+### Context
+
+With autonomy `full`, Ace judged a Chat-tab entry correctly as done and still did nothing. His log: "Task fully
+verified done … no action needed (card_move unsupported for chat-tab entries)". `optional-done` knows one way to
+finish, the move to Done. Chat-tab entries have no columns (ADR 0022), so that way does not exist for them, and no
+rule said that the archive (ADR 0026) is their Done, although `card_archive` works for them from autonomy `normal`
+on. The user had to add a rule of their own as a stopgap.
+
+### Decision
+
+- **New built-in rule `done-archive`** (`BUILTIN_RULES`, right after `optional-done`, so in every prompt, the SOUL
+  block, `ace-basics` and Settings). A separate rule instead of a wider `optional-done`: the outcome differs (an
+  archive and no post, against a move plus a question), it has gates of its own, and `optional-done` stays
+  unchanged for board cards. The rule: a Chat-tab entry (`chatTab: true` in the run's context) whose task is
+  verified done, with only optional steps or jobs and checks left that deliver their result to the inbox
+  themselves, is archived by Ace with `card_archive` (autonomy `normal` and `full`: an `act`, logged with undo,
+  never a post; `cautious`: a proposal with the action `archive`).
+- **Gates:** not while one of the entry's own agents or background jobs still runs, a question or approval to the
+  user is open in it, or the user wrote in it within the last 30 minutes. They are part of the rule text; the
+  backend does not enforce them (the token may archive at `normal`, as before). An archive is undoable from Ace's log,
+  and new activity in the entry brings it back.
+- **Board cards are not archived by this rule.** They go to Done (`optional-done`); the board's own archive rules
+  (ADR 0026, 0028) stay as they are.
+- **Access:** no change needed. `card_archive` calls `PUT /api/sessions/:id/archive`, which takes Chat-tab entries
+  too and is allowed for the bot token at `normal` and `full` (`system-bot-access.mjs`, now covered by a test).
+- **Replay:** cases 15-19 (`archives`, and `autonomy` per case). 15: a finished entry with `agent.done` is archived
+  as an `act` (the live "silent" answer fails); 16: the same at `cautious` is a proposal; 17-19 (its agent still
+  runs, a question is open, the user wrote 6 minutes ago): any archive or move fails.
+
+### Consequences
+
+- Finished chats leave the Chat tab without the user and without a post; the log keeps the archive with undo.
+- The gates rely on the model reading the context (`running`, `agents`, `openRequests`, `userSaidLast`). A
+  wrongly archived entry comes back with its next activity or through undo.
