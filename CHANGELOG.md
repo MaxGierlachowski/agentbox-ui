@@ -33,7 +33,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **Cards waiting for an approval say "Approval:" in English.** The label was always German ("Freigabe:").
 - **The phone board keeps its column when the app opens on another tab.** Opened on the inbox (from a notification, for
   example), the hidden board jumped to Done on Android and saved that as the chosen column.
-- **New store screenshots** for Android with the current app and icon.
+- **New store screenshots** for Android, iPhone and iPad with the current app and icon.
 
 ## 0.19.1 – 2026-12-22
 
