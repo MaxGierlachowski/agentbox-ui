@@ -498,7 +498,14 @@ export type BotDataSource = {
   toolsAt: string | null
   toolsFrom: 'cache' | 'probe' | null
   overrides?: BotSourceOverrides
+  /** Hermes' trust tier of the grant in Ace's profile (null: not granted). `untrusted`: Hermes asks before every
+   *  call, and nobody answers in Ace's sessions, so his calls are refused. */
+  trust?: BotSourceTrust | null
+  /** The user's choice (null: none made, "Automatisch" = full; a grant from before keeps its tier until the
+   *  user clicks); kept across regrants and off → on */
+  trustChoice?: BotSourceTrust | null
 }
+export type BotSourceTrust = 'full' | 'untrusted'
 export type BotSourcesSummary = { servers: { name: string; read: number; total: number }[]; read: number; total: number }
 export type BotSourcesView = { profile?: string; own?: boolean; sources: BotDataSource[]; summary?: BotSourcesSummary }
 export type SettingsView = { settings: HermesSettings; systemBot: SystemBotStatus }

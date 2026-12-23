@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type BotSourceOverrides, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
+import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -1300,6 +1300,8 @@ export const loadBotSources = () => api<BotSourcesView>('/api/system-bot/sources
 export const probeBotSource = (name: string) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/tools`, { method: 'POST' })
 export const setBotSource = (name: string, level: 'off' | 'read', tools: string[] = []) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}`, { method: 'PUT', json: { level, tools } })
 export const setBotSourceOverrides = (name: string, o: BotSourceOverrides) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/overrides`, { method: 'PUT', json: o })
+/** Hermes' trust tier of one source, the user's choice; null = "Automatisch" (full). */
+export const setBotSourceTrust = (name: string, trust: BotSourceTrust | null) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/trust`, { method: 'PUT', json: { trust } })
 export const recommendedBotSources = (apply = false) => api<BotSourcesView>('/api/system-bot/sources-recommended', { method: apply ? 'POST' : 'GET' })
 export const dismissBotMigrationNote = () => api<SystemBotStatus>('/api/system-bot/migration-note', { method: 'DELETE' })
 export const removeBotMemory = (id: string) => api<SystemBotStatus>(`/api/system-bot/memory/${encodeURIComponent(id)}`, { method: 'DELETE' })

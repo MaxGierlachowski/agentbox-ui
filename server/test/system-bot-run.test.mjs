@@ -271,6 +271,67 @@ test('a whole run: notice → Ace moves the card to Done through its board tools
   } finally { await tools?.close(); }
 });
 
+test('data source trust: only the user sets it in Settings; Ace\'s bot and tool tokens and his Hermes administration are refused', async () => {
+  const home = path.join(hermesHome, 'profiles', 'default-ace');
+  // A data source in the served profile, its tools known from Hermes' cache.
+  const servedFile = path.join(hermesHome, 'config.yaml');
+  const servedCfg = (fs.existsSync(servedFile) && YAML.parse(fs.readFileSync(servedFile, 'utf8'))) || {};
+  servedCfg.mcp_servers = { ...(servedCfg.mcp_servers || {}), db: { command: 'db-mcp' } };
+  fs.writeFileSync(servedFile, YAML.stringify(servedCfg));
+  fs.mkdirSync(path.join(hermesHome, 'cache'), { recursive: true });
+  fs.writeFileSync(path.join(hermesHome, 'cache', 'mcp_schema_cache.json'), JSON.stringify({ db: { tools: [{ name: 'list_tables', annotations: { readOnlyHint: true } }, { name: 'drop_table', annotations: { destructiveHint: true } }], written_at: 1797600000 } }));
+  const granted = await api('/api/system-bot/sources/db', { method: 'PUT', json: { level: 'read', tools: ['list_tables'] } });
+  assert.equal(granted.status, 200, JSON.stringify(granted.body));
+  const db = () => YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8')).mcp_servers.db;
+  assert.equal(db().trust, 'full', 'a new grant is full ("Automatisch")');
+  assert.deepEqual(granted.body.sources.find((x) => x.name === 'db').trust, 'full');
+  // The user chooses "Mit Rückfrage"; Ace then tries to lift it.
+  const asked = await api('/api/system-bot/sources/db/trust', { method: 'PUT', json: { trust: 'untrusted' } });
+  assert.equal(asked.status, 200, JSON.stringify(asked.body));
+  assert.equal(db().trust, 'untrusted');
+
+  // Ace's tokens: refused on the route, nothing changes.
+  const botToken = fs.readFileSync(path.join(srv.dataDir, 'system-bot-token'), 'utf8').trim();
+  const mcpToken = fs.readFileSync(path.join(srv.dataDir, 'mcp-token'), 'utf8').trim();
+  for (const tk of [botToken, mcpToken]) {
+    const r = await fetch(`${srv.base}/api/system-bot/sources/db/trust`, { method: 'PUT', headers: { Authorization: `Bearer ${tk}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ trust: 'full' }) });
+    assert.equal(r.status, 403);
+  }
+  // His Hermes administration, even with full autonomy: his own profile's mcp_servers are locked.
+  await api('/api/settings', { method: 'PUT', json: { systemBot: { autonomy: 'full' } } });
+  try {
+    for (const key of ['mcp_servers.db.trust', 'mcp_servers.db']) {
+      const r = await fetch(`${srv.base}/api/admin/hermes/config`, { method: 'POST', headers: { Authorization: `Bearer ${botToken}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'set', key, value: 'full', profile: 'own' }) });
+      assert.equal(r.status, 403, key);
+      assert.match((await r.json()).error, /guardrails/, 'refused by the lock, not by the autonomy');
+    }
+  } finally { await api('/api/settings', { method: 'PUT', json: { systemBot: { autonomy: 'normal' } } }); }
+  assert.equal(db().trust, 'untrusted');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'agentbox-ui-bot.json'), 'utf8')).trust?.db.level, 'untrusted');
+
+  // Strict input.
+  for (const body of [{}, { trust: 'FULL' }, { trust: 'trusted' }, { trust: true }, { trust: ['full'] }, { level: 'full' }]) {
+    assert.equal((await api('/api/system-bot/sources/db/trust', { method: 'PUT', json: body })).status, 400, JSON.stringify(body));
+  }
+  assert.equal((await api('/api/system-bot/sources/nope/trust', { method: 'PUT', json: { trust: 'full' } })).status, 404);
+  assert.equal((await api('/api/system-bot/sources/agentbox-ui/trust', { method: 'PUT', json: { trust: 'full' } })).status, 400);
+
+  // The user: full, written at once with an MCP reload; the include list stays; back to automatic (full).
+  const reloads = gw.calls.filter((c) => c.method === 'reload.mcp').length;
+  const full = await api('/api/system-bot/sources/db/trust', { method: 'PUT', json: { trust: 'full' } });
+  assert.equal(full.status, 200, JSON.stringify(full.body));
+  const src = full.body.sources.find((x) => x.name === 'db');
+  assert.deepEqual([src.trust, src.trustChoice], ['full', 'full']);
+  assert.equal(db().trust, 'full');
+  assert.deepEqual(db().tools.include, ['list_tables']);
+  await until(() => gw.calls.filter((c) => c.method === 'reload.mcp').length > reloads);
+  const back = await api('/api/system-bot/sources/db/trust', { method: 'PUT', json: { trust: null } });
+  assert.equal(back.body.sources.find((x) => x.name === 'db').trustChoice, null);
+  assert.equal(db().trust, 'full', '"Automatisch" is full');
+  // Clean up for the tests after this one.
+  assert.equal((await api('/api/system-bot/sources/db', { method: 'PUT', json: { level: 'off' } })).status, 200);
+});
+
 test('a suggestion: yes applies the proposal as the user; "continue as a normal chat" hands the post to Hermes', async () => {
   await api('/api/settings', { method: 'PUT', json: { systemBot: { autonomy: 'normal', pauseMinutes: 0 } } });
   answers.push(async () => JSON.stringify({ involve: 'ask', message: 'Nothing happened here for a while. Archive it?', cardId: 's-deploy', proposal: { action: 'archive' }, confidence: 60, reason: 'idle' }));

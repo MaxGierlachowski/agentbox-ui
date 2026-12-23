@@ -144,3 +144,53 @@ profile exists is written into it when it is created.
 - An opt-in "share my skills" as a read-only snapshot copy, and a short neutral `USER.md` from the served
   profile on opt-in.
 - Grants per tool glob (for servers that add tools often).
+
+## Addendum (2026-12-23): the trust tier per data source; "Automatisch" is `full`
+
+### Context
+
+A grant writes Hermes' trust tier into the server entry (`mcp_servers.<n>.trust`). Since 0.12.0 (ADR 0037 §5)
+the backend computed it: `untrusted` when every granted tool is annotated `readOnlyHint: true`, else `full`. That
+assumed Hermes lets annotated read-only tools pass on an `untrusted` server. Hermes 1.0.8 does not: its trust gate
+(`tools/mcp/policy.py`, `_trust_gate_check`) gates every tool of a server whose tier is not `full` and ignores
+`readOnlyHint` there. Ace's sessions decline approvals, so the best-annotated sources were refused on every call,
+while mixed ones got `full` and worked. The user could neither see nor change the tier.
+
+### Decision
+
+1. **"Automatisch" is `full`.** A grant the user confirms (*Freigeben*, *Empfohlen*) gets the user's choice for
+   that source, else `full`, whatever the annotations. Under `full` Hermes runs the granted read tools without
+   asking; `tools.include` is the boundary, not the tier. The annotation rule survives only as `legacyTier`, for
+   grants from before 0.12.0 that stored no tier (below).
+2. **Settings → Ace → Datenquellen → *Vertrauen in Hermes*** per granted source: *Automatisch (Ohne Rückfrage)*,
+   *Ohne Rückfrage* (`full`) or *Mit Rückfrage* (`untrusted`). The row shows the tier in effect; an `untrusted`
+   source says plainly that Ace's calls are refused (badge *Aufrufe abgelehnt*). Switching to `full` asks first
+   and says what it means: the granted read tools run without asking, nothing beyond them. *Mit Rückfrage* needs
+   no confirmation. The grant confirmation (the tool list with *Freigeben*) and *Empfohlen* say in one sentence
+   that the granted read tools then run without asking.
+3. **No silent migration.** A grant from before without a choice keeps the tier it has: on update, on every start
+   (`reduceBotMcp`, which also keeps giving pre-0.12 grants without a stored tier what `legacyTier` says) and when
+   an override only regrants it (`setOverrides` → `setDataSource({ keepTier: true })`). It becomes `full` only by
+   the user's click: a trust choice (*Automatisch* included), *Freigeben* again or *Empfohlen*. Until then the UI
+   shows it as refused, "aus einer älteren Freigabe", with no choice selected; *Automatisch* plus the confirmation
+   fixes it.
+4. **Stored in the bot state** next to the user's other per-source choices: `trust: { <server>: { level, at } }`
+   in `<bot home>/agentbox-ui-bot.json`; `grants[n].trust` is the tier written. An explicit choice wins
+   everywhere: regrants, overrides, *Empfohlen*, off → on and the reduction on start (a hand edit is put back).
+   A granted, enabled server gets a new choice in its profile entry at once, with the same
+   `systemBot.resume('profile')` and MCP reload as other source changes; on an ungranted source it is kept for the
+   next grant.
+5. **The boundary stays.** The tier changes nothing else: `tools.include` holds only the confirmed read tools,
+   secrets and destructive tools stay out, an ungranted or disabled server stays off. `PUT
+   /api/system-bot/sources/<n>/trust` takes exactly `{ trust: 'full' | 'untrusted' | null }` (anything else 400;
+   `null` = *Automatisch* = `full`), an unknown server is 404, `agentbox-ui` 400.
+6. **Only the user.** The route sits in the people-only `/api/system-bot` block (bot and MCP tool tokens: 403).
+   Ace's Hermes administration cannot write it: `mcp_servers` of his own profile is locked (`OWN_LOCKED` in
+   `hermes-admin.mjs`), and a grant drops the served profile's own `trust` key, so a change there does not reach
+   his profile.
+
+### Consequences
+
+- New grants work in Ace's sessions whatever the server annotates; what he may call is still only the confirmed
+  read tools.
+- Old all-annotated grants stay refused until the user clicks once; the UI says so instead of hiding it.
