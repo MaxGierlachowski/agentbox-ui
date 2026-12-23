@@ -2855,6 +2855,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- plugins: catalog, settings, views and actions (src/plugins/host.mjs) ----
+    // An item's own chat (ADR 0046) is written to by people in the item's detail, never by the board tools.
+    if (toolToken && /^\/api\/plugins\/[^/]+\/items\/[^/]+\/chat$/.test(p)) return send(res, 403, { error: 'an item\'s chat is written to from its item, by people' });
     if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return plugins.http(req, res, { url, path: p, actor, send });
 
     if (p === '/api/logout' && req.method === 'POST') {

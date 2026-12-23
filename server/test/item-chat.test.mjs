@@ -148,6 +148,19 @@ test('the answer: its update block reaches the plugin and is not shown; the inbo
   assert.equal(inbox.pluginItem, 'n1');
 });
 
+test('the board tools (the chats\' MCP token) neither read nor write the item chat, nor see its inbox entries', async () => {
+  const tk = fs.readFileSync(path.join(srv.dataDir, 'mcp-token'), 'utf8').trim();
+  const h = { authorization: `Bearer ${tk}`, 'content-type': 'application/json' };
+  const w = await fetch(`${srv.base}/api/plugins/notes/items/n1/chat`, { method: 'POST', headers: h, body: JSON.stringify({ text: 'from a tool' }) });
+  assert.equal(w.status, 403);
+  assert.equal((await fetch(`${srv.base}/api/sessions/${encodeURIComponent(sid)}`, { headers: h })).status, 404);
+  const m = await fetch(`${srv.base}/api/sessions/${encodeURIComponent(sid)}/messages`, { method: 'POST', headers: h, body: JSON.stringify({ text: 'x' }) });
+  assert.equal(m.status, 403);
+  const inbox = await (await fetch(`${srv.base}/api/inbox`, { headers: h })).json();
+  assert.ok(!inbox.items.some((x) => x.itemChat) && !inbox.open.some((x) => x.itemChat));
+  assert.ok((await get('/api/inbox')).body.items.some((x) => x.itemChat), 'people do see it');
+});
+
 test('an approval in the item chat: inline in its thread, in the inbox with the item; later messages say first=false', async () => {
   gw.emit({ type: 'approval.request', session_id: sid, execution_generation: 2, payload: { prompt_id: 'ap-1', kind: 'approval', description: 'run a command', command: 'ls', choices: ['once', 'session', 'always', 'deny'] } });
   const open = await until(async () => (await get('/api/inbox')).body.open.find((x) => x.key === 'req:ap-1'));
