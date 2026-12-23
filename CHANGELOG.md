@@ -15,6 +15,14 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   undo, no post; *Vorsichtig*: a proposal "Archivieren"). Not while its agent or a job still runs, a question to
   you is open or you wrote in it within the last 30 minutes. Board cards still go to Done. Before, Ace judged such
   entries done and did nothing.
+- **The store app asks whether it may share usage data** ([docs/analytics.md](docs/analytics.md)). Once, as a
+  sheet with *Ja, gern* and *Nein, danke*; Settings → About → *Nutzungsdaten teilen* changes it. Only after a yes
+  the iOS and Android store builds send screens (route patterns), onboarding steps and a few events (backend
+  paired, demo, chat started, message sent with counts only, push on) under a random id to the developer's own
+  OpenPanel. Never prompts, chat contents, titles, projects, models, files, server addresses or node ids. A no
+  sends nothing; web, desktop, development builds and forks never track. Privacy policy, store privacy answers and
+  the iOS privacy manifest are updated; `ios.yml` and `android.yml` pass `ANALYTICS_URL` and the secret
+  `ANALYTICS_CLIENT_SECRET` to the build.
 
 ## 0.20.0 – 2026-12-23
 

@@ -21,6 +21,7 @@ import { startTour } from '@/lib/tour'
 import { isDesktop, isMac } from '@/lib/desktop'
 import { haptic } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
+import { track } from '@/lib/analytics'
 
 type Bot = HermesSettings['systemBot']
 const STEPS: SceneStep[] = ['welcome', 'how', 'ace', 'labels', 'notifications', 'ready']
@@ -90,8 +91,12 @@ export default function Onboarding() {
     insets: { top: insets.top, bottom: insets.bottom, left: TRAFFIC_LIGHTS },
   }), [bot === undefined, reduced === undefined])
 
+  // Only the step's name: where new users stop (docs/analytics.md).
+  useEffect(() => { if (init) track('onboarding_step', { step: steps[at] }) }, [!!init, at])
+
   /** To the board; from the last CTA the tab tour runs there first, then the first task opens. */
   const finish = async (task?: string) => {
+    track('onboarding_completed', { skipped: !task, step: steps[at] })
     await finishOnboarding()
     setTab('board')
     if (isWide()) closeSettings()
@@ -112,14 +117,14 @@ export default function Onboarding() {
   const onEvent = (e: SceneEvent) => {
     if (e.type === 'pick') { level.current = e.level; haptic('select'); return }
     if (e.type === 'skip') { finish(); return }
-    if (e.type === 'without') { next(() => saveBotSettings({ systemBot: { enabled: false } })); return }
+    if (e.type === 'without') { track('onboarding_ace', { enabled: false }); next(() => saveBotSettings({ systemBot: { enabled: false } })); return }
     if (e.step === 'ready') { finish(FIRST_TASK); return }
     next(async () => {
-      if (e.step === 'ace') await saveBotSettings({ systemBot: { enabled: true, autonomy: level.current } })
+      if (e.step === 'ace') { track('onboarding_ace', { enabled: true, autonomy: level.current }); await saveBotSettings({ systemBot: { enabled: true, autonomy: level.current } }) }
       if (e.step === 'notifications') {
         const p = automationPush()
         await saveAutomationPush({ automations: p.automations !== false, agents: p.agents !== false, systemBot: p.systemBot !== false })
-        await setupNotifications(true).catch(() => false)
+        track('notifications_answered', { granted: await setupNotifications(true).catch(() => false) })
       }
     })
   }

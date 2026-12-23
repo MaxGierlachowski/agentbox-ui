@@ -24,6 +24,7 @@ cannot be recreated.
 | Firebase service account (path in `AGENTBOX_UI_FCM_SERVICE_ACCOUNT`) | lets the backend send FCM push | Generate a new key in Firebase. |
 | `app/.secrets/google-services.json` | Firebase app config for the build | Download again from Firebase. |
 | `app/.secrets/play-service-account.json`, `AuthKey_*.p8` | Play / App Store Connect API access | Create new keys in the consoles. |
+| GitHub Actions secret `ANALYTICS_CLIENT_SECRET` | secret of the OpenPanel write client the store app sends usage data with ([analytics.md](analytics.md)) | Create a new client in the OpenPanel project "Agentbox" and update the client id in `app/src/lib/analytics.ts`. |
 
 Not worth keeping: `data/bin/` (iroh-gateway, downloaded and verified again), logs, `node_modules/`,
 `android/`, `ios/`, Rust `target/`, `dist/`.
