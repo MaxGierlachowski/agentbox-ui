@@ -24,7 +24,7 @@ test('board chat: side → pop-over → full screen without a remount; the choic
   await page.goto('/demo?thread=demo-site')
   await expectMode(page, 'side')
   await expect(page.getByLabel('Breite ändern')).toBeVisible()
-  const box = pane(page).getByPlaceholder('Antworten …')
+  const box = pane(page).getByPlaceholder('Antworten …', { exact: true })
   await box.fill('Noch nicht gesendet')
   // Marks the DOM nodes: a remount would bring new ones without the mark.
   await box.evaluate((el) => { (el as unknown as { hkMark: number }).hkMark = 42 })
@@ -61,7 +61,7 @@ test('board chat: side → pop-over → full screen without a remount; the choic
   await expect(pane(page)).toHaveCount(0)
   await page.getByText('Landingpage-Build reparieren und deployen').first().click()
   await expectMode(page, 'full')
-  await expect(pane(page).getByPlaceholder('Antworten …')).toHaveValue('Noch nicht gesendet')
+  await expect(pane(page).getByPlaceholder('Antworten …', { exact: true })).toHaveValue('Noch nicht gesendet')
   await page.reload()
   await page.goto('/demo?thread=demo-site')
   await expectMode(page, 'full')
@@ -73,7 +73,7 @@ test('board chat: side → pop-over → full screen without a remount; the choic
 test('pop-over: a click on the backdrop closes it and keeps the unsent text; Esc closes a menu first', async ({ page }) => {
   await page.goto('/demo?thread=demo-site')
   await mode(page, 'Pop-over')
-  await pane(page).getByPlaceholder('Antworten …').fill('Bleibt erhalten')
+  await pane(page).getByPlaceholder('Antworten …', { exact: true }).fill('Bleibt erhalten')
   // A menu above the pop-over takes Esc first.
   await pane(page).getByTestId('detail-mode').click()
   await expect(page.getByRole('menuitem', { name: 'Vollbild' })).toBeVisible()
@@ -84,7 +84,7 @@ test('pop-over: a click on the backdrop closes it and keeps the unsent text; Esc
   await expect(pane(page)).toHaveCount(0)
   await page.getByText('Landingpage-Build reparieren und deployen').first().click()
   await expectMode(page, 'popover')
-  await expect(pane(page).getByPlaceholder('Antworten …')).toHaveValue('Bleibt erhalten')
+  await expect(pane(page).getByPlaceholder('Antworten …', { exact: true })).toHaveValue('Bleibt erhalten')
 })
 
 test('Chat-tab thread and a plugin item use the same modes; Settings show the choice', async ({ page }, info) => {
@@ -123,7 +123,7 @@ test('phone: a detail is a screen as before, no mode button', async ({ browser }
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', baseURL: info.project.use.baseURL })
   const page = await ctx.newPage()
   await page.goto('/demo?thread=demo-site')
-  await expect(page.getByPlaceholder('Antworten …')).toBeVisible()
+  await expect(page.getByPlaceholder('Antworten …', { exact: true })).toBeVisible()
   await expect(page.getByTestId('detail-mode')).toHaveCount(0)
   await expect(page.getByTestId('detail-pane')).toHaveCount(0)
   await ctx.close()
