@@ -48,7 +48,11 @@ export class PluginError extends Error {
 
 // chatChanged(ctx, { chatId, sessionId, event, column, running, archived, title?, lastAssistantText?, finishedAt? }):
 // a chat the plugin opened started, moved column, finished a turn, was archived or deleted (hermes.chat.events, ADR 0030).
-const HOOKS = ['start', 'stop', 'board', 'detail', 'move', 'settingsChanged', 'oauthChanged', 'chatChanged'];
+// An item's own chat (hermes.chat.embedded, ADR 0046): chatChanged also gets { item, embedded: true, updates? } (the
+// answer's ```agentbox-update blocks: [{ ok, value } | { ok: false, error }]), and
+// chatCompose(ctx, { item, text, go, input, first, actor, lang }) → { display?, context?, title? } says what a message the
+// user sends there carries: `display` what the thread shows (default: the text), `context` what the model gets besides.
+const HOOKS = ['start', 'stop', 'board', 'detail', 'move', 'settingsChanged', 'oauthChanged', 'chatChanged', 'chatCompose'];
 
 /** Checks the shape of a plugin definition and returns it frozen. */
 export function definePlugin(def) {

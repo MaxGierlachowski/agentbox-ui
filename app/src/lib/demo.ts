@@ -494,7 +494,51 @@ export class DemoBackend implements Backend {
       startChat: (title, text) => this.startChat(title, text),
       hasChat: (id) => this.data.sessions.has(id),
       onAgents: (plugin, on, build) => (on ? this.addAgentSource(plugin, build({ L, T: now() }) as AgentDemo) : this.removeAgentSource(plugin)),
+      itemChat: { create: (c) => this.createItemChat(c), send: (sid, msg) => this.sendItemChat(sid, msg) },
     })
+  }
+
+  // ---------- a plugin item's own chat (ADR 0046): a hidden session, on no list ----------
+  private itemChats = new Map<string, Session>()
+  private createItemChat(c: { plugin: string; pluginName: string; item: string; title: string }) {
+    const id = `demo-item-${this.nextId++}`
+    const base = [...this.data.sessions.values()][0]
+    this.itemChats.set(id, {
+      ...base, id, title: c.title, source: 'tui', column: 'new', autoColumn: 'new', running: false, draft: false, activity: '', initialPrompt: '',
+      createdAt: now(), updatedAt: now(), messageCount: 0, pending: [], agents: [], override: false, label: undefined, itemChat: { plugin: c.plugin, item: c.item },
+    })
+    this.data.messages.set(id, [])
+    return id
+  }
+  private patchItemChat(id: string, patch: Partial<Session>) {
+    const s = this.itemChats.get(id)
+    if (!s) return null
+    const next = { ...s, ...patch, updatedAt: now() }
+    this.itemChats.set(id, next)
+    this.emit('item-chat', next)
+    return next
+  }
+  /** The user's message (what they wrote, the plugin's context on demand), then Hermes' demo answer with an update block. */
+  private sendItemChat(id: string, msg: { display: string; context: string }) {
+    const list = this.data.messages.get(id) ?? []
+    list.push({ id: this.nextId++, role: 'user', ts: now(), text: msg.display, ...(msg.context ? { context: msg.context } : {}) })
+    this.data.messages.set(id, list)
+    const first = list.filter((m) => m.role === 'user').length === 1
+    const ctx = msg.context || ''
+    const go = /^Go\b/.test(msg.display)
+    const change = /(^|[^\p{L}])(change|änder|schreib|make)/iu.test(msg.display)
+    // Go: the ticked actions (the first message lists them with [x], a later one under "do the ticked actions now").
+    const ticked = go ? [...new Set([...ctx.matchAll(/- \[x\] (a\d+):/g), ...ctx.matchAll(/^- (a\d+): /gm)].map((m) => m[1]))] : []
+    const updates: Record<string, unknown> = {}
+    if (ticked.length) updates.actions = ticked.map((a) => ({ id: a, status: 'done', note: L('Done in the demo', 'In der Demo erledigt') }))
+    if (change) updates.draft = { body: L('Hi Alex,\n\nFriday at noon works for me — see you at the Italian place.\n\nBest', 'Hallo Alex,\n\nFreitag um zwölf passt mir, wir sehen uns beim Italiener.\n\nViele Grüße') }
+    const text = go
+      ? L(`Done: ${ticked.length} of the actions. I left the unticked ones alone.\n\nThis is the **demo mode**: with your own backend, Hermes works here.`, `Erledigt: ${ticked.length} der Aktionen. Die nicht angehakten habe ich gelassen.\n\nDas ist der **Demo-Modus**: Mit deinem eigenen Backend arbeitet hier Hermes.`)
+      : change ? L('I changed the reply draft; check it next to this chat before you send it.', 'Ich habe den Antwortentwurf geändert; prüf ihn neben dem Chat, bevor du ihn sendest.')
+        : first ? L('I read the thread. Tell me what to do, or press Go.', 'Ich habe den Verlauf gelesen. Sag mir, was ich tun soll, oder drück Go.')
+          : L('Noted.', 'Notiert.')
+    this.play(id, { text, updates: Object.keys(updates).length ? [{ ok: true, value: updates }] : [] })
+    return { session: this.patchItemChat(id, { running: true, column: 'doing', autoColumn: 'doing', activity: L('Thinking …', 'Denkt nach …'), messageCount: list.length }), ...pageOf(list) }
   }
 
   // ---------- agent sources of plugins (ADR 0033): merged in while the plugin runs ----------
@@ -703,6 +747,10 @@ export class DemoBackend implements Backend {
       if (!draft) this.play(id)
       return reply(200, { session })
     }
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)$/)) && this.itemChats.has(decodeURIComponent(m[1]))) {
+      const id = decodeURIComponent(m[1])
+      return reply(200, { session: this.itemChats.get(id), ...pageOf(d.messages.get(id) ?? []) })
+    }
     if ((m = p.match(/^\/api\/sessions\/([^/]+)$/))) {
       const id = decodeURIComponent(m[1])
       const session = d.sessions.get(id)
@@ -875,11 +923,12 @@ export class DemoBackend implements Backend {
 
   private playing = new Set<string>()
   /** Plays a reply: Doing, the text streamed word by word, then Waiting and a "done" inbox entry. */
-  private play(id: string) {
+  private play(id: string, as?: { text: string; updates: unknown[] }) {
     if (this.playing.has(id)) return
     this.playing.add(id)
-    this.update(id, { running: true, column: 'doing', autoColumn: 'doing', override: false, draft: false, activity: L('Thinking …', 'Denkt nach …') })
-    const words = REPLIES[0].split(/(?<=\s)/)
+    if (as) this.itemUpdates.set(id, as.updates)
+    else this.update(id, { running: true, column: 'doing', autoColumn: 'doing', override: false, draft: false, activity: L('Thinking …', 'Denkt nach …') })
+    const words = (as?.text ?? REPLIES[0]).split(/(?<=\s)/)
     let text = ''
     words.forEach((w, i) => this.later(700 + i * 45, () => {
       if (!this.playing.has(id)) return
@@ -894,9 +943,23 @@ export class DemoBackend implements Backend {
       this.finish(id, false)
     })
   }
+  private itemUpdates = new Map<string, unknown[]>()
   private finish(id: string, stopped: boolean) {
     if (!this.playing.delete(id)) return
     this.emit('reload', { id, final: true })
+    const ic = this.itemChats.get(id)
+    if (ic?.itemChat) {
+      // An item's chat: its plugin hears the finished turn with the answer's update blocks; the inbox entry opens the item.
+      const s = this.patchItemChat(id, { running: false, column: 'waiting', autoColumn: 'waiting', activity: stopped ? L('Stopped', 'Gestoppt') : L('💬 Done', '💬 Fertig') })
+      const updates = this.itemUpdates.get(id) ?? []
+      this.itemUpdates.delete(id)
+      void this.plugins.chatSeen({ sessionId: id, column: 'waiting', running: false, updates: stopped ? [] : updates })
+      const item: InboxItem = { id: `demo-done-${this.nextId++}`, kind: 'done', source: 'hermes', sessionId: id, title: s?.title ?? null, text: stopped ? L('Stopped', 'Gestoppt') : L('Reply ready', 'Antwort ist da'), at: now(), read: false, itemChat: true, plugin: ic.itemChat.plugin, pluginItem: ic.itemChat.item }
+      this.data.items.unshift(item)
+      this.emit('inbox-item', item)
+      this.emitInbox()
+      return
+    }
     // A new reply brings an archived card or feed entry back (ADR 0026, 0028), once the turn is over.
     const wasArchived = !!this.data.sessions.get(id)?.archivedAt
     const s = this.update(id, { running: false, column: 'waiting', autoColumn: 'waiting', activity: stopped ? L('Stopped', 'Gestoppt') : L('💬 Done', '💬 Fertig'), archivedAt: undefined })

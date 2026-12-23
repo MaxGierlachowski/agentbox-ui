@@ -141,6 +141,7 @@ Granted all together when the user switches the plugin on; nothing else is avail
 | `net:<host>` | `ctx.http.fetch(url, { method, headers, body, timeoutMs, oauth })` → `{ status, ok, headers, text }` | https to exactly that host (one capability per host, no wildcards); redirects only to declared hosts; 30 s default timeout (≤ 120 s), answers up to 25 MB, a string body up to 10 MB. `oauth: true` adds the plugin's access token and retries once after a 401 with a refreshed one |
 | `oauth` | `ctx.oauth.status()`, `ctx.oauth.token()`, `ctx.oauth.disconnect()` | An account connection described by the manifest's `oauth` block; the host runs the flow and keeps the tokens (see below) |
 | `net:setting:<key>` | `ctx.http.fetch(url, …)` | Like `net:<host>`, for the host in the URL setting `<key>` (a `string` setting): self-hosted products. Consent names the concrete host and holds only for it; another host in the setting needs consent again (see below, [ADR 0029](decisions/0029-network-host-from-a-setting.md)) |
+| `hermes.chat.embedded` | hook `chatCompose(ctx, …)`, a `chat` section, `chatChanged` with `embedded` | One hidden Hermes chat per item, shown only in the item's detail (below, [ADR 0046](decisions/0046-item-chat.md)). Not on the board, in the Chat tab, in search or archives, never seen by Ace or the board tools; same approvals as any chat |
 | `hermes.chat.events` | hook `chatChanged(ctx, event)` | Hear what happens to the chats this plugin opened with `ctx.hermes.chat`: started, a finished turn (with the last answer), another column, archived, deleted. Needs `hermes.chat` ([ADR 0030](decisions/0030-plugin-chat-lifecycle.md), below) |
 
 Always available: `ctx.id`, `ctx.manifest`, `ctx.settings()` (values with defaults, no secrets),
@@ -209,6 +210,38 @@ idempotent (Plane keys its summary comment by chat and answer). The host keeps t
 `data/plugins/chats.json`, so a restart neither loses nor repeats a finished turn. A plugin's chats are board
 chats, never Chat-tab entries.
 
+### An item's own chat ([ADR 0046](decisions/0046-item-chat.md))
+
+With `hermes.chat.embedded` an item can have **one chat of its own**, shown inside its detail (the Mails plugin: one
+per thread). It is a real Hermes session (streaming, files, voice, stop, approvals and questions inline, inbox and
+push like any chat), created **hidden** (`session.create` with `hidden: true`), so it is on no list.
+
+1. The detail returns a `chat` section: `{ type: 'chat', id, hint?, placeholder?, summary?, go?: { label, after?,
+   hint? }, previous?: { label, sessionId } }`. The host fills in `sessionId` (null until the first message). A
+   client shows the item around it: the `buttons` section with `quick: true` under the title, the other sections as
+   a context area that folds to `summary`, `go` as a button after the section with id `after`, the chat at the
+   bottom. Without the capability (or on an older backend) the host drops the section; older clients show a
+   placeholder for it and the rest as before.
+2. A message from the item (`POST /api/plugins/:id/items/:item/chat`, `{ text, go?, input?, images?, audio?, files? }`)
+   calls `chatCompose(ctx, { item, text, go, input, first, actor, lang })` → `{ display, context, title? }`:
+   `display` is what the user sees in the thread (their words, "Go: 2 actions"), `context` what Hermes gets besides
+   (the first message: everything it needs; later ones: what changed). `input` holds the detail's unsent values like
+   an action's. The first message creates the session (`title`) and links it to the item (`data/plugins/chats.json`,
+   survives restarts). The text Hermes gets is `display` + `<<<agentbox-context … agentbox-context>>>`; clients show
+   the context folded under the message (`ThreadMessage.context`). Put outside content into `context` between your
+   own untrusted markers, as for `hermes.chat`.
+3. `chatChanged(ctx, event)` hears the item's chat with `embedded: true` and `item`; `started`, `message` (each later
+   message), `turn` (with `updates`), `deleted`. Answers may end with one fenced block
+   ` ```agentbox-update ` holding a JSON object: the host parses it after the turn (`shared/item-chat.ts`), never
+   shows it (also not while streaming) and hands it over as `updates: [{ ok: true, value } | { ok: false, error }]`.
+   What the object means is the plugin's (Mails: `draft`, `actions`); check every field, a broken block must change
+   nothing. A turn that failed carries `error`.
+
+The SSE event of such a chat's card is `item-chat` (not `session`), so older clients never put it on the board. Board
+tools (the tool token of chats and Ace) get 404 for it and do not see its inbox entries. Inbox entries and open
+requests of an item's chat carry `itemChat: true`, `plugin`, `pluginItem`; opening one opens the item; its push
+names only the plugin.
+
 ### `server.mjs`
 
 ```js
@@ -231,6 +264,7 @@ export default definePlugin({
   },
   tabActions: { sync: { effect: 'internal', async run(ctx, { tab }) {} } },
   async chatChanged(ctx, event) {},                   // optional, with hermes.chat.events: its own chats' lifecycle
+  async chatCompose(ctx, { item, text, go, input, first }) { return { display, context, title }; }, // hermes.chat.embedded
 });
 ```
 
@@ -268,21 +302,23 @@ plugin does that.
 | `markdown` | `title?`, `text` | The app's Markdown renderer; raw HTML shows as text |
 | `facts` | `title?`, `items: [{ label, value }]` | |
 | `messages` | `title?`, `collapsed?`, `messages: [{ id, from, to?, date?, text }]` | Plain text, collapsible |
-| `checklist` | `id?`, `title?`, `items: [{ id, title, text?, button?, checked? }]`, `selectable?`, `defaultChecked?`, `itemFeedback?: { label?, placeholder? }`, `note?: { label?, placeholder? }`, `buttons?: [button]` | A list of items. `selectable`: a checkbox per item (starting at `defaultChecked`, an item's `checked` wins); `itemFeedback`: a small text field per item, folded until opened; `note`: one text field for the whole list; `buttons`: actions for the whole list, at its end. With any of these `id` is required and every action gets `input[id] = { items: { [itemId]: { checked, feedback } }, note }` (every item, ticked or not). Without them: a plain list, an item may have its own button |
-| `draft` | `id`, `title?`, `value: { to, cc, subject, body }`, `editable?` | Its current value goes into every action's `input[id]` |
+| `checklist` | `id?`, `title?`, `items: [{ id, title, text?, button?, checked?, status?, statusNote? }]`, `selectable?`, `defaultChecked?`, `itemFeedback?: { label?, placeholder? }`, `note?: { label?, placeholder? }`, `buttons?: [button]` | A list of items. `selectable`: a checkbox per item (starting at `defaultChecked`, an item's `checked` wins); `itemFeedback`: a small text field per item, folded until opened; `note`: one text field for the whole list; `buttons`: actions for the whole list, at its end. With any of these `id` is required and every action gets `input[id] = { items: { [itemId]: { checked, feedback } }, note }` (every item, ticked or not). Without them: a plain list, an item may have its own button. `status` (`open`, `done`, `failed`, `needs_you`) with `statusNote`: what became of the item, shown as a badge |
+| `draft` | `id`, `title?`, `value: { to, cc, subject, body }`, `editable?`, `changed?: { label, undo?: button }` | Its current value goes into every action's `input[id]`. `changed`: the value was changed for the user (by the item's chat): marked, with an undo button |
 | `feedback` | `id`, `title?`, `placeholder?`, `optional?`, `button` | A text field; its text goes into `input[id]`. The button waits for text unless `optional` (extra instructions to an action) |
 | `properties` | `id`, `title?`, `items: [{ key, label, value, tone?, options?: [{ value, label, tone? }], selected?, multiple?, action?, disabled? }]` | Rows of an item's properties (state, priority, people, labels …). An item with `action` and `options` is a picker (a menu on the desktop, a sheet on touch); picking runs the action at once with `input[id] = { key, value }` (`value`: an array when `multiple`) |
 | `comments` | `id`, `title?`, `comments: [{ id, author, text, date?, mine? }]`, `empty?`, `composer?: { placeholder?, button }` | A plain-text thread, oldest first, and a composer whose text goes into `input[id]` |
 | `links` | `title?`, `links: [{ label, url }]` | Links that open outside the app (http(s) only) |
-| `buttons` | `buttons: [button]` | |
+| `buttons` | `buttons: [button]`, `quick?` | `quick`: the item's main actions; with a `chat` section shown under the title |
+| `chat` | `id`, `hint?`, `placeholder?`, `summary?`, `go?`, `previous?` | The item's own chat (above); needs `hermes.chat.embedded` |
 | `status` | `state: loading / error / info / success`, `text` | |
 | `notice` | `notice: { tone, title, text, buttons }` | |
 
 A button: `{ action, label, style: primary / secondary / destructive / ghost, effect: none / internal /
 external, confirm?: { title, text, confirmLabel }, disabled?, hint? }`. Every action of a detail view gets
 the values of all its `draft`, `feedback`, `comments` (composer) and `checklist` (with inputs) sections as
-`input`, by section id. Text typed into a feedback field or a composer stays when another action of the same
-item finishes; the field a button sent is emptied.
+`input`, by section id. Unsent edits (draft fields, ticks, feedback, typed text) stay on the client while the app
+runs: across new revisions, other items and back. A field whose value the server changed meanwhile is a conflict the
+user decides (`app/src/lib/item-edits.ts`); the field a button sent is emptied.
 
 Clients show a placeholder for section types they do not know. Add fields, never change their meaning;
 a breaking change needs a new `viewVersion`.
@@ -401,6 +437,7 @@ Views take `?v=<viewVersion>&lang=de|en`.
 | POST | `/api/plugins/:id/tabs/:tab/actions/:action` | `{ input? }` | `{ ok, message?, chat? }` |
 | GET | `/api/plugins/:id/items/:item` | – | detail view |
 | POST | `/api/plugins/:id/items/:item/move` | `{ to }` | `{ ok }` |
+| POST | `/api/plugins/:id/items/:item/chat` | `{ text, go?, input?, images?, audio?, files? }` | `{ ok, sessionId, session, messages, hasMore, voice? }` (an item's own chat, `hermes.chat.embedded`; 400 nothing to send, 409 not granted) |
 | POST | `/api/plugins/:id/items/:item/actions/:action` | `{ input?, approval? }` | `{ ok, message?, chat?, view? }` or `{ ok: false, needsApproval, approval }` |
 | POST | `/api/plugins/install` | `{ file: { name, data } }` (base64 ZIP, ≤ 15 MB request) or `{ url }` | `PluginStaged` (token, manifest summary, source, size, `existing`) |
 | POST | `/api/plugins/install/confirm` | `{ token, replace? }` | `{ plugin: PluginInfo }` (switched off) |
@@ -425,5 +462,5 @@ installed without `replace`; never 401/403, which clients read as "device not au
 package or request, 413 a package over the limits, 426 client too old for the view version, 502 the
 plugin failed (install: the download failed), 504 it timed out.
 
-SSE: `plugins` (the catalog changed: refetch `/api/plugins`) and `plugin` (`{ plugin, type, ids? }`:
-refetch that plugin's views).
+SSE: `plugins` (the catalog changed: refetch `/api/plugins`), `plugin` (`{ plugin, type, ids? }`:
+refetch that plugin's views) and `item-chat` (the card of an item's own chat; never a board card).

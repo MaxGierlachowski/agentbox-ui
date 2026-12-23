@@ -51,6 +51,7 @@ supersedes it and says so.
 | [0043](0043-ace-asks-a-hidden-helper.md) | Ace asks a hidden, read-only helper in another profile and picks the project of what he creates | Accepted |
 | [0044](0044-artifacts.md) | Artifacts: the files chats delivered, a persistent index of them, HTML and SVG in a sandbox | Accepted |
 | [0045](0045-detail-open-modes.md) | A detail opens at the side, as a pop-over or full screen (one choice per device, no remount) | Accepted |
+| [0046](0046-item-chat.md) | A plugin item's own chat (hidden session, context composed by the plugin, update block; Mails: one chat per thread) | Accepted |
 
 ## Adding a record
 

@@ -118,6 +118,8 @@ export type Session = {
   limit?: SessionLimit
   /** A Chat-tab session (ADR 0022): never a board card, shown in the Chat tab's feed. */
   quick?: boolean
+  /** An item's own chat (ADR 0046): a hidden session that only the item's detail shows (SSE `item-chat`). */
+  itemChat?: { plugin: string; item: string }
   /** Drafts only: the model the chat will start with (none = the gateway's default). */
   model?: string
   /** Snoozed (ADR 0026; Chat-tab entries ADR 0027): off the board / out of the feed until this time (unix s) or new activity; the filter shows it. */
@@ -270,6 +272,8 @@ export type ThreadMessage = {
   meta?: { kind: 'reply' | 'origin' | 'label'; text: string }[]
   steer?: boolean
   threadContext?: string
+  /** A message in an item's own chat (ADR 0046): the item's context it carried for the model, shown on demand. */
+  context?: string
   outbox?: OutboxState
   // An agent started / messaged at this point of the chat (role 'agent'); live state comes from the session's agent chips.
   agent?: { action: 'create' | 'message' | 'archive' | 'permission'; ref: string; agentId: string | null; title?: string | null; account?: string | null; text?: string; provider?: AgentProvider; providerLabel?: string; kind?: string | null }
@@ -527,7 +531,9 @@ export type BotHelperRequest = { recipient: string; question: string }
 export type OpenItem =
   | { key: string; source: 'hermes'; kind: 'approval' | 'clarify'; sessionId: string; title: string; at: number; prompt: PendingPrompt; quick?: boolean
       /** ADR 0043: asked by a hidden helper of the system bot; its session cannot be opened. */
-      helper?: BotHelperRequest }
+      helper?: BotHelperRequest
+      /** ADR 0046: asked in an item's own chat; opening it goes to the item's detail. */
+      itemChat?: boolean; plugin?: string; pluginItem?: string }
   | {
       key: string; source: 'agent'; provider: string; providerLabel: string; kind: 'permission'; sessionId: string | null; title: string | null; at: number
       agent: { id: string; title: string | null; account: string | null; cwd: string | null; deepLink: string | null; deepLinkLabel?: string | null }
@@ -583,6 +589,8 @@ export type InboxItem = {
   /** source plugin: the plugin's id, and the item an entry is about (opens `#/plugin:<id>/<item>`). */
   plugin?: string
   pluginItem?: string
+  /** About an item's own chat (ADR 0046, with plugin + pluginItem): opening it goes to the item's detail, not a thread. */
+  itemChat?: boolean
 }
 
 export type PushSettings = {

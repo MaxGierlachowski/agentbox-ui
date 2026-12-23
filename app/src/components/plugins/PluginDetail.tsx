@@ -2,11 +2,15 @@
 // components. A screen on the phone (app/plugin/[id]/[item].tsx), the right pane on the desktop
 // (embedded). Unknown section types show a placeholder. Buttons run the plugin's actions; an external
 // action (send, delete, …) shows the backend's summary in a confirmation first and only runs after a yes.
+// An item with a `chat` section (ADR 0046) is laid out around its own chat: the quick actions under the title,
+// the rest as a context area that folds to one line, the chat with its composer at the bottom.
+// Unsent edits (draft, ticks, feedback, typed text) survive new revisions (lib/item-edits.ts).
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { ActivityIndicator, Modal, Pressable, ScrollView, View } from 'react-native'
+import { ActivityIndicator, Keyboard, Modal, Platform, Pressable, ScrollView, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronRight, ChevronsUpDown, Circle, Columns3, ExternalLink, Info, MessageSquare, RefreshCw, ShieldCheck, X } from 'lucide-react-native'
-import { checklistHasInput, initialChecklist, type ButtonDef, type ChecklistValue, type DetailSection, type DetailView, type DraftValue, type NoticeDef, type PropertyDef, type PropertyValue } from '@shared/plugins'
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ChevronDown, ChevronRight, ChevronsUpDown, Circle, Columns3, ExternalLink, Hand, History, Info, MessageSquare, Play, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react-native'
+import { checklistHasInput, initialChecklist, type ButtonDef, type ChecklistValue, type DetailSection, type DetailView, type DraftValue, type ItemStatus, type NoticeDef, type PropertyDef, type PropertyValue } from '@shared/plugins'
+import type { OutgoingMessage } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -21,7 +25,12 @@ import { People, TONE_BADGE, TONE_DOT, TONE_TEXT, tone } from './PluginCard'
 import { openExternal } from '@/lib/desktop'
 import { cachedBoard, detailPath, movePluginItem, moveTargets, runPluginAction, usePluginView } from '@/lib/plugins'
 import { closePluginItem, showThread } from '@/lib/nav'
-import { useStore } from '@/lib/store'
+import { sendItemChat, sessionOf, useStore } from '@/lib/store'
+import { forget, merge, recordChanges, resolve, type Conflict } from '@/lib/item-edits'
+import { draftText, setDraft } from '@/lib/unsent'
+import { Composer } from '@/components/Composer'
+import { KeyboardAvoider } from '@/components/KeyboardAvoider'
+import { ThreadPane } from '@/components/thread/ThreadPane'
 import { openMenu } from '@/lib/menu'
 import { haptic } from '@/lib/haptics'
 import { cn } from '@/lib/utils'
@@ -41,9 +50,6 @@ const initialInputs = (view: DetailView | null): Inputs => Object.fromEntries((v
         : [])))
 /** The text field a button submits (a feedback section's or a comment composer's), if any. */
 const fieldOf = (view: DetailView | null, b: ButtonDef) => (view?.sections || []).find((s) => (s.type === 'feedback' && s.button.action === b.action) || (s.type === 'comments' && s.composer?.button.action === b.action))?.id
-/** Inputs for a new view: typed text not sent yet stays (another action finishing must not wipe it); `sent` starts empty. */
-const carryText = (prev: Inputs, next: Inputs, sent?: string): Inputs =>
-  Object.fromEntries(Object.entries(next).map(([k, v]) => [k, k !== sent && typeof v === 'string' && typeof prev[k] === 'string' ? prev[k] : v]))
 
 const VARIANT = { primary: 'default', secondary: 'outline', destructive: 'destructive', ghost: 'ghost' } as const
 
@@ -102,23 +108,54 @@ function Messages({ s }: { s: Extract<DetailSection, { type: 'messages' }> }) {
   )
 }
 
-function Draft({ s, value, onChange }: { s: Extract<DetailSection, { type: 'draft' }>; value: DraftValue; onChange: (v: DraftValue) => void }) {
+const DRAFT_FIELDS: Record<keyof DraftValue, string> = { to: 'An', cc: 'Cc', subject: 'Betreff', body: 'Text' }
+
+function Draft({ s, value, onChange, busy, onRun, conflicted }: { s: Extract<DetailSection, { type: 'draft' }>; value: DraftValue; onChange: (v: DraftValue) => void; busy: string | null; onRun: (b: ButtonDef) => void; conflicted: Set<string> }) {
   const editable = s.editable !== false
+  const warn = (key: keyof DraftValue) => conflicted.has(key) && 'border-warning'
   const field = (key: keyof DraftValue, label: string) => (
     <View className="flex-row items-center gap-2">
       <Text className="w-16 text-xs text-muted-foreground">{label}</Text>
-      <Input className="flex-1" value={value[key]} editable={editable} onChangeText={(v) => onChange({ ...value, [key]: v })} accessibilityLabel={label} autoCapitalize="none" />
+      <Input className={cn('flex-1', warn(key))} value={value[key]} editable={editable} onChangeText={(v) => onChange({ ...value, [key]: v })} accessibilityLabel={label} autoCapitalize="none" testID={`plugin-draft-${key}`} />
     </View>
   )
   return (
     <Block title={s.title} testID="plugin-draft">
-      <View className="gap-2 rounded-xl border border-border bg-card p-3">
+      <View className={cn('gap-2 rounded-xl border bg-card p-3', s.changed ? 'border-primary/40' : 'border-border')}>
+        {/* Changed by the item's chat (ADR 0046): marked, with a way back to the version before. */}
+        {s.changed && (
+          <View className="flex-row flex-wrap items-center gap-2" testID="plugin-draft-changed">
+            <Icon as={Sparkles} size={14} tone="primary" />
+            <Text className="flex-1 text-xs font-medium text-primary">{s.changed.label}</Text>
+            {s.changed.undo && <ActionButton b={s.changed.undo} busy={busy} onRun={onRun} small />}
+          </View>
+        )}
         {field('to', t('An'))}
         {field('cc', 'Cc')}
         {field('subject', t('Betreff'))}
-        <Input multiline value={value.body} editable={editable} onChangeText={(v) => onChange({ ...value, body: v })} accessibilityLabel={t('Text')} className={cn('py-2', D ? 'min-h-[180px]' : 'min-h-[220px]')} style={{ textAlignVertical: 'top' }} />
+        <Input multiline value={value.body} editable={editable} onChangeText={(v) => onChange({ ...value, body: v })} accessibilityLabel={t('Text')} className={cn('py-2', D ? 'min-h-[180px]' : 'min-h-[220px]', warn('body'))} style={{ textAlignVertical: 'top' }} testID="plugin-draft-body" />
       </View>
     </Block>
+  )
+}
+
+const STATUS: Record<ItemStatus, { icon: typeof Circle; tone: 'muted' | 'success' | 'danger' | 'warning'; label: string }> = {
+  open: { icon: Circle, tone: 'muted', label: 'Offen' },
+  done: { icon: CheckCircle2, tone: 'success', label: 'Erledigt' },
+  failed: { icon: AlertTriangle, tone: 'danger', label: 'Fehlgeschlagen' },
+  needs_you: { icon: Hand, tone: 'warning', label: 'Braucht dich' },
+}
+/** What became of an item (the item chat's report, ADR 0046): a small badge, its note under it. */
+function StatusBadge({ status, note }: { status: ItemStatus; note?: string }) {
+  const st = STATUS[status] || STATUS.open
+  return (
+    <View className="gap-0.5" testID={`plugin-item-status-${status}`}>
+      <View className={cn('flex-row items-center gap-1 self-start rounded-md border px-1.5 py-0.5', TONE_BADGE[st.tone])}>
+        <Icon as={st.icon} size={12} tone={st.tone === 'muted' ? 'muted-foreground' : st.tone === 'danger' ? 'destructive' : st.tone} />
+        <Text className={cn('text-xs font-medium', TONE_TEXT[st.tone])}>{t(st.label)}</Text>
+      </View>
+      {!!note && <Text className="text-xs text-muted-foreground">{note}</Text>}
+    </View>
   )
 }
 
@@ -255,8 +292,9 @@ function ChecklistItem({ s, it, value, onChange, busy, onRun, first }: { s: Chec
           : <Icon as={Circle} size={16} tone="muted-foreground" style={{ marginTop: 2 }} />}
         <Pressable className="min-w-0 flex-1 gap-0.5" onPress={s.selectable ? toggle : undefined} disabled={!s.selectable} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" tabIndex={-1 as 0}>
           <Text className={cn('font-medium', D ? 'text-sm' : 'text-touch', !value.checked && 'text-muted-foreground line-through')}>{it.title}</Text>
-          {!!it.text && <Text className={cn('text-muted-foreground', D ? 'text-sm' : 'text-[15px] leading-5')}>{it.text}</Text>}
+          {!!it.text && <Text className={cn('text-muted-foreground', D ? 'text-sm' : 'text-touch leading-5')}>{it.text}</Text>}
         </Pressable>
+        {it.status && <StatusBadge status={it.status} note={it.statusNote} />}
       </View>
       {(s.itemFeedback || it.button) && (
         <View className={cn('gap-2', D ? 'pl-7' : 'pl-[34px]')}>
@@ -309,8 +347,11 @@ function Checklist({ s, value, onChange, busy, onRun }: { s: ChecklistSection; v
   )
 }
 
-function Section({ s, inputs, setInput, busy, onRun, onPick }: { s: DetailSection; inputs: Inputs; setInput: (id: string, v: unknown) => void; busy: string | null; onRun: (b: ButtonDef) => void; onPick: Pick }) {
+function Section({ s, inputs, setInput, busy, onRun, onPick, conflicts = [] }: { s: DetailSection; inputs: Inputs; setInput: (id: string, v: unknown) => void; busy: string | null; onRun: (b: ButtonDef) => void; onPick: Pick; conflicts?: Conflict[] }) {
   switch (s.type) {
+    // The item's own chat is laid out by the detail itself (ItemChatLayout).
+    case 'chat':
+      return null
     case 'properties':
       return <Properties s={s} busy={busy} onPick={onPick} />
     case 'comments':
@@ -351,7 +392,7 @@ function Section({ s, inputs, setInput, busy, onRun, onPick }: { s: DetailSectio
         </Block>
       )
     case 'draft':
-      return <Draft s={s} value={(inputs[s.id] as DraftValue) || s.value} onChange={(v) => setInput(s.id, v)} />
+      return <Draft s={s} value={(inputs[s.id] as DraftValue) || s.value} onChange={(v) => setInput(s.id, v)} busy={busy} onRun={onRun} conflicted={new Set(conflicts.filter((c) => c.path[0] === s.id).map((c) => c.path[1]))} />
     case 'feedback':
       return (
         <Block title={s.title} testID="plugin-feedback">
@@ -412,23 +453,71 @@ export function ConfirmDialog({ c, onDone }: { c: Confirm | null; onDone: (yes: 
   )
 }
 
+type ChatSection = Extract<DetailSection, { type: 'chat' }>
+
+/** Whether the context area of an item is open, as the user last chose it (per item, while the app runs). */
+const contextChoice = new Map<string, boolean>()
+
+/** True while the soft keyboard is up (native only; the web shrinks the viewport by itself). */
+function useKeyboardUp() {
+  const [up, setUp] = useState(false)
+  useEffect(() => {
+    if (Platform.OS !== 'ios' && Platform.OS !== 'android') return
+    const ios = Platform.OS === 'ios'
+    const subs = [Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', () => setUp(true)), Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', () => setUp(false))]
+    return () => subs.forEach((x) => x.remove())
+  }, [])
+  return up
+}
+
+/** What a conflict is about, in words: the section's field or item. */
+function conflictLabel(view: DetailView, path: string[]) {
+  const sec = view.sections.find((x) => 'id' in x && x.id === path[0])
+  if (sec?.type === 'draft') return `${sec.title || t('Entwurf')} · ${t(DRAFT_FIELDS[path[1] as keyof DraftValue] || path[1])}`
+  if (sec?.type === 'checklist') {
+    const it = sec.items.find((x) => x.id === path[2])
+    if (it) return `${it.title} · ${path[3] === 'feedback' ? t('Feedback') : t('Haken')}`
+    return sec.title || t('Feedback')
+  }
+  return (sec && 'title' in sec && sec.title) || path[0]
+}
+
+/** The server changed a field while it was being edited here: the user decides, nothing is overwritten silently. */
+function Conflicts({ view, list, onResolve }: { view: DetailView; list: Conflict[]; onResolve: (c: Conflict, pick: 'mine' | 'theirs') => void }) {
+  if (!list.length) return null
+  return (
+    <Notice tone="warning" icon={AlertTriangle} title={t('Geändert, während du bearbeitet hast')} testID="item-conflicts">
+      <Text className="text-sm">{t('Deine Fassung steht noch da. Willst du die neue übernehmen?')}</Text>
+      {list.map((c) => (
+        <View key={c.path.join('/')} className="flex-row flex-wrap items-center gap-2" testID="item-conflict">
+          <Text className="flex-1 text-sm font-medium">{conflictLabel(view, c.path)}</Text>
+          <Button size="sm" variant="outline" onPress={() => onResolve(c, 'theirs')} testID="item-conflict-theirs"><Text>{t('Neue übernehmen')}</Text></Button>
+          <Button size="sm" variant="ghost" onPress={() => onResolve(c, 'mine')} testID="item-conflict-mine"><Text>{t('Meine behalten')}</Text></Button>
+        </View>
+      ))}
+    </Notice>
+  )
+}
+
 export function PluginDetail({ plugin, item, embedded = false }: { plugin: string; item: string; embedded?: boolean }) {
   const insets = useSafeAreaInsets()
   const info = useStore((s) => s.plugins.find((p) => p.id === plugin))
   const { view, error, loading, reload, setView } = usePluginView<DetailView>(plugin, detailPath(plugin, item))
-  const [inputs, setInputs] = useState<Inputs>(() => initialInputs(view))
+  // Unsent edits per item (lib/item-edits): a new revision, another item and back, a collapse keep them.
+  const ekey = `${plugin}:${item}`
+  const [inputs, setInputs] = useState<Inputs>(() => merge(ekey, initialInputs(view)).inputs)
+  const [conflicts, setConflicts] = useState<Conflict[]>([])
   const [busy, setBusy] = useState<string | null>(null)
   const [dialog, setDialog] = useState<(Confirm & { resolve: (yes: boolean) => void }) | null>(null)
   const [sheet, setSheet] = useState(false)
   const moveButton = useRef<ComponentRef<typeof View>>(null)
-  // A new revision (or another item) brings its own draft; edits of the previous one are gone with it. Typed text in a
-  // feedback field or comment composer stays across revisions of the same item (never into another item).
-  const shownId = useRef(view?.id)
-  useEffect(() => {
-    const same = shownId.current === view?.id
-    shownId.current = view?.id
-    setInputs((prev) => (same ? carryText(prev, initialInputs(view)) : initialInputs(view)))
-  }, [view?.id, view?.revision])
+  const apply = (v: DetailView | null) => { const m = merge(ekey, initialInputs(v)); setInputs(m.inputs); setConflicts(m.conflicts) }
+  useEffect(() => { apply(view) }, [view?.id, view?.revision, ekey])
+  const setInput = (id: string, v: unknown) => {
+    recordChanges(ekey, { [id]: inputs[id] }, { [id]: v }, { [id]: initialInputs(view)[id] })
+    setInputs((x) => ({ ...x, [id]: v }))
+  }
+  const onResolve = (c: Conflict, pick: 'mine' | 'theirs') => { resolve(ekey, c.path, pick, c.theirs); apply(view) }
 
   const firstTab = info?.tabs[0]?.tab || plugin
   const targets = moveTargets(cachedBoard(plugin, firstTab), view?.column)
@@ -439,7 +528,8 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
     setBusy(null)
     if (!r) return
     const sent = fieldOf(view, b)
-    if (r.view) { setView(r.view as DetailView); setInputs((prev) => carryText(prev, initialInputs(r.view as DetailView), sent)) } else { if (sent) setInputs((prev) => ({ ...prev, [sent]: '' })); reload() }
+    if (sent) forget(ekey, [sent])
+    if (r.view) { setView(r.view as DetailView); apply(r.view as DetailView) } else { if (sent) setInputs((prev) => ({ ...prev, [sent]: '' })); reload() }
     if (r.chat?.sessionId) showThread(r.chat.sessionId)
   }
   const move = async (to: string) => { haptic('select'); setSheet(false); if (await movePluginItem(plugin, item, to)) reload() }
@@ -447,23 +537,49 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
     if (!embedded) { setSheet(true); return }
     moveButton.current?.measureInWindow((x, y, w, h) => openMenu(targets.map((c) => ({ id: c.id, text: `${t('Verschieben nach')} ${c.label}` })), { x: x + w, y: y + h, align: 'right' }, move))
   }
+  const chat = view?.sections.find((x): x is ChatSection => x.type === 'chat') || null
+  const quick = chat ? view?.sections.find((x): x is Extract<DetailSection, { type: 'buttons' }> => x.type === 'buttons' && !!x.quick) : undefined
+
+  const columnRow = view?.column && (() => {
+    const col = cachedBoard(plugin, firstTab)?.columns.find((c) => c.id === view.column)
+    return col ? (
+      <View className="flex-row items-center gap-2">
+        <View className={cn('h-2 w-2 rounded-full', TONE_DOT[tone(col.tone)])} />
+        <Text className="text-xs font-medium text-muted-foreground">{col.label}</Text>
+      </View>
+    ) : null
+  })()
+  const sectionsOf = (list: DetailSection[], after?: (s: DetailSection) => ReactNode) => list.map((s, i) => (
+    <View key={('id' in s && s.id) || `${s.type}-${i}`} className="gap-3">
+      <Section s={s} inputs={inputs} setInput={setInput} busy={busy} onRun={(b) => run(b)} onPick={run} conflicts={conflicts} />
+      {after?.(s)}
+    </View>
+  ))
 
   return (
-    <View className="flex-1 bg-background" testID="plugin-detail">
-      <View className={cn('flex-row gap-1 border-b border-border', embedded ? 'items-start px-2 py-2' : 'items-center px-1 pb-1')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
-        {!embedded && <Button variant="ghost" size="icon" onPress={closePluginItem} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
-        <View className={cn('min-w-0 flex-1', embedded ? 'gap-0.5 pl-2 pt-1' : 'gap-0')}>
-          <Text className={cn('font-semibold', embedded ? 'text-touch leading-5' : 'text-[16px]')} numberOfLines={2} selectable>{view?.title || info?.name || plugin}</Text>
-          {!!view?.subtitle && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{view.subtitle}</Text>}
+    <View className="flex-1 bg-background" testID="plugin-detail" {...({ dataSet: chat ? { itemChat: chat.sessionId ? 'open' : 'empty' } : {} } as object)}>
+      <View className={cn('border-b border-border', !embedded && 'pb-1')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
+        <View className={cn('flex-row gap-1', embedded ? 'items-start px-2 py-2' : 'items-center px-1')}>
+          {!embedded && <Button variant="ghost" size="icon" onPress={closePluginItem} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
+          <View className={cn('min-w-0 flex-1', embedded ? 'gap-0.5 pl-2 pt-1' : 'gap-0')}>
+            <Text className={cn('font-semibold', embedded ? 'text-touch leading-5' : 'text-title')} numberOfLines={2} selectable>{view?.title || info?.name || plugin}</Text>
+            {!!view?.subtitle && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{view.subtitle}</Text>}
+          </View>
+          <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={reload} accessibilityLabel={t('Neu laden')}><Icon as={RefreshCw} size={embedded ? 16 : 20} /></Button>
+          {targets.length > 0 && (
+            <View ref={moveButton} collapsable={false}>
+              <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={moveMenu} accessibilityLabel={t('Verschieben nach')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
+            </View>
+          )}
+          {embedded && <DetailModeButton />}
+          {embedded && <Button variant="ghost" size="icon-sm" onPress={closePluginItem} accessibilityLabel={t('Schließen')} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
         </View>
-        <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={reload} accessibilityLabel={t('Neu laden')}><Icon as={RefreshCw} size={embedded ? 16 : 20} /></Button>
-        {targets.length > 0 && (
-          <View ref={moveButton} collapsable={false}>
-            <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={moveMenu} accessibilityLabel={t('Verschieben nach')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
+        {/* The item's quick actions (ADR 0046): under the title, reachable however the context area is folded. */}
+        {!!quick?.buttons.length && (
+          <View className={cn('flex-row flex-wrap gap-2', embedded ? 'px-4 pb-2.5' : 'px-3 pb-2 pt-1')} testID="item-quick">
+            {quick.buttons.map((b) => <ActionButton key={b.action} b={b} busy={busy} onRun={(x) => run(x)} small />)}
           </View>
         )}
-        {embedded && <DetailModeButton />}
-        {embedded && <Button variant="ghost" size="icon-sm" onPress={closePluginItem} accessibilityLabel={t('Schließen')} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
       </View>
       {!view ? (
         <View className="flex-1 items-center justify-center gap-3 p-6">
@@ -475,21 +591,18 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
             </>
           )}
         </View>
+      ) : chat ? (
+        <ItemChatLayout
+          plugin={plugin} item={item} view={view} chat={chat} embedded={embedded} inputs={inputs} busy={busy} reload={reload}
+          head={<>{columnRow}{!!error && <Text className="text-xs text-destructive">{error}</Text>}<Conflicts view={view} list={conflicts} onResolve={onResolve} /></>}
+          sections={(after) => sectionsOf(view.sections.filter((x) => x !== quick && x.type !== 'chat'), after)}
+        />
       ) : (
         <ScrollView contentContainerClassName="gap-5 p-4" contentContainerStyle={{ paddingBottom: (embedded ? 0 : insets.bottom) + 32 }} keyboardShouldPersistTaps="handled">
-          {view.column && (() => {
-            const col = cachedBoard(plugin, firstTab)?.columns.find((c) => c.id === view.column)
-            return col ? (
-              <View className="flex-row items-center gap-2">
-                <View className={cn('h-2 w-2 rounded-full', TONE_DOT[tone(col.tone)])} />
-                <Text className="text-xs font-medium text-muted-foreground">{col.label}</Text>
-              </View>
-            ) : null
-          })()}
+          {columnRow}
           {!!error && <Text className="text-xs text-destructive">{error}</Text>}
-          {view.sections.map((s, i) => (
-            <Section key={('id' in s && s.id) || `${s.type}-${i}`} s={s} inputs={inputs} setInput={(id, v) => setInputs((x) => ({ ...x, [id]: v }))} busy={busy} onRun={(b) => run(b)} onPick={run} />
-          ))}
+          <Conflicts view={view} list={conflicts} onResolve={onResolve} />
+          {sectionsOf(view.sections)}
         </ScrollView>
       )}
       <BottomSheet open={sheet} onClose={() => setSheet(false)}>
@@ -502,6 +615,109 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
         ))}
       </BottomSheet>
       <ConfirmDialog c={dialog} onDone={(yes) => { dialog?.resolve(yes); setDialog(null) }} />
+    </View>
+  )
+}
+
+/**
+ * An item with its own chat (ADR 0046): the context area (status, facts, summary, actions with Go, draft, the
+ * original messages) folds to one line; the chat below keeps the composer at the bottom. Before the first message
+ * the chat is empty with a hint, and the composer sends the first message (which opens the hidden session).
+ */
+function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, reload, head, sections }: {
+  plugin: string; item: string; view: DetailView; chat: ChatSection; embedded: boolean; inputs: Inputs; busy: string | null; reload: () => void
+  head: ReactNode; sections: (after: (s: DetailSection) => ReactNode) => ReactNode
+}) {
+  const insets = useSafeAreaInsets()
+  const ckey = `item:${plugin}:${item}`
+  const sid = chat.sessionId || null
+  const running = useStore((s) => (sid ? !!sessionOf(s, sid)?.running : false))
+  const [open, setOpenState] = useState(() => contextChoice.get(ckey) ?? !sid)
+  const setOpen = (v: boolean) => { contextChoice.set(ckey, v); setOpenState(v) }
+  // Go or the first message folds the context away, unless the user chose to keep it open.
+  const fold = () => { if (contextChoice.get(ckey) !== true) setOpenState(false) }
+  const keyboard = useKeyboardUp()
+  const shown = open && !keyboard
+  const [height, setHeight] = useState(0)
+  const [nonce, setNonce] = useState(0)
+  const [going, setGoing] = useState(false)
+
+  const send = async (msg: OutgoingMessage, go = false) => {
+    // The first message opens the thread, whose composer replaces this one: it must start empty, not with the sent
+    // text. The thread can mount before the request returns, so the draft is cleared first and put back if it fails.
+    const first = !sid
+    const before = first ? draftText(ckey) : undefined
+    if (first) setDraft(ckey, '')
+    const r = await sendItemChat(plugin, item, { ...msg, ...(go ? { go: true } : {}), input: inputs })
+    if (!r) { if (first && before) setDraft(ckey, before); return false }
+    if (go || first) fold()
+    if (first) setNonce((n) => n + 1)
+    reload()
+  }
+  const runGo = async () => {
+    haptic('success')
+    setGoing(true)
+    // What is in the composer goes along with Go.
+    const text = (draftText(ckey) || '').trim()
+    const ok = await send({ text, images: [], audio: null }, true)
+    setGoing(false)
+    if (ok === false) return
+    setDraft(ckey, '')
+    setNonce((n) => n + 1)
+  }
+  const go = chat.go
+  const goButton = go && (
+    <View className="gap-1" testID="item-go-row">
+      <View className="flex-row items-center gap-2">
+        <Button onPress={runGo} disabled={going || running || !!busy} accessibilityLabel={go.label} testID="item-go">
+          {going ? <ActivityIndicator size="small" /> : <Icon as={Play} size={16} tone="primary-foreground" />}
+          <Text>{go.label}</Text>
+        </Button>
+        {running && <Text className="text-xs text-muted-foreground">{t('Hermes arbeitet …')}</Text>}
+      </View>
+      {!!go.hint && <Text className="text-xs text-muted-foreground">{go.hint}</Text>}
+    </View>
+  )
+  const previous = chat.previous && (
+    <Pressable onPress={() => showThread(chat.previous!.sessionId)} accessibilityRole="link" testID="item-chat-previous"
+      className={cn('flex-row items-center gap-1.5 self-start rounded-md px-4 web:hover:bg-muted', D ? 'py-1' : 'min-h-11 py-2')}>
+      <Icon as={History} size={13} tone="muted-foreground" />
+      <Text className="text-xs text-muted-foreground">{chat.previous.label}</Text>
+    </Pressable>
+  )
+  const summary = chat.summary || view.title
+  // The context area never squeezes the chat: with a chat it takes at most half the height and scrolls.
+  const limit = sid ? { maxHeight: Math.max(160, Math.round(height * 0.5)) } : undefined
+  return (
+    <View className="min-h-0 flex-1" onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      <Pressable onPress={() => { haptic('select'); setOpen(!open) }} accessibilityRole="button" accessibilityState={{ expanded: shown }} accessibilityLabel={shown ? t('Details einklappen') : t('Details ausklappen')} testID="item-context-toggle"
+        className={cn('flex-row items-center gap-2 border-b border-border px-4 web:hover:bg-muted/50', D ? 'py-2' : 'min-h-11 py-2.5')}>
+        <Icon as={shown ? ChevronDown : ChevronRight} size={16} tone="muted-foreground" />
+        <Text className={cn('flex-1 text-muted-foreground', D ? 'text-xs' : 'text-sm')} numberOfLines={1} testID="item-context-summary">{summary}</Text>
+      </Pressable>
+      {shown && (
+        <ScrollView style={limit} className={cn(!sid ? 'flex-1' : 'shrink-0 border-b-2 border-border')} contentContainerClassName="gap-5 p-4" keyboardShouldPersistTaps="handled" testID="item-context">
+          {head}
+          {sections((s) => ('id' in s && s.id && go?.after === s.id ? goButton : null))}
+          {!!go && !view.sections.some((s) => 'id' in s && s.id === go.after) && goButton}
+        </ScrollView>
+      )}
+      {!shown && !!go && !sid && <View className="border-b border-border px-4 py-2">{goButton}</View>}
+      {sid ? (
+        <View className="min-h-0 flex-1 overflow-hidden">
+          <ThreadPane sessionId={sid} embedded={embedded} bare onSend={(m) => send(m)} composerKey={ckey} composerNonce={nonce} placeholder={chat.placeholder} composerFooter={previous} />
+        </View>
+      ) : (
+        <View className={cn(!shown && 'flex-1', 'border-t border-border')} testID="item-chat-empty">
+          <View className={cn('px-4', shown ? 'pt-2' : 'flex-1 items-center justify-center')}>
+            <Text className={cn('text-muted-foreground', D ? 'text-xs' : 'text-sm', !shown && 'text-center')} testID="item-chat-hint">{chat.hint || t('Schreib Hermes zu diesem Eintrag.')}</Text>
+          </View>
+          {previous}
+          <KeyboardAvoider enabled={!embedded} restInset={embedded ? 0 : insets.bottom}>
+            <Composer key={`${ckey}:${nonce}`} draftKey={ckey} onSend={(m) => send(m)} placeholder={chat.placeholder} />
+          </KeyboardAvoider>
+        </View>
+      )}
     </View>
   )
 }

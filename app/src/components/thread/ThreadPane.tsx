@@ -2,7 +2,7 @@
 // (app/thread/[id].tsx), the right half of the split view on the desktop (embedded). A Chat-tab chat
 // (ADR 0022) is the same pane as a thread: header "Thread", the message on top, a line with the number
 // of replies under it, no board column.
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Pressable, View } from 'react-native'
 import { useNavigation } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -10,6 +10,7 @@ import { AlarmClock, Archive, ArchiveRestore, ArrowLeft, Check, Columns3, Messag
 import { AgentsButton } from '@/components/agents/AgentTree'
 import { COLUMNS, type Column, type FileInfo, type OutgoingMessage, type AgentChip, type QuickChat, type ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
+import { stripUpdates } from '@shared/item-chat'
 import { threadSummary } from '@shared/quick-chat'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
@@ -88,7 +89,13 @@ function useTransitionDone(embedded: boolean) {
   return done
 }
 
-export function ThreadPane({ sessionId, embedded = false }: { sessionId: string; embedded?: boolean }) {
+/**
+ * `bare`: inside a plugin item's detail (its own chat, ADR 0046): no header, the item's composer key and send path.
+ */
+export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, composerKey, composerNonce = 0, placeholder: composerPlaceholder, composerFooter }: {
+  sessionId: string; embedded?: boolean; bare?: boolean
+  onSend?: (msg: OutgoingMessage) => Promise<unknown>; composerKey?: string; composerNonce?: number; placeholder?: string; composerFooter?: ReactNode
+}) {
   const session = useStore((s) => sessionOf(s, sessionId))
   const quick = !!session?.quick || isQuick(sessionId)
   const profile = useStore((s) => s.quick.profile)
@@ -171,6 +178,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
   const openFile = useCallback((f: FileInfo) => setFile(f), [])
   // The composer's send path, also used by the Summary pill.
   const submit = async (msg: OutgoingMessage) => {
+    if (onSend) return onSend(msg)
     if (botName && !handoff && (msg.images.length || msg.audio || msg.files?.length)) {
       toast(t('Bilder, Dateien und Sprache gehen an Hermes: „Als normalen Chat fortsetzen“'), 'error')
       return false
@@ -185,8 +193,8 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
   const agentsRunning = session?.agents?.filter((a) => agentBusy(a.state) && a.rel !== 'watches').length || 0
   const agentsWaiting = session?.agents?.filter((a) => a.state === 'needs-attention').length || 0
   return (
-    <View className="flex-1 bg-background">
-      <View className={cn('flex-row gap-1 border-b border-border', embedded ? 'items-start px-2 py-2' : 'items-center px-1 pb-1')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
+    <View className="flex-1 bg-background" testID={bare ? 'item-chat-thread' : undefined}>
+      {!bare && <View className={cn('flex-row gap-1 border-b border-border', embedded ? 'items-start px-2 py-2' : 'items-center px-1 pb-1')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
         {!embedded && <Button variant="ghost" size="icon" onPress={closeThread} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
         {quick ? (
           // Chat tab: "Thread" and where it belongs (Chat · profile), Hermes' title of the session below.
@@ -246,8 +254,8 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
         )}
         {embedded && <DetailModeButton />}
         {embedded && <Button variant="ghost" size="icon-sm" onPress={closeThread} accessibilityLabel={`${t('Schließen')}`} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
-      </View>
-      <SyncBar />
+      </View>}
+      {!bare && <SyncBar />}
       {/* Phone: the composer right above the keyboard (KeyboardAvoider: RN's KeyboardAvoidingView pads too
           little under a header); the home indicator's inset only while the keyboard is closed. */}
       <KeyboardAvoider className="flex-1" enabled={!embedded} restInset={embedded ? 0 : insets.bottom} onShow={() => list.current?.scrollToNewest()}>
@@ -268,7 +276,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
                       ? <View testID="thread-highlight" className="-m-1.5 rounded-lg border border-warning/60 bg-warning/10 p-1.5"><MessageView m={item.m} sessionId={sessionId} chips={chips} onImage={openImage} /></View>
                       : <MessageView m={item.m} sessionId={sessionId} chips={chips} onImage={openImage} />
                     : item.kind === 'stream'
-                      ? <View className="opacity-90"><Markdown text={stripMediaTags(item.text)} /></View>
+                      ? <View className="opacity-90"><Markdown text={stripMediaTags(session?.itemChat ? stripUpdates(item.text) : item.text)} /></View>
                       : item.kind === 'replies'
                       ? <RepliesLine n={item.n} />
                       : <View className="gap-3">{session?.pending.map((p) => <PendingPrompt key={p.promptId} sessionId={sessionId} prompt={p} />)}</View>}
@@ -300,15 +308,16 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
               </Pressable>}
             </View>
           )}
+          {composerFooter}
           <Composer
-            key={sessionId}
-            draftKey={sessionId}
-            autoFocus={embedded}
+            key={`${composerKey || sessionId}:${composerNonce}`}
+            draftKey={composerKey || sessionId}
+            autoFocus={embedded && !bare}
             // While the bot answers, the composer waits; there is nothing to stop on the user's side.
             running={botName ? false : session?.running}
             onStop={() => interrupt(sessionId)}
             onSend={submit}
-            placeholder={botName && !handoff ? t('{name} antworten …', { name: botName }) : undefined}
+            placeholder={composerPlaceholder || (botName && !handoff ? t('{name} antworten …', { name: botName }) : undefined)}
           />
         </View>
       </KeyboardAvoider>

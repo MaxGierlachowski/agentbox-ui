@@ -38,7 +38,7 @@ export function parsePluginTab(id: string | null | undefined): { plugin: string;
  * an agent source (agents on the cards, their permissions from the inbox), a limit source, more Skills & MCPs
  * targets, entries of its own in the Hermes profiles (MCP server, Hermes plugin, skill; removed again when off).
  */
-export type PluginCapability = 'storage' | 'inbox' | 'push' | 'oauth' | 'hermes.chat' | 'hermes.chat.events' | 'hermes.llm' | 'host.agents' | 'host.limits' | 'host.library' | 'host.hermes' | `hermes.rpc:${string}` | `net:${string}`
+export type PluginCapability = 'storage' | 'inbox' | 'push' | 'oauth' | 'hermes.chat' | 'hermes.chat.events' | 'hermes.chat.embedded' | 'hermes.llm' | 'host.agents' | 'host.limits' | 'host.library' | 'host.hermes' | `hermes.rpc:${string}` | `net:${string}`
 
 /** `net:setting:<key>`: https to the host of a URL setting; the consent names that concrete host (PluginInfo.hosts, ADR 0029). */
 export const isSettingHostCap = (c: string) => c.startsWith('net:setting:')
@@ -391,7 +391,8 @@ export type DetailSection =
    */
   | {
     type: 'checklist'; id?: string; title?: string
-    items: { id: string; title: string; text?: string; button?: ButtonDef; checked?: boolean }[]
+    /** `status`: what became of the item (an embedded chat's report, ADR 0046), with an optional short note. */
+    items: { id: string; title: string; text?: string; button?: ButtonDef; checked?: boolean; status?: ItemStatus; statusNote?: string }[]
     selectable?: boolean
     defaultChecked?: boolean
     itemFeedback?: { label?: string; placeholder?: string }
@@ -399,11 +400,13 @@ export type DetailSection =
     buttons?: ButtonDef[]
   }
   /** Editable reply draft; its current value goes into every action's input under `id`. */
-  | { type: 'draft'; id: string; title?: string; value: DraftValue; editable?: boolean }
+  /** `changed`: the value was changed by someone else (the item's chat, ADR 0046), with an optional undo action. */
+  | { type: 'draft'; id: string; title?: string; value: DraftValue; editable?: boolean; changed?: { label: string; undo?: ButtonDef } }
   /** A text field bound to one action (its text goes into that action's input under `id`). */
   /** A text field and its button; the button waits for text unless `optional` (e.g. extra instructions to an action). */
   | { type: 'feedback'; id: string; title?: string; placeholder?: string; optional?: boolean; button: ButtonDef }
-  | { type: 'buttons'; id?: string; buttons: ButtonDef[] }
+  /** `quick`: in a view with a `chat` section these are the item's quick actions, shown in the header (always reachable). */
+  | { type: 'buttons'; id?: string; buttons: ButtonDef[]; quick?: boolean }
   | { type: 'status'; id?: string; state: 'loading' | 'error' | 'info' | 'success'; text: string }
   /** Properties of the item (state, priority, people, labels …), each row optionally with a picker that runs its action at once. */
   | { type: 'properties'; id: string; title?: string; items: PropertyDef[] }
@@ -412,6 +415,14 @@ export type DetailSection =
   /** Links that open outside the app (https only), e.g. the item at its source. */
   | { type: 'links'; id?: string; title?: string; links: { label: string; url: string }[] }
   | { type: 'notice'; id?: string; notice: NoticeDef }
+  /**
+   * The item's own chat with Hermes (ADR 0046, capability hermes.chat.embedded): a hidden session that belongs to this
+   * item. A view with it is laid out as header (title, `quick` buttons), the other sections as a collapsible context
+   * area (`summary`: its one line when collapsed), then the chat with the composer. `sessionId` is set by the host
+   * (null until the first message). `go`: a button under the checklist `go.after` that starts the work in the chat.
+   * `previous`: an older chat of the item (e.g. on the board) that still exists, shown as a small link.
+   */
+  | { type: 'chat'; id: string; sessionId?: string | null; hint?: string; placeholder?: string; summary?: string; go?: { label: string; after?: string; hint?: string }; previous?: { label: string; sessionId: string } }
 
 export type DetailView = {
   viewVersion: number
@@ -434,6 +445,13 @@ export type Approval = { token: string; summary: string; details?: string; hash:
 export type ActionResult =
   | { ok: true; message?: string; chat?: { sessionId: string }; view?: DetailView }
   | { ok: false; needsApproval: true; approval: Approval }
+
+/** What became of a checklist item (ADR 0046): open, done, failed, or it needs the user. */
+export type ItemStatus = 'open' | 'done' | 'failed' | 'needs_you'
+export const ITEM_STATUSES: readonly ItemStatus[] = ['open', 'done', 'failed', 'needs_you']
+
+/** POST …/items/:item/chat (ADR 0046): a message into the item's chat; `go` starts the work, `input` as for an action. */
+export type ItemChatRequest = { text?: string; images?: unknown[]; audio?: unknown; files?: unknown[]; go?: boolean; input?: Record<string, unknown> }
 
 /** SSE `plugin`: something of a plugin changed; clients refetch what they show. */
 export type PluginEvent = { plugin: string; type: 'items' | 'item' | 'status'; ids?: string[] }
