@@ -102,3 +102,8 @@ reads its type from the manifest, so no code changes):
 
 If Google rejects the declaration: appeal with more context first (self-hosted peer-to-peer, no
 developer server, user-started, visible, stops by itself), with the video attached again.
+
+## Submitted video
+
+Unlisted on YouTube, linked in the Play declaration (Network processing → Other) since 23 December 2026:
+<https://www.youtube.com/watch?v=VhC5VckM2PA>
