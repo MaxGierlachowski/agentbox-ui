@@ -1546,7 +1546,7 @@ plugins = await createPluginHost({
   // board, the Chat tab, search and the archive, all of which list sessions with hidden = 0), and a message into it
   // through the normal send path (approvals, files, voice, the outbox, steering mid-turn as in every chat).
   itemChat: {
-    create: async ({ title }) => (await gateway.createSession({ title, hidden: true })).id,
+    create: async ({ title }) => (await gateway.createSession({ title, hidden: true, ...chatModel({}) })).id,
     send: async (id, { display, context, images = [], audio = null, files = [] }) => {
       const bad = checkFiles(files);
       if (bad) throw Object.assign(new Error(bad.message), { status: bad.status });
