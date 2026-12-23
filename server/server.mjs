@@ -749,7 +749,7 @@ setInterval(() => {
   for (const [id, col] of timeWatch) {
     const card = cardById(id);
     if (!card) { timeWatch.delete(id); broadcast('removed', { id }); continue; }
-    if (card.column !== col) { broadcast('session', card); }
+    if (card.column !== col) { emitCard(card); }
     if (timedCard(card)) timeWatch.set(id, card.column); else timeWatch.delete(id);
   }
 }, 15000);

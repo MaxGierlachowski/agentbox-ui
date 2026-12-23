@@ -164,6 +164,21 @@ export function Attachments({ atts, onImage }: { atts: Attachment[]; onImage: (u
   )
 }
 
+/** What a plugin item's chat message carried besides the user's words (ADR 0046): folded, shown on demand. */
+function ContextNote({ text }: { text: string }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <View className="mt-1 max-w-[85%] items-end" testID="message-context">
+      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="message-context-toggle"
+        className={cn('flex-row items-center gap-1 rounded-md px-1.5 web:hover:bg-muted', D ? 'py-0.5' : 'min-h-9 py-1')}>
+        <Icon as={ChevronRight} size={12} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
+        <Text className="text-meta text-muted-foreground">{open ? t('Mitgeschickten Kontext ausblenden') : t('Mitgeschickter Kontext')}</Text>
+      </Pressable>
+      {open && <Text selectable className="mt-1 max-h-96 w-full rounded-md border border-border bg-muted/60 p-2 font-mono text-xs" testID="message-context-text">{text}</Text>}
+    </View>
+  )
+}
+
 /** One transcript entry (web: ThreadView MessageBody). */
 export const MessageView = memo(function MessageView({ m, sessionId, chips, onImage }: { m: ThreadMessage; sessionId: string; chips: AgentChip[]; onImage: (uri: string, source: string) => void }) {
   if (m.role === 'tool') return <ToolChip m={m} />
@@ -188,6 +203,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
           <Attachments atts={atts} onImage={onImage} />
           {!!m.ts && <Text className={cn('mt-1 text-right text-muted-foreground', D ? 'text-[10.5px]' : 'text-meta')}>{clock(m.ts)}</Text>}
         </View>
+        {!!m.context && <ContextNote text={m.context} />}
         {o && (
           <View className="mt-1 flex-row items-center gap-2">
             {bad && <Icon as={AlertTriangle} size={12} tone="destructive" />}

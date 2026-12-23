@@ -226,7 +226,9 @@ export function DesktopHome() {
   // only on the Chat tab, a board chat or plugin item only on the other tabs.
   const onChat = tab === 'chat'
   const pluginPane = pane.kind === 'plugin' && !onChat ? pane : null
-  const threadId = openId && isQuick(openId) === onChat ? openId : null
+  // A plugin item's own chat (ADR 0046) shows only inside its item, never as a pane of its own.
+  const itemChatOpen = useStore((s) => !!(s.openId && s.elsewhere[s.openId]?.itemChat))
+  const threadId = openId && !itemChatOpen && isQuick(openId) === onChat ? openId : null
   // The agents' full overview and a chat's artifacts, widened, take the whole area under the header (the tabs stay
   // mounted behind them).
   const agentsWide = !pluginPane && !!threadId && pane.kind === 'agents' && !!pane.wide
