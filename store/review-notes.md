@@ -41,7 +41,7 @@ PERMISSIONS, ALL ASKED ONLY WHEN THE FEATURE IS USED
 - Photo library: attach an image from the library to a chat.
 - Notifications: tell the user when the agent has finished a reply or needs an approval.
 - Local network: connect directly to the user's own backend when it is on the same Wi-Fi (asked when pairing with a real backend; not used in the demo).
-No analytics, no ads, no tracking, no third-party SDKs that collect data. The only data the developer receives is what a user writes in the optional support chat (Settings > About > Support, or "Help with connecting" on the first screen). Chats, images and voice messages travel only between the phone and the user's own backend.
+No ads, no tracking, no third-party SDKs. The developer receives only what a user writes in the optional support chat (Settings > About > Support) and, only after a yes to a one-time question, usage data under a random id (screens and features, never chat content). Chats, images and voice messages travel only between the phone and the user's own backend.
 
 ENCRYPTION
 The app contains standard encryption (TLS 1.3 / QUIC via rustls inside the open-source iroh library) to protect the connection to the user's own backend. ITSAppUsesNonExemptEncryption is set accordingly.

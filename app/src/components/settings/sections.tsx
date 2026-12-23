@@ -25,6 +25,7 @@ import { installState, onInstallChange, promptInstall, webPushEndpoint, type Ins
 import { isDesktop } from '@/lib/desktop'
 import { checkForUpdates, useAppUpdate } from '@/lib/desktop-update'
 import { supportEnabled } from '@/lib/support'
+import { analyticsAvailable, setAnalyticsConsent, useAnalyticsConsent } from '@/lib/analytics'
 import { SETTINGS_SECTIONS, isPluginSection, pluginSectionOf, type BuiltinSettingsSection, type SettingsSection } from '@/lib/nav'
 import type { PluginInfo } from '@shared/plugins'
 import { pluginIcon } from '@/lib/plugins'
@@ -281,6 +282,16 @@ function AppUpdateRow() {
   )
 }
 
+/** Store app: the answer to the usage-data question (components/AnalyticsConsent.tsx); off drops the random id. */
+function AnalyticsRow() {
+  const consent = useAnalyticsConsent()
+  return (
+    <SettingRow label={t('Nutzungsdaten teilen')} description={t('Welche Bildschirme und Funktionen du nutzt, unter einer Zufallsnummer. Nie Chats, Dateien oder dein Backend.')}>
+      <Switch value={consent === true} onValueChange={(v) => { void setAnalyticsConsent(v) }} accessibilityLabel={t('Nutzungsdaten teilen')} testID="setting-analytics" />
+    </SettingRow>
+  )
+}
+
 function AboutSection() {
   return (
     <>
@@ -297,6 +308,7 @@ function AboutSection() {
             <Button variant="outline" size="sm" testID="settings-support" onPress={() => router.push('/support')}><Text>{t('Schreib uns')}</Text></Button>
           </SettingRow>
         )}
+        {analyticsAvailable && <AnalyticsRow />}
       </SettingsGroup>
       <BoxUpdateGroup />
       {D && (
