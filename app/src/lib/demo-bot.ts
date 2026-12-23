@@ -202,6 +202,7 @@ export class DemoBot {
       { name: 'warehouse', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 5400)).toISOString(), toolsFrom: 'cache',
         tools: [tool('list_tables', false, 'server marks it as not read-only'), tool('describe_table', false, 'server marks it as not read-only'), tool('query', false, 'server marks it as not read-only')] },
     ]
+    for (const x of this.sources) this.retier(x)
     this.probe = { mail: [tool('search_threads', true, 'annotated read-only'), tool('get_thread', true, 'annotated read-only'), tool('create_draft', false, 'name suggests a write'), tool('send_message', false, 'name suggests a write')] }
     board.update('demo-weekly', { column: 'done', override: true })
     if (paused) {
@@ -221,7 +222,17 @@ export class DemoBot {
       answer: state === 'allowed' ? L('It was missing; I recorded it.', 'Sie fehlte; ich habe sie erfasst.') : L('It is missing, and I was not allowed to record it.', 'Sie fehlt, und ich durfte sie nicht erfassen.') }))
   }
 
-  private sourcesView() { return { profile: 'default-ace', own: this.settings.systemBot.enabled, sources: this.sources } }
+  /** Like the backend (system-bot-sources.mjs): the user's trust choice, else `untrusted` when every granted tool
+   *  is annotated read-only, else `full`; null while not granted. */
+  private retier(src: BotDataSource) {
+    if (src.trustChoice === undefined) src.trustChoice = null
+    if (src.level !== 'read') { src.trust = null; src.trustComputed = null; return }
+    const annotated = new Set((src.tools || []).filter((x) => x.reason === 'annotated read-only' && !x.override).map((x) => x.name))
+    src.trustComputed = src.granted.every((x) => annotated.has(x)) ? 'untrusted' : 'full'
+    src.trust = src.trustChoice || src.trustComputed
+  }
+
+  private sourcesView() { for (const x of this.sources) this.retier(x); return { profile: 'default-ace', own: this.settings.systemBot.enabled, sources: this.sources } }
 
   /** A reply to a post: the conversation with Ace (ADR 0034), answered after a moment; `handoff` needs a real backend. */
   reply(id: string, body: { text?: string; handoff?: boolean }): Reply {
@@ -338,6 +349,13 @@ export class DemoBot {
         return { status: 200, body: this.sourcesView() }
       }
     }
+    if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)\/trust$/)) && method === 'PUT') {
+      const src = this.sources.find((x) => x.name === decodeURIComponent(m![1]))
+      if (!src) return { status: 404, body: { error: 'not found' } }
+      if (!('trust' in body) || (body.trust !== null && body.trust !== 'full' && body.trust !== 'untrusted')) return { status: 400, body: { error: 'trust: full, untrusted or null' } }
+      src.trustChoice = body.trust as BotDataSource['trustChoice']
+      return { status: 200, body: this.sourcesView() }
+    }
     if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)\/overrides$/)) && method === 'PUT') {
       const src = this.sources.find((x) => x.name === decodeURIComponent(m![1]))
       if (!src) return { status: 404, body: { error: 'not found' } }
@@ -350,13 +368,13 @@ export class DemoBot {
         x.reason = x.override ? `override: ${x.override}` : base.reason
       }
       src.granted = src.level === 'read' ? (src.tools || []).filter((x) => x.read).map((x) => x.name).sort() : []
-      return { status: 200, body: { sources: this.sources } }
+      return { status: 200, body: this.sourcesView() }
     }
     if (p === '/api/system-bot/sources-recommended' && (method === 'GET' || method === 'POST')) {
       const servers = this.sources.filter((x) => x.tools?.some((t) => t.read)).map((x) => ({ name: x.name, read: x.tools!.filter((t) => t.read).length, total: x.tools!.length }))
       const summary = { servers, read: servers.reduce((n, x) => n + x.read, 0), total: servers.reduce((n, x) => n + x.total, 0) }
       if (method === 'POST') for (const x of this.sources) if (x.tools?.some((t) => t.read)) { x.level = 'read'; x.granted = x.tools.filter((t) => t.read).map((t) => t.name).sort() }
-      return { status: 200, body: { summary, sources: this.sources } }
+      return { status: 200, body: { summary, ...this.sourcesView() } }
     }
     if ((m = p.match(/^\/api\/system-bot\/skills\/([^/]+)$/))) {
       const sk = this.skills.find((x) => x.name === decodeURIComponent(m![1]))

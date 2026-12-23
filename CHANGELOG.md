@@ -15,6 +15,13 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   undo, no post; *Vorsichtig*: a proposal "Archivieren"). Not while its agent or a job still runs, a question to
   you is open or you wrote in it within the last 30 minutes. Board cards still go to Done. Before, Ace judged such
   entries done and did nothing.
+- **Set the trust of Ace's data sources in Settings.** *Settings → Ace → Datenquellen* shows Hermes' trust tier of
+  every granted source and lets you choose it: *Automatisch* (as before), *Ohne Rückfrage* (`full`, after a
+  confirmation) or *Mit Rückfrage* (`untrusted`). A source on *Mit Rückfrage* says that Ace's calls are refused:
+  Hermes 1.0.8 gates every tool of an `untrusted` server, read-only annotations included, and nobody answers in
+  Ace's sessions. Your choice is kept in Ace's state and survives regrants, overrides, *Empfohlen*, off → on and
+  the reduction on start. Only granted read tools run either way; Ace's tokens and his Hermes administration
+  cannot change it. Existing sources keep their tier (ADR 0035, addendum 2026-12-23).
 
 ## 0.20.0 – 2026-12-23
 

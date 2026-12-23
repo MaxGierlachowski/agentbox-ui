@@ -2,10 +2,12 @@
 // server off (default) or read-only, never more. Every row opens its tool list ("Tools ansehen", 0.11.2): the read
 // tools it grants or would grant and the ones that never are, with the reason, from Hermes' cache (reload asks the
 // server). "Nur lesen" opens the same list with checkboxes; only "Freigeben" saves. Taking a source away saves at once.
+// A granted source shows Hermes' trust tier and lets the user choose it ("Vertrauen"): automatic (computed),
+// "ohne Rückfrage" (full, after a confirmation) or "Rückfrage" (untrusted: Ace's calls are refused).
 import { useEffect, useState } from 'react'
 import { Linking, Platform, Pressable, View } from 'react-native'
 import { Check, ChevronRight, Database, Minus, RefreshCw, X } from 'lucide-react-native'
-import type { BotDataSource, BotSourceOverrides, BotSourceTool, BotSourcesView } from '@shared/types'
+import type { BotDataSource, BotSourceOverrides, BotSourceTool, BotSourceTrust, BotSourcesView } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -16,7 +18,7 @@ import { confirm } from '@/lib/confirm'
 import { Segmented } from '@/components/ui/segmented'
 import { Badge } from '@/components/ui/badge'
 import { Notice } from '@/components/ui/notice'
-import { loadBotSources, probeBotSource, recommendedBotSources, setBotSource, setBotSourceOverrides } from '@/lib/store'
+import { loadBotSources, probeBotSource, recommendedBotSources, setBotSource, setBotSourceOverrides, setBotSourceTrust } from '@/lib/store'
 import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -80,12 +82,67 @@ function ToolRow({ x, source, edit, picked, onPick, onOverride, busy }: { x: Bot
   )
 }
 
+/** A trust tier in words, for the row and the choice. */
+const TRUST_LABEL: Record<BotSourceTrust, string> = { full: 'Ohne Rückfrage', untrusted: 'Mit Rückfrage' }
+
+/**
+ * Hermes' trust tier of a granted source and the user's choice (ADR 0035 addendum). `untrusted`: Hermes asks
+ * before each call and nobody answers in Ace's sessions, so his calls are refused. Choosing `full` asks first.
+ * Only the granted read tools run either way.
+ */
+function TrustChoice({ bot, source, busy, onTrust }: { bot: string; source: BotDataSource; busy: boolean; onTrust: (trust: BotSourceTrust | null) => void }) {
+  const small = D ? 'text-xs' : 'text-sm'
+  const value = source.trustChoice || 'auto'
+  const computed = source.trustComputed || source.trust || 'untrusted'
+  const pick = async (v: 'auto' | BotSourceTrust) => {
+    if (v === value) return
+    const next = v === 'auto' ? null : v
+    if ((next || computed) === 'full' && source.trust !== 'full' && !(await confirm(
+      t('{name} ohne Rückfrage nutzen lassen?', { name: source.name }),
+      t('Hermes führt {bot}s Aufrufe der {n} freigegebenen Lese-Tools dann aus, ohne zu fragen. Mehr als diese Tools darf {bot} weiterhin nicht: Schreibende, zerstörerische und Tools mit Geheimnissen bleiben aus.', { bot, n: source.granted.length }),
+      t('Ohne Rückfrage')))) return
+    onTrust(next)
+  }
+  const options: { id: 'auto' | BotSourceTrust; label: string; testID: string }[] = [
+    { id: 'auto', label: t('Automatisch ({tier})', { tier: t(TRUST_LABEL[computed]) }), testID: `bot-source-trust-auto-${source.name}` },
+    { id: 'full', label: t(TRUST_LABEL.full), testID: `bot-source-trust-full-${source.name}` },
+    { id: 'untrusted', label: t(TRUST_LABEL.untrusted), testID: `bot-source-trust-untrusted-${source.name}` },
+  ]
+  return (
+    <View className="gap-1.5" testID={`bot-source-trust-${source.name}`}>
+      <View className={cn('gap-2', D && 'flex-row items-center justify-between')}>
+        <View className="min-w-0 flex-1">
+          <Text className={cn('font-medium', small)}>{t('Vertrauen in Hermes')}</Text>
+          <Text className="text-xs text-muted-foreground" testID={`bot-source-trust-now-${source.name}`}>
+            {source.trust === 'full'
+              ? t('Jetzt: ohne Rückfrage – Hermes führt die freigegebenen Lese-Tools aus.')
+              : t('Jetzt: mit Rückfrage – in {bot}s Sitzungen antwortet niemand, seine Aufrufe werden abgelehnt.', { bot })}
+          </Text>
+        </View>
+        {D ? <Segmented fit value={value} onChange={pick} options={options} /> : (
+          // A phone has no room for three segments side by side: one row per choice, the chosen one checked.
+          <View className="overflow-hidden rounded-lg border border-border">
+            {options.map((o, i) => (
+              <Pressable key={o.id} testID={o.testID} onPress={() => pick(o.id)} accessibilityRole="radio" accessibilityState={{ checked: value === o.id }}
+                className={cn('h-11 flex-row items-center gap-2 px-3', i > 0 && 'border-t border-border', value === o.id && 'bg-muted')}>
+                <Icon as={Check} size={14} tone={value === o.id ? 'foreground' : 'muted-foreground'} style={{ opacity: value === o.id ? 1 : 0 }} />
+                <Text className={cn('text-dense', value === o.id ? 'font-medium' : 'text-muted-foreground')}>{o.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </View>
+      {busy && <Text className="text-xs text-muted-foreground">{t('Speichert …')}</Text>}
+    </View>
+  )
+}
+
 /**
  * The tool list under a server, in every state, grouped (granted / read / your overrides / left out with the
  * reason) and searchable. `edit` (after switching to "Nur lesen", or "Auswahl ändern"): the read tools get
  * checkboxes ("alle lesenden auswählen") and the confirmation saves. Overrides save at once (0.12.0).
  */
-function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel, onOverrides }: { bot: string; source: BotDataSource; edit: boolean; busy: boolean; onLoad: () => void; onEdit: () => void; onConfirm: (tools: string[]) => void; onCancel: () => void; onOverrides: (o: BotSourceOverrides) => void }) {
+function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel, onOverrides, onTrust }: { bot: string; source: BotDataSource; edit: boolean; busy: boolean; onLoad: () => void; onEdit: () => void; onConfirm: (tools: string[]) => void; onCancel: () => void; onOverrides: (o: BotSourceOverrides) => void; onTrust: (trust: BotSourceTrust | null) => void }) {
   const all = source.tools || []
   const read = all.filter((x) => x.read)
   const granted = new Set(source.granted)
@@ -144,6 +201,7 @@ function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel
         )}
         {!!source.tools && (
           <>
+            {!edit && source.level === 'read' && <TrustChoice bot={bot} source={source} busy={busy} onTrust={onTrust} />}
             {!!none && <Text className={cn('text-muted-foreground', small)} testID={`bot-source-none-${source.name}`}>{t(none)}{'. '}{t('Ist der Server selbst read-only konfiguriert, kannst du ihn unten trotzdem freigeben.')}</Text>}
             <View className="flex-row items-center justify-between gap-3" testID={`bot-source-server-ro-${source.name}`}>
               <View className="min-w-0 flex-1">
@@ -217,7 +275,7 @@ export function BotDataSources({ name }: { name: string }) {
         const readN = s.tools?.filter((x) => x.read).length
         const none = noReadReason(s)
         const desc = s.level === 'read'
-          ? t('Nur lesen: {n} Tools', { n: s.granted.length })
+          ? [t('Nur lesen: {n} Tools', { n: s.granted.length }), s.trust === 'full' ? t('ohne Rückfrage') : t('mit Rückfrage: {name}s Aufrufe werden abgelehnt', { name })].join(' · ')
           : [t('Aus'), none ? t(none) : s.tools ? t('{r} von {n} Tools wären lesend', { r: readN ?? 0, n: s.tools.length }) : t('Tools noch nicht geladen'), !s.enabledForUser ? t('in deinem Profil aus') : ''].filter(Boolean).join(' · ')
         const shown = open?.name === s.name ? open : null
         return (
@@ -228,6 +286,7 @@ export function BotDataSources({ name }: { name: string }) {
                   <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: shown ? '90deg' : '0deg' }] }} />
                   <Text className={cn('font-mono font-medium', D ? 'text-dense' : 'text-touch')} numberOfLines={1}>{s.name}</Text>
                   {s.level === 'read' && <Badge variant="success" size="sm"><Text>{t('Nur lesen')}</Text></Badge>}
+                  {s.level === 'read' && s.trust === 'untrusted' && <Badge variant="warning" size="sm" testID={`bot-source-refused-${s.name}`}><Text>{t('Aufrufe abgelehnt')}</Text></Badge>}
                   {s.login === 'signed-out' && <Badge variant="warning" size="sm" testID={`bot-source-signed-out-${s.name}`}><Text>{t('Nicht angemeldet')}</Text></Badge>}
                 </Pressable>
               )}
@@ -252,7 +311,8 @@ export function BotDataSources({ name }: { name: string }) {
                 onEdit={() => setOpen({ name: s.name, edit: true })}
                 onConfirm={(tools) => run(s.name, setBotSource(s.name, 'read', tools), true)}
                 onCancel={() => setOpen(s.level === 'read' ? { name: s.name, edit: false } : null)}
-                onOverrides={(o) => run(s.name, setBotSourceOverrides(s.name, o))} />
+                onOverrides={(o) => run(s.name, setBotSourceOverrides(s.name, o))}
+                onTrust={(v) => run(s.name, setBotSourceTrust(s.name, v))} />
             )}
           </View>
         )

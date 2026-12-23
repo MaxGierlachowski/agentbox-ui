@@ -1117,6 +1117,18 @@ export const EN: Record<string, string> = {
   "Tools von {name} ansehen": "Show the tools of {name}",
   "Tools ausblenden": "Hide tools",
   "Tools ansehen": "Show tools",
+  // Data source trust (Settings → Ace → Datenquellen, ADR 0035 addendum)
+  "Ohne Rückfrage": "Without asking",
+  "Mit Rückfrage": "Ask first",
+  "ohne Rückfrage": "without asking",
+  "mit Rückfrage: {name}s Aufrufe werden abgelehnt": "ask first: {name}'s calls are refused",
+  "Aufrufe abgelehnt": "Calls refused",
+  "Vertrauen in Hermes": "Trust in Hermes",
+  "Automatisch ({tier})": "Automatic ({tier})",
+  "Jetzt: ohne Rückfrage – Hermes führt die freigegebenen Lese-Tools aus.": "Now: without asking – Hermes runs the granted read tools.",
+  "Jetzt: mit Rückfrage – in {bot}s Sitzungen antwortet niemand, seine Aufrufe werden abgelehnt.": "Now: ask first – nobody answers in {bot}'s sessions, so his calls are refused.",
+  "{name} ohne Rückfrage nutzen lassen?": "Let {name} run without asking?",
+  "Hermes führt {bot}s Aufrufe der {n} freigegebenen Lese-Tools dann aus, ohne zu fragen. Mehr als diese Tools darf {bot} weiterhin nicht: Schreibende, zerstörerische und Tools mit Geheimnissen bleiben aus.": "Hermes then runs {bot}'s calls of the {n} granted read tools without asking. {bot} still gets nothing beyond these tools: writing and destructive tools and tools with secrets stay off.",
   "{name} kann nicht freigegeben werden": "{name} cannot be granted",
   // 0.12.0: Ace as an assistant (ADR 0037)
   "Hermes geändert": "Hermes changed",
