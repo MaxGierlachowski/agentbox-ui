@@ -87,10 +87,10 @@ GEMACHT FÜRS HANDY
 • Benachrichtigungen für fertige Antworten und neue Anfragen, solange die App läuft; unter Android auf Wunsch auch im Hintergrund über eine dezente Daueranzeige
 
 OHNE BACKEND AUSPROBIEREN
-Tipp auf dem ersten Bildschirm auf „Demo ansehen“. Die Demo zeigt Beispiel-Chats, eine Freigabe, eine Rückfrage, Coding-Agenten und die Inbox und spielt eine Antwort ab, wenn du eine Nachricht schickst. Dabei verlässt nichts dein Gerät.
+Tipp auf dem ersten Bildschirm auf „Demo ansehen“. Die Demo zeigt Beispiel-Chats, eine Freigabe, eine Rückfrage, Coding-Agenten und die Inbox und spielt eine Antwort ab, wenn du eine Nachricht schickst. Die Beispieldaten verlassen dein Gerät nie.
 
 DATENSCHUTZ
-Keine Analyse, keine Werbung, kein Tracking – und der Entwickler bekommt nur, was du selbst in den Support-Chat schreibst. Chats, Bilder und Sprachnachrichten gehen nur zwischen deinem Handy und deinem eigenen Backend hin und her, Ende-zu-Ende-verschlüsselt.
+Keine Werbung, kein Tracking – und der Entwickler bekommt nur, was du selbst in den Support-Chat schreibst, und Nutzungsdaten unter einer Zufallsnummer, wenn du zustimmst (nie deine Chats). Chats, Bilder und Sprachnachrichten gehen nur zwischen deinem Handy und deinem eigenen Backend hin und her, Ende-zu-Ende-verschlüsselt.
 
 WAS DU BRAUCHST
 • Hermes Agent auf deinem Rechner

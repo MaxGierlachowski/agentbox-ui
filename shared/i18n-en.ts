@@ -398,7 +398,7 @@ export const EN: Record<string, string> = {
   // Demo mode (mobile app)
   'Demo ansehen': 'Try the demo',
   'Zeigt die App mit Beispieldaten, ohne Backend.': 'Shows the app with sample data, without a backend.',
-  'Ohne eigenes Backend: Beispieldaten, nichts verlässt das Gerät.': 'No backend needed: sample data, nothing leaves the device.',
+  'Ohne eigenes Backend: Beispieldaten, die das Gerät nie verlassen.': 'No backend needed: sample data that never leaves the device.',
   'Demo': 'Demo',
   'beenden': 'exit',
   'Demo beenden': 'Exit demo',
@@ -1347,6 +1347,14 @@ export const EN: Record<string, string> = {
   "Nachricht an den Support …": "Message to support …",
   "Deine Nachrichten gehen mit App-Version und Plattform an den Entwickler, nicht an dein Backend. Bitte keine Kopplungslinks oder Tokens schicken.": "Your messages go to the developer with the app version and platform, not to your backend. Please don't send pairing links or tokens.",
   "Datenschutz": "Privacy",
+  // Usage data of the store app (app/src/components/AnalyticsConsent.tsx, Settings → About).
+  'Hilfst du, Agentbox besser zu machen?': 'Help make Agentbox better?',
+  'Dürfen wir sehen, welche Bildschirme und Funktionen du nutzt? Die Daten laufen unter einer Zufallsnummer, liegen nur auf dem eigenen Server des Entwicklers und werden nie verkauft. Deine Chats, Nachrichten, Dateien, Projekte und die Adresse deines Backends sind nie dabei.': 'May we see which screens and features you use? The data runs under a random number, stays on the developer\'s own server and is never sold. Your chats, messages, files, projects and the address of your backend are never included.',
+  'Du kannst das jederzeit unter Einstellungen → Über ändern.': 'You can change this at any time under Settings → About.',
+  'Nein, danke': 'No, thanks',
+  'Ja, gern': 'Yes, sure',
+  'Nutzungsdaten teilen': 'Share usage data',
+  'Welche Bildschirme und Funktionen du nutzt, unter einer Zufallsnummer. Nie Chats, Dateien oder dein Backend.': 'Which screens and features you use, under a random number. Never chats, files or your backend.',
   'Die Hermes-Profile und ihr Standardmodell': 'The Hermes profiles and their default model',
   'Hauptprofil': 'Main profile',
   'ungenutzt': 'unused',
