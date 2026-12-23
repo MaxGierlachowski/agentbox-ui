@@ -9,6 +9,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.**
 
+- **Details open at the side, as a pop-over or full screen** (ADR 0045). The new *Öffnen als* button in a chat's or a
+  plugin item's header (and Settings → General → *Details öffnen*) picks how details open on wide screens: next to the
+  tab as before, as a large dialog over the dimmed tab, or over the whole area under the header, like Notion's page
+  menu. It switches at once without reloading the detail and is remembered on the device. Phones are unchanged.
 - **Ace archives finished chats in the Chat tab himself.** New built-in rule `done-archive` (ADR 0037, addendum
   0.20.1): a Chat-tab entry has no columns, so its way to finished is the archive. Ace archives an entry whose task
   is verified done, with only optional steps or self-reporting jobs left (autonomy *Normal* and *Voll*: logged with
@@ -25,6 +29,14 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   administration cannot change it. Existing grants are not migrated: an old refused one stays so until you click
   (a choice, *Freigeben* again or *Empfohlen*). Only granted read tools run either way (ADR 0035, addendum
   2026-12-23).
+- **The store app asks whether it may share usage data** ([docs/analytics.md](docs/analytics.md)). Once, as a
+  sheet with *Ja, gern* and *Nein, danke*; Settings → About → *Nutzungsdaten teilen* changes it. Only after a yes
+  the iOS and Android store builds send screens (route patterns), onboarding steps and a few events (backend
+  paired, demo, chat started, message sent with counts only, push on) under a random id to the developer's own
+  OpenPanel. Never prompts, chat contents, titles, projects, models, files, server addresses or node ids. A no
+  sends nothing; web, desktop, development builds and forks never track. Privacy policy, store privacy answers and
+  the iOS privacy manifest are updated; `ios.yml` and `android.yml` pass `ANALYTICS_URL` and the secret
+  `ANALYTICS_CLIENT_SECRET` to the build.
 
 ## 0.20.0 – 2026-12-23
 

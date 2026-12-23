@@ -73,6 +73,7 @@ reads it with its tools; the thread shows it as a file card that opens the previ
 | [Development](docs/development.md) | fresh machine in one command, versions, tests |
 | [App](docs/app.md) · [Desktop app](docs/desktop-app.md) · [Releasing](docs/releasing.md) | builds, the web app (PWA), signing, push, App Store / Google Play, macOS, `vX.Y.Z` releases |
 | [Secrets and state](docs/secrets-and-state.md) | what is not in git and how to move it |
+| [Analytics](docs/analytics.md) | the store app's opt-in usage data (OpenPanel): events, build setup, store privacy answers |
 | [Design](docs/design.md) · [Mobile audit](docs/mobile-audit.md) | visual language, touch standards |
 
 Repository: `server/` backend + CLI · `app/` the app (phone, web, desktop) · `desktop-app/` Tauri shell · `shared/` shared TypeScript ·

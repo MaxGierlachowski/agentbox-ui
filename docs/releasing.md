@@ -162,8 +162,10 @@ AAB to Play's internal track:
 | `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | from `keystore.properties` |
 | `PLAY_SERVICE_ACCOUNT_JSON` | Play Console → Setup → API access → service account with "Release to testing tracks" |
 | `GOOGLE_SERVICES_JSON` | content of `google-services.json` |
+| `ANALYTICS_CLIENT_SECRET` | secret of OpenPanel's write client "App" of the project Agentbox (`android.yml` and `ios.yml`; without it the build sends no usage data, [analytics.md](analytics.md)) |
 
-Repository **variables**: `AGENTBOX_UI_APP_ID`, `AGENTBOX_UI_APP_NAME`, `AGENTBOX_UI_LINK_HOST`, `AGENTBOX_UI_LINK_PATH`.
+Repository **variables**: `AGENTBOX_UI_APP_ID`, `AGENTBOX_UI_APP_NAME`, `AGENTBOX_UI_LINK_HOST`, `AGENTBOX_UI_LINK_PATH`,
+`ANALYTICS_URL` (default `https://analytics.hosting.home.mxgi.io/api`).
 
 ## 3. Version and build number
 
@@ -238,7 +240,7 @@ eas submit -p android --profile production         # needs the Play service acco
 ### App Store
 
 1. App Store Connect → Apps → **+** → new app: platform iOS, name, primary language, bundle id, SKU.
-2. **App Privacy**: answers in `store/apple/app-privacy.md` ("Data Not Collected"); privacy policy URL.
+2. **App Privacy**: answers in `store/apple/app-privacy.md` (support chat and opt-in usage data, [analytics.md](analytics.md)); privacy policy URL.
 3. **Export compliance**: the iroh library brings its own TLS 1.3 / QUIC (rustls) = standard algorithms
    outside Apple's OS. Answer *uses encryption: yes → standard algorithms*; App Store Connect then wants
    the **French encryption declaration** only if the app is offered in France (or leave France out).

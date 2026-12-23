@@ -28,6 +28,7 @@ import { cn } from '@/lib/utils'
 import { clock, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { shadow } from '@/lib/shadow'
+import { DetailModeButton } from '@/components/DetailModeButton'
 
 type Confirm = { title: string; text?: string; details?: string; /** Plain text under the details (a bundled plugin's consentNote). */ note?: string; confirmLabel: string; external: boolean }
 type Inputs = Record<string, unknown>
@@ -461,6 +462,7 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
             <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={moveMenu} accessibilityLabel={t('Verschieben nach')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
           </View>
         )}
+        {embedded && <DetailModeButton />}
         {embedded && <Button variant="ghost" size="icon-sm" onPress={closePluginItem} accessibilityLabel={t('Schließen')} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
       </View>
       {!view ? (

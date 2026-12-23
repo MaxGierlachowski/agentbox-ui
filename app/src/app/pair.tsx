@@ -93,7 +93,7 @@ export default function PairScreen() {
               <Icon as={PlayCircle} size={18} />
               <Text>{t('Demo ansehen')}</Text>
             </Button>
-            <Text className="text-center text-xs text-muted-foreground">{t('Ohne eigenes Backend: Beispieldaten, nichts verlässt das Gerät.')}</Text>
+            <Text className="text-center text-xs text-muted-foreground">{t('Ohne eigenes Backend: Beispieldaten, die das Gerät nie verlassen.')}</Text>
           </View>
           {supportEnabled && (
             <Button variant="ghost" onPress={() => router.push('/support')} testID="pair-support">

@@ -1,7 +1,7 @@
 // Settings' sections, the same on every layout: the desktop shows one at a time next to the section list
 // (SettingsShell), a phone one per screen (app/settings/index.tsx). Plugins: PluginsSection.tsx.
 import { useEffect, useState } from 'react'
-import { Platform, View } from 'react-native'
+import { Platform, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
@@ -25,10 +25,13 @@ import { installState, onInstallChange, promptInstall, webPushEndpoint, type Ins
 import { isDesktop } from '@/lib/desktop'
 import { checkForUpdates, useAppUpdate } from '@/lib/desktop-update'
 import { supportEnabled } from '@/lib/support'
-import { SETTINGS_SECTIONS, isPluginSection, pluginSectionOf, type BuiltinSettingsSection, type SettingsSection } from '@/lib/nav'
+import { analyticsAvailable, setAnalyticsConsent, useAnalyticsConsent } from '@/lib/analytics'
+import { SETTINGS_SECTIONS, isPluginSection, layoutFor, pluginSectionOf, type BuiltinSettingsSection, type SettingsSection } from '@/lib/nav'
 import type { PluginInfo } from '@shared/plugins'
 import { pluginIcon } from '@/lib/plugins'
 import { PluginSection } from './PluginSection'
+import { DETAIL_MODES, setDetailMode, useDetailMode } from '@/lib/detail-mode'
+import { detailModeLabel } from '@/components/DetailModeButton'
 import { relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
@@ -80,6 +83,8 @@ function GeneralSection() {
   const { colorScheme } = useColorScheme()
   const [theme, setTheme] = useState<Theme>('system')
   useEffect(() => { AsyncStorage.getItem('hk_theme').then((v) => v && setTheme(v as Theme)) }, [])
+  const detailMode = useDetailMode()
+  const { width } = useWindowDimensions()
   return (
     <SettingsGroup title={t('Darstellung')}>
       <SettingRow label={t('Erscheinungsbild')} description={theme === 'system' ? t('Folgt dem System (gerade {mode})', { mode: colorScheme === 'dark' ? t('Dunkel') : t('Hell') }) : undefined} stack testID="setting-theme">
@@ -90,6 +95,12 @@ function GeneralSection() {
           onChange={(v) => { setTheme(v); applyTheme(v); AsyncStorage.setItem('hk_theme', v) }}
         />
       </SettingRow>
+      {/* How a chat or an item opens next to the board (ADR 0045); the same choice as the detail header's menu. */}
+      {layoutFor(width) === 'desktop' && (
+        <SettingRow label={t('Details öffnen')} description={t('Chats und Einträge seitlich, als Pop-over oder im Vollbild. Gilt für dieses Gerät.')} stack testID="setting-detail-mode">
+          <Segmented fit value={detailMode} options={DETAIL_MODES.map((m) => ({ id: m, label: detailModeLabel(m) }))} onChange={(v) => setDetailMode(v)} />
+        </SettingRow>
+      )}
       <InstallRow />
     </SettingsGroup>
   )
@@ -281,6 +292,16 @@ function AppUpdateRow() {
   )
 }
 
+/** Store app: the answer to the usage-data question (components/AnalyticsConsent.tsx); off drops the random id. */
+function AnalyticsRow() {
+  const consent = useAnalyticsConsent()
+  return (
+    <SettingRow label={t('Nutzungsdaten teilen')} description={t('Welche Bildschirme und Funktionen du nutzt, unter einer Zufallsnummer. Nie Chats, Dateien oder dein Backend.')}>
+      <Switch value={consent === true} onValueChange={(v) => { void setAnalyticsConsent(v) }} accessibilityLabel={t('Nutzungsdaten teilen')} testID="setting-analytics" />
+    </SettingRow>
+  )
+}
+
 function AboutSection() {
   return (
     <>
@@ -297,6 +318,7 @@ function AboutSection() {
             <Button variant="outline" size="sm" testID="settings-support" onPress={() => router.push('/support')}><Text>{t('Schreib uns')}</Text></Button>
           </SettingRow>
         )}
+        {analyticsAvailable && <AnalyticsRow />}
       </SettingsGroup>
       <BoxUpdateGroup />
       {D && (
