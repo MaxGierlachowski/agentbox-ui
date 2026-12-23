@@ -108,6 +108,9 @@ grants the read tools of every known server in one step, after showing the count
 Hermes gates every tool that is not annotated `readOnlyHint: true` behind an approval, and Ace's sessions decline
 approvals. A grant therefore sets `trust: full` on the server entry unless every granted tool is annotated;
 `tools.include` stays the boundary. Grants from before 0.12 are migrated on start.
+*Correction (2026-12-23):* Hermes 1.0.8 gates every tool of an `untrusted` server, annotated or not, so a grant of
+only annotated tools is refused too. Since then a new grant is `full` unless the user chose *Mit Rückfrage*; older
+grants keep their tier until the user clicks. See ADR 0035, addendum 2026-12-23.
 
 ### 6. Replay harness
 

@@ -247,6 +247,17 @@ Known limits: any paired device or proxy user can approve an external action and
 (there are no per-device scopes yet); bundled and installed plugins run in the backend process with its
 permissions; packages are not signed (the user decides by source).
 
+## Ace's data sources
+
+Ace's own Hermes profile reaches the user's MCP servers only through grants in *Settings → Ace → Datenquellen*
+([ADR 0035](decisions/0035-ace-least-privilege-own-memory.md)).
+
+| Risk | Control |
+|---|---|
+| Ace gets a write tool | A grant writes `tools.include` with the read tools the user confirmed; the backend refuses anything else (400). Secrets and destructive tools are never granted. On every start the profile is reduced to the grants again. |
+| Hermes' trust tier widens what runs | The tier (`full`: no approval; `untrusted`: Hermes asks, and Ace's sessions decline) only decides whether the granted tools run without asking. It never adds a tool: the include list stays the boundary, an ungranted server stays off. A new grant is `full` unless the user chose *Mit Rückfrage*; the grant confirmation and *Empfohlen* say so. An older grant changes only by the user's click, never on start or update. |
+| Ace raises his own trust | Only the user sets it (`PUT /api/system-bot/sources/<n>/trust`, people only: bot and MCP tool tokens get 403). His Hermes administration cannot write `mcp_servers` of his profile, and a grant drops the served profile's own `trust` key. Values other than `full`, `untrusted` or `null` are refused (400). *Ohne Rückfrage* needs a confirmation in the UI. |
+
 ## Ace's helpers
 
 Ace can ask another Hermes profile a question in a hidden session

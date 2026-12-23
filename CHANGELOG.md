@@ -19,6 +19,16 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   undo, no post; *Vorsichtig*: a proposal "Archivieren"). Not while its agent or a job still runs, a question to
   you is open or you wrote in it within the last 30 minutes. Board cards still go to Done. Before, Ace judged such
   entries done and did nothing.
+- **Ace's data sources work without asking, and you set their trust in Settings.** Hermes 1.0.8 asks before every
+  tool of an `untrusted` server, read-only annotations included, and nobody answers in Ace's sessions; sources
+  whose tools were all annotated read-only got `untrusted` and were refused on every call. A new grant (and
+  *Empfohlen*) is now `full` ("Automatisch"): the granted read tools run without asking, the confirmations say so.
+  *Settings → Ace → Datenquellen → Vertrauen in Hermes* shows the tier and lets you choose *Automatisch (Ohne
+  Rückfrage)*, *Ohne Rückfrage* (after a confirmation) or *Mit Rückfrage*; a refused source says so. Your choice
+  survives regrants, overrides, *Empfohlen*, off → on and the reduction on start; Ace's tokens and his Hermes
+  administration cannot change it. Existing grants are not migrated: an old refused one stays so until you click
+  (a choice, *Freigeben* again or *Empfohlen*). Only granted read tools run either way (ADR 0035, addendum
+  2026-12-23).
 - **The store app asks whether it may share usage data** ([docs/analytics.md](docs/analytics.md)). Once, as a
   sheet with *Ja, gern* and *Nein, danke*; Settings → About → *Nutzungsdaten teilen* changes it. Only after a yes
   the iOS and Android store builds send screens (route patterns), onboarding steps and a few events (backend

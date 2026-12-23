@@ -152,8 +152,8 @@ test('data sources: listed from the served profile with classified tools; a gran
   const r = setDataSource({ botHome: bot, servedHome: served, name: 'db', level: 'read', tools: ['list_tables', 'execute_sql'], now: Date.parse('2026-12-18T10:00:00Z') });
   assert.deepEqual(r.tools, ['execute_sql', 'list_tables']);
   const entry = yaml(bot).mcp_servers.db;
-  assert.deepEqual(entry, { ...DB, tools: { include: ['execute_sql', 'list_tables'] }, trust: 'untrusted' }, 'fresh copy of the served entry, no enabled: false');
-  assert.deepEqual(readState(bot).grants.db, { tools: ['execute_sql', 'list_tables'], at: '2026-12-18T10:00:00.000Z', trust: 'untrusted' });
+  assert.deepEqual(entry, { ...DB, tools: { include: ['execute_sql', 'list_tables'] }, trust: 'full' }, 'fresh copy of the served entry, no enabled: false');
+  assert.deepEqual(readState(bot).grants.db, { tools: ['execute_sql', 'list_tables'], at: '2026-12-18T10:00:00.000Z', trust: 'full' });
   assert.deepEqual(grantedSources(bot), [{ name: 'db', tools: ['execute_sql', 'list_tables'] }]);
   assert.equal(listDataSources({ servedHome: served, botHome: bot }).find((s) => s.name === 'db').level, 'read');
   assert.deepEqual(reduceBotMcp(bot), [], 'a grant survives the reduction');

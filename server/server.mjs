@@ -64,7 +64,7 @@ import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from '.
 import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
 import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureAceBasics, listBotSkills, memoryEntries, migrateFromMat, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
-import { STATE_FILE as BOT_STATE_FILE, grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, writeState as writeBotState } from './src/system-bot-sources.mjs';
+import { STATE_FILE as BOT_STATE_FILE, grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, setTrust as setSourceTrust, writeState as writeBotState } from './src/system-bot-sources.mjs';
 import { listToolsForGrant } from './src/library/probe.mjs';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
@@ -3168,6 +3168,19 @@ const server = http.createServer(async (req, res) => {
         try { r = setSourceOverrides({ botHome: botProfile.home, servedHome: HERMES_HOME, name, allow: b?.allow, deny: b?.deny, readOnlyServer: !!b?.readOnlyServer, known: botProbed[name] || null }); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
         console.log(`system-bot: data source ${name} overrides: allow ${r.overrides.allow.length}, deny ${r.overrides.deny.length}, read-only server ${r.overrides.readOnlyServer ? 'on' : 'off'}${r.regranted ? ` (granted again: ${r.level === 'read' ? `${r.tools.length} tools` : 'off'})` : ''} (${actor})`);
         if (r.regranted) { systemBot.resume('profile'); mcpReloadDue = true; reloadMcp(); }
+        return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
+      }
+      // Hermes' trust tier of one source, the user's choice (ADR 0035 addendum): full, untrusted or null (automatic = full).
+      // Behind the people-only block above: Ace's tokens get 403, his Hermes administration cannot write mcp_servers.
+      if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)\/trust$/)) && req.method === 'PUT') {
+        if (!fs.existsSync(botProfile.home)) return send(res, 409, { error: `${settings.systemBot.name} has no profile of his own yet` });
+        const name = decodeURIComponent(m[1]);
+        const b = await readJson(req);
+        if (!b || typeof b !== 'object' || !('trust' in b)) return send(res, 400, { error: 'trust: full, untrusted or null' });
+        let r;
+        try { r = setSourceTrust({ botHome: botProfile.home, servedHome: HERMES_HOME, name, trust: b.trust }); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+        console.log(`system-bot: data source ${name} trust ${r.choice || 'automatic'}${r.applied ? ` (now ${r.trust} in ${botProfile.name})` : ' (not granted: kept for the grant)'} (${actor})`);
+        if (r.applied) { systemBot.resume('profile'); mcpReloadDue = true; reloadMcp(); }
         return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
       }
       // "Empfohlen": every known server's read tools at once (GET counts, POST grants).
