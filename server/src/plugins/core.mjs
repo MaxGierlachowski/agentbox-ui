@@ -8,7 +8,7 @@ import { PluginError, VIEW_VERSION, PLUGIN_API_VERSION, BOARD_COLUMNS } from './
 import { createOAuth, baseUrlOf, isHost, parseRedirect, urlHost, validateOAuth } from './oauth.mjs';
 
 const ID_RE = /^[a-z][a-z0-9-]{0,39}$/;
-const CAP_RE = /^(storage|inbox|push|oauth|hermes\.chat|hermes\.chat\.events|hermes\.llm|hermes\.rpc:[a-z0-9_-]{1,64}|net:[a-z0-9.-]{3,253}|net:setting:[a-zA-Z]\w{0,39}|host\.(?:agents|limits|library|hermes))$/;
+const CAP_RE = /^(storage|inbox|push|oauth|hermes\.chat|hermes\.chat\.events|hermes\.chat\.embedded|hermes\.llm|hermes\.rpc:[a-z0-9_-]{1,64}|net:[a-z0-9.-]{3,253}|net:setting:[a-zA-Z]\w{0,39}|host\.(?:agents|limits|library|hermes))$/;
 // host.*: extension points of the host itself (an agent source, a limit source, library targets), reached by the
 // privileged host part of a BUNDLED plugin (manifest `host`, ADR 0033). An installed package can never declare
 // them, so no plugin from outside the repository gets these rights, with or without consent.
@@ -57,6 +57,9 @@ const DYN = 'net:setting:';
 const isDyn = (c) => String(c).startsWith(DYN);
 // Chats a plugin opened (ctx.hermes.chat) that the host remembers for chatChanged (ADR 0030): the newest this many.
 const CHATS_MAX = 1000;
+// Items' own chats (hermes.chat.embedded, ADR 0046): one hidden session per item, kept apart from that limit.
+const ITEM_CHATS_MAX = 5000;
+const ITEM_CHAT_TEXT_MAX = 100_000;
 const CHAT_TEXT_MAX = 20_000;
 // ctx.http.fetch: methods, a request body and the time a call may take (the host bounds the answer's size).
 const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
@@ -100,7 +103,7 @@ export function validateManifest(m, dirName, { privileged = false } = {}) {
   if (typeof m.version !== 'string' || !/^\d+\.\d+\.\d+([-+][\w.-]+)?$/.test(m.version)) errors.push('version must be semver');
   if (m.apiVersion !== PLUGIN_API_VERSION) errors.push(`apiVersion must be ${PLUGIN_API_VERSION}`);
   if (m.icon != null && !ICON_RE.test(m.icon)) errors.push('icon must be a lucide icon name');
-  if (!Array.isArray(m.capabilities) || m.capabilities.some((c) => !CAP_RE.test(String(c)) || (String(c).startsWith('net:') && !isDyn(c) && !isHost(String(c).slice(4))))) errors.push('capabilities must be a list of storage, inbox, push, oauth, hermes.chat, hermes.chat.events, hermes.llm, hermes.rpc:<id>, net:<host>, net:setting:<key>, host.agents, host.limits, host.library, host.hermes');
+  if (!Array.isArray(m.capabilities) || m.capabilities.some((c) => !CAP_RE.test(String(c)) || (String(c).startsWith('net:') && !isDyn(c) && !isHost(String(c).slice(4))))) errors.push('capabilities must be a list of storage, inbox, push, oauth, hermes.chat, hermes.chat.events, hermes.chat.embedded, hermes.llm, hermes.rpc:<id>, net:<host>, net:setting:<key>, host.agents, host.limits, host.library, host.hermes');
   // The host part (ADR 0033): only bundled plugins; host.* capabilities only with a host part, and a host part only with them.
   const hostCaps = Array.isArray(m.capabilities) ? m.capabilities.filter(isHostCap) : [];
   if (m.host != null || hostCaps.length) {
@@ -725,7 +728,57 @@ export function createPluginCore({ plugins, deps }) {
   async function detail(id, item, lang) {
     const p = running(id);
     if (!p.def.detail) throw fail('this plugin has no detail view', 404);
-    return checkView(p, await call(p, 'detail', () => p.def.detail(p.ctx, { item, lang })), 'detail');
+    return withItemChat(p, item, checkView(p, await call(p, 'detail', () => p.def.detail(p.ctx, { item, lang })), 'detail'));
+  }
+  /**
+   * A detail's `chat` section (ADR 0046): the host names the item's session (null until the first message); without the
+   * capability (or without the hook that composes its messages) the section is left out.
+   */
+  function withItemChat(p, item, v) {
+    if (!v?.sections?.some((s) => s?.type === 'chat')) return v;
+    const ok = hasCap(p, 'hermes.chat.embedded') && typeof p.def.chatCompose === 'function' && !!deps.hermes?.itemChat;
+    const sid = ok ? itemChatKey(p.id, item) : null;
+    return { ...v, sections: v.sections.filter((s) => s?.type !== 'chat' || ok).map((s) => (s?.type === 'chat' ? { ...s, sessionId: sid } : s)) };
+  }
+
+  /**
+   * POST …/items/:item/chat: a message into the item's own chat (ADR 0046). The plugin composes what goes along with it
+   * (chatCompose: the item's context, what changed since); the host opens the hidden session on the first message
+   * (deps.hermes.itemChat.create) and sends through the backend's normal send path, so approvals, files, voice and the
+   * outbox work as in any chat. `go`: the user pressed the item's Go button.
+   */
+  async function itemChat(id, item, body, actor, lang) {
+    const p = running(id);
+    if (!hasCap(p, 'hermes.chat.embedded')) throw fail(`capability hermes.chat.embedded not granted to plugin ${p.id}`, 409);
+    if (typeof p.def.chatCompose !== 'function' || !deps.hermes?.itemChat) throw fail('this plugin has no item chat', 404);
+    if (body == null || typeof body !== 'object' || Array.isArray(body)) throw fail('body must be an object');
+    const text = body.text == null ? '' : body.text;
+    if (typeof text !== 'string' || text.length > ITEM_CHAT_TEXT_MAX) throw fail('text must be a string');
+    const go = body.go === true;
+    const media = { images: Array.isArray(body.images) ? body.images : [], audio: body.audio || null, files: Array.isArray(body.files) ? body.files : [] };
+    if (!go && !text.trim() && !media.images.length && !media.audio && !media.files.length) throw fail('nothing to send');
+    const input = cleanInput(body.input);
+    const existing = itemChatKey(p.id, item);
+    const r = await call(p, 'chatCompose', () => p.def.chatCompose(p.ctx, { item, text, go, input, first: !existing, actor, lang }), actionMs);
+    const display = typeof r?.display === 'string' && r.display.trim() ? r.display.slice(0, 4000) : text;
+    const context = typeof r?.context === 'string' ? r.context.slice(0, ITEM_CHAT_TEXT_MAX) : '';
+    if (!display.trim() && !context.trim() && !media.images.length && !media.audio && !media.files.length) throw fail('nothing to send');
+    let sid = existing;
+    if (!sid) {
+      const title = typeof r?.title === 'string' && r.title.trim() ? r.title.slice(0, 120) : p.manifest.name;
+      sid = String(await deps.hermes.itemChat.create({ plugin: p.id, pluginName: p.manifest.name, item, title }));
+      ownItemChat(p.id, item, sid);
+      log('info', p.id, `item chat opened by ${actor || 'unknown'}`);
+    }
+    const sent = await deps.hermes.itemChat.send(sid, { display, context, ...media });
+    const key = chatKey(sid);
+    if (key) {
+      chats[key] = { ...chats[key], seen: { column: 'doing', running: true, archived: false } };
+      saveChats();
+      await deliver(key, { event: existing ? 'message' : 'started', column: 'doing', running: true });
+    }
+    emit(p, 'items', [item]);
+    return { status: 200, body: { ok: true, sessionId: sid, ...(sent && typeof sent === 'object' ? sent : {}) } };
   }
 
   async function move(id, item, to, lang) {
@@ -794,7 +847,7 @@ export function createPluginCore({ plugins, deps }) {
       if (r.chat?.sessionId) out.chat = { sessionId: String(r.chat.sessionId) };
     }
     if (item != null && p.def.detail) {
-      try { out.view = checkView(p, await withTimeout(p.def.detail(p.ctx, { item, lang }), hookMs, `${p.id}.detail`, timers), 'detail'); } catch { /* the client refetches */ }
+      try { out.view = withItemChat(p, item, checkView(p, await withTimeout(p.def.detail(p.ctx, { item, lang }), hookMs, `${p.id}.detail`, timers), 'detail')); } catch { /* the client refetches */ }
     }
     return { status: 200, body: out };
   }
@@ -865,15 +918,38 @@ export function createPluginCore({ plugins, deps }) {
   // Only the plugin that opened a chat hears about it; the last state seen is kept so a restart misses no finished turn.
   let chats = (() => { try { const c = deps.chats?.load?.(); return c && typeof c === 'object' && !Array.isArray(c) ? c : {}; } catch { return {}; } })();
   const bySession = new Map(); // sessionId → chatId (server.mjs asks for every card it pushes)
-  const index = () => { bySession.clear(); for (const [k, c] of Object.entries(chats)) if (c?.sessionId) bySession.set(c.sessionId, k); };
+  const byItem = new Map(); // `${plugin}\u0000${item}` → sessionId of the item's own chat (ADR 0046)
+  const itemKey = (plugin, item) => `${plugin}\u0000${item}`;
+  const index = () => {
+    bySession.clear();
+    byItem.clear();
+    for (const [k, c] of Object.entries(chats)) {
+      if (c?.sessionId) bySession.set(c.sessionId, k);
+      if (c?.item != null && c.sessionId) byItem.set(itemKey(c.plugin, c.item), c.sessionId);
+    }
+  };
   index();
   const saveChats = () => { index(); try { deps.chats?.save?.(chats); } catch (err) { log('warn', 'host', `chats: ${err.message}`); } };
+  function prune() {
+    for (const embedded of [false, true]) {
+      const ids = Object.keys(chats).filter((k) => !!chats[k].item === embedded);
+      const max = embedded ? ITEM_CHATS_MAX : CHATS_MAX;
+      if (ids.length > max) for (const k of ids.sort((a, b) => chats[a].at - chats[b].at).slice(0, ids.length - max)) delete chats[k];
+    }
+  }
   function ownChat(plugin, chatId) {
     chats[chatId] = { plugin, at: now(), sessionId: chatId.startsWith('draft:') ? null : chatId, seen: null };
-    const ids = Object.keys(chats);
-    if (ids.length > CHATS_MAX) for (const k of ids.sort((a, b) => chats[a].at - chats[b].at).slice(0, ids.length - CHATS_MAX)) delete chats[k];
+    prune();
     saveChats();
   }
+  /** An item's own chat (hidden session, ADR 0046): known from its first message on, also after a restart. */
+  function ownItemChat(plugin, item, sessionId) {
+    chats[sessionId] = { plugin, item: String(item), at: now(), sessionId, seen: null };
+    prune();
+    saveChats();
+  }
+  /** The session of an item's own chat, or null. */
+  const itemChatKey = (plugin, item) => byItem.get(itemKey(plugin, String(item))) || null;
   /** The chat a session or draft id belongs to (its chatId), or null when no plugin opened it. */
   function chatKey(id) {
     if (!id) return null;
@@ -884,13 +960,19 @@ export function createPluginCore({ plugins, deps }) {
   async function deliver(key, ev) {
     const c = chats[key];
     const p = c && reg.get(c.plugin);
-    if (!p?.running || !p.def?.chatChanged || !hasCap(p, 'hermes.chat.events')) return false;
+    const embedded = c?.item != null;
+    if (!p?.running || !p.def?.chatChanged || !hasCap(p, embedded ? 'hermes.chat.embedded' : 'hermes.chat.events')) return false;
     const text = typeof ev.lastAssistantText === 'function' ? ev.lastAssistantText() : ev.lastAssistantText;
+    // An item's chat: the item, and the update blocks of the answer (parsed by the backend, shared/item-chat.ts).
+    const updates = embedded && ev.event === 'turn' ? (typeof ev.updates === 'function' ? ev.updates() : ev.updates) : null;
     const payload = {
+      ...(embedded ? { item: c.item, embedded: true } : {}),
+      ...(Array.isArray(updates) ? { updates: updates.slice(0, 10) } : {}),
       chatId: key, sessionId: c.sessionId || key, event: ev.event,
       column: ev.column ?? c.seen?.column ?? null, running: !!(ev.running ?? c.seen?.running), archived: !!(ev.archived ?? c.seen?.archived),
       ...(ev.title ? { title: String(ev.title).slice(0, 200) } : {}),
       ...(typeof text === 'string' && text ? { lastAssistantText: text.slice(-CHAT_TEXT_MAX) } : {}),
+      ...(ev.error ? { error: String(ev.error).slice(0, 300) } : {}),
       ...(ev.event === 'turn' ? { finishedAt: Math.floor(now() / 1000) } : {}),
     };
     await call(p, 'chatChanged', () => p.def.chatChanged(p.ctx, payload)).catch(() => {});
@@ -909,7 +991,7 @@ export function createPluginCore({ plugins, deps }) {
    * Compared with the last state seen: archived, a finished turn (running → idle) or another column is an event.
    * `lastAssistantText`: a function, read only for a finished turn.
    */
-  async function chatSeen({ sessionId, column, running, archived = false, title, lastAssistantText }) {
+  async function chatSeen({ sessionId, column, running, archived = false, title, lastAssistantText, updates, error }) {
     const key = chatKey(sessionId);
     if (!key) return false;
     const c = chats[key];
@@ -921,7 +1003,7 @@ export function createPluginCore({ plugins, deps }) {
     if (!prev) return false; // first sight (e.g. a chat opened before this version): nothing changed that we know of
     const event = cur.archived !== prev.archived ? 'archived' : prev.running && !cur.running ? 'turn' : prev.column !== cur.column ? 'column' : null;
     if (!event) return false;
-    return deliver(key, { event, ...cur, title, ...(event === 'turn' ? { lastAssistantText } : {}) });
+    return deliver(key, { event, ...cur, title, ...(event === 'turn' ? { lastAssistantText, updates, error } : {}) });
   }
   /** A plugin's chat was deleted (a discarded draft, a deleted session). */
   async function chatGone(id) {
@@ -1001,6 +1083,7 @@ export function createPluginCore({ plugins, deps }) {
    * GET  /api/plugins/:id/items/:item                     detail view
    * POST /api/plugins/:id/items/:item/move                { to }
    * POST /api/plugins/:id/items/:item/actions/:action     { input, approval? }
+   * POST /api/plugins/:id/items/:item/chat                { text, images?, audio?, files?, go?, input? } (ADR 0046)
    * POST /api/plugins/:id/oauth/start                     → { url, redirectUri, expiresAt } (the client opens url)
    * POST /api/plugins/:id/oauth/complete                  { url }: the redirect address pasted by hand (no loopback)
    * POST /api/plugins/:id/oauth/disconnect                revoke (if the provider can) and forget the tokens
@@ -1039,6 +1122,7 @@ export function createPluginCore({ plugins, deps }) {
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/items\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await detail(seg(m[1]), seg(m[2]), lang) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/items\/([^/]+)\/move$/)) && method === 'POST') return { status: 200, body: await move(seg(m[1]), seg(m[2]), body?.to, lang) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/items\/([^/]+)\/actions\/([^/]+)$/)) && method === 'POST') return await action(seg(m[1]), seg(m[2]), seg(m[3]), body, actor, lang);
+      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/items\/([^/]+)\/chat$/)) && method === 'POST') return await itemChat(seg(m[1]), seg(m[2]), body, actor, lang);
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/oauth\/(start|complete|disconnect)$/)) && method === 'POST') {
         const id = seg(m[1]);
         if (m[2] === 'start') return { status: 200, body: await oauthStart(id, actor) };
@@ -1082,6 +1166,11 @@ export function createPluginCore({ plugins, deps }) {
     chatGone,
     /** Whether a plugin opened this chat (server.mjs asks before it builds what chatSeen needs). */
     ownsChat: (id) => !!chatKey(id),
+    /** The item a session is the own chat of (ADR 0046): { plugin, pluginName, item }, else null. */
+    itemChatOf: (id) => {
+      const c = chats[chatKey(id)];
+      return c?.item != null ? { plugin: c.plugin, pluginName: reg.get(c.plugin)?.manifest.name || c.plugin, item: c.item } : null;
+    },
     /** A line in the plugin's log (and the host's): install, update, remove. */
     log,
   };
