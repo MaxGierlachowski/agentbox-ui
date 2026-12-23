@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type BotSourceOverrides, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
+import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -11,7 +11,8 @@ import { DemoBackend } from './demo'
 import { clearCache, initCache, readCache, trimMessages, writeCache } from './cache'
 import { appInBackground, notifyInboxItem } from './notify'
 import { wantsNotification } from './push-settings'
-import { atTime, t } from './i18n'
+import { atTime, lang, t } from './i18n'
+import { track as trackEvent } from './analytics'
 import { agentTimelinePath } from './agents'
 import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
 import { deadline, makeTrack } from './sync'
@@ -284,6 +285,7 @@ export async function pair(link: string) {
     await rememberGateway(gateway)
     await start()
     toast(t('Gerät gekoppelt'), 'success')
+    trackEvent('server_paired')
   } catch (err) {
     set({ auth: 'unpaired', error: err instanceof Error ? err.message : String(err) })
     throw err
@@ -330,6 +332,7 @@ export async function startDemo(opts: { longThread?: number; board?: number; per
   setDemoBackend(new DemoBackend(opts))
   emitLibraryEvent({ rev: -1, reason: 'reset' })
   set({ demo: true, auth: 'connecting', error: null, sessions: {}, openId: null, messages: [], hydrated: false, boardAt: null, plugins: [], tab: 'board', quick: NO_QUICK, boardArchive: NO_ARCHIVE })
+  trackEvent('demo_started')
   await start()
 }
 
@@ -509,6 +512,8 @@ const withArchiving = <T extends Session>(s: T): T => (archiving.has(s.id) ? { .
 // An archived card (ADR 0028) goes to the board's archive; restored or back through new activity, it moves over.
 function upsert(card: Session) {
   if (card.quick) { putQuick(card); return }
+  // A plugin item's own chat (ADR 0046) is on no list: its card only for the item's detail (sessionOf).
+  if (card.itemChat) { set((st) => ({ elsewhere: { ...st.elsewhere, [card.id]: card } })); return }
   // A card of another project (a live update, a label or project change elsewhere) is not on this board.
   if (!inProject(card)) {
     set((st) => { const sessions = { ...st.sessions }; delete sessions[card.id]; return { sessions, elsewhere: { ...st.elsewhere, [card.id]: card } } })
@@ -615,6 +620,7 @@ export async function sendQuick(msg: OutgoingMessage): Promise<QuickChat | null>
     const { item } = await api<{ item: QuickChat }>('/api/quick', { method: 'POST', json: e2eTest ? { ...msg, test: true } : msg, timeoutMs: msg.audio ? 300_000 : 120_000 })
     drop()
     putQuick(item)
+    trackEvent('chat_started', { tab: 'chat', ...messageKind(msg) })
     return item
   } catch (err) {
     drop()
@@ -722,10 +728,14 @@ export function prefetchThread(id: string) {
 // start Metro with EXPO_PUBLIC_E2E_TEST=1.
 const e2eTest = __DEV__ && process.env.EXPO_PUBLIC_E2E_TEST === '1'
 
+/** What kind of message it was for analytics: counts and flags only, never its text, title, model or files. */
+const messageKind = (msg: OutgoingMessage) => ({ voice: !!msg.audio, images: msg.images.length, files: msg.files?.length ?? 0, demo: state.demo })
+
 export async function createChat(msg: OutgoingMessage) {
   const body = { project: state.project, ...msg }
   const { session } = await api<{ session: Session }>('/api/sessions', { method: 'POST', json: e2eTest ? { ...body, test: true } : body, timeoutMs: 120_000 })
   upsert(session)
+  trackEvent('chat_started', { tab: 'board', draft: !!msg.draft, ...messageKind(msg) })
   if (!msg.draft) set({ pendingFirst: { id: session.id, text: msg.text || (msg.audio ? '🎙 Sprachnachricht …' : ''), ts: Date.now() / 1000 } })
   return session
 }
@@ -741,11 +751,44 @@ export async function sendMessage(id: string, msg: OutgoingMessage) {
     refreshThread(id, true)
     return null
   }
+  trackEvent('message_sent', { handoff: !!msg.handoff, ...messageKind(msg) })
   if (res.voice && !res.voice.transcribed) toast(`${t('Sprachnachricht nicht transkribiert – als Audiodatei gesendet')}${res.voice.error ? `: ${res.voice.error}` : ''}`, 'error')
   if (res.session && res.session.id !== id) { remove(id); upsert(res.session); return res.session.id }
   if (res.session) upsert(res.session)
   if (res.messages) applyWindow(id, res.messages, !!res.hasMore)
   return id
+}
+
+/** Whether a session is a plugin item's own chat (ADR 0046): shown only in the item's detail. */
+export const isItemChat = (id: string | null | undefined) => !!itemChatTarget(id)
+/** The plugin item a session's own chat belongs to (its card, an inbox entry or an open request says so), or null. */
+export function itemChatTarget(id: string | null | undefined): { plugin: string; item: string } | null {
+  if (!id) return null
+  const card = state.elsewhere[id]?.itemChat
+  if (card) return card
+  const x = [...state.inbox.open, ...state.inbox.items].find((e) => e.sessionId === id && 'itemChat' in e && e.itemChat) as { plugin?: string; pluginItem?: string } | undefined
+  return x?.plugin && x.pluginItem ? { plugin: x.plugin, item: x.pluginItem } : null
+}
+
+/**
+ * A message in a plugin item's own chat (ADR 0046): the plugin adds what the chat needs to know (the first one opens
+ * the hidden session). `go`: the item's Go button; `input`: the detail's unsent edits (draft, ticks, feedback).
+ * Returns the session id, or null when it was not delivered (the composer keeps the message).
+ */
+export async function sendItemChat(plugin: string, item: string, msg: OutgoingMessage & { go?: boolean; input?: Record<string, unknown> }) {
+  let res: { sessionId: string; session?: Session; messages?: ThreadMessage[]; hasMore?: boolean; voice?: { transcribed: boolean; error?: string } }
+  try {
+    res = await api(`/api/plugins/${encodeURIComponent(plugin)}/items/${encodeURIComponent(item)}/chat?lang=${lang}`, { method: 'POST', json: msg, timeoutMs: msg.audio ? 300_000 : 120_000 })
+  } catch (err) {
+    if (err instanceof Unauthorized) { handle(err); return null }
+    toast(`${t('Nachricht nicht zugestellt')}: ${err instanceof Error ? err.message : String(err)}`, 'error')
+    return null
+  }
+  if (res.voice && !res.voice.transcribed) toast(`${t('Sprachnachricht nicht transkribiert – als Audiodatei gesendet')}${res.voice.error ? `: ${res.voice.error}` : ''}`, 'error')
+  if (res.session) upsert(res.session)
+  if (state.openId !== res.sessionId) await openThread(res.sessionId)
+  if (res.messages) applyWindow(res.sessionId, res.messages, !!res.hasMore)
+  return res.sessionId
 }
 
 export async function respond(id: string, body: { promptId: string; choice?: string; answer?: string; answers?: string[] }) {
@@ -1021,6 +1064,8 @@ const SOURCE_LABEL: Record<string, string> = { hermes: 'Hermes', agent: 'Agents'
 export const sourceLabel = (s: string) => SOURCE_LABEL[s] || s
 /** What a notification or toast says about an entry: automations by result and group, chats by kind. */
 export function inboxItemLabel(item: InboxItem) {
+  // A plugin item's chat (ADR 0046): a notification names the plugin, never the item (a mail's sender or subject).
+  if (item.itemChat) return { label: kindLabel(item.kind), title: state.plugins.find((p) => p.id === item.plugin)?.name || item.plugin || 'Hermes' }
   if (item.kind !== 'automation') return { label: kindLabel(item.kind), title: isAgentSource(item.source) && item.agentTitle ? item.agentTitle : item.title || 'Hermes' }
   const failed = item.status === 'error'
   return { label: `${sourceLabel(item.source)} · ${item.group || item.title || ''}`.replace(/ · $/, ''), title: failed ? `${t('Fehler')}: ${item.title || item.text}` : item.title || item.text }
@@ -1067,6 +1112,8 @@ export function connectEvents() {
       case 'board-archive': if (typeof d?.count === 'number') setArchiveCount(d.count); break
       // A Chat-tab session changed (ADR 0022): its feed entry, never a board card.
       case 'quick': putQuick(d as QuickChat); break
+      // A plugin item's own chat changed (ADR 0046): its card for the item's detail, never on the board.
+      case 'item-chat': upsert(d as Session); break
       case 'gateway': set({ gateway: d.connected }); break
       // Skills or MCP servers changed (an edit here, an agent, a hand edit): the library tab refetches.
       case 'library': emitLibraryEvent(d); break
@@ -1253,6 +1300,8 @@ export const loadBotSources = () => api<BotSourcesView>('/api/system-bot/sources
 export const probeBotSource = (name: string) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/tools`, { method: 'POST' })
 export const setBotSource = (name: string, level: 'off' | 'read', tools: string[] = []) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}`, { method: 'PUT', json: { level, tools } })
 export const setBotSourceOverrides = (name: string, o: BotSourceOverrides) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/overrides`, { method: 'PUT', json: o })
+/** Hermes' trust tier of one source, the user's choice; null = "Automatisch" (full). */
+export const setBotSourceTrust = (name: string, trust: BotSourceTrust | null) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/trust`, { method: 'PUT', json: { trust } })
 export const recommendedBotSources = (apply = false) => api<BotSourcesView>('/api/system-bot/sources-recommended', { method: apply ? 'POST' : 'GET' })
 export const dismissBotMigrationNote = () => api<SystemBotStatus>('/api/system-bot/migration-note', { method: 'DELETE' })
 export const removeBotMemory = (id: string) => api<SystemBotStatus>(`/api/system-bot/memory/${encodeURIComponent(id)}`, { method: 'DELETE' })

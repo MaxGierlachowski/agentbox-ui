@@ -23,7 +23,7 @@ the link templates `{{ANDROID_PACKAGE}}`, `{{IOS_BUNDLE_ID}}`, `{{APPLE_TEAM_ID}
 | [`review-notes.md`](review-notes.md) | App Review notes (Apple), request to approve the demo mode instead of a demo account (guideline 2.1), Play "App access" instructions |
 | [`play/data-safety.md`](play/data-safety.md) | Play Data safety form, question by question, with the reasoning; how FCM push changes it; other App content items |
 | [`play/foreground-service.md`](play/foreground-service.md) | Play foreground service declaration (`remoteMessaging`), texts, shot list for the demo video, fallbacks |
-| [`apple/app-privacy.md`](apple/app-privacy.md) | App Privacy label ("Data Not Collected"), export compliance, age rating, content rights |
+| [`apple/app-privacy.md`](apple/app-privacy.md) | App Privacy label (support chat, opt-in usage data), export compliance, age rating, content rights |
 | [`templates/`](templates/README.md) | `assetlinks.json` and `apple-app-site-association` for verified pairing links, and where to host them |
 | [`graphics/`](graphics) | `icon-1024.png` (App Store, 1024×1024, RGB without alpha), `icon-512.png` (Play, 512×512), `feature-graphic.png` (Play, 1024×500, RGB without alpha) |
 

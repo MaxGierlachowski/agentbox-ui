@@ -3,6 +3,7 @@
 // and "new chat" as a dialog. Keyboard: ⌘K / ⌘N / ⌘1–4 / ⌘5–9 / ↑↓←→ / Enter / Esc / ⌘, (see KEYS below).
 // Skills & MCPs (⌘L) and plugin tabs (ADR 0015) sit next to Board and Inbox; a plugin item opens in the same pane as a chat.
 // The Chat tab (⌘J, ADR 0022) opens its threads in the same pane; a Chat-tab thread shows only there, a board chat never there.
+// The pane opens side by side, as a pop-over or full screen (ADR 0045, lib/detail-mode.ts): only its container's style changes.
 import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
@@ -50,6 +51,7 @@ import { shadow } from '@/lib/shadow'
 import { tourTarget } from '@/lib/tour'
 import { Tour } from '@/components/Tour'
 import { takeSharedDraft } from '@/lib/share'
+import { useDetailMode } from '@/lib/detail-mode'
 
 // The macOS window has no title bar (Tauri titleBarStyle "Overlay"): the header is the drag region
 // and leaves room for the traffic lights.
@@ -224,12 +226,21 @@ export function DesktopHome() {
   // only on the Chat tab, a board chat or plugin item only on the other tabs.
   const onChat = tab === 'chat'
   const pluginPane = pane.kind === 'plugin' && !onChat ? pane : null
-  const threadId = openId && isQuick(openId) === onChat ? openId : null
+  // A plugin item's own chat (ADR 0046) shows only inside its item, never as a pane of its own.
+  const itemChatOpen = useStore((s) => !!(s.openId && s.elsewhere[s.openId]?.itemChat))
+  const threadId = openId && !itemChatOpen && isQuick(openId) === onChat ? openId : null
   // The agents' full overview and a chat's artifacts, widened, take the whole area under the header (the tabs stay
   // mounted behind them).
   const agentsWide = !pluginPane && !!threadId && pane.kind === 'agents' && !!pane.wide
   const artifactsWide = !pluginPane && !!threadId && pane.kind === 'artifacts' && !!pane.wide
-  const paneWide = agentsWide || artifactsWide
+  // How the detail opens (ADR 0045); a widened agents or artifacts view is full screen whatever the mode.
+  const mode = useDetailMode()
+  const shape = agentsWide || artifactsWide ? 'full' : mode
+  const paneOpen = !!(threadId || pluginPane)
+  const paneWide = paneOpen && shape === 'full'
+  const popover = paneOpen && shape === 'popover'
+  const closePane = () => (pluginPane ? closePluginItem() : closeThread())
+  const popWidth = Math.min(1040, width - 96)
   const paneTitle = useStore((s) => (threadId && pane.kind === 'artifacts' ? sessionOf(s, threadId)?.title || '' : ''))
 
   // Split view: thread width in px, remembered; the board keeps at least 520 px.
@@ -299,12 +310,19 @@ export function DesktopHome() {
           {(tab === 'artifacts' || seenArtifacts) && <TabPage id="artifacts" hidden={tab !== 'artifacts'}><ArtifactsTab /></TabPage>}
           {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}><PluginTab tabId={id} layout="desktop" /></TabPage>)}
         </TabArea></View>
-        {(threadId || pluginPane) && (
+        {paneOpen && (
           <>
-            {!paneWide && <SplitHandle onResize={(dx) => setSplit((w) => Math.max(380, Math.min(w, width - 520)) - dx)} onEnd={() => setSplit((w) => { AsyncStorage.setItem(SPLIT_KEY, String(Math.round(w))); return w })} />}
-            <View style={paneWide ? { flex: 1 } : { width: threadWidth }} className="min-w-0">
+            {/* Every mode renders the same children in the same places (false where one is not used): switching
+                restyles the pane's container and never remounts the detail (scroll, typed text, a running stream stay). */}
+            {popover && <Pressable {...anim('overlay')} className={cn(OVERLAY, 'z-30')} onPress={closePane} accessibilityRole="none" testID="detail-backdrop" />}
+            {shape === 'side' && <SplitHandle onResize={(dx) => setSplit((w) => Math.max(380, Math.min(w, width - 520)) - dx)} onEnd={() => setSplit((w) => { AsyncStorage.setItem(SPLIT_KEY, String(Math.round(w))); return w })} />}
+            <View
+              style={paneWide ? { flex: 1 } : popover ? [{ position: 'absolute', top: 24, bottom: 24, left: (width - popWidth) / 2, width: popWidth }, shadow('lg')] : { width: threadWidth }}
+              className={cn('min-w-0', popover && cn(DIALOG, 'z-30 bg-background'))}
+              testID="detail-pane" {...({ dataSet: { detailMode: shape } } as object)}
+            >
               {/* A render error in the pane stays in the pane: the board stays usable (it used to take the whole window down). */}
-              <ErrorBoundary resetKey={pluginPane ? `plugin:${pluginPane.plugin}:${pluginPane.item}` : `${pane.kind}:${threadId}:${pane.kind === 'agents' ? pane.agent ?? '' : ''}`} onClose={() => (pluginPane ? closePluginItem() : closeThread())}>
+              <ErrorBoundary resetKey={pluginPane ? `plugin:${pluginPane.plugin}:${pluginPane.item}` : `${pane.kind}:${threadId}:${pane.kind === 'agents' ? pane.agent ?? '' : ''}`} onClose={closePane}>
                 {pluginPane
                   ? <PluginDetail key={`${pluginPane.plugin}:${pluginPane.item}`} plugin={pluginPane.plugin} item={pluginPane.item} embedded />
                   : pane.kind === 'agents' && threadId

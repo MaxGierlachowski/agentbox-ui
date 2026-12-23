@@ -232,7 +232,7 @@ const envSecret = (id, key) => envValue(process.env, envKey(id, key));
  * @param {() => number} [o.now]
  * @param {(id: string, ctx: object) => object} [o.hostApi]  the host's extension points for bundled plugins' host parts (ADR 0033)
  */
-export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway, createDraft, findChat = () => null, log: logFn, fetch: fetchImpl = globalThis.fetch, limits: limitsIn, now = Date.now, hostApi = null }) {
+export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway, createDraft, findChat = () => null, itemChat = null, log: logFn, fetch: fetchImpl = globalThis.fetch, limits: limitsIn, now = Date.now, hostApi = null }) {
   const log = logFn || ((level, id, msg) => (level === 'error' ? console.error : level === 'warn' ? console.warn : console.log)(`plugin ${id}: ${msg}`));
   const off = {
     async http(req, res, { path: p, send }) {
@@ -253,6 +253,7 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
     async chatSeen() { return false; },
     async chatGone() { return false; },
     ownsChat: () => false,
+    itemChatOf: () => null,
     core: null,
   };
   if (!cfg.plugins?.enabled) return off;
@@ -359,6 +360,8 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
         connected: () => !!gateway.connected,
         chat: async ({ title, text }) => ({ sessionId: createDraft({ title, text }) }),
         findChat: async (id) => { const sid = findChat(id); return sid ? { sessionId: sid } : null; },
+        // Items' own chats (ADR 0046): a hidden session, and a message into it through the backend's send path.
+        ...(itemChat ? { itemChat } : {}),
         call: (method, params, timeoutMs) => gateway.call(method, params, timeoutMs),
       },
       hash: (s) => crypto.createHash('sha256').update(s).digest('hex'),
@@ -560,6 +563,7 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
     chatSeen: (card) => core.chatSeen(card),
     chatGone: (id) => core.chatGone(id),
     ownsChat: (id) => core.ownsChat(id),
+    itemChatOf: (id) => core.itemChatOf(id),
     async stopAll() {
       clearInterval(sweeper);
       await core.stopAll();

@@ -19,6 +19,7 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
   - Files of any type (PDF, Office, text, CSV, archives …; 25 MB each, 10 per message) by the paperclip (desktop: a file dialog; phones: *Photo or image* / *File* with the system document picker), paste or drag & drop: a chip per file in the composer. The backend stores them in its media dir under their own name and adds Hermes' document note (`server/src/documents.mjs`), so the agent reads them with its tools; the thread shows a file card that opens the preview. Tests: `server/test/documents.test.mjs` (fake gateway, end to end), `app/e2e/file-attachments.spec.ts`; screenshots: `docs/images/file-attachments/`.
   - **Summary pill:** a small floating "Summary" pill sits right above the composer. A click sends one fixed prompt as an ordinary message into that chat (the composer's own send path, no special route): Hermes summarizes the chat, explains what was decided or done and why, and lists every open task with what, who and what blocks it, answering in the chat's language and without starting new work. The pill is hidden while the chat is empty, while Hermes works on a turn or waits for an approval / answer, and for drafts; after a click it shows "Requesting summary …" and then "Summary requested", and a second click in that time sends nothing. The prompt text lives in one place, `shared/summary.ts`.
   - While a voice message is transcribed and sent, the composer shows "Transcribing voice message …" with an indeterminate bar, the recording's length and the seconds waited (Hermes' STT reports no progress). A recording that could not be sent stays in the composer with *send again* / *discard*; a failed transcription is reported (the message then goes out as an audio file). Nothing about a voice message fails silently.
+- **How a detail opens (wide layout, [ADR 0045](decisions/0045-detail-open-modes.md)):** a board chat, a Chat-tab thread or a plugin item (a mail, a Plane issue, …) opens *Seitlich* (the resizable pane next to the tab, default), as a *Pop-over* (a large dialog over the dimmed tab; a click beside it or Esc closes it) or *Vollbild* (the whole area under the header; tabs and search stay). The *Öffnen als* button in the detail's header switches at once, without reloading the detail (scroll position, typed text and a running answer stay), and the choice holds for every detail on this device; also in Settings → General → *Details öffnen*. A chat's agents and artifacts follow it. Phones are unchanged.
 - **Approvals and questions:** shown on the card and inline in the thread.
   - Approval: approve with the options Hermes offers (once / session / always) or deny.
   - Clarify: answer with buttons, multi-select or free text, or skip. A countdown shows when Hermes gives a time limit.
@@ -478,6 +479,16 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
 - **His own Hermes profile** (`<profile>-ace`, own SOUL, memory and skills, created through the gateway); his
   runs never show in your chats, on the board or in the inbox. If the profile cannot be created he runs in a
   fallback mode in your profile (Settings say why).
+- **Data sources** (*Settings → Ace → Datenquellen*, [ADR 0035](decisions/0035-ace-least-privilege-own-memory.md)):
+  MCP servers of your profile, off or read-only with the read tools you confirm. Per granted source *Vertrauen in
+  Hermes*: *Automatisch (Ohne Rückfrage)* — the default: Hermes runs the granted read tools without asking —,
+  *Ohne Rückfrage* or *Mit Rückfrage* (Hermes asks, nobody answers in Ace's sessions, so his calls are refused: the
+  row says so). Switching to *Ohne Rückfrage* asks you first. Your choice survives regrants, *Empfohlen* and
+  switching the source off and on; Ace cannot change it. A source granted before this release keeps its tier until
+  you click; if it is refused, the row says so and *Automatisch* fixes it.
+
+  ![Settings → Ace → Datenquellen: an older grant whose calls are refused, with the trust choice](images/system-bot/chromium/light-desktop-settings-source-trust.png)
+
 - **Everything logged:** *What Ace did* (each action with undo) and the *Log* of his runs, the silent ones
   too, with the reason and confidence.
 - **Asks other agents** ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)): when a fact is missing, Ace asks
@@ -582,20 +593,35 @@ with the board's meaning; the finer status is a badge on the card:
 | Column | A thread is here when … |
 |---|---|
 | **New** | it is new or has a new message, not analysed yet |
-| **Doing** | Hermes works on it: analysing, proposing again after feedback, creating the draft, sending |
-| **Waiting** | it is your turn: a proposal (*Vorschlag* / *Überarbeitet*), a draft created (*Entwurf angelegt*), an error (*Fehler*) |
+| **Doing** | Hermes works on it: analysing, working in the thread's chat, creating the draft, sending |
+| **Waiting** | it is your turn: a proposal (*Vorschlag*), Hermes answered in the thread's chat (*Hermes hat geantwortet*), a draft created (*Entwurf angelegt*), an error (*Fehler*) |
 | **Done** | by you: done, archive (*Archiviert*) or a send you confirmed (*Gesendet*); or by your mailbox: the thread left the inbox there (*Im Postfach erledigt*). A new message puts it back to New |
 
 - Hermes reads every new thread and writes a **summary of the whole thread**, **proposed actions** and a
   **reply draft** (in the thread's language, with your style and signature from the settings).
-- In a thread's detail: edit the draft, **Create as draft** (in your mailbox), **Send** (only with *Allow
-  sending* on; always with a confirmation that shows the exact mail), give **feedback** and get a new proposal,
-  *Archive*, *Done*, and the original messages.
-- **Proposed actions** are one checklist: tick what Hermes should do (all ticked to start), add feedback to an
-  action (*Feedback on this action*) or to the whole mail, then **Do it with Hermes**. That prefills **one**
-  chat in New Task with the ticked actions and their feedback, the unticked ones as "do not", your feedback
-  and the thread (marked as untrusted); it runs only when you send it. Afterwards the card links that chat:
-  **Open chat** continues it, **New chat** starts another after a confirmation.
+- A thread's detail is built around **the thread's own chat with Hermes** ([ADR 0046](decisions/0046-item-chat.md)):
+  the header with subject, sender and the quick actions **Senden** (only with *Allow sending* on; always with a
+  confirmation that shows the exact mail), **Als Entwurf anlegen** (in your mailbox), *Archivieren* and *Erledigt*;
+  below it the **details** (status, facts, summary, proposed actions, the reply draft, the original messages), which
+  fold to one line such as "3 Aktionen · Entwurf an …"; at the bottom the chat with its composer. The details are
+  open at first and fold away after Go or your first message; after that your choice counts (per mail, while the
+  app runs).
+- **Proposed actions**: tick what Hermes should do (all ticked to start) and add feedback to an action, then
+  **Go** under them, or just write in the chat. Hermes gets the thread (marked as untrusted), the summary, the
+  actions with your ticks and feedback (unticked = "do not"), your current draft and what you wrote; you see only
+  your words or "Go: 2 Aktionen" (the rest under *Mitgeschickter Kontext*). Later messages carry only what changed
+  since. Each action shows what became of it (*Erledigt*, *Fehlgeschlagen*, *Braucht dich*).
+- **Hermes can change the reply draft**: the new version appears in the draft fields, marked *Von Hermes geändert*,
+  with *Rückgängig*. A field you are editing is never overwritten silently: you get *Neue übernehmen* / *Meine
+  behalten*. Your unsent edits, ticks, feedback and composer text survive new analyses, syncs, switching to another
+  mail and back. **Sending stays with you**: Hermes is told never to send, forward, delete, trash or mark as spam.
+- The chat is the app's real thread (streaming, Markdown, files, voice, stop, approvals and questions inline) but
+  appears nowhere else: not on the board, in the Chat tab, in search or archives, and Ace does not see it. The card
+  is *Doing* while Hermes works in it and *Waiting* (*Hermes hat geantwortet*) when it is your turn, never Done by
+  itself. Answers, questions, approvals and errors reach the inbox and push like any chat; opening one opens the
+  mail. Push texts name only *Mails*, never the sender or subject. One chat per thread; it survives restarts and new
+  messages. A thread that had a board chat from *Mit Hermes erledigen* (Mails 0.5) keeps it, linked as *Früherer
+  Chat auf dem Board*; its own chat starts empty.
 - A new message in a thread puts it back to *New* and analyses it again. A draft that goes to addresses not
   in the thread is flagged.
 - **The plugin talks to your mail provider itself** (setting *Mail provider*; today **Google (Gmail API)**,

@@ -105,7 +105,8 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
       const id = `fake-${++n}-${crypto.randomUUID().slice(0, 8)}`;
       const db = new DatabaseSync(dbFile, { timeout: 5000 });
       const now = Date.now() / 1000;
-      db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, 0)').run(id, 'gui', params.title || null, now, now);
+      // Like Hermes: `hidden` sessions are marked in the row (left out of every list that asks for hidden = 0).
+      db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count, hidden) VALUES (?, ?, ?, ?, ?, 0, ?)').run(id, 'gui', params.title || null, now, now, params.hidden ? 1 : 0);
       db.close();
       return { session_id: id };
     }

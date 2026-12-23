@@ -17,6 +17,7 @@ import { onNavigateRequest, registerServiceWorker, takeStartLink } from '@/lib/p
 import { setupNotifications } from '@/lib/notify'
 import { startKeepAlivePolicy } from '@/lib/keepalive'
 import { watchSupportReplies } from '@/lib/support'
+import { startAnalytics, useScreenViews } from '@/lib/analytics'
 import { THEME } from '@/lib/theme'
 import { applyTheme } from '@/lib/theme-mode'
 import { NewVersionHint } from '@/components/NewVersionHint'
@@ -25,6 +26,7 @@ import { Toast } from '@/components/Toast'
 import { SnoozeHost } from '@/components/snooze/Snooze'
 import { ItemActionsHost } from '@/components/archive/Archive'
 import { ErrorView } from '@/components/ErrorBoundary'
+import { AnalyticsConsent } from '@/components/AnalyticsConsent'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -76,6 +78,9 @@ export default function RootLayout() {
     return onNavigateRequest(openRoute, pairFromLink)
   }, [])
   useEffect(watchSupportReplies, [])
+  // Store app only, and only after the user agreed (lib/analytics.ts).
+  useEffect(startAnalytics, [])
+  useScreenViews()
   useEffect(() => { if (auth !== 'unknown') SplashScreen.hideAsync() }, [auth])
   useEffect(() => {
     if (auth !== 'ok') return
@@ -116,6 +121,7 @@ export default function RootLayout() {
               <Toast />
               <NewVersionHint />
               <BackendVersionHint />
+              <AnalyticsConsent />
             </View>
           </ThemeProvider>
         </PlatformShell>

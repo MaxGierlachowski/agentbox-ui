@@ -9,12 +9,49 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.**
 
+- **Mails: each thread has its own chat with Hermes** (ADR 0046, Mails 0.6.0). The mail's detail is now the place
+  where the work happens: subject, sender and the quick actions *Senden*, *Als Entwurf anlegen*, *Archivieren*,
+  *Erledigt* at the top; the details (summary, actions, draft, messages) fold to one line; the chat with Hermes at the
+  bottom. Tick and comment the proposed actions, press **Go** or just write: Hermes gets the thread, your ticks and
+  feedback and your current draft, and can change the draft (marked, with *Rückgängig*; a field you are editing is
+  never overwritten silently). Each action shows its result. Sending stays with you. The chat appears nowhere else
+  (board, Chat tab, search, Ace); its answers and approvals reach the inbox and push like any chat and open the mail.
+  *Mit Hermes erledigen*, *Chat öffnen / Neuer Chat* and the feedback box with *Neu generieren* are gone; a board chat
+  from before stays linked. **Mails asks for its new permission once** (*Settings → Plugins → Mails*: it waits in
+  *consent* until you allow "a Hermes chat per item").
+- **Plugins: an item's own chat** (`hermes.chat.embedded`, [docs/plugins.md](docs/plugins.md#an-items-own-chat-adr-0046)):
+  a `chat` section, the hook `chatCompose`, update blocks for `chatChanged`; unsent edits in any plugin detail now
+  survive new revisions, other items and back, with a conflict prompt when the server changed the same field.
+- **Phone, web app: an early tap on a board column is kept.** On a slow phone a tap on a column's tab while the board
+  was still loading was undone by the board's own first jump, or left it between two columns.
+- **Details open at the side, as a pop-over or full screen** (ADR 0045). The new *Öffnen als* button in a chat's or a
+  plugin item's header (and Settings → General → *Details öffnen*) picks how details open on wide screens: next to the
+  tab as before, as a large dialog over the dimmed tab, or over the whole area under the header, like Notion's page
+  menu. It switches at once without reloading the detail and is remembered on the device. Phones are unchanged.
 - **Ace archives finished chats in the Chat tab himself.** New built-in rule `done-archive` (ADR 0037, addendum
   0.20.1): a Chat-tab entry has no columns, so its way to finished is the archive. Ace archives an entry whose task
   is verified done, with only optional steps or self-reporting jobs left (autonomy *Normal* and *Voll*: logged with
   undo, no post; *Vorsichtig*: a proposal "Archivieren"). Not while its agent or a job still runs, a question to
   you is open or you wrote in it within the last 30 minutes. Board cards still go to Done. Before, Ace judged such
   entries done and did nothing.
+- **Ace's data sources work without asking, and you set their trust in Settings.** Hermes 1.0.8 asks before every
+  tool of an `untrusted` server, read-only annotations included, and nobody answers in Ace's sessions; sources
+  whose tools were all annotated read-only got `untrusted` and were refused on every call. A new grant (and
+  *Empfohlen*) is now `full` ("Automatisch"): the granted read tools run without asking, the confirmations say so.
+  *Settings → Ace → Datenquellen → Vertrauen in Hermes* shows the tier and lets you choose *Automatisch (Ohne
+  Rückfrage)*, *Ohne Rückfrage* (after a confirmation) or *Mit Rückfrage*; a refused source says so. Your choice
+  survives regrants, overrides, *Empfohlen*, off → on and the reduction on start; Ace's tokens and his Hermes
+  administration cannot change it. Existing grants are not migrated: an old refused one stays so until you click
+  (a choice, *Freigeben* again or *Empfohlen*). Only granted read tools run either way (ADR 0035, addendum
+  2026-12-23).
+- **The store app asks whether it may share usage data** ([docs/analytics.md](docs/analytics.md)). Once, as a
+  sheet with *Ja, gern* and *Nein, danke*; Settings → About → *Nutzungsdaten teilen* changes it. Only after a yes
+  the iOS and Android store builds send screens (route patterns), onboarding steps and a few events (backend
+  paired, demo, chat started, message sent with counts only, push on) under a random id to the developer's own
+  OpenPanel. Never prompts, chat contents, titles, projects, models, files, server addresses or node ids. A no
+  sends nothing; web, desktop, development builds and forks never track. Privacy policy, store privacy answers and
+  the iOS privacy manifest are updated; `ios.yml` and `android.yml` pass `ANALYTICS_URL` and the secret
+  `ANALYTICS_CLIENT_SECRET` to the build.
 
 ## 0.20.0 – 2026-12-23
 

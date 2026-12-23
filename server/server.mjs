@@ -30,6 +30,7 @@ import { createImageResolver, real, sendFile } from './src/local-files.mjs';
 import { mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
 import { fileRefKeys } from '../shared/file-refs.ts';
+import { extractUpdates, splitContext, stripUpdates, wrapContext } from '../shared/item-chat.ts';
 import { ArtifactIndex, KINDS as ARTIFACT_KINDS, deliveredFiles, toolFiles } from './src/artifacts.mjs';
 import { Inbox } from './src/inbox.mjs';
 import { Push } from './src/push.mjs';
@@ -64,7 +65,7 @@ import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from '.
 import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
 import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureAceBasics, listBotSkills, memoryEntries, migrateFromMat, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
-import { STATE_FILE as BOT_STATE_FILE, grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, writeState as writeBotState } from './src/system-bot-sources.mjs';
+import { STATE_FILE as BOT_STATE_FILE, grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, setTrust as setSourceTrust, writeState as writeBotState } from './src/system-bot-sources.mjs';
 import { listToolsForGrant } from './src/library/probe.mjs';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
@@ -184,6 +185,11 @@ const snoozes = new Snoozes([board, quick], { storeOf: (id) => (quick.has(id) ? 
 const archives = new Archives([board, quick], { storeOf: (id) => (quick.has(id) ? quick : board) });
 // The plugin host (created further down, after the gateway and the board helpers it needs).
 let plugins = null;
+/** The plugin item a hidden session is the own chat of (ADR 0046): { plugin, pluginName, item }, else null. */
+const itemChatOf = (id) => (id && plugins?.itemChatOf ? plugins.itemChatOf(id) : null);
+/** Where a tap on an item chat's notification goes: the item's detail, never a thread of its own. */
+const itemChatFields = (id) => { const ic = itemChatOf(id); return ic ? { itemChat: true, plugin: ic.plugin, pluginItem: ic.item } : {}; };
+const itemChatUrl = (ic) => `#/plugin:${ic.plugin}/${encodeURIComponent(ic.item)}`;
 // Skills and MCP servers of every target; changes reach the clients as `library` events (they refetch).
 const library = cfg.library.enabled
   ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, providers: () => libraryProviders(), env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS, builtin: { names: [MCP_NAME], beforeScan: () => ensureMcp() } })
@@ -421,7 +427,10 @@ function toCard(row) {
   else if (eventActivity(row)) activity = eventActivity(row);
   else if (row.last_assistant) activity = `💬 ${clip(deliveredFiles(row.last_assistant).text, 180)}`;
   else if (row.last_activity_description) activity = row.last_activity_description;
-  const prompt = cleanPrompt(row.first_prompt);
+  const ic = itemChatOf(row.id);
+  // An item's own chat (ADR 0046): its first prompt carries the item's context; its answers may hold update blocks.
+  const prompt = cleanPrompt(ic ? splitContext(row.first_prompt || '').text : row.first_prompt);
+  if (ic && activity.startsWith('💬')) activity = `💬 ${clip(stripUpdates(deliveredFiles(row.last_assistant || '').text), 180)}`;
   const running = autoColumn === 'doing' || ((!!agentNote || wake || !!limit) && column === 'doing');
   // Snoozed or archived (ADR 0026, 0028): new activity brings the card / feed entry back before its time.
   const latest = { lastMsgId: row.last_msg_id ?? 0, running, needsYou: pending.length > 0 || agents.some((a) => a.pendingPermissions?.length) };
@@ -449,6 +458,7 @@ function toCard(row) {
     ...snoozeFields(row.id),
     ...(archives.get(row.id) ? { archivedAt: archives.get(row.id).at } : {}),
     ...(quick.has(row.id) ? { quick: true } : {}),
+    ...(ic ? { itemChat: { plugin: ic.plugin, item: ic.item } } : {}),
     // Delivered artifacts of the chat (ADR 0044): the count on its header button, no request per card.
     ...(artifacts.countFor(row.id) ? { artifacts: artifacts.countFor(row.id) } : {}),
     ...placeFields(row.id, row.cwd),
@@ -553,8 +563,10 @@ const install = cfg.auth === 'proxy' ? 'agentbox' : isGitCheckout(ROOT) ? 'git' 
 const sse = new LiveStream({ build: cfg.ui ? buildReader(WEB_DIST) : () => null, about: { version: installedVersion(PKG), install } });
 function broadcast(event, data) { sse.broadcast(event, data); }
 // A board card as `session`; a Chat-tab session as `quick`, with its thread line, never on the board (ADR 0022).
+// An item's own chat (ADR 0046) as `item-chat`: only the item's detail shows it (clients that do not know the event ignore it).
 const emitCard = (card) => {
   chatToPlugin(card);
+  if (card.itemChat) return broadcast('item-chat', card);
   return card.quick ? broadcast('quick', quickItem(card)) : broadcast('session', card);
 };
 /** The text of the chat's last assistant message (a plugin's summary comment, hermes.chat.events). */
@@ -568,7 +580,11 @@ function lastAssistantText(id) {
 function chatToPlugin(card) {
   if (!card || card.quick || card.draft || card.system || !plugins?.ownsChat(card.id)) return;
   const busy = card.running || card.pending.length > 0 || agentsBusy(card.agents) || !!card.limit;
-  plugins.chatSeen({ sessionId: card.id, column: card.column, running: busy, archived: !!card.archivedAt, title: card.title, lastAssistantText: () => lastAssistantText(card.id) })
+  // An item's chat: the answer's update blocks for the plugin (shared/item-chat.ts), and a turn's error.
+  const lv = card.itemChat ? live.get(card.id) : null;
+  const error = lv?.error && Date.now() - lv.error.at < 120000 ? lv.error.text : undefined;
+  plugins.chatSeen({ sessionId: card.id, column: card.column, running: busy, archived: !!card.archivedAt, title: card.title, lastAssistantText: () => lastAssistantText(card.id),
+    ...(card.itemChat ? { updates: () => extractUpdates(lastAssistantText(card.id)).blocks, error } : {}) })
     .catch((err) => console.warn(`plugins: chat event: ${err.message}`));
 }
 const pushTimers = new Map();
@@ -733,7 +749,7 @@ setInterval(() => {
   for (const [id, col] of timeWatch) {
     const card = cardById(id);
     if (!card) { timeWatch.delete(id); broadcast('removed', { id }); continue; }
-    if (card.column !== col) { broadcast('session', card); }
+    if (card.column !== col) { emitCard(card); }
     if (timedCard(card)) timeWatch.set(id, card.column); else timeWatch.delete(id);
   }
 }, 15000);
@@ -768,6 +784,7 @@ function threadMessagesPage(id, { beforeId, limit = THREAD_PAGE_SIZE, aroundId }
  * agent tool rows (of a source) whose call was made on an earlier page get it looked up.
  */
 function mapRows(id, rows, { live = true, firstId = null } = {}) {
+  const ic = itemChatOf(id);
   const floor = firstId ? store.lastUserIdBefore(id, firstId) ?? -Infinity : -Infinity;
   const media = (board.data.media[id] || []).filter((m) => m.afterMsgId >= floor);
   const queued = new Map(outbox.forSession(id).filter((e) => e.rowId).map((e) => [e.rowId, e]));
@@ -820,6 +837,8 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
         continue;
       }
       const msg = { id: r.id, role: 'user', text: p.text, ts: r.timestamp, attachments: [], meta: p.meta };
+      // An item's chat (ADR 0046): the thread shows what the user wrote, the context it carried on demand.
+      if (ic) { const c = splitContext(msg.text); msg.text = c.text; if (c.context) msg.context = clip(c.context, 20000); }
       if (p.steer) msg.steer = true;
       if (p.threadContext) msg.threadContext = clip(p.threadContext, 6000);
       // Images, audio and documents Hermes stored for this turn are referenced by path in the text.
@@ -844,7 +863,7 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
     // become readable through /api/hermes-file, nothing else in their directories.
     // ::preview{file="…"} directives (Hermes' desktop app shows the file there) are handed over the same way.
     const { text, media: paths, previews } = deliveredFiles(msg.text);
-    msg.text = text;
+    msg.text = ic && r.role === 'assistant' ? stripUpdates(text) : text;
     for (const file of [...paths, ...previews]) msg.attachments.push(fileAttachment({ kind: mediaKind(file), path: file }, id));
     // Paths and file:// links in the reply: chips for the ones that exist and may be opened.
     const found = fileInfos(id, fileRefKeys(text));
@@ -858,14 +877,16 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
   for (const e of entries) {
     if (e.rowId && rows.some((r) => r.id === e.rowId)) continue;
     // Document notes (src/documents.mjs) are in the text sent; the entry shows them as its file cards.
-    const text = (e.attachments || []).some((a) => a.kind === 'file') ? parseUserMessage(e.text).text : e.text;
-    out.push({ role: 'user', text, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error } });
+    const raw = (e.attachments || []).some((a) => a.kind === 'file') ? parseUserMessage(e.text).text : e.text;
+    const c = ic ? splitContext(raw) : { text: raw, context: null };
+    const text = c.text;
+    out.push({ ...(c.context ? { context: clip(c.context, 20000) } : {}), role: 'user', text, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error } });
   }
   // Waiting in Hermes' FIFO from another client (Slack, desktop app): shown, not editable here.
   const mine = new Set(entries.map((e) => e.admissionId).filter(Boolean));
   for (const a of store.admissions(id)) {
     if (a.status !== 'queued' || mine.has(a.admission_id) || !a.text) continue;
-    const p = parseUserMessage(a.text);
+    const p = parseUserMessage(ic ? splitContext(a.text).text : a.text);
     if (p.type === 'event') continue;
     out.push({ role: 'user', text: p.text, meta: p.meta, attachments: [], outbox: { id: null, status: 'queued' } });
   }
@@ -1387,7 +1408,7 @@ function openItems() {
     const title = helper ? helper.title : sessionTitle(sid);
     if (!title) continue;
     for (const pr of lv.prompts.values()) {
-      out.push({ ...(helper ? { helper: { recipient: helper.recipient, question: helper.question } } : {}), key: `req:${pr.prompt_id}`, source: 'hermes', kind: pr.kind, sessionId: sid, title, at: (pr.at || Date.now()) / 1000, prompt: promptView(pr), ...(quick.has(sid) ? { quick: true } : {}) });
+      out.push({ ...(helper ? { helper: { recipient: helper.recipient, question: helper.question } } : {}), key: `req:${pr.prompt_id}`, source: 'hermes', kind: pr.kind, sessionId: sid, title, at: (pr.at || Date.now()) / 1000, prompt: promptView(pr), ...(quick.has(sid) ? { quick: true } : {}), ...itemChatFields(sid) });
     }
   }
   out.push(...agentSources.openItems());
@@ -1521,25 +1542,47 @@ plugins = await createPluginHost({
   cfg, broadcast, inbox, notify, gateway, hostApi,
   createDraft: ({ title, text }) => createDraft({ title: title || '', text }).id,
   findChat: (id) => chatOf(id),
+  // Items' own chats (ADR 0046): a hidden session in this backend's profile (Hermes' hidden flag keeps it out of the
+  // board, the Chat tab, search and the archive, all of which list sessions with hidden = 0), and a message into it
+  // through the normal send path (approvals, files, voice, the outbox, steering mid-turn as in every chat).
+  itemChat: {
+    create: async ({ title }) => (await gateway.createSession({ title, hidden: true, ...chatModel({}) })).id,
+    send: async (id, { display, context, images = [], audio = null, files = [] }) => {
+      const bad = checkFiles(files);
+      if (bad) throw Object.assign(new Error(bad.message), { status: bad.status });
+      let sent;
+      try {
+        sent = await sendPrompt(id, { text: wrapContext(display, context), images, audio, files });
+      } catch (err) {
+        pushCard(id, true);
+        throw Object.assign(new Error(err.message), { status: 502 });
+      }
+      pushCard(id, true);
+      return { session: cardById(id), ...threadMessagesPage(id), voice: sent.voice };
+    },
+  },
 });
 
 function recordRequest(sid, pr) {
   if (!pr?.prompt_id || inbox.has(`req:${pr.prompt_id}`)) return;
   const helper = helperView(sid);
+  // An item's chat (ADR 0046): answered here or in the item's detail, which a tap opens; the push names only the plugin.
+  const ic = helper ? null : itemChatOf(sid);
   const title = helper?.title || sessionTitle(sid) || t('newSession');
   const v = promptView(pr);
   const item = inbox.add({
     id: `req:${pr.prompt_id}`, kind: pr.kind, source: 'hermes', sessionId: helper ? null : sid, title, // a helper's session cannot be opened
     ...(helper ? { helper: { recipient: helper.recipient, question: truncate(helper.question, 300) } } : {}),
+    ...(ic ? { itemChat: true, plugin: ic.plugin, pluginItem: ic.item } : {}),
     text: truncate(pr.kind === 'approval' ? [v.description, v.command].filter(Boolean).join(' · ') : v.question, 400),
     ...(quick.has(sid) ? { quick: true } : {}),
   });
   pushInbox();
   if (!item) return;
   notify({
-    category: 'approval', source: 'hermes', title, body: pr.kind === 'approval' ? t('nApproval') : t('nClarify'),
+    category: 'approval', source: 'hermes', title: ic ? ic.pluginName : title, body: pr.kind === 'approval' ? t('nApproval') : t('nClarify'),
     tag: `req:${pr.prompt_id}`, // A helper's session cannot be opened: its request is answered in the inbox.
-    url: helper ? '#/inbox' : `#/inbox/${encodeURIComponent(sid)}`, ttl: Math.max(60, Number(pr.timeout_s) || 300),
+    url: helper ? '#/inbox' : ic ? itemChatUrl(ic) : `#/inbox/${encodeURIComponent(sid)}`, ttl: Math.max(60, Number(pr.timeout_s) || 300),
     ...(!helper && pr.kind === 'approval' && v.choices.includes('deny') ? {
       actions: [{ action: 'allow', title: t('nAllow') }, { action: 'deny', title: t('nDeny') }],
       confirm: { promptId: pr.prompt_id, allow: v.choices.find((c) => c !== 'deny') || 'once' },
@@ -1559,9 +1602,9 @@ const busyState = new Map(); // sessionId -> boolean
 const columnSeen = new Map(); // sessionId -> the column last seen (column events)
 function observeCard(card) {
   if (card.system || card.draft) return;
-  botWithdrawCheck(card);
-  // A board card that changed column: an event for the system bot (src/events.mjs).
-  if (!card.quick) {
+  if (!card.itemChat) botWithdrawCheck(card);
+  // A board card that changed column: an event for the system bot (src/events.mjs). Not an item's chat (ADR 0046).
+  if (!card.quick && !card.itemChat) {
     const prevCol = columnSeen.get(card.id);
     columnSeen.set(card.id, card.column);
     if (prevCol && prevCol !== card.column) publishColumn(card, prevCol);
@@ -1573,13 +1616,16 @@ function observeCard(card) {
   const row = store.getSession(card.id);
   const lv = live.get(card.id);
   const failed = lv?.error && Date.now() - lv.error.at < 120000;
+  // An item's chat (ADR 0046): the entry opens the item; the push names only the plugin (no sender, no subject).
+  const ic = card.itemChat ? itemChatOf(card.id) : null;
   const item = inbox.add({
     id: `${failed ? 'error' : 'done'}:${card.id}:${row?.last_msg_id ?? Date.now()}`,
     kind: failed ? 'error' : 'done', source: 'hermes', sessionId: card.id, title: card.title,
     text: truncate(failed ? lv.error.text : card.activity.replace(/^💬\s*/, ''), 300),
     ...(card.quick ? { quick: true } : {}),
+    ...(ic ? { itemChat: true, plugin: ic.plugin, pluginItem: ic.item } : {}),
   });
-  if (item) notify({ category: failed ? 'error' : 'done', source: 'hermes', title: card.title, body: failed ? t('nError') : t('nDone'), tag: `chat:${card.id}`, url: `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(card.id)}`, ttl: 86400 });
+  if (item) notify({ category: failed ? 'error' : 'done', source: ic ? 'plugin' : 'hermes', title: ic ? ic.pluginName : card.title, body: failed ? t('nError') : t('nDone'), tag: `chat:${card.id}`, url: ic ? itemChatUrl(ic) : `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(card.id)}`, ttl: 86400 });
 }
 
 // ---------- the system bot (src/system-bot.mjs, ADR 0032) ----------
@@ -2047,7 +2093,7 @@ function publishInboxItem(item) {
   if (publishedInbox.size > 3000) publishedInbox.delete(publishedInbox.values().next().value);
   if (item.group === 'Agentbox') return; // the backend's own notes
   const sid = item.sessionId || null;
-  if (item.helper || (sid && (systemBot?.isOwn(sid) || isBotPost(sid)))) return;
+  if (item.helper || item.itemChat || (sid && (systemBot?.isOwn(sid) || isBotPost(sid) || itemChatOf(sid)))) return; // an item's chat: no events for Ace (ADR 0046)
   const type = INBOX_TYPES[item.kind] || 'inbox';
   // Chat-tab turns: the user is in that conversation already.
   if (item.quick && type.startsWith('turn.')) return;
@@ -2809,6 +2855,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- plugins: catalog, settings, views and actions (src/plugins/host.mjs) ----
+    // An item's own chat (ADR 0046) is written to by people in the item's detail, never by the board tools.
+    if (toolToken && /^\/api\/plugins\/[^/]+\/items\/[^/]+\/chat$/.test(p)) return send(res, 403, { error: 'an item\'s chat is written to from its item, by people' });
     if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return plugins.http(req, res, { url, path: p, actor, send });
 
     if (p === '/api/logout' && req.method === 'POST') {
@@ -2856,7 +2904,9 @@ const server = http.createServer(async (req, res) => {
     // ---- inbox ----
     if (p === '/api/inbox' && req.method === 'GET') {
       const before = Number(url.searchParams.get('before')) || Infinity;
-      return send(res, 200, { open: openItems(), items: inbox.list({ before, limit: 300, visible: inboxVisible }), unread: inbox.unread(inboxVisible), agentSources: agentSources.infos() });
+      // The board tools (chats, Ace) do not see items' own chats (ADR 0046); the user does.
+      const seen = toolToken ? (x) => inboxVisible(x) && !x.itemChat : inboxVisible;
+      return send(res, 200, { open: toolToken ? openItems().filter((x) => !x.itemChat) : openItems(), items: inbox.list({ before, limit: 300, visible: seen }), unread: inbox.unread(seen), agentSources: agentSources.infos() });
     }
     // Hermes Kanban task counts (Heute view): the one place Kanban state surfaces in the UI, read-only.
     if (p === '/api/kanban/stats' && req.method === 'GET') return send(res, 200, { stats: await hermesAdmin.kanbanStats('served').catch(() => null) });
@@ -3170,6 +3220,19 @@ const server = http.createServer(async (req, res) => {
         if (r.regranted) { systemBot.resume('profile'); mcpReloadDue = true; reloadMcp(); }
         return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
       }
+      // Hermes' trust tier of one source, the user's choice (ADR 0035 addendum): full, untrusted or null (automatic = full).
+      // Behind the people-only block above: Ace's tokens get 403, his Hermes administration cannot write mcp_servers.
+      if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)\/trust$/)) && req.method === 'PUT') {
+        if (!fs.existsSync(botProfile.home)) return send(res, 409, { error: `${settings.systemBot.name} has no profile of his own yet` });
+        const name = decodeURIComponent(m[1]);
+        const b = await readJson(req);
+        if (!b || typeof b !== 'object' || !('trust' in b)) return send(res, 400, { error: 'trust: full, untrusted or null' });
+        let r;
+        try { r = setSourceTrust({ botHome: botProfile.home, servedHome: HERMES_HOME, name, trust: b.trust }); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+        console.log(`system-bot: data source ${name} trust ${r.choice || 'automatic'}${r.applied ? ` (now ${r.trust} in ${botProfile.name})` : ' (not granted: kept for the grant)'} (${actor})`);
+        if (r.applied) { systemBot.resume('profile'); mcpReloadDue = true; reloadMcp(); }
+        return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
+      }
       // "Empfohlen": every known server's read tools at once (GET counts, POST grants).
       if (p === '/api/system-bot/sources-recommended' && (req.method === 'GET' || req.method === 'POST')) {
         if (!fs.existsSync(botProfile.home)) return send(res, 409, { error: `${settings.systemBot.name} has no profile of his own yet` });
@@ -3393,6 +3456,7 @@ const server = http.createServer(async (req, res) => {
 
     if ((m = p.match(/^\/api\/sessions\/([^/]+)$/)) && req.method === 'GET') {
       const id = decodeURIComponent(m[1]);
+      if (toolToken && itemChatOf(id)) return send(res, 404, { error: 'not found' }); // an item's own chat (ADR 0046)
       if (id.startsWith('draft:')) {
         const d = board.data.drafts[id];
         if (!d) return send(res, 404, { error: 'not found' });
@@ -3436,6 +3500,8 @@ const server = http.createServer(async (req, res) => {
       const body = await readJson(req);
       const bad = checkFiles(body.files);
       if (bad) return send(res, bad.status, { error: bad.message });
+      // An item's own chat (ADR 0046) is written to by people only, from the item's detail.
+      if (toolToken && itemChatOf(id)) return send(res, 403, { error: 'an item\'s chat is written to from its item, by people' });
       // A reply to a post of the system bot starts the thread (ADR 0032); people only.
       if (isBotPost(id)) {
         if (toolToken) return send(res, 403, { error: 'posts of the system bot are answered by people' });

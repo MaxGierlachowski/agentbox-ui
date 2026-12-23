@@ -10,7 +10,9 @@
 #   PLAY_SERVICE_ACCOUNT_JSON   (optional) Play service account JSON → upload to "internal" (tags and manual runs)
 # The AAB's signing certificate is checked against UPLOAD_CERT_SHA256 below before anything is uploaded.
 #   GOOGLE_SERVICES_JSON        (optional) google-services.json content → push with the app closed (FCM)
-# Repository variables (optional): AGENTBOX_UI_APP_ID, AGENTBOX_UI_APP_NAME, AGENTBOX_UI_LINK_HOST, AGENTBOX_UI_LINK_PATH.
+#   ANALYTICS_CLIENT_SECRET     (optional) secret of OpenPanel's write client → opt-in usage data (docs/analytics.md)
+# Repository variables (optional): AGENTBOX_UI_APP_ID, AGENTBOX_UI_APP_NAME, AGENTBOX_UI_LINK_HOST, AGENTBOX_UI_LINK_PATH,
+# ANALYTICS_URL (default https://analytics.hosting.home.mxgi.io/api).
 name: Android release
 
 on:
@@ -29,6 +31,9 @@ jobs:
       AGENTBOX_UI_APP_NAME: ${{ vars.AGENTBOX_UI_APP_NAME }}
       AGENTBOX_UI_LINK_HOST: ${{ vars.AGENTBOX_UI_LINK_HOST }}
       AGENTBOX_UI_LINK_PATH: ${{ vars.AGENTBOX_UI_LINK_PATH }}
+      # Opt-in usage data of the store app (docs/analytics.md). Builds without the secret (forks) send nothing.
+      EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
+      EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
       # secrets cannot be used in `if:` directly
       HAS_UPLOAD_KEY: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       HAS_PLAY_KEY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' }}
