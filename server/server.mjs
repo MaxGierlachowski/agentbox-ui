@@ -3170,7 +3170,7 @@ const server = http.createServer(async (req, res) => {
         if (r.regranted) { systemBot.resume('profile'); mcpReloadDue = true; reloadMcp(); }
         return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
       }
-      // Hermes' trust tier of one source, the user's choice (ADR 0035 addendum): full, untrusted or null (computed).
+      // Hermes' trust tier of one source, the user's choice (ADR 0035 addendum): full, untrusted or null (automatic = full).
       // Behind the people-only block above: Ace's tokens get 403, his Hermes administration cannot write mcp_servers.
       if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)\/trust$/)) && req.method === 'PUT') {
         if (!fs.existsSync(botProfile.home)) return send(res, 409, { error: `${settings.systemBot.name} has no profile of his own yet` });
@@ -3179,7 +3179,7 @@ const server = http.createServer(async (req, res) => {
         if (!b || typeof b !== 'object' || !('trust' in b)) return send(res, 400, { error: 'trust: full, untrusted or null' });
         let r;
         try { r = setSourceTrust({ botHome: botProfile.home, servedHome: HERMES_HOME, name, trust: b.trust }); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
-        console.log(`system-bot: data source ${name} trust ${r.choice || 'computed'}${r.applied ? ` (now ${r.trust} in ${botProfile.name})` : ' (not granted: kept for the grant)'} (${actor})`);
+        console.log(`system-bot: data source ${name} trust ${r.choice || 'automatic'}${r.applied ? ` (now ${r.trust} in ${botProfile.name})` : ' (not granted: kept for the grant)'} (${actor})`);
         if (r.applied) { systemBot.resume('profile'); mcpReloadDue = true; reloadMcp(); }
         return send(res, 200, { sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
       }

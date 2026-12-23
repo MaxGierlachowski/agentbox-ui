@@ -1,7 +1,8 @@
 // Settings → Ace → Datenquellen: Hermes' trust tier per granted source (ADR 0035 addendum), against the demo
-// backend (/demo?bot=1). "tickets" is granted with only annotated read-only tools, so its computed tier is
-// `untrusted`: the row says Ace's calls are refused. "Ohne Rückfrage" asks first and says what it means; cancel
-// keeps it, OK sets it; "Mit Rückfrage" and "Automatisch" need no confirmation. The tool list stays openable.
+// backend (/demo?bot=1). "Automatisch" is `full`. "tickets" is a grant from before that is still `untrusted`
+// (no choice): the row says Ace's calls are refused, no choice is selected, and "Automatisch" plus the
+// confirmation makes it `full`. "Mit Rückfrage" needs no confirmation; switching back to full asks again.
+// Granting again ("Freigeben") and "Empfohlen" say that the read tools then run without asking.
 // With SHOTS_DIR set, the last test writes $SHOTS_DIR/<project>-<scheme>-<form>.png (desktop 1440×900, phone
 // 390×844, light and dark).
 import fs from 'node:fs'
@@ -23,7 +24,7 @@ async function open(page: Page) {
   await expect(page.getByTestId('bot-source-tickets')).toContainText('Nur lesen: 3 Tools', { timeout: 20_000 })
 }
 
-test('trust: an untrusted source says its calls are refused; full asks first; back to automatic', async ({ page }) => {
+test('trust: an old untrusted grant says its calls are refused; "Automatisch" with the confirmation makes it full', async ({ page }) => {
   await open(page)
   const rowT = page.getByTestId('bot-source-tickets')
   await expect(page.getByTestId('bot-source-refused-tickets')).toBeVisible()
@@ -33,36 +34,46 @@ test('trust: an untrusted source says its calls are refused; full asks first; ba
 
   await page.getByTestId('bot-source-open-tickets').click()
   const trust = page.getByTestId('bot-source-trust-tickets')
-  await expect(trust).toContainText('Automatisch (Mit Rückfrage)')
-  await expect(page.getByTestId('bot-source-trust-now-tickets')).toContainText('seine Aufrufe werden abgelehnt')
-  await expect(page.getByTestId('bot-source-trust-auto-tickets')).toHaveClass(SELECTED)
+  await expect(trust).toContainText('Automatisch (Ohne Rückfrage)')
+  await expect(page.getByTestId('bot-source-trust-now-tickets')).toContainText('aus einer älteren Freigabe')
+  await expect(page.getByTestId('bot-source-trust-now-tickets')).toContainText('Aufrufe werden abgelehnt')
+  // Nothing selected: "Automatisch" would claim a tier the source does not have.
+  for (const id of ['auto', 'full', 'untrusted']) await expect(page.getByTestId(`bot-source-trust-${id}-tickets`)).not.toHaveClass(SELECTED)
 
-  // "Ohne Rückfrage": the confirmation says what it means. Cancel keeps everything.
+  // "Automatisch": the confirmation says what it means. Cancel keeps everything.
   const said: string[] = []
   let answer = false
   page.on('dialog', (d) => { said.push(d.message()); void (answer ? d.accept() : d.dismiss()) })
-  await page.getByTestId('bot-source-trust-full-tickets').click()
+  await page.getByTestId('bot-source-trust-auto-tickets').click()
   await expect.poll(() => said.join('\n')).toContain('tickets ohne Rückfrage nutzen lassen?')
   expect(said.join('\n')).toContain('der 3 freigegebenen Lese-Tools')
   expect(said.join('\n')).toContain('Schreibende, zerstörerische und Tools mit Geheimnissen bleiben aus')
-  await expect(page.getByTestId('bot-source-trust-auto-tickets')).toHaveClass(SELECTED)
   await expect(page.getByTestId('bot-source-refused-tickets')).toBeVisible()
+  await expect(page.getByTestId('bot-source-trust-auto-tickets')).not.toHaveClass(SELECTED)
 
   answer = true
-  await page.getByTestId('bot-source-trust-full-tickets').click()
-  await expect(page.getByTestId('bot-source-trust-full-tickets')).toHaveClass(SELECTED)
+  await page.getByTestId('bot-source-trust-auto-tickets').click()
+  await expect(page.getByTestId('bot-source-trust-auto-tickets')).toHaveClass(SELECTED)
   await expect(page.getByTestId('bot-source-refused-tickets')).toHaveCount(0)
-  await expect(rowT).toContainText('ohne Rückfrage')
+  await expect(rowT).toContainText('Nur lesen: 3 Tools · ohne Rückfrage')
   await expect(page.getByTestId('bot-source-trust-now-tickets')).toContainText('Hermes führt die freigegebenen Lese-Tools aus')
   // The tool list stays open and unchanged.
   await expect(page.getByTestId('bot-source-group-granted-tickets')).toContainText('search_issues')
 
-  // "Mit Rückfrage" and back to automatic: no confirmation needed.
-  const asked = said.length
+  // "Mit Rückfrage": no confirmation; refused again. "Automatisch" after it asks again and gives full.
+  let asked = said.length
   await page.getByTestId('bot-source-trust-untrusted-tickets').click()
+  await expect(page.getByTestId('bot-source-trust-untrusted-tickets')).toHaveClass(SELECTED)
   await expect(page.getByTestId('bot-source-refused-tickets')).toBeVisible()
+  expect(said.length).toBe(asked)
   await page.getByTestId('bot-source-trust-auto-tickets').click()
   await expect(page.getByTestId('bot-source-trust-auto-tickets')).toHaveClass(SELECTED)
+  await expect(page.getByTestId('bot-source-refused-tickets')).toHaveCount(0)
+  expect(said.length).toBe(asked + 1)
+  // Full to full ("Ohne Rückfrage" while automatic is already full): no confirmation.
+  asked = said.length
+  await page.getByTestId('bot-source-trust-full-tickets').click()
+  await expect(page.getByTestId('bot-source-trust-full-tickets')).toHaveClass(SELECTED)
   expect(said.length).toBe(asked)
 
   // The list can still be closed and opened again.
@@ -72,21 +83,42 @@ test('trust: an untrusted source says its calls are refused; full asks first; ba
   await expect(trust).toBeVisible()
 })
 
-test('trust: a source switched off shows no tier; granted again it shows one', async ({ page }) => {
+test('trust: granting again says the tools run without asking and makes an old grant full; a chosen "Mit Rückfrage" holds', async ({ page }) => {
   await open(page)
   page.on('dialog', (d) => void d.accept())
-  await page.getByTestId('bot-source-open-tickets').click()
-  await page.getByTestId('bot-source-trust-full-tickets').click()
-  await expect(page.getByTestId('bot-source-trust-full-tickets')).toHaveClass(SELECTED)
+  // Off and on again: the grant confirmation says what the tier will be.
   await page.getByTestId('bot-source-off-tickets').click()
   await expect(page.getByTestId('bot-source-tickets')).not.toContainText('Rückfrage')
   await page.getByTestId('bot-source-open-tickets').click()
   await expect(page.getByTestId('bot-source-tools-tickets')).toBeVisible()
   await expect(page.getByTestId('bot-source-trust-tickets')).toHaveCount(0)
   await page.getByTestId('bot-source-read-tickets').click()
+  await expect(page.getByTestId('bot-source-confirm-trust-tickets')).toContainText('Die freigegebenen Lese-Tools laufen dann ohne Rückfrage.')
   await page.getByTestId('bot-source-confirm-tickets').click()
-  // The choice outlived off → on.
-  await expect(page.getByTestId('bot-source-tickets')).toContainText('ohne Rückfrage')
+  await expect(page.getByTestId('bot-source-review-tickets')).toHaveCount(0)
+  await expect(page.getByTestId('bot-source-tickets')).toContainText('Nur lesen: 3 Tools · ohne Rückfrage')
+  await expect(page.getByTestId('bot-source-refused-tickets')).toHaveCount(0)
+  // The user's "Mit Rückfrage" outlives off → on, and the confirmation says so.
+  await page.getByTestId('bot-source-open-tickets').click()
+  await page.getByTestId('bot-source-trust-untrusted-tickets').click()
+  await expect(page.getByTestId('bot-source-refused-tickets')).toBeVisible()
+  await page.getByTestId('bot-source-off-tickets').click()
+  await page.getByTestId('bot-source-read-tickets').click()
+  await expect(page.getByTestId('bot-source-confirm-trust-tickets')).toContainText('Du hast „Mit Rückfrage“ gewählt')
+  await page.getByTestId('bot-source-confirm-tickets').click()
+  await expect(page.getByTestId('bot-source-refused-tickets')).toBeVisible()
+})
+
+test('trust: "Empfohlen" says the read tools then run without asking, and makes the old grant full', async ({ page }) => {
+  await open(page)
+  const said: string[] = []
+  page.on('dialog', (d) => { said.push(d.message()); void d.accept() })
+  await expect(page.getByTestId('bot-source-refused-tickets')).toBeVisible()
+  await page.getByTestId('bot-sources-recommended-apply').click()
+  await expect.poll(() => said.join('\n')).toContain('Die freigegebenen Lese-Tools laufen dann ohne Rückfrage.')
+  await expect(page.getByTestId('bot-source-refused-tickets')).toHaveCount(0)
+  await expect(page.getByTestId('bot-source-tickets')).toContainText('Nur lesen: 3 Tools · ohne Rückfrage')
+  await expect(page.getByTestId('bot-source-database')).toContainText('Nur lesen: 2 Tools · ohne Rückfrage')
 })
 
 test('trust: screenshots', async ({ browser, baseURL }, info) => {

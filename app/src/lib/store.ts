@@ -1253,7 +1253,7 @@ export const loadBotSources = () => api<BotSourcesView>('/api/system-bot/sources
 export const probeBotSource = (name: string) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/tools`, { method: 'POST' })
 export const setBotSource = (name: string, level: 'off' | 'read', tools: string[] = []) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}`, { method: 'PUT', json: { level, tools } })
 export const setBotSourceOverrides = (name: string, o: BotSourceOverrides) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/overrides`, { method: 'PUT', json: o })
-/** Hermes' trust tier of one source, the user's choice; null goes back to the computed tier. */
+/** Hermes' trust tier of one source, the user's choice; null = "Automatisch" (full). */
 export const setBotSourceTrust = (name: string, trust: BotSourceTrust | null) => api<BotSourcesView>(`/api/system-bot/sources/${encodeURIComponent(name)}/trust`, { method: 'PUT', json: { trust } })
 export const recommendedBotSources = (apply = false) => api<BotSourcesView>('/api/system-bot/sources-recommended', { method: apply ? 'POST' : 'GET' })
 export const dismissBotMigrationNote = () => api<SystemBotStatus>('/api/system-bot/migration-note', { method: 'DELETE' })

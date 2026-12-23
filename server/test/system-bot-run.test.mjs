@@ -283,8 +283,12 @@ test('data source trust: only the user sets it in Settings; Ace\'s bot and tool 
   const granted = await api('/api/system-bot/sources/db', { method: 'PUT', json: { level: 'read', tools: ['list_tables'] } });
   assert.equal(granted.status, 200, JSON.stringify(granted.body));
   const db = () => YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8')).mcp_servers.db;
+  assert.equal(db().trust, 'full', 'a new grant is full ("Automatisch")');
+  assert.deepEqual(granted.body.sources.find((x) => x.name === 'db').trust, 'full');
+  // The user chooses "Mit Rückfrage"; Ace then tries to lift it.
+  const asked = await api('/api/system-bot/sources/db/trust', { method: 'PUT', json: { trust: 'untrusted' } });
+  assert.equal(asked.status, 200, JSON.stringify(asked.body));
   assert.equal(db().trust, 'untrusted');
-  assert.deepEqual(granted.body.sources.find((x) => x.name === 'db').trust, 'untrusted');
 
   // Ace's tokens: refused on the route, nothing changes.
   const botToken = fs.readFileSync(path.join(srv.dataDir, 'system-bot-token'), 'utf8').trim();
@@ -303,7 +307,7 @@ test('data source trust: only the user sets it in Settings; Ace\'s bot and tool 
     }
   } finally { await api('/api/settings', { method: 'PUT', json: { systemBot: { autonomy: 'normal' } } }); }
   assert.equal(db().trust, 'untrusted');
-  assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'agentbox-ui-bot.json'), 'utf8')).trust?.db, undefined);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(home, 'agentbox-ui-bot.json'), 'utf8')).trust?.db.level, 'untrusted');
 
   // Strict input.
   for (const body of [{}, { trust: 'FULL' }, { trust: 'trusted' }, { trust: true }, { trust: ['full'] }, { level: 'full' }]) {
@@ -312,18 +316,18 @@ test('data source trust: only the user sets it in Settings; Ace\'s bot and tool 
   assert.equal((await api('/api/system-bot/sources/nope/trust', { method: 'PUT', json: { trust: 'full' } })).status, 404);
   assert.equal((await api('/api/system-bot/sources/agentbox-ui/trust', { method: 'PUT', json: { trust: 'full' } })).status, 400);
 
-  // The user: full, written at once with an MCP reload; the include list stays; back to computed.
+  // The user: full, written at once with an MCP reload; the include list stays; back to automatic (full).
   const reloads = gw.calls.filter((c) => c.method === 'reload.mcp').length;
   const full = await api('/api/system-bot/sources/db/trust', { method: 'PUT', json: { trust: 'full' } });
   assert.equal(full.status, 200, JSON.stringify(full.body));
   const src = full.body.sources.find((x) => x.name === 'db');
-  assert.deepEqual([src.trust, src.trustChoice, src.trustComputed], ['full', 'full', 'untrusted']);
+  assert.deepEqual([src.trust, src.trustChoice], ['full', 'full']);
   assert.equal(db().trust, 'full');
   assert.deepEqual(db().tools.include, ['list_tables']);
   await until(() => gw.calls.filter((c) => c.method === 'reload.mcp').length > reloads);
   const back = await api('/api/system-bot/sources/db/trust', { method: 'PUT', json: { trust: null } });
   assert.equal(back.body.sources.find((x) => x.name === 'db').trustChoice, null);
-  assert.equal(db().trust, 'untrusted');
+  assert.equal(db().trust, 'full', '"Automatisch" is full');
   // Clean up for the tests after this one.
   assert.equal((await api('/api/system-bot/sources/db', { method: 'PUT', json: { level: 'off' } })).status, 200);
 });

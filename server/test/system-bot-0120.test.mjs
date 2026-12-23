@@ -14,7 +14,7 @@ import { normalize } from '../src/settings.mjs';
 import { botSoul } from '../src/system-bot-access.mjs';
 import { botAllowed } from '../src/system-bot-access.mjs';
 import { ensureAceBasics, ensureBotSoul, ACE_BASICS, setBotSkillEnabled, archiveBotSkill } from '../src/system-bot-profile.mjs';
-import { effectiveTool, readTools, setDataSource, setOverrides, recommended, trustFor, reduceBotMcp, readState, listDataSources } from '../src/system-bot-sources.mjs';
+import { effectiveTool, readTools, setDataSource, setOverrides, recommended, legacyTier, reduceBotMcp, readState, listDataSources } from '../src/system-bot-sources.mjs';
 import { HermesAdmin, lockedKey } from '../src/hermes-admin.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ace-0120-'));
@@ -241,7 +241,7 @@ const TOOLS = [
   { name: 'get_secret' },
 ];
 
-test('data sources: per-tool allow/deny, the server read-only switch; secrets and destructive tools never; trust follows the annotations', () => {
+test('data sources: per-tool allow/deny, the server read-only switch; secrets and destructive tools never; the pre-0.12 tier follows the annotations', () => {
   const o = (overrides) => readTools(TOOLS, { server: 'db', overrides });
   assert.deepEqual(o({}), ['get_schema', 'list_tables']);
   assert.deepEqual(o({ allow: ['execute_sql'] }), ['execute_sql', 'get_schema', 'list_tables']);
@@ -249,8 +249,8 @@ test('data sources: per-tool allow/deny, the server read-only switch; secrets an
   assert.deepEqual(o({ readOnlyServer: true }), ['execute_sql', 'get_schema', 'list_tables'], 'not destructive, not secrets');
   assert.deepEqual(o({ allow: ['get_secret', 'drop_table'] }), ['get_schema', 'list_tables'], 'destructive tools and secrets are never allowed');
   assert.equal(effectiveTool(TOOLS[0], { overrides: { allow: ['execute_sql'] } }).override, 'allow');
-  assert.equal(trustFor(['list_tables'], TOOLS), 'untrusted');
-  assert.equal(trustFor(['list_tables', 'get_schema'], TOOLS), 'full', 'a granted tool without the annotation would be gated and declined');
+  assert.equal(legacyTier(['list_tables'], TOOLS), 'untrusted');
+  assert.equal(legacyTier(['list_tables', 'get_schema'], TOOLS), 'full', 'kept only for grants from before 0.12');
 });
 
 function homes() {
@@ -266,7 +266,7 @@ function homes() {
 test('data sources: overrides on a granted server grant it again; "Empfohlen" counts, then grants all read tools', () => {
   const { served, bot } = homes();
   setDataSource({ botHome: bot, servedHome: served, name: 'db', level: 'read', tools: ['list_tables'] });
-  assert.equal(YAML.parse(fs.readFileSync(path.join(bot, 'config.yaml'), 'utf8')).mcp_servers.db.trust, 'untrusted');
+  assert.equal(YAML.parse(fs.readFileSync(path.join(bot, 'config.yaml'), 'utf8')).mcp_servers.db.trust, 'full', 'a new grant: "Automatisch"');
   const r = setOverrides({ botHome: bot, servedHome: served, name: 'db', allow: ['execute_sql'] });
   assert.deepEqual(r.tools.sort(), ['execute_sql', 'list_tables']);
   const entry = YAML.parse(fs.readFileSync(path.join(bot, 'config.yaml'), 'utf8')).mcp_servers.db;

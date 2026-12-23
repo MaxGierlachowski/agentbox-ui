@@ -6,8 +6,9 @@
 //   - A grant is read-only and nothing else: `tools.include` with the read tools the user confirmed, plus Hermes'
 //     trust tier for the server (`trust: full | untrusted`). The include list is the boundary whatever the tier.
 //     The tier is the user's choice when they made one in Settings (`trust` in the bot state, kept across
-//     regrants, overrides, "Empfohlen" and switching off and on), else worked out by trustFor. Under `untrusted`
-//     Hermes asks before a call, and the backend declines every approval in Ace's sessions.
+//     regrants, overrides, "Empfohlen" and switching off and on), else `full` ("Automatisch"). Under `untrusted`
+//     Hermes asks before every call, and the backend declines every approval in Ace's sessions. A grant from
+//     before keeps the tier it has until the user clicks (a choice, "Freigeben" again, "Empfohlen").
 //   - Grants live in <bot home>/agentbox-ui-bot.json (`grants`). On every backend start (reduceBotMcp) the bot's
 //     config.yaml is reduced to them: a server that is on without a grant is switched off, an include list is cut
 //     down to the granted tools. Nothing is ever switched on here; only a grant in Settings does that.
@@ -113,19 +114,19 @@ const overridesOf = (state, name) => {
 };
 
 /**
- * The computed trust tier of a grant, used when the user made no choice: `untrusted` when every granted tool is
- * annotated `readOnlyHint: true`, else `full`.
- *
- * It was written on the assumption that Hermes lets annotated read-only tools pass on an `untrusted` server. That
- * does not hold (Hermes 1.0.8, tools/mcp/policy.py `_trust_gate_check`): every tool of a server whose tier is not
- * `full` is gated, and "Server-declared readOnlyHint=true is ignored on untrusted servers". As nobody can approve
- * in Ace's sessions, a source computed `untrusted` here is refused on every call. The user's choice in Settings
- * (setTrust) overrides it; whether the default itself should change is an open decision (ADR 0035, addendum).
+ * The tier of a grant from before 0.12.0, which stored none (reduceBotMcp only): `untrusted` when every granted
+ * tool is annotated `readOnlyHint: true`, else `full`, as those grants have always been given. Kept so that no
+ * existing grant changes by itself; new grants are `full` unless the user chose otherwise. (That rule assumed
+ * Hermes lets annotated read-only tools pass on an `untrusted` server; Hermes 1.0.8's trust gate does not, so
+ * such a grant is refused until the user switches it in Settings.)
  */
-export const trustFor = (granted, known = []) => {
+export const legacyTier = (granted, known = []) => {
   const ro = new Set(known.filter((t) => hint(t.annotations, 'readOnlyHint', 'read_only_hint') === true).map((t) => t.name));
   return granted.every((t) => ro.has(t)) ? 'untrusted' : 'full';
 };
+
+/** The tier of a grant when the user made no choice ("Automatisch"). */
+export const AUTO_TRUST = 'full';
 
 /** The trust tiers a user can choose for a data source (Settings → Ace → Datenquellen). */
 export const TRUST_LEVELS = Object.freeze(['full', 'untrusted']);
@@ -137,19 +138,12 @@ export const trustChoiceOf = (state, name) => {
   return TRUST_LEVELS.includes(level) ? level : null;
 };
 
-/**
- * The computed tier of a grant: stored with it since this release; for an older grant its `trust` when the user
- * had made no choice (then it was the computed one), else worked out again from the known tools.
- */
-const computedOf = (g, hadChoice, known = []) => (TRUST_LEVELS.includes(g?.computed) ? g.computed
-  : !hadChoice && TRUST_LEVELS.includes(g?.trust) ? g.trust : trustFor(g?.tools || [], known));
-
 // ---------- state ----------
 
 /**
- * <bot home>/agentbox-ui-bot.json: { grants: { [server]: { tools: string[], at, trust, computed } },
+ * <bot home>/agentbox-ui-bot.json: { grants: { [server]: { tools: string[], at, trust } },
  * overrides: { [server]: … }, trust: { [server]: { level: 'full'|'untrusted', at } }, migration?, … }.
- * `grants[n].trust` is the tier written to the profile, `grants[n].computed` what trustFor said for the grant.
+ * `grants[n].trust` is the tier written to the profile; `trust[n]` the user's choice.
  */
 export function readState(home) {
   try { const s = JSON.parse(fs.readFileSync(path.join(home, STATE_FILE), 'utf8')); return s && typeof s === 'object' ? s : {}; } catch { return {}; }
@@ -281,11 +275,10 @@ export function listDataSources({ servedHome, botHome, probed = {} }) {
       login: isOAuth(c) ? (signedIn(servedHome, name) ? 'signed-in' : 'signed-out') : null,
       level,
       granted: level === 'read' ? (plain(inBot?.tools)?.include || []).map(String).sort() : [],
-      // Hermes' trust tier of the grant as it is in the bot's profile; the user's choice (null: none, the
-      // computed tier applies); and what trustFor computed for the grant.
+      // Hermes' trust tier of the grant as it is in the bot's profile, and the user's choice (null: none,
+      // "Automatisch"; a grant from before keeps its tier until the user clicks).
       trust: level === 'read' ? (inBot.trust === 'full' ? 'full' : 'untrusted') : null,
       trustChoice: trustChoiceOf(state, name),
-      trustComputed: level === 'read' ? computedOf(g, !!trustChoiceOf(state, name), known?.tools || []) : null,
       tools: known ? known.tools.map((t) => ({ ...effectiveTool(t, { server: name, overrides }), description: t.description || '' })) : null,
       overrides,
       toolsAt: known?.at || null,
@@ -298,11 +291,12 @@ export function listDataSources({ servedHome, botHome, probed = {} }) {
 /**
  * Grants a server read-only (`level: 'read'` with the confirmed `tools`) or takes it away (`'off'`). The entry is
  * copied fresh from the served profile (its current command, env, url), with `tools.include` = the confirmed
- * tools that are read tools (anything else is refused) and the trust tier: the user's choice, else trustFor.
+ * tools that are read tools (anything else is refused) and the trust tier: the user's choice, else `full`.
+ * `keepTier` (a regrant the user did not confirm, setOverrides): without a choice the grant keeps the tier it has.
  * Returns what was written.
- * @param {{ botHome: string, servedHome: string, name: string, level: 'off'|'read', tools?: string[], known?: { tools: object[] } }} o
+ * @param {{ botHome: string, servedHome: string, name: string, level: 'off'|'read', tools?: string[], known?: { tools: object[] }, keepTier?: boolean }} o
  */
-export function setDataSource({ botHome, servedHome, name, level, tools = [], known = null, now = Date.now() }) {
+export function setDataSource({ botHome, servedHome, name, level, tools = [], known = null, keepTier = false, now = Date.now() }) {
   if (name === BOARD_SERVER) throw Object.assign(new Error('the board tools are always on'), { status: 400 });
   const file = path.join(botHome, 'config.yaml');
   const servedCfg = servers(path.join(servedHome, 'config.yaml'))[name];
@@ -334,10 +328,10 @@ export function setDataSource({ botHome, servedHome, name, level, tools = [], kn
   if (!final.length) throw Object.assign(new Error(`your profile's own tool filter for ${name} leaves none of these tools`), { status: 400 });
   const { enabled: _e, disabled: _d, tools: _t, trust: _tr, ...rest } = servedCfg;
   if (!YAML.isMap(doc.get('mcp_servers', true))) doc.set('mcp_servers', doc.createNode({}));
-  const computed = trustFor(final, list);
-  const trust = trustChoiceOf(state, name) || computed;
+  const before = keepTier ? grants[name]?.trust || plain(doc.getIn(['mcp_servers', name, 'trust'])) : null;
+  const trust = trustChoiceOf(state, name) || (TRUST_LEVELS.includes(before) ? before : AUTO_TRUST);
   doc.setIn(['mcp_servers', name], doc.createNode({ ...rest, tools: { include: final }, trust }));
-  grants[name] = { tools: final, at: new Date(now).toISOString(), trust, computed };
+  grants[name] = { tools: final, at: new Date(now).toISOString(), trust };
   writeDoc(file, doc);
   writeState(botHome, { ...state, grants });
   shareLogins(botHome, servedHome);
@@ -362,14 +356,15 @@ export function setOverrides({ botHome, servedHome, name, allow = [], deny = [],
   const added = next.allow.filter((t) => !prev.allow.includes(t));
   const tools = [...new Set([...g.tools.filter((t) => read.has(t)), ...added.filter((t) => read.has(t)), ...(next.readOnlyServer && !prev.readOnlyServer ? [...read] : [])])];
   if (!tools.length) { setDataSource({ botHome, servedHome, name, level: 'off', now }); return { name, overrides: next, regranted: true, level: 'off' }; }
-  setDataSource({ botHome, servedHome, name, level: 'read', tools, known, now });
+  // Not a confirmation of the grant: without a choice it keeps its tier (an old `untrusted` one stays).
+  setDataSource({ botHome, servedHome, name, level: 'read', tools, known, keepTier: true, now });
   return { name, overrides: next, regranted: true, level: 'read', tools };
 }
 
 /**
  * The user's trust tier for one data source (Settings → Ace → Datenquellen): `full` (Hermes runs the granted read
- * tools without asking), `untrusted` (Hermes asks; in Ace's sessions that means refused) or null (no choice: the
- * computed tier). Kept in the bot state, so it outlives regrants and switching off and on; a granted server gets
+ * tools without asking), `untrusted` (Hermes asks; in Ace's sessions that means refused) or null (no choice:
+ * "Automatisch", `full`). A click here is the user's word, so an old grant gets the tier chosen too. Kept in the bot state, so it outlives regrants and switching off and on; a granted server gets
  * it in its profile entry at once. Changes nothing else: the include list stays, an ungranted server stays off.
  * Only Settings calls this; Ace's tokens and his Hermes administration do not reach it.
  */
@@ -389,9 +384,8 @@ export function setTrust({ botHome, servedHome, name, trust, now = Date.now() })
   const entry = doc ? plain(doc.getIn(['mcp_servers', name])) : null;
   let effective = null;
   if (g && entry && typeof entry === 'object' && isOn(entry)) {
-    const computed = computedOf(g, !!trustChoiceOf(state, name), cachedTools(servedHome)[name]?.tools || []);
-    effective = trust || computed;
-    grants[name] = { ...g, trust: effective, computed };
+    effective = trust || AUTO_TRUST;
+    grants[name] = { ...g, trust: effective };
     if (entry.trust !== effective) { doc.setIn(['mcp_servers', name, 'trust'], effective); writeDoc(file, doc); }
   }
   writeState(botHome, { ...state, grants, trust: choices });
@@ -400,7 +394,7 @@ export function setTrust({ botHome, servedHome, name, trust, now = Date.now() })
 
 /**
  * "Empfohlen": every server whose tools are known and that is on in the user's profile, granted with all its
- * read tools (after the overrides). `apply: false` only counts. Returns { servers: [{ name, read, total }], read, total }.
+ * read tools (after the overrides), at the user's trust choice, else `full` (the click confirms the grants). `apply: false` only counts. Returns { servers: [{ name, read, total }], read, total }.
  */
 export function recommended({ botHome, servedHome, probed = {}, apply = false, now = Date.now() }) {
   const out = [];
@@ -448,8 +442,8 @@ export function reduceBotMcp(botHome, servedHome = null) {
       doc.setIn(['mcp_servers', name, 'tools', 'include'], doc.createNode(keep));
       changes.push({ server: name, change: `tools cut to ${keep.length} granted (removed ${include.filter((t) => !keep.includes(t)).join(', ')})` });
     }
-    // Grants from before 0.12.0 have no tier: worked out from the served profile's tool cache.
-    const tier = trustChoiceOf(state, name) || g.trust || (servedHome ? trustFor(keep, cachedTools(servedHome)[name]?.tools || []) : 'untrusted');
+    // Grants from before 0.12.0 have no tier: the rule they have always had (legacyTier), never a migration.
+    const tier = trustChoiceOf(state, name) || g.trust || (servedHome ? legacyTier(keep, cachedTools(servedHome)[name]?.tools || []) : 'untrusted');
     const want = tier === 'full' ? 'full' : 'untrusted';
     if (c.trust !== want) {
       doc.setIn(['mcp_servers', name, 'trust'], want);

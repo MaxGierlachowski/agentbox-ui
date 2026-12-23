@@ -480,11 +480,13 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   fallback mode in your profile (Settings say why).
 - **Data sources** (*Settings → Ace → Datenquellen*, [ADR 0035](decisions/0035-ace-least-privilege-own-memory.md)):
   MCP servers of your profile, off or read-only with the read tools you confirm. Per granted source *Vertrauen in
-  Hermes*: *Automatisch*, *Ohne Rückfrage* (Hermes runs the granted read tools without asking; asks you first) or
-  *Mit Rückfrage* (Hermes asks, nobody answers in Ace's sessions, so his calls are refused: the row says so). Your
-  choice survives regrants, *Empfohlen* and switching the source off and on; Ace cannot change it.
+  Hermes*: *Automatisch (Ohne Rückfrage)* — the default: Hermes runs the granted read tools without asking —,
+  *Ohne Rückfrage* or *Mit Rückfrage* (Hermes asks, nobody answers in Ace's sessions, so his calls are refused: the
+  row says so). Switching to *Ohne Rückfrage* asks you first. Your choice survives regrants, *Empfohlen* and
+  switching the source off and on; Ace cannot change it. A source granted before this release keeps its tier until
+  you click; if it is refused, the row says so and *Automatisch* fixes it.
 
-  ![Settings → Ace → Datenquellen: a granted source whose calls are refused, with the trust choice](images/system-bot/chromium/light-desktop-settings-source-trust.png)
+  ![Settings → Ace → Datenquellen: an older grant whose calls are refused, with the trust choice](images/system-bot/chromium/light-desktop-settings-source-trust.png)
 
 - **Everything logged:** *What Ace did* (each action with undo) and the *Log* of his runs, the silent ones
   too, with the reason and confidence.

@@ -192,7 +192,9 @@ export class DemoBot {
     const tool = (name: string, read: boolean, reason: string, description = ''): BotSourceTool => ({ name, read, reason, description })
     this.sources = [
       { name: 'tickets', transport: 'http', enabledForUser: true, level: 'read', granted: ['get_issue', 'list_issues', 'search_issues'], toolsAt: new Date(ms(T - 86400)).toISOString(), toolsFrom: 'cache',
-        tools: [tool('get_issue', true, 'annotated read-only'), tool('list_issues', true, 'annotated read-only'), tool('search_issues', true, 'annotated read-only'), tool('create_issue', false, 'name suggests a write'), tool('update_issue', false, 'name suggests a write'), tool('delete_issue', false, 'destructive')], overrides: { allow: [], deny: [], readOnlyServer: false } },
+        tools: [tool('get_issue', true, 'annotated read-only'), tool('list_issues', true, 'annotated read-only'), tool('search_issues', true, 'annotated read-only'), tool('create_issue', false, 'name suggests a write'), tool('update_issue', false, 'name suggests a write'), tool('delete_issue', false, 'destructive')], overrides: { allow: [], deny: [], readOnlyServer: false },
+        // A grant from before 0.20.1, all tools annotated read-only: `untrusted` until you click (its calls are refused).
+        trust: 'untrusted', trustChoice: null },
       { name: 'database', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 3600)).toISOString(), toolsFrom: 'cache',
         tools: [tool('list_schemas', true, 'read tool by name'), tool('describe_table', true, 'read tool by name'), tool('execute_sql', false, 'runs code or queries; only with a read-only annotation'), tool('drop_table', false, 'destructive')] },
       { name: 'secrets', transport: 'stdio', enabledForUser: true, level: 'off', granted: [], toolsAt: new Date(ms(T - 7200)).toISOString(), toolsFrom: 'cache',
@@ -222,14 +224,12 @@ export class DemoBot {
       answer: state === 'allowed' ? L('It was missing; I recorded it.', 'Sie fehlte; ich habe sie erfasst.') : L('It is missing, and I was not allowed to record it.', 'Sie fehlt, und ich durfte sie nicht erfassen.') }))
   }
 
-  /** Like the backend (system-bot-sources.mjs): the user's trust choice, else `untrusted` when every granted tool
-   *  is annotated read-only, else `full`; null while not granted. */
-  private retier(src: BotDataSource) {
+  /** Like the backend (system-bot-sources.mjs): no tier while not granted; a grant the user confirms gets their
+   *  trust choice, else `full`; an override regrant keeps the tier it has. */
+  private retier(src: BotDataSource, confirmed = false) {
     if (src.trustChoice === undefined) src.trustChoice = null
-    if (src.level !== 'read') { src.trust = null; src.trustComputed = null; return }
-    const annotated = new Set((src.tools || []).filter((x) => x.reason === 'annotated read-only' && !x.override).map((x) => x.name))
-    src.trustComputed = src.granted.every((x) => annotated.has(x)) ? 'untrusted' : 'full'
-    src.trust = src.trustChoice || src.trustComputed
+    if (src.level !== 'read') { src.trust = null; return }
+    src.trust = src.trustChoice || (confirmed ? null : src.trust) || 'full'
   }
 
   private sourcesView() { for (const x of this.sources) this.retier(x); return { profile: 'default-ace', own: this.settings.systemBot.enabled, sources: this.sources } }
@@ -345,7 +345,7 @@ export class DemoBot {
         const want = Array.isArray(body.tools) ? (body.tools as string[]) : []
         const bad = want.filter((x) => !allowed.has(x))
         if (bad.length || !want.length) return { status: 400, body: { error: bad.length ? `not read tools: ${bad.join(', ')}` : 'no tools confirmed' } }
-        src.level = 'read'; src.granted = [...want].sort()
+        src.level = 'read'; src.granted = [...want].sort(); this.retier(src, true)
         return { status: 200, body: this.sourcesView() }
       }
     }
@@ -354,6 +354,7 @@ export class DemoBot {
       if (!src) return { status: 404, body: { error: 'not found' } }
       if (!('trust' in body) || (body.trust !== null && body.trust !== 'full' && body.trust !== 'untrusted')) return { status: 400, body: { error: 'trust: full, untrusted or null' } }
       src.trustChoice = body.trust as BotDataSource['trustChoice']
+      this.retier(src, true)
       return { status: 200, body: this.sourcesView() }
     }
     if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)\/overrides$/)) && method === 'PUT') {
@@ -373,7 +374,7 @@ export class DemoBot {
     if (p === '/api/system-bot/sources-recommended' && (method === 'GET' || method === 'POST')) {
       const servers = this.sources.filter((x) => x.tools?.some((t) => t.read)).map((x) => ({ name: x.name, read: x.tools!.filter((t) => t.read).length, total: x.tools!.length }))
       const summary = { servers, read: servers.reduce((n, x) => n + x.read, 0), total: servers.reduce((n, x) => n + x.total, 0) }
-      if (method === 'POST') for (const x of this.sources) if (x.tools?.some((t) => t.read)) { x.level = 'read'; x.granted = x.tools.filter((t) => t.read).map((t) => t.name).sort() }
+      if (method === 'POST') for (const x of this.sources) if (x.tools?.some((t) => t.read)) { x.level = 'read'; x.granted = x.tools.filter((t) => t.read).map((t) => t.name).sort(); this.retier(x, true) }
       return { status: 200, body: { summary, ...this.sourcesView() } }
     }
     if ((m = p.match(/^\/api\/system-bot\/skills\/([^/]+)$/))) {

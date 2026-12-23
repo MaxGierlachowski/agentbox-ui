@@ -2,8 +2,9 @@
 // server off (default) or read-only, never more. Every row opens its tool list ("Tools ansehen", 0.11.2): the read
 // tools it grants or would grant and the ones that never are, with the reason, from Hermes' cache (reload asks the
 // server). "Nur lesen" opens the same list with checkboxes; only "Freigeben" saves. Taking a source away saves at once.
-// A granted source shows Hermes' trust tier and lets the user choose it ("Vertrauen"): automatic (computed),
-// "ohne Rückfrage" (full, after a confirmation) or "Rückfrage" (untrusted: Ace's calls are refused).
+// A granted source shows Hermes' trust tier and lets the user choose it ("Vertrauen"): automatic (= full),
+// "ohne Rückfrage" (full) — both after a confirmation when they switch to full — or "mit Rückfrage" (untrusted:
+// Ace's calls are refused). A grant from before that is still `untrusted` shows no choice selected until a click.
 import { useEffect, useState } from 'react'
 import { Linking, Platform, Pressable, View } from 'react-native'
 import { Check, ChevronRight, Database, Minus, RefreshCw, X } from 'lucide-react-native'
@@ -82,29 +83,33 @@ function ToolRow({ x, source, edit, picked, onPick, onOverride, busy }: { x: Bot
   )
 }
 
+/** The trust choice: automatic (full), one of the tiers, or `legacy` (an old untrusted grant, nothing chosen). */
+type Choice = 'auto' | BotSourceTrust | 'legacy'
+
 /** A trust tier in words, for the row and the choice. */
 const TRUST_LABEL: Record<BotSourceTrust, string> = { full: 'Ohne Rückfrage', untrusted: 'Mit Rückfrage' }
 
 /**
- * Hermes' trust tier of a granted source and the user's choice (ADR 0035 addendum). `untrusted`: Hermes asks
- * before each call and nobody answers in Ace's sessions, so his calls are refused. Choosing `full` asks first.
- * Only the granted read tools run either way.
+ * Hermes' trust tier of a granted source and the user's choice (ADR 0035 addendum). "Automatisch" is `full`.
+ * `untrusted`: Hermes asks before each call and nobody answers in Ace's sessions, so his calls are refused.
+ * Switching to `full` asks first. Only the granted read tools run either way. A grant from before without a choice
+ * may still be `untrusted` (`legacy`): nothing is selected, the text says so, one choice fixes it.
  */
 function TrustChoice({ bot, source, busy, onTrust }: { bot: string; source: BotDataSource; busy: boolean; onTrust: (trust: BotSourceTrust | null) => void }) {
   const small = D ? 'text-xs' : 'text-sm'
-  const value = source.trustChoice || 'auto'
-  const computed = source.trustComputed || source.trust || 'untrusted'
-  const pick = async (v: 'auto' | BotSourceTrust) => {
-    if (v === value) return
+  const legacy = !source.trustChoice && source.trust === 'untrusted'
+  const value: Choice = source.trustChoice || (legacy ? 'legacy' : 'auto')
+  const pick = async (v: Choice) => {
+    if (v === value || v === 'legacy') return
     const next = v === 'auto' ? null : v
-    if ((next || computed) === 'full' && source.trust !== 'full' && !(await confirm(
+    if (next !== 'untrusted' && source.trust !== 'full' && !(await confirm(
       t('{name} ohne Rückfrage nutzen lassen?', { name: source.name }),
       t('Hermes führt {bot}s Aufrufe der {n} freigegebenen Lese-Tools dann aus, ohne zu fragen. Mehr als diese Tools darf {bot} weiterhin nicht: Schreibende, zerstörerische und Tools mit Geheimnissen bleiben aus.', { bot, n: source.granted.length }),
       t('Ohne Rückfrage')))) return
     onTrust(next)
   }
-  const options: { id: 'auto' | BotSourceTrust; label: string; testID: string }[] = [
-    { id: 'auto', label: t('Automatisch ({tier})', { tier: t(TRUST_LABEL[computed]) }), testID: `bot-source-trust-auto-${source.name}` },
+  const options: { id: Choice; label: string; testID: string }[] = [
+    { id: 'auto', label: t('Automatisch ({tier})', { tier: t(TRUST_LABEL.full) }), testID: `bot-source-trust-auto-${source.name}` },
     { id: 'full', label: t(TRUST_LABEL.full), testID: `bot-source-trust-full-${source.name}` },
     { id: 'untrusted', label: t(TRUST_LABEL.untrusted), testID: `bot-source-trust-untrusted-${source.name}` },
   ]
@@ -116,7 +121,9 @@ function TrustChoice({ bot, source, busy, onTrust }: { bot: string; source: BotD
           <Text className="text-xs text-muted-foreground" testID={`bot-source-trust-now-${source.name}`}>
             {source.trust === 'full'
               ? t('Jetzt: ohne Rückfrage – Hermes führt die freigegebenen Lese-Tools aus.')
-              : t('Jetzt: mit Rückfrage – in {bot}s Sitzungen antwortet niemand, seine Aufrufe werden abgelehnt.', { bot })}
+              : legacy
+                ? t('Jetzt: mit Rückfrage, aus einer älteren Freigabe – {bot}s Aufrufe werden abgelehnt. „Automatisch“ lässt sie ohne Rückfrage laufen.', { bot })
+                : t('Jetzt: mit Rückfrage – in {bot}s Sitzungen antwortet niemand, seine Aufrufe werden abgelehnt.', { bot })}
           </Text>
         </View>
         {D ? <Segmented fit value={value} onChange={pick} options={options} /> : (
@@ -217,6 +224,11 @@ function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel
             {group('Ausgeschlossen ({n})', out, 'excluded')}
             <Text className="text-xs text-muted-foreground">{source.toolsFrom === 'cache' ? t('Toolliste aus dem Cache von Hermes{at}', { at: source.toolsAt ? ` · ${relTime(Date.parse(source.toolsAt) / 1000)}` : '' }) : t('Toolliste gerade abgefragt')}</Text>
             {edit && (
+              <Text className={cn('text-muted-foreground', small)} testID={`bot-source-confirm-trust-${source.name}`}>
+                {source.trustChoice === 'untrusted' ? t('Du hast „Mit Rückfrage“ gewählt: {bot}s Aufrufe werden abgelehnt.', { bot }) : t('Die freigegebenen Lese-Tools laufen dann ohne Rückfrage.')}
+              </Text>
+            )}
+            {edit && (
               <View className="flex-row flex-wrap gap-2">
                 <Button size="sm" onPress={() => onConfirm([...picked])} disabled={busy || !picked.size} testID={`bot-source-confirm-${source.name}`}><Text>{t('Freigeben ({n} Tools)', { n: picked.size })}</Text></Button>
                 <Button size="sm" variant="outline" onPress={() => setPicked(new Set(read.map((x) => x.name)))} disabled={busy} testID={`bot-source-all-${source.name}`}><Text>{t('Alle lesenden auswählen')}</Text></Button>
@@ -252,7 +264,7 @@ export function BotDataSources({ name }: { name: string }) {
     try {
       const { summary } = await recommendedBotSources(false)
       if (!summary?.servers.length) return
-      const ok = await confirm(t('Empfohlene Datenquellen freigeben?'), t('{n} Server mit zusammen {r} lesenden von {all} Tools: {list}. Alles nur lesend; du kannst jede Quelle danach einzeln ändern.', { n: summary.servers.length, r: summary.read, all: summary.total, list: summary.servers.map((x) => `${x.name} (${x.read})`).join(', ') }), t('Freigeben'))
+      const ok = await confirm(t('Empfohlene Datenquellen freigeben?'), t('{n} Server mit zusammen {r} lesenden von {all} Tools: {list}. Alles nur lesend; du kannst jede Quelle danach einzeln ändern. Die freigegebenen Lese-Tools laufen dann ohne Rückfrage.', { n: summary.servers.length, r: summary.read, all: summary.total, list: summary.servers.map((x) => `${x.name} (${x.read})`).join(', ') }), t('Freigeben'))
       if (ok) { const v = await recommendedBotSources(true); setView((old) => ({ ...old, ...v })) }
     } catch (e) { setError(String((e as Error)?.message || e)) } finally { setBusy(null) }
   }
