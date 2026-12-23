@@ -35,6 +35,7 @@ export function capabilityLabel(c: PluginCapability, oauth?: { provider: string;
     push: 'Benachrichtigungen senden (ohne Inhalt)',
     'hermes.chat': 'sichtbare Hermes-Chats starten',
     'hermes.chat.events': 'mitbekommen, wie es in den eigenen Chats weitergeht (gestartet, Spalte, Antwort fertig)',
+    'hermes.chat.embedded': 'einen eigenen Hermes-Chat je Eintrag führen, der nur in dessen Detail steht (nicht auf dem Board), und seine Antworten lesen; Hermes arbeitet darin mit denselben Freigaben wie in jedem Chat',
     'hermes.llm': 'Text von Hermes schreiben lassen (ohne Werkzeuge, mit Hermes’ Modell)',
     'host.agents': 'Agents eines lokalen Agent-Runners an den Chats zeigen, ihre Freigaben aus der Inbox beantworten und dafür Programme auf diesem Rechner starten (nur gebündelte Plugins)',
     'host.limits': 'Usage-Limits seiner Agents erkennen und die Arbeit danach fortsetzen',

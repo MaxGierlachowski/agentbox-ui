@@ -83,7 +83,17 @@ const demoInstallDefinition = definePlugin({
   },
 })
 
-export type DemoPlugins = { ready: Promise<unknown>; handle(method: string, path: string, body: unknown, query: URLSearchParams): Promise<{ status: number; body: unknown }> }
+export type DemoPlugins = {
+  ready: Promise<unknown>
+  handle(method: string, path: string, body: unknown, query: URLSearchParams): Promise<{ status: number; body: unknown }>
+  /** An item chat's card as the backend sees it (server.mjs → chatSeen): a finished turn reaches its plugin. */
+  chatSeen(c: { sessionId: string; column: string; running: boolean; updates?: unknown[]; error?: string }): Promise<boolean>
+}
+/** The hidden session of a plugin item's own chat (ADR 0046), as demo.ts plays it. */
+export type DemoItemChat = {
+  create(c: { plugin: string; pluginName: string; item: string; title: string }): string
+  send(sessionId: string, m: { display: string; context: string; images?: unknown[]; audio?: unknown; files?: unknown[] }): unknown
+}
 
 // The demo's network for plugins (ctx.http.fetch, the host's OAuth calls): a fake OAuth provider and the
 // plugins' fake Gmail. Nothing leaves the browser.
@@ -117,6 +127,7 @@ export function createDemoPlugins(opts: {
   hasChat: (id: string) => boolean
   /** A plugin's agent source started or stopped (the stand-in for its host part). */
   onAgents?: DemoAgentsHook
+  itemChat?: DemoItemChat
 }): DemoPlugins {
   // ?plugins=off: none, except one asked for by name (?<id>=on, e.g. ?plugins=off&paseo=on: only that one).
   const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -175,6 +186,7 @@ export function createDemoPlugins(opts: {
         connected: () => true,
         chat: async ({ title, text }: { title?: string; text: string }) => ({ sessionId: opts.startChat(title, text) }),
         findChat: async (id: string) => (opts.hasChat(id) ? { sessionId: id } : null),
+        ...(opts.itemChat ? { itemChat: { create: async (c: Parameters<DemoItemChat['create']>[0]) => opts.itemChat!.create(c), send: async (sid: string, m: Parameters<DemoItemChat['send']>[1]) => opts.itemChat!.send(sid, m) } } : {}),
         // Only llm.oneshot (ctx.hermes.complete), answered by the plugin that asks for hermes.llm.
         call: async (method: string, params: Record<string, unknown>, _timeoutMs?: number, plugin?: string) => {
           const b = list.find((x) => x.manifest.id === plugin && x.demo.llm) || list.find((x) => x.manifest.capabilities.includes('hermes.llm') && x.demo.llm)
@@ -266,6 +278,7 @@ export function createDemoPlugins(opts: {
   }
   return {
     ready,
+    chatSeen: (c) => core.chatSeen({ title: undefined, lastAssistantText: undefined, updates: c.updates, error: c.error, ...c }),
     async handle(method, path, body, query) {
       await ready
       return handleCore(method, path, body, query)

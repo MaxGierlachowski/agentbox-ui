@@ -11,7 +11,7 @@ import { DemoBackend } from './demo'
 import { clearCache, initCache, readCache, trimMessages, writeCache } from './cache'
 import { appInBackground, notifyInboxItem } from './notify'
 import { wantsNotification } from './push-settings'
-import { atTime, t } from './i18n'
+import { atTime, lang, t } from './i18n'
 import { track as trackEvent } from './analytics'
 import { agentTimelinePath } from './agents'
 import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
@@ -512,6 +512,8 @@ const withArchiving = <T extends Session>(s: T): T => (archiving.has(s.id) ? { .
 // An archived card (ADR 0028) goes to the board's archive; restored or back through new activity, it moves over.
 function upsert(card: Session) {
   if (card.quick) { putQuick(card); return }
+  // A plugin item's own chat (ADR 0046) is on no list: its card only for the item's detail (sessionOf).
+  if (card.itemChat) { set((st) => ({ elsewhere: { ...st.elsewhere, [card.id]: card } })); return }
   // A card of another project (a live update, a label or project change elsewhere) is not on this board.
   if (!inProject(card)) {
     set((st) => { const sessions = { ...st.sessions }; delete sessions[card.id]; return { sessions, elsewhere: { ...st.elsewhere, [card.id]: card } } })
@@ -755,6 +757,38 @@ export async function sendMessage(id: string, msg: OutgoingMessage) {
   if (res.session) upsert(res.session)
   if (res.messages) applyWindow(id, res.messages, !!res.hasMore)
   return id
+}
+
+/** Whether a session is a plugin item's own chat (ADR 0046): shown only in the item's detail. */
+export const isItemChat = (id: string | null | undefined) => !!itemChatTarget(id)
+/** The plugin item a session's own chat belongs to (its card, an inbox entry or an open request says so), or null. */
+export function itemChatTarget(id: string | null | undefined): { plugin: string; item: string } | null {
+  if (!id) return null
+  const card = state.elsewhere[id]?.itemChat
+  if (card) return card
+  const x = [...state.inbox.open, ...state.inbox.items].find((e) => e.sessionId === id && 'itemChat' in e && e.itemChat) as { plugin?: string; pluginItem?: string } | undefined
+  return x?.plugin && x.pluginItem ? { plugin: x.plugin, item: x.pluginItem } : null
+}
+
+/**
+ * A message in a plugin item's own chat (ADR 0046): the plugin adds what the chat needs to know (the first one opens
+ * the hidden session). `go`: the item's Go button; `input`: the detail's unsent edits (draft, ticks, feedback).
+ * Returns the session id, or null when it was not delivered (the composer keeps the message).
+ */
+export async function sendItemChat(plugin: string, item: string, msg: OutgoingMessage & { go?: boolean; input?: Record<string, unknown> }) {
+  let res: { sessionId: string; session?: Session; messages?: ThreadMessage[]; hasMore?: boolean; voice?: { transcribed: boolean; error?: string } }
+  try {
+    res = await api(`/api/plugins/${encodeURIComponent(plugin)}/items/${encodeURIComponent(item)}/chat?lang=${lang}`, { method: 'POST', json: msg, timeoutMs: msg.audio ? 300_000 : 120_000 })
+  } catch (err) {
+    if (err instanceof Unauthorized) { handle(err); return null }
+    toast(`${t('Nachricht nicht zugestellt')}: ${err instanceof Error ? err.message : String(err)}`, 'error')
+    return null
+  }
+  if (res.voice && !res.voice.transcribed) toast(`${t('Sprachnachricht nicht transkribiert – als Audiodatei gesendet')}${res.voice.error ? `: ${res.voice.error}` : ''}`, 'error')
+  if (res.session) upsert(res.session)
+  if (state.openId !== res.sessionId) await openThread(res.sessionId)
+  if (res.messages) applyWindow(res.sessionId, res.messages, !!res.hasMore)
+  return res.sessionId
 }
 
 export async function respond(id: string, body: { promptId: string; choice?: string; answer?: string; answers?: string[] }) {
@@ -1030,6 +1064,8 @@ const SOURCE_LABEL: Record<string, string> = { hermes: 'Hermes', agent: 'Agents'
 export const sourceLabel = (s: string) => SOURCE_LABEL[s] || s
 /** What a notification or toast says about an entry: automations by result and group, chats by kind. */
 export function inboxItemLabel(item: InboxItem) {
+  // A plugin item's chat (ADR 0046): a notification names the plugin, never the item (a mail's sender or subject).
+  if (item.itemChat) return { label: kindLabel(item.kind), title: state.plugins.find((p) => p.id === item.plugin)?.name || item.plugin || 'Hermes' }
   if (item.kind !== 'automation') return { label: kindLabel(item.kind), title: isAgentSource(item.source) && item.agentTitle ? item.agentTitle : item.title || 'Hermes' }
   const failed = item.status === 'error'
   return { label: `${sourceLabel(item.source)} · ${item.group || item.title || ''}`.replace(/ · $/, ''), title: failed ? `${t('Fehler')}: ${item.title || item.text}` : item.title || item.text }
@@ -1076,6 +1112,8 @@ export function connectEvents() {
       case 'board-archive': if (typeof d?.count === 'number') setArchiveCount(d.count); break
       // A Chat-tab session changed (ADR 0022): its feed entry, never a board card.
       case 'quick': putQuick(d as QuickChat); break
+      // A plugin item's own chat changed (ADR 0046): its card for the item's detail, never on the board.
+      case 'item-chat': upsert(d as Session); break
       case 'gateway': set({ gateway: d.connected }); break
       // Skills or MCP servers changed (an edit here, an agent, a hand edit): the library tab refetches.
       case 'library': emitLibraryEvent(d); break

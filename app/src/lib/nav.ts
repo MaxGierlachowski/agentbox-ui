@@ -5,7 +5,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { Dimensions } from 'react-native'
 import { router } from 'expo-router'
-import { focusInboxItem, getState, isQuick, openThread, setTab } from './store'
+import { focusInboxItem, getState, isItemChat, isQuick, itemChatTarget, openThread, setTab } from './store'
 import { parseTarget, type NotifyTarget } from './notify-target'
 
 export type Layout = 'phone' | 'tablet' | 'desktop'
@@ -61,6 +61,9 @@ const threadHref = (id: string) => `/thread/${encodeURIComponent(id)}` as const
  * `highlight`: a search hit's message id, scrolled into view and marked.
  */
 export function showThread(id: string, opts: { replace?: boolean; highlight?: number } = {}) {
+  // A plugin item's own chat (ADR 0046) lives in the item's detail: an inbox entry, a toast or a push opens the item.
+  const ic = itemChatTarget(id)
+  if (ic) { showTab(`plugin:${ic.plugin}`); showPluginItem(ic.plugin, ic.item); return }
   if (isQuick(id) && getState().tab !== 'chat') showTab('chat')
   openThread(id, { highlight: opts.highlight })
   if (isWide()) {
@@ -154,7 +157,12 @@ export function showPluginItem(plugin: string, item: string) {
 
 /** Closes a plugin item: the pane goes back to the chat (if one is open), the phone screen pops. */
 export function closePluginItem() {
-  if (isWide()) { set({ pane: { kind: 'thread' } }); return }
+  if (isWide()) {
+    // The item's own chat was the open thread: it does not stay in the pane on its own.
+    if (isItemChat(getState().openId)) openThread(null)
+    set({ pane: { kind: 'thread' } })
+    return
+  }
   if (router.canGoBack()) router.back()
   else router.replace('/')
 }

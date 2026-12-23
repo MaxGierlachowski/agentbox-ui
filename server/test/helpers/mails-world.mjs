@@ -66,7 +66,7 @@ export function fakeHermes({ analysis = defaultAnalysis, labelsFor = () => [] } 
 }
 
 /** The Mails plugin with `settings` (provider google, connected, no interval) over `mail` / `labels`. */
-export async function mailsWorld({ settings = {}, mail = {}, labels = [], connected = true, tokens, seed, analysis, labelsFor } = {}) {
+export async function mailsWorld({ settings = {}, mail = {}, labels = [], connected = true, tokens, seed, chatsJson = null, analysis, labelsFor } = {}) {
   const [mails] = (await loadBundledPlugins(PLUGINS)).filter((p) => p.manifest.id === 'mails');
   const fake = fakeGmail({ mail, labels });
   const hermes = fakeHermes({ analysis, labelsFor });
@@ -77,6 +77,9 @@ export async function mailsWorld({ settings = {}, mail = {}, labels = [], connec
   const chats = [];
   // started: draft id → the session it became; gone: chats deleted since.
   const chatState = { started: {}, gone: new Set() };
+  // The thread's own chat (ADR 0046): the hidden sessions opened, every message sent (display + context).
+  const itemChats = { created: [], sent: [] };
+  const chatsFile = { value: chatsJson };
   const tokenStore = { mails: tokens ?? (connected ? { access_token: 'at-1', refresh_token: 'rt-1', expires_at: Date.now() + 3600_000, account: 'me@example.com', connected_at: 1 } : null) };
   const secrets = { googleClientSecret: 'shh' };
   const core = createPluginCore({
@@ -94,7 +97,13 @@ export async function mailsWorld({ settings = {}, mail = {}, labels = [], connec
           const sid = chatState.started[id] || id;
           return chatState.gone.has(sid) ? null : { sessionId: sid };
         },
+        itemChat: {
+          create: async (c) => { itemChats.created.push(c); return `hidden-${itemChats.created.length}`; },
+          send: async (sid, m) => { itemChats.sent.push({ sid, ...m }); return { messages: [] }; },
+        },
       },
+      // What the backend keeps in chats.json (survives a restart of the core).
+      chats: { load: () => clone(chatsFile.value), save: (c) => { chatsFile.value = clone(c); } },
       hash: (s) => s, token: () => `tok-${Math.random()}`, log: () => {},
       fetch: (url, init, opts) => netFetch((u, i) => fake.fetch(u, i), url, init, opts),
       oauth: {
@@ -113,7 +122,7 @@ export async function mailsWorld({ settings = {}, mail = {}, labels = [], connec
   const sync = () => h('POST', '/api/plugins/mails/tabs/mails/actions/sync', {});
   /** A thread's label ids in the fake mailbox (all its messages). */
   const labelsOf = (id) => [...new Set((fake.threads.get(id)?.messages || []).flatMap((x) => x.labels))];
-  return { core, h, board, card, detail, column, badges, sync, fake, hermes, inbox, audits, pushes, chats, chatState, mem, tokenStore, labelsOf };
+  return { core, h, board, card, detail, column, badges, sync, fake, hermes, inbox, audits, pushes, chats, chatState, itemChats, chatsFile, mem, tokenStore, labelsOf };
 }
 
 export async function until(fn, ms = 4000) {

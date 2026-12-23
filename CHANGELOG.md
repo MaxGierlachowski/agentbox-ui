@@ -9,6 +9,19 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.**
 
+- **Mails: each thread has its own chat with Hermes** (ADR 0046, Mails 0.6.0). The mail's detail is now the place
+  where the work happens: subject, sender and the quick actions *Senden*, *Als Entwurf anlegen*, *Archivieren*,
+  *Erledigt* at the top; the details (summary, actions, draft, messages) fold to one line; the chat with Hermes at the
+  bottom. Tick and comment the proposed actions, press **Go** or just write: Hermes gets the thread, your ticks and
+  feedback and your current draft, and can change the draft (marked, with *Rückgängig*; a field you are editing is
+  never overwritten silently). Each action shows its result. Sending stays with you. The chat appears nowhere else
+  (board, Chat tab, search, Ace); its answers and approvals reach the inbox and push like any chat and open the mail.
+  *Mit Hermes erledigen*, *Chat öffnen / Neuer Chat* and the feedback box with *Neu generieren* are gone; a board chat
+  from before stays linked. **Mails asks for its new permission once** (*Settings → Plugins → Mails*: it waits in
+  *consent* until you allow "a Hermes chat per item").
+- **Plugins: an item's own chat** (`hermes.chat.embedded`, [docs/plugins.md](docs/plugins.md#an-items-own-chat-adr-0046)):
+  a `chat` section, the hook `chatCompose`, update blocks for `chatChanged`; unsent edits in any plugin detail now
+  survive new revisions, other items and back, with a conflict prompt when the server changed the same field.
 - **Details open at the side, as a pop-over or full screen** (ADR 0045). The new *Öffnen als* button in a chat's or a
   plugin item's header (and Settings → General → *Details öffnen*) picks how details open on wide screens: next to the
   tab as before, as a large dialog over the dimmed tab, or over the whole area under the header, like Notion's page
