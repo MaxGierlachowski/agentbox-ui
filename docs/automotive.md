@@ -49,4 +49,6 @@ gradle -p automotive :app:bundleRelease     # AAB, signed with app/.secrets/keys
 CI (`.github/workflows/automotive.yml`) builds on every change. A tag `car-v<version>` (or running the
 workflow by hand with upload) sends the AAB to the Play track `automotive:internal`. Once per Play app:
 Play Console, Test and release, Advanced settings, Form factors, add Android Automotive OS.
+If Play refuses the release because the app is not published yet, run the workflow with status `draft`
+and roll the release out in the Play Console.
 Testers join the internal test with the Google account that is signed in to the car.
