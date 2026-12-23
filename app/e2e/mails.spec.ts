@@ -1,6 +1,6 @@
 // The Mails plugin in demo mode (fictional threads in a fake Gmail, a stand-in for Hermes' tool-less completion;
 // the plugin itself runs as on the backend): the board's own columns (New, Doing, Waiting, Done) with the fine status as a badge, a thread's detail with summary, proposed
-// actions and an editable reply draft, a feedback round, creating a draft, sending with the confirmation,
+// actions and an editable reply draft (the chat about it: mails-chat.spec.ts), creating a draft, sending with the confirmation,
 // and the warning for recipients that are not in the thread. The mailbox following the board: label chips,
 // "Archivieren" (primary when nothing is to do), a thread archived in the mail app moving to Done with the badge
 // "Im Postfach erledigt", the new settings. Screenshots: $SHOTS_DIR/<project>/mails-*.png.
@@ -41,7 +41,7 @@ test('desktop: one card per thread on the board columns, the fine status as a ba
   await shot(page, info.project.name, 'board-desktop')
 })
 
-test('desktop: the proposal, a feedback round, then send with the confirmation', async ({ page }, info) => {
+test('desktop: the proposal, then send with the confirmation', async ({ page }, info) => {
   await page.goto('/demo?tab=plugin:mails')
   await expect(column(page, 'Waiting')).toContainText('Termin für das Projekt-Kickoff', { timeout: 15_000 })
   await card(page, 'Termin für das Projekt-Kickoff').click()
@@ -53,22 +53,11 @@ test('desktop: the proposal, a feedback round, then send with the confirmation',
   await expect(d.getByTestId('plugin-action-send')).toBeVisible()
   await shot(page, info.project.name, 'detail-desktop')
 
-  // Feedback: Doing while Hermes revises, then Waiting with the badge Überarbeitet.
-  await d.getByRole('textbox', { name: 'Feedback', exact: true }).fill('Bitte förmlicher und kürzer')
-  await d.getByTestId('plugin-action-revise').click()
-  await expect(column(page, 'Doing')).toContainText('Termin für das Projekt-Kickoff')
-  await expect(d.getByText('überarbeitet den Vorschlag')).toBeVisible()
-  await shot(page, info.project.name, 'feedback-desktop')
-  await expect(d.getByText('Überarbeitet nach deinem Feedback')).toBeVisible({ timeout: 15_000 })
-  await expect(d.getByRole('textbox', { name: 'Text' })).toHaveValue(/Mit freundlichen Grüßen/)
-  await expect(card(page, 'Termin für das Projekt-Kickoff')).toContainText('Überarbeitet')
-
   // Send: the backend's summary in the confirmation; only a yes sends.
   await d.getByTestId('plugin-action-send').click()
   const dialog = page.getByTestId('plugin-confirm')
   await expect(dialog).toContainText('Re: Termin für das Projekt-Kickoff')
   await expect(dialog).toContainText('lena.berger@example.com')
-  await expect(dialog).toContainText('Mit freundlichen Grüßen')
   await shot(page, info.project.name, 'send-confirm-desktop')
   await page.getByTestId('plugin-confirm-ok').click()
   // A confirmed send is your deliberate act: Done, badge Gesendet.
@@ -97,7 +86,7 @@ test('desktop: create as draft; a suspicious mail shows the recipient warning an
   await expect(column(page, 'Done')).not.toContainText('Dringend')
 })
 
-test('phone: the Mails tab, a thread, feedback and the send confirmation', async ({ browser }, info) => {
+test('phone: the Mails tab, a thread and the send confirmation', async ({ browser }, info) => {
   const { ctx, page } = await phone(browser, info.project.use.baseURL)
   await page.goto('/demo?tab=plugin:mails')
   // Phone: the plugin tab sits in the More tab's sheet; the deep link marks More.
@@ -111,12 +100,6 @@ test('phone: the Mails tab, a thread, feedback and the send confirmation', async
   const d = detail(page)
   await expect(d.getByText('Lena schlägt das Projekt-Kickoff')).toBeVisible()
   await shot(page, info.project.name, 'detail-phone')
-  await d.getByRole('textbox', { name: 'Feedback', exact: true }).fill('Bitte förmlicher')
-  await d.getByTestId('plugin-action-revise').tap()
-  await expect(d.getByText('überarbeitet den Vorschlag')).toBeVisible()
-  await d.getByText('überarbeitet den Vorschlag').scrollIntoViewIfNeeded()
-  await shot(page, info.project.name, 'feedback-phone')
-  await expect(d.getByText('Überarbeitet nach deinem Feedback')).toBeVisible({ timeout: 15_000 })
   await d.getByTestId('plugin-action-send').tap()
   await expect(page.getByTestId('plugin-confirm')).toContainText('lena.berger@example.com')
   await shot(page, info.project.name, 'send-confirm-phone')

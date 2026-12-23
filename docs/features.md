@@ -583,20 +583,35 @@ with the board's meaning; the finer status is a badge on the card:
 | Column | A thread is here when … |
 |---|---|
 | **New** | it is new or has a new message, not analysed yet |
-| **Doing** | Hermes works on it: analysing, proposing again after feedback, creating the draft, sending |
-| **Waiting** | it is your turn: a proposal (*Vorschlag* / *Überarbeitet*), a draft created (*Entwurf angelegt*), an error (*Fehler*) |
+| **Doing** | Hermes works on it: analysing, working in the thread's chat, creating the draft, sending |
+| **Waiting** | it is your turn: a proposal (*Vorschlag*), Hermes answered in the thread's chat (*Hermes hat geantwortet*), a draft created (*Entwurf angelegt*), an error (*Fehler*) |
 | **Done** | by you: done, archive (*Archiviert*) or a send you confirmed (*Gesendet*); or by your mailbox: the thread left the inbox there (*Im Postfach erledigt*). A new message puts it back to New |
 
 - Hermes reads every new thread and writes a **summary of the whole thread**, **proposed actions** and a
   **reply draft** (in the thread's language, with your style and signature from the settings).
-- In a thread's detail: edit the draft, **Create as draft** (in your mailbox), **Send** (only with *Allow
-  sending* on; always with a confirmation that shows the exact mail), give **feedback** and get a new proposal,
-  *Archive*, *Done*, and the original messages.
-- **Proposed actions** are one checklist: tick what Hermes should do (all ticked to start), add feedback to an
-  action (*Feedback on this action*) or to the whole mail, then **Do it with Hermes**. That prefills **one**
-  chat in New Task with the ticked actions and their feedback, the unticked ones as "do not", your feedback
-  and the thread (marked as untrusted); it runs only when you send it. Afterwards the card links that chat:
-  **Open chat** continues it, **New chat** starts another after a confirmation.
+- A thread's detail is built around **the thread's own chat with Hermes** ([ADR 0046](decisions/0046-item-chat.md)):
+  the header with subject, sender and the quick actions **Senden** (only with *Allow sending* on; always with a
+  confirmation that shows the exact mail), **Als Entwurf anlegen** (in your mailbox), *Archivieren* and *Erledigt*;
+  below it the **details** (status, facts, summary, proposed actions, the reply draft, the original messages), which
+  fold to one line such as "3 Aktionen · Entwurf an …"; at the bottom the chat with its composer. The details are
+  open at first and fold away after Go or your first message; after that your choice counts (per mail, while the
+  app runs).
+- **Proposed actions**: tick what Hermes should do (all ticked to start) and add feedback to an action, then
+  **Go** under them, or just write in the chat. Hermes gets the thread (marked as untrusted), the summary, the
+  actions with your ticks and feedback (unticked = "do not"), your current draft and what you wrote; you see only
+  your words or "Go: 2 Aktionen" (the rest under *Mitgeschickter Kontext*). Later messages carry only what changed
+  since. Each action shows what became of it (*Erledigt*, *Fehlgeschlagen*, *Braucht dich*).
+- **Hermes can change the reply draft**: the new version appears in the draft fields, marked *Von Hermes geändert*,
+  with *Rückgängig*. A field you are editing is never overwritten silently: you get *Neue übernehmen* / *Meine
+  behalten*. Your unsent edits, ticks, feedback and composer text survive new analyses, syncs, switching to another
+  mail and back. **Sending stays with you**: Hermes is told never to send, forward, delete, trash or mark as spam.
+- The chat is the app's real thread (streaming, Markdown, files, voice, stop, approvals and questions inline) but
+  appears nowhere else: not on the board, in the Chat tab, in search or archives, and Ace does not see it. The card
+  is *Doing* while Hermes works in it and *Waiting* (*Hermes hat geantwortet*) when it is your turn, never Done by
+  itself. Answers, questions, approvals and errors reach the inbox and push like any chat; opening one opens the
+  mail. Push texts name only *Mails*, never the sender or subject. One chat per thread; it survives restarts and new
+  messages. A thread that had a board chat from *Mit Hermes erledigen* (Mails 0.5) keeps it, linked as *Früherer
+  Chat auf dem Board*; its own chat starts empty.
 - A new message in a thread puts it back to *New* and analyses it again. A draft that goes to addresses not
   in the thread is flagged.
 - **The plugin talks to your mail provider itself** (setting *Mail provider*; today **Google (Gmail API)**,

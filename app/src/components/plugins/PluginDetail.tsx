@@ -646,6 +646,8 @@ function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, relo
     const r = await sendItemChat(plugin, item, { ...msg, ...(go ? { go: true } : {}), input: inputs })
     if (!r) return false
     if (go || !sid) fold()
+    // The first message opens the thread, whose composer replaces this one: it must start empty, not with the sent text.
+    if (!sid) { setDraft(ckey, ''); setNonce((n) => n + 1) }
     reload()
   }
   const runGo = async () => {
@@ -690,7 +692,7 @@ function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, relo
         <Text className={cn('flex-1 text-muted-foreground', D ? 'text-xs' : 'text-sm')} numberOfLines={1} testID="item-context-summary">{summary}</Text>
       </Pressable>
       {shown && (
-        <ScrollView style={limit} className={cn(!sid && 'flex-1')} contentContainerClassName="gap-5 p-4" keyboardShouldPersistTaps="handled" testID="item-context">
+        <ScrollView style={limit} className={cn(!sid ? 'flex-1' : 'shrink-0 border-b-2 border-border')} contentContainerClassName="gap-5 p-4" keyboardShouldPersistTaps="handled" testID="item-context">
           {head}
           {sections((s) => ('id' in s && s.id && go?.after === s.id ? goButton : null))}
           {!!go && !view.sections.some((s) => 'id' in s && s.id === go.after) && goButton}
@@ -698,7 +700,7 @@ function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, relo
       )}
       {!shown && !!go && !sid && <View className="border-b border-border px-4 py-2">{goButton}</View>}
       {sid ? (
-        <View className="min-h-0 flex-1">
+        <View className="min-h-0 flex-1 overflow-hidden">
           <ThreadPane sessionId={sid} embedded={embedded} bare onSend={(m) => send(m)} composerKey={ckey} composerNonce={nonce} placeholder={chat.placeholder} composerFooter={previous} />
         </View>
       ) : (

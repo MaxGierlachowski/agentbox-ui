@@ -96,6 +96,9 @@ test('the whole flow in the mail: feedback → Go → answer → change the draf
 test('a hand edit Hermes changes meanwhile is a conflict: mine stays until the user takes the new one', async ({ page }) => {
   await open(page)
   await say(page, 'Bitte ändere den Entwurf.')
+  // The thread's composer replaces the empty chat's: it starts empty, not with the sent text.
+  await expect(thread(page).getByText('Bitte ändere den Entwurf.')).toBeVisible({ timeout: 10_000 })
+  await expect(composer(page)).toHaveValue('')
   // The first message folded the details; the user opens them again and edits the body while Hermes works.
   await expect(ctx(page)).toHaveCount(0)
   await page.getByTestId('item-context-toggle').click()

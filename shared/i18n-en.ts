@@ -1498,7 +1498,6 @@ export const EN: Record<string, string> = {
   // A plugin item's own chat (ADR 0046)
   'Mitgeschickter Kontext': 'Context sent along',
   'Mitgeschickten Kontext ausblenden': 'Hide the context sent along',
-  'Erledigt': 'Done',
   'Fehlgeschlagen': 'Failed',
   'Haken': 'Tick',
   'Geändert, während du bearbeitet hast': 'Changed while you were editing',
