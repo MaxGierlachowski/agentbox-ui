@@ -11,20 +11,29 @@ export const Pager = forwardRef<PagerHandle, Props>(function Pager({ initialPage
   const scroller = useRef<ScrollViewInstance>(null)
   const width = useRef(useWindowDimensions().width)
   const page = useRef(initialPage)
+  // Where the pager is heading: a layout pass must not undo a tap on a tab. Before the first one (a slow phone) a tap
+  // only sets the goal: Chrome leaves the pager between two pages when a jump cuts into a running animation.
+  const goal = useRef(initialPage)
+  const laidOut = useRef(false)
+  const go = (i: number, animated: boolean) => {
+    goal.current = i
+    if (laidOut.current) scroller.current?.scrollTo({ x: i * width.current, animated })
+  }
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined)
   useImperativeHandle(ref, () => ({
-    setPage: (i) => scroller.current?.scrollTo({ x: i * width.current, animated: true }),
-    setPageWithoutAnimation: (i) => scroller.current?.scrollTo({ x: i * width.current, animated: false }),
+    setPage: (i) => go(i, true),
+    setPageWithoutAnimation: (i) => go(i, false),
   }))
+  const settled = (i: number) => {
+    goal.current = i
+    if (i !== page.current) { page.current = i; onPageSelected(i) }
+  }
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const x = e.nativeEvent.contentOffset.x / (width.current || 1)
     position.setValue(Math.floor(x))
     offset.setValue(x - Math.floor(x))
     clearTimeout(settle.current)
-    settle.current = setTimeout(() => {
-      const i = Math.round(x)
-      if (i !== page.current) { page.current = i; onPageSelected(i) }
-    }, 80)
+    settle.current = setTimeout(() => settled(Math.round(x)), 80)
   }
   return (
     <ScrollView
@@ -36,7 +45,10 @@ export const Pager = forwardRef<PagerHandle, Props>(function Pager({ initialPage
       onScroll={onScroll}
       onLayout={(e) => {
         width.current = e.nativeEvent.layout.width
-        scroller.current?.scrollTo({ x: page.current * width.current, animated: false })
+        laidOut.current = true
+        go(goal.current, false)
+        // An early tap on the first tab: already there, so no scroll event reports it.
+        if (goal.current === 0) settled(0)
       }}
       style={{ flex: 1 }}
       contentContainerStyle={{ flexGrow: 1 }}

@@ -391,3 +391,22 @@ for (const scheme of SCHEMES) {
     })
   }
 }
+
+for (const [tab, x] of [['New', 0], ['Doing', 1]] as const) {
+  test(`phone: a tap on ${tab} while the board is still loading (slow device) is kept`, async ({ browser }, info) => {
+    test.skip(info.project.name !== 'chromium', 'slows the CPU down through the Chrome DevTools protocol')
+    const { ctx, page } = await context(browser, info.project.use.baseURL, 'light', 'phone')
+    await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 })
+    await open(page)
+    await page.getByRole('tab', { name: new RegExp(`^${tab}`) }).tap()
+    await page.waitForTimeout(1500) // the board's own first jump would come now
+    // The board knows about it too: the column is stored as the choice.
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hk_prefs') || '{}').column)).toBe(tab.toLowerCase())
+    const pager = await page.getByTestId('board-pager').evaluate((el) => {
+      const s = [...el.querySelectorAll('*')].find((n) => n.scrollWidth > n.clientWidth * 3 && getComputedStyle(n).scrollSnapType !== 'none')!
+      return s.scrollLeft / s.clientWidth
+    })
+    expect(pager).toBeCloseTo(x, 2)
+    await ctx.close()
+  })
+}

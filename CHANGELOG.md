@@ -22,6 +22,8 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **Plugins: an item's own chat** (`hermes.chat.embedded`, [docs/plugins.md](docs/plugins.md#an-items-own-chat-adr-0046)):
   a `chat` section, the hook `chatCompose`, update blocks for `chatChanged`; unsent edits in any plugin detail now
   survive new revisions, other items and back, with a conflict prompt when the server changed the same field.
+- **Phone, web app: an early tap on a board column is kept.** On a slow phone a tap on a column's tab while the board
+  was still loading was undone by the board's own first jump, or left it between two columns.
 - **Details open at the side, as a pop-over or full screen** (ADR 0045). The new *Öffnen als* button in a chat's or a
   plugin item's header (and Settings → General → *Details öffnen*) picks how details open on wide screens: next to the
   tab as before, as a large dialog over the dimmed tab, or over the whole area under the header, like Notion's page
