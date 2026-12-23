@@ -643,11 +643,15 @@ function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, relo
   const [going, setGoing] = useState(false)
 
   const send = async (msg: OutgoingMessage, go = false) => {
+    // The first message opens the thread, whose composer replaces this one: it must start empty, not with the sent
+    // text. The thread can mount before the request returns, so the draft is cleared first and put back if it fails.
+    const first = !sid
+    const before = first ? draftText(ckey) : undefined
+    if (first) setDraft(ckey, '')
     const r = await sendItemChat(plugin, item, { ...msg, ...(go ? { go: true } : {}), input: inputs })
-    if (!r) return false
-    if (go || !sid) fold()
-    // The first message opens the thread, whose composer replaces this one: it must start empty, not with the sent text.
-    if (!sid) { setDraft(ckey, ''); setNonce((n) => n + 1) }
+    if (!r) { if (first && before) setDraft(ckey, before); return false }
+    if (go || first) fold()
+    if (first) setNonce((n) => n + 1)
     reload()
   }
   const runGo = async () => {
