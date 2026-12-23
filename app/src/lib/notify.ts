@@ -10,6 +10,7 @@ import type { InboxItem } from '@shared/types'
 import { api } from './connection'
 import { targetUrl } from './notify-target'
 import { loadAutomationPush, rememberPushEndpoint } from './push-settings'
+import { track } from './analytics'
 
 export const CHANNEL = 'hermes'
 
@@ -71,6 +72,7 @@ export async function registerRemotePush(): Promise<'on' | 'unavailable' | 'deni
   try {
     const r = await api<{ endpoint?: string }>('/api/push/native', { method: 'POST', json: { token: token.data, kind: token.type === 'ios' ? 'apns' : 'fcm', platform: Platform.OS, settings: await loadAutomationPush() } })
     rememberPushEndpoint(r?.endpoint)
+    track('push_enabled')
     return 'on'
   } catch { return 'backend-missing' }
 }

@@ -12,6 +12,7 @@ import { clearCache, initCache, readCache, trimMessages, writeCache } from './ca
 import { appInBackground, notifyInboxItem } from './notify'
 import { wantsNotification } from './push-settings'
 import { atTime, lang, t } from './i18n'
+import { track as trackEvent } from './analytics'
 import { agentTimelinePath } from './agents'
 import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
 import { deadline, makeTrack } from './sync'
@@ -284,6 +285,7 @@ export async function pair(link: string) {
     await rememberGateway(gateway)
     await start()
     toast(t('Gerät gekoppelt'), 'success')
+    trackEvent('server_paired')
   } catch (err) {
     set({ auth: 'unpaired', error: err instanceof Error ? err.message : String(err) })
     throw err
@@ -330,6 +332,7 @@ export async function startDemo(opts: { longThread?: number; board?: number; per
   setDemoBackend(new DemoBackend(opts))
   emitLibraryEvent({ rev: -1, reason: 'reset' })
   set({ demo: true, auth: 'connecting', error: null, sessions: {}, openId: null, messages: [], hydrated: false, boardAt: null, plugins: [], tab: 'board', quick: NO_QUICK, boardArchive: NO_ARCHIVE })
+  trackEvent('demo_started')
   await start()
 }
 
@@ -617,6 +620,7 @@ export async function sendQuick(msg: OutgoingMessage): Promise<QuickChat | null>
     const { item } = await api<{ item: QuickChat }>('/api/quick', { method: 'POST', json: e2eTest ? { ...msg, test: true } : msg, timeoutMs: msg.audio ? 300_000 : 120_000 })
     drop()
     putQuick(item)
+    trackEvent('chat_started', { tab: 'chat', ...messageKind(msg) })
     return item
   } catch (err) {
     drop()
@@ -724,10 +728,14 @@ export function prefetchThread(id: string) {
 // start Metro with EXPO_PUBLIC_E2E_TEST=1.
 const e2eTest = __DEV__ && process.env.EXPO_PUBLIC_E2E_TEST === '1'
 
+/** What kind of message it was for analytics: counts and flags only, never its text, title, model or files. */
+const messageKind = (msg: OutgoingMessage) => ({ voice: !!msg.audio, images: msg.images.length, files: msg.files?.length ?? 0, demo: state.demo })
+
 export async function createChat(msg: OutgoingMessage) {
   const body = { project: state.project, ...msg }
   const { session } = await api<{ session: Session }>('/api/sessions', { method: 'POST', json: e2eTest ? { ...body, test: true } : body, timeoutMs: 120_000 })
   upsert(session)
+  trackEvent('chat_started', { tab: 'board', draft: !!msg.draft, ...messageKind(msg) })
   if (!msg.draft) set({ pendingFirst: { id: session.id, text: msg.text || (msg.audio ? '🎙 Sprachnachricht …' : ''), ts: Date.now() / 1000 } })
   return session
 }
@@ -743,6 +751,7 @@ export async function sendMessage(id: string, msg: OutgoingMessage) {
     refreshThread(id, true)
     return null
   }
+  trackEvent('message_sent', { handoff: !!msg.handoff, ...messageKind(msg) })
   if (res.voice && !res.voice.transcribed) toast(`${t('Sprachnachricht nicht transkribiert – als Audiodatei gesendet')}${res.voice.error ? `: ${res.voice.error}` : ''}`, 'error')
   if (res.session && res.session.id !== id) { remove(id); upsert(res.session); return res.session.id }
   if (res.session) upsert(res.session)

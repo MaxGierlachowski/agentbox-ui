@@ -87,10 +87,10 @@ MADE FOR THE PHONE
 • Notifications for finished replies and new requests while the app runs; on Android optionally in the background through a quiet ongoing notification
 
 TRY IT WITHOUT A BACKEND
-Tap "Try the demo" on the first screen. The demo shows sample chats, an approval, a question, coding agents and the inbox, and plays a streamed reply when you send a message. Nothing leaves your device.
+Tap "Try the demo" on the first screen. The demo shows sample chats, an approval, a question, coding agents and the inbox, and plays a streamed reply when you send a message. The sample data never leaves your device.
 
 PRIVACY
-The app has no analytics, no ads and no tracking, and the developer receives nothing except what you write to the support chat yourself. Chats, images and voice messages travel only between your phone and your own backend, end-to-end encrypted.
+The app has no ads and no tracking. The developer receives only what you write to the support chat yourself and, if you agree, usage data under a random number (never your chats). Chats, images and voice messages travel only between your phone and your own backend, end-to-end encrypted.
 
 WHAT YOU NEED
 • Hermes Agent running on your computer

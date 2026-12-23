@@ -54,12 +54,12 @@
 </header>
 
 <h1>Datenschutzerklärung</h1>
-<p class="muted">Stand: 22. Dezember 2026</p>
+<p class="muted">Stand: 23. Dezember 2026</p>
 
 <div class="box">
   <strong>Kurz gesagt</strong>
   <ul>
-    <li>Kein Konto, keine Analyse, keine Werbung, kein Tracking. Der Entwickler erhält über die App nur dann Daten, wenn <strong>du</strong> dem Support schreibst.</li>
+    <li>Kein Konto, keine Werbung, kein Tracking. Der Entwickler erhält über die App nur dann Daten, wenn <strong>du</strong> dem Support schreibst oder dem Teilen von Nutzungsdaten <strong>zustimmst</strong> (genutzte Bildschirme und Funktionen, unter einer Zufallsnummer, nie deine Chats).</li>
     <li>Deine Chats, Bilder und Sprachnachrichten gehen nur zwischen deinem Handy und <strong>deinem eigenen</strong> Backend hin und her, Ende-zu-Ende-verschlüsselt.</li>
     <li>Was die App speichert, speichert sie auf deinem Gerät. Du kannst es jederzeit löschen.</li>
     <li>Die App ist inoffiziell und quelloffen. Sie steht in keiner Verbindung zu Nous Research, den Machern von Hermes Agent, und wird von ihnen nicht unterstützt.</li>
@@ -75,9 +75,12 @@
 <p>Der Anbieter ist eine Privatperson und veröffentlicht die App kostenlos als Open-Source-Projekt. Einen Datenschutzbeauftragten gibt es nicht; er ist auch nicht vorgeschrieben.</p>
 
 <h2 id="keine-erhebung">3. Was der Entwickler erhält</h2>
-<p>Abgesehen vom unten beschriebenen Support-Chat betreibt der Entwickler keinen Server für die App. Die App enthält keine Analyse-, Absturzberichts-, Werbe- oder Attributionssoftware und verfolgt dich nicht über Apps oder Websites hinweg. Nichts, was du in deinen Chats schreibst, aufnimmst oder anhängst, wird an den Entwickler gesendet.</p>
+<p>Abgesehen vom unten beschriebenen Support-Chat und den freiwilligen Nutzungsdaten betreibt der Entwickler keinen Server für die App. Die App enthält keine Absturzberichts-, Werbe- oder Attributionssoftware und keine Analyse von Drittanbietern und verfolgt dich nicht über Apps oder Websites hinweg. Nichts, was du in deinen Chats schreibst, aufnimmst oder anhängst, wird an den Entwickler gesendet.</p>
 <h3 id="support">Support-Chat</h3>
 <p>Wenn du uns im Support-Chat schreibst (in der App oder auf diesen Seiten), werden deine Nachrichten, die App-Version, die Plattform (Android, iOS oder Web) und eine zufällige Kennung deiner Unterhaltung über eine verschlüsselte Verbindung (HTTPS) an ein Chatwoot gesendet, das der Entwickler selbst betreibt, und dort gespeichert. Wie bei jeder Verbindung verarbeitet der Server dabei auch deine IP-Adresse. Vor deiner ersten Nachricht wird nichts gesendet. Danach fragt die App den Server nach neuen Antworten, wenn du sie öffnest oder zu ihr zurückkehrst und solange der Chat offen ist. Zweck ist allein, deine Anfrage zu beantworten (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;b DSGVO bzw. unser berechtigtes Interesse an der Beantwortung von Anfragen, Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Die Daten werden nicht weitergegeben und nicht für Werbung genutzt. Auf Wunsch löschen wir sie: Schreib dazu im Chat oder an die Adresse oben.</p>
+<h3 id="analytics">Nutzungsdaten (nur mit deiner Zustimmung)</h3>
+<p>Die App für Android und iOS aus den Stores fragt einmal, ob sie Nutzungsdaten senden darf. Erst nach deinem Ja (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO, §&nbsp;25 Abs.&nbsp;1 TDDDG) überträgt sie: welche Bildschirme du öffnest (die Art des Bildschirms, etwa „Chat“ oder „Einstellungen“, nie welcher Chat), die Schritte der Einführung, dass ein Backend gekoppelt oder die Demo gestartet wurde, dass ein Chat begonnen oder eine Nachricht gesendet wurde (mit der Zahl angehängter Bilder und Dateien und ob es eine Sprachnachricht war), ob du Benachrichtigungen erlaubt oder Push eingeschaltet hast, wann die App geöffnet wird, App-Version, Gerätemodell, Betriebssystem und das im Gerät eingestellte Land. Die Daten laufen unter einer Zufallsnummer, nicht unter etwas, das dich, dein Gerät oder dein Backend erkennbar macht. Nie dabei: was du schreibst, aufnimmst oder anhängst, Chat-Titel, Namen von Projekten und Labels, Modellnamen, Dateinamen, Adresse oder Endpoint-ID deines Backends, dein Name oder deine E-Mail-Adresse. Die IP-Adresse wird nicht ausgewertet und nicht mit den Nutzungsdaten gespeichert.</p>
+<p>Die Auswertung läuft mit der Software OpenPanel auf dem eigenen Server des Entwicklers (analytics.hosting.home.mxgi.io), in einem eigenen Projekt für Agentbox. Die Daten werden verschlüsselt (HTTPS) übertragen, nicht verkauft, nicht für Werbung genutzt und nicht weitergegeben. Sagst du nein, wird nichts gesendet und das auf dem Gerät Gesammelte verworfen. Du kannst die Zustimmung jederzeit unter <em>Einstellungen → Über → Nutzungsdaten teilen</em> widerrufen; dann wird nichts mehr gesendet und die Zufallsnummer auf deinem Gerät gelöscht. Die Web-Version und die Desktop-App senden keine Nutzungsdaten.</p>
 <p>Beim Herunterladen der App verarbeiten Apple (App Store) bzw. Google (Google Play) Daten nach ihren eigenen Datenschutzbestimmungen. Die Stores stellen dem Entwickler zusammengefasste, anonyme Statistiken bereit (etwa die Zahl der Downloads) und, wenn du das in den Einstellungen deines Geräts erlaubt hast, Absturzberichte. Dich erkennen kann der Entwickler daraus nicht.</p>
 
 <h2 id="geraet">4. Daten auf deinem Gerät</h2>
@@ -86,6 +89,7 @@
   <tr><td>Kopplungsdaten (Endpoint-ID und Relay deines Backends) und der eigene Geräteschlüssel der App</td><td>Android Keystore / iOS-Schlüsselbund</td><td>Damit dein Backend dein Handy wiedererkennt und die Verbindung verschlüsselt ist</td></tr>
   <tr><td>Ein Cache von Board, Inbox, den neuesten Nachrichten der letzten Chats, Bildern und Sprachnachrichten (höchstens 200&nbsp;MB Medien, älteste zuerst gelöscht)</td><td>Privater Speicher der App</td><td>Damit die App sofort öffnet und offline den letzten Stand zeigt</td></tr>
   <tr><td>Die zufällige Kennung deiner Support-Unterhaltung, falls du dem Support geschrieben hast</td><td>Privater Speicher der App</td><td>Um dir die Unterhaltung und die Antworten zu zeigen</td></tr>
+  <tr><td>Deine Antwort auf die Frage nach Nutzungsdaten und, solange du zustimmst, die Zufallsnummer und noch nicht gesendete Ereignisse</td><td>Privater Speicher der App</td><td>Damit deine Entscheidung gilt und Ereignisse gesendet werden, sobald du online bist</td></tr>
   <tr><td>Einstellungen (Design, Board-Ansicht, Benachrichtigungen, Hintergrund)</td><td>Privater Speicher der App</td><td>Damit deine Auswahl erhalten bleibt</td></tr>
 </table>
 <p>Die Web-Version speichert das Entsprechende (Geräteschlüssel, Kopplung, Einstellungen) im Speicher deines Browsers.</p>
@@ -123,19 +127,20 @@
 <p>Fotos, Aufnahmen und Kamerabilder gehen nur an dein eigenes Backend, und nur, wenn du sie sendest.</p>
 
 <h2 id="demo">9. Demo-Modus</h2>
-<p>„Demo ansehen“ zeigt die App mit Beispieldaten, die auf dem Gerät erzeugt werden. Dabei wird nichts gesendet, außer du schreibst dem Support, und die Beispieldaten werden gelöscht, wenn du die Demo beendest.</p>
+<p>„Demo ansehen“ zeigt die App mit Beispieldaten, die auf dem Gerät erzeugt werden. Dabei wird nichts gesendet, außer du schreibst dem Support oder hast dem Teilen von Nutzungsdaten zugestimmt (dann wird gezählt, dass die Demo genutzt wurde, nie ihr Inhalt), und die Beispieldaten werden gelöscht, wenn du die Demo beendest.</p>
 
 <h2 id="webseiten">10. Diese Webseiten (GitHub Pages)</h2>
 <p>Diese Seiten und die Web-Version der Oberfläche liegen bei GitHub Pages, einem Dienst der GitHub, Inc., 88 Colin P. Kelly Jr. St, San Francisco, CA 94107, USA. Beim Aufruf verarbeitet GitHub technische Daten wie deine IP-Adresse, Datum und Uhrzeit, die aufgerufene Seite und die Kennung deines Browsers, um die Seiten auszuliefern und den Dienst abzusichern. Der Entwickler erhält diese Protokolle nicht. Rechtsgrundlage ist unser berechtigtes Interesse, diese Seiten sicher bereitzustellen (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Die Daten können in den USA verarbeitet werden; wie GitHub solche Übermittlungen absichert, steht in der <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement">Datenschutzerklärung von GitHub</a>.</p>
 <p>Die Seiten verwenden keine Cookies, keine Analyse, keine externen Schriftarten und keine externen Skripte.</p>
 
 <h2 id="rechte">11. Deine Rechte</h2>
-<p>Nach der DSGVO hast du das Recht auf Auskunft (Art.&nbsp;15), Berichtigung (Art.&nbsp;16), Löschung (Art.&nbsp;17), Einschränkung der Verarbeitung (Art.&nbsp;18), Datenübertragbarkeit (Art.&nbsp;20) und Widerspruch (Art.&nbsp;21) sowie das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren, insbesondere in dem EU-Mitgliedstaat, in dem du wohnst oder arbeitest. Solange du dem Support nicht geschrieben hast, hat der Entwickler über die App keine personenbezogenen Daten von dir; dann gibt es in der Regel nichts mitzuteilen oder zu löschen; bei Fragen schreib an die Adresse oben.</p>
+<p>Nach der DSGVO hast du das Recht auf Auskunft (Art.&nbsp;15), Berichtigung (Art.&nbsp;16), Löschung (Art.&nbsp;17), Einschränkung der Verarbeitung (Art.&nbsp;18), Datenübertragbarkeit (Art.&nbsp;20) und Widerspruch (Art.&nbsp;21) sowie das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren, insbesondere in dem EU-Mitgliedstaat, in dem du wohnst oder arbeitest. Solange du dem Support nicht geschrieben hast, hat der Entwickler über die App keine personenbezogenen Daten von dir; dann gibt es in der Regel nichts mitzuteilen oder zu löschen. Nutzungsdaten laufen unter einer Zufallsnummer, die der Entwickler dir nicht zuordnen kann; schaltest du <em>Nutzungsdaten teilen</em> aus, wird diese Nummer auf deinem Gerät gelöscht. Bei Fragen schreib an die Adresse oben.</p>
 
 <h2 id="loeschen">12. Daten löschen</h2>
 <ul>
   <li>In der App: Einstellungen → „Verbindung vergessen“ entfernt Kopplung und Cache vom Gerät.</li>
   <li>Wenn du die App deinstallierst, ist alles gelöscht, was sie gespeichert hat, auch ihr Geräteschlüssel.</li>
+  <li>Nutzungsdaten: Einstellungen → Über → „Nutzungsdaten teilen“ ausschalten. Danach wird nichts mehr gesendet und die Zufallsnummer vom Gerät gelöscht.</li>
   <li>Support-Chat: Bitte uns im Chat oder per E-Mail, deine Unterhaltung zu löschen.</li>
   <li>Auf deinem Backend: Gerät im Fernzugriff-Dialog widerrufen; Chats wie gewohnt in Hermes Agent löschen. Beides liegt auf deinem eigenen Rechner.</li>
 </ul>

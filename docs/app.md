@@ -178,9 +178,16 @@ backend is not involved, so it also helps people who cannot connect.
   starts or comes back to the foreground, once per start until the chat was opened.
 - A fork builds with `EXPO_PUBLIC_SUPPORT_INBOX_URL=https://<chatwoot>/public/api/v1/inboxes/<identifier>`
   (HMAC verification off, there is no server to sign), or with an empty value to leave the chat out.
-- It is the one thing the developer receives from the app; the store privacy answers depend on it
-  ([Apple](../store/apple/app-privacy.md#support-chat-builds-after-0174),
+- Besides the opt-in usage data below it is the one thing the developer receives from the app; the store privacy
+  answers depend on it ([Apple](../store/apple/app-privacy.md#support-chat-builds-after-0174),
   [Google](../store/play/data-safety.md#support-chat-builds-after-0174)).
+
+## Usage data (opt-in)
+
+Store builds ask once whether they may send usage data to the developer's OpenPanel (`src/lib/analytics.ts`,
+`src/components/AnalyticsConsent.tsx`; switch in Settings → About). Nothing before a yes, a random id instead of any
+account or node id, never chat content. Web and desktop never track. Events, build configuration and the store privacy
+answers: [analytics.md](analytics.md).
 
 ## Cache
 
@@ -224,7 +231,7 @@ the keychain refuses `expo-secure-store` ("A required entitlement isn't present"
 hides `net/route.h` constants on iOS that iroh's `netwatch` needs.
 
 Store-relevant settings in `app.config.ts`: privacy manifest (required-reason APIs: UserDefaults,
-file timestamps, system boot time, disk space; collected data: customer support only, no tracking), usage texts for camera,
+file timestamps, system boot time, disk space; collected data: customer support, and product interaction plus a random device id for the opt-in usage data, all not linked and no tracking), usage texts for camera,
 microphone, photos and local network, `ITSAppUsesNonExemptEncryption`, no background audio mode, no
 Face ID. A device build, TestFlight and push (APNs) need an Apple developer account
 ([releasing.md](releasing.md)).
