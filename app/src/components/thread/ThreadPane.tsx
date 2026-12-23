@@ -39,6 +39,7 @@ import { cn } from '@/lib/utils'
 import { atTime, clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { LabelButton } from '@/components/places/Places'
+import { DetailModeButton } from '@/components/DetailModeButton'
 
 function ColumnSheet({ open, onClose, current, onPick }: { open: boolean; onClose: () => void; current: Column; onPick: (c: Column | 'auto') => void }) {
   return (
@@ -243,6 +244,7 @@ export function ThreadPane({ sessionId, embedded = false }: { sessionId: string;
             <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={columnMenu} accessibilityLabel={t('Spalte')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
           </View>
         )}
+        {embedded && <DetailModeButton />}
         {embedded && <Button variant="ghost" size="icon-sm" onPress={closeThread} accessibilityLabel={`${t('Schließen')}`} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
       </View>
       <SyncBar />

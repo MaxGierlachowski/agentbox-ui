@@ -9,6 +9,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.**
 
+- **Details open at the side, as a pop-over or full screen** (ADR 0045). The new *Öffnen als* button in a chat's or a
+  plugin item's header (and Settings → General → *Details öffnen*) picks how details open on wide screens: next to the
+  tab as before, as a large dialog over the dimmed tab, or over the whole area under the header, like Notion's page
+  menu. It switches at once without reloading the detail and is remembered on the device. Phones are unchanged.
 - **Ace archives finished chats in the Chat tab himself.** New built-in rule `done-archive` (ADR 0037, addendum
   0.20.1): a Chat-tab entry has no columns, so its way to finished is the archive. Ace archives an entry whose task
   is verified done, with only optional steps or self-reporting jobs left (autonomy *Normal* and *Voll*: logged with
