@@ -3,8 +3,9 @@
 How the macOS app ([desktop-app.md](desktop-app.md)) updates itself, and the one-time setup that switches it on.
 Related: [releasing.md](releasing.md#release-vxyz) · Tauri's [updater plugin](https://v2.tauri.app/plugin/updater/).
 
-**Status: wired up, not active yet.** Until the maintainer has done [the setup](#setup-once-maintainer) below, the
-app never checks for updates (Settings → About says so), and releases build exactly as before.
+**Status: active since 0.20.0.** [The setup](#setup-once-maintainer) below is done: the public key is in
+`tauri.conf.json`, the private key and its password are repository secrets (and with the maintainer). Desktop apps
+older than 0.20.0 need the DMG once.
 
 ## How it works
 

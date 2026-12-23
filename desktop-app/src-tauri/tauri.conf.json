@@ -76,7 +76,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PLACEHOLDER: replace with the maintainer's own public key from `npm run tauri signer generate`, see docs/desktop-app-updates.md. While this placeholder is here the app never checks for updates.",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE0QjQ3MDM5RDRDMTYyQjgKUldTNFlzSFVPWEMwcE9FaGd3MlB2YzY5NzRuUWt2RXRXRnlIcnlXd2pKckRrL2NRaXYrdkNKazMK",
       "endpoints": [
         "https://github.com/MaxGierlachowski/agentbox-ui/releases/download/desktop-latest/latest.json"
       ],
