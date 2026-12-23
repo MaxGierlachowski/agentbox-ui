@@ -15,6 +15,9 @@
 //   5. Done is done (0.17.4): a card whose task is verified done with only optional follow-ups left goes to Done,
 //      and the optional step is asked about in the same run; declining it keeps the card in Done
 //      (`keepDoneChoices`).
+//   6. Done chats are archived (0.20.1): a Chat-tab entry has no columns, so its "Done" is the archive; Ace archives
+//      a verified finished one himself (autonomy normal/full, an "act" with undo, never a post), not while its
+//      agent or a job still runs, a question to the user is open or the user wrote in the last 30 minutes.
 
 import crypto from 'node:crypto';
 
@@ -79,6 +82,13 @@ export const BUILTIN_RULES = [
     titleEn: 'Done is done: only optional follow-ups left, then Done',
     text: 'When a card\'s task is verified done (its thread, the agent state, your read-only data sources) and all that is left are optional follow-ups (the agent calls them optional, "only on your go", "nice to have", not needed for the goal), the card is done: move it to Done yourself (autonomy "normal" or "full"; with "cautious" propose the move) and, in the same run, ask about the optional step in one post (involve "ask") with one action that does it ("send" to the agent) and one that declines it as a "move" to "done", never as a "send": a message to the agent reopens the card. A follow-up that is needed for the goal is not optional: leave the card where it is and ask.',
     textDe: 'Ist die Aufgabe einer Karte nachweislich erledigt (ihr Verlauf, der Stand des Agenten, deine lesenden Datenquellen) und ist nur noch Optionales offen (der Agent nennt es optional, „nur auf dein Go“, „nice to have“, nicht nötig fürs Ziel), dann ist die Karte fertig: Schieb sie selbst auf Done (Selbstständigkeit „Normal“ oder „Voll“; mit „Vorsichtig“ schlag das Verschieben vor) und frag im selben Lauf in einem Post nach dem optionalen Schritt (involve „ask“), mit einer Aktion, die ihn ausführt („send“ an den Agenten), und einer, die ihn ablehnt, als „move“ nach „done“, nie als „send“: Eine Nachricht an den Agenten öffnet die Karte wieder. Ein Folgeschritt, der fürs Ziel nötig ist, ist nicht optional: Lass die Karte, wo sie ist, und frag.',
+  },
+  {
+    id: 'done-archive',
+    title: 'Erledigte Chat-Tab-Einträge selbst archivieren',
+    titleEn: 'Archive finished Chat-tab entries yourself',
+    text: 'A Chat-tab entry ("chatTab": true in the context) has no columns, so card_move does not apply: its way to finished is the archive. When its task is verified done (its thread, the agent state, your read-only data sources) and all that is left is optional, or jobs and checks that deliver their result to the inbox themselves, archive it yourself with card_archive (autonomy "normal" or "full": involve "act", an action "archive", logged with undo, never a post; with "cautious" propose it, an action "archive"). Do not archive it while one of its own agents or background jobs still runs, a question or approval to the user is open in it, or the user wrote in it within the last 30 minutes. Board cards are not archived by this rule: they go to Done (optional-done).',
+    textDe: 'Ein Chat-Tab-Eintrag („chatTab“: true im Kontext) hat keine Spalten, card_move geht dort nicht: Sein Weg zu „fertig“ ist das Archiv. Ist seine Aufgabe nachweislich erledigt (sein Verlauf, der Stand des Agenten, deine lesenden Datenquellen) und ist nur noch Optionales offen oder nur noch Jobs und Checks, die ihr Ergebnis selbst in die Inbox liefern, dann archiviere ihn selbst mit card_archive (Selbstständigkeit „Normal“ oder „Voll“: involve „act“, eine Aktion „archive“, protokolliert mit Rückgängig, nie ein Post; mit „Vorsichtig“ schlag es vor, als Aktion „archive“). Archiviere ihn nicht, solange einer seiner eigenen Agenten oder Hintergrundjobs noch läuft, eine Frage oder Freigabe an den Nutzer darin offen ist oder der Nutzer in den letzten 30 Minuten darin geschrieben hat. Board-Karten archiviert diese Regel nicht: Sie kommen auf Done (optional-done).',
   },
   {
     id: 'sources',

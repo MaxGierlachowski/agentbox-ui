@@ -5,6 +5,17 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.**
+
+- **Ace archives finished chats in the Chat tab himself.** New built-in rule `done-archive` (ADR 0037, addendum
+  0.20.1): a Chat-tab entry has no columns, so its way to finished is the archive. Ace archives an entry whose task
+  is verified done, with only optional steps or self-reporting jobs left (autonomy *Normal* and *Voll*: logged with
+  undo, no post; *Vorsichtig*: a proposal "Archivieren"). Not while its agent or a job still runs, a question to
+  you is open or you wrote in it within the last 30 minutes. Board cards still go to Done. Before, Ace judged such
+  entries done and did nothing.
+
 ## 0.20.0 – 2026-12-23
 
 **Backend changed.**

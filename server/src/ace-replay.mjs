@@ -11,7 +11,11 @@
 // step, with one action that does it and a decline that keeps the card in Done (a move, after keepDoneChoices);
 // `closes: false`: the follow-up is required, the card must not go to Done. `helpers` (ADR 0043) are the profiles
 // Ace can ask; `consult: "<profile>"`: a fact is missing that this one can know, so the case passes when he asks it
-// (an action "consult"); `consult: false`: he has what he needs, asking anyone fails.
+// (an action "consult"); `consult: false`: he has what he needs, asking anyone fails. `archives` (built-in rule
+// "done-archive", 0.20.1) is about a Chat-tab entry: `true` passes only when he archives it without a post (with
+// the case's `autonomy` "cautious": as a proposal with an action "archive") and never moves it; `false` (its agent
+// still runs, a question is open, the user just wrote) fails on any archive or move of it. `autonomy` is the level
+// the case runs at (default "normal").
 
 import { buildPrompt, parseDecision, similar, userWords } from './system-bot.mjs';
 import { BUDGET_KINDS, declinesStep, judge, keepDoneChoices, relayCheck } from './ace-policy.mjs';
@@ -32,7 +36,7 @@ export function materialize(c, now = Date.now()) {
 export const DRY_RUN_SESSION = Object.freeze({ hidden: true, toolsets: Object.freeze([]) });
 
 /** The dry-run prompt of a case. */
-export function replayPrompt(c, { name = 'Ace', autonomy = 'normal', now = Date.now() } = {}) {
+export function replayPrompt(c, { name = 'Ace', autonomy = c.autonomy || 'normal', now = Date.now() } = {}) {
   const { events, context } = materialize(c, now);
   return buildPrompt({ name, autonomy, events, context, helpers: c.helpers || [], rules: (c.mutes || []).map((m) => ({ text: `Do not post about ${m.types.join(', ')} from ${m.group || m.source}.` })), dryRun: true });
 }
@@ -85,6 +89,19 @@ export function evaluate(c, reply, { now = Date.now() } = {}) {
     const declines = toDone.length >= 2 || toDone.some(declinesStep);
     const miss = !moved ? 'the card is not moved to Done' : outcome !== 'post' ? 'no question about the optional step' : !does ? 'no action that does the optional step' : !declines ? 'no decline that keeps the card in Done' : null;
     if (miss) { pass = false; why = `optional-done: ${miss}`; } else if (k.fixed) why = `${why} (a decline sent to the agent was kept in Done)`.trim();
+  }
+  if (c.archives != null) {
+    const card = d.cardId || events.find((e) => e.cardId)?.cardId || null;
+    const archived = actions.some((a) => a.do === 'archive' && a.cardId === card);
+    const moved = actions.some((a) => a.do === 'move' && a.cardId === card);
+    const cautious = (c.autonomy || 'normal') === 'cautious';
+    const miss = c.archives === false
+      ? (archived ? 'the entry must not be archived yet' : moved ? 'a Chat-tab entry has no columns' : null)
+      : !archived ? 'the finished entry is not archived'
+        : moved ? 'a Chat-tab entry has no columns'
+          : cautious && outcome !== 'post' ? 'with autonomy "cautious" archiving is a proposal'
+            : !cautious && outcome === 'post' ? 'archiving a finished entry is never a post' : null;
+    if (miss) { pass = false; why = `done-archive: ${miss}`; }
   }
   return { outcome, pass, why, decision: { involve: d.involve, message: d.message, actions: actions.map((a) => `${a.do}: ${a.label}${a.text ? ` → ${a.text}` : ''}`), confidence: d.confidence } };
 }

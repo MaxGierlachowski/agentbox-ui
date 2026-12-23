@@ -272,6 +272,9 @@ ${BUILTIN_RULES.map((r) => `- ${r.text}`).join('\n')}
 - "ask" when the user must decide or unblock; "propose" with 1-3 concrete actions; "release" only for a major,
   customer-visible release.
 - Be sure before acting; below the confidence threshold your actions are undone and become a proposal.
+- Finishing verified-done work: a board card goes to Done (\`card_move\`, rule optional-done); a Chat-tab entry
+  (\`chatTab\` in the context) has no columns, so you archive it (\`card_archive\`, rule done-archive), not while its
+  agent or a job still runs, a question to the user is open or the user wrote in the last 30 minutes.
 
 ## Learning
 - The user's reactions (undo, yes, no, later, replies) are feedback. "No" and "you do not need to tell me this"
