@@ -35,7 +35,7 @@ function OpenHeader({ source, title, sub, at, sessionId }: { source: 'hermes' | 
   return (
     <View className="mb-2 flex-row items-center gap-2">
       <View className={cn('h-5 w-5 items-center justify-center rounded-md', source === 'hermes' ? 'bg-primary' : 'border border-border bg-muted')}>
-        {source === 'hermes' ? <Text className="text-[10px] font-bold text-primary-foreground">H</Text> : <Icon as={Bot} size={12} />}
+        {source === 'hermes' ? <Text className="text-[10px] font-bold text-primary-foreground">A</Text> : <Icon as={Bot} size={12} />}
       </View>
       <View className="min-w-0 flex-1">
         <Text className={cn('font-medium', D ? 'text-xs' : 'text-sm')} numberOfLines={1}>{title}</Text>
@@ -102,7 +102,7 @@ function OpenCard({ item }: { item: OpenItem }) {
     <View className="rounded-xl border border-border/70 bg-card p-3">
       {item.source === 'hermes' ? (
         <>
-          <OpenHeader source="hermes" title={item.title || 'Hermes'} sub={item.helper ? t('Hat gefragt: {question}', { question: item.helper.question }) : 'Hermes'} at={item.at} sessionId={item.helper ? null : item.sessionId} />
+          <OpenHeader source="hermes" title={item.title || 'Ace'} sub={item.helper ? t('Hat gefragt: {question}', { question: item.helper.question }) : 'Ace'} at={item.at} sessionId={item.helper ? null : item.sessionId} />
           <PendingPrompt sessionId={item.sessionId} prompt={item.prompt} />
         </>
       ) : (

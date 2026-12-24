@@ -148,7 +148,7 @@ test('without the hermes CLI the bridge is reported, not installed; the rest is 
   const s = w.make({ hermesBin: '' });
   const st = await settle(s);
   assert.equal(st.get(w.hermes).bridge.state, 'error');
-  assert.match(st.get(w.hermes).bridge.detail, /hermes CLI/);
+  assert.match(st.get(w.hermes).bridge.detail, /agent CLI/);
   assert.equal(st.get(w.hermes).mcp.state, 'ok');
   assert.equal(w.calls.length, 0);
 });
@@ -164,7 +164,7 @@ test('skill disabled in Hermes (skills.disabled): reported neutral, not "ok", an
   fs.writeFileSync(file, doc.toString());
   const st = await settle(s);
   assert.equal(st.get(w.hermes).skill.state, 'warn');
-  assert.match(st.get(w.hermes).skill.detail, /disabled in Hermes/);
+  assert.match(st.get(w.hermes).skill.detail, /disabled in the configuration/);
   // Untouched: still on disk, hash unchanged, nothing reinstalled or removed.
   assert.equal(dirHash(path.join(w.hermes, 'skills', SKILL)), dirHash(SKILL_DIR));
   // An unaffected profile (no skills.disabled entry) still reports ok.

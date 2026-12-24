@@ -88,14 +88,14 @@ export function runHermes(bin, home, args, { timeoutMs = 5 * 60_000 } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { env: { ...process.env, HERMES_HOME: home }, stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '';
-    const t = setTimeout(() => { child.kill('SIGTERM'); reject(new Error(`hermes ${args.join(' ')}: timed out`)); }, timeoutMs);
+    const t = setTimeout(() => { child.kill('SIGTERM'); reject(new Error(`agent CLI (${args.join(' ')}): timed out`)); }, timeoutMs);
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { out += d; });
     child.on('error', (err) => { clearTimeout(t); reject(err); });
     child.on('close', (code) => {
       clearTimeout(t);
       const tail = out.replace(/\x1b\[[0-9;]*m/g, '').trim().split('\n').slice(-3).join(' ').slice(0, 400);
-      if (code === 0) resolve(tail); else reject(new Error(`hermes ${args.join(' ')} failed (${code}): ${tail}`));
+      if (code === 0) resolve(tail); else reject(new Error(`agent CLI (${args.join(' ')}) failed (${code}): ${tail}`));
     });
     child.stdin.end('y\n');
   });
@@ -216,7 +216,7 @@ export class HermesSetup {
     // Disabled in Hermes itself (skills.disabled): still ours and still on disk, just not reported "ok" — a
     // bot can run with this skill off without the plugin fighting the user over whether it is "set up".
     const off = disabledSkills(home).has(SKILL);
-    const okDetail = (detail) => (off ? { state: 'warn', detail: `disabled in Hermes (skills.disabled); ${detail}` } : { state: 'ok', detail });
+    const okDetail = (detail) => (off ? { state: 'warn', detail: `disabled in the configuration (skills.disabled); ${detail}` } : { state: 'ok', detail });
     if (!fs.existsSync(dest)) {
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.cpSync(this.skillDir, dest, { recursive: true });
@@ -257,7 +257,7 @@ export class HermesSetup {
     const b = this.bridgeState(home);
     if (this.busy.has(home)) { st.bridge = { state: 'pending', detail: 'installing …' }; return; }
     if (!b.installed || (!b.enabled && r.bridge)) {
-      if (!this.hermesBin) { st.bridge = { state: 'error', detail: 'the hermes CLI is off (AGENTBOX_UI_HERMES_BIN=off): install it by hand' }; return; }
+      if (!this.hermesBin) { st.bridge = { state: 'error', detail: 'the agent CLI is off (AGENTBOX_UI_HERMES_BIN=off): install it by hand' }; return; }
       const failed = this.failedAt.get(home);
       if (failed && Date.now() - failed < FAIL_BACKOFF_MS) { st.bridge = { state: 'error', detail: this.lastError?.get?.(home) || 'install failed', action: true }; return; }
       this.installBridge(home, b.installed);

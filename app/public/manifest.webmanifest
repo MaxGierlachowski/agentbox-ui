@@ -1,7 +1,7 @@
 {
   "name": "Agentbox",
   "short_name": "Agentbox",
-  "description": "Board and chat for Hermes Agent sessions",
+  "description": "Board and chat for Ace and your coding agents",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

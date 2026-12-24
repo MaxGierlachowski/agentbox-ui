@@ -1,5 +1,5 @@
 name: agentbox-labels
 version: 1.0.0
-description: "Agentbox labels: delegate_task can run a task as the Hermes profile a card's label names (its own SOUL, skills and model)."
+description: "Agentbox labels: delegate_task can run a task as the profile a card's label names (its own SOUL, skills and model)."
 author: Agentbox
 kind: backend

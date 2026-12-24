@@ -6,10 +6,11 @@ them through the store APIs (`scripts/upload-*.mjs`, settings in `store.json`, s
 [docs/releasing.md](../docs/releasing.md#store-listing-upload)); the forms the APIs don't cover are filled
 in by hand from the files below.
 
-The working name is **Agentbox** (store title pattern `<Name> for Hermes Agent` / `<Name> für Hermes
-Agent`). Each file sets the store-visible name in one place (marked there); the other texts say "the
-app". Every listing carries the disclaimer that the app is unofficial and not affiliated with or
-endorsed by Nous Research.
+The working name is **Agentbox** (store title pattern `<Name>: AI Agent Board` / `<Name>:
+KI-Agenten-Board`). Each file sets the store-visible name in one place (marked there); the other texts say "the
+app". The listings do not name Hermes Agent (see [legacy-identifiers.md](../docs/legacy-identifiers.md#the-word-hermes));
+the review notes, the privacy policy and the support page say what the app works with and that it is not
+affiliated with Nous Research.
 
 Placeholders used throughout: `{{PROVIDER_NAME}}`, `{{PROVIDER_ADDRESS}}`, `{{CONTACT_EMAIL}}`, and for
 the link templates `{{ANDROID_PACKAGE}}`, `{{IOS_BUNDLE_ID}}`, `{{APPLE_TEAM_ID}}`,
@@ -138,7 +139,7 @@ It exits with status 1 if any field is over its limit.
   `node store/graphics/src/icons.mjs`, then `npm --prefix desktop-app run icons`. `icon-1024.png` and `icon-512.png`
   are **full bleed** without rounded corners: both stores apply their own mask. RGB PNG, no alpha channel
   (`sips -g hasAlpha store/graphics/*.png` → `no`).
-- `feature-graphic.png`: 1024×500, RGB, the icon, the name, the tagline "Your Hermes Agent, in your
+- `feature-graphic.png`: 1024×500, RGB, the icon, the name, the tagline "Your AI agent, in your
   pocket." and an abstract board in zinc tones, Geist font. It contains the name: re-render it after a
   rename with `node store/graphics/src/render.mjs` (sources in `graphics/src/`; also renders the landing
   page's `site/assets/og.png`).

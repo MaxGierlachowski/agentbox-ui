@@ -120,9 +120,9 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
   )
 }
 
-/** Short name of a target for badges: "Hermes", a profile name, "Claude", a provider's name, "Codex". */
+/** Short name of a target for badges: "Agentbox", a profile name, "Claude", a provider's name, "Codex". */
 export function shortLabel(tg: LibraryTarget) {
-  if (tg.kind === 'hermes') return tg.profile || 'Hermes'
+  if (tg.kind === 'hermes') return tg.profile || 'Agentbox'
   if (tg.kind === 'codex') return tg.id === 'codex' ? 'Codex' : tg.label
   if (tg.id === 'claude') return 'Claude'
   return tg.label.replace(/^Claude\s*[(·-]\s*/i, '').replace(/\)$/, '') || tg.label

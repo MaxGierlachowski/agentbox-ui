@@ -128,7 +128,7 @@ export class Labels {
     if (this.list(project).some((l) => l.id !== id && l.name.toLowerCase() === n.toLowerCase())) throw new LabelError('a label with this name exists in the project');
     if (!LABEL_COLORS.includes(color)) throw new LabelError(`color: one of ${LABEL_COLORS.join(', ')}`);
     const p = profile ? String(profile).trim() : null;
-    if (p && !PROFILE_NAME.test(p)) throw new LabelError('profile: a Hermes profile name');
+    if (p && !PROFILE_NAME.test(p)) throw new LabelError('profile: a profile name');
     return { name: n, color, profile: p || null };
   }
 }
@@ -138,7 +138,7 @@ const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o && k in o).map
 // Read by Hermes as the start of the user's message; the UI shows it as one meta line (src/user-markers.mjs).
 export function handoffText(l) {
   return `[Agentbox UI: label "${l.name}", bot "${l.profile}"]
-This chat has the label "${l.name}", which belongs to the Hermes profile "${l.profile}": a specialist with its own SOUL, skills and model. Read the task yourself first. Then hand the work over with delegate_task and set profile to "${l.profile}". Give the specialist what it needs: the goal, the relevant files, decisions and constraints, and what done looks like. Review its result and answer here. A short question you can answer without the specialist.
+This chat has the label "${l.name}", which belongs to the profile "${l.profile}": a specialist with its own SOUL, skills and model. Read the task yourself first. Then hand the work over with delegate_task and set profile to "${l.profile}". Give the specialist what it needs: the goal, the relevant files, decisions and constraints, and what done looks like. Review its result and answer here. A short question you can answer without the specialist.
 [/Agentbox UI context]
 `;
 }

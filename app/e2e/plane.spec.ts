@@ -68,7 +68,7 @@ test('desktop: the detail: properties pick at once, the description is plain tex
   await expect(detail.getByTestId('plugin-comment-input')).toHaveValue('')
   // "Mit Hermes bearbeiten": one draft chat; the card keeps the link
   await detail.getByTestId('plugin-action-chat').click()
-  await expect(card(page, 'Crash when the login link has expired')).toContainText('Hermes')
+  await expect(card(page, 'Crash when the login link has expired')).toContainText('Ace')
 })
 
 test('desktop: move a card to another state group with the right-click menu', async ({ page }) => {

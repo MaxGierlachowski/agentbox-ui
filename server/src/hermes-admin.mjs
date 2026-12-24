@@ -82,12 +82,12 @@ export class HermesAdmin {
   home(profile) {
     if (profile === 'root') {
       const root = this.root();
-      if (!root) throw new AdminError('no Hermes root', 409);
+      if (!root) throw new AdminError('no agent root', 409);
       return root;
     }
     if (typeof profile === 'string' && profile.startsWith('profile:')) {
       const home = this.named(profile.slice(8));
-      if (!home) throw new AdminError(`no Hermes profile ${profile.slice(8)}`, 404);
+      if (!home) throw new AdminError(`no profile ${profile.slice(8)}`, 404);
       return home;
     }
     const h = this.homes();
@@ -98,11 +98,11 @@ export class HermesAdmin {
 
   /** Runs `hermes <args>` with the profile's HERMES_HOME; resolves with stdout, rejects with Hermes' message. */
   run(profile, args) {
-    if (!this.bin) return Promise.reject(new AdminError('the hermes CLI is switched off (AGENTBOX_UI_HERMES_BIN=off)', 503));
+    if (!this.bin) return Promise.reject(new AdminError('the agent CLI is switched off (AGENTBOX_UI_HERMES_BIN=off)', 503));
     const env = { ...process.env, HERMES_HOME: this.home(profile), NO_COLOR: '1', HERMES_NONINTERACTIVE: '1' };
     return new Promise((resolve, reject) => {
       this.exec(this.bin, args, { env, timeout: this.timeoutMs, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
-        if (err) reject(new AdminError(`hermes ${args.slice(0, 3).join(' ')}: ${String(stderr || err.message).trim().split('\n').slice(-3).join(' ').slice(0, 400)}`, 502));
+        if (err) reject(new AdminError(`agent CLI (${args.slice(0, 3).join(' ')}): ${String(stderr || err.message).trim().split('\n').slice(-3).join(' ').slice(0, 400)}`, 502));
         else resolve(String(stdout || ''));
       });
     });
@@ -270,7 +270,7 @@ export class HermesAdmin {
       if (model !== before.model) await this.run(profile, ['config', 'set', 'model.default', String(model)]);
     }
     const after = await this.model(profile);
-    if (model != null && after.model !== String(model)) throw new AdminError(`model: Hermes kept ${after.model || 'none'} instead of ${model}`, 502);
+    if (model != null && after.model !== String(model)) throw new AdminError(`model: Agentbox kept ${after.model || 'none'} instead of ${model}`, 502);
     const undo = { op: 'setModel', args: [profile, before.model ? before : { model: null }] };
     return { kind: 'model.set', target: `${profile.replace(/^profile:/, '')} model`, before, after, undo };
   }
@@ -281,7 +281,7 @@ export class HermesAdmin {
   profileName(name, exists) {
     const n = String(name ?? '');
     if (!PROFILE_NAME.test(n)) throw new AdminError('name: lowercase letters, digits, - and _ (up to 64, starting with a letter or digit)');
-    if (exists === true && !this.named(n)) throw new AdminError(`no Hermes profile ${n}`, 404);
+    if (exists === true && !this.named(n)) throw new AdminError(`no profile ${n}`, 404);
     if (exists === false && this.named(n)) throw new AdminError(`a profile named ${n} exists already`, 409);
     return n;
   }
@@ -314,7 +314,7 @@ export class HermesAdmin {
     const d = HermesAdmin.cleanDescription(description);
     if (model != null && model !== '' && !MODEL_ID.test(String(model))) throw new AdminError('model: a model id (letters, digits, . : / @ + - _)');
     await this.run('root', ['profile', 'create', n, '--no-alias', ...(d ? [`--description=${d}`] : [])]);
-    if (!this.named(n)) throw new AdminError(`Hermes did not create ${n}`, 502);
+    if (!this.named(n)) throw new AdminError(`Agentbox did not create ${n}`, 502);
     let modelError = null;
     if (model) {
       try { await this.setModel(`profile:${n}`, { model: String(model), provider: provider || undefined }); } catch (err) { modelError = err.message; }
@@ -327,11 +327,11 @@ export class HermesAdmin {
   async profileDescribe(name, text) {
     const n = this.profileName(name, true);
     const d = HermesAdmin.cleanDescription(text);
-    if (!d) throw new AdminError('description: Hermes keeps a description once set; write a new one instead');
+    if (!d) throw new AdminError('description: a description cannot be emptied once set; write a new one instead');
     const before = this.description(n);
     if (d !== before) await this.run('root', ['profile', 'describe', n, `--text=${d}`]);
     const after = this.description(n);
-    if (after !== d) throw new AdminError(`description: Hermes kept "${after || ''}"`, 502);
+    if (after !== d) throw new AdminError(`description: Agentbox kept "${after || ''}"`, 502);
     return { kind: 'profile.describe', target: `profile ${n}`, before: { description: before }, after: { description: after }, undo: before ? { op: 'profileDescribe', args: [n, before] } : null };
   }
 
@@ -345,7 +345,7 @@ export class HermesAdmin {
     const b = this.profileName(to, false);
     if (b === 'default') throw new AdminError('default is the root profile\'s name', 409);
     await this.run('root', ['profile', 'rename', a, b]);
-    if (!this.named(b) || this.named(a)) throw new AdminError(`Hermes did not rename ${a} to ${b}`, 502);
+    if (!this.named(b) || this.named(a)) throw new AdminError(`Agentbox did not rename ${a} to ${b}`, 502);
     return { kind: 'profile.rename', target: `profile ${a} → ${b}`, before: { name: a }, after: { name: b }, undo: { op: 'profileRename', args: [b, a] } };
   }
 
@@ -367,7 +367,7 @@ export class HermesAdmin {
     if (!size) throw new AdminError(`the export of ${n} failed, nothing was deleted`, 502);
     fs.chmodSync(archive, 0o600);
     await this.run('root', ['profile', 'delete', n, '-y']);
-    if (this.named(n)) throw new AdminError(`Hermes did not delete ${n} (backup: ${file})`, 502);
+    if (this.named(n)) throw new AdminError(`Agentbox did not delete ${n} (backup: ${file})`, 502);
     return { kind: 'profile.delete', target: `profile ${n}`, before: { name: n }, after: null, backup: file, undo: { op: 'profileRestore', args: [n, file] } };
   }
 
@@ -385,7 +385,7 @@ export class HermesAdmin {
     const archive = path.join(this.backupDir, file);
     if (!fs.existsSync(archive)) throw new AdminError(`backup ${file} is gone`, 404);
     await this.run('root', ['profile', 'import', archive, '--name', n]);
-    if (!this.named(n)) throw new AdminError(`Hermes did not import ${n}`, 502);
+    if (!this.named(n)) throw new AdminError(`Agentbox did not import ${n}`, 502);
     return { kind: 'profile.restore', target: `profile ${n}`, before: null, after: { name: n }, undo: { op: 'profileDelete', args: [n] } };
   }
 

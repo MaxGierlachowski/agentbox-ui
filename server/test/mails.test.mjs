@@ -87,7 +87,7 @@ describe('Mails plugin', () => {
     await until(async () => (await m.column('t1')) === 'waiting');
     const r = await m.h('POST', '/api/plugins/mails/items/t1/actions/revise', { input: { feedback: 'More formal, please' } });
     assert.equal(r.status, 200);
-    assert.equal(r.body.message, 'Hermes proposes again …');
+    assert.equal(r.body.message, 'Ace proposes again …');
     assert.equal(r.body.view.column, 'doing');
     await until(async () => (await m.column('t1')) === 'waiting' && (await m.badges('t1')).includes('Revised'));
     assert.match((await m.detail('t1')).sections.find((s) => s.type === 'markdown').text, /Revised: More formal/);
@@ -184,7 +184,7 @@ describe('Mails plugin', () => {
     m.hermes.connected = false;
     await until(async () => (await m.board()).cards.length === 2);
     assert.ok((await m.board()).cards.every((c) => c.column === 'new'));
-    assert.equal((await m.board()).notice.title, 'Hermes is not connected');
+    assert.equal((await m.board()).notice.title, 'Ace is not connected');
     assert.equal((await m.board()).notice.tone, 'muted');
     assert.equal(m.core.info('mails').state, 'ok');
     m.hermes.connected = true;
@@ -196,7 +196,7 @@ describe('Mails plugin', () => {
   test('a Hermes without llm.oneshot: threads wait, the board says to update Hermes; a model error is the card\'s', async () => {
     const m = await setup();
     m.hermes.missing = true;
-    await until(async () => (await m.board()).notice?.title === 'Hermes cannot do the AI work yet');
+    await until(async () => (await m.board()).notice?.title === 'Ace cannot do the AI work yet');
     assert.ok((await m.board()).cards.every((c) => c.column === 'new'));
     assert.match((await m.board()).notice.text, /llm\.oneshot/);
     m.hermes.missing = false;
@@ -261,7 +261,7 @@ describe('Mails: the thread\'s own chat (ADR 0046)', () => {
     assert.equal(c.defaultChecked, true);
     assert.ok(c.itemFeedback.placeholder);
     assert.equal(c.note, undefined, 'the feedback box for the whole mail is gone');
-    assert.equal(c.buttons, undefined, 'no "Do it with Hermes", no button per action');
+    assert.equal(c.buttons, undefined, 'no "Do it with Ace", no button per action');
     assert.deepEqual(c.items.map((x) => [x.id, x.title, x.button, x.status]), [['a0', 'Book the table', undefined, undefined], ['a1', 'Add it to the calendar', undefined, undefined], ['a2', 'Tell the team', undefined, undefined]]);
     assert.deepEqual(quick(d).buttons.map((b) => [b.action, b.style]), [['send', 'primary'], ['approve', 'secondary'], ['archive', 'ghost'], ['done', 'ghost']]);
     assert.ok(quick(d).buttons[0].confirm, 'sending asks first');
@@ -301,14 +301,14 @@ describe('Mails: the thread\'s own chat (ADR 0046)', () => {
     // The edited draft is the thread's draft now; Hermes works, the card is Doing (never Done by itself).
     assert.equal(draftOf(await m.detail('t1')).value.body, 'Gladly, see you then.');
     assert.equal(await m.column('t1'), 'doing');
-    assert.ok((await m.badges('t1')).includes('Hermes works …'));
+    assert.ok((await m.badges('t1')).includes('Ace works …'));
     assert.equal(chat(await m.detail('t1')).sessionId, 'hidden-1');
     // Nothing ran in the mailbox, no gateway call but the analysis.
     assert.deepEqual([...new Set(m.hermes.methods)], ['llm.oneshot']);
     assert.deepEqual(m.fake.calls.filter((c) => c.method !== 'GET'), []);
     await turnEnds(m, 'hidden-1');
     assert.equal(await m.column('t1'), 'waiting');
-    assert.ok((await m.badges('t1')).includes('Hermes replied'));
+    assert.ok((await m.badges('t1')).includes('Ace replied'));
   });
 
   test('just writing works the same; later messages carry only what changed since; markers inside the mail removed', async () => {
@@ -348,7 +348,7 @@ describe('Mails: the thread\'s own chat (ADR 0046)', () => {
     let d = await m.detail('t1');
     assert.equal(draftOf(d).value.body, 'Dear Alex, the Italian place at noon.');
     assert.equal(draftOf(d).value.to, before.to, 'fields not in the block stay');
-    assert.match(draftOf(d).changed.label, /^Changed by Hermes/);
+    assert.match(draftOf(d).changed.label, /^Changed by Ace/);
     assert.equal(draftOf(d).changed.undo.action, 'draft-undo');
     assert.deepEqual(checklist(d).items.map((x) => [x.status, x.statusNote]), [['done', 'Booked for 12:00'], [undefined, undefined], ['needs_you', undefined]]);
     assert.equal(await m.column('t1'), 'waiting');
@@ -515,7 +515,7 @@ describe('Mails and the mailbox', () => {
     assert.deepEqual((await m.card('t1')).badges.filter((b) => b.tone === 'default').map((b) => b.label).sort(), ['Customers', 'Private']);
     const facts = (await m.detail('t1')).sections.find((x) => x.type === 'facts').items;
     assert.equal(facts.find((f) => f.label === 'Labels').value, 'Private, Customers');
-    assert.equal(facts.find((f) => f.label === 'Labels set by Hermes').value, 'Customers');
+    assert.equal(facts.find((f) => f.label === 'Labels set by Ace').value, 'Customers');
     // A new analysis picks otherwise: its own label goes, yours stays, the new one is set.
     pick = { t1: ['Invoices'], t2: ['Invoices'] };
     await m.h('POST', '/api/plugins/mails/items/t1/actions/revise', { input: { feedback: 'again' } });

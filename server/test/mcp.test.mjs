@@ -111,7 +111,7 @@ test('a profile no Agentbox serves: the tools say so instead of showing another 
     assert.equal((await c.listTools()).tools.length, 16);
     const r = await c.callTool({ name: 'board_list', arguments: {} });
     assert.ok(r.isError);
-    assert.match(text(r), /no Agentbox serves the board of Hermes profile "work"/);
+    assert.match(text(r), /no Agentbox serves the board of profile "work"/);
   } finally { await c.close(); fs.rmSync(path.join(hermesHome, 'profiles'), { recursive: true, force: true }); }
 });
 

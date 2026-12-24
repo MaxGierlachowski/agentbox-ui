@@ -7,6 +7,13 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Backend changed.**
+
+- **The assistant is called Ace everywhere.** The word "Hermes" is gone from every text a user sees: web, phone, car
+  and desktop app, notifications, plugins, error messages, the demo and the store listings (new title *Agentbox: AI
+  Agent Board*). Texts about the product say *Agentbox*, texts about the assistant say *Ace*, and it introduces
+  itself that way. Commands, paths, settings and stored data keep their names
+  ([docs/legacy-identifiers.md](docs/legacy-identifiers.md#the-word-hermes)).
 - **The phone app says when an update is there** ([docs/app-updates.md](docs/app-updates.md)). Installed from Google
   Play: Google's own update dialog, then an offer to restart. From TestFlight or the App Store: *Update verfügbar* with
   *Aktualisieren* (opens the app there) and *Später* (quiet for a day, per version). Asked only in a quiet moment, never

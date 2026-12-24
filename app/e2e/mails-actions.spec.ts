@@ -26,7 +26,7 @@ test('desktop: the actions as one card, ticked to start; no button per action, G
   await expect(c).toContainText('Vorgeschlagene Aktionen')
   await expect(c.getByRole('checkbox')).toHaveCount(3)
   for (const name of ['Mittwoch vormittag zusagen', 'Termin im Kalender eintragen', 'Tom um die Quartalszahlen vorab bitten']) await expect(box(page, name)).toBeChecked()
-  await expect(c.getByRole('button', { name: /Mit Hermes erledigen|Chat öffnen/ })).toHaveCount(0)
+  await expect(c.getByRole('button', { name: /Mit Ace erledigen|Chat öffnen/ })).toHaveCount(0)
   await expect(detail(page).getByTestId('plugin-checklist-note')).toHaveCount(0)
   await expect(detail(page).getByTestId('item-go')).toHaveText('Go')
   // Unticking: by the box or by the row's text.

@@ -91,7 +91,7 @@ export function jsonOf(text) {
       if (v && typeof v === 'object' && !Array.isArray(v)) return v;
     } catch { /* below */ }
   }
-  throw new MailError('ai_error', 'Hermes returned no JSON proposal');
+  throw new MailError('ai_error', 'Ace returned no JSON proposal');
 }
 
 const clip = (v, n) => { const s = v == null ? '' : String(v); return s.length <= n ? s : `${s.slice(0, n - 1)}…`; };
@@ -123,12 +123,12 @@ export function parseProposal(text, labels = []) {
 
 /** ctx.hermes.complete with the plugin's errors: away (offline, a Hermes without llm.oneshot) or a failure. */
 async function complete(ctx, req) {
-  if (!ctx.hermes.connected()) throw new MailError('offline', 'Hermes gateway not connected');
+  if (!ctx.hermes.connected()) throw new MailError('offline', 'Agentbox gateway not connected');
   try {
     return (await ctx.hermes.complete({ task: TASK, timeoutMs: TIMEOUT_MS, ...req })).text;
   } catch (err) {
     const msg = String(err?.message || err);
-    if (err?.code === -32601 || /unknown method|method not found|-32601/i.test(msg)) throw new MailError('hermes_old', `Hermes has no llm.oneshot: update Hermes (${msg.slice(0, 200)})`);
+    if (err?.code === -32601 || /unknown method|method not found|-32601/i.test(msg)) throw new MailError('hermes_old', `this Agentbox version has no llm.oneshot: update Agentbox (${msg.slice(0, 200)})`);
     if (/not connected|connection closed/i.test(msg)) throw new MailError('offline', msg);
     throw new MailError('ai_error', msg.slice(0, 500));
   }

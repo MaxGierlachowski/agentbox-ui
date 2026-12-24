@@ -68,7 +68,7 @@ function StagedSummary({ s }: { s: PluginStaged }) {
             <Text className="font-mono text-meta text-muted-foreground">{c}</Text>
           </View>
         ))}
-        {s.requires.hermesPlugins.length > 0 && <Text className="text-xs text-muted-foreground">{t('Braucht in Hermes: {list}', { list: s.requires.hermesPlugins.join(', ') })}</Text>}
+        {s.requires.hermesPlugins.length > 0 && <Text className="text-xs text-muted-foreground">{t('Braucht diese Erweiterungen: {list}', { list: s.requires.hermesPlugins.join(', ') })}</Text>}
         {!!s.consentNote && <Text className="text-xs text-muted-foreground">{s.consentNote}</Text>}
       </View>
       {s.existing && (

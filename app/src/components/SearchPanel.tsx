@@ -67,7 +67,7 @@ function HitRow({ hit: { session: s, hit }, query, selected, palette }: { hit: S
         </View>
         {!!hit?.snippet && (
           <Text className={cn('mt-1 text-muted-foreground', palette ? 'text-xs leading-5' : 'text-dense')} numberOfLines={2}>
-            <Text className="font-medium text-foreground/70">{hit.role === 'user' ? t('Du') : hit.role === 'event' ? t('Event') : 'Hermes'}: </Text>
+            <Text className="font-medium text-foreground/70">{hit.role === 'user' ? t('Du') : hit.role === 'event' ? t('Event') : 'Ace'}: </Text>
             <Marked text={hit.snippet} />
           </Text>
         )}

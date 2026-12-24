@@ -45,7 +45,7 @@ export function limitText(l: SessionLimit, now = Date.now()) {
   if (l.state === 'resuming') {
     const title = t('Limit vorbei, die Arbeit geht weiter')
     const body = hermes
-      ? t('Das Limit ist vorbei: Hermes setzt den Chat fort. Der Hinweis verschwindet, sobald die Arbeit läuft.')
+      ? t('Das Limit ist vorbei: Ace setzt den Chat fort. Der Hinweis verschwindet, sobald die Arbeit läuft.')
       : t('Das Limit ist vorbei: „{agent}“ wird fortgesetzt. Der Hinweis verschwindet, sobald die Arbeit läuft.', { agent: l.agentTitle })
     return { short: t('Limit vorbei · geht weiter'), title, body, header: t('Weiter'), tip: `${title} · ${l.text}` }
   }
@@ -54,7 +54,7 @@ export function limitText(l: SessionLimit, now = Date.now()) {
   const short = at ? t('Limit erreicht · frei ab {when}', { when: atTime(l.resetAt!, now) }) : due ? t('Limit erreicht · gleich frei') : t('Limit erreicht')
   const title = at ? t('Limit erreicht · frei ab {when}', { when: at }) : due ? t('Limit erreicht · gleich frei') : t('Limit erreicht')
   const body = hermes
-    ? t('Hermes ist mit den Modell-Zugängen dieses Chats ins Nutzungslimit gelaufen. Sobald einer wieder frei ist, geht der Chat automatisch weiter und dieser Hinweis verschwindet. Bis dahin bleibt die Karte in Doing, du musst nichts tun.')
+    ? t('Ace ist mit den Modell-Zugängen dieses Chats ins Nutzungslimit gelaufen. Sobald einer wieder frei ist, geht der Chat automatisch weiter und dieser Hinweis verschwindet. Bis dahin bleibt die Karte in Doing, du musst nichts tun.')
     : t('„{agent}“ ist{account} ins Nutzungslimit gelaufen. Sobald der Account wieder frei ist oder die Arbeit auf einem anderen Account weiterläuft, geht es automatisch weiter und dieser Hinweis verschwindet. Bis dahin bleibt die Karte in Doing, du musst nichts tun.', { agent: l.agentTitle, account })
   return { short, title, body, header: l.resetAt && at ? atTime(l.resetAt, now) : t('Limit'), tip: `${title} · ${l.text}` }
 }

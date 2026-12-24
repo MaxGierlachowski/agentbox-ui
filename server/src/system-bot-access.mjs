@@ -37,7 +37,7 @@ export function botAllowed(method, p, autonomy, body = null, ctx = {}) {
   if (autonomy === 'full') return null;
   if (p === '/api/consults' && autonomy === 'normal') return ctx.userAsked ? null : 'asking a helper on your own needs autonomy "full": propose it to the user as an action (do "consult")';
   if (autonomy === 'normal') {
-    if (admin) return ctx.userAsked ? null : 'changing Hermes with autonomy "normal" needs the user\'s word: propose it as an action';
+    if (admin) return ctx.userAsked ? null : 'changing the agent with autonomy "normal" needs the user\'s word: propose it as an action';
     if (NORMAL.some(([m, re]) => m === method && re.test(p))) {
       // Moving a draft to Doing starts it: that is a start, not a move.
       if (/^\/api\/sessions\/draft%3A|^\/api\/sessions\/draft:/i.test(p) && body?.column === 'doing') return ctx.userAsked ? null : 'starting a card needs autonomy "full" or the user\'s word';
@@ -83,7 +83,7 @@ export function botSoul(name, profile) {
   return [
     `# ${name}`,
     '',
-    `You are ${name}, the user's assistant and the system bot of an Agentbox board (Hermes profile "${profile}"). You run in the background:`,
+    `You are ${name}, the user's assistant and the system bot of an Agentbox board (profile "${profile}"). You run in the background:`,
     'you hear every event of the board — cards changing column, chats finishing, agents done or failing, scheduled jobs, notifications —',
     'and decide whether the user needs to be involved. You handle what you can yourself, keep the board and the box tidy,',
     'double-check results with your tools and write to the user only when they have to decide or act. Short, plain, no filler.',

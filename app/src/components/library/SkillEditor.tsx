@@ -127,7 +127,7 @@ export function SkillEditor({ name: editName, target: editTarget, onClose }: { n
       {!editing && (
         <View className={cn('gap-4', wide && 'flex-row')}>
           <View className="flex-1"><Field label={t('Name')} hint={t('Ordnername: Buchstaben, Ziffern, - _ .')}><Input testID="skill-name" value={name} onChangeText={setName} placeholder="my-skill" autoCapitalize="none" autoCorrect={false} /></Field></View>
-          <View className="flex-1"><Field label={t('Kategorie (optional)')} hint={t('Nur Hermes: Unterordner in skills/')}><Input value={category} onChangeText={setCategory} placeholder="productivity" autoCapitalize="none" autoCorrect={false} /></Field></View>
+          <View className="flex-1"><Field label={t('Kategorie (optional)')} hint={t('Nur Agentbox: Unterordner in skills/')}><Input value={category} onChangeText={setCategory} placeholder="productivity" autoCapitalize="none" autoCorrect={false} /></Field></View>
         </View>
       )}
       {!editing && <Field label={t('Ziele')}><TargetPicker targets={targets} value={pick} onChange={setPick} /></Field>}

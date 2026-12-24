@@ -53,7 +53,7 @@
       "dmg"
     ],
     "category": "DeveloperTool",
-    "shortDescription": "Kanban board for Hermes Agent sessions",
+    "shortDescription": "Kanban board for Ace and your coding agents",
     "copyright": "MIT licensed",
     "icon": [
       "icons/32x32.png",

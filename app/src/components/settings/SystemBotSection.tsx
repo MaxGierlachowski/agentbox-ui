@@ -91,8 +91,8 @@ export function logText(e: Pick<BotLogEntry, 'outcome' | 'reason' | 'message' | 
   const r = e.refusal
   if (!r) return [e.downgraded ? t(DOWNGRADED[e.downgraded] || e.downgraded) : '', e.reason || e.message || ''].filter(Boolean).join(' – ')
   const why = [r.detail, REFUSAL[r.code] ? t(REFUSAL[r.code]) : ''].filter(Boolean).join(' – ')
-  if (e.outcome === 'paused') return t('Läufe von {name} pausiert: Hermes hat sie mehrmals nacheinander abgelehnt ({code})', { name, code: r.code })
-  return why ? t('Hermes hat den Lauf abgelehnt ({code}): {why}', { code: r.code, why }) : t('Hermes hat den Lauf abgelehnt ({code})', { code: r.code })
+  if (e.outcome === 'paused') return t('Läufe von {name} pausiert: Agentbox hat sie mehrmals nacheinander abgelehnt ({code})', { name, code: r.code })
+  return why ? t('Agentbox hat den Lauf abgelehnt ({code}): {why}', { code: r.code, why }) : t('Agentbox hat den Lauf abgelehnt ({code})', { code: r.code })
 }
 const PROFILE: Record<SystemBotStatus['profile']['mode'], string> = { profile: 'Eigenes Profil', fallback: 'Ausweichmodus', off: 'Aus', pending: 'Wird angelegt' }
 
@@ -186,7 +186,7 @@ export function SystemBotSection() {
         {!!status.paused && bot.enabled && (
           <View className="mx-4 my-3" testID="bot-paused">
             <Notice tone="warning" icon={PauseCircle} title={t('{name} pausiert bis {time}', { name: bot.name, time: new Date(status.paused.until).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}>
-              <Text className={cn('text-warning-foreground', D ? 'text-xs' : 'text-sm')}>{t('Hermes hat {n} Läufe nacheinander abgelehnt ({code}){why}. Danach versucht er es wieder; eine Änderung an seinen Einstellungen, seinem Modell oder seinen Datenquellen startet ihn sofort.', { n: status.paused.count, code: status.paused.code, why: REFUSAL[status.paused.code] ? `: ${t(REFUSAL[status.paused.code])}` : '' })}</Text>
+              <Text className={cn('text-warning-foreground', D ? 'text-xs' : 'text-sm')}>{t('Agentbox hat {n} Läufe nacheinander abgelehnt ({code}){why}. Danach versucht er es wieder; eine Änderung an seinen Einstellungen, seinem Modell oder seinen Datenquellen startet ihn sofort.', { n: status.paused.count, code: status.paused.code, why: REFUSAL[status.paused.code] ? `: ${t(REFUSAL[status.paused.code])}` : '' })}</Text>
             </Notice>
           </View>
         )}
@@ -207,7 +207,7 @@ export function SystemBotSection() {
         {models && (
           <SettingRow label={t('Modell von {name}', { name: bot.name })} description={(
             <View className="gap-0.5">
-              <Text className="text-xs text-muted-foreground">{status.profile.mode === 'profile' ? t('Steht in seinem Hermes-Profil ({profile}); Standard = das Modell deines Profils', { profile: status.profile.name }) : t('Für seine Läufe; Standard = das Modell des Gateways')}</Text>
+              <Text className="text-xs text-muted-foreground">{status.profile.mode === 'profile' ? t('Steht in seinem Profil ({profile}); Standard = das Modell deines Profils', { profile: status.profile.name }) : t('Für seine Läufe; Standard = das Modell des Gateways')}</Text>
               {/* Settings → Agents (ADR 0040) edits the same value, next to the other profiles' models. */}
               {status.profile.mode === 'profile' && (
                 <Pressable onPress={() => showSettings('agents')} accessibilityRole="link" testID="bot-model-agents-link">
@@ -267,7 +267,7 @@ export function SystemBotSection() {
         )}
       </SettingsGroup>
 
-      <SettingsGroup title={t('Fragen an andere Agents')} description={t('Fehlt {name} eine Auskunft, fragt er im Hintergrund ein anderes Hermes-Profil, ohne Karte und ohne Chat. Der Helfer liest nur; will er etwas ändern, landet die Freigabe bei dir in der Inbox. „Voll“: er fragt selbst, „Normal“: nur auf deinen Wunsch, „Vorsichtig“: nie.', { name: bot.name })} testID="bot-consult-limits">
+      <SettingsGroup title={t('Fragen an andere Agents')} description={t('Fehlt {name} eine Auskunft, fragt er im Hintergrund ein anderes Profil, ohne Karte und ohne Chat. Der Helfer liest nur; will er etwas ändern, landet die Freigabe bei dir in der Inbox. „Voll“: er fragt selbst, „Normal“: nur auf deinen Wunsch, „Vorsichtig“: nie.', { name: bot.name })} testID="bot-consult-limits">
         <SettingRow label={t('Fragen pro Tag')} description={t('0 schaltet sie ab')}>
           <NumberField value={bot.consult.perDay} onSave={(perDay) => setConsult({ perDay })} testID="bot-consult-per-day" />
         </SettingRow>
@@ -285,14 +285,14 @@ export function SystemBotSection() {
         </SettingRow>
       </SettingsGroup>
 
-      <SettingsGroup title={t('Profil und Gedächtnis')} description={t('{name} läuft in einem eigenen Hermes-Profil mit eigener SOUL, eigenem Gedächtnis und eigenen Skills. Dein Gedächtnis und deine Skills sind nicht darin.', { name: bot.name })} testID="bot-profile-group">
+      <SettingsGroup title={t('Profil und Gedächtnis')} description={t('{name} läuft in einem eigenen Profil mit eigener SOUL, eigenem Gedächtnis und eigenen Skills. Dein Gedächtnis und deine Skills sind nicht darin.', { name: bot.name })} testID="bot-profile-group">
         {!!status.migration && (
           <SettingRow testID="bot-migration-note"
             label={<Text className="text-xs text-muted-foreground">{t('Seit {version} hat {name} ein eigenes Gedächtnis und eigene Skills: {m} Einträge und {s} Skills aus deinem Profil liegen in {backup}.', { version: status.migration.version, name: bot.name, m: status.migration.memoryRemoved, s: status.migration.skillsMoved, backup: status.migration.backup || '' })}</Text>}>
             <Button variant="ghost" size="icon" onPress={() => withStatus(dismissBotMigrationNote())} accessibilityLabel={t('Hinweis ausblenden')} testID="bot-migration-dismiss"><Icon as={X} size={14} tone="muted-foreground" /></Button>
           </SettingRow>
         )}
-        <SettingRow label={t('Hermes-Profil')} description={status.profile.error || undefined}>
+        <SettingRow label={t('Profil')} description={status.profile.error || undefined}>
           <Text className={cn('font-mono text-muted-foreground', D ? 'text-xs' : 'text-sm')} testID="bot-profile">{status.profile.name}</Text>
           <Badge variant={status.profile.mode === 'profile' ? 'success' : status.profile.mode === 'fallback' ? 'warning' : 'muted'} size="sm"><Text>{t(PROFILE[status.profile.mode])}</Text></Badge>
         </SettingRow>
@@ -311,9 +311,9 @@ export function SystemBotSection() {
 
       <SettingsGroup
         title={t('Skills von {name}', { name: bot.name })}
-        description={t('Hermes schaut nach Gesprächen mit dir und nach deinem Feedback auf das Gesagte zurück und legt dabei Skills an oder passt sie an. Die nächsten Läufe von {name} laden sie.', { name: bot.name })}
+        description={t('Agentbox schaut nach Gesprächen mit dir und nach deinem Feedback auf das Gesagte zurück und legt dabei Skills an oder passt sie an. Die nächsten Läufe von {name} laden sie.', { name: bot.name })}
         testID="bot-skills"
-        footer={status.inheritedSkills ? <Text className="px-1 text-xs text-muted-foreground">{t('Dazu {n} geerbte Skills (von Hermes mitgebracht, nicht von {name} angelegt)', { n: status.inheritedSkills, name: bot.name })}</Text> : undefined}
+        footer={status.inheritedSkills ? <Text className="px-1 text-xs text-muted-foreground">{t('Dazu {n} geerbte Skills (von Agentbox mitgebracht, nicht von {name} angelegt)', { n: status.inheritedSkills, name: bot.name })}</Text> : undefined}
       >
         {!status.skills?.length && <SettingRow label={t('Noch keine eigenen Skills')} />}
         {(status.skills || []).map((sk) => (
@@ -323,7 +323,7 @@ export function SystemBotSection() {
         ))}
       </SettingsGroup>
 
-      <SettingsGroup title={t('Gedächtnis')} description={t('Was {name} sich in seinem Hermes-Gedächtnis gemerkt hat. Entferne Einträge, die nicht mehr stimmen.', { name: bot.name })} testID="bot-memory">
+      <SettingsGroup title={t('Gedächtnis')} description={t('Was {name} sich in seinem Gedächtnis gemerkt hat. Entferne Einträge, die nicht mehr stimmen.', { name: bot.name })} testID="bot-memory">
         {!(status.memoryEntries || []).length && <SettingRow label={t('Noch leer')} />}
         {(status.memoryEntries || []).map((e) => (
           <SettingRow key={e.id} label={<Text selectable className={cn(D ? 'text-dense' : 'text-touch')} testID={`bot-memory-${e.id}`}>{e.text}</Text>}>

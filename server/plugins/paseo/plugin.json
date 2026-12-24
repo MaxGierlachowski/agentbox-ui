@@ -3,7 +3,7 @@
   "name": "Paseo",
   "version": "1.0.0",
   "apiVersion": 1,
-  "description": "The coding agents of a Paseo daemon next to the Hermes chats that started or steer them: agent chips on the cards, their timelines, permissions answered from the inbox, done/failed/limit events and pushes, usage limits with the Claude account pool (paseo-multi-account), and the Claude accounts of Paseo's providers in Skills & MCPs. Empty settings fall back to the environment (PASEO_*, AGENTBOX_UI_PASEO_*, AGENTBOX_UI_ACCOUNTS_CMD).",
+  "description": "The coding agents of a Paseo daemon next to the chats that started or steer them: agent chips on the cards, their timelines, permissions answered from the inbox, done/failed/limit events and pushes, usage limits with the Claude account pool (paseo-multi-account), and the Claude accounts of Paseo's providers in Skills & MCPs. Empty settings fall back to the environment (PASEO_*, AGENTBOX_UI_PASEO_*, AGENTBOX_UI_ACCOUNTS_CMD).",
   "icon": "bot",
   "capabilities": [
     "host.agents",
@@ -17,8 +17,8 @@
     {
       "key": "profiles",
       "type": "string[]",
-      "label": "Hermes profiles",
-      "description": "Profiles that get paseo-mcp, the bridge and the skill (default for the Hermes home, else the profile name). Empty: all, also ones added later."
+      "label": "Profiles",
+      "description": "Profiles that get paseo-mcp, the bridge and the skill (default for the main home, else the profile name). Empty: all, also ones added later."
     },
     {
       "key": "source",
@@ -134,5 +134,5 @@
       "description": "Optional bookkeeping (agent id → goal, phase, kind), read only. Empty: PASEO_OPS_FILE, else <HERMES_HOME>/ops-loop/paseo.json."
     }
   ],
-  "consentNote": "Switched on, Agentbox sets up every Hermes profile you choose (default: all, also ones added later) to use Paseo hands-off: mcp_servers.paseo (paseo-mcp over stdio), the Hermes plugin hermes-paseo-bridge (installed with the hermes CLI, with allow_gateway_injection) and the skill paseo-orchestration. Each config.yaml is backed up to config.yaml.bak before its first change. Switched off, exactly these entries are removed again; entries you had made yourself stay. Paseo itself is only changed when you press \"Set up\" on a step of the plugin's settings: that installs the Paseo plugins paseo-mcp or paseo-multi-account (paseo plugin install, from GitHub). Settings → Paseo (shown while the plugin is on) changes Paseo's own configuration when you use it: providers on/off, default and custom models, agent switches, through Paseo's config API, with a backup of its config.json and undo."
+  "consentNote": "Switched on, Agentbox sets up every profile you choose (default: all, also ones added later) to use Paseo hands-off: mcp_servers.paseo (paseo-mcp over stdio), the plugin hermes-paseo-bridge (installed with the agent CLI, with allow_gateway_injection) and the skill paseo-orchestration. Each config.yaml is backed up to config.yaml.bak before its first change. Switched off, exactly these entries are removed again; entries you had made yourself stay. Paseo itself is only changed when you press \"Set up\" on a step of the plugin's settings: that installs the Paseo plugins paseo-mcp or paseo-multi-account (paseo plugin install, from GitHub). Settings → Paseo (shown while the plugin is on) changes Paseo's own configuration when you use it: providers on/off, default and custom models, agent switches, through Paseo's config API, with a backup of its config.json and undo."
 }

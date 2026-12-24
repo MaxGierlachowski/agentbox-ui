@@ -1,7 +1,7 @@
 // Server-side texts (card activity lines, notes sent to the agent). AGENTBOX_UI_LANG=en|de, default en.
 const T = {
   en: {
-    agentBlocked: '{label} agent "{title}" is waiting for a permission – Hermes or you decide',
+    agentBlocked: '{label} agent "{title}" is waiting for a permission – Ace or you decide',
     sourceRunningList: '{label} running ({n}): {titles}',
     sourceRunning: '{label} running ({n})',
     agentsRunningList: 'Agents running ({n}): {titles}',
@@ -34,7 +34,7 @@ const T = {
     denied: 'Approval denied',
     answered: 'Answer received',
     nApproval: 'Approval needed',
-    nClarify: 'Hermes has a question',
+    nClarify: 'Ace has a question',
     nDone: 'Done',
     nSnoozeOver: 'Back from snooze',
     snoozeOver: 'Snooze over: the card is back on the board.',
@@ -43,8 +43,8 @@ const T = {
     nLapsed: 'Approval ran out, nothing was executed',
     askAgainOpen: 'The helper is still working on this question. Try again in a moment.',
     askAgainNot: 'Not asked again: {error}',
-    botPausedTitle: '{name} paused: Hermes refuses his runs',
-    botPausedText: 'Hermes refused {n} runs of {name} in a row ({code}). His runs pause for {min} minutes and then start again; a change to his settings or his profile starts them right away. Details: Settings → {name} → Log.',
+    botPausedTitle: '{name} paused: Agentbox refuses his runs',
+    botPausedText: 'Agentbox refused {n} runs of {name} in a row ({code}). His runs pause for {min} minutes and then start again; a change to his settings or his profile starts them right away. Details: Settings → {name} → Log.',
     snoozeOverChat: 'Snooze over: the message is back in the Chat tab.',
     updateTitle: 'Agentbox {version} is available',
     updateText: 'This backend runs {current}. To update it, run `node bin/agentbox-ui.mjs update` in {root}: it moves the checkout to {tag}, installs, builds and restarts the backend. Release notes: {url}',
@@ -60,7 +60,7 @@ const T = {
     nDeny: 'Deny …',
   },
   de: {
-    agentBlocked: '{label}-Agent „{title}“ wartet auf Freigabe – Hermes oder du entscheidest',
+    agentBlocked: '{label}-Agent „{title}“ wartet auf Freigabe – Ace oder du entscheidest',
     sourceRunningList: '{label} läuft ({n}): {titles}',
     sourceRunning: '{label} läuft ({n})',
     agentsRunningList: 'Agents laufen ({n}): {titles}',
@@ -93,7 +93,7 @@ const T = {
     denied: 'Freigabe abgelehnt',
     answered: 'Antwort erhalten',
     nApproval: 'Freigabe nötig',
-    nClarify: 'Rückfrage von Hermes',
+    nClarify: 'Rückfrage von Ace',
     nDone: 'Fertig',
     nSnoozeOver: 'Snooze vorbei',
     snoozeOver: 'Snooze vorbei: Die Karte ist wieder auf dem Board.',
@@ -102,8 +102,8 @@ const T = {
     nLapsed: 'Freigabe abgelaufen, nichts wurde ausgeführt',
     askAgainOpen: 'Der Helfer arbeitet noch an dieser Frage. Versuch es gleich noch einmal.',
     askAgainNot: 'Nicht noch einmal gefragt: {error}',
-    botPausedTitle: '{name} pausiert: Hermes lehnt seine Läufe ab',
-    botPausedText: 'Hermes hat {n} Läufe von {name} nacheinander abgelehnt ({code}). Seine Läufe pausieren {min} Minuten und starten dann wieder; eine Änderung an seinen Einstellungen oder seinem Profil startet sie sofort. Details: Einstellungen → {name} → Log.',
+    botPausedTitle: '{name} pausiert: Agentbox lehnt seine Läufe ab',
+    botPausedText: 'Agentbox hat {n} Läufe von {name} nacheinander abgelehnt ({code}). Seine Läufe pausieren {min} Minuten und starten dann wieder; eine Änderung an seinen Einstellungen oder seinem Profil startet sie sofort. Details: Einstellungen → {name} → Log.',
     snoozeOverChat: 'Snooze vorbei: Die Nachricht ist wieder im Chat-Tab.',
     updateTitle: 'Agentbox {version} ist verfügbar',
     updateText: 'Dieses Backend läuft mit {current}. Zum Aktualisieren `node bin/agentbox-ui.mjs update` in {root} ausführen: Es holt {tag}, installiert, baut und startet das Backend neu. Release Notes: {url}',
@@ -125,3 +125,5 @@ export const setLang = (l) => { lang = T[l] ? l : 'en'; };
 /** The backend's language (AGENTBOX_UI_LANG): plugins' host parts translate their own texts with it. */
 export const getLang = () => lang;
 export const t = (key, vars = {}) => (T[lang][key] ?? T.en[key] ?? key).replace(/\{(\w+)\}/g, (_, k) => String(vars[k] ?? ''));
+/** A message of the agent gateway or its CLI in the product's words; commands, paths and variables stay as they are. */
+export const productText = (text) => text.replace(/(?<![\w/.$-])Hermes(?: Agent)?(?![\w/.-])/g, 'Agentbox');

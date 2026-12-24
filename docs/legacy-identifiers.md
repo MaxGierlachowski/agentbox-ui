@@ -7,8 +7,15 @@ but kept the identifiers below. Changing them would make the desktop app and the
 new apps instead of updates and lose their pairing and settings, or break existing setups. Leave them
 as they are.
 
-"Hermes" on its own is not part of this list: it names [Hermes Agent](https://hermes-agent.nousresearch.com)
-(the gateway, profiles, sessions, `HERMES_HOME`, "Mit Hermes erledigen") and stays.
+## The word "Hermes"
+
+It names [Hermes Agent](https://hermes-agent.nousresearch.com), the agent under the hood (gateway, profiles,
+sessions, `HERMES_HOME`). Code, comments and these docs use it; **texts a user sees do not**: the product is
+**Agentbox**, the assistant is **Ace**. That covers the UI, notifications, plugin texts, errors of the backend
+(`productText` in `server/src/i18n.mjs` rewrites what the gateway and its CLI answer), prompts, the car and desktop
+app and the store listings. `app/test/product-name.test.ts` checks it. Exceptions: commands and paths a user has to
+type (`hermes gateway restart`, `~/.hermes`), and the places that must say what the app works with (privacy policy,
+review notes, licence notices, the requirements and the disclaimer on the website).
 
 ## Kept on purpose
 

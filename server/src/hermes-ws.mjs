@@ -157,7 +157,7 @@ export class HermesGateway extends EventEmitter {
   // sibling's session: `prompt.submit` is refused with permission_denied, `session.info` with not_found. So a
   // call about a session that lives in another profile names that profile, every time.
   call(method, params = {}, timeoutMs = 30000) {
-    if (!this.connected) return Promise.reject(new Error('Hermes gateway not connected'));
+    if (!this.connected) return Promise.reject(new Error('Agentbox gateway not connected'));
     const scoped = typeof params?.session_id === 'string' && params.profile === undefined ? this.sessionProfile(params.session_id) : null;
     if (scoped) params = { ...params, profile: scoped };
     const id = this.nextId++;
