@@ -7,11 +7,18 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-**App only** (no backend change).
-
 - **What's new in Settings → About.** Every version since 0.1.0 with what it added, what can be configured since then
   (and where) and what it fixed, in German and English. The newest one is open. The texts are in
   `app/src/lib/changelog.ts`; a release without its entry there fails the app's tests.
+- **The phone app says when an update is there** ([docs/app-updates.md](docs/app-updates.md)). Installed from Google
+  Play: Google's own update dialog, then an offer to restart. From TestFlight or the App Store: *Update verfügbar* with
+  *Aktualisieren* (opens the app there) and *Später* (quiet for a day, per version). Asked only in a quiet moment, never
+  over the pairing, onboarding, camera or unsent input. APKs from GitHub, web and desktop are unchanged. After a
+  TestFlight upload the new workflow `testflight-feed.yml` announces the build once Apple has processed it. Privacy
+  policy updated.
+- **Shared logic comes from `@mxgi/app-kit`** ([app-kit](https://github.com/MaxGierlachowski/app-kit), MIT): the queue of the
+  usage data, the client of the support chat and the update prompts, the same code as in the maintainer's other apps.
+  Nothing changes for users, and saved answers stay.
 
 ## 0.22.0 – 2026-12-24
 

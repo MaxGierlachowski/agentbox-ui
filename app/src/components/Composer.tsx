@@ -23,6 +23,7 @@ import { haptic } from '@/lib/haptics'
 import { toast } from '@/lib/store'
 import { isWebDesktop, useComposerKeys } from '@/lib/web-input'
 import { CameraCapture } from './CameraCapture'
+import { withSystemUi } from '@/lib/busy'
 import { PermissionNotice } from './PermissionNotice'
 import type { PermissionKind } from '@/lib/permissions'
 import { shadow } from '@/lib/shadow'
@@ -34,7 +35,7 @@ export async function pickImage(source: 'library' | 'camera'): Promise<Picked[]>
   const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : { granted: true }
   if (!perm.granted) return []
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], base64: true, quality: 0.75, allowsMultipleSelection: source === 'library', selectionLimit: 4 }
-  const r = source === 'camera' ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts)
+  const r = await withSystemUi(() => (source === 'camera' ? ImagePicker.launchCameraAsync(opts) : ImagePicker.launchImageLibraryAsync(opts)))
   if (r.canceled) return []
   return r.assets.filter((a) => a.base64).map((a) => ({ uri: a.uri, upload: { name: a.fileName || 'image.jpg', type: a.mimeType || 'image/jpeg', data: a.base64! } }))
 }

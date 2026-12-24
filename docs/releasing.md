@@ -209,6 +209,8 @@ Uploads need Xcode 26+ with the iOS 26 SDK (Apple's rule since 2026-04-28).
 uploaded to TestFlight for a tag `app-v*` or a manual start. It needs the variable `APPLE_TEAM_ID` and the secrets
 `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (team key with the Admin role, so Xcode manages certificates and
 profiles itself). The CI uses the workflow run number as `CFBundleVersion`, not `version.json`.
+After an upload `.github/workflows/testflight-feed.yml` waits for Apple and announces the build to installed TestFlight
+copies ([app-updates.md](app-updates.md#testflight-file)); keep the workflow name `iOS`, it listens to it.
 
 ### EAS (Expo's cloud builder, optional)
 

@@ -5,9 +5,9 @@ import { AppState, Platform } from 'react-native'
 import { router } from 'expo-router'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
+import { createChatwoot, lastReplyId, UnknownContact, type ChatMessage } from '@mxgi/app-kit/chatwoot'
 import { t } from './i18n'
 import { toastAction } from './store'
-import { supportApi, UnknownContact, type SupportMessage } from './support-api'
 
 /** A fork points this at its own Chatwoot API inbox, or sets it to '' to leave the support chat out. */
 const INBOX_URL = process.env.EXPO_PUBLIC_SUPPORT_INBOX_URL
@@ -17,12 +17,14 @@ export const SUPPORT_PRIVACY_URL = 'https://maxgierlachowski.github.io/agentbox-
 
 const CONTACT_KEY = 'hk_support_contact'
 const READ_KEY = 'hk_support_read'
-const api = supportApi(INBOX_URL)
+// No server of ours in between, so no secret either: the inbox identifier is public, and the contact's random id
+// (returned once, kept on this device) is the key to its messages.
+const api = createChatwoot({ url: INBOX_URL })
 let chatOpen = false
 export const setSupportOpen = (open: boolean) => { chatOpen = open }
 
 /** All messages, oldest first; [] before the first message (without asking the server). */
-export async function loadSupport(): Promise<SupportMessage[]> {
+export async function loadSupport(): Promise<ChatMessage[]> {
   const contact = await AsyncStorage.getItem(CONTACT_KEY)
   if (!contact) return []
   try {
@@ -35,7 +37,7 @@ export async function loadSupport(): Promise<SupportMessage[]> {
 }
 
 async function createContact() {
-  const contact = await api.createContact('Agentbox', { app_version: String(Constants.expoConfig?.version || ''), platform: Platform.OS })
+  const contact = await api.createContact({ name: 'Agentbox', attributes: { app_version: String(Constants.expoConfig?.version || ''), platform: Platform.OS } })
   await AsyncStorage.setItem(CONTACT_KEY, contact)
   return contact
 }
@@ -50,13 +52,12 @@ export async function sendSupport(text: string) {
   }
 }
 
-const lastReply = (messages: SupportMessage[]) => messages.findLast((m) => m.fromTeam)?.id ?? 0
-export const markSupportRead = (messages: SupportMessage[]) => AsyncStorage.setItem(READ_KEY, String(lastReply(messages)))
+export const markSupportRead = (messages: ChatMessage[]) => AsyncStorage.setItem(READ_KEY, String(lastReplyId(messages)))
 
 let announced = 0
 async function checkReplies() {
   if (chatOpen) return
-  const last = lastReply(await loadSupport())
+  const last = lastReplyId(await loadSupport())
   if (last <= announced || last <= Number(await AsyncStorage.getItem(READ_KEY))) return
   announced = last
   toastAction(t('Neue Antwort vom Support'), 'info', { label: t('Öffnen'), run: () => router.push('/support') })

@@ -19,7 +19,7 @@ The web app, the desktop app and the backend send nothing (`app/src/lib/analytic
   changes the answer. Users who say no are missing in all numbers; downloads are in App Store Connect and the Play Console.
 - **Random id.** A yes creates a random UUID (`profileId` and `__deviceId`); a withdrawal deletes it, a new yes makes a
   new one. Never an account id, the iroh endpoint id, a push token or anything from the backend.
-- **Queue.** `track(name, props)` (`app/src/lib/analytics-core.ts`) queues an event and posts it to `${API}/track` with
+- **Queue.** `track(name, props)` ([`@mxgi/app-kit`](https://github.com/MaxGierlachowski/app-kit)) queues an event and posts it to `${API}/track` with
   the headers `openpanel-client-id` and `openpanel-client-secret`. Unsent events wait on the device (at most 300, only with
   consent) and go out with the next event or when the app comes back. `429` and `5xx` are retried, other refusals dropped.
 - **Device props** on every event: `release` ("0.21.0 (35)"), `country` (region of the language setting, not a
