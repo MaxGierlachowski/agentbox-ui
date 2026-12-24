@@ -1,0 +1,47 @@
+# Tells installed TestFlight copies of the app that a newer build is there (docs/app-updates.md). Runs after an upload
+# by ios.yml (a tag app-v* or a manual start), waits until Apple has processed the build, then writes
+# testflight.json to the branch `app-updates`. It builds and uploads nothing. No loop: pushes made with the workflow
+# token start no workflows. A workflow of its own, because the next push to main cancels a running ios.yml.
+# By hand: announce a build that testers got later (the build number in TestFlight).
+name: TestFlight feed
+
+on:
+  workflow_run:
+    workflows: [iOS]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Build number in TestFlight, e.g. 190
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  announce:
+    # Only runs of ios.yml that upload; pull requests and pushes to main just compile.
+    if: >-
+      vars.APPLE_TEAM_ID != '' && (github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event.workflow_run.event == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'app-v')))))
+    # On the job: the skipped runs of compile checks must not push a waiting announcement out of the queue.
+    concurrency:
+      group: testflight-feed
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      BUNDLE_ID: ${{ vars.AGENTBOX_UI_APP_ID || 'app.hermesui.mobile' }}
+      # ios.yml uses its run number as CFBundleVersion.
+      BUILD_NUMBER: ${{ inputs.build || github.event.workflow_run.run_number }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for Apple, then announce the build
+        if: env.ASC_KEY_P8 != ''
+        run: node .github/scripts/testflight-feed.mjs

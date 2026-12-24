@@ -10,6 +10,9 @@ GPL or AGPL code is included (`node-forge` is dual-licensed and used under BSD-3
 `@getpaseo/*` declare no license field in package.json; the Paseo project publishes them as
 Apache-2.0 (backend only, optional integration).
 
+Not open source: the Android app links Google's `com.google.android.play:app-update` (Play In-App Updates), under the
+Play Core Software Development Kit Terms of Service (https://developer.android.com/guide/playcore/license).
+
 | License | Packages |
 |---|---|
 | MIT | 807 |

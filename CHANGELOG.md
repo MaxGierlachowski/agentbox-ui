@@ -52,6 +52,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   sends nothing; web, desktop, development builds and forks never track. Privacy policy, store privacy answers and
   the iOS privacy manifest are updated; `ios.yml` and `android.yml` pass `ANALYTICS_URL` and the secret
   `ANALYTICS_CLIENT_SECRET` to the build.
+- **The phone app says when an update is there** ([docs/app-updates.md](docs/app-updates.md)). Installed from Google
+  Play: Google's own update dialog, then an offer to restart. From TestFlight or the App Store: *Update verfügbar* with
+  *Aktualisieren* (opens the app there) and *Später* (quiet for a day, per version). Asked only in a quiet moment, never
+  over the pairing, onboarding, camera or unsent input. APKs from GitHub, web and desktop are unchanged. After a
+  TestFlight upload the new workflow `testflight-feed.yml` announces the build once Apple has processed it. Privacy
+  policy updated.
 
 ## 0.20.0 – 2026-12-23
 

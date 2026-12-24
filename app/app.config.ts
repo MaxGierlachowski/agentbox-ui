@@ -21,6 +21,8 @@ const verifiedHost = env('AGENTBOX_UI_VERIFIED_LINK_HOST')
 const googleServices = env('GOOGLE_SERVICES_JSON') // FCM; without it push stays local-only
 const googleServicesPlist = env('GOOGLE_SERVICES_PLIST')
 const easProjectId = env('EAS_PROJECT_ID')
+// Where the newest TestFlight build is announced (docs/app-updates.md); without it TestFlight installs are not asked to update.
+const testflightFeed = env('AGENTBOX_UI_TESTFLIGHT_FEED')
 
 const CAMERA = 'Scan the pairing QR code and take photos for a chat.'
 const MICROPHONE = 'Dictate messages and record voice messages for your agent.'
@@ -140,6 +142,7 @@ const config: ExpoConfig = {
   // for static copies) replaces with the real prefix, so one build works at / and below any base path.
   experiments: { typedRoutes: true, reactCompiler: true, ...(env('AGENTBOX_UI_WEB_BASE') ? { baseUrl: env('AGENTBOX_UI_WEB_BASE') } : {}) },
   extra: {
+    ...(testflightFeed ? { testflightFeed } : {}),
     ...(easProjectId ? { eas: { projectId: easProjectId } } : {}),
   },
 }

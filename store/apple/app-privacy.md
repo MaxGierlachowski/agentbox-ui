@@ -27,6 +27,7 @@ answer is "No":
 | Cache (board, recent messages, media ≤ 200 MB), settings | app container on the device | No (on-device only) |
 | iroh endpoint id (random public key), IP address | the relay chosen by the user's backend (n0's public relays or the user's own) and n0's discovery service, to route encrypted packets | No: transport metadata processed in real time to deliver the connection; it does not reach the developer, and no partner of the developer receives it for any other purpose |
 | Demo mode | nothing leaves the device | No |
+| Update check ([docs/app-updates.md](../../docs/app-updates.md)) | App Store installs: Apple's lookup (itunes.apple.com); TestFlight installs: a public file on raw.githubusercontent.com | the request and its IP address, like any request; nothing about the user is added and the developer receives nothing |
 | Analytics, crash reporting, ads, attribution SDKs | no third-party SDK; after 0.20.0 the app's own opt-in usage data (below) | see [Usage data](#usage-data-builds-after-0200) |
 
 ### Support chat (builds after 0.17.4)

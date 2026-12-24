@@ -94,7 +94,7 @@ same key.
 
 Build-time settings come from `app/.env` (see [`.env.example`](../app/.env.example)):
 app name and id, URL scheme, pairing-link hosts, Apple team id, EAS project id, ABIs, foreground-service
-type, Firebase files. Version and build number: [`version.json`](../app/version.json).
+type, Firebase files, the TestFlight update file. Version and build number: [`version.json`](../app/version.json).
 
 ## Web and desktop builds
 
@@ -188,6 +188,11 @@ Store builds ask once whether they may send usage data to the developer's OpenPa
 `src/components/AnalyticsConsent.tsx`; switch in Settings → About). Nothing before a yes, a random id instead of any
 account or node id, never chat content. Web and desktop never track. Events, build configuration and the store privacy
 answers: [analytics.md](analytics.md).
+
+## Update prompts
+
+An app installed from Google Play, TestFlight or the App Store says when a newer version is there and takes the user to
+it. APKs from GitHub, debug builds, web and desktop are not part of it: [app-updates.md](app-updates.md).
 
 ## Cache
 

@@ -90,5 +90,7 @@ export function forget(key: string, prefix?: string[]) {
 }
 
 export const hasEdits = (key: string) => !!edits.get(key)?.size
+/** Any item has edits that are not sent (an app restart would lose them). */
+export const hasAnyEdits = () => edits.size > 0
 /** Tests only. */
 export const resetEdits = () => edits.clear()

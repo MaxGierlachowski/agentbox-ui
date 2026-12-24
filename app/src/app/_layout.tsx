@@ -27,6 +27,7 @@ import { SnoozeHost } from '@/components/snooze/Snooze'
 import { ItemActionsHost } from '@/components/archive/Archive'
 import { ErrorView } from '@/components/ErrorBoundary'
 import { AnalyticsConsent } from '@/components/AnalyticsConsent'
+import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -122,6 +123,7 @@ export default function RootLayout() {
               <NewVersionHint />
               <BackendVersionHint />
               <AnalyticsConsent />
+              <AppUpdatePrompt />
             </View>
           </ThemeProvider>
         </PlatformShell>
