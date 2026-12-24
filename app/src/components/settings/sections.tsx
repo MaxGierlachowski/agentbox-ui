@@ -6,15 +6,14 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Bot, BotMessageSquare, FolderKanban, Info, LayoutGrid, Palette, Smartphone, type LucideIcon } from 'lucide-react-native'
-import type { Device } from '@shared/types'
+import { Bell, Blocks, Bot, BotMessageSquare, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, type LucideIcon } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Segmented } from '@/components/ui/segmented'
 import { Kbd } from '@/components/ui/kbd'
 import { PermissionNotice } from '@/components/PermissionNotice'
-import { api, getBackend, libraryInfo, type ConnectionPath } from '@/lib/connection'
+import { getBackend, libraryInfo, type ConnectionPath } from '@/lib/connection'
 import { registerRemotePush, setupNotifications, testNotification } from '@/lib/notify'
 import { keepAliveMode, setKeepAliveMode, type KeepAliveMode } from '@/lib/keepalive'
 import { exitDemo, getState, setPrefs, unpair, useStore } from '@/lib/store'
@@ -26,13 +25,13 @@ import { isDesktop } from '@/lib/desktop'
 import { checkForUpdates, useAppUpdate } from '@/lib/desktop-update'
 import { supportEnabled } from '@/lib/support'
 import { analyticsAvailable, setAnalyticsConsent, useAnalyticsConsent } from '@/lib/analytics'
-import { SETTINGS_SECTIONS, isPluginSection, layoutFor, pluginSectionOf, type BuiltinSettingsSection, type SettingsSection } from '@/lib/nav'
+import { SETTINGS_SECTIONS, isPluginSection, layoutFor, pluginSectionOf, showSettings, type BuiltinSettingsSection, type SettingsSection } from '@/lib/nav'
 import type { PluginInfo } from '@shared/plugins'
 import { pluginIcon } from '@/lib/plugins'
 import { PluginSection } from './PluginSection'
 import { DETAIL_MODES, setDetailMode, useDetailMode } from '@/lib/detail-mode'
 import { detailModeLabel } from '@/components/DetailModeButton'
-import { relTime, t } from '@/lib/i18n'
+import { t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
 import { PluginsSection } from './PluginsSection'
@@ -40,6 +39,7 @@ import { ProjectsSection } from './ProjectsSection'
 import { SystemBotSection, botName, useBotName } from './SystemBotSection'
 import { AgentsSection } from './AgentsSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
+import { DevicesSection } from './DevicesSection'
 
 type SectionMeta = { label: string; description: string; icon: LucideIcon }
 export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
@@ -51,7 +51,9 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   // Settings → Agents (ADR 0040): the Hermes profiles and their default model.
   agents: { label: 'Agents', description: 'Die Hermes-Profile und ihr Standardmodell', icon: BotMessageSquare },
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
-  connection: { label: 'Verbindung & Geräte', description: 'Backend, Verbindungsweg und gekoppelte Geräte', icon: Smartphone },
+  // Settings → Devices (ADR 0048): the paired devices, pairing, renaming, removing.
+  devices: { label: 'Geräte', description: 'Gekoppelte Geräte, neues Gerät koppeln', icon: MonitorSmartphone },
+  connection: { label: 'Verbindung', description: 'Backend und Verbindungsweg dieses Geräts', icon: Network },
   plugins: { label: 'Plugins', description: 'Erweiterungen, die auf dem Backend laufen', icon: Blocks },
   about: { label: 'Über', description: 'Version, Support und Tastenkürzel', icon: Info },
 }
@@ -217,16 +219,9 @@ function useConnectionPath() {
   return path
 }
 
-function useDevices() {
-  const [r, setR] = useState<{ devices: Device[]; current: string | null } | null>(null)
-  useEffect(() => { api<{ devices: Device[]; current?: string | null }>('/api/remote').then((x) => setR({ devices: x.devices || [], current: x.current ?? null }), () => setR(null)) }, [])
-  return r
-}
-
 function ConnectionSection() {
   const demo = useStore((s) => s.demo)
   const path = useConnectionPath()
-  const devices = useDevices()
   const b = getBackend()
   const selected = path?.paths.find((p) => p.selected)
   const how = path ? `${path.kind === 'direct' ? t('direkt (UDP, Hole-Punching)') : path.kind === 'relay' ? t('über Relay') : '–'}${selected ? ` · ${selected.rttMs.toFixed(0)} ms` : ''}` : t('keine Verbindung')
@@ -240,15 +235,11 @@ function ConnectionSection() {
         <InfoRow label={t('Dieses Gerät')} value={b?.endpointId || '–'} mono />
         {!!b?.relayProblem() && <InfoRow label={t('Relay-Problem')} value={b.relayProblem()!} />}
       </SettingsGroup>
-      {!!devices?.devices.length && (
-        <SettingsGroup title={t('Gekoppelte Geräte')} description={t('Neue Geräte koppelst du auf dem Rechner des Backends (agentbox-ui pair).')} testID="settings-devices">
-          {devices.devices.map((d) => (
-            <SettingRow key={d.id} label={d.name} description={`${d.remote ? t('entfernt') : t('lokal')} · ${d.via} · ${t('zuletzt {when}', { when: relTime(d.lastSeen / 1000) || t('gerade') })}`}>
-              {d.id === devices.current && <Text className="text-xs text-muted-foreground">{t('dieses Gerät')}</Text>}
-            </SettingRow>
-          ))}
-        </SettingsGroup>
-      )}
+      <SettingsGroup title={t('Geräte')}>
+        <SettingRow label={t('Gekoppelte Geräte')} description={t('Neues Gerät koppeln, Geräte umbenennen oder entfernen')}>
+          <Button variant="outline" size="sm" onPress={() => showSettings('devices')} testID="connection-open-devices"><Text>{t('Öffnen')}</Text></Button>
+        </SettingRow>
+      </SettingsGroup>
       <SettingsGroup title={t('Kopplung')}>
         {demo ? (
           <SettingRow label={t('Demo-Modus')} description={t('Beispieldaten, kein Backend')}>
@@ -345,6 +336,7 @@ export function SectionContent({ section }: { section: SettingsSection }) {
       {section === 'bot' && <SystemBotSection />}
       {section === 'agents' && <AgentsSection />}
       {section === 'notifications' && <NotificationsSection />}
+      {section === 'devices' && <DevicesSection />}
       {section === 'connection' && <ConnectionSection />}
       {section === 'plugins' && <PluginsSection />}
       {section === 'about' && <AboutSection />}

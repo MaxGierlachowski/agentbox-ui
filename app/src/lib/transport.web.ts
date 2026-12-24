@@ -16,6 +16,7 @@ import { followEvents } from '@shared/live-stream'
 import type { Backend, ConnectionPath } from './connection'
 import { invoke, isDesktop, localBackend } from './desktop.web'
 import { parsePageConfig, type PageConfig } from './page-config'
+import { webDeviceName } from './device-name'
 
 /** base: path prefix of the backend behind a reverse proxy (e.g. /hermes on an agentbox), see connection.ts. */
 export type Target = { kind?: 'iroh'; endpointId: string; relayUrl?: string; base?: string } | { kind: 'http'; baseUrl: string; token: string } | { kind: 'origin' }
@@ -207,5 +208,5 @@ export async function closeTransport() {
 }
 
 export const isTransportError = (e: unknown) => e instanceof TransportError
-export const deviceName = () => `${isDesktop ? 'Desktop app' : 'Browser'} · Agentbox`
+export const deviceName = () => webDeviceName(typeof navigator === 'undefined' ? '' : navigator.userAgent, isDesktop)
 export const libraryInfo = () => (isDesktop ? 'Agentbox desktop (Tauri 2) · web transport' : 'Agentbox web (react-native-web) · fetch / iroh-fetch WASM')

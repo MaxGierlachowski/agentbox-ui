@@ -27,6 +27,8 @@ module.exports = {
         neutral: token('neutral'),
         // The backdrop behind a bottom sheet (bg-scrim/40).
         scrim: token('scrim'),
+        // A QR code's field and modules, the same in both schemes (components/devices/QrCode.tsx).
+        qr: { DEFAULT: token('qr'), foreground: token('qr-foreground') },
         // Label colours (ADR 0038, lib/places.ts): bg-label-<name> for dots, /15 for chip tints.
         // The onboarding's dark stage (app/onboarding.tsx), the same in both schemes: Doop tokens --color-onb-*.
         onb: { stage: '#07070c', glow: '#8b89ff' },

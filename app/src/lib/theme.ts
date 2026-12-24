@@ -25,7 +25,9 @@ export const THEME = {
     "warning-foreground": "#b45309",
     "info": "#6366f1",
     "info-foreground": "#4338ca",
-    "neutral": "#a1a1aa"
+    "neutral": "#a1a1aa",
+    "qr": "#ffffff",
+    "qr-foreground": "#000000"
   },
   dark: {
     "background": "#09090b",
@@ -52,7 +54,9 @@ export const THEME = {
     "warning-foreground": "#fcd34d",
     "info": "#6366f1",
     "info-foreground": "#a5b4fc",
-    "neutral": "#71717a"
+    "neutral": "#71717a",
+    "qr": "#ffffff",
+    "qr-foreground": "#000000"
   },
 } as const
 export type ThemeName = keyof typeof THEME

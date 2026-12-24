@@ -35,6 +35,7 @@ Options (each also as env var, see README):
                                                such as agentbox; needs AGENTBOX_UI_PROXY_SECRET in the environment)
   --base-path <path>    AGENTBOX_UI_BASE_PATH    URL prefix the browser sees, e.g. /hermes
   --pairing-url <url>   AGENTBOX_UI_PAIRING_URL  proxy mode: the proxy's device pairing page
+  --pairing devices|host AGENTBOX_UI_PAIRING     who may pair new devices: every paired device (default) or the host only
   --ui on|off           AGENTBOX_UI_SERVE_UI     serve the bundled UI or run headless
   --ui-url <url>        AGENTBOX_UI_URL          public URL of the static UI used in iroh pairing links
   --hermes-home <dir>   HERMES_HOME            Hermes data dir (default ~/.hermes)
