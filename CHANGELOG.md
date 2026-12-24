@@ -5,6 +5,14 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**App only** (no backend change).
+
+- **What's new in Settings → About.** Every version since 0.1.0 with what it added, what can be configured since then
+  (and where) and what it fixed, in German and English. The newest one is open. The texts are in
+  `app/src/lib/changelog.ts`; a release without its entry there fails the app's tests.
+
 ## 0.22.0 – 2026-12-24
 
 **Backend changed.**
@@ -1414,6 +1422,10 @@ gained since `app-v0.5.3-beta`:
 ### Backend
 - `HERMES_UI_CORS_ORIGINS`: CORS for the desktop app (`tauri://localhost`, always) and listed origins,
   Bearer token only.
+
+## 0.3.1 – 2026-11-23
+
+- Fixed: video attachments (`MEDIA:`) play (range requests).
 
 ## 0.3.0 – 2026-11-19
 
