@@ -2710,6 +2710,32 @@ function authorized(req, url) {
   if (dev) return { via: 'device', device: dev };
   return null;
 }
+/**
+ * Sliding expiry: renews the device record of an authenticated request when it is close to expiring and, for a cookie
+ * device, re-sends its cookie (same value) with a Max-Age that reaches at least to the record's new expiry. The
+ * header is added when the response head goes out (writeHead, also the implicit one of streams and piped files),
+ * unless the route set its own Set-Cookie (logout, self-removal) or the device is gone by then (removed in this
+ * request).
+ */
+function renewDevice(req, res, auth) {
+  if (!auth.device || !devices.renew(auth.device.id)) return;
+  console.log(`devices: access of ${auth.device.id} extended by use`);
+  broadcast('devices', devices.list());
+  if (auth.via !== 'device') return; // iroh devices have no cookie, the record is all
+  const value = cookies(req).hk_device;
+  const id = auth.device.id;
+  const writeHead = res.writeHead;
+  res.writeHead = function (status, ...rest) {
+    res.writeHead = writeHead;
+    const dev = devices.get(id);
+    const headers = rest.find((x) => x && typeof x === 'object' && !Array.isArray(x));
+    const own = res.hasHeader('set-cookie') || (headers && Object.keys(headers).some((k) => k.toLowerCase() === 'set-cookie'));
+    if (dev && !own && dev.expiresAt > Date.now()) {
+      res.setHeader('Set-Cookie', deviceCookie(req, value, Math.ceil((dev.expiresAt - Date.now()) / 1000)));
+    }
+    return writeHead.call(this, status, ...rest);
+  };
+}
 function deviceCookie(req, value, maxAgeS) {
   const secure = !isLocal(req) ? '; Secure' : '';
   return `hk_device=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeS}${secure}`;
@@ -2879,6 +2905,7 @@ const server = http.createServer(async (req, res) => {
     const auth = authorized(req, url);
     if (!auth) return send(res, 401, { error: 'unauthorized' });
     if (auth.device) deviceConns.track(auth.device.id, req, res);
+    renewDevice(req, res, auth);
     // Who did something, for logs and inbox entries: the paired device, the proxy's user, "token" or "mcp".
     const actor = auth.device?.name || auth.user || auth.via;
     // The MCP token (ADR 0031): the board tools' routes only, text-only bodies.

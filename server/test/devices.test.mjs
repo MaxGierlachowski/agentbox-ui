@@ -123,3 +123,21 @@ test('pairing the same iroh id again reports the record it replaces', () => {
   assert.deepEqual(again.replaced, [first.id]);
   assert.deepEqual(d.list().map((x) => x.id), [again.id]);
 });
+
+test('renew: only a valid device with fewer than 30 days left, to now + 90 days; never an expired one', () => {
+  const d = store();
+  const a = d.issue({ name: 'A', via: 'pairing', remote: true });
+  const rec = d.items.find((x) => x.id === a.id);
+  const now = Date.now();
+  assert.equal(d.renew(a.id, now), false); // fresh: 90 days left
+  rec.expiresAt = now + 31 * 86400e3;
+  assert.equal(d.renew(a.id, now), false);
+  rec.expiresAt = now + 29 * 86400e3;
+  assert.equal(d.renew(a.id, now), true);
+  assert.equal(rec.expiresAt, now + 90 * 86400e3);
+  assert.equal(JSON.parse(fs.readFileSync(d.file, 'utf8'))[0].expiresAt, now + 90 * 86400e3);
+  rec.expiresAt = now - 1;
+  assert.equal(d.renew(a.id, now), false);
+  assert.equal(rec.expiresAt, now - 1);
+  assert.equal(d.renew('nope', now), false);
+});

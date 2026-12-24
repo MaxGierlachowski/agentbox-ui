@@ -7,6 +7,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const MAX_AGE_S = 90 * 86400;
+// Sliding expiry (ADR 0048): a device that is used keeps its access. When fewer than RENEW_BELOW_MS are left, an
+// authenticated request moves expiresAt to now + 90 days. That happens at most every 60 days per device, so it is
+// at most once a day by construction. An expired device is never revived; an unused one still ends after 90 days.
+export const RENEW_BELOW_MS = 30 * 86400 * 1000;
+export const DEVICE_MAX_AGE_S = MAX_AGE_S;
 export const PAIR_TTL_MS = 10 * 60 * 1000;
 /** Open pairing codes at a time (each opens the iroh gateway to everyone while it lives). */
 export const MAX_OPEN_CODES = 3;
@@ -80,6 +85,18 @@ export class Devices {
     const d = this.items.find((x) => x.irohId === irohId && x.expiresAt > Date.now());
     if (d && Date.now() - d.lastSeen > 60000) { d.lastSeen = Date.now(); this.save(); }
     return d || null;
+  }
+
+  /**
+   * Renews a still valid device whose expiry is less than RENEW_BELOW_MS away: expiresAt = now + 90 days,
+   * persisted. Returns true when it changed. Never touches an expired or unknown device.
+   */
+  renew(id, now = Date.now()) {
+    const d = this.items.find((x) => x.id === id);
+    if (!d || d.expiresAt <= now || d.expiresAt - now >= RENEW_BELOW_MS) return false;
+    d.expiresAt = now + MAX_AGE_S * 1000;
+    this.save();
+    return true;
   }
 
   irohIds() {

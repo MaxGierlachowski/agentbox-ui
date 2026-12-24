@@ -33,7 +33,8 @@ none of `X-Forwarded-For`, `X-Forwarded-Host`, `Cf-Connecting-Ip`, `Tailscale-Us
 - On first start the backend generates `AGENTBOX_UI_TOKEN` (24 random bytes) and appends it to `.env`
   with file mode `0600`.
 - `POST /api/login` with the token issues a device cookie `hk_device`: `HttpOnly`, `SameSite=Strict`,
-  `Path=/`, `Secure` for remote requests, valid for 90 days. The web app the backend serves signs in
+  `Path=/`, `Secure` for remote requests, valid for 90 days and extended by use (see *Device expiry*
+  below). The web app the backend serves signs in
   this way on its pairing screen and then only sends same-origin requests; "Forget connection" calls
   `POST /api/logout`, which revokes the device and clears the cookie. The app never stores the token in
   the browser.
@@ -119,6 +120,18 @@ when the same iroh identity pairs again, its old record and that record's open c
 are announced as SSE `pairing` `cancelled`, and the gateway's pairing window closes once no code is left.
 Redeem refuses (401) a code whose minting device was removed or has expired, so a removed device cannot
 mint a code, get removed, and use the code to come back.
+
+### Device expiry
+
+A device record and its cookie are valid for 90 days from pairing, and use extends them
+([ADR 0048](decisions/0048-device-management-from-paired-devices.md)): when an authenticated request of
+a still valid device comes in with fewer than 30 days left, the backend sets the expiry to now + 90 days
+and persists it (so at most every 60 days per device). A cookie device gets its cookie again with the same
+value and a `Max-Age` that reaches the new expiry, on every kind of response (JSON, event stream, files),
+but never over a `Set-Cookie` the route sets itself (logout, removing the current device) and never for a
+device removed in the same request. iroh devices only have the record. An expired device is refused and
+never revived; a device that is not used ends 90 days after its last renewal. There is no hard maximum:
+removing a device is how access ends early. A renewal broadcasts `devices`, so the lists stay current.
 
 ### HTTP hardening
 

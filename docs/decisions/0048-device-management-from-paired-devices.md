@@ -1,6 +1,6 @@
 # 0048 – Device management in the app: every paired device may pair, rename and remove devices
 
-- Status: proposed (changes the documented rule "only the host can create pairing codes"; waits for the owner's word)
+- Status: accepted (2026-12-24, by the owner; changes the documented rule "only the host can create pairing codes")
 - Date: 2026-12-24
 - Changes: the pairing rule in [security.md](../security.md#pairing) (before: `POST /api/pair` only for local requests)
 
@@ -67,7 +67,13 @@ an older backend lacks it and the app then only lists devices, with a hint to up
 - A stolen, still-paired phone can add a device of the thief's. The inbox entry and the unswitchable push on every
   other device make that visible, and any device can remove it. Users who want the old guarantee set
   `AGENTBOX_UI_PAIRING=host`.
-- The 90-day device lifetime is unchanged (not extended on use). An actively used device still loses access after
-  90 days without warning; the list now shows the expiry and marks devices that expire within 14 days. Changing the
-  policy (sliding expiry) is left to a separate decision.
+- **Sliding expiry: a device that is used keeps its access.** Before, `expiresAt` was fixed at pairing and an actively
+  used device lost access after 90 days without warning. Now an authenticated request of a still valid device with
+  fewer than 30 days left sets `expiresAt = now + 90 days` (persisted; by construction at most every 60 days per
+  device). A cookie device also gets its cookie again (same value, `Max-Age` up to the new expiry, so the cookie never
+  ends before the record), added when the response head goes out, so JSON answers, the event stream and piped files
+  all carry it. It is never written over a `Set-Cookie` of the route itself (logout, self-removal) and never sent for
+  a device that is gone by then. iroh devices only need the record. An expired device is never revived, an unused
+  one still ends after 90 days, and there is no hard maximum. A renewal broadcasts `devices`, and the list says that
+  use extends the access.
 - Proxy mode is unchanged: devices are managed on the proxy's page (`AGENTBOX_UI_PAIRING_URL`), which the app links to.

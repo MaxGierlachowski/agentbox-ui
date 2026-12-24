@@ -43,6 +43,9 @@ test('desktop: the list says what each device is; pairing shows a QR code and sw
   await expect(list.getByTestId('device-demo-phone')).toContainText('über iroh')
   await expect(list.getByTestId('device-demo-phone')).toContainText('zuletzt 5 min')
   await expect(list.getByTestId('device-demo-ipad')).toContainText('Läuft bald ab')
+  // Sliding expiry: use extends the access, and the list says so.
+  await expect(list.getByTestId('device-demo-ipad')).toContainText('wenn es bis dahin nicht genutzt wird')
+  await expect(list.getByTestId('device-demo-phone')).toContainText('Nutzung verlängert')
   await expect(list.getByTestId('device-expired-demo-old')).toBeVisible()
   await expect(list.getByTestId('device-demo-old')).toContainText('abgelaufen am')
   // The nav entry sits in the same shell as the other sections.
@@ -130,6 +133,7 @@ test('degrades: older backend, host-only pairing, proxy mode, remote access off 
   await expect(page.getByTestId('devices-pair')).toHaveCount(0)
   await expect(page.getByTestId('device-rename-demo-phone')).toHaveCount(0)
   await expect(page.getByTestId('device-demo-phone')).toBeVisible()
+  await expect(page.getByTestId('device-demo-phone')).not.toContainText('Nutzung verlängert') // older backends do not renew
 
   await openDevices(page, '&devices=host')
   await expect(page.getByTestId('devices-pair-row')).toContainText('AGENTBOX_UI_PAIRING=host')

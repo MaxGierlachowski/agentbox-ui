@@ -72,11 +72,11 @@ export function DevicesSection() {
       <PairGroup info={info} onPair={() => setPairing(true)} />
       <SettingsGroup
         title={t('Gekoppelte Geräte')}
-        description={manage ? t('Jedes gekoppelte Gerät kann Geräte koppeln, umbenennen und entfernen. Die Liste ist live.') : t('Dieses Backend zeigt die Geräte nur an. Aktualisiere es, um sie hier zu verwalten.')}
+        description={manage ? t('Jedes gekoppelte Gerät kann Geräte koppeln, umbenennen und entfernen. Wer ein Gerät nutzt, verlängert seinen Zugriff; nach 90 Tagen ohne Nutzung läuft es ab. Die Liste ist live.') : t('Dieses Backend zeigt die Geräte nur an. Aktualisiere es, um sie hier zu verwalten.')}
         testID="settings-devices"
       >
         {devices.length ? devices.map((d) => (
-          <DeviceRow key={d.id} d={d} current={d.id === current} now={now} manage={manage} onRename={() => setRenaming(d)} onRemove={() => setConfirm({ kind: 'remove', device: d, self: d.id === current })} />
+          <DeviceRow key={d.id} d={d} current={d.id === current} now={now} manage={manage} renews={manage} onRename={() => setRenaming(d)} onRemove={() => setConfirm({ kind: 'remove', device: d, self: d.id === current })} />
         )) : <EmptyBox className="m-3" testID="devices-empty">{t('Noch keine gekoppelten Geräte.')}</EmptyBox>}
       </SettingsGroup>
       {manage && others.length > 0 && (
@@ -122,7 +122,7 @@ function PairGroup({ info, onPair }: { info: RemoteInfo; onPair: () => void }) {
   )
 }
 
-function DeviceRow({ d, current, now, manage, onRename, onRemove }: { d: Device; current: boolean; now: number; manage: boolean; onRename: () => void; onRemove: () => void }) {
+function DeviceRow({ d, current, now, manage, renews, onRename, onRemove }: { d: Device; current: boolean; now: number; manage: boolean; renews: boolean; onRename: () => void; onRemove: () => void }) {
   const exp = expiryOf(d, now)
   const label = (
     <View className="flex-row flex-wrap items-center gap-1.5">
@@ -133,7 +133,12 @@ function DeviceRow({ d, current, now, manage, onRename, onRemove }: { d: Device;
     </View>
   )
   const paired = d.addedBy ? t('gekoppelt am {date} von {by}', { date: deviceDate(d.createdAt), by: d.addedBy }) : t('gekoppelt am {date}', { date: deviceDate(d.createdAt) })
-  const expiry = exp === 'expired' ? t('abgelaufen am {date}', { date: deviceDate(d.expiresAt) }) : t('gültig bis {date}', { date: deviceDate(d.expiresAt) })
+  // A current backend extends the access of a device that is used (sliding expiry, ADR 0048); an older one does not.
+  const date = deviceDate(d.expiresAt)
+  const expiry = exp === 'expired' ? t('abgelaufen am {date}', { date })
+    : !renews ? t('gültig bis {date}', { date })
+    : exp === 'soon' ? t('läuft am {date} ab, wenn es bis dahin nicht genutzt wird', { date })
+    : t('gültig bis {date}, Nutzung verlängert', { date })
   const description = (
     <View className="gap-0.5">
       <Text className="text-xs text-muted-foreground">{`${viaLabel(d)} · ${t('zuletzt {when}', { when: relTime(d.lastSeen / 1000) || t('gerade') })}`}</Text>
