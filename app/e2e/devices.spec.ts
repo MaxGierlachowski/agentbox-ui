@@ -13,6 +13,24 @@ async function phone(browser: Browser, baseURL: string | undefined, colorScheme:
   return { ctx, page: await ctx.newPage() }
 }
 
+/**
+ * The confirmations are the app's own dialog (RN Modal with animationType="fade" on desktop, the bottom sheet on
+ * phones), never window.confirm. The fade runs about 300 ms, also with reduced motion, and toBeVisible() does not
+ * look at opacity: wait until the dialog and everything above it are fully opaque and it sits in the viewport.
+ */
+async function shown(page: Page, testId: string) {
+  const el = page.getByTestId(testId)
+  await expect(el).toBeVisible()
+  await expect(el).toBeInViewport()
+  await page.waitForFunction((id) => {
+    let node = document.querySelector(`[data-testid="${id}"]`)
+    if (!node) return false
+    for (; node; node = node.parentElement) if (getComputedStyle(node).opacity !== '1') return false
+    return true
+  }, testId)
+  return el
+}
+
 const openDevices = async (page: Page, query = '') => {
   await page.goto(`/demo?settings=devices${query}`)
   await expect(page.getByTestId('settings-section-devices')).toBeVisible()
@@ -74,8 +92,10 @@ test('desktop: rename (trimmed, not empty), remove one with its name in the dial
   await expect(page.getByTestId('device-rename-dialog')).toBeHidden()
   await expect(page.getByTestId('device-demo-ipad')).toContainText('iPad im Wohnzimmer')
 
+  let confirms = 0
+  page.on('dialog', (d) => { confirms++; void d.dismiss() }) // a browser confirm() would land here
   await page.getByTestId('device-remove-demo-phone').click()
-  const dialog = page.getByTestId('device-confirm')
+  const dialog = await shown(page, 'device-confirm')
   await expect(dialog).toContainText('„Pixel 8 · Agentbox app“ entfernen?')
   await expect(dialog).toContainText('verliert sofort den Zugriff')
   await page.getByTestId('device-confirm-yes').click()
@@ -83,11 +103,19 @@ test('desktop: rename (trimmed, not empty), remove one with its name in the dial
   await expect(page.getByTestId('device-demo-phone')).toHaveCount(0)
 
   await page.getByTestId('devices-remove-others').click()
+  await shown(page, 'device-confirm')
   await expect(dialog).toContainText('Alle anderen Geräte entfernen?')
   await expect(dialog).toContainText('2 Geräte verlieren sofort den Zugriff. Nur dieses Gerät bleibt verbunden.')
   await page.getByTestId('device-confirm-yes').click()
   await expect(page.getByTestId('settings-devices').locator('[data-testid^="device-demo-"]')).toHaveCount(1)
   await expect(page.getByTestId('devices-remove-others')).toHaveCount(0)
+
+  await page.getByTestId('device-remove-demo-this').click()
+  await shown(page, 'device-confirm')
+  await expect(dialog).toContainText('Dieses Gerät entfernen?')
+  await page.getByTestId('device-confirm-no').click()
+  await expect(dialog).toBeHidden()
+  expect(confirms).toBe(0)
 })
 
 test('desktop: Connection links to Devices', async ({ page }) => {
@@ -136,7 +164,7 @@ test('phone: Devices from the Settings list; pairing in the bottom sheet; removi
   await expect(sheet).toBeHidden()
 
   await page.getByTestId('device-remove-demo-this').click()
-  const dialog = page.getByTestId('device-confirm')
+  const dialog = await shown(page, 'device-confirm')
   await expect(dialog).toContainText('Dieses Gerät entfernen?')
   await expect(dialog).toContainText('das Gerät, das du gerade benutzt')
   await page.getByTestId('device-confirm-yes').click()
@@ -163,8 +191,18 @@ test.describe('screenshots', () => {
       await shot(d, 'success', 'desktop')
       await d.getByTestId('pairing-done').click()
       await d.getByTestId('device-remove-demo-phone').click()
-      await expect(d.getByTestId('device-confirm')).toBeVisible()
+      await shown(d, 'device-confirm')
       await shot(d, 'remove', 'desktop')
+      await d.getByTestId('device-confirm-no').click()
+      await expect(d.getByTestId('device-confirm')).toBeHidden()
+      await d.getByTestId('devices-remove-others').click()
+      await shown(d, 'device-confirm')
+      await shot(d, 'remove-others', 'desktop')
+      await d.getByTestId('device-confirm-no').click()
+      await expect(d.getByTestId('device-confirm')).toBeHidden()
+      await d.getByTestId('device-remove-demo-this').click()
+      await shown(d, 'device-confirm')
+      await shot(d, 'remove-self', 'desktop')
       await desk.close()
       // Phone 390
       const { ctx, page: p } = await phone(browser, baseURL, scheme)
@@ -181,8 +219,8 @@ test.describe('screenshots', () => {
       await p.getByTestId('pairing-done').click()
       await expect(p.getByTestId('pairing-view')).toBeHidden()
       await p.getByTestId('device-remove-demo-phone').click()
-      await expect(p.getByTestId('device-confirm')).toBeVisible()
-      await p.waitForTimeout(400)
+      await shown(p, 'device-confirm')
+      await p.waitForTimeout(400) // the sheet slides up
       await shot(p, 'remove', 'phone')
       await ctx.close()
     })

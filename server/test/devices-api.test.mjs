@@ -24,6 +24,11 @@ const post = (p, headers, body) => json(p, headers, { method: 'POST', body: body
 const codeOf = (link) => new URLSearchParams(link.split('#')[1]).get('pair');
 const wait = async (fn, ms = 3000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await fn()) return true; await new Promise((r) => setTimeout(r, 25)); } return false; };
 
+/** The gateway admits only paired ids (or nobody): no pairing window open. */
+const windowClosed = () => { const a = gatewayAccess(srv.dataDir); return a.clients !== '' || a.paths === '/__closed__'; };
+const redeemAs = (id, code) => call('/api/pair/redeem', iroh(id), { method: 'POST', body: JSON.stringify({ code, name: 'Comeback' }) });
+const cancelledOn = (live, id) => wait(() => live.text().includes(`event: pairing\ndata: {"id":"${id}","status":"cancelled"}`));
+
 /** An open /api/events stream: its text so far and a promise that settles when the server ends it. */
 function stream(headers) {
   const ac = new AbortController();
@@ -149,6 +154,62 @@ test('removing the current device: answered (self), cookie cleared, then locked 
   assert.equal((await call('/api/sessions', d.cookie)).status, 401);
 });
 
+// A removed (e.g. stolen) device must not get back in through a code it opened before it was removed.
+test('removed via DELETE: its open code is cancelled (pairing event), redeem gets 401, the window closes', async () => {
+  const IROH_E = 'e1'.repeat(32);
+  const a = await pairDevice(HOST, { as: IROH_E, name: 'Stolen A' });
+  const live = stream(HOST);
+  await wait(() => /event: hello/.test(live.text()));
+  const minted = await post('/api/pair', iroh(IROH_E));
+  assert.equal(minted.status, 200);
+  const hostCode = await post('/api/pair', HOST); // the host's own code is not A's and stays
+  assert.equal(gatewayAccess(srv.dataDir).clients, '');
+  assert.equal((await json(`/api/devices/${a.id}`, HOST, { method: 'DELETE' })).status, 200);
+  assert.ok(await cancelledOn(live, minted.body.id), 'pairing cancelled event for A\'s code');
+  live.close();
+  assert.equal((await json(`/api/pair/${minted.body.id}`, HOST)).body.open, false);
+  assert.equal((await json(`/api/pair/${hostCode.body.id}`, HOST)).body.open, true);
+  await json(`/api/pair/${hostCode.body.id}`, HOST, { method: 'DELETE' });
+  assert.ok(windowClosed(), JSON.stringify(gatewayAccess(srv.dataDir)));
+  assert.equal((await redeemAs(IROH_E, codeOf(minted.body.link))).status, 401);
+  assert.ok(windowClosed());
+  assert.equal((await call('/api/sessions', iroh(IROH_E))).status, 401);
+  assert.ok(!(await json('/api/devices', HOST)).body.devices.some((d) => d.name === 'Comeback'));
+});
+
+test('removed via logout: its open code is cancelled, redeem gets 401, the window closes', async () => {
+  const a = await pairDevice(HOST, { name: 'Leaving A' });
+  const live = stream(HOST);
+  await wait(() => /event: hello/.test(live.text()));
+  const minted = await post('/api/pair', a.cookie);
+  assert.equal(minted.status, 200);
+  assert.equal(gatewayAccess(srv.dataDir).clients, '');
+  assert.equal((await post('/api/logout', a.cookie)).status, 200);
+  assert.ok(await cancelledOn(live, minted.body.id));
+  live.close();
+  assert.ok(windowClosed(), JSON.stringify(gatewayAccess(srv.dataDir)));
+  assert.equal((await redeemAs('e2'.repeat(32), codeOf(minted.body.link))).status, 401);
+  assert.ok(windowClosed());
+});
+
+test('the same iroh id pairs again: the replaced record\'s open codes are cancelled and it is gone', async () => {
+  const IROH_R = 'e3'.repeat(32);
+  const old = await pairDevice(HOST, { as: IROH_R, name: 'Repaired' });
+  const minted = await post('/api/pair', iroh(IROH_R));
+  assert.equal(minted.status, 200);
+  const live = stream(HOST);
+  await wait(() => /event: hello/.test(live.text()));
+  const fresh = await pairDevice(HOST, { as: IROH_R, name: 'Repaired' });
+  assert.notEqual(fresh.id, old.id);
+  assert.ok(await cancelledOn(live, minted.body.id));
+  live.close();
+  const ids = (await json('/api/devices', HOST)).body.devices.map((d) => d.id);
+  assert.ok(ids.includes(fresh.id) && !ids.includes(old.id));
+  assert.ok(windowClosed(), JSON.stringify(gatewayAccess(srv.dataDir)));
+  assert.equal((await redeemAs('e4'.repeat(32), codeOf(minted.body.link))).status, 401);
+  assert.equal((await json(`/api/devices/${fresh.id}`, HOST, { method: 'DELETE' })).status, 200);
+});
+
 test('cancel: the code is dead at once, the gateway window closes, other open codes stay', async () => {
   const one = await post('/api/pair', HOST);
   const two = await post('/api/pair', HOST);
@@ -232,6 +293,46 @@ test('remove all other devices keeps only the caller', async () => {
   assert.equal(await Promise.race([live.ended, new Promise((res) => setTimeout(() => res('still open'), 2000))]), 'ended');
   assert.equal(gatewayAccess(srv.dataDir).paths, '/__closed__'); // no iroh device left
   assert.equal((await call('/api/sessions', keep.cookie)).status, 200);
+});
+
+test('remove-others by a device: codes of the removed devices are cancelled, its own and the host\'s stay', async () => {
+  const keep = await pairDevice(HOST, { name: 'Keeper 2' });
+  const X = 'e5'.repeat(32);
+  await pairDevice(HOST, { as: X, name: 'Stolen X' });
+  const live = stream(HOST);
+  await wait(() => /event: hello/.test(live.text()));
+  const xCode = await post('/api/pair', iroh(X));
+  const kCode = await post('/api/pair', keep.cookie);
+  const hCode = await post('/api/pair', HOST);
+  assert.equal((await post('/api/devices/remove-others', keep.cookie)).status, 200);
+  assert.ok(await cancelledOn(live, xCode.body.id));
+  live.close();
+  assert.equal((await json(`/api/pair/${xCode.body.id}`, HOST)).body.open, false);
+  assert.equal((await json(`/api/pair/${kCode.body.id}`, HOST)).body.open, true);
+  assert.equal((await json(`/api/pair/${hCode.body.id}`, HOST)).body.open, true);
+  for (const c of [kCode, hCode]) await json(`/api/pair/${c.body.id}`, HOST, { method: 'DELETE' });
+  assert.ok(windowClosed(), JSON.stringify(gatewayAccess(srv.dataDir)));
+  assert.equal((await redeemAs(X, codeOf(xCode.body.link))).status, 401);
+  assert.ok(windowClosed());
+  assert.equal((await call('/api/sessions', iroh(X))).status, 401);
+});
+
+test('remove-others by the board token: every device-minted code is cancelled, the window closes', async () => {
+  const a = await pairDevice(HOST, { as: 'e6'.repeat(32), name: 'Token A' });
+  const b = await pairDevice(HOST, { name: 'Token B' });
+  const aCode = await post('/api/pair', iroh('e6'.repeat(32)));
+  const bCode = await post('/api/pair', b.cookie);
+  assert.equal(gatewayAccess(srv.dataDir).clients, '');
+  const r = await post('/api/devices/remove-others', HOST);
+  assert.equal(r.status, 200);
+  assert.ok(r.body.removed.includes(a.id) && r.body.removed.includes(b.id));
+  assert.deepEqual(r.body.devices, []);
+  assert.ok(windowClosed(), JSON.stringify(gatewayAccess(srv.dataDir)));
+  for (const c of [aCode, bCode]) {
+    assert.equal((await json(`/api/pair/${c.body.id}`, HOST)).body.open, false);
+    assert.equal((await redeemAs('e7'.repeat(32), codeOf(c.body.link))).status, 401);
+  }
+  assert.ok(windowClosed());
 });
 
 test('AGENTBOX_UI_PAIRING=host: devices cannot mint codes but still rename and remove; the host can', async () => {

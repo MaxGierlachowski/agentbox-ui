@@ -87,3 +87,39 @@ test('DeviceConnections.cut ends a device\'s open requests but the one that remo
   b.res.emit('close');
   assert.equal(conns.count('dev1'), 0);
 });
+
+test('codes remember the minting device; removal cancels only that device\'s codes', () => {
+  const d = store();
+  const a = d.issue({ name: 'A', via: 'pairing', remote: true });
+  const b = d.issue({ name: 'B', via: 'pairing', remote: true });
+  const ca = d.pairingCode({ by: 'A', byDevice: a.id });
+  const cb = d.pairingCode({ by: 'B', byDevice: b.id });
+  const host = d.pairingCode({ by: null });
+  assert.deepEqual(d.cancelCodesOf([a.id]), [ca.id]);
+  assert.equal(d.codeOpen(ca.id), false);
+  assert.equal(d.codeOpen(cb.id), true);
+  assert.deepEqual(d.cancelCodesWhere((id) => id !== b.id), []); // the host's code has no device
+  assert.deepEqual(d.cancelCodesWhere(() => true), [cb.id]);
+  assert.equal(d.codeOpen(host.id), true);
+});
+
+test('redeem refuses a code whose minting device is gone or expired', () => {
+  const d = store();
+  const a = d.issue({ name: 'A', via: 'pairing', remote: true });
+  const gone = d.pairingCode({ by: 'A', byDevice: a.id });
+  const expired = d.pairingCode({ by: 'A', byDevice: a.id });
+  d.items.find((x) => x.id === a.id).expiresAt = Date.now() - 1;
+  assert.equal(d.redeem(expired.code, { name: 'x', remote: true }), null);
+  d.revoke(a.id);
+  assert.equal(d.redeem(gone.code, { name: 'x', remote: true }), null);
+  assert.equal(d.list().length, 0);
+});
+
+test('pairing the same iroh id again reports the record it replaces', () => {
+  const d = store();
+  const first = d.issue({ name: 'P', via: 'iroh', remote: true, irohId: 'f'.repeat(64) });
+  assert.deepEqual(first.replaced, []);
+  const again = d.issue({ name: 'P', via: 'iroh', remote: true, irohId: 'f'.repeat(64) });
+  assert.deepEqual(again.replaced, [first.id]);
+  assert.deepEqual(d.list().map((x) => x.id), [again.id]);
+});

@@ -213,7 +213,7 @@ function ConfirmDialog({ c, onClose, onConfirm }: { c: Confirm | null; onClose: 
       testID="device-confirm"
       footer={(
         <>
-          <Button variant="outline" onPress={close} disabled={busy}><Text>{t('Abbrechen')}</Text></Button>
+          <Button variant="outline" onPress={close} disabled={busy} testID="device-confirm-no"><Text>{t('Abbrechen')}</Text></Button>
           <Button variant="destructive" onPress={go} disabled={busy} testID="device-confirm-yes"><Icon as={c?.kind === 'others' ? Users : Trash2} size={16} tone="destructive" /><Text>{action}</Text></Button>
         </>
       )}

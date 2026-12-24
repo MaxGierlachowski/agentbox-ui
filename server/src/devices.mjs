@@ -29,7 +29,8 @@ export class Devices {
     this.file = path.join(dir, 'devices.json');
     fs.mkdirSync(dir, { recursive: true });
     try { this.items = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { this.items = []; }
-    this.codes = new Map(); // code hash -> { id, expiresAt, by }
+    // code hash -> { id, expiresAt, by, byDevice }: byDevice = the minting device's id (null: host or board token).
+    this.codes = new Map();
   }
 
   save() {
@@ -49,15 +50,17 @@ export class Devices {
   }
 
   // irohId: the device's verified iroh endpoint id (X-Iroh-Remote-Id); such devices need no cookie.
+  // `replaced`: ids of older records of the same iroh identity this one replaces (the caller ends their access).
   issue({ name, via, remote, irohId = null, addedBy = null }) {
     const id = crypto.randomBytes(6).toString('hex');
     const secret = crypto.randomBytes(32).toString('base64url');
     const now = Date.now();
+    const replaced = irohId ? this.items.filter((x) => x.irohId === irohId).map((x) => x.id) : [];
     if (irohId) this.items = this.items.filter((x) => x.irohId !== irohId);
     const item = { id, name: this.uniqueName(name), via, remote: !!remote, irohId, hash: hash(secret), createdAt: now, lastSeen: now, expiresAt: now + MAX_AGE_S * 1000, ...(addedBy ? { addedBy } : {}) };
     this.items.push(item);
     this.save();
-    return { id, cookie: `${id}.${secret}`, maxAgeS: MAX_AGE_S, name: item.name };
+    return { id, cookie: `${id}.${secret}`, maxAgeS: MAX_AGE_S, name: item.name, replaced };
   }
 
   verify(cookie) {
@@ -139,13 +142,13 @@ export class Devices {
    * A new single-use code. `by`: who asked for it (a device's name or "host"), for the note to the other
    * devices when it is redeemed. Throws 429 when MAX_OPEN_CODES are open already.
    */
-  pairingCode({ by = null } = {}) {
+  pairingCode({ by = null, byDevice = null } = {}) {
     this.pruneCodes();
     if (this.codes.size >= MAX_OPEN_CODES) throw err(`at most ${MAX_OPEN_CODES} pairing codes can be open at a time; cancel one or wait until one expires`, 429);
     const code = crypto.randomBytes(16).toString('base64url');
     const id = crypto.randomBytes(8).toString('hex');
     const expiresAt = Date.now() + PAIR_TTL_MS;
-    this.codes.set(hash(code), { id, expiresAt, by });
+    this.codes.set(hash(code), { id, expiresAt, by, byDevice });
     return { id, code, expiresAt };
   }
 
@@ -153,6 +156,23 @@ export class Devices {
   cancelCode(id) {
     for (const [k, c] of this.codes) if (c.id === id) { this.codes.delete(k); return true; }
     return false;
+  }
+
+  /**
+   * Cancels every open code minted by a device for which `minted(deviceId)` is true (codes of the host or the
+   * board token have no device and are never matched). Returns the cancelled codes' ids. Called whenever a
+   * device is removed, so a removed device cannot come back in through a code it opened beforehand.
+   */
+  cancelCodesWhere(minted) {
+    const gone = [];
+    for (const [k, c] of this.codes) if (c.byDevice && minted(c.byDevice)) { this.codes.delete(k); gone.push(c.id); }
+    return gone;
+  }
+
+  /** Cancels the open codes minted by these devices; returns the cancelled codes' ids. */
+  cancelCodesOf(deviceIds) {
+    const ids = new Set(deviceIds);
+    return this.cancelCodesWhere((d) => ids.has(d));
   }
 
   /** Whether a code with this id is still open. */
@@ -167,6 +187,9 @@ export class Devices {
     const c = this.codes.get(h);
     if (!c || c.expiresAt < Date.now()) return null;
     this.codes.delete(h);
+    // The device that minted it must still be paired and valid (removal cancels its codes too; this is the
+    // second check, e.g. for a device that expired while its code was open).
+    if (c.byDevice && !this.items.some((x) => x.id === c.byDevice && x.expiresAt > Date.now())) return null;
     const dev = this.issue({ name, via: irohId ? 'iroh' : 'pairing', remote, irohId, addedBy: c.by });
     return { ...dev, pairingId: c.id, by: c.by };
   }

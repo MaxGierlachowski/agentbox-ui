@@ -135,10 +135,21 @@ function afterRemove(id, except = null) {
   const cut = deviceConns.cut(id, except);
   if (cut) console.log(`devices: ended ${cut} open connection(s) of ${id}`);
 }
+/**
+ * Cancels the open pairing codes these devices minted (a removed device must not get back in through a code it
+ * opened before) and tells open pairing views. The caller syncs the gateway afterwards.
+ */
+function cancelCodesOf(ids) {
+  const gone = devices.cancelCodesOf(ids);
+  for (const id of gone) broadcast('pairing', { id, status: 'cancelled' });
+  if (gone.length) console.log(`devices: cancelled ${gone.length} open pairing code(s) of removed device(s)`);
+  return gone;
+}
 /** Removes one device and everything that still lets it in; `except`: the response that is removing it. */
 function removeDevice(id, { except = null, by = null } = {}) {
   const name = devices.get(id)?.name;
   if (!devices.revoke(id)) return false;
+  cancelCodesOf([id]);
   afterRemove(id, except);
   syncIrohAccess();
   broadcast('devices', devices.list());
@@ -2831,7 +2842,10 @@ const server = http.createServer(async (req, res) => {
       const { code, name } = await readJson(req);
       const rid = irohId(req);
       const dev = devices.redeem(code, { name: name || 'Device', remote: !isLocal(req), irohId: rid || null });
-      if (!dev) { fail(req); return send(res, 401, { error: 'Pairing code invalid or expired' }); }
+      if (!dev) { fail(req); syncIrohAccess(); return send(res, 401, { error: 'Pairing code invalid or expired' }); }
+      // The same iroh identity paired again: its older record is gone, and with it that record's codes,
+      // push subscriptions and open requests.
+      for (const old of dev.replaced) { cancelCodesOf([old]); afterRemove(old); }
       syncIrohAccess();
       const added = devices.get(dev.id);
       broadcast('devices', devices.list());
@@ -2943,6 +2957,7 @@ const server = http.createServer(async (req, res) => {
       // AGENTBOX_UI_PAIRING=host: codes only from the host itself (the rule before ADR 0048).
       if (!pairingView(req, auth).allowed) return send(res, 403, { error: 'Pairing is only possible on the host machine (AGENTBOX_UI_PAIRING=host)', code: 'host-only' });
       const by = auth.device?.name || null;
+      const byDevice = auth.device?.id || null;
       // The host itself (CLI, local browser) is not rate limited; the cap on open codes holds for everyone.
       const host = !auth.device && isLocal(req);
       if (!host && mintLimited(auth.device?.id || 'token')) return send(res, 429, { error: 'Too many pairing codes, please wait a few minutes.', code: 'rate-limited' });
@@ -2954,7 +2969,7 @@ const server = http.createServer(async (req, res) => {
           // The UI is a static PWA (any host, e.g. GitHub Pages); it learns where to connect from the fragment,
           // which never reaches a server.
           const ui = cfg.uiUrl || `http://127.0.0.1:${PORT}${cfg.basePath}`;
-          ({ id, code, expiresAt } = devices.pairingCode({ by }));
+          ({ id, code, expiresAt } = devices.pairingCode({ by, byDevice }));
           const frag = new URLSearchParams({ iroh: st.endpointId, ...(st.relayUrl ? { relay: st.relayUrl } : {}), pair: code });
           link = `${ui}/#${frag}`;
           syncIrohAccess();
@@ -2962,7 +2977,7 @@ const server = http.createServer(async (req, res) => {
         } else {
           const base = remote.state.url;
           if (!base) return send(res, 409, { error: 'Remote access is not online', code: cfg.remote === 'off' ? 'remote-off' : 'offline' });
-          ({ id, code, expiresAt } = devices.pairingCode({ by }));
+          ({ id, code, expiresAt } = devices.pairingCode({ by, byDevice }));
           link = `${base}/pair#${code}`;
         }
       } catch (err) { return send(res, err.status || 500, { error: err.message, ...(err.status === 429 ? { code: 'too-many-codes' } : {}) }); }
@@ -2988,8 +3003,12 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/devices/remove-others' && req.method === 'POST') {
       const keep = auth.device?.id || null;
       const gone = devices.revokeOthers(keep);
+      // Every open code minted by a device other than the kept one (the board token as caller: every code a
+      // device minted; the host's own codes stay).
+      const codes = devices.cancelCodesWhere((d) => d !== keep);
+      for (const id of codes) broadcast('pairing', { id, status: 'cancelled' });
       for (const id of gone) afterRemove(id, res);
-      if (gone.length) { syncIrohAccess(); broadcast('devices', devices.list()); console.log(`devices: ${gone.length} other device(s) removed by ${actor}`); }
+      if (gone.length || codes.length) { syncIrohAccess(); broadcast('devices', devices.list()); console.log(`devices: ${gone.length} other device(s) removed by ${actor}`); }
       return send(res, 200, { ok: true, removed: gone, devices: devices.list() });
     }
     if ((m0 = p.match(/^\/api\/devices\/([^/]+)$/))) {

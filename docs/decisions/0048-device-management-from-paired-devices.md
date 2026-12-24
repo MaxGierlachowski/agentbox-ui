@@ -28,6 +28,14 @@ without credentials (401), plugins (they hold none of these), and proxy mode (de
   per device or remote token caller per 10 minutes. The host itself is not rate limited.
 - Codes have an id. `DELETE /api/pair/:id` invalidates one code at once and closes the gateway's pairing window unless
   another code is still open. The app's pairing view cancels its code when it is closed.
+- **A code belongs to the device that minted it.** The code keeps the minting device's id (none for the host or the
+  board token). Every removal path cancels that device's open codes before the gateway allow-list is rewritten:
+  `DELETE /api/devices/:id`, sign-out (`POST /api/logout`), and *remove all others* (there: every open code minted by
+  a device other than the kept one; with the board token as caller every device-minted code; the host's own codes
+  stay). When the same iroh identity pairs again and replaces its old record, the old record's codes are cancelled
+  the same way. Each cancelled code is announced as SSE `pairing` `{id, status: 'cancelled'}`. Redeem also refuses
+  (401) a code whose minting device no longer exists or has expired. So a removed (e.g. stolen) device cannot open a
+  code first, get removed, and come back in through that code within its 10 minutes.
 - **A new device is announced.** When a code is redeemed, every device gets an inbox entry ("<device> added
   <new device>") and a push in its own category `security`, which the per-device push switches cannot turn off. An
   unexpected pairing is noticed.
@@ -40,7 +48,7 @@ without credentials (401), plugins (they hold none of these), and proxy mode (de
   point. The app reads the policy from `GET /api/remote` (`pairing.allowed`) and explains it instead of showing a
   failing button.
 
-**Removing a device ends its access at once:** the device record goes, its push subscriptions go, every open request
+**Removing a device ends its access at once:** the device record goes, its open pairing codes are cancelled, its push subscriptions go, every open request
 of it (event streams included) is closed by destroying its socket, and the iroh allow-list is rewritten. The request
 that removes the current device still gets its answer (and a cleared cookie); the app then forgets the backend and
 shows the pairing screen.

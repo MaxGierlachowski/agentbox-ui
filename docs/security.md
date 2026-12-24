@@ -107,13 +107,18 @@ sequenceDiagram
 ### Device revocation
 
 Removing a device in Settings → Devices (`DELETE /api/devices/:id`, or *Remove all other devices*:
-`POST /api/devices/remove-others`) deletes its record and its push subscriptions, closes every open
+`POST /api/devices/remove-others`) deletes its record and its push subscriptions, cancels the pairing
+codes it opened (each code keeps the minting device's id; remove-others cancels every code minted by a
+device other than the kept one, all device-minted codes when the board token calls it), closes every open
 request of it at once (its event stream included: the socket is destroyed, not left until the next
 reconnect), and rewrites the gateway allow-list. The device is refused at its next connection, and the
 backend's per-request check rejects it at once. Any paired device may remove any device, also with
 `AGENTBOX_UI_PAIRING=host`. "Sign out" on a device removes its own record
-and subscriptions the same way (the gateway allow-list follows within 30 s). Pairing again later
-issues a new device record.
+and subscriptions and cancels its codes the same way. Pairing again later issues a new device record;
+when the same iroh identity pairs again, its old record and that record's open codes go. Cancelled codes
+are announced as SSE `pairing` `cancelled`, and the gateway's pairing window closes once no code is left.
+Redeem refuses (401) a code whose minting device was removed or has expired, so a removed device cannot
+mint a code, get removed, and use the code to come back.
 
 ### HTTP hardening
 
