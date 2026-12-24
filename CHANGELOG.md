@@ -7,6 +7,35 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **The phone app says when an update is there** ([docs/app-updates.md](docs/app-updates.md)). Installed from Google
+  Play: Google's own update dialog, then an offer to restart. From TestFlight or the App Store: *Update verfügbar* with
+  *Aktualisieren* (opens the app there) and *Später* (quiet for a day, per version). Asked only in a quiet moment, never
+  over the pairing, onboarding, camera or unsent input. APKs from GitHub, web and desktop are unchanged. After a
+  TestFlight upload the new workflow `testflight-feed.yml` announces the build once Apple has processed it. Privacy
+  policy updated.
+- **Shared logic comes from `@mxgi/app-kit`** ([app-kit](https://github.com/MaxGierlachowski/app-kit), MIT): the queue of the
+  usage data, the client of the support chat and the update prompts, the same code as in the maintainer's other apps.
+  Nothing changes for users, and saved answers stay.
+
+## 0.22.0 – 2026-12-24
+
+**Backend changed.**
+
+- **Devices: full device management in the app** (ADR 0048). Settings has its own section *Geräte / Devices* on
+  the phone, in the web app and in the desktop app: pair a new device with a QR code or link (copy, share sheet,
+  countdown, cancel, new code; it switches to *paired* live), rename devices, remove one or all others (access
+  ends at once, also open connections and push), see how each is connected, when it was last seen, paired and
+  until when it is valid. **Changed security rule:** every paired device may now create pairing codes, not only
+  the host; the other devices get an inbox entry and a push for each new device. Removing a device also cancels
+  the pairing codes it opened, so a removed device cannot come back through them. **Sliding device expiry:** a
+  device that is used keeps its access (with fewer than 30 days left, a request extends it to 90 days and
+  re-sends the cookie); unused devices still expire after 90 days. `AGENTBOX_UI_PAIRING=host` restores the old
+  rule. At most 3 open codes, 10 new codes per device per 10 minutes. New devices name themselves more clearly
+  (*Pixel 8 · Agentbox app*, *Safari · macOS*); duplicates get a number. An older backend shows the list
+  read-only.
+
+## 0.21.0 – 2026-12-24
+
 **Backend changed.**
 
 - **Mails: each thread has its own chat with Hermes** (ADR 0046, Mails 0.6.0). The mail's detail is now the place
@@ -52,15 +81,6 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   sends nothing; web, desktop, development builds and forks never track. Privacy policy, store privacy answers and
   the iOS privacy manifest are updated; `ios.yml` and `android.yml` pass `ANALYTICS_URL` and the secret
   `ANALYTICS_CLIENT_SECRET` to the build.
-- **The phone app says when an update is there** ([docs/app-updates.md](docs/app-updates.md)). Installed from Google
-  Play: Google's own update dialog, then an offer to restart. From TestFlight or the App Store: *Update verfügbar* with
-  *Aktualisieren* (opens the app there) and *Später* (quiet for a day, per version). Asked only in a quiet moment, never
-  over the pairing, onboarding, camera or unsent input. APKs from GitHub, web and desktop are unchanged. After a
-  TestFlight upload the new workflow `testflight-feed.yml` announces the build once Apple has processed it. Privacy
-  policy updated.
-- **Shared logic comes from `@mxgi/app-kit`** ([app-kit](https://github.com/MaxGierlachowski/app-kit), MIT): the queue of the
-  usage data, the client of the support chat and the update prompts, the same code as in the maintainer's other apps.
-  Nothing changes for users, and saved answers stay.
 
 ## 0.20.0 – 2026-12-23
 

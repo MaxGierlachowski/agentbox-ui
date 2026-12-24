@@ -36,6 +36,9 @@
     --neutral: 240.0 5.0% 64.9%;
     /* The dimmed backdrop behind a bottom sheet (used at /40), the same in both schemes. */
     --scrim: 0 0% 0%;
+    /* A QR code: dark modules on a white field in both schemes, so cameras read it on a dark screen too. */
+    --qr: 0 0% 100%;
+    --qr-foreground: 0 0% 0%;
     /* Label palette (ADR 0038): dots at full strength, chip tints at /15; the same in both schemes. */
     --label-gray: 240.0 5.0% 64.9%;
     --label-red: 0.0 84.2% 60.2%;

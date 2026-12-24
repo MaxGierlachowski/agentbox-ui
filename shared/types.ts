@@ -297,7 +297,18 @@ export type RemoteState = {
   connections?: number
 }
 
-export type Device = { id: string; name: string; via: string; remote: boolean; irohId?: string | null; createdAt: number; lastSeen: number; expiresAt: number }
+/** A paired device (GET /api/remote, /api/devices). Times in ms. `addedBy`: the device (name) that paired it, none = the host. */
+export type Device = { id: string; name: string; via: string; remote: boolean; irohId?: string | null; createdAt: number; lastSeen: number; expiresAt: number; addedBy?: string | null }
+/**
+ * What this caller may do with devices (ADR 0048). Missing on backends before it: the app then only lists them.
+ * manage: rename and remove; allowed: mint a pairing code here; policy: AGENTBOX_UI_PAIRING.
+ */
+export type PairingPolicy = { manage: boolean; allowed: boolean; policy: 'devices' | 'host'; ttlMs?: number }
+export type RemoteInfo = { remote: RemoteState; devices: Device[]; local?: boolean; current?: string | null; pairing?: PairingPolicy }
+/** POST /api/pair: a one-time code as link and QR modules (`bits`: base64 of size×size bytes, 1 = dark). */
+export type PairingCode = { id: string; link: string; expiresAt: number; qr?: { size: number; bits: string } }
+/** SSE `pairing`: the code with this id was redeemed (with the new device) or cancelled. */
+export type PairingEvent = { id: string; status: 'paired' | 'cancelled'; device?: Device }
 
 export type Upload = { name?: string; type: string; data: string }
 /**

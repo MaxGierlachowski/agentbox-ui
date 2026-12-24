@@ -25,7 +25,7 @@ import { botProfiles, ensureConsultPlugin, ensureHandoff } from './src/handoff.m
 import { Consults, requestOf } from './src/ace-consult.mjs';
 import { HermesGateway } from './src/hermes-ws.mjs';
 import { Remote } from './src/remote.mjs';
-import { Devices } from './src/devices.mjs';
+import { Devices, DeviceConnections } from './src/devices.mjs';
 import { createImageResolver, real, sendFile } from './src/local-files.mjs';
 import { mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
@@ -105,6 +105,8 @@ function libraryProviders() {
   return out;
 }
 const devices = new Devices(cfg.dataDir);
+// Open requests per paired device: removing a device ends its streams at once (ADR 0048).
+const deviceConns = new DeviceConnections();
 const inbox = new Inbox(cfg.dataDir, cfg.inbox);
 const push = cfg.push.enabled ? new Push(cfg.dataDir, { subject: cfg.push.subject || (/^https:/.test(cfg.uiUrl) ? cfg.uiUrl : ''), fcmServiceAccount: cfg.push.fcmServiceAccount }) : null;
 // Remote access (AGENTBOX_UI_REMOTE). In proxy mode (AGENTBOX_UI_AUTH=proxy) it is always off: the proxy in
@@ -127,6 +129,48 @@ const syncIrohAccess = () => {
   remote.setAccess(devices.irohIds(), devices.pairingOpen());
 };
 setInterval(syncIrohAccess, 30000);
+// After a device is gone: its push subscriptions and every open request of it (streams included) end now.
+function afterRemove(id, except = null) {
+  push?.removeDevice(id);
+  const cut = deviceConns.cut(id, except);
+  if (cut) console.log(`devices: ended ${cut} open connection(s) of ${id}`);
+}
+/**
+ * Cancels the open pairing codes these devices minted (a removed device must not get back in through a code it
+ * opened before) and tells open pairing views. The caller syncs the gateway afterwards.
+ */
+function cancelCodesOf(ids) {
+  const gone = devices.cancelCodesOf(ids);
+  for (const id of gone) broadcast('pairing', { id, status: 'cancelled' });
+  if (gone.length) console.log(`devices: cancelled ${gone.length} open pairing code(s) of removed device(s)`);
+  return gone;
+}
+/** Removes one device and everything that still lets it in; `except`: the response that is removing it. */
+function removeDevice(id, { except = null, by = null } = {}) {
+  const name = devices.get(id)?.name;
+  if (!devices.revoke(id)) return false;
+  cancelCodesOf([id]);
+  afterRemove(id, except);
+  syncIrohAccess();
+  broadcast('devices', devices.list());
+  console.log(`devices: "${name}" removed${by ? ` by ${by}` : ''}`);
+  return true;
+}
+// A device was added: every other device learns of it, in the inbox and as a push nobody can switch off.
+function announceDevice(device, by) {
+  if (!device) return;
+  const who = by || t('deviceAddedHost');
+  const title = t('deviceAddedTitle', { name: device.name });
+  inbox.add({ id: `device:${device.id}`, kind: 'automation', source: 'notify', group: 'Agentbox', status: 'ok', level: 'warn', title, text: t('deviceAddedText', { name: device.name, by: who }), body: t('deviceAddedText', { name: device.name, by: who }), sessionId: null });
+  notify({ category: 'security', source: 'notify', title: 'Agentbox', body: title, tag: `device:${device.id}`, url: `#/inbox/item/${encodeURIComponent(`device:${device.id}`)}`, ttl: 86400 });
+}
+// What this caller may do with pairing: the policy (AGENTBOX_UI_PAIRING), whether it may mint a code here, and
+// that this backend manages devices at all (older backends lack the field; the app then only lists them).
+function pairingView(req, auth) {
+  const policy = cfg.pairing;
+  const allowed = cfg.auth !== 'proxy' && managesDevices(auth) && (policy === 'devices' || isLocal(req));
+  return { manage: cfg.auth !== 'proxy' && managesDevices(auth), policy, allowed, ttlMs: 10 * 60 * 1000 };
+}
 const board = new Board(cfg.dataDir);
 // Projects and labels (ADR 0038): projects are Hermes Projects (projects.db, written through the gateway), labels
 // live in board.json. cardProject: the project a card was started in, until its session row carries the folder.
@@ -2666,6 +2710,32 @@ function authorized(req, url) {
   if (dev) return { via: 'device', device: dev };
   return null;
 }
+/**
+ * Sliding expiry: renews the device record of an authenticated request when it is close to expiring and, for a cookie
+ * device, re-sends its cookie (same value) with a Max-Age that reaches at least to the record's new expiry. The
+ * header is added when the response head goes out (writeHead, also the implicit one of streams and piped files),
+ * unless the route set its own Set-Cookie (logout, self-removal) or the device is gone by then (removed in this
+ * request).
+ */
+function renewDevice(req, res, auth) {
+  if (!auth.device || !devices.renew(auth.device.id)) return;
+  console.log(`devices: access of ${auth.device.id} extended by use`);
+  broadcast('devices', devices.list());
+  if (auth.via !== 'device') return; // iroh devices have no cookie, the record is all
+  const value = cookies(req).hk_device;
+  const id = auth.device.id;
+  const writeHead = res.writeHead;
+  res.writeHead = function (status, ...rest) {
+    res.writeHead = writeHead;
+    const dev = devices.get(id);
+    const headers = rest.find((x) => x && typeof x === 'object' && !Array.isArray(x));
+    const own = res.hasHeader('set-cookie') || (headers && Object.keys(headers).some((k) => k.toLowerCase() === 'set-cookie'));
+    if (dev && !own && dev.expiresAt > Date.now()) {
+      res.setHeader('Set-Cookie', deviceCookie(req, value, Math.ceil((dev.expiresAt - Date.now()) / 1000)));
+    }
+    return writeHead.call(this, status, ...rest);
+  };
+}
 function deviceCookie(req, value, maxAgeS) {
   const secure = !isLocal(req) ? '; Secure' : '';
   return `hk_device=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeS}${secure}`;
@@ -2682,6 +2752,31 @@ function fail(req) {
   const f = failures.get(k);
   if (!f || Date.now() - f.since > 600000) failures.set(k, { count: 1, since: Date.now() });
   else f.count++;
+}
+// Pairing codes (ADR 0048): at most 10 per device (or remote board-token caller) per 10 minutes, besides the cap on
+// open codes. Requests on the host itself are not limited.
+const PAIR_MINTS_PER_WINDOW = 10;
+const pairMints = new Map();
+function mintLimited(key) {
+  const now = Date.now();
+  const list = (pairMints.get(key) || []).filter((at) => now - at < 600000);
+  pairMints.set(key, list);
+  if (list.length >= PAIR_MINTS_PER_WINDOW) return true;
+  list.push(now);
+  return false;
+}
+// Who may manage devices (ADR 0048): a paired device (iroh identity or device cookie) or the board token.
+// Never the MCP or system-bot tokens (they are tools, not the user), nor the proxy's user (the proxy owns devices).
+const managesDevices = (auth) => auth.via === 'device' || auth.via === 'iroh' || auth.via === 'token';
+// A cookie-authenticated change must come from our own page: a request with a foreign Origin is refused even
+// though the cookie is SameSite=Strict. iroh requests carry their identity in the QUIC handshake and the board
+// token travels in a header, so neither can be forged by another site.
+function foreignOrigin(req, auth) {
+  if (auth.via !== 'device') return false;
+  const origin = req.headers.origin;
+  if (!origin) return false;
+  if (CORS_ORIGINS.has(origin)) return false;
+  try { return new URL(origin).host !== String(req.headers.host || ''); } catch { return true; }
 }
 // Up to MAX_FILES files of MAX_FILE_BYTES each as base64, plus images: room for a full message.
 const MAX_BODY = 200 * 1024 * 1024;
@@ -2773,10 +2868,18 @@ const server = http.createServer(async (req, res) => {
       const { code, name } = await readJson(req);
       const rid = irohId(req);
       const dev = devices.redeem(code, { name: name || 'Device', remote: !isLocal(req), irohId: rid || null });
-      if (!dev) { fail(req); return send(res, 401, { error: 'Pairing code invalid or expired' }); }
+      if (!dev) { fail(req); syncIrohAccess(); return send(res, 401, { error: 'Pairing code invalid or expired' }); }
+      // The same iroh identity paired again: its older record is gone, and with it that record's codes,
+      // push subscriptions and open requests.
+      for (const old of dev.replaced) { cancelCodesOf([old]); afterRemove(old); }
       syncIrohAccess();
+      const added = devices.get(dev.id);
       broadcast('devices', devices.list());
-      return send(res, 200, { ok: true }, { 'Set-Cookie': deviceCookie(req, dev.cookie, dev.maxAgeS) });
+      // The view that showed the code switches to "paired" (it knows the code's id, never the code).
+      broadcast('pairing', { id: dev.pairingId, status: 'paired', device: added });
+      announceDevice(added, dev.by);
+      console.log(`devices: "${added.name}" paired (${added.via}) by ${dev.by || 'host'}`);
+      return send(res, 200, { ok: true, id: dev.id, name: dev.name }, { 'Set-Cookie': deviceCookie(req, dev.cookie, dev.maxAgeS) });
     }
 
     // ---- notify: a message from a script or another Hermes profile, into the inbox ----
@@ -2801,6 +2904,8 @@ const server = http.createServer(async (req, res) => {
 
     const auth = authorized(req, url);
     if (!auth) return send(res, 401, { error: 'unauthorized' });
+    if (auth.device) deviceConns.track(auth.device.id, req, res);
+    renewDevice(req, res, auth);
     // Who did something, for logs and inbox entries: the paired device, the proxy's user, "token" or "mcp".
     const actor = auth.device?.name || auth.user || auth.via;
     // The MCP token (ADR 0031): the board tools' routes only, text-only bodies.
@@ -2860,45 +2965,95 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return plugins.http(req, res, { url, path: p, actor, send });
 
     if (p === '/api/logout' && req.method === 'POST') {
-      if (auth.device) { devices.revoke(auth.device.id); push?.removeDevice(auth.device.id); }
+      if (auth.device) removeDevice(auth.device.id, { except: res, by: actor });
       return send(res, 200, { ok: true }, { 'Set-Cookie': deviceCookie(req, '', 0) });
     }
     if (p === '/api/remote' && req.method === 'GET') {
-      return send(res, 200, { remote: remoteView(), devices: cfg.auth === 'proxy' ? [] : devices.list(), local: isLocal(req), current: auth.device?.id || null });
+      return send(res, 200, { remote: remoteView(), devices: cfg.auth === 'proxy' ? [] : devices.list(), local: isLocal(req), current: auth.device?.id || null, pairing: pairingView(req, auth) });
     }
-    if (cfg.auth === 'proxy' && (p === '/api/pair' || p.startsWith('/api/devices/'))) {
+    if (cfg.auth === 'proxy' && (p === '/api/pair' || p.startsWith('/api/pair/') || p === '/api/devices' || p.startsWith('/api/devices/'))) {
       return send(res, 403, { error: `Devices are paired by the proxy${cfg.pairingUrl ? ` (${cfg.pairingUrl})` : ''}` });
     }
-    // Pairing codes are minted only from the Mac itself, so a leaked remote session cannot add devices.
-    if (p === '/api/pair' && req.method === 'POST') {
-      if (!isLocal(req)) return send(res, 403, { error: 'Pairing is only possible on the host machine' });
-      let link, code, expiresAt;
-      if (cfg.remote === 'iroh') {
-        const st = remote.state;
-        if (!st.endpointId) return send(res, 409, { error: 'iroh gateway is not online yet' });
-        // The UI is a static PWA (any host, e.g. GitHub Pages); it learns where to connect from the fragment,
-        // which never reaches a server.
-        const ui = cfg.uiUrl || `http://127.0.0.1:${PORT}${cfg.basePath}`;
-        ({ code, expiresAt } = devices.pairingCode());
-        const frag = new URLSearchParams({ iroh: st.endpointId, ...(st.relayUrl ? { relay: st.relayUrl } : {}), pair: code });
-        link = `${ui}/#${frag}`;
-        syncIrohAccess();
-        setTimeout(syncIrohAccess, 10 * 60 * 1000 + 1000);
-      } else {
-        const base = remote.state.url;
-        if (!base) return send(res, 409, { error: 'Remote access is not online' });
-        ({ code, expiresAt } = devices.pairingCode());
-        link = `${base}/pair#${code}`;
-      }
-      const svg = await QRCode.toString(link, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-      return send(res, 200, { link, svg, expiresAt });
+    // ---- device management (ADR 0048): pair, cancel a code, rename, remove ----
+    if (p === '/api/pair' || p.startsWith('/api/pair/') || p === '/api/devices' || p.startsWith('/api/devices/')) {
+      if (!managesDevices(auth)) return send(res, 403, { error: 'devices are managed by the user, not by this token' });
+      if (req.method !== 'GET' && foreignOrigin(req, auth)) return send(res, 403, { error: 'cross-origin request refused' });
     }
-    if ((m0 = p.match(/^\/api\/devices\/([^/]+)$/)) && req.method === 'DELETE') {
-      devices.revoke(decodeURIComponent(m0[1]));
-      push?.removeDevice(decodeURIComponent(m0[1]));
-      syncIrohAccess();
-      broadcast('devices', devices.list());
-      return send(res, 200, { ok: true, devices: devices.list() });
+    if (p === '/api/devices' && req.method === 'GET') return send(res, 200, { devices: devices.list(), current: auth.device?.id || null, pairing: pairingView(req, auth) });
+    if (p === '/api/pair' && req.method === 'POST') {
+      // AGENTBOX_UI_PAIRING=host: codes only from the host itself (the rule before ADR 0048).
+      if (!pairingView(req, auth).allowed) return send(res, 403, { error: 'Pairing is only possible on the host machine (AGENTBOX_UI_PAIRING=host)', code: 'host-only' });
+      const by = auth.device?.name || null;
+      const byDevice = auth.device?.id || null;
+      // The host itself (CLI, local browser) is not rate limited; the cap on open codes holds for everyone.
+      const host = !auth.device && isLocal(req);
+      if (!host && mintLimited(auth.device?.id || 'token')) return send(res, 429, { error: 'Too many pairing codes, please wait a few minutes.', code: 'rate-limited' });
+      let link, code, expiresAt, id;
+      try {
+        if (cfg.remote === 'iroh') {
+          const st = remote.state;
+          if (!st.endpointId) return send(res, 409, { error: 'iroh gateway is not online yet', code: 'offline' });
+          // The UI is a static PWA (any host, e.g. GitHub Pages); it learns where to connect from the fragment,
+          // which never reaches a server.
+          const ui = cfg.uiUrl || `http://127.0.0.1:${PORT}${cfg.basePath}`;
+          ({ id, code, expiresAt } = devices.pairingCode({ by, byDevice }));
+          const frag = new URLSearchParams({ iroh: st.endpointId, ...(st.relayUrl ? { relay: st.relayUrl } : {}), pair: code });
+          link = `${ui}/#${frag}`;
+          syncIrohAccess();
+          setTimeout(syncIrohAccess, 10 * 60 * 1000 + 1000);
+        } else {
+          const base = remote.state.url;
+          if (!base) return send(res, 409, { error: 'Remote access is not online', code: cfg.remote === 'off' ? 'remote-off' : 'offline' });
+          ({ id, code, expiresAt } = devices.pairingCode({ by, byDevice }));
+          link = `${base}/pair#${code}`;
+        }
+      } catch (err) { return send(res, err.status || 500, { error: err.message, ...(err.status === 429 ? { code: 'too-many-codes' } : {}) }); }
+      // Dark modules on a white field with a 4-module quiet zone: scannable on a dark screen too.
+      const svg = await QRCode.toString(link, { type: 'svg', margin: 4, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
+      const qr = QRCode.create(link, { errorCorrectionLevel: 'M' }).modules;
+      // The code and link are never logged; only that one was made, and by whom.
+      console.log(`devices: pairing code ${id} opened by ${by || 'host'}`);
+      return send(res, 200, { id, link, svg, expiresAt, qr: { size: qr.size, bits: Buffer.from(qr.data).toString('base64') } });
+    }
+    if ((m0 = p.match(/^\/api\/pair\/([0-9a-f]{16})$/))) {
+      // A code's state (the view polls it when it has no event stream) and cancelling it.
+      if (req.method === 'GET') return send(res, 200, { open: devices.codeOpen(m0[1]) });
+      if (req.method !== 'DELETE') return send(res, 405, { error: 'method not allowed' });
+      const was = devices.cancelCode(m0[1]);
+      if (was) {
+        syncIrohAccess();
+        broadcast('pairing', { id: m0[1], status: 'cancelled' });
+        console.log(`devices: pairing code ${m0[1]} cancelled by ${actor}`);
+      }
+      return send(res, 200, { ok: true, cancelled: was });
+    }
+    if (p === '/api/devices/remove-others' && req.method === 'POST') {
+      const keep = auth.device?.id || null;
+      const gone = devices.revokeOthers(keep);
+      // Every open code minted by a device other than the kept one (the board token as caller: every code a
+      // device minted; the host's own codes stay).
+      const codes = devices.cancelCodesWhere((d) => d !== keep);
+      for (const id of codes) broadcast('pairing', { id, status: 'cancelled' });
+      for (const id of gone) afterRemove(id, res);
+      if (gone.length || codes.length) { syncIrohAccess(); broadcast('devices', devices.list()); console.log(`devices: ${gone.length} other device(s) removed by ${actor}`); }
+      return send(res, 200, { ok: true, removed: gone, devices: devices.list() });
+    }
+    if ((m0 = p.match(/^\/api\/devices\/([^/]+)$/))) {
+      const id = decodeURIComponent(m0[1]);
+      if (req.method === 'PATCH' || req.method === 'PUT') {
+        const body = await readJson(req);
+        try {
+          const d = devices.rename(id, body?.name);
+          broadcast('devices', devices.list());
+          return send(res, 200, { ok: true, device: d, devices: devices.list() });
+        } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+      }
+      if (req.method === 'DELETE') {
+        if (!devices.get(id)) return send(res, 404, { error: 'device not found' });
+        removeDevice(id, { except: res, by: actor });
+        const self = id === auth.device?.id;
+        return send(res, 200, { ok: true, self, devices: devices.list() }, self ? { 'Set-Cookie': deviceCookie(req, '', 0) } : {});
+      }
     }
 
     // ---- inbox ----

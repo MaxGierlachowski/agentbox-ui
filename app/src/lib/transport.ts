@@ -8,6 +8,7 @@ import * as SecureStore from 'expo-secure-store'
 import { IrohBackend, IrohError } from 'expo-iroh'
 import { Platform } from 'react-native'
 import type { Backend } from './connection'
+import { nativeDeviceName } from './device-name'
 
 /** Where the backend is. Native apps only reach it over iroh. */
 /** base: path prefix of the backend behind a reverse proxy (e.g. /hermes on an agentbox), see connection.ts. */
@@ -50,7 +51,7 @@ export async function openTransport(target: Target, timeoutMs: number): Promise<
 
 export const closeTransport = () => IrohBackend.close()
 export const isTransportError = (e: unknown) => e instanceof IrohError
-export const deviceName = () => `${Platform.OS === 'ios' ? 'iPhone' : 'Android'} · Agentbox app`
+export const deviceName = () => nativeDeviceName(Platform.OS, { isPad: Platform.OS === 'ios' && Platform.isPad, model: Platform.OS === 'android' ? (Platform.constants as { Model?: string }).Model : '' })
 export const libraryInfo = () => IrohBackend.libraryInfo()
 
 /** Desktop only (transport.web.ts); native apps have no built-in backend. */
