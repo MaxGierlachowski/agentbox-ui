@@ -8,7 +8,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 
 function control(socketPath, verb, params, timeoutMs = 5000) {
   return new Promise((resolve, reject) => {
@@ -31,6 +31,9 @@ function control(socketPath, verb, params, timeoutMs = 5000) {
     sock.on('error', (err) => { clearTimeout(timer); reject(err); });
   });
 }
+
+/** What a user's message needs. The app gives a message 30 s. */
+const WAITS_FOR_RESTART = new Set(['session.create', 'session.resume', 'prompt.submit']);
 
 export class HermesGateway extends EventEmitter {
   constructor({ hermesHome = process.env.HERMES_HOME || path.join(os.homedir(), '.hermes') } = {}) {
@@ -129,10 +132,17 @@ export class HermesGateway extends EventEmitter {
     this.#scheduleReconnect();
   }
 
+  /** Waits while the gateway restarts (new tools, an update), so a message sent meanwhile still goes out. */
+  async whenConnected(timeoutMs = 25000) {
+    if (!this.connected) await once(this, 'status', { signal: AbortSignal.timeout(timeoutMs) }).catch(() => {});
+    if (!this.connected) throw new Error('Ace is restarting. Try again in a moment.');
+  }
+
   #scheduleReconnect() {
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = setTimeout(() => this.connect(), this.backoff);
-    this.backoff = Math.min(this.backoff * 2, 30000);
+    // The gateway runs on this box: after a restart it is back within seconds, so keep looking often.
+    this.backoff = Math.min(this.backoff * 2, 3000);
   }
 
   #onFrame(data) {
@@ -156,7 +166,8 @@ export class HermesGateway extends EventEmitter {
   // AuthorityConnection._sibling_for); without it every verb goes to the served profile, which does not know a
   // sibling's session: `prompt.submit` is refused with permission_denied, `session.info` with not_found. So a
   // call about a session that lives in another profile names that profile, every time.
-  call(method, params = {}, timeoutMs = 30000) {
+  async call(method, params = {}, timeoutMs = 30000) {
+    if (!this.connected && WAITS_FOR_RESTART.has(method)) await this.whenConnected();
     if (!this.connected) return Promise.reject(new Error('Agentbox gateway not connected'));
     const scoped = typeof params?.session_id === 'string' && params.profile === undefined ? this.sessionProfile(params.session_id) : null;
     if (scoped) params = { ...params, profile: scoped };

@@ -14,6 +14,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   Agent Board*). Texts about the product say *Agentbox*, texts about the assistant say *Ace*, and it introduces
   itself that way. Commands, paths, settings and stored data keep their names
   ([docs/legacy-identifiers.md](docs/legacy-identifiers.md#the-word-hermes)).
+- **A chat started while Ace restarts no longer fails.** The backend waits for the gateway (up to 25 s) and looks for it
+  every 3 s instead of up to every 30 s. Before, the first task right after the setup of a new box could end in
+  *Agentbox gateway not connected*.
 - **The phone app says when an update is there** ([docs/app-updates.md](docs/app-updates.md)). Installed from Google
   Play: Google's own update dialog, then an offer to restart. From TestFlight or the App Store: *Update verfügbar* with
   *Aktualisieren* (opens the app there) and *Später* (quiet for a day, per version). Asked only in a quiet moment, never
