@@ -5,18 +5,27 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.22.0 – 2026-12-24
+
+**Backend changed.**
+
+- **Devices: full device management in the app** (ADR 0048). Settings has its own section *Geräte / Devices* on
+  the phone, in the web app and in the desktop app: pair a new device with a QR code or link (copy, share sheet,
+  countdown, cancel, new code; it switches to *paired* live), rename devices, remove one or all others (access
+  ends at once, also open connections and push), see how each is connected, when it was last seen, paired and
+  until when it is valid. **Changed security rule:** every paired device may now create pairing codes, not only
+  the host; the other devices get an inbox entry and a push for each new device. Removing a device also cancels
+  the pairing codes it opened, so a removed device cannot come back through them. **Sliding device expiry:** a
+  device that is used keeps its access (with fewer than 30 days left, a request extends it to 90 days and
+  re-sends the cookie); unused devices still expire after 90 days. `AGENTBOX_UI_PAIRING=host` restores the old
+  rule. At most 3 open codes, 10 new codes per device per 10 minutes. New devices name themselves more clearly
+  (*Pixel 8 · Agentbox app*, *Safari · macOS*); duplicates get a number. An older backend shows the list
+  read-only.
+
 ## 0.21.0 – 2026-12-24
 
 **Backend changed.**
 
-- **Devices: full device management in the app** (ADR 0048). Settings has its own section *Geräte / Devices* on the
-  phone, in the web app and in the desktop app: pair a new device with a QR code or link (copy, share sheet,
-  countdown, cancel, new code; it switches to *paired* live), rename devices, remove one or all others (access ends
-  at once, also open connections and push), see how each is connected, when it was last seen, paired and until when
-  it is valid. **Changed security rule:** every paired device may now create pairing codes, not only the host; the
-  other devices get an inbox entry and a push for each new device. Removing a device also cancels the pairing codes it opened, so a removed device cannot come back through them. **Sliding device expiry:** a device that is used keeps its access (with fewer than 30 days left, a request extends it to 90 days and re-sends the cookie); unused devices still expire after 90 days. `AGENTBOX_UI_PAIRING=host` restores the old rule.
-  At most 3 open codes, 10 new codes per device per 10 minutes. New devices name themselves more clearly
-  (*Pixel 8 · Agentbox app*, *Safari · macOS*); duplicates get a number. An older backend shows the list read-only.
 - **Mails: each thread has its own chat with Hermes** (ADR 0046, Mails 0.6.0). The mail's detail is now the place
   where the work happens: subject, sender and the quick actions *Senden*, *Als Entwurf anlegen*, *Archivieren*,
   *Erledigt* at the top; the details (summary, actions, draft, messages) fold to one line; the chat with Hermes at the
