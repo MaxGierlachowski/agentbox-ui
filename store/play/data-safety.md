@@ -30,6 +30,7 @@ Re-read the current Help page before submitting: Google adjusts these definition
 | Cache of the board, recent messages, images and audio (≤ 200 MB) | app-private storage on the device | stays on the device; deleted by "Forget connection" or uninstall |
 | Settings (theme, board column, notification and keep-alive mode) | app-private storage | stays on the device |
 | Connection metadata: the device's iroh endpoint id (a public key), IP address, traffic timing/volume | the iroh relay chosen **by the user's backend** (n0's public relays by default, or the user's own relay) and, for discovery, n0's DNS discovery service | the relay operator sees this metadata, never content (content is end-to-end encrypted) |
+| Update check ([docs/app-updates.md](../../docs/app-updates.md)) | the Google Play app on the device (Play In-App Updates) | the request and its IP address, like any request; nothing about the user is added and the developer receives nothing |
 | Demo mode | nothing leaves the device | – |
 | Analytics, crash reporting, advertising, attribution | no third-party SDK; after 0.20.0 the app's own **opt-in** usage data ([below](#usage-data-builds-after-0200)) | the developer, only after the user agrees |
 

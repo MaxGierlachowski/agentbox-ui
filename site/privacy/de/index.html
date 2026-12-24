@@ -54,7 +54,7 @@
 </header>
 
 <h1>Datenschutzerklärung</h1>
-<p class="muted">Stand: 23. Dezember 2026</p>
+<p class="muted">Stand: 24. Dezember 2026</p>
 
 <div class="box">
   <strong>Kurz gesagt</strong>
@@ -82,6 +82,8 @@
 <p>Die App für Android und iOS aus den Stores fragt einmal, ob sie Nutzungsdaten senden darf. Erst nach deinem Ja (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;a DSGVO, §&nbsp;25 Abs.&nbsp;1 TDDDG) überträgt sie: welche Bildschirme du öffnest (die Art des Bildschirms, etwa „Chat“ oder „Einstellungen“, nie welcher Chat), die Schritte der Einführung, dass ein Backend gekoppelt oder die Demo gestartet wurde, dass ein Chat begonnen oder eine Nachricht gesendet wurde (mit der Zahl angehängter Bilder und Dateien und ob es eine Sprachnachricht war), ob du Benachrichtigungen erlaubt oder Push eingeschaltet hast, wann die App geöffnet wird, App-Version, Gerätemodell, Betriebssystem und das im Gerät eingestellte Land. Die Daten laufen unter einer Zufallsnummer, nicht unter etwas, das dich, dein Gerät oder dein Backend erkennbar macht. Nie dabei: was du schreibst, aufnimmst oder anhängst, Chat-Titel, Namen von Projekten und Labels, Modellnamen, Dateinamen, Adresse oder Endpoint-ID deines Backends, dein Name oder deine E-Mail-Adresse. Die IP-Adresse wird nicht ausgewertet und nicht mit den Nutzungsdaten gespeichert.</p>
 <p>Die Auswertung läuft mit der Software OpenPanel auf dem eigenen Server des Entwicklers (analytics.hosting.home.mxgi.io), in einem eigenen Projekt für Agentbox. Die Daten werden verschlüsselt (HTTPS) übertragen, nicht verkauft, nicht für Werbung genutzt und nicht weitergegeben. Sagst du nein, wird nichts gesendet und das auf dem Gerät Gesammelte verworfen. Du kannst die Zustimmung jederzeit unter <em>Einstellungen → Über → Nutzungsdaten teilen</em> widerrufen; dann wird nichts mehr gesendet und die Zufallsnummer auf deinem Gerät gelöscht. Die Web-Version und die Desktop-App senden keine Nutzungsdaten.</p>
 <p>Beim Herunterladen der App verarbeiten Apple (App Store) bzw. Google (Google Play) Daten nach ihren eigenen Datenschutzbestimmungen. Die Stores stellen dem Entwickler zusammengefasste, anonyme Statistiken bereit (etwa die Zahl der Downloads) und, wenn du das in den Einstellungen deines Geräts erlaubt hast, Absturzberichte. Dich erkennen kann der Entwickler daraus nicht.</p>
+<h3 id="updates">Suche nach Updates</h3>
+<p>Sobald ein Backend gekoppelt ist, sucht die App beim Öffnen und beim Zurückkehren nach einer neueren Version, je nachdem, woher du sie installiert hast. Aus Google Play: Sie fragt die Google-Play-App auf deinem Gerät. Aus dem App Store: Sie fragt Apples öffentliches App-Verzeichnis (itunes.apple.com) mit der Kennung der App und dem Land deines App Stores. Aus TestFlight: Sie liest eine kleine öffentliche Datei bei GitHub (raw.githubusercontent.com, GitHub, Inc., USA). Wie bei jeder Verbindung sehen Apple bzw. GitHub deine IP-Adresse und technische Daten der Anfrage; die App fügt nichts über dich, dein Gerät oder dein Backend hinzu, und der Entwickler erhält nichts davon. Rechtsgrundlage ist unser berechtigtes Interesse, die App aktuell und sicher zu halten (Art.&nbsp;6 Abs.&nbsp;1 lit.&nbsp;f DSGVO). Eine anders installierte App sucht nicht, der Demo-Modus auch nicht.</p>
 
 <h2 id="geraet">4. Daten auf deinem Gerät</h2>
 <table>
@@ -90,6 +92,7 @@
   <tr><td>Ein Cache von Board, Inbox, den neuesten Nachrichten der letzten Chats, Bildern und Sprachnachrichten (höchstens 200&nbsp;MB Medien, älteste zuerst gelöscht)</td><td>Privater Speicher der App</td><td>Damit die App sofort öffnet und offline den letzten Stand zeigt</td></tr>
   <tr><td>Die zufällige Kennung deiner Support-Unterhaltung, falls du dem Support geschrieben hast</td><td>Privater Speicher der App</td><td>Um dir die Unterhaltung und die Antworten zu zeigen</td></tr>
   <tr><td>Deine Antwort auf die Frage nach Nutzungsdaten und, solange du zustimmst, die Zufallsnummer und noch nicht gesendete Ereignisse</td><td>Privater Speicher der App</td><td>Damit deine Entscheidung gilt und Ereignisse gesendet werden, sobald du online bist</td></tr>
+  <tr><td>Bei welchem Update du „Später“ gewählt hast und wann</td><td>Privater Speicher der App</td><td>Damit die App einen Tag lang nicht noch einmal nach derselben Version fragt</td></tr>
   <tr><td>Einstellungen (Design, Board-Ansicht, Benachrichtigungen, Hintergrund)</td><td>Privater Speicher der App</td><td>Damit deine Auswahl erhalten bleibt</td></tr>
 </table>
 <p>Die Web-Version speichert das Entsprechende (Geräteschlüssel, Kopplung, Einstellungen) im Speicher deines Browsers.</p>

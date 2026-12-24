@@ -1,5 +1,5 @@
 // The web app and the desktop app send no analytics: only the store app on phones asks (lib/analytics.ts).
-import type { AnalyticsProps } from './analytics-core'
+import type { AnalyticsProps } from '@mxgi/app-kit/analytics'
 
 export const analyticsAvailable = false
 export const ANALYTICS_PRIVACY_URL = 'https://maxgierlachowski.github.io/agentbox-ui/privacy/#analytics'

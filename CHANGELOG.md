@@ -5,6 +5,18 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **The phone app says when an update is there** ([docs/app-updates.md](docs/app-updates.md)). Installed from Google
+  Play: Google's own update dialog, then an offer to restart. From TestFlight or the App Store: *Update verfügbar* with
+  *Aktualisieren* (opens the app there) and *Später* (quiet for a day, per version). Asked only in a quiet moment, never
+  over the pairing, onboarding, camera or unsent input. APKs from GitHub, web and desktop are unchanged. After a
+  TestFlight upload the new workflow `testflight-feed.yml` announces the build once Apple has processed it. Privacy
+  policy updated.
+- **Shared logic comes from `@mxgi/app-kit`** ([app-kit](https://github.com/MaxGierlachowski/app-kit), MIT): the queue of the
+  usage data, the client of the support chat and the update prompts, the same code as in the maintainer's other apps.
+  Nothing changes for users, and saved answers stay.
+
 ## 0.22.0 – 2026-12-24
 
 **Backend changed.**

@@ -14,15 +14,15 @@ import { ScreenHeader } from '@/components/settings/parts'
 import { dayLabel, hm, t } from '@/lib/i18n'
 import { toast } from '@/lib/store'
 import { loadSupport, markSupportRead, sendSupport, setSupportOpen, SUPPORT_PRIVACY_URL, supportEnabled } from '@/lib/support'
-import type { SupportMessage } from '@/lib/support-api'
+import type { ChatMessage } from '@mxgi/app-kit/chatwoot'
 import { cn } from '@/lib/utils'
 import { isWebDesktop } from '@/lib/web-input'
 
 const POLL_MS = 6000
 const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'))
 
-function Bubble({ text, fromTeam, author, at }: Pick<SupportMessage, 'text' | 'fromTeam'> & Partial<SupportMessage>) {
-  const meta = [author, at && `${dayLabel(at)}, ${hm(at)}`].filter(Boolean).join(' · ')
+function Bubble({ text, fromTeam, author, at }: Pick<ChatMessage, 'text' | 'fromTeam'> & Partial<ChatMessage>) {
+  const meta = [author, at && `${dayLabel(at / 1000)}, ${hm(at / 1000)}`].filter(Boolean).join(' · ')
   return (
     <View className={cn('max-w-[85%] gap-1', fromTeam ? 'self-start' : 'self-end')} testID={fromTeam ? 'support-reply' : 'support-own'}>
       <View className={cn('rounded-xl px-3.5 py-2.5', fromTeam ? 'bg-muted' : 'bg-primary')}>
@@ -36,7 +36,7 @@ function Bubble({ text, fromTeam, author, at }: Pick<SupportMessage, 'text' | 'f
 export default function SupportScreen() {
   const insets = useSafeAreaInsets()
   const scroll = useRef<ScrollViewInstance>(null)
-  const [messages, setMessages] = useState<SupportMessage[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>([])
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
   const [offline, setOffline] = useState(false)
