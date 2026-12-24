@@ -68,6 +68,11 @@ test('login, pairing and device management are disabled', async () => {
   assert.equal((await get('/api/pair/redeem', {}, { method: 'POST', body: '{"code":"x"}' })).status, 403);
   assert.equal((await get('/api/pair', ok, { method: 'POST' })).status, 403);
   assert.equal((await get('/api/devices/abc', ok, { method: 'DELETE' })).status, 403);
+  // Device management of ADR 0048 belongs to the proxy too.
+  assert.equal((await get('/api/devices', ok)).status, 403);
+  assert.equal((await get('/api/devices/abc', ok, { method: 'PATCH', body: '{"name":"x"}' })).status, 403);
+  assert.equal((await get('/api/devices/remove-others', ok, { method: 'POST' })).status, 403);
+  assert.equal((await get('/api/pair/0123456789abcdef', ok, { method: 'DELETE' })).status, 403);
 });
 
 test('remote state: built-in gateway off, pairing delegated to AGENTBOX_UI_PAIRING_URL', async () => {
@@ -76,6 +81,8 @@ test('remote state: built-in gateway off, pairing delegated to AGENTBOX_UI_PAIRI
   assert.equal(r.remote.auth, 'proxy');
   assert.equal(r.remote.pairingUrl, '/devices?pair=1');
   assert.deepEqual(r.devices, []);
+  assert.equal(r.pairing.manage, false);
+  assert.equal(r.pairing.allowed, false);
   assert.doesNotMatch(srv.log(), /iroh-gateway|downloading/);
 });
 

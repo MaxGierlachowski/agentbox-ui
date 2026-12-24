@@ -98,6 +98,13 @@ export function loadConfig(argv = []) {
     host,
     // URL prefix the browser sees (e.g. /hermes behind a proxy that strips it); '' = served at the root.
     basePath: normalizeBasePath(get('AGENTBOX_UI_BASE_PATH', 'base-path', '')),
+    // Who may mint pairing codes (ADR 0048): "devices" (default: every paired device and the host) or "host"
+    // (only requests on the host itself, the rule before 0.22).
+    pairing: (() => {
+      const v = String(get('AGENTBOX_UI_PAIRING', 'pairing', 'devices')).trim().toLowerCase();
+      if (!['devices', 'host'].includes(v)) throw new Error(`AGENTBOX_UI_PAIRING must be devices or host, not "${v}"`);
+      return v;
+    })(),
     // Proxy mode: where the "Pair device" button sends the user (the proxy's own device pairing page).
     pairingUrl: get('AGENTBOX_UI_PAIRING_URL', 'pairing-url', ''),
     port: Number(get('AGENTBOX_UI_PORT', 'port', 8787)),

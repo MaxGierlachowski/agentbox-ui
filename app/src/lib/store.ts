@@ -16,6 +16,7 @@ import { track as trackEvent } from './analytics'
 import { agentTimelinePath } from './agents'
 import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
 import { deadline, makeTrack } from './sync'
+import { emitDevicesEvent } from './devices'
 import { emitLibraryEvent } from './library-events'
 import { emitArtifactsEvent } from './artifacts-events'
 import { mergeWindow, oldestId, prependPage } from './thread-window'
@@ -1117,6 +1118,10 @@ export function connectEvents() {
       case 'gateway': set({ gateway: d.connected }); break
       // Skills or MCP servers changed (an edit here, an agent, a hand edit): the library tab refetches.
       case 'library': emitLibraryEvent(d); break
+      // Settings → Devices (ADR 0048): the list, a pairing code that was redeemed or cancelled, remote access.
+      case 'devices': if (Array.isArray(d)) emitDevicesEvent({ name: 'devices', data: d }); break
+      case 'pairing': if (typeof d?.id === 'string') emitDevicesEvent({ name: 'pairing', data: d }); break
+      case 'remote': if (d && typeof d === 'object') emitDevicesEvent({ name: 'remote', data: d }); break
       // Artifacts were found, changed or went (ADR 0044): open artifact views refetch.
       case 'artifacts': emitArtifactsEvent(d); break
       case 'inbox':
