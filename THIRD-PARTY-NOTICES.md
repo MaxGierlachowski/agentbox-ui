@@ -15,28 +15,28 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 
 | License | Packages |
 |---|---|
-| MIT | 807 |
-| MIT OR Apache-2.0 | 317 |
-| Apache-2.0 OR MIT | 79 |
+| MIT | 814 |
+| MIT OR Apache-2.0 | 324 |
+| Apache-2.0 OR MIT | 81 |
 | ISC | 43 |
-| Zlib OR Apache-2.0 OR MIT | 22 |
+| Zlib OR Apache-2.0 OR MIT | 23 |
+| MIT/Apache-2.0 | 22 |
 | MPL-2.0 | 21 |
-| MIT/Apache-2.0 | 21 |
 | Unicode-3.0 | 18 |
 | BSD-3-Clause | 17 |
 | Apache-2.0 | 16 |
 | BSD-2-Clause | 13 |
 | Unlicense OR MIT | 10 |
 | Unlicense | 6 |
+| Apache-2.0 OR ISC OR MIT | 5 |
 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | 5 |
 | MIT OR Apache-2.0 OR Zlib | 4 |
 | UNKNOWN | 3 |
 | (MIT OR CC0-1.0) | 3 |
 | BlueOak-1.0.0 | 3 |
 | Apache-2.0/MIT | 3 |
+| CC0-1.0 OR MIT-0 OR Apache-2.0 | 3 |
 | Zlib | 3 |
-| Apache-2.0 OR ISC OR MIT | 3 |
-| CC0-1.0 OR MIT-0 OR Apache-2.0 | 2 |
 | BSD-3-Clause OR MIT OR Apache-2.0 | 2 |
 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | 2 |
 | Unlicense/MIT | 2 |
@@ -184,6 +184,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - @jsamr/counter-style 2.0.2 (app)
 - @jsamr/react-native-li 2.3.1 (app)
 - @modelcontextprotocol/sdk 1.32.2 (server)
+- @mxgi/app-kit 0.1.0 (app)
 - @napi-rs/canvas 1.2.0 (app)
 - @napi-rs/canvas-darwin-arm64 1.2.0 (app)
 - @noble/ciphers 2.4.0 (server)
@@ -211,6 +212,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - @radix-ui/react-use-is-hydrated 0.1.3 (app)
 - @radix-ui/react-use-layout-effect 1.1.4 (app)
 - @react-native-async-storage/async-storage 2.2.0 (app)
+- @react-native-community/datetimepicker 9.2.1 (app)
 - @react-native-masked-view/masked-view 0.3.2 (app)
 - @react-native/asset-utils 0.88.1 (app)
 - @react-native/babel-plugin-codegen 0.88.1 (app)
@@ -390,6 +392,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - expo-camera 58.0.14 (app)
 - expo-clipboard 58.0.4 (app)
 - expo-constants 58.0.16 (app)
+- expo-document-picker 58.0.5 (app)
 - expo-file-system 58.0.14 (app)
 - expo-font 58.0.12 (app)
 - expo-glass-effect 58.0.5 (app)
@@ -409,6 +412,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - expo-secure-store 58.0.3 (app)
 - expo-server 58.1.0 (app)
 - expo-share-intent 9.0.0 (app)
+- expo-speech-recognition 58.2.0 (app)
 - expo-splash-screen 58.0.14 (app)
 - expo-status-bar 58.0.5 (app)
 - expo-system-ui 58.0.7 (app)
@@ -577,6 +581,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - mime-types 3.0.2 (server, app)
 - mime-types 2.1.35 (app)
 - mimic-fn 1.2.0 (app)
+- minisign-verify 0.3.2 (desktop-app (Rust))
 - mio 1.2.5 (app (Rust), desktop-app (Rust))
 - ms 2.1.3 (server, app)
 - ms 2.0.0 (app)
@@ -722,6 +727,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - safer-buffer 2.1.2 (server)
 - sandbox-cli-detector 0.2.0 (app)
 - schannel 0.1.30 (app (Rust))
+- schannel 0.1.31 (desktop-app (Rust))
 - scheduler 0.28.0 (app)
 - schemars 0.8.22 (desktop-app (Rust))
 - schemars 0.9.0 (desktop-app (Rust))
@@ -866,6 +872,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - zbus_names 4.3.5 (desktop-app (Rust))
 - zbus_utils 6.1.0 (desktop-app (Rust))
 - zcheapstr 1.2.0 (desktop-app (Rust))
+- zip 9.10.0 (desktop-app (Rust))
 - zmij 1.0.23 (app (Rust), desktop-app (Rust))
 - zod 4.6.7 (server)
 - zruntime 0.2.3 (desktop-app (Rust))
@@ -957,7 +964,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - futures-sink 0.3.34 (app (Rust), desktop-app (Rust))
 - futures-task 0.3.34 (app (Rust), desktop-app (Rust))
 - futures-util 0.3.34 (app (Rust), desktop-app (Rust))
-- getrandom 0.2.17 (app (Rust))
+- getrandom 0.2.17 (app (Rust), desktop-app (Rust))
 - getrandom 0.4.3 (app (Rust), desktop-app (Rust))
 - getrandom 0.3.4 (desktop-app (Rust))
 - glob 0.3.4 (app (Rust), desktop-app (Rust))
@@ -988,7 +995,9 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - iroh-relay 1.4.1 (app (Rust))
 - itoa 1.0.19 (app (Rust), desktop-app (Rust))
 - jni 0.22.4 (app (Rust))
+- jni 0.22.5 (desktop-app (Rust))
 - jni-macros 0.22.4 (app (Rust))
+- jni-macros 0.22.5 (desktop-app (Rust))
 - jni-sys 0.3.1 (app (Rust), desktop-app (Rust))
 - jni-sys 0.4.1 (app (Rust), desktop-app (Rust))
 - jni-sys-macros 0.4.1 (app (Rust), desktop-app (Rust))
@@ -1021,8 +1030,9 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - num-traits 0.2.19 (app (Rust), desktop-app (Rust))
 - once_cell 1.21.4 (app (Rust), desktop-app (Rust))
 - opaque-debug 0.3.1 (app (Rust))
-- openssl-probe 0.2.2 (app (Rust))
+- openssl-probe 0.2.2 (app (Rust), desktop-app (Rust))
 - ordered-stream 0.2.0 (desktop-app (Rust))
+- osakit 0.3.1 (desktop-app (Rust))
 - parking_lot 0.12.5 (app (Rust), desktop-app (Rust))
 - parking_lot_core 0.9.12 (app (Rust), desktop-app (Rust))
 - paste 1.0.15 (app (Rust))
@@ -1051,9 +1061,9 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - regex-syntax 0.8.12 (app (Rust), desktop-app (Rust))
 - reqwest 0.13.5 (app (Rust), desktop-app (Rust))
 - rustc_version 0.4.1 (app (Rust), desktop-app (Rust))
-- rustls-pki-types 1.16.0 (app (Rust))
-- rustls-platform-verifier 0.7.1 (app (Rust))
-- rustls-platform-verifier-android 0.2.0 (app (Rust))
+- rustls-pki-types 1.16.0 (app (Rust), desktop-app (Rust))
+- rustls-platform-verifier 0.7.1 (app (Rust), desktop-app (Rust))
+- rustls-platform-verifier-android 0.2.0 (app (Rust), desktop-app (Rust))
 - rustversion 1.0.23 (app (Rust), desktop-app (Rust))
 - scopeguard 1.2.0 (app (Rust), desktop-app (Rust))
 - security-framework 3.7.0 (app (Rust), desktop-app (Rust))
@@ -1097,9 +1107,11 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - syn 3.0.10 (app (Rust), desktop-app (Rust))
 - syn 1.0.109 (desktop-app (Rust))
 - system-configuration 0.8.0 (app (Rust))
-- system-configuration-sys 0.6.0 (app (Rust))
+- system-configuration 0.7.0 (desktop-app (Rust))
+- system-configuration-sys 0.6.0 (app (Rust), desktop-app (Rust))
 - system-deps 6.2.2 (desktop-app (Rust))
 - tao-macros 0.1.4 (desktop-app (Rust))
+- tar 0.4.47 (desktop-app (Rust))
 - tauri-winrt-notification 0.8.1 (desktop-app (Rust))
 - tempfile 3.27.0 (app (Rust), desktop-app (Rust))
 - tendril 0.5.1 (desktop-app (Rust))
@@ -1111,7 +1123,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - time 0.3.55 (app (Rust), desktop-app (Rust))
 - time-core 0.1.9 (app (Rust), desktop-app (Rust))
 - time-macros 0.2.32 (app (Rust), desktop-app (Rust))
-- tokio-rustls 0.26.6 (app (Rust))
+- tokio-rustls 0.26.6 (app (Rust), desktop-app (Rust))
 - toml 1.2.1+spec-1.1.0 (app (Rust), desktop-app (Rust))
 - toml 0.8.2 (desktop-app (Rust))
 - toml_datetime 1.1.3+spec-1.1.0 (app (Rust), desktop-app (Rust))
@@ -1122,6 +1134,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - toml_parser 1.1.5+spec-1.1.0 (app (Rust), desktop-app (Rust))
 - toml_writer 1.2.0+spec-1.1.0 (app (Rust), desktop-app (Rust))
 - tray-icon 0.25.1 (desktop-app (Rust))
+- typed-path 0.13.0 (desktop-app (Rust))
 - typeid 1.0.3 (desktop-app (Rust))
 - typenum 1.20.1 (app (Rust), desktop-app (Rust))
 - unicode-segmentation 1.13.3 (app (Rust), desktop-app (Rust))
@@ -1173,7 +1186,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - windows-interface 0.59.3 (app (Rust), desktop-app (Rust))
 - windows-interface 0.100.0 (app (Rust))
 - windows-link 0.2.1 (app (Rust), desktop-app (Rust))
-- windows-link 0.100.0 (app (Rust))
+- windows-link 0.100.0 (app (Rust), desktop-app (Rust))
 - windows-numerics 0.3.1 (app (Rust), desktop-app (Rust))
 - windows-registry 0.6.1 (app (Rust), desktop-app (Rust))
 - windows-result 0.4.1 (app (Rust), desktop-app (Rust))
@@ -1181,7 +1194,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - windows-strings 0.5.1 (app (Rust), desktop-app (Rust))
 - windows-strings 0.100.0 (app (Rust))
 - windows-sys 0.45.0 (app (Rust), desktop-app (Rust))
-- windows-sys 0.52.0 (app (Rust))
+- windows-sys 0.52.0 (app (Rust), desktop-app (Rust))
 - windows-sys 0.61.2 (app (Rust), desktop-app (Rust))
 - windows-sys 0.59.0 (desktop-app (Rust))
 - windows-sys 0.60.2 (desktop-app (Rust))
@@ -1193,6 +1206,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - wmi 0.18.4 (app (Rust))
 - x11rb 0.13.2 (desktop-app (Rust))
 - x11rb-protocol 0.13.2 (desktop-app (Rust))
+- xattr 1.7.0 (desktop-app (Rust))
 
 ## Apache-2.0 OR MIT
 
@@ -1252,6 +1266,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - serdect 0.4.3 (app (Rust))
 - signature 3.0.0 (app (Rust))
 - simd_cesu8 1.2.0 (app (Rust))
+- simd_cesu8 1.2.1 (desktop-app (Rust))
 - spki 0.8.1 (app (Rust))
 - tauri 2.12.7 (desktop-app (Rust))
 - tauri-build 2.7.6 (desktop-app (Rust))
@@ -1264,6 +1279,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - tauri-plugin-opener 2.7.3 (desktop-app (Rust))
 - tauri-plugin-shell 2.6.0 (desktop-app (Rust))
 - tauri-plugin-single-instance 2.5.5 (desktop-app (Rust))
+- tauri-plugin-updater 2.14.1 (desktop-app (Rust))
 - tauri-plugin-window-state 2.5.0 (desktop-app (Rust))
 - tauri-runtime 2.12.4 (desktop-app (Rust))
 - tauri-runtime-wry 2.12.5 (desktop-app (Rust))
@@ -1303,13 +1319,13 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - picocolors 1.1.1 (app)
 - proc-log 4.2.0 (app)
 - require-main-filename 2.0.0 (server)
-- rustls-webpki 0.103.17 (app (Rust))
+- rustls-webpki 0.103.17 (app (Rust), desktop-app (Rust))
 - semver 7.8.6 (server, app)
 - semver 6.3.2 (app)
 - set-blocking 2.0.0 (server)
 - setprototypeof 1.2.0 (server, app)
 - signal-exit 3.0.7 (app)
-- untrusted 0.9.0 (app (Rust))
+- untrusted 0.9.0 (app (Rust), desktop-app (Rust))
 - validate-npm-package-name 5.0.1 (app)
 - which 2.0.2 (server, app)
 - which-module 2.0.1 (server)
@@ -1337,6 +1353,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - objc2-core-wlan 0.3.2 (app (Rust))
 - objc2-exception-helper 0.1.1 (desktop-app (Rust))
 - objc2-io-surface 0.3.2 (desktop-app (Rust))
+- objc2-osa-kit 0.3.2 (desktop-app (Rust))
 - objc2-quartz-core 0.3.2 (desktop-app (Rust))
 - objc2-security 0.3.2 (app (Rust), desktop-app (Rust))
 - objc2-security-foundation 0.3.2 (app (Rust))
@@ -1346,6 +1363,31 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - objc2-user-notifications 0.3.2 (desktop-app (Rust))
 - objc2-web-kit 0.3.2 (desktop-app (Rust))
 - tinyvec 1.13.3 (app (Rust), desktop-app (Rust))
+
+## MIT/Apache-2.0
+
+- bitflags 1.3.2 (desktop-app (Rust))
+- bs58 0.5.1 (desktop-app (Rust))
+- core_detect 1.0.0 (desktop-app (Rust))
+- curve25519-dalek-derive 0.1.1 (app (Rust))
+- filetime 0.2.30 (desktop-app (Rust))
+- foreign-types 0.5.0 (desktop-app (Rust))
+- foreign-types-macros 0.2.4 (desktop-app (Rust))
+- foreign-types-shared 0.3.1 (desktop-app (Rust))
+- generator 0.8.12 (app (Rust))
+- ident_case 1.0.1 (desktop-app (Rust))
+- ipconfig 0.3.4 (app (Rust))
+- jni 0.21.1 (app (Rust), desktop-app (Rust))
+- json-patch 4.2.0 (desktop-app (Rust))
+- mac-notification-sys 0.6.15 (desktop-app (Rust))
+- minimal-lexical 0.2.1 (app (Rust))
+- plain 0.2.3 (app (Rust))
+- scoped-tls 1.0.1 (app (Rust))
+- send_wrapper 0.6.0 (app (Rust))
+- version_check 0.9.5 (app (Rust), desktop-app (Rust))
+- winapi 0.3.9 (app (Rust), desktop-app (Rust))
+- winapi-i686-pc-windows-gnu 0.4.0 (app (Rust), desktop-app (Rust))
+- winapi-x86_64-pc-windows-gnu 0.4.0 (app (Rust), desktop-app (Rust))
 
 ## MPL-2.0
 
@@ -1370,30 +1412,6 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - uniffi_pipeline 0.32.2 (app (Rust))
 - uniffi_udl 0.32.2 (app (Rust))
 - web-push 4.0.0 (server)
-
-## MIT/Apache-2.0
-
-- bitflags 1.3.2 (desktop-app (Rust))
-- bs58 0.5.1 (desktop-app (Rust))
-- core_detect 1.0.0 (desktop-app (Rust))
-- curve25519-dalek-derive 0.1.1 (app (Rust))
-- foreign-types 0.5.0 (desktop-app (Rust))
-- foreign-types-macros 0.2.4 (desktop-app (Rust))
-- foreign-types-shared 0.3.1 (desktop-app (Rust))
-- generator 0.8.12 (app (Rust))
-- ident_case 1.0.1 (desktop-app (Rust))
-- ipconfig 0.3.4 (app (Rust))
-- jni 0.21.1 (app (Rust), desktop-app (Rust))
-- json-patch 4.2.0 (desktop-app (Rust))
-- mac-notification-sys 0.6.15 (desktop-app (Rust))
-- minimal-lexical 0.2.1 (app (Rust))
-- plain 0.2.3 (app (Rust))
-- scoped-tls 1.0.1 (app (Rust))
-- send_wrapper 0.6.0 (app (Rust))
-- version_check 0.9.5 (app (Rust), desktop-app (Rust))
-- winapi 0.3.9 (app (Rust), desktop-app (Rust))
-- winapi-i686-pc-windows-gnu 0.4.0 (app (Rust), desktop-app (Rust))
-- winapi-x86_64-pc-windows-gnu 0.4.0 (app (Rust), desktop-app (Rust))
 
 ## Unicode-3.0
 
@@ -1433,7 +1451,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - source-map 0.6.1 (app)
 - source-map 0.5.7 (app)
 - source-map-js 1.2.3 (app)
-- subtle 2.6.1 (app (Rust))
+- subtle 2.6.1 (app (Rust), desktop-app (Rust))
 - tmpl 1.0.5 (app)
 
 ## Apache-2.0
@@ -1493,6 +1511,14 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - tweetnacl 1.0.3 (server)
 - ws_stream_wasm 0.7.5 (app (Rust))
 
+## Apache-2.0 OR ISC OR MIT
+
+- hyper-rustls 0.27.10 (app (Rust))
+- hyper-rustls 0.27.11 (desktop-app (Rust))
+- rustls 0.23.46 (app (Rust))
+- rustls 0.23.49 (desktop-app (Rust))
+- rustls-native-certs 0.8.5 (app (Rust), desktop-app (Rust))
+
 ## Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 
 - linux-raw-sys 0.12.1 (app (Rust), desktop-app (Rust))
@@ -1532,22 +1558,17 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - dbus 0.9.12 (desktop-app (Rust))
 - libdbus-sys 0.2.7 (desktop-app (Rust))
 
+## CC0-1.0 OR MIT-0 OR Apache-2.0
+
+- constant_time_eq 0.4.2 (app (Rust))
+- constant_time_eq 0.6.2 (desktop-app (Rust))
+- dunce 1.0.5 (desktop-app (Rust))
+
 ## Zlib
 
 - foldhash 0.2.0 (app (Rust), desktop-app (Rust))
 - slotmap 1.1.1 (app (Rust))
 - zlib-rs 0.6.8 (desktop-app (Rust))
-
-## Apache-2.0 OR ISC OR MIT
-
-- hyper-rustls 0.27.10 (app (Rust))
-- rustls 0.23.46 (app (Rust))
-- rustls-native-certs 0.8.5 (app (Rust))
-
-## CC0-1.0 OR MIT-0 OR Apache-2.0
-
-- constant_time_eq 0.4.2 (app (Rust))
-- dunce 1.0.5 (desktop-app (Rust))
 
 ## BSD-3-Clause OR MIT OR Apache-2.0
 
@@ -1566,7 +1587,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 
 ## CDLA-Permissive-2.0
 
-- webpki-root-certs 1.0.12 (app (Rust))
+- webpki-root-certs 1.0.12 (app (Rust), desktop-app (Rust))
 - webpki-roots 1.0.12 (app (Rust))
 
 ## BSD-2-Clause OR Apache-2.0 OR MIT
@@ -1626,7 +1647,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 
 ## Apache-2.0 AND ISC
 
-- ring 0.17.14 (app (Rust))
+- ring 0.17.14 (app (Rust), desktop-app (Rust))
 
 ## Apache-2.0 OR BSL-1.0
 

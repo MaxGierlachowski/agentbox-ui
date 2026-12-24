@@ -15,7 +15,7 @@ public lookup, TestFlight nothing. The app also ships as APKs on GitHub and is b
 - Google Play: the flexible flow with Google's dialog. iOS: a sheet of our own that opens TestFlight or the App Store.
 - The newest TestFlight build is a JSON file on the branch `app-updates` of the building repository, written by a
   workflow of its own once App Store Connect says testers can install the build.
-- A small native module of our own (`app/modules/app-update`).
+- A small native module of our own (`app/modules/app-update`; since the addendum below in `@mxgi/app-kit`).
 
 ## Consequences
 
@@ -30,3 +30,10 @@ public lookup, TestFlight nothing. The app also ships as APKs on GitHub and is b
 - **A release asset** (like `desktop-latest`): one more pre-release in the list for something that is not a release.
 - **A step in `ios.yml`:** the next push to `main` cancels a running `iOS` run, and the wait would occupy a macOS runner.
 - **`AppTransaction` to detect TestFlight:** can ask for the Apple Account's password.
+
+## Addendum 2026-12-24: the logic comes from a shared package
+
+The rules, the native module and the script that writes the file moved to
+[`@mxgi/app-kit`](https://github.com/MaxGierlachowski/app-kit), which the maintainer's other apps use too, together with the
+queue of the usage data and the Chatwoot client. It is public, MIT and installed from its GitHub release, so a fork needs no
+account. Texts, sheets, storage keys and what is tracked stay here. The file is now `updates.json`.

@@ -135,6 +135,8 @@ const config: ExpoConfig = {
     ['expo-build-properties', { android: { minSdkVersion: 24, targetSdkVersion: 36 }, ios: { deploymentTarget: '16.4' } }],
     // Release signing from app/.secrets (never committed) and the ABIs the iroh library is built for.
     ['./plugins/with-android-release', { abis: env('AGENTBOX_UI_ABIS', 'arm64-v8a,x86_64').split(',') }],
+    // Lets the update prompt see whether TestFlight is installed (docs/app-updates.md).
+    '@mxgi/app-kit/app.plugin.js',
     // Foreground service type of "Stay connected in the background" (dataSync unless overridden).
     ['./plugins/with-keepalive-type', { type: env('AGENTBOX_UI_FGS_TYPE', 'dataSync') }],
   ],

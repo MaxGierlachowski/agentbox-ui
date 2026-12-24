@@ -44,7 +44,7 @@ jobs:
       AGENTBOX_UI_LINK_PATH: ${{ vars.AGENTBOX_UI_LINK_PATH }}
       AGENTBOX_UI_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       # The newest TestFlight build of this repository, written by testflight-feed.yml (docs/app-updates.md).
-      AGENTBOX_UI_TESTFLIGHT_FEED: https://raw.githubusercontent.com/${{ github.repository }}/app-updates/testflight.json
+      AGENTBOX_UI_TESTFLIGHT_FEED: https://raw.githubusercontent.com/${{ github.repository }}/app-updates/updates.json
       # Opt-in usage data of the store app (docs/analytics.md). Builds without the secret (forks) send nothing.
       EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
       EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}

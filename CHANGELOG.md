@@ -13,6 +13,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   over the pairing, onboarding, camera or unsent input. APKs from GitHub, web and desktop are unchanged. After a
   TestFlight upload the new workflow `testflight-feed.yml` announces the build once Apple has processed it. Privacy
   policy updated.
+- **Shared logic comes from `@mxgi/app-kit`** ([app-kit](https://github.com/MaxGierlachowski/app-kit), MIT): the queue of the
+  usage data, the client of the support chat and the update prompts, the same code as in the maintainer's other apps.
+  Nothing changes for users, and saved answers stay.
 
 ## 0.22.0 – 2026-12-24
 

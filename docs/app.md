@@ -169,7 +169,7 @@ device; "Demo · exit" in the header (or Settings) returns to pairing. App revie
 
 Settings → About → Support, "Help with connecting" on the pairing screen and the support page on GitHub Pages
 (`/app/support/`) open a chat with the developer (`src/app/support.tsx`, `src/lib/support.ts`). The app talks
-directly to the public client API of an API inbox on a self-hosted Chatwoot (`src/lib/support-api.ts`); the
+directly to the public client API of an API inbox on a self-hosted Chatwoot (the client is in `@mxgi/app-kit`); the
 backend is not involved, so it also helps people who cannot connect.
 
 - Nothing is sent before the first message. It creates a contact (app version and platform, no name) whose
