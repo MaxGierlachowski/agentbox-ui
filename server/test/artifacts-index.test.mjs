@@ -188,7 +188,8 @@ test('search: name, path, content of text files, chat titles; partial words and 
   assert.deepEqual(find('APFEL'), ['zahlen.csv']); // umlaut folded, case-insensitive
   assert.deepEqual(find('workshop'), ['umsatz-bericht.html']); // chat title
   assert.deepEqual(find('/pics/'), ['photo.png']); // path
-  assert.deepEqual(find('ph'), ['photo.png']); // two letters
+  // Two characters. The dot keeps it from matching the random letters of the temp folder, which is part of every path.
+  assert.deepEqual(find('o.'), ['photo.png']);
   assert.deepEqual(find('style'), []); // markup is not content
   assert.deepEqual(find('nothing-like-this'), []);
   // Paging with a cursor.
