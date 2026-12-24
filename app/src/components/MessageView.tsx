@@ -20,6 +20,7 @@ import { agentIcon, agentKindLabel } from '@/lib/agents'
 import { BotAvatar, actionText } from './chat/BotPost'
 import { Button } from '@/components/ui/button'
 import { outboxLabel } from '@/lib/outbox-label'
+import { toolLabel } from '@/lib/tool-label'
 
 // Desktop: hover reveals an assistant message's time (CSS for data-hk-msg / data-hk-ts in PlatformShell.web.tsx).
 const HOVER_MSG = D ? ({ dataSet: { hkMsg: '' } } as object) : {}
@@ -29,13 +30,14 @@ function ToolChip({ m }: { m: ThreadMessage }) {
   const [open, setOpen] = useState(false)
   return (
     <View className="items-start">
-      <Pressable onPress={() => { if (m.text) { haptic('select'); setOpen((o) => !o) } }} className={cn('max-w-full flex-row items-center gap-1.5 rounded-md border border-border bg-muted/50 web:transition-colors', D ? 'px-2 py-1 web:hover:bg-muted' : 'min-h-9 px-2.5 py-1.5')}>
+      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="tool-row"
+        className={cn('max-w-full flex-row items-center gap-1.5 rounded-md border border-border bg-muted/50 web:transition-colors', D ? 'px-2 py-1 web:hover:bg-muted' : 'min-h-9 px-2.5 py-1.5')}>
         <Icon as={Wrench} size={12} tone="muted-foreground" />
-        <Text className="font-mono text-xs text-muted-foreground">{m.toolName}</Text>
-        {!!m.summary && <Text className="shrink text-xs text-muted-foreground/80" numberOfLines={1}>· {m.summary}</Text>}
-        {!!m.text && <Icon as={ChevronRight} size={12} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />}
+        <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>{t(toolLabel(m.toolName))}{m.summary ? ` · ${m.summary}` : ''}</Text>
+        <Icon as={ChevronRight} size={12} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
       </Pressable>
-      {open && <Text selectable className="mt-1.5 max-h-72 w-full rounded-md border border-border bg-muted/60 p-2 font-mono text-[11.5px]">{m.text}</Text>}
+      {open && <Text selectable className="mt-1.5 text-meta text-muted-foreground" testID="tool-name">{t('Technischer Name')}: <Text className="font-mono text-meta text-muted-foreground">{m.toolName}</Text></Text>}
+      {open && !!m.text && <Text selectable className="mt-1.5 max-h-72 w-full rounded-md border border-border bg-muted/60 p-2 font-mono text-[11.5px]">{m.text}</Text>}
       {open && !!m.files?.length && <View className="mt-1.5 gap-1.5">{m.files.map((f) => <FileCard key={f.key} f={f} name={f.name} />)}</View>}
     </View>
   )

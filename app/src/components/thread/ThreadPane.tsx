@@ -208,7 +208,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
             {!!session?.title && <Text className={cn('text-xs text-muted-foreground', embedded && 'pl-4')} numberOfLines={1} selectable>{session.title}</Text>}
           </View>
         ) : embedded ? (
-          // Desktop split: the web UI's thread header (title on up to two lines, source · created · id below).
+          // Desktop split: the web UI's thread header (title on up to two lines, source · created below; the id is in the card's menu).
           <View className="min-w-0 flex-1 gap-0.5 pl-2 pt-1">
             <View className="flex-row items-start gap-2">
               {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} className="mt-[6px]" />}
@@ -218,7 +218,6 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
               <View className="flex-row items-center gap-2 pl-4">
                 <View className="flex-row items-center gap-1"><Icon as={sourceIcon(session.source)} size={12} tone="muted-foreground" /><Text className="text-xs text-muted-foreground">{session.source}</Text></View>
                 <Text className="text-xs tabular-nums text-muted-foreground">{clock(session.createdAt)}</Text>
-                <Text selectable className="shrink font-mono text-meta text-muted-foreground" numberOfLines={1}>{session.id}</Text>
               </View>
             )}
           </View>
