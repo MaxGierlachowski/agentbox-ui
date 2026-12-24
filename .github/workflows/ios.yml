@@ -7,21 +7,25 @@
 #   secret   ASC_ISSUER_ID
 #   secret   ASC_KEY_P8        content of AuthKey_<id>.p8
 #   secret   IOS_DIST_P12      base64 of the Apple Distribution certificate (.p12), with IOS_DIST_PASSWORD
-#   secret   IOS_PROFILE       base64 of the App Store provisioning profile of the bundle id
 #   secret   ANALYTICS_CLIENT_SECRET  (optional) OpenPanel write client → opt-in usage data (docs/analytics.md)
+# The App Store profile is found or created through the App Store Connect API.
 # The app record (bundle id AGENTBOX_UI_APP_ID) has to exist in App Store Connect before the first upload.
 # Repository variables (optional): AGENTBOX_UI_APP_ID, AGENTBOX_UI_APP_NAME, AGENTBOX_UI_LINK_HOST, AGENTBOX_UI_LINK_PATH,
 # ANALYTICS_URL (default https://analytics.hosting.home.mxgi.io/api).
 name: iOS
+# testflight-feed.yml skips runs with this name: they upload nothing.
+run-name: ${{ github.event_name == 'workflow_dispatch' && !inputs.upload && 'Sign only' || '' }}
 
 on:
   push:
     branches: [main]
-    paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
+    paths: [app/**, shared/**, .github/workflows/ios.yml]
     tags: ['app-v*']
   pull_request:
-    paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
+    paths: [app/**, shared/**, .github/workflows/ios.yml]
   workflow_dispatch:
+    inputs:
+      upload: { description: 'Upload to TestFlight (off, only sign the app as a check)', type: boolean, default: true }
 
 permissions:
   contents: read
@@ -48,7 +52,7 @@ jobs:
       # Opt-in usage data of the store app (docs/analytics.md). Builds without the secret (forks) send nothing.
       EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
       EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
-      UPLOAD: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && secrets.ASC_KEY_P8 != '' && vars.APPLE_TEAM_ID != '' }}
+      UPLOAD: ${{ (github.ref_type == 'tag' || inputs.upload) && secrets.ASC_KEY_P8 != '' && vars.APPLE_TEAM_ID != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,19 +70,14 @@ jobs:
       - run: npm run iroh:ios
       - run: npx expo prebuild --platform ios
 
-      - name: Compile check (unsigned)
-        if: env.UPLOAD != 'true'
-        run: ../.github/scripts/ios-build.sh check
-
-      - name: Sign and upload to TestFlight
-        if: env.UPLOAD == 'true'
-        env:
-          BUILD_NUMBER: ${{ github.run_number }}
-          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
-          IOS_DIST_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
-          IOS_PROFILE: ${{ secrets.IOS_PROFILE }}
-        run: ../.github/scripts/ios-build.sh upload
+      - name: Compile check, or sign and upload to TestFlight
+        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.2.0
+        with:
+          mode: ${{ env.UPLOAD == 'true' && 'upload' || github.event_name == 'workflow_dispatch' && 'sign' || 'check' }}
+          build-number: ${{ github.run_number }}
+          team-id: ${{ vars.APPLE_TEAM_ID }}
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}
+          certificate: ${{ secrets.IOS_DIST_P12 }}
+          certificate-password: ${{ secrets.IOS_DIST_PASSWORD }}

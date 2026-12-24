@@ -60,23 +60,8 @@ const config: ExpoConfig = {
       ITSAppUsesNonExemptEncryption: env('AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION', 'false') === 'true',
     },
     // Required-reason APIs used by React Native, Expo modules and the Rust library (std: file metadata,
-    // monotonic clock). Collected data: what the user writes to the support chat (lib/support.ts) and, only after
-    // the user agrees, usage data under a random id (lib/analytics.ts, docs/analytics.md); chats go only to the
-    // user's own backend.
+    // monotonic clock). Collected data: app-kit's plugin below.
     privacyManifests: {
-      NSPrivacyTracking: false,
-      NSPrivacyTrackingDomains: [],
-      NSPrivacyCollectedDataTypes: [{
-        NSPrivacyCollectedDataType: 'NSPrivacyCollectedDataTypeCustomerSupport',
-        NSPrivacyCollectedDataTypeLinked: false,
-        NSPrivacyCollectedDataTypeTracking: false,
-        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAppFunctionality'],
-      }, ...['NSPrivacyCollectedDataTypeProductInteraction', 'NSPrivacyCollectedDataTypeDeviceID'].map((type) => ({
-        NSPrivacyCollectedDataType: type,
-        NSPrivacyCollectedDataTypeLinked: false,
-        NSPrivacyCollectedDataTypeTracking: false,
-        NSPrivacyCollectedDataTypePurposes: ['NSPrivacyCollectedDataTypePurposeAnalytics'],
-      }))],
       NSPrivacyAccessedAPITypes: [
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryUserDefaults', NSPrivacyAccessedAPITypeReasons: ['CA92.1'] },
         { NSPrivacyAccessedAPIType: 'NSPrivacyAccessedAPICategoryFileTimestamp', NSPrivacyAccessedAPITypeReasons: ['C617.1', '0A2A.1', '3B52.1'] },
@@ -136,7 +121,10 @@ const config: ExpoConfig = {
     // Release signing from app/.secrets (never committed) and the ABIs the iroh library is built for.
     ['./plugins/with-android-release', { abis: env('AGENTBOX_UI_ABIS', 'arm64-v8a,x86_64').split(',') }],
     // Lets the update prompt see whether TestFlight is installed (docs/app-updates.md).
-    '@mxgi/app-kit/app.plugin.js',
+    // Collected data for the privacy manifest: what the user writes to the support chat (lib/support.ts) and, only after
+    // the user agrees, usage data under a random id (lib/analytics.ts, docs/analytics.md); chats go only to the user's
+    // own backend.
+    ['@mxgi/app-kit/app.plugin.js', { privacy: { analytics: true, unlinked: ['CustomerSupport'] } }],
     // Foreground service type of "Stay connected in the background" (dataSync unless overridden).
     ['./plugins/with-keepalive-type', { type: env('AGENTBOX_UI_FGS_TYPE', 'dataSync') }],
   ],

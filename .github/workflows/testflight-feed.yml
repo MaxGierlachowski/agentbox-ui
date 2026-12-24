@@ -24,7 +24,7 @@ jobs:
     if: >-
       vars.APPLE_TEAM_ID != '' && (github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
-      (github.event.workflow_run.event == 'workflow_dispatch' ||
+      ((github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.display_title != 'Sign only') ||
       (github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'app-v')))))
     # On the job: the skipped runs of compile checks must not push a waiting announcement out of the queue.
     concurrency:
@@ -33,7 +33,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
-      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
+      - uses: MaxGierlachowski/app-kit/actions/update-feed@v0.2.0
         with:
           bundle-id: ${{ vars.AGENTBOX_UI_APP_ID || 'app.hermesui.mobile' }}
           # ios.yml uses its run number as CFBundleVersion.

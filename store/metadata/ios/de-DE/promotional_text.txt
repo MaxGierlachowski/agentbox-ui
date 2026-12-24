@@ -1,0 +1,1 @@
+Neu: Probier die ganze App ohne Backend aus. Tipp auf dem ersten Bildschirm auf „Demo ansehen“ und erkunde Board, Chats und Inbox mit Beispieldaten.

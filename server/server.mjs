@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { clientIp, Limiter } from '@mxgi/app-kit/server';
 import { loadConfig, PKG, ROOT } from './src/config.mjs';
 import { installedVersion, isGitCheckout, startUpdateCheck } from './src/update.mjs';
 import { needsBasePath, renderIndex, withBasePath } from './src/page.mjs';
@@ -2741,18 +2742,12 @@ function deviceCookie(req, value, maxAgeS) {
   return `hk_device=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAgeS}${secure}`;
 }
 // Brute-force brake for login/pairing: 10 failures per client per 10 minutes.
-const failures = new Map();
-function clientKey(req) { return String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress); }
-function limited(req) {
-  const f = failures.get(clientKey(req));
-  return f && f.count >= 10 && Date.now() - f.since < 600000;
-}
-function fail(req) {
-  const k = clientKey(req);
-  const f = failures.get(k);
-  if (!f || Date.now() - f.since > 600000) failures.set(k, { count: 1, since: Date.now() });
-  else f.count++;
-}
+const failures = new Limiter(10, 600000);
+// Headers of a proxy or tunnel count only from a private address, and of X-Forwarded-For only what the proxy itself
+// added: a client could send another address with every guess.
+const clientKey = (req) => clientIp(String(req.socket.remoteAddress || ''), { get: (name) => req.headers[name === 'x-real-ip' ? 'cf-connecting-ip' : name] }, true);
+const limited = (req) => failures.retryAfter(clientKey(req)) > 0;
+const fail = (req) => failures.hit(clientKey(req));
 // Pairing codes (ADR 0048): at most 10 per device (or remote board-token caller) per 10 minutes, besides the cap on
 // open codes. Requests on the host itself are not limited.
 const PAIR_MINTS_PER_WINDOW = 10;

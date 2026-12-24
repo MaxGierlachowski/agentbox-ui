@@ -1,0 +1,1 @@
+New: try the whole app without a backend. Tap "Try the demo" on the first screen to explore the board, threads and inbox with sample data.
