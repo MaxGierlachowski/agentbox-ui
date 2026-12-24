@@ -55,8 +55,6 @@ modules/expo-iroh/android/build/
 modules/expo-iroh/android/.cxx/
 modules/expo-iroh/ios/build/
 
-# app-update build output
-modules/app-update/android/build/
 
 
 # web build: iroh-fetch copied by scripts/web-vendor.mjs; desktop export

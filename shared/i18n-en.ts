@@ -860,6 +860,7 @@ export const EN: Record<string, string> = {
   'Update geladen': 'Update downloaded',
   'Die neue Version ist bereit. Die App startet dafür kurz neu.': 'The new version is ready. The app restarts briefly to install it.',
   'In TestFlight gibt es eine neue Version: {version} (Build {build}).': 'There is a new version in TestFlight: {version} (build {build}).',
+  'Bei Google Play gibt es eine neue Version.': 'There is a new version on Google Play.',
   'Im App Store gibt es eine neue Version: {version}.': 'There is a new version in the App Store: {version}.',
   'Agentbox ist aktuell': 'Agentbox is up to date',
   'Updates sind in dieser Version nicht eingerichtet': 'Updates are not set up in this build',
