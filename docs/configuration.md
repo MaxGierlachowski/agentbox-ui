@@ -14,6 +14,7 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `AGENTBOX_UI_AUTH` | `--auth` | `token` | `token`: board token, device cookies and pairing (standalone). `proxy`: a reverse proxy such as an agentbox signs users in ([agentbox.md](agentbox.md)). |
 | `AGENTBOX_UI_PROXY_SECRET` | – (env or `.env` only) | – | Proxy mode: the shared secret the proxy sends as `X-Agentbox-Proxy-Secret`. At least 16 characters; never a flag. |
 | `AGENTBOX_UI_BASE_PATH` | `--base-path` | – | URL prefix the browser sees, e.g. `/hermes`. Requests may arrive with the prefix stripped (Caddy `handle_path`) or kept. The backend writes it into the web app it serves (`index.html` and the bundles). |
+| `AGENTBOX_UI_PAIRING` | `--pairing` | `devices` | Who may create pairing codes: `devices` (every paired device and the host, Settings → Devices) or `host` (only requests on the host itself). Renaming and removing devices stay open to paired devices. [ADR 0048](decisions/0048-device-management-from-paired-devices.md) |
 | `AGENTBOX_UI_PAIRING_URL` | `--pairing-url` | – | Proxy mode: the page the "Pair device" button opens (e.g. `/devices/?pair=1`), instead of minting codes here. |
 | `AGENTBOX_UI_SERVE_UI` | `--ui` | `on` | `off` = headless, API only. |
 | `AGENTBOX_UI_DIR` | `--ui-dir` | `app/dist-web` | The web app to serve (the app's web export, `npm run build`). |
@@ -194,7 +195,8 @@ through the gateway). Routes for Settings: `GET`/`PUT {enabled}`/`DELETE /api/sy
 
 In every mode the backend stays on `127.0.0.1`:
 
-- New devices can only be paired from the host.
+- New devices are paired from any paired device (Settings → Devices) or the host (`agentbox-ui pair`);
+  `AGENTBOX_UI_PAIRING=host` keeps it to the host.
 - Failed logins are rate-limited.
 - iroh requests are authorised by the gateway-verified `X-Iroh-Remote-Id`. It is trusted only from the local gateway child, and tokens and cookies are ignored for these requests.
 

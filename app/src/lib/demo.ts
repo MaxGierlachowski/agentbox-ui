@@ -16,6 +16,7 @@ import { createDemoPlugins, type DemoPlugins } from './demo-plugins'
 import { DemoBot, demoAskedAgain, demoHelperRequest, demoLapsed } from './demo-bot'
 import { DemoAgents } from './demo-agents'
 import { DemoPlaces } from './demo-places'
+import { DemoDevices } from './demo-devices'
 import { pageOf } from './thread-window'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -455,6 +456,7 @@ export class DemoBackend implements Backend {
   private nextId = 1000
   /** The Skills & MCPs tab's sample data (demo-library.ts). */
   private library = new DemoLibrary((event, data) => this.emit(event, data))
+  private devices: DemoDevices
 
   private plugins: DemoPlugins
 
@@ -471,6 +473,7 @@ export class DemoBackend implements Backend {
   private places: DemoPlaces | null = null
 
   constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
+    this.devices = new DemoDevices((event, data) => this.emit(event, data), opts.variants?.devices)
     this.data = build()
     this.backend = opts.backend
     this.models = opts.models !== false
@@ -609,7 +612,7 @@ export class DemoBackend implements Backend {
   connectionInfo() { return { kind: 'direct' as const, paths: [{ kind: 'demo', addr: 'demo', selected: true, rttMs: 0 }] } }
   relayProblem() { return null }
 
-  close() { this.timers.forEach(clearTimeout); this.timers.clear(); this.listeners.clear() }
+  close() { this.timers.forEach(clearTimeout); this.timers.clear(); this.listeners.clear(); this.devices.close() }
 
   /** /demo?backend=0.12.1 (or =old: a backend that names no version): an older backend's hello. */
   private backend?: string
@@ -664,6 +667,9 @@ export class DemoBackend implements Backend {
     let m: RegExpMatchArray | null
     const uploads = (id: string) => ((body.files as Upload[] | undefined) || []).map((u) => demoUpload(id, u, now()))
 
+    // Settings → Devices (ADR 0048): sample devices and a harmless pairing.
+    const dev = this.devices.handle(method, p, body)
+    if (dev) return reply(dev.status, dev.body)
     const lib = this.library.handle(p, method, body, params)
     if (lib) return reply(lib.status, lib.body)
     if (p === '/api/plugins' || p.startsWith('/api/plugins/')) {
