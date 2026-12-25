@@ -13,6 +13,7 @@ import { PlatformShell } from '@/components/PlatformShell'
 import { bootstrap, openThread, pair, setTab, startDemo, toast, useStore } from '@/lib/store'
 import { openTarget, showNewChat } from '@/lib/nav'
 import { setSharedDraft } from '@/lib/share'
+import { afterTour } from '@/lib/tour'
 import { onNavigateRequest, registerServiceWorker, takeStartLink } from '@/lib/pwa'
 import { setupNotifications } from '@/lib/notify'
 import { startKeepAlivePolicy } from '@/lib/keepalive'
@@ -25,6 +26,7 @@ import { BackendVersionHint } from '@/components/BackendVersionHint'
 import { Toast } from '@/components/Toast'
 import { MenuHost } from '@/components/MenuHost'
 import { SnoozeHost } from '@/components/snooze/Snooze'
+import { SetupHost } from '@/components/setup/SetupCards'
 import { ItemActionsHost } from '@/components/archive/Archive'
 import { ErrorView } from '@/components/ErrorBoundary'
 import { AnalyticsConsent } from '@/components/AnalyticsConsent'
@@ -87,7 +89,9 @@ export default function RootLayout() {
   useEffect(() => {
     if (auth !== 'ok') return
     if (startLink.route) { openRoute(startLink.route); startLink.route = null }
-    if (startLink.compose) { setSharedDraft({ text: startLink.compose, imageUri: null }); startLink.compose = null; showNewChat() }
+    const { compose } = startLink
+    startLink.compose = null
+    if (compose) afterTour(() => { setSharedDraft({ text: compose, imageUri: null }); showNewChat() })
   }, [auth])
   // Window background behind the edge-to-edge system bars = the page background of the theme.
   useEffect(() => { SystemUI.setBackgroundColorAsync(THEME[dark ? 'dark' : 'light'].background).catch(() => {}) }, [dark])
@@ -122,6 +126,7 @@ export default function RootLayout() {
               {/* Here, not on the home screen: the tablet's tabs and its settings screens open menus too. */}
               <MenuHost />
               <ItemActionsHost />
+              <SetupHost />
               <Toast />
               <NewVersionHint />
               <BackendVersionHint />

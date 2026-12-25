@@ -506,10 +506,12 @@ export class DemoBackend implements Backend {
   private agents = new DemoAgents()
   private places: DemoPlaces | null = null
 
+  private setup?: string[]
   constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
     this.devices = new DemoDevices((event, data) => this.emit(event, data), opts.variants?.devices)
     this.data = build()
     this.backend = opts.backend
+    if (opts.variants?.setup) this.setup = ['repos', 'accounts', 'browser', 'devices']
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
     if (opts.limits) addLimits(this.data)
@@ -730,6 +732,9 @@ export class DemoBackend implements Backend {
     }
     // An agentbox box (/demo?backend=…): one newer release; "updating" takes a few seconds.
     if (p === '/api/box/update' && this.backend) return reply(200, { json: this.boxUpdate() })
+    // ?setup=1: parts of the box's setup are still open.
+    if (p === '/api/box/setup' && this.setup) return reply(200, { json: this.setup.map((id) => ({ id, card: true })) })
+    if (p === '/api/box/setup/dismiss' && this.setup) { const { id } = (body as { json: { id: string } }).json; this.setup = this.setup.filter((x) => x !== id); return reply(200, { json: { ok: true } }) }
     if (p === '/api/box/ai') return reply(200, { json: { connected: true } })
     if (p === '/api/box/ideas') return reply(200, { json: { ideas: DEMO_IDEAS() } })
     if (p === '/api/box/update/start' && this.backend) { this.boxUpdatedAt = Date.now() + 3000; return reply(200, { json: { ok: true } }) }
