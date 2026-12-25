@@ -31,6 +31,10 @@ const loaded = new Set(); // homes whose plugins the gateway loaded since agentb
 let n = 0;
 
 const homeOf = (profile) => (!profile || profile === 'default' ? hermes : path.join(hermes, 'profiles', profile));
+const hasMcpEntry = (home) => {
+  const file = path.join(home, 'config.yaml');
+  return fs.existsSync(file) && !!YAML.parse(fs.readFileSync(file, 'utf8'))?.mcp_servers?.['agentbox-ui'];
+};
 const pluginOn = (home) => fs.existsSync(path.join(home, 'plugins', 'agentbox-consult', '__init__.py')) && !!YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8'))?.plugins?.enabled?.includes('agentbox-consult');
 const policyFile = (home, id) => path.join(home, 'agentbox-ui-consult', `${id}.json`);
 const write = (home, sql, ...args) => { const db = new DatabaseSync(path.join(home, 'state.db'), { timeout: 5000 }); db.prepare(sql).run(...args); db.close(); };
@@ -174,7 +178,8 @@ test.before(async () => {
   await until(async () => (await api('/api/health')).body.gateway);
   // Only inbox events wake him: a card he creates moving to Doing would take a reply meant for the next run.
   await settings({ enabled: true, events: { column: false, turn: false, agent: false, idle: false }, debounceSeconds: 0, quietHours: null, autonomy: 'full', budgetPerDay: 50, budgetPerCard: 50, consult: { cooldownHours: 0, perDay: 50 } });
-  await until(() => fs.existsSync(path.join(homeOf('default-ace'), 'agentbox-ui-mcp.json')) && fs.existsSync(path.join(homeOf('default-ace'), 'config.yaml')));
+  // The file is there before the entry is.
+  await until(() => [homeOf('default-ace'), hermes].every(hasMcpEntry));
   ace = await mcpClient(homeOf('default-ace'));
   board = await mcpClient(hermes);
 });
