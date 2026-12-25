@@ -12,8 +12,8 @@ the user impact if the task is deferred or interrupted, and link a video.
 | Service | `expo.modules.iroh.KeepAliveService`, `android:foregroundServiceType="dataSync"` (`app/modules/expo-iroh/android/src/main/AndroidManifest.xml`; `AGENTBOX_UI_FGS_TYPE` overrides it at build time, see below) |
 | Time limit | Android 15+ allows `dataSync` 6 h per 24 h: at the limit the system calls `onTimeout()`, the service stops itself, and the app starts it again the next time it is in the foreground |
 | Started | only from the foreground (the app checks `AppState === 'active'` before it starts the service), never at boot, never from a background broadcast |
-| Stopped | 30 seconds after the agent's last turn finished (mode "While Hermes works"), immediately when the user switches the setting to "Off", and when the connection ends (e.g. "Forget connection" or exiting the demo) |
-| Notification | low-importance, ongoing: "Hermes is working on 1 chat(s) – replies arrive as notifications" / "Connected – new inbox entries arrive as notifications" |
+| Stopped | 30 seconds after the agent's last turn finished (mode "While Ace works"), immediately when the user switches the setting to "Off", and when the connection ends (e.g. "Forget connection" or exiting the demo) |
+| Notification | low-importance, ongoing: "Ace is working on 1 chat(s) – replies arrive as notifications" / "Connected – new inbox entries arrive as notifications" |
 
 Not used and blocked in `app.config.ts`: `FOREGROUND_SERVICE_MEDIA_PLAYBACK`. No other foreground
 service types.
@@ -30,7 +30,7 @@ Paste per field. Play does not publish hard limits for these fields; the texts a
 
 <!-- field: play.fgs.feature max=1000 -->
 ```text
-The app is a client for the user's own, self-hosted AI agent (Hermes Agent). Data travels end-to-end encrypted over the network between the phone and the user's own computer (peer-to-peer); there is no server of the developer and no push provider. After the user sends a request to the agent from the phone, the service keeps the network transfer running until the agent's reply and any approval request it needs have been received on the phone and shown as notifications. The user turns the feature on in Settings ("Stay connected in the background": While Hermes works / Always / Off). A quiet ongoing notification shows the state the whole time. In the default mode the service stops by itself 30 seconds after the agent has finished.
+The app is a client for the user's own, self-hosted AI agent (Hermes Agent). Data travels end-to-end encrypted over the network between the phone and the user's own computer (peer-to-peer); there is no server of the developer and no push provider. After the user sends a request to the agent from the phone, the service keeps the network transfer running until the agent's reply and any approval request it needs have been received on the phone and shown as notifications. The user turns the feature on in Settings ("Stay connected in the background": While Ace works / Always / Off). A quiet ongoing notification shows the state the whole time. In the default mode the service stops by itself 30 seconds after the agent has finished.
 ```
 
 **Describe the user impact if the task is deferred by the system or interrupted**
@@ -43,7 +43,7 @@ Android freezes a backgrounded app within seconds, which closes the connection t
 **How does the user start it?** (if the form asks)
 
 ```text
-Settings → "Stay connected in the background" → "While Hermes works" (default) or "Always". With "While Hermes works" the service runs only while the agent is working on a chat and the user has sent a message from the app; it ends 30 seconds after the reply. "Off" disables it.
+Settings → "Stay connected in the background" → "While Ace works" (default) or "Always". With "While Ace works" the service runs only while the agent is working on a chat and the user has sent a message from the app; it ends 30 seconds after the reply. "Off" disables it.
 ```
 
 **Video link:** URL of the demo video (unlisted YouTube video or a publicly readable Google Drive file).
@@ -62,11 +62,11 @@ Preparation: fresh install (or "Clear storage"), notifications allowed when aske
 | 1 | 0:00–0:08 | Open the app from the launcher. | Pairing screen: "Not connected", "Scan QR code", "Try the demo". |
 | 2 | 0:08–0:15 | Tap **Try the demo**. | Board with sample chats; "Demo · exit" badge in the header. |
 | 3 | 0:15–0:22 | If Android asks for notification permission: tap **Allow**. (Otherwise allow it in Settings in step 4 via "Notifications".) | System permission dialog. |
-| 4 | 0:22–0:40 | Tap the gear icon → **Settings**. Scroll to "Stay connected in the background". Tap **While Hermes works** (already selected by default: tap it anyway so the choice is on camera). Hold 3 s on the explanation text. | The three options While Hermes works / Always / Off and the text "Android freezes background apps within seconds …". |
+| 4 | 0:22–0:40 | Tap the gear icon → **Settings**. Scroll to "Stay connected in the background". Tap **While Ace works** (already selected by default: tap it anyway so the choice is on camera). Hold 3 s on the explanation text. | The three options While Ace works / Always / Off and the text "Android freezes background apps within seconds …". |
 | 5 | 0:40–0:50 | Go back to the board. Open the chat **"Summarise the week for the team"** (column Waiting). | Thread with messages. |
 | 6 | 0:50–1:00 | Type "Please add the open tasks." and tap **Send**. | Message appears; the chat starts working ("Thinking …"). |
 | 7 | 1:00–1:05 | **Immediately** press Home (the simulated reply takes about 3 seconds). | Launcher; the ongoing notification icon appears in the status bar. |
-| 8 | 1:05–1:20 | Pull down the notification shade. | Ongoing notification "Agentbox" – "Hermes is working on 1 chat(s) – replies arrive as notifications". |
+| 8 | 1:05–1:20 | Pull down the notification shade. | Ongoing notification "Agentbox" – "Ace is working on 1 chat(s) – replies arrive as notifications". |
 | 9 | 1:20–1:35 | Wait in the shade. | A new notification "Done · Summarise the week for the team" with the text "Reply ready" appears while the app is in the background. |
 | 10 | 1:35–1:50 | Wait about 30 seconds (cut the wait with a visible jump cut or keep it), then show the shade again. | The ongoing notification is gone: the service stopped by itself. |
 | 11 | 1:50–2:00 | Tap the "Reply ready" notification. | The app opens on the thread with the finished reply. |
@@ -84,7 +84,7 @@ Tips:
 
 `dataSync` is the default because Play documents it for "transfer data between a device and the
 network" and it needs no special justification. Its Android 15+ limit (6 h per 24 h) matters only for
-"Always"; "While Hermes works" stops 30 seconds after each turn. Alternatives, selected with
+"Always"; "While Ace works" stops 30 seconds after each turn. Alternatives, selected with
 `AGENTBOX_UI_FGS_TYPE` in `app/.env` (config plugin `plugins/with-keepalive-type.js`; the service
 reads its type from the manifest, so no code changes):
 

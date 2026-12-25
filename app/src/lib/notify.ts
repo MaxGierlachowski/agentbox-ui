@@ -29,7 +29,7 @@ export async function notificationPermission(ask: boolean): Promise<Notification
 export async function setupNotifications(ask: boolean) {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync(CHANNEL, {
-      name: 'Hermes',
+      name: 'Agentbox',
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 120, 80, 120],
       lightColor: '#615fff',

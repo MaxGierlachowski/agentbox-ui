@@ -376,15 +376,15 @@ test('one run at a time: a tick during a run does nothing; events arriving meanw
 
 // ---------- gateway refusals (0.11.2) ----------
 
-// What HermesGateway#call rejects with when Hermes refuses a request (code 4001, data.reason).
+// What HermesGateway#call rejects with when Agentbox refuses a request (code 4001, data.reason).
 const refusal = (reason, data = {}) => () => { throw Object.assign(new Error(reason), { code: 4001, data: { reason, ...data } }); };
 
 test('gatewayRefusal: only authority refusals (4001), readable text with the code', () => {
   assert.deepEqual(gatewayRefusal(Object.assign(new Error('permission_denied'), { code: 4001, data: { reason: 'permission_denied' } })), { code: 'permission_denied' });
   assert.deepEqual(gatewayRefusal(Object.assign(new Error('x'), { code: 4001, data: { reason: 'permission_denied', field: 'profile', detail: 'nope' } })), { code: 'permission_denied', detail: 'profile: nope' });
-  assert.equal(gatewayRefusal(new Error('Hermes gateway not connected')), null);
+  assert.equal(gatewayRefusal(new Error('Agentbox gateway not connected')), null);
   assert.equal(gatewayRefusal(Object.assign(new Error('bad'), { code: -32602 })), null);
-  assert.match(refusalText({ code: 'permission_denied' }), /^Hermes refused the run \(permission_denied\) – /);
+  assert.match(refusalText({ code: 'permission_denied' }), /^Agentbox refused the run \(permission_denied\) – /);
 });
 
 test('refusals: readable log entries; after N in a row the runs pause once with one note, events stay queued', async () => {
@@ -399,7 +399,7 @@ test('refusals: readable log entries; after N in a row the runs pause once with 
   const errors = r.bot.data.log.filter((e) => e.outcome === 'error');
   assert.equal(errors.length, REFUSALS_TO_PAUSE);
   assert.deepEqual(errors[0].refusal, { code: 'permission_denied' });
-  assert.match(errors[0].reason, /Hermes refused the run \(permission_denied\)/);
+  assert.match(errors[0].reason, /Agentbox refused the run \(permission_denied\)/);
   const st = r.bot.status();
   assert.equal(st.paused.code, 'permission_denied');
   assert.equal(st.paused.until - st.paused.at, PAUSE_MIN);

@@ -1,5 +1,5 @@
 // The app's mark: the Agentbox box on its violet tile, the same drawing as the app icon
-// (store/graphics/src/icons.mjs). The "H" on chat avatars is not this: it stands for Hermes.
+// (store/graphics/src/icons.mjs). The "A" on chat avatars is not this: it stands for Ace.
 import { View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 

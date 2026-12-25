@@ -55,7 +55,7 @@ export function DescribeForm({ profile, onDone, onCancel }: { profile: AgentProf
   return (
     <Panel testID={`agent-describe-${profile.name}`}>
       <Input value={text} onChangeText={setText} onSubmitEditing={save} placeholder={t('Wofür ist dieses Profil da?')} maxLength={300} autoFocus className="min-h-9" accessibilityLabel={t('Beschreibung')} testID="agent-describe-input" />
-      <Text className="text-xs text-muted-foreground">{t('Eine Zeile in profile.yaml; Hermes zeigt sie in seiner Profilliste.')}</Text>
+      <Text className="text-xs text-muted-foreground">{t('Eine Zeile in profile.yaml; Agentbox zeigt sie in der Profilliste.')}</Text>
       <ErrorText text={error} />
       <Actions busy={busy} onSave={save} onCancel={onCancel} save={t('Speichern')} disabled={!text.trim() || text.trim() === profile.description} testID="agent-describe-save" />
     </Panel>
@@ -70,7 +70,7 @@ export function RenameForm({ profile, onDone, onCancel }: { profile: AgentProfil
   return (
     <Panel testID={`agent-rename-${profile.name}`}>
       <Input value={name} onChangeText={(v) => setName(v.toLowerCase())} onSubmitEditing={save} autoCapitalize="none" autoCorrect={false} autoFocus maxLength={64} className={cn('min-h-9', D && 'max-w-80')} accessibilityLabel={t('Neuer Name')} testID="agent-rename-input" />
-      <Text className="text-xs text-muted-foreground">{t('{hint}. Hermes zieht Sitzungen, Gedächtnis und Gateway-Dienst mit um; Labels, die das Profil nennen, folgen.', { hint: NAME_HINT() })}</Text>
+      <Text className="text-xs text-muted-foreground">{t('{hint}. Agentbox zieht Sitzungen, Gedächtnis und Gateway-Dienst mit um; Labels, die das Profil nennen, folgen.', { hint: NAME_HINT() })}</Text>
       <ErrorText text={error} />
       <Actions busy={busy} onSave={save} onCancel={onCancel} save={t('Umbenennen')} disabled={!valid} testID="agent-rename-save" />
     </Panel>
@@ -96,7 +96,7 @@ export function DeleteConfirm({ profile, onDone, onCancel }: { profile: AgentPro
       {!what && !loadError ? <Spinner /> : null}
       {!!what && <Text className="text-sm" testID="agent-delete-contents">{t('Mit dem Profil gehen: {list}, dazu SOUL, Einstellungen und Logs.', { list: parts.join(', ') })}</Text>}
       {!!what?.labels.length && <Text className="text-sm">{t('Diese Labels verlieren ihren Bot: {labels}.', { labels: what.labels.join(', ') })}</Text>}
-      <Text className="text-xs text-muted-foreground">{t('Vorher wird ein Backup exportiert (hermes profile export). Zugangsdaten (.env, Logins) sind darin nicht enthalten. Rückgängig importiert das Backup wieder.')}</Text>
+      <Text className="text-xs text-muted-foreground">{t('Vorher wird ein Backup exportiert. Zugangsdaten (.env, Logins) sind darin nicht enthalten. Rückgängig importiert das Backup wieder.')}</Text>
       <ErrorText text={loadError || error} />
       <Actions busy={busy} onSave={() => run(() => deleteAgentProfile(profile.name))} onCancel={onCancel} save={t('Backup exportieren und löschen')} destructive disabled={!what} testID="agent-delete-confirm" />
     </View>
@@ -162,7 +162,7 @@ export function NewProfile({ options, taken, onDone }: { options: ModelOptions |
   if (!open) {
     return (
       <SettingsGroup title={t('Neues Profil')} testID="agents-new">
-        <SettingRow label={t('Profil anlegen')} description={t('Ein frisches Hermes-Profil mit eigener SOUL, eigenen Skills und eigenem Gedächtnis; die Logins teilt es mit den anderen.')}>
+        <SettingRow label={t('Profil anlegen')} description={t('Ein frisches Profil mit eigener SOUL, eigenen Skills und eigenem Gedächtnis; die Logins teilt es mit den anderen.')}>
           <Button size="sm" variant="outline" onPress={() => setOpen(true)} testID="agents-new-open"><Text>{t('Anlegen …')}</Text></Button>
         </SettingRow>
       </SettingsGroup>
@@ -183,7 +183,7 @@ export function NewProfile({ options, taken, onDone }: { options: ModelOptions |
         <View className="gap-1">
           <Text className="text-xs font-medium">{t('Standardmodell')}</Text>
           {options && !custom ? (
-            <ModelPicker wide={D} options={options} value={model} onChange={(v) => (v === 'custom' ? setCustom(true) : setModel(v))} withDefault extra={[{ value: 'custom', text: t('Eigene Modell-ID …') }]} fallbackLabel={t('Hermes-Standard')} testID="agents-new-model" label={t('Standardmodell')} />
+            <ModelPicker wide={D} options={options} value={model} onChange={(v) => (v === 'custom' ? setCustom(true) : setModel(v))} withDefault extra={[{ value: 'custom', text: t('Eigene Modell-ID …') }]} fallbackLabel={t('Agentbox-Standard')} testID="agents-new-model" label={t('Standardmodell')} />
           ) : (
             <View className={cn('gap-2', D && 'flex-row')}>
               <Input value={customModel} onChangeText={setCustomModel} autoCapitalize="none" autoCorrect={false} placeholder={t('Modell-ID, z. B. claude-opus-5-6')} className={cn('min-h-9', D && 'flex-1')} accessibilityLabel={t('Modell-ID')} testID="agents-new-custom-model" />

@@ -33,7 +33,7 @@ function Shell({ p, children }: { p: P; children: React.ReactNode }) {
     <View className={cn('rounded-lg border border-warning/40 border-l-[3px] border-l-warning bg-warning/5 p-3', D ? 'gap-2.5' : 'gap-3')}>
       <View className="flex-row items-center gap-1.5">
         <Icon as={p.kind === 'approval' ? ShieldAlert : CircleHelp} size={14} tone="warning-foreground" />
-        <Text className="text-xs font-semibold uppercase tracking-wide text-warning-foreground">{p.kind === 'approval' ? t('Freigabe nötig') : t('Rückfrage von Hermes')}</Text>
+        <Text className="text-xs font-semibold uppercase tracking-wide text-warning-foreground">{p.kind === 'approval' ? t('Freigabe nötig') : t('Rückfrage von Ace')}</Text>
         <Countdown p={p} />
       </View>
       {children}

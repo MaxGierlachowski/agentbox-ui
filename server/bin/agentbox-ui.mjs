@@ -9,18 +9,18 @@ import { loadConfig } from '../src/config.mjs';
 
 const [cmd = 'serve', ...rest] = process.argv.slice(2);
 
-const HELP = `agentbox-ui – Kanban board for Hermes Agent sessions
+const HELP = `agentbox-ui – Kanban board for Ace and your coding agents
 
 Usage:
   agentbox-ui serve [options]   start the backend (default)
   agentbox-ui pair              print a pairing link + QR code for a remote device
-  agentbox-ui status            show backend, Hermes and remote status
+  agentbox-ui status            show backend, gateway and remote status
   agentbox-ui install-gateway   download + verify the iroh-gateway binary now (otherwise on the first iroh start)
   agentbox-ui notify --title <t> [--group <g>] [--level info|warn|error] [--session <id>] [--url <url>] [--text <md>]
                               put a message into the inbox (text from --text or stdin, Markdown); uses
                               AGENTBOX_UI_NOTIFY_TOKEN if set, else AGENTBOX_UI_TOKEN
-  agentbox-ui mcp               MCP server on stdin/stdout: board tools for Hermes chats (built into every
-                              Hermes profile's config.yaml; see docs/features.md "Board tools for chats")
+  agentbox-ui mcp               MCP server on stdin/stdout: board tools for your chats (built into every
+                              profile's config.yaml; see docs/features.md "Board tools for chats")
   agentbox-ui update [--check] [--yes] [--pre] [--no-restart] [--service <name>]
                               update this git checkout to the newest release: fast-forward to its tag,
                               npm ci, build, restart the LaunchAgent / systemd user unit (docs/self-hosting.md)
@@ -38,7 +38,7 @@ Options (each also as env var, see README):
   --pairing devices|host AGENTBOX_UI_PAIRING     who may pair new devices: every paired device (default) or the host only
   --ui on|off           AGENTBOX_UI_SERVE_UI     serve the bundled UI or run headless
   --ui-url <url>        AGENTBOX_UI_URL          public URL of the static UI used in iroh pairing links
-  --hermes-home <dir>   HERMES_HOME            Hermes data dir (default ~/.hermes)
+  --hermes-home <dir>   HERMES_HOME            Agent data dir (default ~/.hermes)
   --paseo off           AGENTBOX_UI_PASEO        keep the Paseo plugin off even when it is switched on
   --paseo-url <ws-url>  PASEO_DAEMON_URL       Paseo plugin: daemon address when its setting is empty
   --iroh-relay <url>    IROH_RELAY_URL         own iroh relay instead of the public n0 relays

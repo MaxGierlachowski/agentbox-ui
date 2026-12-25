@@ -92,7 +92,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       width={wide ? 680 : undefined}
       testID="import-dialog"
       title={t('Skill importieren')}
-      subtitle={t('Aus einem Text, einem Ordner oder ZIP, einem Git-Repository oder Hermes’ Registry.')}
+      subtitle={t('Aus einem Text, einem Ordner oder ZIP, einem Git-Repository oder der Skill-Registry.')}
       footer={
         <>
           {!!error && <Text className="mr-auto flex-1 text-xs text-destructive" numberOfLines={3}>{error}</Text>}
@@ -153,7 +153,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
               ))}
             </Card>
           ) : <Text className="text-sm text-muted-foreground">{t('Nichts gefunden.')}</Text>)}
-          <Text className="text-xs text-muted-foreground">{t('Installiert über `hermes skills install` mit Hermes’ eigener Prüfung, dann in die gewählten Ziele kopiert.')}</Text>
+          <Text className="text-xs text-muted-foreground">{t('Installiert mit der eingebauten Sicherheitsprüfung, dann in die gewählten Ziele kopiert.')}</Text>
         </View>
       )}
       <Field label={t('Ziele')}><TargetPicker targets={targets} value={pick} onChange={setPick} /></Field>

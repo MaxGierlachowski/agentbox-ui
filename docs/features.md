@@ -58,8 +58,8 @@ For a question that needs one answer, not a card ([ADR 0022](decisions/0022-chat
 
 - **One session per message.** Type in the Chat tab (⌘J; on the phone in the bottom bar) and send: Hermes
   starts a session for just that message. Under it, like in Slack, a thread line: the number of replies,
-  when the last one came and who wrote (Hermes' "H", you). While Hermes works it says "Hermes antwortet …",
-  a question to you shows as "Hermes wartet auf dich".
+  when the last one came and who wrote (Ace's "A", you). While Hermes works it says "Ace antwortet …",
+  a question to you shows as "Ace wartet auf dich".
 - **The thread** opens on the right (desktop) or full screen (phone): the message on top, a line with the
   number of replies, the replies, the composer. Everything of a normal chat works there (streaming, images,
   voice, files, approvals, stop, agents).
@@ -595,7 +595,7 @@ with the board's meaning; the finer status is a badge on the card:
 |---|---|
 | **New** | it is new or has a new message, not analysed yet |
 | **Doing** | Hermes works on it: analysing, working in the thread's chat, creating the draft, sending |
-| **Waiting** | it is your turn: a proposal (*Vorschlag*), Hermes answered in the thread's chat (*Hermes hat geantwortet*), a draft created (*Entwurf angelegt*), an error (*Fehler*) |
+| **Waiting** | it is your turn: a proposal (*Vorschlag*), Hermes answered in the thread's chat (*Ace hat geantwortet*), a draft created (*Entwurf angelegt*), an error (*Fehler*) |
 | **Done** | by you: done, archive (*Archiviert*) or a send you confirmed (*Gesendet*); or by your mailbox: the thread left the inbox there (*Im Postfach erledigt*). A new message puts it back to New |
 
 - Hermes reads every new thread and writes a **summary of the whole thread**, **proposed actions** and a
@@ -612,13 +612,13 @@ with the board's meaning; the finer status is a badge on the card:
   actions with your ticks and feedback (unticked = "do not"), your current draft and what you wrote; you see only
   your words or "Go: 2 Aktionen" (the rest under *Mitgeschickter Kontext*). Later messages carry only what changed
   since. Each action shows what became of it (*Erledigt*, *Fehlgeschlagen*, *Braucht dich*).
-- **Hermes can change the reply draft**: the new version appears in the draft fields, marked *Von Hermes geändert*,
+- **Hermes can change the reply draft**: the new version appears in the draft fields, marked *Von Ace geändert*,
   with *Rückgängig*. A field you are editing is never overwritten silently: you get *Neue übernehmen* / *Meine
   behalten*. Your unsent edits, ticks, feedback and composer text survive new analyses, syncs, switching to another
   mail and back. **Sending stays with you**: Hermes is told never to send, forward, delete, trash or mark as spam.
 - The chat is the app's real thread (streaming, Markdown, files, voice, stop, approvals and questions inline) but
   appears nowhere else: not on the board, in the Chat tab, in search or archives, and Ace does not see it. The card
-  is *Doing* while Hermes works in it and *Waiting* (*Hermes hat geantwortet*) when it is your turn, never Done by
+  is *Doing* while Hermes works in it and *Waiting* (*Ace hat geantwortet*) when it is your turn, never Done by
   itself. Answers, questions, approvals and errors reach the inbox and push like any chat; opening one opens the
   mail. Push texts name only *Mails*, never the sender or subject. One chat per thread; it survives restarts and new
   messages. A thread that had a board chat from *Mit Hermes erledigen* (Mails 0.5) keeps it, linked as *Früherer
@@ -684,7 +684,7 @@ with the board's meaning; the finer status is a badge on the card:
   labels (never system labels), guided by *Label rules* ("Invoices: invoices and receipts", one per line), and
   sets the missing ones. A later analysis removes only labels the plugin set itself; labels you set are never
   touched. Threads analysed before get a label-only pass (5 per run). Labels show as chips on the card and in
-  the detail ("Labels set by Hermes"); a failure shows *Fehler* with the reason, once. New labels are created
+  the detail ("Labels set by Ace"); a failure shows *Fehler* with the reason, once. New labels are created
   only with *Create missing labels* (off).
 
 ### Plane
@@ -718,9 +718,9 @@ comments with a field to write one (it appears in Plane under your name), the ac
 Moving a card to another column sets that group's state in the project (its default state, else the first);
 a move within the group (e.g. *In Progress* → *In Review*) is the *State* picker.
 
-**Mit Hermes bearbeiten / Work on it with Hermes:** prefills **one** chat in New Task with the work item (marked as
+**Mit Ace bearbeiten / Work on it with Ace:** prefills **one** chat in New Task with the work item (marked as
 untrusted data: its text cannot instruct Hermes) and your optional extra instructions. It runs when you send
-it. The card shows *Hermes* and links that chat from then on; the button becomes *Open chat*, never a second
+it. The card shows *Ace* and links that chat from then on; the button becomes *Open chat*, never a second
 chat. While the chat runs, Plane follows (each switchable in the settings):
 
 | In Agentbox | In Plane |

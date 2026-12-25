@@ -158,7 +158,7 @@ function DetailHead({ node, onOpen }: { node: TreeNode; onOpen: (n: TreeNode) =>
 const ReadOnlyNote = () => (
   <View className="flex-row items-center gap-2 border-t border-border px-4 py-2.5">
     <Icon as={Info} size={14} tone="muted-foreground" />
-    <Text className="flex-1 text-xs text-muted-foreground">{t('Nur lesen. Steuern kannst du die Agents über Hermes im Chat.')}</Text>
+    <Text className="flex-1 text-xs text-muted-foreground">{t('Nur lesen. Steuern kannst du die Agents über Ace im Chat.')}</Text>
   </View>
 )
 

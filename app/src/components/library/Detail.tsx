@@ -56,7 +56,7 @@ export function Detail() {
       {row.kind === 'skill' && !!row.description && <Text className={cn('text-foreground/90', D ? 'text-dense leading-5' : 'text-touch leading-6')}>{row.description}</Text>}
       {locked && (
         <Notice tone="info" icon={Lock} title={t('Eingebaut in Agentbox')} testID="builtin-notice">
-          <Text className={cn('text-foreground/90', D ? 'text-dense' : 'text-sm')}>{t('Die Board-Tools für Hermes-Chats: Karten auflisten, Threads lesen, Karten anlegen, verschieben, archivieren und mehr. In jedem Hermes-Profil immer an; fehlt der Eintrag oder wird er geändert, stellt Agentbox ihn wieder her. Claude Code und Codex (die Agents weiterer Agent-Runner) bekommen ihn nicht.')}</Text>
+          <Text className={cn('text-foreground/90', D ? 'text-dense' : 'text-sm')}>{t('Die Board-Tools für deine Chats: Karten auflisten, Threads lesen, Karten anlegen, verschieben, archivieren und mehr. In jedem Profil immer an; fehlt der Eintrag oder wird er geändert, stellt Agentbox ihn wieder her. Claude Code und Codex (die Agents weiterer Agent-Runner) bekommen ihn nicht.')}</Text>
         </Notice>
       )}
       {row.outOfSync && !locked && <DriftNotice row={row} targets={targets} />}

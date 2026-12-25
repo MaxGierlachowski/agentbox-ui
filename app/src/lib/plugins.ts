@@ -19,7 +19,7 @@ export const pluginIcon = (name?: string | null): LucideIcon => (name && ICONS[n
 
 /** What a capability means, for the consent dialog; `oauth`: the provider and scopes of the plugin's oauth block. */
 export function capabilityLabel(c: PluginCapability, oauth?: { provider: string; scopes: string[] } | null, p?: { hosts?: Record<string, string | null>; settings?: { key: string; label: string }[] } | null) {
-  if (c.startsWith('hermes.rpc:')) return t('das Hermes-Plugin „{id}“ aufrufen', { id: c.slice('hermes.rpc:'.length) })
+  if (c.startsWith('hermes.rpc:')) return t('die Agent-Erweiterung „{id}“ aufrufen', { id: c.slice('hermes.rpc:'.length) })
   // net:setting:<key> (ADR 0029): the concrete host the setting names now, never just the key.
   if (isSettingHostCap(c)) {
     const key = c.slice('net:setting:'.length)
@@ -33,14 +33,14 @@ export function capabilityLabel(c: PluginCapability, oauth?: { provider: string;
     storage: 'eigene Daten auf dem Backend speichern',
     inbox: 'Einträge in der Inbox anlegen',
     push: 'Benachrichtigungen senden (ohne Inhalt)',
-    'hermes.chat': 'sichtbare Hermes-Chats starten',
+    'hermes.chat': 'sichtbare Chats mit Ace starten',
     'hermes.chat.events': 'mitbekommen, wie es in den eigenen Chats weitergeht (gestartet, Spalte, Antwort fertig)',
-    'hermes.chat.embedded': 'einen eigenen Hermes-Chat je Eintrag führen, der nur in dessen Detail steht (nicht auf dem Board), und seine Antworten lesen; Hermes arbeitet darin mit denselben Freigaben wie in jedem Chat',
-    'hermes.llm': 'Text von Hermes schreiben lassen (ohne Werkzeuge, mit Hermes’ Modell)',
+    'hermes.chat.embedded': 'einen eigenen Chat mit Ace je Eintrag führen, der nur in dessen Detail steht (nicht auf dem Board), und seine Antworten lesen; Ace arbeitet darin mit denselben Freigaben wie in jedem Chat',
+    'hermes.llm': 'Text von Ace schreiben lassen (ohne Werkzeuge, mit Aces Modell)',
     'host.agents': 'Agents eines lokalen Agent-Runners an den Chats zeigen, ihre Freigaben aus der Inbox beantworten und dafür Programme auf diesem Rechner starten (nur gebündelte Plugins)',
     'host.limits': 'Usage-Limits seiner Agents erkennen und die Arbeit danach fortsetzen',
     'host.library': 'weitere Ziele (Konten seiner Agents) in Skills & MCPs eintragen',
-    'host.hermes': 'Hermes-Profile einrichten: MCP-Server, Hermes-Plugin und Skill eintragen; beim Ausschalten werden nur die eigenen Einträge wieder entfernt (nur gebündelte Plugins)',
+    'host.hermes': 'Profile einrichten: MCP-Server, Agent-Erweiterung und Skill eintragen; beim Ausschalten werden nur die eigenen Einträge wieder entfernt (nur gebündelte Plugins)',
   } as Record<string, string>)[c] || c)
 }
 

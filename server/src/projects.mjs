@@ -133,7 +133,7 @@ export class Projects {
     try {
       return await this.call(method, params);
     } catch (err) {
-      if (err?.code === -32601) throw new ProjectError('this Hermes has no projects (update Hermes)', 501);
+      if (err?.code === -32601) throw new ProjectError('this Agentbox version has no projects (update Agentbox)', 501);
       throw new ProjectError(err?.message || String(err), err?.status || 502);
     }
   }

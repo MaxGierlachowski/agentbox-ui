@@ -375,7 +375,7 @@ test('a run without a decision is tried again, three times at most; a gateway th
   const w = world(t);
   const c = await w.ask();
   w.consults.complete('h-1', { text: 'Paid.' });
-  w.replies.push(() => { throw new Error('Hermes gateway not connected'); });
+  w.replies.push(() => { throw new Error('Agentbox gateway not connected'); });
   await w.tick();
   assert.equal(w.runs.length, 1);
   assert.equal(w.consults.get(c.id).delivered, false);

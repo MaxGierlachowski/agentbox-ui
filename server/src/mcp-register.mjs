@@ -99,7 +99,7 @@ export function readDiscovery(home) {
   const file = path.join(path.resolve(home), DISCOVERY_FILE);
   let info;
   try { info = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {
-    throw new Error(`no Agentbox serves the board of Hermes profile "${profileName(home)}" (${file} is missing); its board is the one of an Agentbox started with HERMES_HOME=${path.resolve(home)}`);
+    throw new Error(`no Agentbox serves the board of profile "${profileName(home)}" (${file} is missing); its board is the one of an Agentbox started with HERMES_HOME=${path.resolve(home)}`);
   }
   if (!info?.url || !info?.tokenFile) throw new Error(`${file} is incomplete`);
   return info;

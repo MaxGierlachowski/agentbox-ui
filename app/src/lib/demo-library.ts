@@ -13,8 +13,8 @@ type Data = { skills: Record<string, Record<string, Skill>>; mcps: Record<string
 type Res = { status: number; body: unknown }
 
 const TARGETS: LibraryTarget[] = [
-  { id: 'hermes', kind: 'hermes', label: 'Hermes', profile: null, provider: null, enabled: true, writable: true, root: '~/.hermes', skillsDir: '~/.hermes/skills', mcpFile: '~/.hermes/config.yaml', error: null },
-  { id: 'hermes:work', kind: 'hermes', label: 'Hermes · work', profile: 'work', provider: null, enabled: true, writable: true, root: '~/.hermes/profiles/work', skillsDir: '~/.hermes/profiles/work/skills', mcpFile: '~/.hermes/profiles/work/config.yaml', error: null },
+  { id: 'hermes', kind: 'hermes', label: 'Agentbox', profile: null, provider: null, enabled: true, writable: true, root: '~/.hermes', skillsDir: '~/.hermes/skills', mcpFile: '~/.hermes/config.yaml', error: null },
+  { id: 'hermes:work', kind: 'hermes', label: 'Agentbox · work', profile: 'work', provider: null, enabled: true, writable: true, root: '~/.hermes/profiles/work', skillsDir: '~/.hermes/profiles/work/skills', mcpFile: '~/.hermes/profiles/work/config.yaml', error: null },
   { id: 'claude', kind: 'claude', label: 'Claude Code', profile: null, provider: 'claude', enabled: true, writable: true, root: '~/.claude', skillsDir: '~/.claude/skills', mcpFile: '~/.claude.json', error: null },
   { id: 'codex', kind: 'codex', label: 'Codex', profile: null, provider: 'codex', enabled: false, writable: true, root: '~/.codex', skillsDir: '~/.codex/skills', mcpFile: '~/.codex/config.toml', error: null },
 ]

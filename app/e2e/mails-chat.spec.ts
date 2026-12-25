@@ -67,7 +67,7 @@ test('the whole flow in the mail: feedback → Go → answer → change the draf
   await say(page, 'Bitte ändere den Entwurf: kürzer und mit Ort.')
   await expect(thread(page).getByText(/Ich habe den Antwortentwurf geändert/)).toBeVisible({ timeout: 10_000 })
   await expect(ctx(page).getByTestId('plugin-draft-body')).toHaveValue(/Freitag um zwölf passt mir/)
-  await expect(ctx(page).getByTestId('plugin-draft-changed')).toContainText('Von Hermes geändert')
+  await expect(ctx(page).getByTestId('plugin-draft-changed')).toContainText('Von Ace geändert')
   // (The context sent along quotes the block's format in its rules: folded again for this check.)
   await thread(page).getByTestId('message-context-toggle').first().click()
   await expect(thread(page).getByText(/agentbox-update/)).toHaveCount(0)

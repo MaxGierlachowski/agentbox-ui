@@ -104,7 +104,7 @@ function TrustChoice({ bot, source, busy, onTrust }: { bot: string; source: BotD
     const next = v === 'auto' ? null : v
     if (next !== 'untrusted' && source.trust !== 'full' && !(await confirm(
       t('{name} ohne Rückfrage nutzen lassen?', { name: source.name }),
-      t('Hermes führt {bot}s Aufrufe der {n} freigegebenen Lese-Tools dann aus, ohne zu fragen. Mehr als diese Tools darf {bot} weiterhin nicht: Schreibende, zerstörerische und Tools mit Geheimnissen bleiben aus.', { bot, n: source.granted.length }),
+      t('Agentbox führt {bot}s Aufrufe der {n} freigegebenen Lese-Tools dann aus, ohne zu fragen. Mehr als diese Tools darf {bot} weiterhin nicht: Schreibende, zerstörerische und Tools mit Geheimnissen bleiben aus.', { bot, n: source.granted.length }),
       t('Ohne Rückfrage')))) return
     onTrust(next)
   }
@@ -117,10 +117,10 @@ function TrustChoice({ bot, source, busy, onTrust }: { bot: string; source: BotD
     <View className="gap-1.5" testID={`bot-source-trust-${source.name}`}>
       <View className={cn('gap-2', D && 'flex-row items-center justify-between')}>
         <View className="min-w-0 flex-1">
-          <Text className={cn('font-medium', small)}>{t('Vertrauen in Hermes')}</Text>
+          <Text className={cn('font-medium', small)}>{t('Vertrauensstufe')}</Text>
           <Text className="text-xs text-muted-foreground" testID={`bot-source-trust-now-${source.name}`}>
             {source.trust === 'full'
-              ? t('Jetzt: ohne Rückfrage – Hermes führt die freigegebenen Lese-Tools aus.')
+              ? t('Jetzt: ohne Rückfrage – Agentbox führt die freigegebenen Lese-Tools aus.')
               : legacy
                 ? t('Jetzt: mit Rückfrage, aus einer älteren Freigabe – {bot}s Aufrufe werden abgelehnt. „Automatisch“ lässt sie ohne Rückfrage laufen.', { bot })
                 : t('Jetzt: mit Rückfrage – in {bot}s Sitzungen antwortet niemand, seine Aufrufe werden abgelehnt.', { bot })}
@@ -199,7 +199,7 @@ function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel
       >
         {!source.tools && (
           <>
-            <Text className={cn('text-muted-foreground', small)}>{t('Hermes hat noch keine Toolliste dieses Servers. Agentbox kann den Server einmal starten und seine Tools abfragen; freigegeben wird dabei nichts.')}</Text>
+            <Text className={cn('text-muted-foreground', small)}>{t('Für diesen Server gibt es noch keine Toolliste. Agentbox kann den Server einmal starten und seine Tools abfragen; freigegeben wird dabei nichts.')}</Text>
             <View className="flex-row gap-2">
               <Button size="sm" onPress={onLoad} disabled={busy} testID={`bot-source-load-${source.name}`}><Text>{busy ? t('Lädt …') : t('Tools laden')}</Text></Button>
               {edit && <Button size="sm" variant="ghost" onPress={onCancel} testID={`bot-source-cancel-${source.name}`}><Text>{t('Abbrechen')}</Text></Button>}
@@ -222,7 +222,7 @@ function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel
             {group('Freigegeben ({n})', grantedNow, 'granted')}
             {group(source.level === 'read' ? 'Lesend, nicht freigegeben ({n})' : 'Lesend ({n})', readRest, 'read')}
             {group('Ausgeschlossen ({n})', out, 'excluded')}
-            <Text className="text-xs text-muted-foreground">{source.toolsFrom === 'cache' ? t('Toolliste aus dem Cache von Hermes{at}', { at: source.toolsAt ? ` · ${relTime(Date.parse(source.toolsAt) / 1000)}` : '' }) : t('Toolliste gerade abgefragt')}</Text>
+            <Text className="text-xs text-muted-foreground">{source.toolsFrom === 'cache' ? t('Toolliste aus dem Cache{at}', { at: source.toolsAt ? ` · ${relTime(Date.parse(source.toolsAt) / 1000)}` : '' }) : t('Toolliste gerade abgefragt')}</Text>
             {edit && (
               <Text className={cn('text-muted-foreground', small)} testID={`bot-source-confirm-trust-${source.name}`}>
                 {source.trustChoice === 'untrusted' ? t('Du hast „Mit Rückfrage“ gewählt: {bot}s Aufrufe werden abgelehnt.', { bot }) : t('Die freigegebenen Lese-Tools laufen dann ohne Rückfrage.')}

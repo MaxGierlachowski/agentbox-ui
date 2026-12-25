@@ -16,6 +16,16 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.23.0', date: '2026-12-25',
+    added: [
+      ['Der Assistent heißt jetzt überall Ace.', 'The assistant is now called Ace everywhere.'],
+      ['Die Apps aus Google Play, TestFlight und App Store sagen Bescheid, wenn es ein Update gibt.', 'The apps from Google Play, TestFlight and the App Store tell you when there is an update.'],
+    ],
+    fixed: [
+      ['Ein Chat, den du während eines Neustarts von Ace beginnst, wartet jetzt, statt fehlzuschlagen.', 'A chat you start while Ace restarts now waits instead of failing.'],
+    ],
+  },
+  {
     version: '0.22.0', date: '2026-12-24',
     added: [
       ['Geräte direkt in der App verwalten: per QR Code oder Link koppeln, umbenennen und entfernen.', 'Manage devices in the app: pair with a QR code or link, rename and remove them.'],
@@ -29,7 +39,7 @@ export const RELEASES: Release[] = [
   {
     version: '0.21.0', date: '2026-12-24',
     added: [
-      ['Mails: Jeder Thread hat seinen eigenen Chat mit Hermes, der auch den Entwurf ändern kann.', 'Mails: each thread has its own chat with Hermes, which can also change the draft.'],
+      ['Mails: Jeder Thread hat seinen eigenen Chat mit Ace, der auch den Entwurf ändern kann.', 'Mails: each thread has its own chat with Ace, who can also change the draft.'],
       ['Ace archiviert erledigte Chats im Chat Tab selbst.', 'Ace archives finished chats in the Chat tab himself.'],
     ],
     settings: [
@@ -67,9 +77,9 @@ export const RELEASES: Release[] = [
     version: '0.19.0', date: '2026-12-22',
     added: [
       ['Neuer Tab Artefakte: alle Dateien aus deinen Chats, mit Suche, Vorschau und Sprung in den Chat.', 'New Artifacts tab: all files from your chats, with search, preview and a jump to the chat.'],
-      ['Agents als Baum unter Hermes, mit Nachfolgern und Hintergrundaufgaben.', 'Agents as a tree under Hermes, with successors and background tasks.'],
+      ['Agents als Baum unter Ace, mit Nachfolgern und Hintergrundaufgaben.', 'Agents as a tree under Ace, with successors and background tasks.'],
       ['Beiträge von Ace archivieren sich, sobald du geantwortet hast.', 'Ace’s posts archive themselves once you have answered.'],
-      ['Ace kann andere Hermes Profile um fehlende Informationen bitten, nur lesend.', 'Ace can ask other Hermes profiles for missing facts, read-only.'],
+      ['Ace kann andere Profile um fehlende Informationen bitten, nur lesend.', 'Ace can ask other profiles for missing facts, read-only.'],
       ['Support Chat direkt mit dem Entwickler.', 'Support chat directly with the developer.'],
     ],
     settings: [
@@ -84,7 +94,7 @@ export const RELEASES: Release[] = [
       ['Die Desktop App ist von Apple beglaubigt und öffnet mit einem Doppelklick.', 'The desktop app is notarized by Apple and opens with a double click.'],
     ],
     settings: [
-      ['Einstellungen → Agents: Standardmodell je Hermes Profil, Profile anlegen, umbenennen und löschen, SOUL bearbeiten.', 'Settings → Agents: default model per Hermes profile, create, rename and delete profiles, edit their SOUL.'],
+      ['Einstellungen → Agents: Standardmodell je Profil, Profile anlegen, umbenennen und löschen, SOUL bearbeiten.', 'Settings → Agents: default model per profile, create, rename and delete profiles, edit their SOUL.'],
       ['Einstellungen → Paseo (mit eingeschaltetem Plugin): Anbieter, Standardmodelle und eigene Modelle.', 'Settings → Paseo (with the plugin on): providers, default models and custom models.'],
     ],
     fixed: [
@@ -126,7 +136,7 @@ export const RELEASES: Release[] = [
     added: [
       ['Mat heißt jetzt Ace. Sein Gedächtnis und seine Regeln ziehen mit um.', 'Mat is now called Ace. His memory and rules move along.'],
       ['Heute in der Inbox: was gerade läuft, was auf dich wartet und die Routinen des Tages.', 'Today in the inbox: what is running, what waits for you and the day’s routines.'],
-      ['Schreiben, während Hermes arbeitet: Die Nachricht fließt in den laufenden Schritt ein.', 'Write while Hermes works: the message joins the running turn.'],
+      ['Schreiben, während Ace arbeitet: Die Nachricht fließt in den laufenden Schritt ein.', 'Write while Ace works: the message joins the running turn.'],
       ['Beiträge von Ace mit 👍 und 👎 bewerten, er lernt daraus.', 'Rate Ace’s posts with 👍 and 👎, he learns from it.'],
       ['Ace nutzt die Anmeldungen deiner freigegebenen MCP Server mit.', 'Ace uses your sign-ins for the MCP servers you granted.'],
       ['Backends aus einem Git Checkout melden neue Versionen in der Inbox.', 'Backends running from a git checkout announce new versions in the inbox.'],
@@ -139,7 +149,7 @@ export const RELEASES: Release[] = [
     version: '0.16.2', date: '2026-12-20',
     added: [
       ['Nach der Einführung erklärt eine kurze Tour die Tabs.', 'After the introduction a short tour explains the tabs.'],
-      ['Live Diktat funktioniert auch ohne die Spracherkennung des Geräts, dann schreibt Hermes mit.', 'Live dictation also works without the device’s speech recognition: Hermes transcribes instead.'],
+      ['Live Diktat funktioniert auch ohne die Spracherkennung des Geräts, dann schreibt Agentbox mit.', 'Live dictation also works without the device’s speech recognition: Agentbox transcribes instead.'],
     ],
     settings: [
       ['Einstellungen → Über → Einführung: Einführung und Tour noch einmal ansehen.', 'Settings → About → Introduction: see the introduction and the tour again.'],
@@ -202,7 +212,7 @@ export const RELEASES: Release[] = [
     version: '0.12.0', date: '2026-12-18',
     added: [
       ['Der Bot meldet sich nur noch, wenn du entscheiden musst, mit bis zu drei passenden Knöpfen.', 'The bot only posts when you have to decide, with up to three fitting buttons.'],
-      ['Er kann lokale Probleme in Hermes beheben, etwa Cron Jobs oder Plugins, mit Protokoll und Rückgängig.', 'He can fix local Hermes problems such as cron jobs or plugins, logged and with undo.'],
+      ['Er kann lokale Probleme in Agentbox beheben, etwa Cron Jobs oder Plugins, mit Protokoll und Rückgängig.', 'He can fix local Agentbox problems such as cron jobs or plugins, logged and with undo.'],
       ['Beiträge, die sich erledigt haben, ziehen sich selbst zurück.', 'Posts that are no longer needed withdraw themselves.'],
     ],
     settings: [
@@ -213,11 +223,11 @@ export const RELEASES: Release[] = [
   {
     version: '0.11.2', date: '2026-12-18',
     added: [
-      ['Lehnt Hermes die Läufe des Bots ab, nennt er den Grund und pausiert.', 'When Hermes refuses the bot’s runs, he names the reason and pauses.'],
+      ['Lehnt Agentbox die Läufe des Bots ab, nennt er den Grund und pausiert.', 'When Agentbox refuses the bot’s runs, he names the reason and pauses.'],
       ['Jede Datenquelle zeigt ihre Werkzeuge, auch wenn sie aus ist.', 'Every data source shows its tools, even while it is off.'],
     ],
     fixed: [
-      ['Der Bot läuft jetzt mit einem echten Hermes Gateway.', 'The bot now works with a real Hermes gateway.'],
+      ['Der Bot läuft jetzt zuverlässig, vorher schlug jeder Lauf fehl.', 'The bot now runs reliably, before that every run failed.'],
     ],
   },
   {
@@ -246,7 +256,7 @@ export const RELEASES: Release[] = [
   {
     version: '0.10.0', date: '2026-12-16',
     added: [
-      ['Jeder Hermes Chat kann das Board bedienen: Karten suchen, anlegen, starten, verschieben und archivieren.', 'Every Hermes chat can use the board: search, create, start, move and archive cards.'],
+      ['Jeder Chat kann das Board bedienen: Karten suchen, anlegen, starten, verschieben und archivieren.', 'Every chat can use the board: search, create, start, move and archive cards.'],
     ],
     fixed: [
       ['Android: Das Eingabefeld bleibt immer direkt über der Tastatur.', 'Android: the message field always stays right above the keyboard.'],
@@ -255,7 +265,7 @@ export const RELEASES: Release[] = [
   {
     version: '0.9.3', date: '2026-12-15',
     added: [
-      ['Plane Plugin: deine Work Items als Board, mit Kommentaren und „Mit Hermes bearbeiten“.', 'Plane plugin: your work items as a board, with comments and “Work on it with Hermes”.'],
+      ['Plane Plugin: deine Work Items als Board, mit Kommentaren und „Mit Ace bearbeiten“.', 'Plane plugin: your work items as a board, with comments and “Work on it with Ace”.'],
     ],
     settings: [
       ['Einstellungen → Plugins → Plane: Adresse, Workspace und Token, dazu Filter nach Projekten und Zuständigen.', 'Settings → Plugins → Plane: address, workspace and token, plus filters by project and assignee.'],
@@ -280,7 +290,7 @@ export const RELEASES: Release[] = [
   {
     version: '0.9.0', date: '2026-12-14',
     added: [
-      ['Hermes UI heißt jetzt Agentbox UI. Gekoppelte Geräte bleiben gekoppelt.', 'Hermes UI is now called Agentbox UI. Paired devices stay paired.'],
+      ['Die App bekommt den Namen Agentbox UI. Gekoppelte Geräte bleiben gekoppelt.', 'The app gets the name Agentbox UI. Paired devices stay paired.'],
     ],
   },
   {
@@ -294,14 +304,14 @@ export const RELEASES: Release[] = [
   {
     version: '0.7.0', date: '2026-12-11',
     added: [
-      ['Mails: vorgeschlagene Aktionen als Liste zum Abhaken, mit Feedback und einem Hermes Chat je Thread.', 'Mails: proposed actions as a checklist, with feedback and one Hermes chat per thread.'],
+      ['Mails: vorgeschlagene Aktionen als Liste zum Abhaken, mit Feedback und einem Chat je Thread.', 'Mails: proposed actions as a checklist, with feedback and one chat per thread.'],
     ],
   },
   {
     version: '0.6.0', date: '2026-12-11',
     added: [
-      ['Mails verbindet sich nur noch direkt mit Google, ohne Zusatz in Hermes.', 'Mails now connects only directly to Google, without an add-on in Hermes.'],
-      ['Das Postfach bleibt aktuell, auch wenn Hermes gerade nicht erreichbar ist.', 'The mailbox stays up to date even while Hermes is away.'],
+      ['Mails verbindet sich nur noch direkt mit Google, ohne zusätzliche Erweiterung.', 'Mails now connects only directly to Google, without an extra extension.'],
+      ['Das Postfach bleibt aktuell, auch wenn der Assistent gerade nicht erreichbar ist.', 'The mailbox stays up to date even while the assistant is away.'],
     ],
   },
   {
@@ -319,7 +329,7 @@ export const RELEASES: Release[] = [
       ['Eine App für Handy, Web und Desktop, neu dabei die Desktop App für macOS.', 'One app for phone, web and desktop, including the new desktop app for macOS.'],
       ['Chat Tab für schnelle Fragen ohne Karte.', 'Chat tab for quick questions without a card.'],
       ['Modell je Chat wählen.', 'Pick a model per chat.'],
-      ['Skills & MCPs: Skills und MCP Server von Hermes und den Agents an einem Ort.', 'Skills & MCPs: the skills and MCP servers of Hermes and the agents in one place.'],
+      ['Skills & MCPs: Skills und MCP Server des Assistenten und der Agents an einem Ort.', 'Skills & MCPs: the skills and MCP servers of the assistant and the agents in one place.'],
       ['Plugins mit eigenen Tabs, als erstes Mails.', 'Plugins with their own tabs, Mails being the first.'],
       ['Cron Läufe, Webhooks und Nachrichten von Skripten in der Inbox.', 'Cron runs, webhooks and script messages in the inbox.'],
       ['Ist ein Nutzungslimit erreicht, geht die Arbeit danach von selbst weiter.', 'When a usage limit is reached, the work goes on by itself afterwards.'],

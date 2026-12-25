@@ -4,7 +4,7 @@
 <!-- Static, self-contained page: no external fonts, scripts, trackers or cookies. The app name appears
      only in <title> and in the header (marked APP NAME). -->
 <title>Support · Agentbox</title>
-<meta name="description" content="Help, FAQ and contact for the unofficial, open-source mobile client for Hermes Agent.">
+<meta name="description" content="Help, FAQ and contact for the open-source mobile app of Agentbox.">
 <link rel="alternate" hreflang="de" href="de/">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -54,7 +54,7 @@
 </header>
 
 <h1>Support</h1>
-<p class="lead">A mobile client for Hermes Agent that you host yourself: every Hermes chat as a card on a live board, with streaming replies, approvals, questions and an inbox. Open source (MIT). Unofficial: not affiliated with or endorsed by Nous Research.</p>
+<p class="lead">The mobile app of Agentbox, which you host yourself: every chat with your assistant as a card on a live board, with streaming replies, approvals, questions and an inbox. Open source (MIT).</p>
 
 <div class="box">
   <strong>Get help</strong>
@@ -118,7 +118,7 @@
   <summary>I don't get notifications</summary>
   <ul>
     <li>Allow notifications for the app in the system settings, and check the notification options in the app's Settings.</li>
-    <li>The app notifies while it is running. Android stops apps in the background within seconds: turn on Settings → <em>Stay connected in the background</em> (“While Hermes works” or “Always”). A quiet ongoing notification then keeps the connection open. If notifications still stop, exempt the app from battery optimisation.</li>
+    <li>The app notifies while it is running. Android stops apps in the background within seconds: turn on Settings → <em>Stay connected in the background</em> (“While Ace works” or “Always”). A quiet ongoing notification then keeps the connection open. If notifications still stop, exempt the app from battery optimisation.</li>
     <li>On iOS, notifications arrive while the app is open or was just used; iOS suspends apps in the background.</li>
     <li>Push with the app closed needs your own Firebase project and a self-built app; see the <a href="https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/app.md#push-with-the-app-closed-fcm">app README</a>.</li>
   </ul>
@@ -128,14 +128,14 @@
   <summary>Images or voice messages don't work</summary>
   <ul>
     <li>Allow camera, microphone or photos when the app asks (or later in the system settings).</li>
-    <li>Voice messages are transcribed by Hermes Agent itself; speech-to-text must be set up there.</li>
+    <li>Voice messages are transcribed by the agent on your computer; speech-to-text must be set up there.</li>
     <li>Images that agents reference by a local path are only shown from allowed folders (<code>AGENTBOX_UI_IMAGE_ROOTS</code> on the backend).</li>
   </ul>
 </details>
 
 <details id="paseo">
   <summary>What are the Paseo agents?</summary>
-  <p>If you use the Paseo coding-agent app, the board shows the agents a Hermes chat started, with read-only transcripts, and lets you answer their permission requests from the inbox. Without Paseo this part simply stays empty.</p>
+  <p>If you use the Paseo coding-agent app, the board shows the agents a chat started, with read-only transcripts, and lets you answer their permission requests from the inbox. Without Paseo this part simply stays empty.</p>
 </details>
 
 <details id="data">

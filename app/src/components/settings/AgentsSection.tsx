@@ -255,7 +255,7 @@ export function AgentsSection() {
           {!!undoError && <Text className="text-xs text-destructive">{undoError}</Text>}
         </Notice>
       )}
-      <SettingsGroup title={t('Hermes-Profile')} description={t('Das Standardmodell jedes Profils (model.default in seiner config.yaml). Die Liste ist die, die Hermes für dieses Profil anbietet.')} testID="agents-list">
+      <SettingsGroup title={t('Profile')} description={t('Das Standardmodell jedes Profils (model.default in seiner config.yaml). Die Liste ist die, die Agentbox für dieses Profil anbietet.')} testID="agents-list">
         {view.profiles.map((p) => <AgentRow key={p.name} profile={p} options={options[p.name]} onChanged={onChanged} onWrite={onWrite} />)}
       </SettingsGroup>
       <NewProfile options={served?.state === 'ok' ? served.options : null} taken={taken} onDone={onWrite} />

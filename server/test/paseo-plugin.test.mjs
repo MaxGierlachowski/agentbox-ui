@@ -102,7 +102,7 @@ test('switched on at runtime: source, older paths, settings checks and the Herme
   }
   const bridge = status.checks.find((c) => c.id.startsWith('bridge:'));
   assert.equal(bridge.state, 'error');
-  assert.match(bridge.detail, /hermes CLI/);
+  assert.match(bridge.detail, /agent CLI/);
 
   // Off again, no restart: no source, 404, and its own Hermes entries removed.
   const off = await req('PUT', '/api/plugins/paseo', { enabled: false });

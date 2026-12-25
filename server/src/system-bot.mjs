@@ -83,7 +83,7 @@ const ASK_CLOSES_THAT_LIFT_COOLDOWN = new Set(['replied', 'answering', 'yes', 'a
 /** What the bot may do on its own at each autonomy level (enforced by the backend on its token, server.mjs). */
 export const AUTONOMY_TEXT = {
   cautious: 'You may only read. Every change is a proposal for the user (involve "propose" with actions).',
-  normal: 'You may move cards between columns, snooze and archive cards and Chat-tab entries, create drafts (card_create with draft: true), relay an explicit instruction the user already gave in a card to its waiting agent (thread_send), and read the Hermes and Agentbox administration (hermes_* and agentbox_* list/get/read). Changing Hermes (cron, config, plugins, MCP entries) or Agentbox (settings, plugins, the user\'s skills) only when the user said so or pressed a button. Starting cards and starting Chat-tab chats: propose them.',
+  normal: 'You may move cards between columns, snooze and archive cards and Chat-tab entries, create drafts (card_create with draft: true), relay an explicit instruction the user already gave in a card to its waiting agent (thread_send), and read the agent and Agentbox administration (hermes_* and agentbox_* list/get/read). Changing the agent (cron, config, plugins, MCP entries) or Agentbox (settings, plugins, the user\'s skills) only when the user said so or pressed a button. Starting cards and starting Chat-tab chats: propose them.',
   full: 'You may use every board tool (move, snooze, archive, create and start cards, write into threads, interrupt, start Chat-tab chats) and every hermes_* and agentbox_* tool, also on your own for clearly broken things (e.g. a cron job delivering to a target that is not connected).',
 };
 
@@ -95,12 +95,12 @@ export function sourcesText(sources = []) {
   if (!sources.length) return ['Data sources: none granted. You have the board tools only; when a decision needs facts from another system, ask the user (or suggest granting that data source read-only in Settings).'];
   return [
     'Data sources (granted by the user, read-only): use them to verify facts before you decide or post, e.g. whether a task is really done, a deploy is green or a ticket is closed. Never try to change anything through them; their write tools are not available to you.',
-    ...sources.map((s) => `- ${s.name}: ${s.tools.slice(0, 40).join(', ')}${s.tools.length > 40 ? `, … (${s.tools.length} tools)` : ''}${s.signedOut ? ' (not signed in: the user signs it in once in Agentbox Setup → Toolkit, and you use that login; never ask for a Hermes CLI login)' : ''}`),
+    ...sources.map((s) => `- ${s.name}: ${s.tools.slice(0, 40).join(', ')}${s.tools.length > 40 ? `, … (${s.tools.length} tools)` : ''}${s.signedOut ? ' (not signed in: the user signs it in once in Agentbox Setup → Toolkit, and you use that login; never ask for a CLI login)' : ''}`),
   ];
 }
 
 /** The hard limits, always (the backend enforces them too). */
-export const GUARDRAILS = 'Guardrails, always: never delete anything unless the user asked for it (then with undo where possible); never send anything outside (mails, messages to other people, publishing, posting); no secrets, payments or writes to production systems. The backend refuses tool calls beyond your autonomy and declines approvals in your sessions.';
+export const GUARDRAILS = 'Guardrails, always: never delete anything unless the user asked for it (then with undo where possible); never send anything outside (mails, messages to other people, publishing, posting); no secrets, payments or writes to production systems. The backend refuses tool calls beyond your autonomy and declines approvals in your sessions. In text for the user call this product Agentbox and use no internal names of its parts (hermes_* and the like).';
 
 /** What a rule in "learn" must be (the backend checks it against the built-in rules before keeping it). */
 export const LEARN_TEXT = 'Rules in "learn" must be generic ways of working that fit the built-in rules: never about one card, flag, ticket or job, and never against a built-in rule (e.g. holding back or re-asking after the user\'s explicit instruction). The backend rejects such rules.';
@@ -115,7 +115,7 @@ export const DECISION_FORMAT = '{"involve": "silent|act|ask|propose|release", "m
 export function helpersText(helpers = [], autonomy = 'normal') {
   if (!helpers.length || autonomy === 'cautious') return [];
   return [
-    `Helpers: when a fact is missing that you cannot look up yourself but another Hermes profile can, ask it with agent_ask (question, profile, context). It answers hidden and read-only, without a card; you get the answer later as an event of its own, so end this run with "silent" after asking. ${autonomy === 'full'
+    `Helpers: when a fact is missing that you cannot look up yourself but another profile can, ask it with agent_ask (question, profile, context). It answers hidden and read-only, without a card; you get the answer later as an event of its own, so end this run with "silent" after asking. ${autonomy === 'full'
       ? 'You may ask on your own.'
       : 'You may ask when the user told you to in a conversation; on your own, propose it: an action with "do": "consult", "profile" and "question".'}`,
     'Do not ask a helper what the card, your tools or your data sources already tell you. Work that changes something is not a question: that is a card. One question per run; agent_list shows open questions.',
@@ -320,7 +320,7 @@ export function gatewayRefusal(err) {
 
 /** The log line of a refusal: readable, with Hermes' code. */
 export function refusalText({ code, detail }) {
-  return `Hermes refused the run (${code})${detail ? `: ${detail}` : ''}${REFUSAL_HINT[code] ? ` – ${REFUSAL_HINT[code]}` : ''}`;
+  return `Agentbox refused the run (${code})${detail ? `: ${detail}` : ''}${REFUSAL_HINT[code] ? ` – ${REFUSAL_HINT[code]}` : ''}`;
 }
 
 // ---------- similar events (mute rules) ----------
@@ -671,7 +671,7 @@ export class SystemBot {
     const backoff = Math.min(PAUSE_MAX, r.lastBackoff ? r.lastBackoff * 2 : PAUSE_MIN);
     r.lastBackoff = backoff;
     this.data.paused = { at: this.now(), until: this.now() + backoff, code: refusal.code, ...(refusal.detail ? { detail: refusal.detail } : {}), count: r.count, backoff };
-    this.#log({ key: '*', outcome: 'paused', refusal, reason: `runs paused for ${Math.round(backoff / 60e3)} min after ${r.count} refusals of Hermes in a row (${refusal.code})` });
+    this.#log({ key: '*', outcome: 'paused', refusal, reason: `runs paused for ${Math.round(backoff / 60e3)} min after ${r.count} refusals in a row (${refusal.code})` });
     this.logLine(`system-bot: runs paused for ${Math.round(backoff / 60e3)} min after ${r.count} gateway refusals in a row (${refusal.code})`);
     if (!r.notified) {
       r.notified = true;

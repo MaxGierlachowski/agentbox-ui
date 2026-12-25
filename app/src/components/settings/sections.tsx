@@ -50,7 +50,7 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   // The system bot (ADR 0032): titled with its name (default "Ace", changeable in the section).
   bot: { get label() { return botName() }, description: 'Der System-Bot: was er beachtet, darf und gelernt hat', icon: Bot },
   // Settings → Agents (ADR 0040): the Hermes profiles and their default model.
-  agents: { label: 'Agents', description: 'Die Hermes-Profile und ihr Standardmodell', icon: BotMessageSquare },
+  agents: { label: 'Agents', description: 'Die Profile und ihr Standardmodell', icon: BotMessageSquare },
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
   // Settings → Devices (ADR 0048): the paired devices, pairing, renaming, removing.
   devices: { label: 'Geräte', description: 'Gekoppelte Geräte, neues Gerät koppeln', icon: MonitorSmartphone },
@@ -134,7 +134,7 @@ function BoardSection() {
       <SettingRow label={t('Zeitraum')} description={t('Chats, die länger nicht aktiv waren, blendet das Board aus.')} stack testID="setting-days">
         <Segmented fit value={String(days)} options={DAYS.map((d) => ({ id: String(d), label: d === 0 ? t('Alle') : d === 1 ? t('1 Tag') : t('{n} Tage', { n: d }) }))} onChange={(v) => setPrefs({ days: Number(v) })} />
       </SettingRow>
-      <SettingRow label={t('Cron- und System-Chats zeigen')} description={t('Geplante Läufe und interne Chats von Hermes')}>
+      <SettingRow label={t('Cron- und System-Chats zeigen')} description={t('Geplante Läufe und interne Chats')}>
         <Switch value={system} onValueChange={(v) => setPrefs({ system: v })} accessibilityLabel={t('Cron- und System-Chats zeigen')} testID="setting-system" />
       </SettingRow>
     </SettingsGroup>
@@ -177,7 +177,7 @@ function NotificationsSection() {
         </SettingRow>
         {Platform.OS !== 'web' && (
           <SettingRow label={t('Im Hintergrund verbunden bleiben')} description={t('Android friert Apps im Hintergrund nach Sekunden ein. Eine dezente Daueranzeige hält die Verbindung offen, damit Antworten ankommen. „Immer“ kostet mehr Akku.')} stack>
-            <Segmented fit value={keep} options={[{ id: 'auto', label: t('Während Hermes arbeitet') }, { id: 'always', label: t('Immer') }, { id: 'off', label: t('Aus') }]} onChange={(v) => { setKeep(v); setKeepAliveMode(v) }} />
+            <Segmented fit value={keep} options={[{ id: 'auto', label: t('Während Ace arbeitet') }, { id: 'always', label: t('Immer') }, { id: 'off', label: t('Aus') }]} onChange={(v) => { setKeep(v); setKeepAliveMode(v) }} />
           </SettingRow>
         )}
         {(Platform.OS !== 'web' || !isDesktop) && (

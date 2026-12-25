@@ -154,6 +154,6 @@ test('proxy mode starts before Hermes created state.db, and serves an empty boar
   try {
     const r = await (await fetch(`${s.base}/api/sessions?limit=50`, { headers: ok })).json();
     assert.deepEqual(r.sessions, []);
-    assert.match(s.log(), /Hermes state not found yet/);
+    assert.match(s.log(), /Agent state not found yet/);
   } finally { await s.stop(); }
 });

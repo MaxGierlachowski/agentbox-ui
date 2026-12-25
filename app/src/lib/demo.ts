@@ -326,8 +326,8 @@ const quickItem = (s: Session, messages: ThreadMessage[]): QuickChat => {
 }
 
 const REPLIES = [
-  L('Sure. I am on it: first I look at what is there, then I make the change and check it.\n\n- Read the relevant files\n- Make the change\n- Run the tests\n\nThis is the **demo mode**: with your own backend, Hermes Agent answers here.',
-    'Klar, ich kümmere mich darum: Erst schaue ich mir an, was da ist, dann ändere ich es und prüfe es.\n\n- Relevante Dateien lesen\n- Änderung machen\n- Tests laufen lassen\n\nDas ist der **Demo-Modus**: Mit deinem eigenen Backend antwortet hier Hermes Agent.'),
+  L('Sure. I am on it: first I look at what is there, then I make the change and check it.\n\n- Read the relevant files\n- Make the change\n- Run the tests\n\nThis is the **demo mode**: with your own backend, Ace answers here.',
+    'Klar, ich kümmere mich darum: Erst schaue ich mir an, was da ist, dann ändere ich es und prüfe es.\n\n- Relevante Dateien lesen\n- Änderung machen\n- Tests laufen lassen\n\nDas ist der **Demo-Modus**: Mit deinem eigenen Backend antwortet hier Ace.'),
 ]
 
 /** A long conversation for performance measurements and paging: markdown, code, lists, tool calls; and a long Chat-tab thread. */
@@ -376,8 +376,8 @@ function addLimits(d: Data) {
   const agent: Session = { ...base, id: 'demo-limit-agent', title: L('Refactor the billing module', 'Billing-Modul refaktorieren'), updatedAt: T - 300, activity: '' }
   const hermes: Session = {
     ...base, id: 'demo-limit-hermes', title: L('Summarise the open pull requests', 'Offene Pull Requests zusammenfassen'), updatedAt: T - 120,
-    activity: '', agentNote: L('Usage limit reached: "Hermes" continues once an account is free', 'Limit erreicht: „Hermes“ geht weiter, sobald ein Account frei ist'),
-    limit: { state: 'limited', source: 'hermes', agentId: null, agentTitle: 'Hermes', account: null, since: T - 120, resetAt: T + 40 * 60, text: 'Rate limited: resets in 40m' },
+    activity: '', agentNote: L('Usage limit reached: "Ace" continues once an account is free', 'Limit erreicht: „Ace“ geht weiter, sobald ein Account frei ist'),
+    limit: { state: 'limited', source: 'hermes', agentId: null, agentTitle: 'Ace', account: null, since: T - 120, resetAt: T + 40 * 60, text: 'Rate limited: resets in 40m' },
   }
   const resuming: Session = { ...base, id: 'demo-limit-resume', title: L('Migrate the API tests to the new client', 'API-Tests auf den neuen Client umstellen'), activity: '' }
   for (const s of [agent, hermes, resuming]) {
@@ -536,7 +536,7 @@ export class DemoBackend implements Backend {
     if (ticked.length) updates.actions = ticked.map((a) => ({ id: a, status: 'done', note: L('Done in the demo', 'In der Demo erledigt') }))
     if (change) updates.draft = { body: L('Hi Alex,\n\nFriday at noon works for me — see you at the Italian place.\n\nBest', 'Hallo Alex,\n\nFreitag um zwölf passt mir, wir sehen uns beim Italiener.\n\nViele Grüße') }
     const text = go
-      ? L(`Done: ${ticked.length} of the actions. I left the unticked ones alone.\n\nThis is the **demo mode**: with your own backend, Hermes works here.`, `Erledigt: ${ticked.length} der Aktionen. Die nicht angehakten habe ich gelassen.\n\nDas ist der **Demo-Modus**: Mit deinem eigenen Backend arbeitet hier Hermes.`)
+      ? L(`Done: ${ticked.length} of the actions. I left the unticked ones alone.\n\nThis is the **demo mode**: with your own backend, Ace works here.`, `Erledigt: ${ticked.length} der Aktionen. Die nicht angehakten habe ich gelassen.\n\nDas ist der **Demo-Modus**: Mit deinem eigenen Backend arbeitet hier Ace.`)
       : change ? L('I changed the reply draft; check it next to this chat before you send it.', 'Ich habe den Antwortentwurf geändert; prüf ihn neben dem Chat, bevor du ihn sendest.')
         : first ? L('I read the thread. Tell me what to do, or press Go.', 'Ich habe den Verlauf gelesen. Sag mir, was ich tun soll, oder drück Go.')
           : L('Noted.', 'Notiert.')
@@ -734,7 +734,7 @@ export class DemoBackend implements Backend {
     }
     // The "new chat" model picker: two providers, one model rate-limited for the next hour.
     if (p === '/api/models' && method === 'GET') {
-      if (!this.models) return reply(503, { error: 'Hermes gateway not connected' })
+      if (!this.models) return reply(503, { error: 'Agentbox gateway not connected' })
       return reply(200, demoModels())
     }
     if (p === '/api/sessions' && method === 'POST') {

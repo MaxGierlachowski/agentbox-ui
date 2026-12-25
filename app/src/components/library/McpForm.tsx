@@ -96,7 +96,7 @@ export function McpForm({ name: editName, target: editTarget, onClose }: { name?
       title={editing ? t('„{name}“ bearbeiten', { name: editName! }) : t('MCP-Server hinzufügen')}
       subtitle={editing
         ? t('Kopie in {target}', { target: targets.find((tg) => tg.id === editTarget)?.label ?? '' }) + (others.length ? ` · ${t('geht auch an {n} weitere Ziele', { n: others.length })}` : '')
-        : t('Wird in jedem Ziel in dessen Format geschrieben: Hermes YAML, Claude JSON, Codex TOML.')}
+        : t('Wird in jedem Ziel in dessen Format geschrieben: Agentbox YAML, Claude JSON, Codex TOML.')}
       footer={
         <>
           {!!error && <Text className="mr-auto flex-1 text-xs text-destructive" numberOfLines={3} testID="mcp-error">{error}</Text>}
@@ -110,7 +110,7 @@ export function McpForm({ name: editName, target: editTarget, onClose }: { name?
       )}
       {mode === 'paste' && !editing ? (
         <>
-          <Field label={t('Konfiguration')} hint={t('Aus einer README: {"mcpServers": {…}}, ein einzelner Server-Eintrag, Hermes YAML oder Codex TOML. Mehrere Server auf einmal gehen auch.')}>
+          <Field label={t('Konfiguration')} hint={t('Aus einer README: {"mcpServers": {…}}, ein einzelner Server-Eintrag, Agentbox YAML oder Codex TOML. Mehrere Server auf einmal gehen auch.')}>
             <CodeInput testID="mcp-paste" value={paste} onChangeText={setPaste} placeholder={PASTE_EXAMPLE} minHeight={220} />
           </Field>
           <Field label={t('Name (nur für einen einzelnen Eintrag ohne Namen)')}><Input value={name} onChangeText={setName} placeholder="time" autoCapitalize="none" autoCorrect={false} /></Field>

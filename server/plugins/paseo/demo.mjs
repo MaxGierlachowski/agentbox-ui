@@ -93,9 +93,9 @@ function checks({ L }) {
     ok('daemon', L('Paseo daemon reachable', 'Paseo-Daemon erreichbar'), 'ws://127.0.0.1:6767/ws'),
     ok('mcp', L('paseo-mcp (Paseo plugin)', 'paseo-mcp (Paseo-Plugin)'), L('loaded, version 0.6.0', 'geladen, Version 0.6.0')),
     ok('accounts', 'paseo-multi-account', L('3 accounts (Bot-01, Bot-02, Bot-03)', '3 Accounts (Bot-01, Bot-02, Bot-03)')),
-    ok('profile:default:mcp', L('Hermes profile default: MCP entry', 'Hermes-Profil default: MCP-Eintrag')),
-    ok('profile:default:bridge', L('Hermes profile default: hermes-paseo-bridge', 'Hermes-Profil default: hermes-paseo-bridge')),
-    { id: 'profile:work:skill', label: L('Hermes profile work: skill', 'Hermes-Profil work: Skill'), state: 'warn', detail: L('Not installed yet', 'Noch nicht installiert'), action: { id: 'setup', label: L('Set up', 'Einrichten') } },
+    ok('profile:default:mcp', L('Profile default: MCP entry', 'Profil default: MCP-Eintrag')),
+    ok('profile:default:bridge', L('Profile default: hermes-paseo-bridge', 'Profil default: hermes-paseo-bridge')),
+    { id: 'profile:work:skill', label: L('Profile work: skill', 'Profil work: Skill'), state: 'warn', detail: L('Not installed yet', 'Noch nicht installiert'), action: { id: 'setup', label: L('Set up', 'Einrichten') } },
   ];
 }
 

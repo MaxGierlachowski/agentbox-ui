@@ -45,7 +45,7 @@ test('desktop: no connector choice; the provider is Google with its fields, noth
   await expect(form).not.toContainText('MCP')
   await expect(page.getByTestId('plugin-oauth')).toBeVisible()
   await expect(page.getByTestId('plugin-capabilities')).not.toContainText('hermes.rpc')
-  await expect(page.getByTestId('plugin-capabilities')).not.toContainText('Braucht in Hermes')
+  await expect(page.getByTestId('plugin-capabilities')).not.toContainText('Braucht diese Erweiterungen')
 })
 
 test('desktop: a revoked grant shows "connect again"; the plugin waits in setup', async ({ page }) => {
@@ -76,7 +76,7 @@ test('desktop: switching Mails on asks for consent to the network hosts, the Goo
   await expect(dialog).toContainText('über das Internet mit gmail.googleapis.com sprechen (nur https)')
   await expect(dialog).toContainText('über das Internet mit oauth2.googleapis.com sprechen (nur https)')
   await expect(dialog).toContainText('sich mit deinem Google-Konto verbinden (Zugriff: gmail.modify)')
-  await expect(dialog).toContainText('Text von Hermes schreiben lassen (ohne Werkzeuge, mit Hermes’ Modell)')
+  await expect(dialog).toContainText('Text von Ace schreiben lassen (ohne Werkzeuge, mit Aces Modell)')
   await expect(dialog).not.toContainText('Hermes-Plugin')
   await page.getByTestId('plugin-confirm-cancel').click()
   // The capability list on the page names them too.

@@ -507,7 +507,7 @@ export class Library extends EventEmitter {
       if (r.candidates) return { candidates: r.candidates };
       tree = r.tree;
     } else if (source === 'registry') {
-      if (!this.hermesBin) throw err('the Hermes registry needs the hermes CLI', 501);
+      if (!this.hermesBin) throw err('the skill registry needs the agent CLI', 501);
       tree = await hermesRegistry(this.hermesBin).fetch(rest.id);
     } else throw err(`unknown source ${source}`);
     if (rest.name) tree.name = cleanName(rest.name, 'skill name');
@@ -515,7 +515,7 @@ export class Library extends EventEmitter {
     return this.createSkill({ name: tree.name, category: category || tree.category || null, files, targets, mode, overwrite }, `import (${source})`);
   }
   registrySearch(q) {
-    if (!this.hermesBin) throw err('the Hermes registry needs the hermes CLI', 501);
+    if (!this.hermesBin) throw err('the skill registry needs the agent CLI', 501);
     return hermesRegistry(this.hermesBin).search(q);
   }
 
