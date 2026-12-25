@@ -19,6 +19,8 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **What's new in Settings → About.** Every version since 0.1.0 with what it added, what can be configured since then
   (and where) and what it fixed, in German and English. The newest one is open. The texts are in
   `app/src/lib/changelog.ts`; a release without its entry there fails the app's tests.
+- After an update a chat no longer says for two minutes that a background process runs when it ended long ago.
+- No more "Board tools for chats are ready" in the inbox after an update.
 
 ## 0.23.0 – 2026-12-25
 

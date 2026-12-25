@@ -422,8 +422,8 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
 - **Always there:** Agentbox writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
   of every profile, on start and every few seconds after (a new profile has it at once). Missing, switched
   off or changed, it is put back; the rest of the file and its comments stay. There is no switch to turn it
-  off. After a write Hermes is asked to reload its MCP servers; if Hermes asks for confirmation, the inbox
-  says to send `/reload-mcp now` in a chat (or restart the gateway).
+  off. After a write Hermes is asked to reload its MCP servers; if Hermes asks for confirmation, the
+  next gateway start loads it (sooner with `/reload-mcp now` in a chat; the log says so).
 - **Skills & MCPs** shows it with a *Built in* badge: no switch, no edit, no sync, no remove (the API refuses
   those too); *Test connection* works.
 - **Hermes only:** Claude Code and Codex (the agents Paseo starts) do not get it.

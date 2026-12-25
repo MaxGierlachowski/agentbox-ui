@@ -60,7 +60,7 @@ import { Snoozes, parseUntil, wakesOn } from './src/snooze.mjs';
 import { Archives, parseArchiveCursor } from './src/archive.mjs';
 import { LiveStream, buildReader } from './src/live.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
-import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, shouldNotifyMcpReload, writeDiscovery } from './src/mcp-register.mjs';
+import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
 import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
@@ -3894,7 +3894,7 @@ server.listen(PORT, HOST, () => {
 // scan (and on its own timer when the library is off) when it is missing, switched off or changed. The MCP
 // process of a profile finds the backend serving it through <home>/agentbox-ui-mcp.json, written here for
 // this backend's own profile only (ADR 0020: one profile per backend). After a write Hermes is asked to load
-// it (reload.mcp); when Hermes wants the user to confirm reloads, the inbox says how.
+// it (reload.mcp); when Hermes wants the user to confirm reloads, the log says how and the next gateway start loads it.
 const MCP_BIN = fileURLToPath(new URL('./bin/agentbox-ui.mjs', import.meta.url));
 const mcpUrl = () => `http://${HOST.includes(':') ? `[${HOST}]` : HOST}:${PORT}${cfg.basePath}`;
 let mcpReloadDue = false;
@@ -3921,16 +3921,11 @@ async function reloadMcp() {
     const r = await gateway.call('reload.mcp', {}, 180000);
     if (r?.status === 'confirm_required') {
       console.log('mcp: the gateway asks before reloading MCP servers; the board tools come with /reload-mcp or the next gateway start');
-      if (shouldNotifyMcpReload(cfg.dataDir, AGENTBOX_VERSION)) {
-        inbox.add(parseNotify({ title: MCP_RELOAD_TITLE, group: 'Agentbox', text: 'Agentbox put its board tools (mcp_servers.agentbox-ui) into the profiles\' config.yaml. The gateway asks before reloading MCP servers: send `/reload-mcp now` in a chat, or restart the gateway, to load them.' }));
-        pushInbox();
-      }
     } else console.log(`mcp: the gateway reloaded its MCP servers (${r?.status || 'ok'})`);
   } catch (err) {
     console.warn(`mcp: reload.mcp failed (${err.message}); the board tools come with the next gateway start or /reload-mcp`);
   } finally { mcpReloading = false; }
 }
-const MCP_RELOAD_TITLE = 'Board tools for chats are ready';
 const { version: AGENTBOX_VERSION } = JSON.parse(fs.readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
 gateway.on('status', (up) => { if (up) reloadMcp(); });
 ensureMcp();

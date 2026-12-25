@@ -24,6 +24,7 @@ export const RELEASES: Release[] = [
     ],
     fixed: [
       ['Befehl, Datei oder Suchtext eines Schritts bleiben auch nach dem Neuladen sichtbar.', 'The command, file or search text of a step stays visible after a reload.'],
+      ['Nach einem Update zeigt keine Karte mehr einen Prozess als laufend, der schon beendet ist, und die Inbox bleibt frei von technischen Hinweisen.', 'After an update no card shows a process as running that has already ended, and the inbox stays free of technical notes.'],
       ['„Alle archivieren“ passt jetzt auch in schmale Spalten.', '“Archive all” now fits into narrow columns.'],
     ],
   },
