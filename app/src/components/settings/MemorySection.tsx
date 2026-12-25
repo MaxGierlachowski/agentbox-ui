@@ -19,14 +19,12 @@ type Save = (change: Omit<MemoryChange, 'list'>) => Promise<boolean>
 
 function Entry({ id, text, save }: { id: string; text: string; save: Save }) {
   const [value, setValue] = useState(text)
-  const commit = async () => {
-    const next = value.trim()
-    if (next === text) return
-    if (!next || !(await save({ id, text: next }))) setValue(text)
-  }
+  const next = value.trim()
   return (
-    <SettingRow label={<Input multiline value={value} onChangeText={setValue} onBlur={commit} accessibilityLabel={t('Eintrag')} className="py-1.5" />}>
-      <Button variant="ghost" size="icon" onPress={() => save({ id, text: '' })} accessibilityLabel={t('Eintrag entfernen')}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
+    <SettingRow label={<Input multiline value={value} onChangeText={setValue} accessibilityLabel={t('Eintrag')} className="py-1.5" />}>
+      {next && next !== text
+        ? <Button variant="outline" size="sm" onPress={() => save({ id, text: next })}><Text>{t('Speichern')}</Text></Button>
+        : <Button variant="ghost" size="icon" onPress={() => save({ id, text: '' })} accessibilityLabel={t('Eintrag entfernen')}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>}
     </SettingRow>
   )
 }

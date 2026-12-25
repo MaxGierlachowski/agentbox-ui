@@ -17,7 +17,13 @@ const idOf = (text) => crypto.createHash('sha1').update(text).digest('hex').slic
 const fileOf = (home, list) => path.join(home, 'memories', LISTS[list].file);
 
 function read(home, list) {
-  try { return fs.readFileSync(fileOf(home, list), 'utf8').split(DELIMITER).map((t) => t.trim()).filter(Boolean); } catch { return []; }
+  try {
+    return fs.readFileSync(fileOf(home, list), 'utf8').split(DELIMITER).map((t) => t.trim()).filter(Boolean);
+  } catch (err) {
+    // Only a missing file is an empty list: a write after any other error would drop what is there.
+    if (err.code === 'ENOENT') return [];
+    throw err;
+  }
 }
 
 function limitOf(home, list) {
@@ -43,10 +49,14 @@ export function changeMemory(home, { list, id, text }) {
   if (at < 0) throw fail('This entry has changed. Load the list again.', 409);
   if (!id && !value) throw fail('text is missing');
   const next = [...entries.slice(0, at), ...(value ? [value] : []), ...entries.slice(at + 1)];
-  if (value && next.join(DELIMITER).length > limitOf(home, list)) throw fail('There is no more room. Shorten or remove an entry.', 413);
+  // A list that is already too long may still get shorter.
+  const size = next.join(DELIMITER).length;
+  if (size > limitOf(home, list) && size >= entries.join(DELIMITER).length) throw fail('There is no more room. Shorten or remove an entry.', 413);
   const file = fileOf(home, list);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, next.length ? `${next.join(DELIMITER)}\n` : '');
+  // Personal notes: the file keeps its mode, a new one is for the owner only.
+  const mode = fs.existsSync(file) ? fs.statSync(file).mode & 0o777 : 0o600;
+  fs.writeFileSync(tmp, next.length ? `${next.join(DELIMITER)}\n` : '', { mode });
   fs.renameSync(tmp, file);
 }

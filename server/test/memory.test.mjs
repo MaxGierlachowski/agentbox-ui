@@ -29,3 +29,20 @@ test('memory: Hermes\' limit from the config, unknown lists refused', () => {
   assert.throws(() => changeMemory(home, { list: '__proto__', text: 'x' }), { status: 400 });
   assert.throws(() => changeMemory(home, { list: 'notes', text: ' ' }), { status: 400 });
 });
+
+test('memory: a list over the limit can be shortened, the file mode stays, a read error is no empty list', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mem-'));
+  const file = path.join(home, 'memories', 'MEMORY.md');
+  fs.writeFileSync(path.join(home, 'config.yaml'), 'memory:\n  memory_char_limit: 10\n');
+  changeMemory(home, { list: 'notes', text: 'short' });
+  assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  fs.writeFileSync(file, 'a'.repeat(30));
+  fs.chmodSync(file, 0o640);
+  changeMemory(home, { list: 'notes', id: readMemory(home).notes.entries[0].id, text: 'a'.repeat(20) });
+  assert.deepEqual(texts(home, 'notes'), ['a'.repeat(20)]);
+  assert.equal(fs.statSync(file).mode & 0o777, 0o640);
+
+  fs.rmSync(file);
+  fs.mkdirSync(file);
+  assert.throws(() => changeMemory(home, { list: 'notes', text: 'new' }), { code: 'EISDIR' });
+});

@@ -7,7 +7,8 @@ test('memory entries can be corrected, added and deleted', async ({ page }) => {
   const entries = you.getByRole('textbox', { name: 'Eintrag', exact: true })
   await expect(entries).toHaveCount(2)
   await entries.first().fill('Führt eine Webagentur in Graz.')
-  await entries.first().blur()
+  await you.getByRole('button', { name: 'Speichern' }).click()
+  await expect(you.getByRole('button', { name: 'Speichern' })).toHaveCount(0)
   await expect(entries.first()).toHaveValue('Führt eine Webagentur in Graz.')
 
   await you.getByRole('textbox', { name: 'Neuer Eintrag' }).fill('Duzt seine Kunden.')
