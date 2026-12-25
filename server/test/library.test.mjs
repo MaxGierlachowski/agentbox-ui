@@ -14,7 +14,7 @@ import { Library } from '../src/library/index.mjs';
 import { fromInput, maskArgs, maskUrl, parsePasted, readServers, toClaude, toCodex, toHermes, view, writeClaudeServer, writeCodexServer, writeHermesServer, MASK } from '../src/library/mcp.mjs';
 import { cleanRel, inside, lineDiff, writeAtomic, restoreBackup } from '../src/library/fsutil.mjs';
 import { unzip, treeFromFiles } from '../src/library/sources.mjs';
-import { validateSkillMd } from '../src/library/skills.mjs';
+import { runsOn, validateSkillMd } from '../src/library/skills.mjs';
 import { startServer } from './helpers/server.mjs';
 
 const SECRET = 'ghp_TESTSECRET0123456789abcdefABCDEF';
@@ -91,6 +91,19 @@ test('inventory: one row per skill and server, with a status per target', () => 
   assert.deepEqual(inv.mcps.map((r) => r.name), ['filesystem', 'github', 'time']);
   assert.equal(row(inv, 'mcp', 'time').copies.codex.command, 'uvx');
   assert.equal(row(inv, 'mcp', 'github').copies.hermes.tools.include[0], 'search_repositories');
+});
+
+test('inventory: no skills for another operating system, and not the agent\'s manual', () => {
+  assert.equal(runsOn(undefined), true);
+  assert.equal(runsOn(['macos'], 'linux'), false);
+  assert.equal(runsOn(['linux', 'macos'], 'darwin'), true);
+  const home = fixture();
+  const elsewhere = process.platform === 'win32' ? 'linux' : 'windows';
+  write(path.join(home, '.hermes', 'skills', 'other', 'elsewhere', 'SKILL.md'), `---\nname: elsewhere\ndescription: x\nplatforms: [${elsewhere}]\n---\n`);
+  write(path.join(home, '.hermes', 'skills', 'other', 'hermes-agent', 'SKILL.md'), skillMd('hermes-agent'));
+  const names = newLib(home).inventory().skills.map((s) => s.name);
+  assert.ok(names.includes('brainstorming'));
+  assert.ok(!names.includes('elsewhere') && !names.includes('hermes-agent'));
 });
 
 test('drift: a managed item missing or changed in one of its targets is out of sync', () => {

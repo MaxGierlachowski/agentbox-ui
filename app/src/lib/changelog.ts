@@ -25,6 +25,7 @@ export const RELEASES: Release[] = [
       ['Einstellungen → Verbrauch: Ab einem Betrag deiner Wahl bekommst du eine Nachricht. Gestoppt wird nichts.', 'Settings → Usage: get a message once an amount you choose is reached. Nothing is stopped.'],
     ],
     fixed: [
+      ['Ohne verbundene KI sagt Agentbox jetzt, warum Ace nicht antwortet, und führt zur Einrichtung.', 'Without a connected AI, Agentbox now says why Ace does not answer and leads to the setup.'],
       ['Einstellungen laden jetzt auch, wenn du sie über einen Link oder nach einem Neuladen öffnest.', 'Settings now also load when you open them by a link or after a reload.'],
     ],
   },

@@ -12,6 +12,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **Settings → Usage: a notice at your amount.** What the assistant cost this month, and an amount in dollars at which you
   get an inbox entry and a push. Nothing is stopped.
 - **A new box starts with an invitation**, not with four empty columns: what the board is for, and a button for the first chat.
+- **A box without an AI says so.** With the setup skipped, a message failed without a reason and the inbox called it done.
+  Now a line on top leads to the setup, and the inbox reports the failure.
+- **Skills & MCPs** leaves out skills that cannot run on this system (Apple Notes on a Linux box).
 - **Settings opened by a link or a reload** wait for the connection. Usage, Assistant, Agents and plugin pages showed
   "not connected" until you left them.
 

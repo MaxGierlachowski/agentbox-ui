@@ -23,6 +23,7 @@ import { DIALOG, DialogHeader, OVERLAY } from '@/components/ui/dialog'
 import { Inbox } from '@/components/Inbox'
 import { Library, focusLibrarySearch } from '@/components/library/Library'
 import { ArtifactsTab, ArtifactsView, focusArtifactsSearch } from '@/components/artifacts/Artifacts'
+import { NoAiBanner } from '@/components/NoAiBanner'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { SearchPanel } from '@/components/SearchPanel'
 import { Composer } from '@/components/Composer'
@@ -298,6 +299,7 @@ export function DesktopHome() {
       <Header />
       <SyncBar />
       <OfflineBanner />
+      <NoAiBanner />
       {/* Settings take the area under the header; board, inbox and the open chat stay mounted behind them. */}
       {settings && <SettingsShell nav={settings} />}
       <View className="flex-1 flex-row" style={settings ? HIDDEN : undefined}>

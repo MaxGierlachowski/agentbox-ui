@@ -1667,13 +1667,18 @@ function observeCard(card) {
   if (!was || busy) return;
   const row = store.getSession(card.id);
   const lv = live.get(card.id);
-  const failed = lv?.error && Date.now() - lv.error.at < 120000;
+  // A turn that failed before its first step (no AI connected) stores nothing and reports no error: only its
+  // message stays in the outbox.
+  reconcileOutbox(card.id);
+  const unanswered = outbox.forSession(card.id).some((e) => e.error === 'failed' && (e.afterMsgId ?? 0) >= (row?.last_msg_id ?? 0));
+  const error = lv?.error && Date.now() - lv.error.at < 120000 ? lv.error.text : unanswered ? t('unanswered') : '';
+  const failed = !!error;
   // An item's chat (ADR 0046): the entry opens the item; the push names only the plugin (no sender, no subject).
   const ic = card.itemChat ? itemChatOf(card.id) : null;
   const item = inbox.add({
     id: `${failed ? 'error' : 'done'}:${card.id}:${row?.last_msg_id ?? Date.now()}`,
     kind: failed ? 'error' : 'done', source: 'hermes', sessionId: card.id, title: card.title,
-    text: truncate(failed ? lv.error.text : card.activity.replace(/^💬\s*/, ''), 300),
+    text: truncate(error || card.activity.replace(/^💬\s*/, ''), 300),
     ...(card.quick ? { quick: true } : {}),
     ...(ic ? { itemChat: true, plugin: ic.plugin, pluginItem: ic.item } : {}),
   });

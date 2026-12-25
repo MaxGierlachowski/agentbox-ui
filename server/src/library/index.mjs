@@ -115,7 +115,13 @@ export class Library extends EventEmitter {
   skillsOf(t) {
     const out = {};
     const disabled = t.kind === 'hermes' ? this.#hermesDisabled(t) : new Set();
-    for (const e of scanSkillDirs(t.skillsDir)) if (!out[e.name]) out[e.name] = { ...this.#readSkillCached(e), enabled: !disabled.has(e.name), stashed: false };
+    for (const e of scanSkillDirs(t.skillsDir)) {
+      if (out[e.name]) continue;
+      const skill = this.#readSkillCached(e);
+      // Hermes never offers these to the agent (a Mac skill on a Linux box), and its manual for itself is no tool of the user.
+      if (t.kind === 'hermes' && (!skill.runsHere || e.name === 'hermes-agent')) continue;
+      out[e.name] = { ...skill, enabled: !disabled.has(e.name), stashed: false };
+    }
     if (t.kind !== 'hermes') for (const e of scanSkillDirs(this.#skillStashDir(t))) if (!out[e.name]) out[e.name] = { ...this.#readSkillCached(e), enabled: false, stashed: true };
     return out;
   }

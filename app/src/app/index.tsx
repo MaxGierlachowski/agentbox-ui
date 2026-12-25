@@ -19,6 +19,7 @@ import { ColumnTabs } from '@/components/board/ColumnTabs'
 import { EmptyBoard, useBoardEmpty } from '@/components/board/EmptyBoard'
 import { Inbox } from '@/components/Inbox'
 import { Library } from '@/components/library/Library'
+import { NoAiBanner } from '@/components/NoAiBanner'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { badgeCount, bootstrap, exitDemo, loadSessions, prefetchThread, setPrefs, setTab, useStore, type Tab } from '@/lib/store'
 import { useTabs, type TabDef } from '@/lib/tabs'
@@ -287,6 +288,7 @@ export default function Home() {
       <Header />
       <SyncBar />
       <OfflineBanner />
+      <NoAiBanner />
       {content ? (
         // Every home tab stays mounted: switching keeps each one's scroll position. A hidden tab is pre-rendered
         // at idle priority and paused (<Activity> in TabPage); its effects (the library loads its data) start

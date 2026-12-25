@@ -16,7 +16,7 @@ const session = (id, title) => ({
 })
 
 /**
- * @param {{ bootId: string, build: string | null, heartbeatMs: number, title: string, streams: number, sessionLoads: number, seen?: string[], route?: (p: string, q: URLSearchParams, json: (body: unknown) => void) => boolean, sessions?: object[] }} server
+ * @param {{ bootId: string, build: string | null, heartbeatMs: number, title: string, streams: number, sessionLoads: number, seen?: string[], route?: (p: string, q: URLSearchParams, json: (body: unknown) => void) => boolean, sessions?: object[], install?: string }} server
  * @param {string} testDir the e2e folder; the export is ../dist-web
  * @returns {Promise<{ origin: string, openStreams: () => number, endStreams: () => void, close: () => Promise<void> }>}
  */
@@ -36,7 +36,7 @@ export async function startBackend(server, testDir) {
       case '/api/events': {
         server.streams++
         res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store' })
-        const hello = { bootId: server.bootId, build: server.build, heartbeatMs: server.heartbeatMs, ts: Date.now(), version: VERSION, install: 'other' }
+        const hello = { bootId: server.bootId, build: server.build, heartbeatMs: server.heartbeatMs, ts: Date.now(), version: VERSION, install: server.install ?? 'other' }
         res.write(`retry: 2000\nevent: hello\ndata: ${JSON.stringify(hello)}\n\nevent: gateway\ndata: {"connected":true}\n\n`)
         open.add(res)
         req.on('close', () => open.delete(res))

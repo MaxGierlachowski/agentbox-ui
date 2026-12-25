@@ -109,3 +109,22 @@ for (const width of [1280, 390]) {
     await expect(page.getByPlaceholder('Worum geht es?')).toBeVisible()
   })
 }
+
+test('a box whose setup was skipped says that Ace has no AI and leads to the setup', async ({ page }) => {
+  let connected = false
+  const server = {
+    bootId: 'boot-1', build: null, heartbeatMs: 15000, title: '', streams: 0, sessionLoads: 0, sessions: [], install: 'agentbox',
+    route: (p: string, _q: URLSearchParams, json: (body: unknown) => void) => { if (p !== '/api/box/ai') return false; json({ json: { connected } }); return true },
+  }
+  backend = await startBackend(server, test.info().project.testDir)
+  await page.addInitScript(() => localStorage.setItem('hermes-ui.target', JSON.stringify({ kind: 'origin' })))
+  await page.goto(`${backend.origin}/`)
+  const banner = page.getByTestId('no-ai')
+  await expect(banner).toBeVisible({ timeout: 20_000 })
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/no-ai.png` })
+  await expect(banner.getByRole('button', { name: 'KI verbinden' })).toBeVisible()
+  connected = true
+  await page.reload()
+  await expect(page.getByTestId('board-empty')).toBeVisible({ timeout: 20_000 })
+  await expect(banner).toHaveCount(0)
+})
