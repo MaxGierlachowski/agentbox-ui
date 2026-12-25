@@ -4,7 +4,7 @@
 //
 // It exists so that anyone, app reviewers included, can try the app without running a backend.
 import { File } from 'expo-file-system'
-import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, InboxItem, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload } from '@shared/types'
+import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, InboxItem, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload, UsageView } from '@shared/types'
 import type { LibraryTarget } from '@shared/library'
 import { threadSummary } from '@shared/quick-chat'
 import type { Backend } from './connection'
@@ -238,6 +238,26 @@ function demoModels(): ModelOptions {
     providers: [
       { slug: 'anthropic', name: 'Anthropic', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] },
       { slug: 'openrouter', name: 'OpenRouter', models: ['google/gemini-2.5-pro', 'openai/gpt-5'], limited: { 'openai/gpt-5': inAnHour } },
+    ],
+  }
+}
+
+/** GET /api/usage of the demo: a month of chats, routines and Ace's own runs. */
+function demoUsage(days: number): UsageView {
+  const sum = (costUsd: number, tokens: number) => ({ costUsd: (costUsd * days) / 30, tokens: Math.round((tokens * days) / 30), included: 0, unpriced: 0 })
+  return {
+    days,
+    ace: 'default-ace',
+    total: sum(18.42, 9_840_000),
+    groups: [
+      { kind: 'chat', ...sum(11.9, 6_100_000) },
+      { kind: 'routine', ...sum(5.12, 3_020_000) },
+      { kind: 'agent', name: 'default-ace', ...sum(1.4, 720_000) },
+    ],
+    top: [
+      { id: 'demo-site', title: L('Fix the landing page build and deploy it', 'Landingpage-Build reparieren und deployen'), kind: 'chat', ...sum(4.31, 2_210_000) },
+      { id: 'demo-usage-daily', title: L('Daily summary', 'Tageszusammenfassung'), kind: 'routine', ...sum(3.6, 2_140_000) },
+      { id: 'demo-usage-db', title: L('Compare three vector databases', 'Drei Vektordatenbanken vergleichen'), kind: 'chat', ...sum(2.75, 1_480_000) },
     ],
   }
 }
@@ -740,6 +760,7 @@ export class DemoBackend implements Backend {
       this.play(id)
       return reply(200, { item: quickItem(d.sessions.get(id)!, d.messages.get(id)!) })
     }
+    if (p === '/api/usage' && method === 'GET') return reply(200, demoUsage(Number(params.get('days')) || 30))
     // The "new chat" model picker: two providers, one model rate-limited for the next hour.
     if (p === '/api/models' && method === 'GET') {
       if (!this.models) return reply(503, { error: 'Agentbox gateway not connected' })

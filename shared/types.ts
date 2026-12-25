@@ -624,3 +624,10 @@ export type PushSettings = {
   quiet: { enabled: boolean; from: string; to: string }
   tz: string | null
 }
+
+// ---------- Settings → Usage (server/src/usage.mjs) ----------
+/** `included`: tokens a subscription covers; `unpriced`: tokens of models without a known price. */
+export type UsageSum = { costUsd: number; tokens: number; included: number; unpriced: number }
+/** What it was used for; `agent`: another profile than the main one, by `name`. */
+export type UsageGroup = UsageSum & { kind: 'chat' | 'routine' | 'agent'; name?: string }
+export type UsageView = { days: number; ace: string | null; total: UsageSum; groups: UsageGroup[]; top: (UsageGroup & { id: string; title: string | null })[] }

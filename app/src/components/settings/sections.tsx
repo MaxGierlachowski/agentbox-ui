@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Bot, BotMessageSquare, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, Bot, BotMessageSquare, ChartNoAxesColumn, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, type LucideIcon } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -38,6 +38,7 @@ import { PluginsSection } from './PluginsSection'
 import { ProjectsSection } from './ProjectsSection'
 import { SystemBotSection, botName, useBotName } from './SystemBotSection'
 import { AgentsSection } from './AgentsSection'
+import { UsageSection } from './UsageSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
 import { DevicesSection } from './DevicesSection'
 import { ChangelogGroup } from './ChangelogGroup'
@@ -51,6 +52,7 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   bot: { get label() { return botName() }, description: 'Der System-Bot: was er beachtet, darf und gelernt hat', icon: Bot },
   // Settings → Agents (ADR 0040): the Hermes profiles and their default model.
   agents: { label: 'Agents', description: 'Die Profile und ihr Standardmodell', icon: BotMessageSquare },
+  usage: { label: 'Verbrauch', description: 'Was dein Assistent verbraucht hat und wofür', icon: ChartNoAxesColumn },
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
   // Settings → Devices (ADR 0048): the paired devices, pairing, renaming, removing.
   devices: { label: 'Geräte', description: 'Gekoppelte Geräte, neues Gerät koppeln', icon: MonitorSmartphone },
@@ -337,6 +339,7 @@ export function SectionContent({ section }: { section: SettingsSection }) {
       {section === 'projects' && <ProjectsSection />}
       {section === 'bot' && <SystemBotSection />}
       {section === 'agents' && <AgentsSection />}
+      {section === 'usage' && <UsageSection />}
       {section === 'notifications' && <NotificationsSection />}
       {section === 'devices' && <DevicesSection />}
       {section === 'connection' && <ConnectionSection />}

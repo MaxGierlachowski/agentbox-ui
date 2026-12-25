@@ -1,6 +1,21 @@
 // English translations of the UI strings. The German source strings are the keys (used by web and mobile).
 
 export const EN: Record<string, string> = {
+  // Settings → Usage (components/settings/UsageSection.tsx)
+  'Verbrauch': 'Usage',
+  'Was dein Assistent verbraucht hat und wofür': 'What your assistant used and what for',
+  '7 Tage': '7 days',
+  '30 Tage': '30 days',
+  'Gesamt': 'Total',
+  '{name} im Hintergrund': '{name} in the background',
+  'im Abo enthalten': 'in your plan',
+  'Preis unbekannt': 'price unknown',
+  '{n} Token': '{n} tokens',
+  'Verbrauch nicht geladen: {error}': 'Usage not loaded: {error}',
+  'In diesem Zeitraum wurde nichts verbraucht.': 'Nothing was used in this time.',
+  'Geschätzt nach Listenpreisen. Coding Agents laufen über ihre eigenen Konten und sind nicht dabei.': 'Estimated from list prices. Coding agents run on their own accounts and are not included.',
+  'Am meisten verbraucht': 'Used the most',
+  'War ein Chat im Zeitraum aktiv, zählt alles seit seinem Start.': 'A chat that was active in this time counts with everything since it started.',
   // Usage limit (components/LimitIndicator.tsx)
   'morgen {time}': 'tomorrow {time}',
   '{d} Tagen': '{d} days',

@@ -23,6 +23,15 @@ async function pickZip(page: Page, file = ZIP) {
   await expect(page.getByTestId('plugin-install-file')).toHaveText(file.name)
 }
 
+test('usage: the total, what it went to and what used the most, for 7 or 30 days', async ({ page }) => {
+  await page.goto('/demo?settings=usage')
+  await expect(page.getByTestId('usage-total')).toContainText('$18.42')
+  await expect(page.getByTestId('usage-total')).toContainText('Automationen')
+  await expect(page.getByTestId('usage-top')).toContainText('$4.31')
+  await page.getByText('7 Tage', { exact: true }).click()
+  await expect(page.getByTestId('usage-total')).toContainText('$4.30')
+})
+
 test('desktop: Settings keep the app header; sections on the left; Esc and the tabs leave them', async ({ page }) => {
   await page.goto('/demo?enable=example')
   await page.getByTestId('header-settings').click()

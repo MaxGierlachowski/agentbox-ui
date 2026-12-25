@@ -5,6 +5,14 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.**
+
+- **Settings → Usage: what your assistant used and what for.** The estimated cost and the tokens of the last 7 or 30
+  days, split into chats, automations and the other assistants, and the chats and automations that used the most.
+  The figures are those Hermes keeps per session; coding agents run on their own accounts and are not included.
+
 ## 0.24.0 – 2026-12-25
 
 **Backend changed.**
