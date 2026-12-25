@@ -16,6 +16,18 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.24.0', date: '2026-12-25',
+    added: [
+      ['Chats sagen in einfachen Worten, was passiert ist, zum Beispiel „Befehl ausführen“ statt eines technischen Namens.', 'Chats say in plain words what happened, for example “Run a command” instead of a technical name.'],
+      ['Jede Karte nennt verständlich, woher ein Chat kommt: Board, Terminal oder Automation.', 'Every card says clearly where a chat came from: Board, Terminal or Automation.'],
+      ['Einstellungen → Über → Was ist neu: was jede Version gebracht hat.', 'Settings → About → What’s new: what each version brought.'],
+    ],
+    fixed: [
+      ['Befehl, Datei oder Suchtext eines Schritts bleiben auch nach dem Neuladen sichtbar.', 'The command, file or search text of a step stays visible after a reload.'],
+      ['„Alle archivieren“ passt jetzt auch in schmale Spalten.', '“Archive all” now fits into narrow columns.'],
+    ],
+  },
+  {
     version: '0.23.0', date: '2026-12-25',
     added: [
       ['Der Assistent heißt jetzt überall Ace.', 'The assistant is now called Ace everywhere.'],
