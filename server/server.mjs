@@ -42,6 +42,7 @@ import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
 import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, NO_REPORT, parseAction } from './src/system-bot.mjs';
 import { HermesAdmin } from './src/hermes-admin.mjs';
+import { changeMemory, readMemory } from './src/memory.mjs';
 import { SpendMeter } from './src/spend.mjs';
 import { readUsage } from './src/usage.mjs';
 import { listProfiles, profileContents, profileHome, profileHomes, PROFILE_NAME } from './src/hermes-profiles.mjs';
@@ -3363,6 +3364,16 @@ const server = http.createServer(async (req, res) => {
         if (req.method === 'POST') await hermesAdmin.automation(String((await readJson(req)).op || ''), p.slice('/api/automations/'.length));
         else if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
         return send(res, 200, { automations: hermesAdmin.automations() });
+      } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+    }
+
+    // ---- Settings → Memory: what the assistant remembers; people only ----
+    if (p === '/api/memory') {
+      if (toolToken) return send(res, 403, { error: 'not available to the tools' });
+      try {
+        if (req.method === 'POST') changeMemory(HERMES_HOME, await readJson(req));
+        else if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
+        return send(res, 200, readMemory(HERMES_HOME));
       } catch (err) { return send(res, err.status || 500, { error: err.message }); }
     }
 

@@ -5,6 +5,14 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.29.0 – 2026-12-25
+
+**Backend changed.**
+
+- **Settings → Memory.** What the assistant remembers about you and its own notes: read, correct, add, delete. A hint when
+  it is almost full. `GET` and `POST /api/memory` (`src/memory.mjs`), closed to the agents' tools.
+- **Today.** An automation opens Settings → Automations; a failed run says so in words, a good one says nothing.
+
 ## 0.28.0 – 2026-12-25
 
 **Backend changed.**

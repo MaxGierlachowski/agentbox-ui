@@ -4,7 +4,7 @@
 //
 // It exists so that anyone, app reviewers included, can try the app without running a backend.
 import { File } from 'expo-file-system'
-import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, Automation, AutomationOp, InboxItem, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload, UsageView } from '@shared/types'
+import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, Automation, AutomationOp, InboxItem, MemoryChange, MemoryView, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload, UsageView } from '@shared/types'
 import type { LibraryTarget } from '@shared/library'
 import { threadSummary } from '@shared/quick-chat'
 import type { Backend } from './connection'
@@ -657,6 +657,18 @@ export class DemoBackend implements Backend {
     { id: 'r2', name: L('Is the website up?', 'Website erreichbar?'), active: true, schedule: '*/15 * * * *', prompt: null, lastStatus: 'error', lastError: 'timeout', nextRunAt: '2099-01-01T12:15:00+01:00' },
     { id: 'r3', name: L('Weekly report', 'Wochenbericht'), active: false, schedule: '0 17 * * FRI', prompt: null, lastStatus: 'ok', lastError: null, nextRunAt: null },
   ]
+  private memory = {
+    user: [L('Runs a small web agency in Vienna.', 'Führt eine kleine Webagentur in Wien.'), L('Wants short answers, first the result.', 'Will kurze Antworten, zuerst das Ergebnis.')],
+    notes: [L('Customer websites are in ~/projects, one folder each.', 'Die Websites der Kunden liegen in ~/projects, je ein Ordner.')],
+  }
+  private memoryView(): MemoryView {
+    const list = (texts: string[], limit: number) => ({ entries: texts.map((text) => ({ id: text, text })), used: texts.join('').length, limit })
+    return { user: list(this.memory.user, 1375), notes: list(this.memory.notes, 2200) }
+  }
+  private changeMemory({ list, id, text }: MemoryChange) {
+    const texts = id ? this.memory[list].map((x) => (x === id ? text : x)) : [...this.memory[list], text]
+    this.memory[list] = texts.filter(Boolean)
+  }
   private boxUpdate() {
     const running = Date.now() < this.boxUpdatedAt
     const done = this.boxUpdatedAt > 0 && !running
@@ -782,6 +794,10 @@ export class DemoBackend implements Backend {
       if (op === 'remove') this.automations = this.automations.filter((a) => a.id !== id)
       if (op === 'pause' || op === 'resume') this.automations = this.automations.map((a) => (a.id === id ? { ...a, active: op === 'resume' } : a))
       return reply(200, { automations: this.automations })
+    }
+    if (p === '/api/memory') {
+      if (method === 'POST') this.changeMemory(body as MemoryChange)
+      return reply(200, this.memoryView())
     }
     if (p === '/api/usage' && method === 'GET') return reply(200, demoUsage(Number(params.get('days')) || 30))
     if (p === '/api/usage' && method === 'PUT') {
