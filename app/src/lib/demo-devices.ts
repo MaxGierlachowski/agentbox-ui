@@ -20,7 +20,7 @@ export class DemoDevices {
   private devices: Device[]
   private open = new Map<string, ReturnType<typeof setTimeout>>()
   private n = 0
-  /** variant (?devices=…): old | host | proxy | off | offline, else everything works. */
+  /** variant (?devices=…): old | host | proxy | off | offline | waiting (no tablet redeems the code), else everything works. */
   constructor(private emit: Emit, private variant?: string) {
     const now = Date.now()
     const d = (id: string, name: string, via: string, created: number, seen: number, extra: Partial<Device> = {}): Device => ({ id, name, via, remote: true, createdAt: now - created, lastSeen: now - seen, expiresAt: now - created + 90 * DAY, ...extra })
@@ -44,7 +44,7 @@ export class DemoDevices {
     if (p === '/api/devices' && method === 'GET') return { status: 200, body: { devices: this.devices, current: 'demo-this' } }
     if (p === '/api/pair' && method === 'POST') {
       const id = `demo${String(++this.n).padStart(12, '0')}`
-      this.open.set(id, setTimeout(() => this.redeem(id), DEMO_REDEEM_MS))
+      this.open.set(id, setTimeout(() => this.redeem(id), this.variant === 'waiting' ? 600_000 : DEMO_REDEEM_MS))
       const code: PairingCode = { id, link: LINK, expiresAt: Date.now() + 600_000, qr: QR }
       return { status: 200, body: code }
     }

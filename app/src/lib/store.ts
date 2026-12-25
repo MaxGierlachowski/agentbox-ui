@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage, type UsageView } from '@shared/types'
+import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SpendMonth, type SystemBotStatus, type Tab as TabId, type ThreadMessage, type UsageView } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
@@ -946,6 +946,7 @@ export async function modelOptions() {
 }
 
 /** Settings → Usage: what the assistant used in the last `days` days. */
+export const saveSpendLimit = (limit: number | null) => api<{ month: SpendMonth }>('/api/usage', { method: 'PUT', json: { limit } })
 export const loadUsage = (days: number) => api<UsageView>(`/api/usage?days=${days}`)
 
 /** Settings → Agents (ADR 0040): the Hermes profiles, one profile's model list (its own model.options), its model. */

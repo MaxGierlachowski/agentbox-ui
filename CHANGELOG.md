@@ -5,6 +5,13 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.**
+
+- **Settings → Usage: a notice at your amount.** What the assistant cost this month, and an amount in dollars at which you
+  get an inbox entry and a push. Nothing is stopped.
+
 ## 0.25.0 – 2026-12-25
 
 **Backend changed.**

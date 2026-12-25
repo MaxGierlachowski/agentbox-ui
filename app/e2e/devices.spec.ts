@@ -36,8 +36,8 @@ const openDevices = async (page: Page, query = '') => {
   await expect(page.getByTestId('settings-section-devices')).toBeVisible()
 }
 
-test('desktop: the list says what each device is; pairing shows a QR code and switches to paired live', async ({ page }) => {
-  await openDevices(page)
+test('desktop: the list says what each device is; pairing shows a QR code and copies the link', async ({ page }) => {
+  await openDevices(page, '&devices=waiting')
   const list = page.getByTestId('settings-devices')
   await expect(list.getByTestId('device-demo-this')).toContainText('Dieses Gerät')
   await expect(list.getByTestId('device-demo-phone')).toContainText('über iroh')
@@ -61,6 +61,13 @@ test('desktop: the list says what each device is; pairing shows a QR code and sw
   await expect(view.getByTestId('pairing-share')).toHaveCount(canShare ? 1 : 0)
   await view.getByTestId('pairing-copy').click()
   await expect(page.getByText('Kopiert')).toBeVisible()
+})
+
+test('desktop: once a device redeems the code, the view switches to paired live', async ({ page }) => {
+  await openDevices(page)
+  const list = page.getByTestId('settings-devices')
+  await page.getByTestId('devices-pair').click()
+  const view = page.getByTestId('pairing-view')
   // The made-up tablet redeems the code: the view switches by itself, the list has it.
   await expect(view.getByTestId('pairing-success')).toContainText('„Tablet in der Küche“ ist jetzt verbunden.', { timeout: 10_000 })
   await view.getByTestId('pairing-done').click()

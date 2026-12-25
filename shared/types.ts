@@ -630,4 +630,6 @@ export type PushSettings = {
 export type UsageSum = { costUsd: number; tokens: number; included: number; unpriced: number }
 /** What it was used for; `agent`: another profile than the main one, by `name`. */
 export type UsageGroup = UsageSum & { kind: 'chat' | 'routine' | 'agent'; name?: string }
-export type UsageView = { days: number; ace: string | null; total: UsageSum; groups: UsageGroup[]; top: (UsageGroup & { id: string; title: string | null })[] }
+/** Since `since` (ms) in this calendar month; `limit`: the owner gets a notice at this amount in dollars. */
+export type SpendMonth = { usd: number; since: number; limit: number | null }
+export type UsageView = { /** Missing on a backend before 0.26.0. */ month?: SpendMonth; days: number; ace: string | null; total: UsageSum; groups: UsageGroup[]; top: (UsageGroup & { id: string; title: string | null })[] }

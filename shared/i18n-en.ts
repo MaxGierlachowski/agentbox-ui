@@ -15,6 +15,12 @@ export const EN: Record<string, string> = {
   'In diesem Zeitraum wurde nichts verbraucht.': 'Nothing was used in this time.',
   'Geschätzt nach Listenpreisen. Coding Agents laufen über ihre eigenen Konten und sind nicht dabei.': 'Estimated from list prices. Coding agents run on their own accounts and are not included.',
   'Am meisten verbraucht': 'Used the most',
+  'Dieser Monat': 'This month',
+  'Gezählt seit {date}.': 'Counted since {date}.',
+  'Bescheid geben ab': 'Tell me at',
+  'Betrag in Dollar im Monat. Nur ein Hinweis, nichts wird angehalten.': 'Amount in dollars per month. Only a notice, nothing is stopped.',
+  'Kein Betrag': 'No amount',
+  'Bitte einen Betrag über 0 eingeben.': 'Enter an amount above 0.',
   'War ein Chat im Zeitraum aktiv, zählt alles seit seinem Start.': 'A chat that was active in this time counts with everything since it started.',
   // Usage limit (components/LimitIndicator.tsx)
   'morgen {time}': 'tomorrow {time}',
