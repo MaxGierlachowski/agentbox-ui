@@ -1056,18 +1056,18 @@ export async function respondAgentPermission(agentId: string, requestId: string,
 export const badgeCount = (st = state) => st.inbox.open.length + st.inbox.unread
 
 const KIND_LABEL: Record<string, string> = {
-  approval: 'Freigabe nötig', clarify: 'Rückfrage von Hermes', permission: 'Agent braucht eine Freigabe',
+  approval: 'Freigabe nötig', clarify: 'Rückfrage von Ace', permission: 'Agent braucht eine Freigabe',
   done: 'Fertig', error: 'Fehler', 'agent-done': 'Agent fertig', 'agent-error': 'Agent mit Fehler', 'agent-limit': 'Agent hat ein Limit erreicht',
   automation: 'Automation', snooze: 'Snooze vorbei',
 }
 export const kindLabel = (k: string) => t(KIND_LABEL[k] || k)
-const SOURCE_LABEL: Record<string, string> = { hermes: 'Hermes', agent: 'Agents', cron: 'Cron', webhook: 'Webhook', notify: 'Notify', plugin: 'Plugin' }
+const SOURCE_LABEL: Record<string, string> = { hermes: 'Ace', agent: 'Agents', cron: 'Cron', webhook: 'Webhook', notify: 'Notify', plugin: 'Plugin' }
 export const sourceLabel = (s: string) => SOURCE_LABEL[s] || s
 /** What a notification or toast says about an entry: automations by result and group, chats by kind. */
 export function inboxItemLabel(item: InboxItem) {
   // A plugin item's chat (ADR 0046): a notification names the plugin, never the item (a mail's sender or subject).
-  if (item.itemChat) return { label: kindLabel(item.kind), title: state.plugins.find((p) => p.id === item.plugin)?.name || item.plugin || 'Hermes' }
-  if (item.kind !== 'automation') return { label: kindLabel(item.kind), title: isAgentSource(item.source) && item.agentTitle ? item.agentTitle : item.title || 'Hermes' }
+  if (item.itemChat) return { label: kindLabel(item.kind), title: state.plugins.find((p) => p.id === item.plugin)?.name || item.plugin || 'Ace' }
+  if (item.kind !== 'automation') return { label: kindLabel(item.kind), title: isAgentSource(item.source) && item.agentTitle ? item.agentTitle : item.title || 'Ace' }
   const failed = item.status === 'error'
   return { label: `${sourceLabel(item.source)} · ${item.group || item.title || ''}`.replace(/ · $/, ''), title: failed ? `${t('Fehler')}: ${item.title || item.text}` : item.title || item.text }
 }

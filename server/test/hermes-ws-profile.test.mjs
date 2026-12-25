@@ -56,3 +56,15 @@ test('without the profile Hermes refuses with permission_denied (4001); a client
     assert.equal(gw.calls.at(-1).params.profile, 'default-ace');
   } finally { close(bare); close(second); await gw.close(); }
 });
+
+test('a chat started while the gateway restarts waits for it instead of failing', async () => {
+  const { home, gw } = await rig();
+  const g = new HermesGateway({ hermesHome: home });
+  try {
+    const session = g.createSession({ title: 'first task' });
+    setTimeout(() => g.connect(), 50);
+    assert.ok((await session).id);
+    g.connected = false;
+    await assert.rejects(g.whenConnected(20), /Ace is restarting/);
+  } finally { close(g); await gw.close(); }
+});

@@ -1,1 +1,1 @@
-Unofficial, self-hosted client for Hermes Agent: board, chats, approvals.
+Your self-hosted AI agent on the go: board, chats and approvals.

@@ -1,1 +1,1 @@
-Agentbox für Hermes Agent
+Agentbox: KI-Agenten-Board

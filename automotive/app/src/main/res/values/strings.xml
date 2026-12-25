@@ -18,20 +18,20 @@
 
   <!-- Spoken -->
   <string name="say_answer">%1$s. %2$s</string>
-  <string name="say_question">%1$s. Hermes asks: %2$s. Tap Reply and say your answer.</string>
-  <string name="say_approval">%1$s. Hermes wants to run something and needs your approval. That waits until you are parked.</string>
+  <string name="say_question">%1$s. Ace asks: %2$s. Tap Reply and say your answer.</string>
+  <string name="say_approval">%1$s. Ace wants to run something and needs your approval. That waits until you are parked.</string>
   <string name="say_running">%1$s. Still running. %2$s</string>
   <string name="say_no_answer">%1$s. No answer yet.</string>
   <string name="say_code_skipped">Code left out.</string>
   <string name="say_empty">Nothing is waiting for you.</string>
   <string name="ask_reply">What should I reply?</string>
-  <string name="ask_new_chat">What should Hermes do?</string>
+  <string name="ask_new_chat">What should Ace do?</string>
   <string name="sent">Sent.</string>
-  <string name="sent_new">Sent. I will tell you when Hermes is done.</string>
+  <string name="sent_new">Sent. I will tell you when Ace is done.</string>
   <string name="not_heard">I did not catch that.</string>
   <string name="no_mic">Allow the microphone in the Agentbox settings while parked.</string>
   <string name="send_failed">Could not send. Your Agentbox is not reachable.</string>
-  <string name="ready">Hermes is done: %1$s. It is in your briefing.</string>
+  <string name="ready">Ace is done: %1$s. It is in your briefing.</string>
   <string name="nothing_selected">Start the briefing or pick a chat first.</string>
 
   <!-- Settings activity (parked) -->

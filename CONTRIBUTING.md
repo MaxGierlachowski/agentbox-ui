@@ -10,7 +10,8 @@ Thanks for helping. Agentbox is a personal open-source project; issues and pull 
   the desktop with a mouse. For visual changes, compare screenshots before and after
   ([docs/design.md](docs/design.md#checking-a-design-change)).
 - **Style:** match the surrounding code; English in code, comments and docs; UI texts in German as keys
-  with the English translation in `shared/i18n-en.ts`. Conventional commits (`feat(app): …`, `fix(server): …`).
+  with the English translation in `shared/i18n-en.ts`. Texts a user sees say Agentbox or Ace, never Hermes
+  ([docs/legacy-identifiers.md](docs/legacy-identifiers.md#the-word-hermes)). Conventional commits (`feat(app): …`, `fix(server): …`).
 - **No private data:** fixtures, tests, screenshots and logs use made-up names (`acme-site`, `/home/dev`,
   `example.com`). Never commit `.env`, `data/`, keystores or store keys ([docs/secrets-and-state.md](docs/secrets-and-state.md)).
 - **Boundaries of the backend:** it reads Hermes' state read-only, writes nothing under `$HERMES_HOME`,

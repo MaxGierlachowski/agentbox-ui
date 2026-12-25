@@ -673,7 +673,7 @@ function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, relo
           {going ? <ActivityIndicator size="small" /> : <Icon as={Play} size={16} tone="primary-foreground" />}
           <Text>{go.label}</Text>
         </Button>
-        {running && <Text className="text-xs text-muted-foreground">{t('Hermes arbeitet …')}</Text>}
+        {running && <Text className="text-xs text-muted-foreground">{t('Ace arbeitet …')}</Text>}
       </View>
       {!!go.hint && <Text className="text-xs text-muted-foreground">{go.hint}</Text>}
     </View>
@@ -710,7 +710,7 @@ function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, relo
       ) : (
         <View className={cn(!shown && 'flex-1', 'border-t border-border')} testID="item-chat-empty">
           <View className={cn('px-4', shown ? 'pt-2' : 'flex-1 items-center justify-center')}>
-            <Text className={cn('text-muted-foreground', D ? 'text-xs' : 'text-sm', !shown && 'text-center')} testID="item-chat-hint">{chat.hint || t('Schreib Hermes zu diesem Eintrag.')}</Text>
+            <Text className={cn('text-muted-foreground', D ? 'text-xs' : 'text-sm', !shown && 'text-center')} testID="item-chat-hint">{chat.hint || t('Schreib Ace zu diesem Eintrag.')}</Text>
           </View>
           {previous}
           <KeyboardAvoider enabled={!embedded} restInset={embedded ? 0 : insets.bottom}>

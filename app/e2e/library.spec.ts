@@ -127,7 +127,7 @@ test('sync a skill to a second target with a preview', async ({ page }) => {
 test('a drifted item: pick the source, see the diff, sync', async ({ page }) => {
   await openLibrary(page)
   await card(page, 'brainstorming').click()
-  await expect(detail(page).getByTestId('drift-notice')).toContainText('Hermes · work')
+  await expect(detail(page).getByTestId('drift-notice')).toContainText('Agentbox · work')
   await detail(page).getByTestId('drift-sync').click()
   const dialog = page.getByTestId('sync-dialog')
   await expect(dialog.getByTestId('plan-hermes:work')).toContainText('Aktualisieren')
@@ -141,7 +141,7 @@ test('delete from every target, then undo', async ({ page }) => {
   await openLibrary(page)
   await card(page, 'weekly-report').click()
   await detail(page).getByTestId('delete').click()
-  await expect(detail(page).getByTestId('delete-confirm')).toContainText('Hermes · work')
+  await expect(detail(page).getByTestId('delete-confirm')).toContainText('Agentbox · work')
   await detail(page).getByTestId('delete-confirm-button').click()
   await expect(card(page, 'weekly-report')).toHaveCount(0)
   await expect(cards(page)).toHaveCount(5)

@@ -62,5 +62,5 @@ The Play field's limit is not documented in one place; the text is kept under 50
 Reviewers who look at the foreground service find it under Settings → "Stay connected in the
 background" (Android only). Details, the declaration texts and the video shot list are in
 [`play/foreground-service.md`](play/foreground-service.md). In the demo the setting works the same way:
-choose "While Hermes works", send a message, go to the home screen – the ongoing notification appears
+choose "While Ace works", send a message, go to the home screen – the ongoing notification appears
 while the simulated reply plays, and the finished reply arrives as a notification.

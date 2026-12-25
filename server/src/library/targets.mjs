@@ -97,11 +97,11 @@ export function discoverTargets({ home = os.homedir(), hermesHome, providers = {
 
   // ---- Hermes: the home and its profiles ----
   if (isDir(hermesHome)) {
-    add(hermesTarget(hermesHome, { id: 'hermes', label: 'Hermes' }));
+    add(hermesTarget(hermesHome, { id: 'hermes', label: 'Ace' }));
     const profiles = path.join(hermesHome, 'profiles');
     let names = [];
     try { names = fs.readdirSync(profiles).filter((n) => !n.startsWith('.') && isDir(path.join(profiles, n)) && !isBotProfile(path.join(profiles, n))).sort(); } catch { /* none */ }
-    for (const n of names) add(hermesTarget(path.join(profiles, n), { id: `hermes:${slug(n)}`, label: `Hermes · ${n}`, profile: n }));
+    for (const n of names) add(hermesTarget(path.join(profiles, n), { id: `hermes:${slug(n)}`, label: `Agentbox · ${n}`, profile: n }));
   }
 
   // ---- Claude Code: the default config dir + one per agent provider with its own CLAUDE_CONFIG_DIR ----
@@ -128,7 +128,7 @@ export function discoverTargets({ home = os.homedir(), hermesHome, providers = {
     const dir = expand(p);
     if (!dir || !path.isAbsolute(dir)) { console.warn(`AGENTBOX_UI_LIBRARY_TARGETS: ignoring "${raw}" (needs kind=/absolute/path)`); continue; }
     const id = `${kind}:${slug(label || path.basename(dir))}`;
-    if (kind === 'hermes') add(hermesTarget(dir, { id, label: label || `Hermes · ${path.basename(dir)}` }));
+    if (kind === 'hermes') add(hermesTarget(dir, { id, label: label || `Agentbox · ${path.basename(dir)}` }));
     else if (kind === 'claude') add(claudeTarget(dir, { id, label: label || `Claude · ${path.basename(dir)}` }));
     else if (kind === 'codex') add(codexTarget(dir, { id, label: label || `Codex · ${path.basename(dir)}` }));
     else console.warn(`AGENTBOX_UI_LIBRARY_TARGETS: unknown kind "${kind}" (hermes, claude or codex)`);

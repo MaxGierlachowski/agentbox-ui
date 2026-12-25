@@ -157,7 +157,7 @@ function LocalBackend({ busy, setBusy }: { busy: boolean; setBusy: (b: boolean) 
       {isDesktop && (
         <View className="gap-2 pb-3">
           <Button disabled={busy} onPress={builtIn}><Icon as={Laptop} size={16} tone="primary-foreground" /><Text>{t('Eingebautes Backend starten')}</Text></Button>
-          <Text className="text-xs text-muted-foreground">{t('Startet das Backend in dieser App (eigener Datenordner, Port 8799). Hermes muss auf diesem Rechner laufen.')}</Text>
+          <Text className="text-xs text-muted-foreground">{t('Startet das Backend in dieser App (eigener Datenordner, Port 8799). Der Agent muss auf diesem Rechner schon laufen.')}</Text>
         </View>
       )}
       <View className="flex-row items-center gap-2">

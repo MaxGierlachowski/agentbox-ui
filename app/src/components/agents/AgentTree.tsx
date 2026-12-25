@@ -123,7 +123,7 @@ export function AgentTreeRows({ rows, root, density, selected, onOpen, onToggle 
   return (
     <View testID="agent-tree">
       {root && (
-        <NodeRow title="Hermes" hermes icon={Sparkles} state={root.state} status={root.status} time={root.time} depth={0} last rails={[]}
+        <NodeRow title="Ace" hermes icon={Sparkles} state={root.state} status={root.status} time={root.time} depth={0} last rails={[]}
           open={root.open && rows.length > 0} count={root.count} density={density} onToggle={root.onToggle} onPress={root.onToggle} testID="agent-tree-root" />
       )}
       {(!root || root.open) && rows.map((r) => {
@@ -158,7 +158,7 @@ export function AgentCrumbs({ path, onRoot, onOpen, desktop }: { path: TreeNode[
   return (
     <View className="min-w-0 flex-row items-center gap-1" testID="agent-crumbs">
       <Pressable onPress={onRoot} className="flex-row items-center gap-1" accessibilityRole="button">
-        <Icon as={Sparkles} size={12} tone="primary" /><Text className="text-xs font-medium text-primary">Hermes</Text>
+        <Icon as={Sparkles} size={12} tone="primary" /><Text className="text-xs font-medium text-primary">Ace</Text>
       </Pressable>
       {path.map((n, i) => {
         const last = i === path.length - 1

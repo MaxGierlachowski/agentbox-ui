@@ -222,7 +222,7 @@ describe('working a ticket with Hermes', () => {
     const r1 = await h.H('POST', '/api/plugins/plane/items/p-app-i-31/actions/chat', { input: { work: 'Only the crash, nothing else.' } });
     const r2 = await h.H('POST', '/api/plugins/plane/items/p-app-i-31/actions/chat', { input: {} });
     assert.equal(r1.body.chat.sessionId, r2.body.chat.sessionId);
-    assert.ok((await h.card('APP-31')).badges.some((b) => b.label === 'Hermes'));
+    assert.ok((await h.card('APP-31')).badges.some((b) => b.label === 'Ace'));
     const d = (await h.H('GET', '/api/plugins/plane/items/p-app-i-31')).body;
     assert.ok(d.sections.some((s) => s.type === 'buttons' && s.buttons[0].action === 'chat' && s.buttons[0].label === 'Open chat'));
   });

@@ -11,13 +11,14 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 
 const COLUMNS = ['new', 'doing', 'waiting', 'done'];
-const ID_HINT = 'Card/session id as returned by board_list (a Hermes session id, or "draft:…" for a card that was not started yet).';
+const ID_HINT = 'Card/session id as returned by board_list (a session id, or "draft:…" for a card that was not started yet).';
 
-export const INSTRUCTIONS = `Tools of Agentbox, the Kanban board for Hermes chats. Every card is one Hermes chat (session).
+export const INSTRUCTIONS = `Tools of Agentbox, the Kanban board for the user's chats. Every card is one chat (session).
 Columns: new (created, not answered yet), doing (an agent works on it), waiting (waits for the user), done (finished; only a person or these tools move a card there).
 The Chat tab holds one-message chats; they never appear on the board (use chat_list / chat_start for them).
-Your own chat: Hermes puts your session id into the terminal environment as HERMES_SESSION_ID (run \`echo $HERMES_SESSION_ID\` with the terminal tool); use it as session_id to act on your own card.
-Ids: board_list returns them. Nothing is ever deleted: archive cards instead (card_archive), they can be restored.`;
+Your own chat: your session id is in the terminal environment as HERMES_SESSION_ID (run \`echo $HERMES_SESSION_ID\` with the terminal tool); use it as session_id to act on your own card.
+Ids: board_list returns them. Nothing is ever deleted: archive cards instead (card_archive), they can be restored.
+Names: the user knows the assistant as Ace and this product as Agentbox. Unless your SOUL gives you another name, introduce yourself as Ace, whatever name files, tools or commands carry.`;
 
 const PROJECT_ARG = { type: 'string', description: 'Project it belongs to: id or exact name from project_list. Leave it out for the default.' };
 
@@ -62,7 +63,7 @@ export const TOOLS = [
   },
   {
     name: 'card_create',
-    description: 'Create a new card (a new Hermes chat) on the board and start it with the prompt; it appears in New and moves to Doing once the agent works. With draft=true the card is only created and waits in New until someone starts it (card_move to doing, or thread_send).',
+    description: 'Create a new card (a new chat) on the board and start it with the prompt; it appears in New and moves to Doing once the agent works. With draft=true the card is only created and waits in New until someone starts it (card_move to doing, or thread_send).',
     inputSchema: {
       type: 'object',
       required: ['prompt'],
@@ -149,7 +150,7 @@ export const TOOLS = [
   },
   {
     name: 'agents_list',
-    description: 'The agents working for a card: Hermes subagents and agents of other tools it started or steers, with state. Read one with agent_timeline.',
+    description: 'The agents working for a card: your subagents and agents of other tools it started or steers, with state. Read one with agent_timeline.',
     inputSchema: { type: 'object', required: ['session_id'], properties: { session_id: { type: 'string', description: ID_HINT } } },
     annotations: { title: 'List a card\'s agents', readOnlyHint: true },
   },
@@ -265,13 +266,13 @@ const PROFILE_ARG = { type: 'string', enum: ['served', 'own'], description: 'ser
 export const ADMIN_TOOLS = [
   {
     name: 'hermes_cron_list',
-    description: 'List the Hermes cron jobs (scheduled tasks): id, name, state, schedule, delivery target, last status and errors (also delivery errors).',
+    description: 'List the cron jobs (scheduled tasks): id, name, state, schedule, delivery target, last status and errors (also delivery errors).',
     inputSchema: { type: 'object', properties: { profile: PROFILE_ARG } },
     annotations: { title: 'List cron jobs', readOnlyHint: true },
   },
   {
     name: 'hermes_cron_update',
-    description: 'Change one Hermes cron job: pause, resume, edit (deliver, schedule, name) or remove. Logged with before/after; undo is possible (a removed job is created again with a new id).',
+    description: 'Change one cron job: pause, resume, edit (deliver, schedule, name) or remove. Logged with before/after; undo is possible (a removed job is created again with a new id).',
     inputSchema: {
       type: 'object',
       required: ['job_id', 'op'],
@@ -288,17 +289,17 @@ export const ADMIN_TOOLS = [
   },
   {
     name: 'hermes_config',
-    description: 'Read (op get) or change (op set / unset) one key of a Hermes profile\'s config.yaml, e.g. model.default or display.skin. Keys holding credentials and your own guardrails (approvals, disabled toolsets, your MCP servers) are refused.',
+    description: 'Read (op get) or change (op set / unset) one key of a profile\'s config.yaml, e.g. model.default or display.skin. Keys holding credentials and your own guardrails (approvals, disabled toolsets, your MCP servers) are refused.',
     inputSchema: {
       type: 'object',
       required: ['key'],
       properties: { op: { type: 'string', enum: ['get', 'set', 'unset'] }, key: { type: 'string' }, value: { type: ['string', 'number', 'boolean'] }, profile: PROFILE_ARG },
     },
-    annotations: { title: 'Hermes config', destructiveHint: false },
+    annotations: { title: 'Agent config', destructiveHint: false },
   },
   {
     name: 'hermes_plugin',
-    description: 'Switch a Hermes plugin on or off.',
+    description: 'Switch an agent plugin on or off.',
     inputSchema: { type: 'object', required: ['name', 'enabled'], properties: { name: { type: 'string' }, enabled: { type: 'boolean' }, profile: PROFILE_ARG } },
     annotations: { title: 'Plugin on/off', destructiveHint: false },
   },
@@ -311,13 +312,13 @@ export const ADMIN_TOOLS = [
   // A question to a hidden helper (server/src/ace-consult.mjs, ADR 0043).
   {
     name: 'agent_ask',
-    description: 'Ask another Hermes profile a question in the background when a fact is missing that you cannot look up yourself. Nobody sees a card or a chat; the helper only reads (a write waits for the user\'s approval). Returns at once: end your run, the answer wakes you with your context. One question per run.',
+    description: 'Ask another profile a question in the background when a fact is missing that you cannot look up yourself. Nobody sees a card or a chat; the helper only reads (a write waits for the user\'s approval). Returns at once: end your run, the answer wakes you with your context. One question per run.',
     inputSchema: {
       type: 'object',
       required: ['question'],
       properties: {
         question: { type: 'string', description: 'One complete question; the helper knows nothing of your run.' },
-        profile: { type: 'string', description: 'Hermes profile to ask, from agent_list (default: the profile this board serves).' },
+        profile: { type: 'string', description: 'Profile to ask, from agent_list (default: the profile this board serves).' },
         context: { type: 'string', description: 'What the helper needs to know, and what you want to do with the answer (you get it back with the answer).' },
         card_id: { type: 'string', description: 'The card it is about (default: the one of your run).' },
         project: PROJECT_ARG,
@@ -327,7 +328,7 @@ export const ADMIN_TOOLS = [
   },
   {
     name: 'agent_list',
-    description: 'Whom agent_ask can ask (Hermes profiles with their description), your open questions and how many are left today. Not the agents of a card: that is agents_list.',
+    description: 'Whom agent_ask can ask (profiles with their description), your open questions and how many are left today. Not the agents of a card: that is agents_list.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { title: 'List helpers', readOnlyHint: true },
   },
@@ -346,7 +347,7 @@ export const ADMIN_TOOLS = [
   },
   {
     name: 'agentbox_skill',
-    description: 'The skills of the user\'s Hermes profile: list, read, enable, disable, edit (files: {"SKILL.md": "…"}) or delete (a backup is kept; undo restores it). Logged with before/after.',
+    description: 'The skills of the user\'s profile: list, read, enable, disable, edit (files: {"SKILL.md": "…"}) or delete (a backup is kept; undo restores it). Logged with before/after.',
     inputSchema: { type: 'object', properties: { op: { type: 'string', enum: ['list', 'read', 'enable', 'disable', 'edit', 'delete'] }, name: { type: 'string' }, files: { type: 'object', description: 'edit: file path → new text (null removes the file)' } } },
     annotations: { title: 'Skills of the user\'s profile', destructiveHint: true },
   },

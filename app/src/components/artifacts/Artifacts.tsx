@@ -289,7 +289,7 @@ export function ArtifactsView({ session, embedded, wide, title, onBack, onWide, 
       </EmptyState>
     ) : (
       <EmptyState icon={Files} title={session ? t('In diesem Chat noch keine Artefakte') : t('Noch keine Artefakte')}
-        text={scope === 'delivered' ? t('Bilder, Seiten, PDFs und Tabellen, die Hermes in einem Chat liefert, erscheinen hier.') : t('Dateien, die Chats nennen oder schreiben, erscheinen hier.')} testID="artifacts-empty">
+        text={scope === 'delivered' ? t('Bilder, Seiten, PDFs und Tabellen, die Ace in einem Chat liefert, erscheinen hier.') : t('Dateien, die Chats nennen oder schreiben, erscheinen hier.')} testID="artifacts-empty">
         {scope === 'delivered' && <Button size="sm" variant="outline" onPress={() => setScope('all')}><Text>{t('Alle Dateien zeigen')}</Text></Button>}
       </EmptyState>
     )

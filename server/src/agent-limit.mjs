@@ -180,7 +180,7 @@ export function agentBlock({ agents, now = Date.now() / 1000, opts = {}, limitTe
 /** The block of Hermes' own chat from its last turn's limit (hermesLimit, stored), or null while a turn runs. */
 export function hermesBlock(lim, { now = Date.now() / 1000, running = false, opts = {} } = {}) {
   if (!lim || running || now - lim.at > cfgOf(opts).maxAge) return null;
-  return { source: 'hermes', agentId: null, agentTitle: 'Hermes', account: null, archived: false, since: lim.at, resetAt: lim.resetAt ?? null, text: lim.text, provider: lim.provider || null };
+  return { source: 'hermes', agentId: null, agentTitle: 'Ace', account: null, archived: false, since: lim.at, resetAt: lim.resetAt ?? null, text: lim.text, provider: lim.provider || null };
 }
 
 /** Free once the reset (+ grace) passed, or, with no reset known, after fallbackWait. */

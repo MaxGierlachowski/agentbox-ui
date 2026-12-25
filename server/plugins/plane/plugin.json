@@ -3,7 +3,7 @@
   "name": "Plane",
   "version": "0.1.0",
   "apiVersion": 1,
-  "description": "Your Plane work items as a board (Plane Cloud or any self-hosted Plane): work on one with Hermes in a chat linked to the card, and Agentbox keeps Plane up to date. Starting the chat moves the item to In Progress, every finished answer leaves a short summary comment (as you), the chat in Done marks it done. State, priority, assignees, labels and comments can be changed here and are written to Plane at once; changes made in Plane show within a minute. Connects with a personal API token.",
+  "description": "Your Plane work items as a board (Plane Cloud or any self-hosted Plane): work on one with Ace in a chat linked to the card, and Agentbox keeps Plane up to date. Starting the chat moves the item to In Progress, every finished answer leaves a short summary comment (as you), the chat in Done marks it done. State, priority, assignees, labels and comments can be changed here and are written to Plane at once; changes made in Plane show within a minute. Connects with a personal API token.",
   "icon": "list-todo",
   "capabilities": ["storage", "inbox", "hermes.chat", "hermes.chat.events", "hermes.llm", "net:setting:instanceUrl"],
   "tabs": [{ "id": "plane", "label": "Plane", "view": "board" }],
@@ -20,7 +20,7 @@
     { "key": "startState", "type": "string", "label": "State when the chat starts", "description": "A state name; empty: the project's first \"started\" state (In Progress).", "placeholder": "In Progress" },
     { "key": "doneState", "type": "string", "label": "State when the chat is done", "description": "A state name, e.g. a review state; empty: the project's first \"completed\" state (Done).", "placeholder": "Done" },
     { "key": "startComment", "type": "boolean", "label": "Comment when work starts", "description": "\"Work started in Agentbox.\" on the work item when you start its chat.", "default": true },
-    { "key": "autoComments", "type": "boolean", "label": "Summary comment after each answer", "description": "Hermes summarises each finished answer of the chat (what was done, links to PRs or commits, open questions) and posts it as you. Never twice for the same answer.", "default": true },
+    { "key": "autoComments", "type": "boolean", "label": "Summary comment after each answer", "description": "Ace summarises each finished answer of the chat (what was done, links to PRs or commits, open questions) and posts it as you. Never twice for the same answer.", "default": true },
     { "key": "commentLanguage", "type": "enum", "label": "Comment language", "default": "auto", "options": [{ "value": "auto", "label": "Like the work item" }, { "value": "de", "label": "German" }, { "value": "en", "label": "English" }] },
     { "key": "allowDestructive", "type": "boolean", "label": "Allow cancelling and deleting", "description": "Off: no Cancel / Delete buttons. On: each needs your confirmation.", "default": false }
   ]

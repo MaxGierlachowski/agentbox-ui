@@ -234,7 +234,7 @@ export class Consults {
     await boundary(`read-only is not in place in ${c.profile}`, () => this.io.ready(c.profile, home));
     // A title of its own: Hermes answers a create with a known title with that session (and its old turns).
     const id = await this.io.create({ title: `${this.bot.name} · helper · ${c.id}`, profile: c.profile, toolsets, ...(c.cwd ? { cwd: c.cwd } : {}) });
-    if (!id || this.owns(id) || this.bot.isOwn(id)) throw Object.assign(new Error('Hermes did not open a session of its own for the helper'), { boundary: true });
+    if (!id || this.owns(id) || this.bot.isOwn(id)) throw Object.assign(new Error('Agentbox did not open a session of its own for the helper'), { boundary: true });
     this.bot.data.consultSessions = [{ id, profile: c.profile }, ...this.bot.data.consultSessions].slice(0, SESSIONS_KEEP);
     c.sessionId = id;
     this.save();

@@ -75,7 +75,7 @@ export default {
         for (const [home, s] of setup.status) {
           for (const [k, label] of [['mcp', `mcp_servers.${MCP_NAME}`], ['bridge', BRIDGE], ['skill', `skill ${SKILL}`]]) {
             const c = s[k] || { state: 'pending', detail: '' };
-            out.push({ id: `${k}:${home}`, label: `Hermes ${s.profile}: ${label}`, state: c.state, detail: c.detail || null, action: k === 'bridge' && c.state === 'error' && api.hermesBin ? { id: 'retry', label: 'Set up' } : null });
+            out.push({ id: `${k}:${home}`, label: `Profile ${s.profile}: ${label}`, state: c.state, detail: c.detail || null, action: k === 'bridge' && c.state === 'error' && api.hermesBin ? { id: 'retry', label: 'Set up' } : null });
           }
         }
       }

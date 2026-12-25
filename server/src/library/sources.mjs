@@ -111,7 +111,7 @@ export function hermesRegistry(bin) {
     async search(q, limit = 20) {
       const stdout = await run(bin, ['skills', 'search', String(q).slice(0, 100), '--json', '--limit', String(limit)], { timeout: 45_000 });
       let data;
-      try { data = JSON.parse(stdout); } catch { throw bad('unexpected answer from hermes skills search', 502); }
+      try { data = JSON.parse(stdout); } catch { throw bad('unexpected answer from the skill search', 502); }
       const rows = Array.isArray(data) ? data : data.results || data.skills || [];
       return rows.slice(0, limit).map((r) => ({
         id: String(r.identifier || r.id || r.name || ''),

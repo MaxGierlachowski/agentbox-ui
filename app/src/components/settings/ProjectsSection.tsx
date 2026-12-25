@@ -140,7 +140,7 @@ export function ProjectsSection() {
   const labels = useProjectLabels()
   if (!places) return <Text className="text-sm text-muted-foreground">{t('Dieses Backend kennt noch keine Projekte und Labels. Aktualisiere Agentbox.')}</Text>
   const archive = async (id: string, name: string) => {
-    if (!(await confirm(t('Projekt archivieren?'), t('„{name}“ wird in Hermes archiviert. Seine Chats erscheinen danach unter Standard.', { name }), t('Archivieren')))) return
+    if (!(await confirm(t('Projekt archivieren?'), t('„{name}“ wird archiviert. Seine Chats erscheinen danach unter Standard.', { name }), t('Archivieren')))) return
     archiveProject(id).catch(fail)
   }
   const current = places.projects.find((p) => p.id === project) || places.projects[0]
@@ -162,7 +162,7 @@ export function ProjectsSection() {
         <NewProject />
       </SettingsGroup>
 
-      <SettingsGroup title={t('Labels')} description={t('Ein Label pro Karte, um innerhalb eines Projekts zu trennen. Mit einem Bot liest dein Assistent die Karte zuerst und gibt sie dann mit mehr Kontext an diesen Bot (Hermes-Profil mit eigener Soul und eigenen Skills) ab.')} testID="labels-group">
+      <SettingsGroup title={t('Labels')} description={t('Ein Label pro Karte, um innerhalb eines Projekts zu trennen. Mit einem Bot liest dein Assistent die Karte zuerst und gibt sie dann mit mehr Kontext an diesen Bot (Profil mit eigener Soul und eigenen Skills) ab.')} testID="labels-group">
         {places.projects.length > 1 && (
           <SettingRow label={t('Projekt')} stack>
             <Segmented fit value={current.id} options={places.projects.map((p) => ({ id: p.id, label: p.id === DEFAULT_PROJECT ? t('Standard') : p.name, testID: `labels-project-${p.name}` }))} onChange={(id) => setPrefs({ project: id })} />
@@ -171,12 +171,12 @@ export function ProjectsSection() {
         {labels.map((l) => <LabelRow key={l.id} label={l} profiles={places.profiles} />)}
         <NewLabel project={current.id} profiles={places.profiles} />
       </SettingsGroup>
-      {!places.profiles.length && <Text className="px-1 text-xs text-muted-foreground">{t('Noch keine Bots: lege in Hermes ein Profil an (hermes profile create <name>), dann kannst du es hier einem Label zuordnen.')}</Text>}
+      {!places.profiles.length && <Text className="px-1 text-xs text-muted-foreground">{t('Noch keine Bots: lege unter Einstellungen → Agents ein Profil an, dann kannst du es hier einem Label zuordnen.')}</Text>}
       {(handoff.status === 'error' || handoff.status === 'other-backend') && (
         <Notice tone="warning" icon={AlertTriangle} title={t('Bots bekommen noch keine Karten')} testID="handoff-warning">
           <Text className="text-xs text-muted-foreground">
             {handoff.status === 'other-backend'
-              ? t('In Hermes ist delegation.backend „{backend}“ gesetzt. Für Labels mit Bot muss es agentbox-labels sein.', { backend: handoff.backend || '' })
+              ? t('In der Konfiguration ist delegation.backend „{backend}“ gesetzt. Für Labels mit Bot muss es agentbox-labels sein.', { backend: handoff.backend || '' })
               : handoff.error || ''}
           </Text>
         </Notice>
