@@ -67,5 +67,7 @@ test('Automationen: every active cron job with purpose, schedule, last status an
   await expect(automations).toContainText('Wochenbericht')
   await expect(automations).toContainText('Jeden Montag um 07:00')
   await expect(page.getByTestId('heute-automation-r2')).toContainText('Mailabgleich')
-  await expect(page.getByTestId('heute-automation-r2')).toContainText('error')
+  await expect(page.getByTestId('heute-automation-r2')).toContainText('fehlgeschlagen')
+  await page.getByTestId('heute-automation-r2').click()
+  await expect(page.getByTestId('automations')).toBeVisible()
 })

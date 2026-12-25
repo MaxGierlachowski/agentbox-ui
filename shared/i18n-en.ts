@@ -1460,7 +1460,7 @@ export const EN: Record<string, string> = {
   "{n} offene Freigaben oder Rückfragen": "{n} open approvals or questions",
   "Läuft:": "Running:",
   "Blockiert:": "Blocked:",
-  "Keine Automationen aktiv.": "No automations active.",
+  "Lass Ace etwas regelmäßig erledigen": "Let Ace do something on a schedule",
   "nächster Lauf {time}": "next run {time}",
   "Backend ist älter als die App": "Backend is older than the app",
   "App {app}, Backend {backend}. Neues aus dem Backend kommt erst nach dem Update an.": "App {app}, backend {backend}. New backend features arrive only after the update.",

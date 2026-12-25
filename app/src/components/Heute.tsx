@@ -23,7 +23,7 @@ import { SwipeRate } from '@/components/chat/SwipeRate'
 import { scheduleText } from '@/lib/schedule'
 import { rateBotPost, setInboxView, useStore } from '@/lib/store'
 import { LOCALE, atTime, dayLabel, relTime, t } from '@/lib/i18n'
-import { showThread } from '@/lib/nav'
+import { showSettings, showThread } from '@/lib/nav'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 
@@ -129,15 +129,13 @@ function KanbanCounts() {
   )
 }
 
-const STATUS_CLASS: Record<string, string> = { ok: 'text-primary', error: 'text-warning-foreground', failed: 'text-warning-foreground' }
-
-/** One active automation (Hermes cron job): purpose (its own name), schedule, last status, next run.
- *  Generic over any job -- any owner-created cron alike, not instance-specific. */
+/** One active automation (Hermes cron job): purpose (its own name), schedule, next run, whether the last run
+ *  failed. A tap opens Settings → Automations to pause, run or delete it. */
 function AutomationRow({ item }: { item: Routine }) {
-  const statusClass = item.lastStatus ? STATUS_CLASS[item.lastStatus] || 'text-muted-foreground' : 'text-muted-foreground'
+  const failed = !!item.lastStatus && item.lastStatus !== 'ok'
   const nextRun = item.nextRunAt ? atTime(Date.parse(item.nextRunAt) / 1000) : null
   return (
-    <Row testID={`heute-automation-${item.id}`}>
+    <Row onPress={() => showSettings('automations')} testID={`heute-automation-${item.id}`}>
       <Icon as={Repeat} size={14} tone="muted-foreground" />
       <View className="min-w-0 flex-1">
         <Text className="text-dense" numberOfLines={1}>{item.purpose}</Text>
@@ -145,7 +143,7 @@ function AutomationRow({ item }: { item: Routine }) {
           {[scheduleText(item.schedule, t, LOCALE), nextRun && t('nächster Lauf {time}', { time: nextRun })].filter(Boolean).join(' · ')}
         </Text>
       </View>
-      {item.lastStatus && <Text className={cn('text-meta font-medium', statusClass)}>{item.lastStatus}</Text>}
+      {failed && <Text className="text-meta font-medium text-warning-foreground">{t('fehlgeschlagen')}</Text>}
     </Row>
   )
 }
@@ -159,7 +157,12 @@ function AutomationsSection() {
       <SectionLabel label={t('Automationen')} count={routines.length} />
       {routines.length ? (
         <View className="gap-2" testID="heute-automations">{routines.map((it) => <AutomationRow key={it.id} item={it} />)}</View>
-      ) : <EmptyBox>{t('Keine Automationen aktiv.')}</EmptyBox>}
+      ) : (
+        <Row onPress={() => showSettings('automations')} testID="heute-automations-new">
+          <Icon as={Repeat} size={14} tone="muted-foreground" />
+          <Text className="flex-1 text-dense">{t('Lass Ace etwas regelmäßig erledigen')}</Text>
+        </Row>
+      )}
     </View>
   )
 }
