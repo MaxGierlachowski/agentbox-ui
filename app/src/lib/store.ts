@@ -7,7 +7,6 @@ import { DEFAULT_PROJECT, type AgentInfo, type AgentItem, type AgentModelChange,
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
-import { DemoBackend } from './demo'
 import { clearCache, initCache, readCache, trimMessages, writeCache } from './cache'
 import { appInBackground, notifyInboxItem } from './notify'
 import { wantsNotification } from './push-settings'
@@ -327,6 +326,8 @@ export async function signInHere(token: string) {
 
 /** Demo mode: the app with sample data and no backend, e.g. for a first look or an app review. */
 export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
+  // The sample data is no part of the start bundle: nobody with a backend needs it.
+  const { DemoBackend } = await import('./demo')
   clearTimeout(retryTimer)
   stopEvents()
   clearCache()
