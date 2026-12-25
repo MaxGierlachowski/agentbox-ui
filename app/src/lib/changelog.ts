@@ -23,6 +23,9 @@ export const RELEASES: Release[] = [
     settings: [
       ['Einstellungen → Verbrauch: Ab einem Betrag deiner Wahl bekommst du eine Nachricht. Gestoppt wird nichts.', 'Settings → Usage: get a message once an amount you choose is reached. Nothing is stopped.'],
     ],
+    fixed: [
+      ['Einstellungen laden jetzt auch, wenn du sie über einen Link oder nach einem Neuladen öffnest.', 'Settings now also load when you open them by a link or after a reload.'],
+    ],
   },
   {
     version: '0.25.0', date: '2026-12-25',
