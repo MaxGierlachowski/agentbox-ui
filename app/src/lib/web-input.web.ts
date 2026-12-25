@@ -2,6 +2,7 @@
 // plain DOM listeners: what the browser offers natively (HTML5 drag & drop, the clipboard, the
 // keyboard) instead of an emulation through gesture handlers.
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import type { GestureResponderHandlers } from 'react-native'
 import type { Upload } from '@shared/types'
 import { blobToBase64 } from './upload.web'
 import { fromBrowserFiles, type Attached } from './attachments'
@@ -125,7 +126,7 @@ export function useColumnDrop(ref: RefObject<unknown>, onDrop: (id: string) => v
 }
 
 /** The split view's handle: pointer capture, reports horizontal movement. */
-export function useSplitResize(ref: RefObject<unknown>, onResize: (dx: number) => void, onEnd?: () => void) {
+export function useSplitResize(ref: RefObject<unknown>, onResize: (dx: number) => void, onEnd?: () => void): GestureResponderHandlers {
   const latest = useRef({ onResize, onEnd })
   latest.current = { onResize, onEnd }
   useEffect(() => {
@@ -153,7 +154,9 @@ export function useSplitResize(ref: RefObject<unknown>, onResize: (dx: number) =
     node.addEventListener('pointerdown', down)
     return () => node.removeEventListener('pointerdown', down)
   }, [ref])
+  return NO_HANDLERS
 }
+const NO_HANDLERS: GestureResponderHandlers = {}
 
 /**
  * Window-wide key handler; `typing` is true while a text field has the focus. `prevented`: an earlier

@@ -484,14 +484,22 @@ function InboxRoot() {
     return () => { clearTimeout(a); clearTimeout(b) }
   }, [rows])
 
-  const kinds = <Segmented value={kind} onChange={setKind} grow={!D} options={[{ id: 'all', label: t('Alle') }, { id: 'requests', label: t('Freigaben') }, { id: 'done', label: t('Fertig') }, { id: 'error', label: t('Fehler') }]} />
+  // Compact: one column, "Needs you" above the history. From medium on two panes side by side: "Needs you"
+  // (the cards to act on) on the left, the history fills the rest; each scrolls on its own.
+  const page = usePage()
+  const split = page.size !== 'compact'
+  // Filters fill the row on a phone; with a mouse and on a tablet they are as wide as their labels.
+  const fill = !D && !split
+  const kinds = <Segmented value={kind} onChange={setKind} grow={fill} options={[{ id: 'all', label: t('Alle') }, { id: 'requests', label: t('Freigaben') }, { id: 'done', label: t('Fertig') }, { id: 'error', label: t('Fehler') }]} />
   const sourceOptions: { id: InboxSourceFilter; label: string }[] = [{ id: 'all', label: t('Alle Quellen') }, { id: 'chats', label: t('Chats') }, ...(hasAgents ? [{ id: 'agents' as const, label: t('Agents') }] : []), { id: 'automations', label: t('Automationen') }]
-  const sources = <Segmented value={source} onChange={setSource} grow={!D} fit options={sourceOptions} />
-  const toolbar = D ? (
+  const sources = <Segmented value={source} onChange={setSource} grow={fill} fit options={sourceOptions} />
+  const views = <Segmented value={view} onChange={setInboxView} grow={fill} options={[{ id: 'verlauf', label: t('Verlauf'), testID: 'inbox-view-verlauf' }, { id: 'heute', label: t('Heute'), testID: 'inbox-view-heute' }]} />
+  const toolbar = !fill ? (
     <TabBar className="flex-row flex-wrap items-center">
+      {!D && views}
       {kinds}
       {sources}
-      <Button variant="ghost" size="sm" className="ml-auto" disabled={!inbox.unread} onPress={() => markRead('all')}><Icon as={CheckCheck} size={14} /><Text className="text-xs">{t('Alle gelesen')}</Text></Button>
+      <Button variant="ghost" size={D ? 'sm' : 'icon-sm'} className="ml-auto" disabled={!inbox.unread} onPress={() => markRead('all')} accessibilityLabel={t('Alle gelesen')}><Icon as={CheckCheck} size={D ? 14 : 18} />{D && <Text className="text-xs">{t('Alle gelesen')}</Text>}</Button>
     </TabBar>
   ) : (
     // Phones: kinds and "mark all read" in one row, the sources in a row of their own.
@@ -504,10 +512,6 @@ function InboxRoot() {
     </TabBar>
   )
 
-  // Compact: one column, "Needs you" above the history. From medium on two panes side by side: "Needs you"
-  // (the cards to act on) on the left, the history fills the rest; each scrolls on its own.
-  const page = usePage()
-  const split = page.size !== 'compact'
   const refresh = <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadInbox(); setRefreshing(false) }} />
   const needsYou = (
     <View testID="inbox-open">
@@ -551,10 +555,8 @@ function InboxRoot() {
   return (
     <View className="flex-1" testID="inbox" {...({ dataSet: { hkInbox: split ? 'panes' : 'column' } } as object)}>
       {toolbar}
-      {/* A growing Segmented needs a row around it: in a column its flex-1 collapses the height on a phone. */}
-      <TabBar className={D ? undefined : 'flex-row'}>
-        <Segmented value={view} onChange={setInboxView} grow={!D} options={[{ id: 'verlauf', label: t('Verlauf'), testID: 'inbox-view-verlauf' }, { id: 'heute', label: t('Heute'), testID: 'inbox-view-heute' }]} />
-      </TabBar>
+      {/* On a tablet the switch is in the toolbar. A growing Segmented needs a row around it: in a column its flex-1 collapses the height on a phone. */}
+      {(D || fill) && <TabBar className={D ? undefined : 'flex-row'}>{views}</TabBar>}
       {view === 'heute' ? (
         <ScrollView contentContainerStyle={{ padding: page.pad, paddingBottom: 40 }} refreshControl={refresh}><Heute /></ScrollView>
       ) : split ? (

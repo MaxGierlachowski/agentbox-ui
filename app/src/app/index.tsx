@@ -55,7 +55,9 @@ function Header() {
   const showSnoozed = useStore((s) => s.showSnoozed)
   const archived = useStore((s) => s.boardArchive.count)
   const showArchived = useStore((s) => s.showBoardArchived)
-  const places = useStore((s) => !!s.places)
+  // The tablet's board has the switcher in its own bar (BoardBar).
+  const phone = layoutFor(useWindowDimensions().width) === 'phone'
+  const places = useStore((s) => !!s.places) && phone
   return (
     <View className="flex-row items-center gap-1 border-b border-border bg-background px-2 pb-1" style={{ paddingTop: insets.top + 4 }}>
       <View className="min-w-0 flex-1 flex-row items-center gap-2 overflow-hidden pl-2">

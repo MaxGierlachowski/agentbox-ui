@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Store screenshots from the real app in its demo mode, for every store locale, light and dark.
 #   store-screenshots.sh ios <App.app> <out-dir>       iPhone 6.9" and iPad 13" simulators (macOS)
+#   store-screenshots.sh ipad <App.app> <out-dir>      not for the store: every tab on three iPad sizes, to check the layout
 #   store-screenshots.sh android <app.apk> <out-dir>   the running emulator (adb)
 # Output: <out-dir>/<device>/<locale>/<theme>-<n>-<screen>.jpg, the layout of store/screenshots/.
 # The screens are opened through the demo deep link (app/src/app/demo.tsx); SCHEME defaults to hermesui.
@@ -10,6 +11,7 @@ scheme=${SCHEME:-hermesui}
 locales=(${LOCALES:-en-US de-DE})
 # name|extra query for <scheme>://demo?paseo=on
 screens=("board|" "thread|&thread=demo-site" "inbox|&tab=inbox")
+themes=(light dark)
 wait_s=${WAIT_S:-8}
 
 ios_device() { # <folder> <device type names…>: create a simulator from the first type that exists
@@ -23,7 +25,7 @@ ios_device() { # <folder> <device type names…>: create a simulator from the fi
 
 ios() {
   local bundle; bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$bin/Info.plist")
-  shoot_ios() {
+  shoot_ios() { # <folder> <simulator>
     local folder=$1 udid=$2
     for locale in "${locales[@]}"; do
       xcrun simctl boot "$udid" 2>/dev/null || true
@@ -37,7 +39,7 @@ ios() {
         --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
       xcrun simctl install "$udid" "$bin"
       mkdir -p "$out/$folder/$locale"
-      for theme in light dark; do
+      for theme in "${themes[@]}"; do
         xcrun simctl ui "$udid" appearance "$theme"
         local n=1
         for s in "${screens[@]}"; do
@@ -56,6 +58,13 @@ ios() {
       xcrun simctl shutdown "$udid"
     done
   }
+  if [ "$platform" = ipad ]; then
+    # 744 and 834 pt wide: the tablet layout; 1032 pt: the wide one.
+    shoot_ios ipad-mini "$(ios_device ipad-mini 'iPad mini (A17 Pro)')"
+    shoot_ios ipad-11 "$(ios_device ipad-11 'iPad Pro 11-inch (M5)' 'iPad Pro 11-inch (M4)')"
+    shoot_ios ipad-13 "$(ios_device ipad-13 'iPad Pro 13-inch (M5)' 'iPad Pro 13-inch (M4)')"
+    return
+  fi
   shoot_ios ios-iphone-6.9 "$(ios_device iphone 'iPhone 17 Pro Max' 'iPhone 16 Pro Max')"
   shoot_ios ios-ipad-13 "$(ios_device ipad 'iPad Pro 13-inch (M5)' 'iPad Pro 13-inch (M4)')"
 }
@@ -111,6 +120,18 @@ android() {
       done
     done
   done
+}
+
+ipad() {
+  locales=(de-DE)
+  themes=(light)
+  screens=(
+    "board|&places=1" "thread|&thread=demo-site" "chat|&tab=chat&bot=1" "inbox|&tab=inbox"
+    "library|&tab=library" "skill|&tab=library&open=pdf" "add-mcp|&tab=library&dialog=add-mcp" "new-skill|&tab=library&dialog=new-skill"
+    "artifacts|&tab=artifacts" "mails|&tab=plugin:mails" "new-chat|&dialog=new-chat"
+    "settings-general|&settings=general" "settings-agents|&settings=agents" "settings-plugins|&settings=plugins" "onboarding|&onboarding=1"
+  )
+  ios
 }
 
 "$platform"

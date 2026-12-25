@@ -25,7 +25,7 @@ export default function PluginSettingsScreen() {
   return (
     <View className="flex-1 bg-background" testID="plugin-settings-screen">
       <ScreenHeader title={name || t('Plugin')} onBack={closeSettings} />
-      <ScrollView contentContainerClassName="p-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="mx-auto w-full max-w-content p-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
         <PluginSettingsPage id={id} />
       </ScrollView>
     </View>

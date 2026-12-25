@@ -15,6 +15,7 @@ import { Kbd } from '@/components/ui/kbd'
 import { searchChats, useStore, type SearchHit } from '@/lib/store'
 import { pluginTabs } from '@/lib/tabs'
 import { relTime, t } from '@/lib/i18n'
+import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
 import { shadow } from '@/lib/shadow'
 
@@ -194,7 +195,7 @@ export function SearchPanel({ palette = false, onClose, onPick, onCommand }: { p
           </Pressable>
         )}
       />
-      {palette && (
+      {palette && D && (
         <View className="h-9 flex-row items-center justify-end gap-3 border-t border-border px-3">
           <View className="flex-row items-center gap-1"><Kbd>↑</Kbd><Kbd>↓</Kbd><Text className="text-meta text-muted-foreground">{t('wählen')}</Text></View>
           <View className="flex-row items-center gap-1"><Kbd>↵</Kbd><Text className="text-meta text-muted-foreground">{t('öffnen')}</Text></View>

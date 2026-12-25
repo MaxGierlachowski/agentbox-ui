@@ -25,9 +25,9 @@ import { Library, focusLibrarySearch } from '@/components/library/Library'
 import { ArtifactsTab, ArtifactsView, focusArtifactsSearch } from '@/components/artifacts/Artifacts'
 import { NoAiBanner } from '@/components/NoAiBanner'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
+import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { SearchPanel } from '@/components/SearchPanel'
 import { Composer } from '@/components/Composer'
-import { MenuHost } from '@/components/MenuHost'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { DEFAULT_MODEL, decodeChoice } from '@/lib/models'
 import { ThreadPane } from '@/components/thread/ThreadPane'
@@ -44,7 +44,7 @@ import { groupSessions } from '@/lib/board'
 import { useBoardFilter } from '@/lib/places'
 import { closePluginItem, closeSettings, closeThread, hasLayer, setOverlay, setPane, showNewChat, showSearch, showSettings, showTab, showThread, useNav } from '@/lib/nav'
 import { SettingsShell } from '@/components/settings/SettingsShell'
-import { useKeydown, useSplitResize } from '@/lib/web-input'
+import { isWebDesktop as D, useKeydown, useSplitResize } from '@/lib/web-input'
 import { isDesktop, isMac, onShellAction } from '@/lib/desktop'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
@@ -66,7 +66,7 @@ const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, b
   // Plugin tabs always carry their name as tooltip; another tab only while it shows just its icon (Artifacts, narrow).
   const tip = plugin || iconOnly
   return (
-    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => showTab(id)} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }} aria-selected={selected}>
+    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => showTab(id)} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn(D ? 'h-7' : 'h-10', 'flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }} aria-selected={selected}>
       <Icon as={icon} size={14} tone={selected ? 'foreground' : 'muted-foreground'} />
       {!iconOnly && <Text className={cn('text-dense font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
       {badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}
@@ -93,8 +93,8 @@ function Header() {
   // iPad: the status bar sits on top of the window, so the header starts below it (0 on web and desktop).
   const top = useSafeAreaInsets().top
   return (
-    // 48 px like the web UI's header; 52 px in the desktop app, where the traffic lights sit in it.
-    <View {...drag} className="flex-row items-center gap-2 border-b border-border bg-background pr-3" style={{ paddingLeft: TRAFFIC_LIGHTS || 16, paddingTop: top, height: (isDesktop ? 52 : 48) + top }}>
+    // 48 px like the web UI's header; 52 px in the desktop app, where the traffic lights sit in it; 56 px on touch screens.
+    <View {...drag} className="flex-row items-center gap-2 border-b border-border bg-background pr-3" style={{ paddingLeft: TRAFFIC_LIGHTS || 16, paddingTop: top, height: (isDesktop ? 52 : D ? 48 : 56) + top }}>
       <View {...drag} className="mr-1 flex-row items-center gap-2">
         <BrandTile size={24} />
         <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox</Text>
@@ -108,14 +108,14 @@ function Header() {
       <View className="flex-row items-center gap-0.5 rounded-lg bg-muted p-0.5" accessibilityRole="tablist">
         {tabs.map((x) => <HeaderTab key={x.id} {...x} selected={tab === x.id} badge={x.id === 'inbox' ? badge : 0} iconOnly={x.plugin ? pluginsIconOnly : !!x.more && narrow} />)}
       </View>
-      <Pressable accessibilityRole="button" onPress={showSearch} className="ml-2 h-8 w-64 min-w-24 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted" accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
+      <Pressable accessibilityRole="button" onPress={showSearch} className={cn('ml-2 w-64 min-w-24 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted', D ? 'h-8' : 'h-10')} accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
         <Icon as={Search} size={14} tone="muted-foreground" />
         <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{t('Suchen oder Befehl …')}</Text>
-        <Kbd>⌘K</Kbd>
+        {D && <Kbd>⌘K</Kbd>}
       </Pressable>
       <View {...drag} className="flex-1 self-stretch" />
       <Button variant="ghost" size="icon-sm" className={cn(settings && 'bg-muted')} onPress={() => (settings ? closeSettings() : showSettings())} accessibilityLabel={t('Einstellungen')} accessibilityState={{ selected: settings }} testID="header-settings" ref={tourTarget('header-settings')} {...({ dataSet: { tip: `${t('Einstellungen')}  ⌘,` } } as object)}><Icon as={Settings} size={16} tone={settings ? 'foreground' : 'muted-foreground'} /></Button>
-      <Button className="ml-1" onPress={showNewChat} accessibilityHint="⌘N"><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>
+      <Button size={D ? 'default' : 'sm'} className="ml-1" onPress={showNewChat} accessibilityHint="⌘N"><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>
     </View>
   )
 }
@@ -133,7 +133,7 @@ function NewChatDialog() {
     // The web UI's dialog: popover surface, hairline ring, 16 px padding, title 16 px medium.
     <View {...anim('dialog')} className={cn(DIALOG, 'w-[576px] max-w-full')} style={shadow('lg')}>
       <DialogHeader title={t('Neuer Chat')} subtitle={t('Ace startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')} onClose={() => setOverlay(null)} />
-      <View className="px-4 pt-3">
+      <View className={cn('px-4 pt-3', !D && 'pb-3')}>
         <Input value={title} onChangeText={setTitle} placeholder={t('Titel (optional)')} className="min-h-9" />
       </View>
       <Composer
@@ -165,7 +165,7 @@ function Overlay() {
   if (!overlay) return null
   return (
     // The palette sits high like the web UI's command dialog; the new-chat dialog is centred like its Dialog.
-    <View className={cn('absolute inset-0 z-40 items-center', overlay === 'search' ? 'pt-[12vh]' : 'justify-center')}>
+    <KeyboardAvoider className={cn('absolute inset-0 z-40 items-center', overlay === 'search' ? 'pt-[12vh]' : 'justify-center')}>
       <Pressable {...anim('overlay')} className={OVERLAY} onPress={() => setOverlay(null)} accessibilityRole="none" />
       {overlay === 'search' ? (
         <View {...anim('dialog')} className="w-[640px] max-w-[92%]">
@@ -184,7 +184,7 @@ function Overlay() {
           />
         </View>
       ) : <NewChatDialog />}
-    </View>
+    </KeyboardAvoider>
   )
 }
 
@@ -194,10 +194,12 @@ const HIDDEN = { display: 'none' } as const
 /** The line between board and chat; drag it to resize (mounted with the pane, so the hook sees it). */
 function SplitHandle({ onResize, onEnd }: { onResize: (dx: number) => void; onEnd: () => void }) {
   const ref = useRef<ComponentRef<typeof View>>(null)
-  useSplitResize(ref, onResize, onEnd)
+  const pan = useSplitResize(ref, onResize, onEnd)
   return (
-    <View ref={ref} className="w-[5px] items-center bg-transparent web:cursor-col-resize web:hover:bg-primary/20" accessibilityLabel={t('Breite ändern')}>
+    <View ref={ref} {...pan} hitSlop={D ? undefined : 12} className={cn('items-center justify-center bg-transparent web:cursor-col-resize web:hover:bg-primary/20', D ? 'w-[5px]' : 'w-3 web:touch-none')} accessibilityLabel={t('Breite ändern')}>
       <View className="h-full w-px bg-border" />
+      {/* Touch: a grip to see and to grab. */}
+      {!D && <View className="absolute h-10 w-1 rounded-full bg-muted-foreground/40" />}
     </View>
   )
 }
@@ -339,7 +341,6 @@ export function DesktopHome() {
         )}
       </View>
       <Overlay />
-      <MenuHost />
       <Tour />
     </View>
   )

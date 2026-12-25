@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowLeft, Check, X } from 'lucide-react-native'
 import type { CopyStatus, LibraryTarget, McpRow, SkillRow } from '@shared/library'
 import { Text } from '@/components/ui/text'
+import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Badge, type BadgeVariant } from '@/components/ui/badge'
@@ -71,7 +72,8 @@ export function Panel({ open, onClose, side, title, subtitle, children, footer, 
   const body = (
     <>
       {head}
-      <ScrollView className="flex-1" contentContainerClassName={wide && !side ? 'gap-5 px-4 pb-4 pt-4' : 'gap-5 p-4'} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      {/* A dialog is as high as its content: `flex-1` there is no height at all in the native layout engine. */}
+      <ScrollView className={wide && !side ? 'shrink' : 'flex-1'} contentContainerClassName={wide && !side ? 'gap-5 px-4 pb-4 pt-4' : 'gap-5 p-4'} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       {footer && <View className={cn('flex-row items-center justify-end gap-2 border-t border-border px-4', wide ? 'py-3' : 'pt-3')} style={wide ? undefined : { paddingBottom: insets.bottom + 12 }}>{footer}</View>}
     </>
   )
@@ -83,7 +85,8 @@ export function Panel({ open, onClose, side, title, subtitle, children, footer, 
     )
   }
   return (
-    <View className={cn('absolute inset-0 z-40', side ? 'flex-row justify-end' : 'items-center justify-center')}>
+    // iPad: a dialog moves up when the keyboard opens.
+    <KeyboardAvoider className={cn('absolute inset-0 z-40', side ? 'flex-row justify-end' : 'items-center justify-center')}>
       <Pressable {...anim('overlay')} className={OVERLAY} onPress={onClose} accessibilityRole="none" />
       <View
         {...anim(side ? 'sheet' : 'dialog')}
@@ -93,7 +96,7 @@ export function Panel({ open, onClose, side, title, subtitle, children, footer, 
       >
         {body}
       </View>
-    </View>
+    </KeyboardAvoider>
   )
 }
 

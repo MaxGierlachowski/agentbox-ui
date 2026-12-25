@@ -5,6 +5,20 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.30.0 – 2026-12-25
+
+**App only.**
+
+- **iPad: cards and dialogs.** The cards of Skills & MCPs and Artifacts were as high as the whole grid and the tab did not
+  scroll; the dialogs to add or edit skills and MCP servers had no content. Both came from sizes the browser and the native
+  layout engine read differently (`h-full` in a wrapping row, `flex-1` in a dialog without a height).
+- **iPad: menus.** From 700 to 1023 px (an iPad upright) *Add*, the project switcher and other menus did nothing: the menu was
+  only drawn in the wide layout. Rows are 44 px on touch screens.
+- **iPad: layout.** The chat pane puts its actions under the title, its edge can be dragged with a finger, the header is
+  56 px high, the inbox filters share one toolbar, segmented controls no longer wrap, board columns are at least 220 px wide,
+  settings and bottom sheets keep a readable width, dialogs move up for the keyboard, and keyboard hints are gone on touch screens.
+- **Check:** `e2e/tablet.spec.ts`, and *Store screenshots* with the platform `ipad` shoots every tab on three iPad simulators.
+
 ## 0.29.0 – 2026-12-25
 
 **Backend changed.**

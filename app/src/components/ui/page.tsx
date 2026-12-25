@@ -3,6 +3,7 @@
 // which size it has. Same outer padding, toolbar and breakpoints everywhere; docs/design.md "Layout".
 import { Activity, createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { View, useWindowDimensions, type ViewStyle } from 'react-native'
+import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
 import { perfFirst, perfShown } from '@/lib/perf'
 
@@ -12,8 +13,8 @@ export const PAGE_MEDIUM = 720
 export const PAGE_WIDE = 1200
 /** Outer padding of a tab (toolbar, lists, board): 12 px compact, 16 px from medium. */
 export const PAGE_PAD: Record<PageSize, number> = { compact: 12, medium: 16, wide: 16 }
-/** A board column side by side is at least this wide; more columns than fit scroll sideways. */
-export const BOARD_COLUMN_MIN = 180
+/** A board column side by side is at least this wide (touch: cards have larger text); more columns than fit scroll sideways. */
+export const BOARD_COLUMN_MIN = D ? 180 : 220
 /** The gap between board columns. */
 export const PAGE_GAP = 12
 /** A readable line: text inside a row or card stops here, the row itself stays as wide as the tab. */
