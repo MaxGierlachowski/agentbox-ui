@@ -71,7 +71,10 @@ export default function RootLayout() {
   const dark = colorScheme === 'dark'
   const auth = useStore((s) => s.auth)
   useEffect(() => {
-    AsyncStorage.getItem('hk_theme').then((v) => applyTheme(v === 'light' || v === 'system' ? v : 'dark'))
+    AsyncStorage.getItem('hk_theme').then((v) => {
+      if (!v) AsyncStorage.setItem('hk_theme', 'dark')
+      applyTheme(v === 'light' || v === 'system' ? v : 'dark')
+    })
     setupNotifications(false).catch(() => {})
     startKeepAlivePolicy()
     return onNavigateRequest(openRoute, pairFromLink)

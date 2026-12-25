@@ -41,7 +41,8 @@ export function SettingsShell({ nav }: { nav: SettingsNav }) {
   const open = useProto((s) => openSteps(s).length)
   return (
     <View className="flex-1 flex-row" testID="settings-shell">
-      <ScrollView className="w-60 grow-0 border-r border-border" contentContainerClassName="gap-0.5 px-3 pb-8 pt-4" accessibilityRole="tablist">
+      <View className="w-60 border-r border-border">
+      <ScrollView className="flex-1" contentContainerClassName="gap-0.5 px-3 pb-4 pt-4" accessibilityRole="tablist">
         <Text className="px-2.5 pb-2 text-label font-semibold text-muted-foreground">{t('Einstellungen')}</Text>
         <NavItem id="overview" active={nav.section === 'overview'} count={open} />
         {GROUPS.map((g) => (
@@ -50,7 +51,8 @@ export function SettingsShell({ nav }: { nav: SettingsNav }) {
             {g.ids.map((s) => <NavItem key={s} id={s} active={nav.section === s} />)}
           </View>
         ))}
-        <View className="gap-0.5 pt-4" testID="settings-account-nav">
+      </ScrollView>
+        <View className="gap-0.5 border-t border-border px-3 pb-3 pt-3" testID="settings-account-nav">
           <Text className="px-2.5 pb-1 text-meta font-medium text-muted-foreground">Your Agentbox account</Text>
           {ACCOUNT.map((a) => (
             <Pressable key={a.page} accessibilityRole="link" testID={`account-${a.page}`} onPress={() => account(a.page)} className={cn(ROW, 'web:hover:bg-muted/50')}>
@@ -60,7 +62,7 @@ export function SettingsShell({ nav }: { nav: SettingsNav }) {
             </Pressable>
           ))}
         </View>
-      </ScrollView>
+      </View>
       <ScrollView className="flex-1" contentContainerClassName="mx-auto w-full max-w-content px-8 pb-16 pt-8" keyboardShouldPersistTaps="handled">
         {nav.plugin
           ? <PluginSettingsPage key={nav.plugin} id={nav.plugin} />

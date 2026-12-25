@@ -6,6 +6,7 @@ import { router } from 'expo-router'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
 import { createChatwoot, lastReplyId, UnknownContact, type ChatMessage } from '@mxgi/app-kit/chatwoot'
+import { proto } from '@/proto/state'
 import { t } from './i18n'
 import { toastAction } from './store'
 
@@ -24,7 +25,10 @@ let chatOpen = false
 export const setSupportOpen = (open: boolean) => { chatOpen = open }
 
 /** All messages, oldest first; [] before the first message (without asking the server). */
+/** The prototype sends nothing: the chat stays in the page. */
+const local: ChatMessage[] = []
 export async function loadSupport(): Promise<ChatMessage[]> {
+  if (proto) return [...local]
   const contact = await AsyncStorage.getItem(CONTACT_KEY)
   if (!contact) return []
   try {
@@ -43,6 +47,11 @@ async function createContact() {
 }
 
 export async function sendSupport(text: string) {
+  if (proto) {
+    local.push({ id: local.length + 1, text, fromTeam: false, author: null, at: Date.now() })
+    if (local.length === 1) local.push({ id: 2, text: 'Thank you. In the prototype nobody reads this, in the real product a person answers here.', fromTeam: true, author: 'Agentbox', at: Date.now() })
+    return
+  }
   const known = await AsyncStorage.getItem(CONTACT_KEY)
   try {
     await api.send(known ?? await createContact(), text)

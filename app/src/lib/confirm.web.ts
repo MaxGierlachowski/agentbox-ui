@@ -1,3 +1,5 @@
-// Web / desktop variant of confirm.ts: the browser's dialogs (WKWebView shows them as sheets).
-export const confirm = async (title: string, message: string, _action: string) => window.confirm(`${title}\n\n${message}`)
-export const notice = (title: string, message: string) => window.alert(`${title}\n\n${message}`)
+// Web / desktop variant of confirm.ts. The prototype runs in a frame that shows no browser dialogs: it asks in the page.
+import { ask } from '@/proto/ask'
+
+export const confirm = (title: string, message: string, action: string) => ask({ title, message, action, cancel: true })
+export const notice = (title: string, message: string) => { void ask({ title, message, action: 'OK', cancel: false }) }

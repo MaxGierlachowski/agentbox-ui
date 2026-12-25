@@ -23,6 +23,8 @@ import { DEFAULT_HEARTBEAT_MS, isQuiet, newerBuild, ResyncGate, type Hello } fro
 import { handledBuild, markBuildHandled, reloadPage, runningBuild, servesThisUi } from './ui-build'
 import { unsentState } from './unsent'
 import { perfStart } from './perf'
+import { router } from 'expo-router'
+import { proto } from '@/proto/state'
 import { reuse } from './reuse'
 
 export type Auth = 'unknown' | 'unpaired' | 'connecting' | 'ok' | 'refused' | 'offline'
@@ -339,6 +341,8 @@ export async function startDemo(opts: { longThread?: number; board?: number; per
 }
 
 export async function exitDemo() {
+  // The prototype: this browser forgets the box, the dashboard opens it again.
+  if (proto) { proto.set({ stage: 'saas', page: 'boxes', settings: null }); setTimeout(() => router.replace('/'), 50); return }
   stopEvents()
   setDemoBackend(null)
   emitLibraryEvent({ rev: -1, reason: 'reset' })

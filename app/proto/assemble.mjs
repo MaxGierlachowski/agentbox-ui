@@ -12,8 +12,15 @@ fs.cpSync(saas, path.join(out, 'saas.js'))
 // Flat, relative names: the page may live under any path, and folders with a leading underscore may not be served.
 const names = new Map()
 const walk = (d, f) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(path.join(d, e.name), f) : f(path.join(d, e.name))))
-walk(path.join(web, '_expo/static'), (f) => names.set(`/${path.relative(web, f)}`, `app/${path.basename(f)}`))
-if (fs.existsSync(path.join(web, 'assets'))) walk(path.join(web, 'assets'), (f) => names.set(`/${path.relative(web, f)}`, `app/${path.relative(path.join(web, 'assets'), f).replace(/[/@]/g, '-')}`))
+// The same names in every build, so a new version replaces the files of the last one.
+const used = new Set()
+walk(path.join(web, '_expo/static'), (f) => {
+  const [, name, ext] = path.basename(f).match(/^_*(.+?)-[0-9a-f]{32}(\.\w+)$/)
+  let to = `app/${name}${ext}`
+  for (let i = 2; used.has(to); i++) to = `app/${name}-${i}${ext}`
+  names.set(`/${path.relative(web, f)}`, to)
+  used.add(to)
+})
 
 let changed = 0
 const fix = (text, js) => {
@@ -21,7 +28,7 @@ const fix = (text, js) => {
   if (!js) return text
   return text
     // Parts of the app that load later: next to this page, not at the stand-in address.
-    .replace(/(\w)\.src=(\w),(\w&&0!==\1\.src\.indexOf)/, (_, el, url, rest) => (changed++, `${el}.src=new URL(String(${url}).replace('https://agentbox.local/',''),document.baseURI).href,${rest}`))
+    .replace(/(\w)\.src=(\w),(\w&&0!==\1\.src\.indexOf)/, (_, el, url, rest) => (changed++, `${el}.src=new URL(String(${url}).replace(/^.*\\/(?=app\\/)/,''),document.baseURI).href,${rest}`))
     .replace(/(?<![\w$.])(?:window|globalThis|self)\.location\b/g, () => (changed++, 'window.__loc'))
     .replace(/(?<![\w$.'"])location\.(?=(?:href|pathname|search|hash|origin|protocol|host|hostname|port|reload|replace|assign)\b)/g, () => (changed++, 'window.__loc.'))
     .replace(/(?<![\w$.])window\.history\b/g, () => (changed++, 'window.__hist'))
