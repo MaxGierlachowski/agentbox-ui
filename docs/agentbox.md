@@ -29,6 +29,8 @@ node agentbox-ui/bin/agentbox-ui.mjs serve
   mode token login, device cookies, pairing codes (`/api/pair`, `/api/pair/redeem`, `/api/devices`)
   and every built-in remote mode (iroh, tunnels) are off; no token is generated or written.
   `GET /api/health` answers without auth on a direct loopback request (no forwarding headers).
+  Optional: `X-Agentbox-Member`, the URL encoded name of a colleague who shares the box. Their messages
+  carry the name to Hermes and show it in the thread. The proxy must strip this header from clients too.
 - **Scripts (`POST /api/notify`).** With `AGENTBOX_UI_NOTIFY_TOKEN` set, scripts on the same machine call
   `http://127.0.0.1:8787/api/notify` (or `agentbox-ui notify`) with that token. It is accepted only on
   direct loopback, never through the proxy, and opens nothing else.
@@ -53,8 +55,9 @@ Caddy, the shape agentbox uses (its `forward_auth` sets the user):
 redir /hermes /hermes/ 308
 handle_path /hermes/* {
 	request_header -X-Agentbox-User
+	request_header -X-Agentbox-Member
 	request_header -X-Agentbox-Proxy-Secret
-	# forward_auth … copy_headers X-Agentbox-User
+	# forward_auth … copy_headers X-Agentbox-User X-Agentbox-Member
 	reverse_proxy 127.0.0.1:8787 {
 		header_up X-Agentbox-Proxy-Secret {env.AGENTBOX_UI_PROXY_SECRET}
 	}

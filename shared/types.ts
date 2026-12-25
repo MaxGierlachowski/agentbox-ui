@@ -269,7 +269,7 @@ export type ThreadMessage = {
   files?: FileInfo[]
   /** source 'system-bot': a message of the system bot (title = its name), with what it did in that turn. */
   event?: { source: string; route?: string; title: string; actions?: BotAction[] }
-  meta?: { kind: 'reply' | 'origin' | 'label'; text: string }[]
+  meta?: { kind: 'reply' | 'origin' | 'label' | 'author'; text: string }[]
   steer?: boolean
   threadContext?: string
   /** A message in an item's own chat (ADR 0046): the item's context it carried for the model, shown on demand. */

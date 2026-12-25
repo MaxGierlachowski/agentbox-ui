@@ -16,6 +16,13 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.27.0', date: '2026-12-25',
+    added: [
+      ['Teilt ihr euch eine Box im Team, weiß Ace, wer schreibt, und der Chat zeigt den Namen.', 'When a team shares a box, Ace knows who is writing and the chat shows the name.'],
+      ['Die App startet im Browser schneller.', 'The app starts faster in the browser.'],
+    ],
+  },
+  {
     version: '0.26.0', date: '2026-12-25',
     added: [
       ['Einstellungen → Verbrauch zeigt auch, was dein Assistent diesen Monat gekostet hat.', 'Settings → Usage also shows what your assistant cost this month.'],
