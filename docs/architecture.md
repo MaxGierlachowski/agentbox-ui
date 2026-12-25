@@ -233,8 +233,8 @@ and anything in `AGENTBOX_UI_IMAGE_ROOTS`. Details in [security.md](security.md#
 - **Web Push** (`server/src/push.mjs`, VAPID): keys are generated on first start into
   `data/vapid.json`; subscriptions belong to a paired device (`data/push.json`). The backend only
   makes outgoing HTTPS requests to the browser's push service.
-- **FCM** (`server/src/push-fcm.mjs`): optional push to the Android app. It signs its own OAuth JWT
-  and calls the FCM HTTP v1 API. It uses the same per-device settings as Web Push.
+- **FCM** (`server/src/push-fcm.mjs`): optional push to the Android app through the FCM HTTP v1 API
+  (`createFcm` of `@mxgi/app-kit`). It uses the same per-device settings as Web Push.
 - **Per device:** kinds to push, quiet hours, and "skip while the app is visible" (the UI reports its
   visibility). The payload carries the chat title and the kind, nothing from the chat itself.
 

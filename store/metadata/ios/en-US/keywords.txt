@@ -1,0 +1,1 @@
+ai,assistant,kanban,self-hosted,llm,chatbot,approvals,inbox,encrypted,p2p,remote,voice,open source

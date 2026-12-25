@@ -172,7 +172,7 @@ The app neither filters nor moderates them; it cannot know what a self-hosted mo
   output is not moderated, it is defensible – and avoids any discussion under guideline 1.2 – to pick the
   **higher rating**: if the form offers an age-rating override, choose the highest one (18+);
   otherwise accept what the literal answers give and mention the self-hosted AI in the review notes
-  (already done in [../review-notes.md](../review-notes.md)).
+  (already done in [../metadata/ios/review_notes.txt](../metadata/ios/review_notes.txt)).
 
 Recommendation: literal answers, plus the 18+ override if available. On Google Play, set the target
 audience to 18+ for the same reason ([../play/data-safety.md](../play/data-safety.md#other-app-content-items-for-completeness)).

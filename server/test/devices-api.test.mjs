@@ -361,3 +361,13 @@ test('without remote access the app learns why it cannot pair (remote-off)', asy
     assert.equal((await r.json()).code, 'remote-off');
   } finally { await s3.stop(); }
 });
+
+test('wrong tokens are limited by the address the proxy reports, not by what the client puts in front of it', async () => {
+  const s4 = await startServer({ AGENTBOX_UI_TOKEN: TOKEN });
+  try {
+    const login = async (forwarded, token) => (await fetch(`${s4.base}/api/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': forwarded }, body: JSON.stringify({ token }) })).status;
+    for (let i = 0; i < 10; i++) assert.equal(await login(`198.51.100.${i}, 203.0.113.9`, 'wrong'), 401);
+    assert.equal(await login('198.51.100.99, 203.0.113.9', TOKEN), 429);
+    assert.equal(await login('203.0.113.10', TOKEN), 200); // someone else is not locked out
+  } finally { await s4.stop(); }
+});

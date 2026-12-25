@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { generateVAPIDKeys, sendNotification } from 'web-push';
-import { FcmSender } from './push-fcm.mjs';
+import { createFcmSender } from './push-fcm.mjs';
 
 export const DEFAULT_SETTINGS = {
   approval: true, // approvals, clarify questions, permissions of agents (plugin agent sources)
@@ -64,13 +64,13 @@ const isNative = (sub) => sub.kind === 'fcm';
 const hostOf = (sub) => (isNative(sub) ? 'fcm' : new URL(sub.endpoint).host);
 
 export class Push {
-  constructor(dir, { subject, fcmServiceAccount = '', log = console.log } = {}) {
+  constructor(dir, { subject, fcmServiceAccount = '', fetch, log = console.log } = {}) {
     this.dir = dir;
     this.log = log;
     // Native app (Android): FCM, only with a service account of the app's Firebase project.
     this.fcm = null;
     if (fcmServiceAccount) {
-      try { this.fcm = FcmSender.fromFile(fcmServiceAccount, { log }); log(`push: FCM enabled (project ${this.fcm.account.project_id})`); } catch (err) { log(`push: FCM disabled (${err.message})`); }
+      try { this.fcm = createFcmSender(fs.readFileSync(fcmServiceAccount, 'utf8'), { fetch, log }); log('push: FCM enabled'); } catch (err) { log(`push: FCM disabled (${err.message})`); }
     }
     this.file = path.join(dir, 'push.json');
     fs.mkdirSync(dir, { recursive: true });

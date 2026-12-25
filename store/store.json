@@ -1,22 +1,70 @@
 {
-  "$comment": "Store settings that are not texts. Texts come from listing/<lang>.md and review-notes.md; screenshots from screenshots/<device>/<locale>/. Uploaded by store/scripts/upload-*.mjs (workflow store-listing.yml).",
   "bundleId": "io.mxgi.agentbox",
-  "locales": { "en-US": "listing/en.md", "de-DE": "listing/de.md" },
-  "primaryLocale": "en-US",
-  "apple": {
-    "copyright": "2026 Maximilian Gierlachowski",
+  "locales": [
+    "en-US",
+    "de-DE"
+  ],
+  "privacyUrl": {
+    "en-US": "https://maxgierlachowski.github.io/agentbox-ui/privacy/",
+    "de-DE": "https://maxgierlachowski.github.io/agentbox-ui/privacy/de/"
+  },
+  "supportUrl": {
+    "en-US": "https://maxgierlachowski.github.io/agentbox-ui/support/",
+    "de-DE": "https://maxgierlachowski.github.io/agentbox-ui/support/de/"
+  },
+  "marketingUrl": "https://github.com/MaxGierlachowski/agentbox-ui",
+  "copyright": "2026 Maximilian Gierlachowski",
+  "review": {
+    "firstName": "Maximilian",
+    "lastName": "Gierlachowski",
+    "email": "play-store@alias.mxgi.io",
+    "demoAccountRequired": false
+  },
+  "ios": {
     "primaryCategory": "PRODUCTIVITY",
     "secondaryCategory": "DEVELOPER_TOOLS",
     "contentRights": "DOES_NOT_USE_THIRD_PARTY_CONTENT",
-    "ageRatingOverride": "EIGHTEEN_PLUS",
-    "screenshots": { "ios-iphone-6.9": "APP_IPHONE_67", "ios-ipad-13": "APP_IPAD_PRO_3GEN_129" },
-    "review": { "firstName": "Maximilian", "lastName": "Gierlachowski", "email": "play-store@alias.mxgi.io", "demoAccountRequired": false }
+    "ageRating": {
+      "ageRatingOverrideV2": "EIGHTEEN_PLUS",
+      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+      "contests": "NONE",
+      "gamblingSimulated": "NONE",
+      "gunsOrOtherWeapons": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "matureOrSuggestiveThemes": "NONE",
+      "medicalOrTreatmentInformation": "NONE",
+      "profanityOrCrudeHumor": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+      "advertising": false,
+      "ageAssurance": false,
+      "datingAndRelationships": false,
+      "gambling": false,
+      "healthOrWellnessTopics": false,
+      "lootBox": false,
+      "messagingAndChat": false,
+      "parentalControls": false,
+      "sharedLocation": false,
+      "socialMedia": false,
+      "unrestrictedWebAccess": false,
+      "userGeneratedContent": false
+    },
+    "screenshots": {
+      "APP_IPHONE_67": "screenshots/ios-iphone-6.9",
+      "APP_IPAD_PRO_3GEN_129": "screenshots/ios-ipad-13"
+    }
   },
-  "play": {
+  "android": {
+    "defaultLanguage": "en-US",
     "contactEmail": "play-store@alias.mxgi.io",
-    "website": "https://maxgierlachowski.github.io/agentbox-ui/support/",
-    "screenshots": { "android-phone": "phoneScreenshots" },
-    "icon": "graphics/icon-512.png",
-    "featureGraphic": "graphics/feature-graphic.png"
+    "contactWebsite": "https://maxgierlachowski.github.io/agentbox-ui/support/",
+    "images": {
+      "icon": "graphics/icon-512.png",
+      "featureGraphic": "graphics/feature-graphic.png",
+      "phoneScreenshots": "screenshots/android-phone"
+    }
   }
 }

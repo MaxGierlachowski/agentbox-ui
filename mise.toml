@@ -2,5 +2,5 @@
 # versions by hand: see docs/development.md. scripts/bootstrap.sh checks them either way.
 [tools]
 node = "24.20.0"
-java = "temurin-17"
+java = "temurin-21"
 rust = "1.100.0"
