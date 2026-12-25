@@ -339,6 +339,7 @@ export const EN: Record<string, string> = {
   'Neu koppeln': 'Pair again',
   'Ace startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.': 'Ace starts a new session. Text, images, files or a voice message.',
   'Worum geht es?': 'What is it about?',
+  'Ideen zum Starten': 'Ideas to start with',
   'QR-Code scannen': 'Scan QR code',
   'Einfügen': 'Paste',
   'Ziel': 'Goal',

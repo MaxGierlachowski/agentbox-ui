@@ -139,6 +139,7 @@ function NewChatDialog() {
         autoFocus
         initial={initial}
         draftKey="new-chat"
+        ideas
         placeholder={t('Worum geht es?')}
         onSend={async (msg) => {
           const s = await createChat({ ...msg, title: title.trim() || undefined, draft, ...decodeChoice(model), ...(label ? { label } : {}) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
