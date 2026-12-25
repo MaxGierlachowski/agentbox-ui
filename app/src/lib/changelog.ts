@@ -16,6 +16,15 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.28.0', date: '2026-12-25',
+    settings: [
+      ['Einstellungen → Über: Deine Box installiert neue Versionen auf Wunsch nachts von selbst.', 'Settings → About: your box can install new versions by itself at night.'],
+    ],
+    fixed: [
+      ['Screenreader lesen jetzt vor, ob ein Schalter an ist und welcher Tab offen ist.', 'Screen readers now say whether a switch is on and which tab is open.'],
+    ],
+  },
+  {
     version: '0.27.0', date: '2026-12-25',
     added: [
       ['Teilt ihr euch eine Box im Team, weiß Ace, wer schreibt, und der Chat zeigt den Namen.', 'When a team shares a box, Ace knows who is writing and the chat shows the name.'],

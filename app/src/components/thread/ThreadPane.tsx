@@ -300,7 +300,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
                 </View>
               )}
               <Text className="text-label text-muted-foreground">{handoff ? t('Antwort startet einen normalen Chat') : t('Antwort geht an {name}', { name: botName })}</Text>
-              {!opensChat && <Pressable onPress={() => { haptic('select'); setHandoff((h) => !h) }} accessibilityRole="switch" accessibilityState={{ checked: handoff }} testID="bot-handoff"
+              {!opensChat && <Pressable onPress={() => { haptic('select'); setHandoff((h) => !h) }} accessibilityRole="switch" accessibilityState={{ checked: handoff }} aria-checked={handoff} testID="bot-handoff"
                 className={cn('flex-row items-center gap-1 rounded-md px-1.5 web:hover:bg-muted', embedded ? 'py-0.5' : 'min-h-9 py-1')}>
                 <Icon as={handoff ? Undo2 : MessagesSquare} size={12} tone="primary" />
                 <Text className="text-label font-medium text-primary">{handoff ? t('Doch an {name}', { name: botName }) : t('Als normalen Chat fortsetzen')}</Text>

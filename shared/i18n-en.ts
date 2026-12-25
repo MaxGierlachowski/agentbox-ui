@@ -1455,6 +1455,8 @@ export const EN: Record<string, string> = {
   "Update läuft, die App verbindet sich danach neu …": "Updating, the app reconnects afterwards …",
   "Das letzte Update ist fehlgeschlagen (journalctl -u agentbox-update auf der Box).": "The last update failed (journalctl -u agentbox-update on the box).",
   "Version {v} ist verfügbar.": "Version {v} is available.",
+  "Automatisch updaten": "Update automatically",
+  "Neue Versionen installieren sich nachts zwischen 3 und 5 Uhr, wenn gerade nichts arbeitet.": "New versions install themselves between 3 and 5 at night, when nothing is working.",
   "Konnte nicht prüfen, ob es ein Update gibt.": "Could not check for an update.",
   "Jetzt updaten": "Update now",
   "Release öffnen": "Open the release",

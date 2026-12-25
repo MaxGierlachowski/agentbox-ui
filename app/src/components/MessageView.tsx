@@ -30,7 +30,7 @@ function ToolChip({ m }: { m: ThreadMessage }) {
   const [open, setOpen] = useState(false)
   return (
     <View className="items-start">
-      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="tool-row"
+      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} testID="tool-row"
         className={cn('max-w-full flex-row items-center gap-1.5 rounded-md border border-border bg-muted/50 web:transition-colors', D ? 'px-2 py-1 web:hover:bg-muted' : 'min-h-9 px-2.5 py-1.5')}>
         <Icon as={Wrench} size={12} tone="muted-foreground" />
         <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>{t(toolLabel(m.toolName))}{m.summary ? ` · ${m.summary}` : ''}</Text>
@@ -171,7 +171,7 @@ function ContextNote({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   return (
     <View className="mt-1 max-w-[85%] items-end" testID="message-context">
-      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="message-context-toggle"
+      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} testID="message-context-toggle"
         className={cn('flex-row items-center gap-1 rounded-md px-1.5 web:hover:bg-muted', D ? 'py-0.5' : 'min-h-9 py-1')}>
         <Icon as={ChevronRight} size={12} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
         <Text className="text-meta text-muted-foreground">{open ? t('Mitgeschickten Kontext ausblenden') : t('Mitgeschickter Kontext')}</Text>

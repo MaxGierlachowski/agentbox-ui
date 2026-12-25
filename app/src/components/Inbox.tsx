@@ -253,7 +253,7 @@ const GroupRow = memo(function GroupRow({ group, open, first, last, onToggle }: 
   return (
     <Pressable
       onPress={() => { haptic('select'); onToggle(group.key) }}
-      accessibilityRole="button" accessibilityState={{ expanded: open }} testID="automation-group"
+      accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} testID="automation-group"
       className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', CARD_ROW, D ? 'py-2.5' : 'min-h-14 py-3', cardEdges(first, last && !open))}
     >
       <Icon as={SOURCE_ICON[group.source] || SquareTerminal} size={16} tone={failed ? st.tone : 'muted-foreground'} style={{ marginTop: 2, flexShrink: 0 }} />
@@ -287,7 +287,7 @@ const EntryRow = memo(function EntryRow({ item, open, last, flash, onToggle }: {
     <View className={cn('overflow-hidden bg-card', CARD_ROW, cardEdges(false, last), 'border-t-border/40')} testID={`inbox-entry-${item.id}`}>
       <View className={cn('bg-muted/30', flash && 'bg-primary/5')}>
         <Pressable
-          onPress={() => onToggle(item)} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="automation-entry"
+          onPress={() => onToggle(item)} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} testID="automation-entry"
           className={cn('flex-row items-start gap-2.5 pr-3 web:transition-colors web:hover:bg-muted/50 active:bg-muted/60', D ? 'py-2 pl-10' : 'min-h-12 py-2.5 pl-8')}
         >
           <Icon as={st.icon} size={14} tone={st.tone} style={{ marginTop: D ? 2 : 3, flexShrink: 0 }} />

@@ -66,7 +66,7 @@ const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, b
   // Plugin tabs always carry their name as tooltip; another tab only while it shows just its icon (Artifacts, narrow).
   const tip = plugin || iconOnly
   return (
-    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => showTab(id)} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }}>
+    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => showTab(id)} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }} aria-selected={selected}>
       <Icon as={icon} size={14} tone={selected ? 'foreground' : 'muted-foreground'} />
       {!iconOnly && <Text className={cn('text-dense font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
       {badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}

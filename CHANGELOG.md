@@ -5,6 +5,13 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.28.0 – 2026-12-25
+
+- **Automatic updates.** Settings → About on an agentbox box has a switch: new releases install themselves between 3 and 5
+  at night, when neither Ace nor a coding agent works (agentbox 0.1.0-rc.13 on, `/api/box/update/auto`). Off by default.
+- **Screen readers.** On the web, switches, checkboxes, tabs and foldable rows now report their state (`aria-checked`,
+  `aria-selected`, `aria-expanded`); React Native Web drops `accessibilityState`.
+
 ## 0.27.0 – 2026-12-25
 
 **Backend changed.**

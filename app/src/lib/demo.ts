@@ -651,10 +651,11 @@ export class DemoBackend implements Backend {
   /** /demo?backend=0.12.1 (or =old: a backend that names no version): an older backend's hello. */
   private backend?: string
   private boxUpdatedAt = 0
+  private boxAuto = false
   private boxUpdate() {
     const running = Date.now() < this.boxUpdatedAt
     const done = this.boxUpdatedAt > 0 && !running
-    return { current: done ? '0.1.0-rc.7' : '0.1.0-rc.6', latest: '0.1.0-rc.7', available: !done && !running, running, failed: false }
+    return { current: done ? '0.1.0-rc.7' : '0.1.0-rc.6', latest: '0.1.0-rc.7', available: !done && !running, running, failed: false, auto: this.boxAuto }
   }
   events(_path: string, onEvent: (event: string, data: string) => void, onState?: (open: boolean) => void) {
     this.listeners.add(onEvent)
@@ -715,6 +716,7 @@ export class DemoBackend implements Backend {
     if (p === '/api/box/ai') return reply(200, { json: { connected: true } })
     if (p === '/api/box/ideas') return reply(200, { json: { ideas: DEMO_IDEAS() } })
     if (p === '/api/box/update/start' && this.backend) { this.boxUpdatedAt = Date.now() + 3000; return reply(200, { json: { ok: true } }) }
+    if (p === '/api/box/update/auto' && this.backend) { this.boxAuto = (body as { json: { on: boolean } }).json.on; return reply(200, { json: { ok: true } }) }
     const fileText = demoFileText(path)
     if (fileText) return reply(fileText.status, fileText.body)
     // Without ?places=1 an older backend: no projects (404), one board.

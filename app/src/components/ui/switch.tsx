@@ -9,7 +9,7 @@ export function Switch({ value, onValueChange, accessibilityLabel, disabled, tes
     <Pressable
       testID={testID}
       accessibilityRole="switch"
-      accessibilityState={{ checked: value, disabled }}
+      accessibilityState={{ checked: value, disabled }} aria-checked={value}
       accessibilityLabel={accessibilityLabel}
       disabled={disabled}
       hitSlop={8}

@@ -90,7 +90,7 @@ function Messages({ s }: { s: Extract<DetailSection, { type: 'messages' }> }) {
   const list = s.messages || []
   return (
     <Block title={s.title} testID="plugin-messages">
-      <Pressable onPress={() => setOpen((o) => !o)} className="flex-row items-center gap-1.5 rounded-lg px-0.5 py-1" accessibilityRole="button" accessibilityState={{ expanded: open }}>
+      <Pressable onPress={() => setOpen((o) => !o)} className="flex-row items-center gap-1.5 rounded-lg px-0.5 py-1" accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open}>
         <Icon as={open ? ChevronDown : ChevronRight} size={16} tone="muted-foreground" />
         <Text className="text-sm text-muted-foreground">{list.length === 1 ? t('1 Nachricht') : t('{n} Nachrichten', { n: list.length })}</Text>
       </Pressable>
@@ -690,7 +690,7 @@ function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, relo
   const limit = sid ? { maxHeight: Math.max(160, Math.round(height * 0.5)) } : undefined
   return (
     <View className="min-h-0 flex-1" onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
-      <Pressable onPress={() => { haptic('select'); setOpen(!open) }} accessibilityRole="button" accessibilityState={{ expanded: shown }} accessibilityLabel={shown ? t('Details einklappen') : t('Details ausklappen')} testID="item-context-toggle"
+      <Pressable onPress={() => { haptic('select'); setOpen(!open) }} accessibilityRole="button" accessibilityState={{ expanded: shown }} aria-expanded={shown} accessibilityLabel={shown ? t('Details einklappen') : t('Details ausklappen')} testID="item-context-toggle"
         className={cn('flex-row items-center gap-2 border-b border-border px-4 web:hover:bg-muted/50', D ? 'py-2' : 'min-h-11 py-2.5')}>
         <Icon as={shown ? ChevronDown : ChevronRight} size={16} tone="muted-foreground" />
         <Text className={cn('flex-1 text-muted-foreground', D ? 'text-xs' : 'text-sm')} numberOfLines={1} testID="item-context-summary">{summary}</Text>

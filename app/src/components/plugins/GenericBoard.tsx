@@ -153,7 +153,7 @@ function PhoneBoard({ view, onOpen, onMove }: Props) {
           {view.columns.map((c, i) => {
             const on = i === page
             return (
-              <Pressable key={c.id} onLayout={(e) => { pillX.current[i] = e.nativeEvent.layout.x }} onPress={() => { haptic('select'); setPage(i); pager.current?.setPage(i) }} className={cn('h-10 flex-row items-center gap-1.5 rounded-lg px-3', on && 'bg-muted')} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`${c.label} ${(lists[c.id] || []).length}`}>
+              <Pressable key={c.id} onLayout={(e) => { pillX.current[i] = e.nativeEvent.layout.x }} onPress={() => { haptic('select'); setPage(i); pager.current?.setPage(i) }} className={cn('h-10 flex-row items-center gap-1.5 rounded-lg px-3', on && 'bg-muted')} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${c.label} ${(lists[c.id] || []).length}`}>
                 <View className={cn('h-2 w-2 rounded-full', TONE_DOT[tone(c.tone)])} />
                 <Text className={cn('text-[13.5px] font-medium', on ? 'text-foreground' : 'text-muted-foreground')} numberOfLines={1}>{c.label}</Text>
                 <Text className={cn('text-dense tabular-nums', on ? 'text-foreground/70' : 'text-muted-foreground/80')}>{(lists[c.id] || []).length}</Text>

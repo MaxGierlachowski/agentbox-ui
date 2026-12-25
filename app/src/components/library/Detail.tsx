@@ -292,7 +292,7 @@ function Danger({ row, targets }: { row: SkillRow | McpRow; targets: LibraryTarg
           <Text className={cn('font-medium', D ? 'text-dense' : 'text-sm')}>{t('„{name}“ entfernen aus:', { name: row.name })}</Text>
           <View className="gap-1.5">
             {present.map((tg) => (
-              <Pressable key={tg.id} onPress={() => setPick(pick.includes(tg.id) ? pick.filter((x) => x !== tg.id) : [...pick, tg.id])} className="flex-row items-center gap-2" accessibilityRole="checkbox" accessibilityState={{ checked: pick.includes(tg.id) }}>
+              <Pressable key={tg.id} onPress={() => setPick(pick.includes(tg.id) ? pick.filter((x) => x !== tg.id) : [...pick, tg.id])} className="flex-row items-center gap-2" accessibilityRole="checkbox" accessibilityState={{ checked: pick.includes(tg.id) }} aria-checked={pick.includes(tg.id)}>
                 <View className={cn('h-4 w-4 items-center justify-center rounded-sm border', pick.includes(tg.id) ? 'border-destructive bg-destructive' : 'border-input dark:bg-input/30')}>{pick.includes(tg.id) && <Icon as={Check} size={12} strokeWidth={3} tone="primary-foreground" />}</View>
                 <Text className={D ? 'text-dense' : 'text-sm'}>{tg.label}</Text>
                 <Text className="shrink font-mono text-meta text-muted-foreground" numberOfLines={1}>{row.kind === 'skill' ? tg.skillsDir : tg.mcpFile}</Text>
