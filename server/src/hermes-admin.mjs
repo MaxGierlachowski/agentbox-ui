@@ -21,6 +21,7 @@
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import YAML from 'yaml';
 import { parseHermesYaml } from './library/fsutil.mjs';
 import { modelOf, PROFILE_NAME } from './hermes-profiles.mjs';
@@ -71,14 +72,14 @@ const plainJob = (j) => (j ? {
 
 export class HermesAdmin {
   /**
-   * @param {{ bin: string, homes: () => { served: string, own: string|null }, named?: (name: string) => string|null, exec?: Function, timeoutMs?: number }} o
+   * @param {{ bin: string, homes: () => { served: string, own: string|null }, named?: (name: string) => string|null, exec?: Function, timeoutMs?: number, startMs?: number }} o
    * `named`: the home of a profile by its name (Settings → Agents); `profile:<name>` addresses it.
    * `root`: the Hermes root (profile lifecycle runs there); `keep`: the profile names that are never renamed or
    * deleted (served, Ace's, default); `soulLocked`: the profiles whose SOUL.md is not written here (Ace's);
-   * `backupDir`: where a delete keeps its export.
+   * `backupDir`: where a delete keeps its export; `startMs`: how long a job started by hand may take to fail.
    */
-  constructor({ bin, homes, named = () => null, root = () => null, keep = () => [], soulLocked = () => [], backupDir = null, exec = execFile, timeoutMs = 60000 }) {
-    Object.assign(this, { bin, homes, named, root, keep, soulLocked, backupDir, exec, timeoutMs });
+  constructor({ bin, homes, named = () => null, root = () => null, keep = () => [], soulLocked = () => [], backupDir = null, exec = execFile, timeoutMs = 60000, startMs = 4000 }) {
+    Object.assign(this, { bin, homes, named, root, keep, soulLocked, backupDir, exec, timeoutMs, startMs });
   }
 
   home(profile) {
@@ -198,21 +199,22 @@ export class HermesAdmin {
   automations() {
     return this.jobs().map((j) => ({
       id: j.id, name: j.name || j.id, active: j.enabled && !j.paused, schedule: j.schedule, prompt: j.prompt ? j.prompt.slice(0, 2000) : null,
-      lastStatus: j.lastStatus, lastError: j.lastError, nextRunAt: j.nextRunAt,
+      lastStatus: j.lastStatus, lastError: j.lastError?.replace(/\bHermes( Agent)?\b/g, 'Agentbox') ?? null, nextRunAt: j.nextRunAt,
     }));
   }
 
   /**
-   * One tap in Settings → Automations. `run` works in the CLI's own process until the job is done, so nobody
-   * waits for it: the result, also a failure, comes to the inbox like that of any run.
+   * One tap in Settings → Automations. `run` works in the CLI's own process until the job is done, so we only
+   * wait to see that it started: the result, also a later failure, comes to the inbox like that of any run.
    */
   async automation(op, id) {
     const change = { pause: 'pause', resume: 'resume', run: 'run', remove: 'remove' }[op];
     if (!change) throw new AdminError('op: pause, resume, run or remove');
     const { id: job } = this.job(id);
     const done = this.run('served', ['cron', change, job], { timeoutMs: op === 'run' ? RUN_TIMEOUT_MS : this.timeoutMs });
-    if (op === 'run') done.catch((err) => console.warn(`automations: run ${job}: ${err.message}`));
-    else await done;
+    if (op !== 'run') return void (await done);
+    done.catch((err) => console.warn(`automations: run ${job}: ${err.message}`));
+    await Promise.race([done, sleep(this.startMs, undefined, { ref: false })]);
   }
 
   /**

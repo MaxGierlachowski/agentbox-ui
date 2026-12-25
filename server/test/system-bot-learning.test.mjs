@@ -49,6 +49,7 @@ test('a conversation: first turn with the post, later turns in the same session;
     talks: [
       (o, b) => { b.recordAction({ kind: 'move', cardId: 'c1', column: 'done', undoable: true }); return { sessionId: 'ace-9', text: 'Moved it. I will not ask again.' }; },
       { sessionId: 'ace-9', text: 'You are welcome.' },
+      { sessionId: 'ace-9', text: 'Gladly.' },
     ],
   });
   const about = { post: { message: 'Move it to Done?' }, cardId: 'c1', context: {} };
@@ -71,6 +72,10 @@ test('a conversation: first turn with the post, later turns in the same session;
   assert.ok(bot.status().log.some((l) => l.outcome === 'review'));
   assert.ok(bot.status().log.some((l) => l.outcome === 'conversation'));
   await assert.rejects(bot.converse('sysbot:1', '   ', about), /text required/);
+
+  await bot.converse('sysbot:1', 'Me too', { ...about, author: 'Zoë' });
+  assert.equal(calls.talks[2].prompt, '[Agentbox UI · reply to Ace]\n[Agentbox UI: written by "Zoë"]\n\nMe too');
+  assert.equal(bot.convo('sysbot:1').messages[4].author, 'Zoë');
 });
 
 test('a conversation waits for a running decision run; actions of each belong to their own', async () => {

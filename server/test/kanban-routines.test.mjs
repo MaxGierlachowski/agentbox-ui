@@ -100,13 +100,17 @@ test('kanbanActive: no tenant (default) never adds --tenant, so every task keeps
 test('automations: the paused ones too, and one tap calls the CLI for that job only, a run is not waited for', async () => {
   const served = tmp();
   fs.mkdirSync(path.join(served, 'cron'));
-  fs.writeFileSync(path.join(served, 'cron', 'jobs.json'), JSON.stringify({ jobs: [{ id: 'abc123', name: 'digest', enabled: true, paused_at: '2026-12-01T00:00:00Z', prompt: 'Sum up' }] }));
+  fs.writeFileSync(path.join(served, 'cron', 'jobs.json'), JSON.stringify({ jobs: [{ id: 'abc123', name: 'digest', enabled: true, paused_at: '2026-12-01T00:00:00Z', prompt: 'Sum up', last_error: 'Hermes stopped' }] }));
   const calls = [];
-  const a = new HermesAdmin({ bin: 'hermes', homes: () => ({ served, own: null }), exec: (bin, args, opts, cb) => { calls.push(args); if (args[1] !== 'run') cb(null, '', ''); } });
-  assert.deepEqual(a.automations().map((j) => [j.name, j.active, j.prompt]), [['digest', false, 'Sum up']]);
+  let refused = null;
+  const exec = (bin, args, opts, cb) => { calls.push(args); if (args[1] !== 'run' || refused) cb(refused, '', 'no gateway'); };
+  const a = new HermesAdmin({ bin: 'hermes', homes: () => ({ served, own: null }), exec, startMs: 20 });
+  assert.deepEqual(a.automations().map((j) => [j.name, j.active, j.prompt, j.lastError]), [['digest', false, 'Sum up', 'Agentbox stopped']]);
   await a.automation('resume', 'abc123');
   await a.automation('run', 'abc123');
   await assert.rejects(a.automation('edit', 'abc123'), /op: pause/);
   await assert.rejects(a.automation('run', 'other1'), /no cron job/);
   assert.deepEqual(calls, [['cron', 'resume', 'abc123'], ['cron', 'run', 'abc123']]);
+  refused = new Error('exit 1');
+  await assert.rejects(a.automation('run', 'abc123'), /no gateway/, 'a run that does not start says so');
 });

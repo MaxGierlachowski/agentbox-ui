@@ -929,11 +929,11 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
   const entries = outbox.forSession(id);
   for (const e of entries) {
     if (e.rowId && rows.some((r) => r.id === e.rowId)) continue;
-    // Document notes (src/documents.mjs) are in the text sent; the entry shows them as its file cards.
-    const raw = (e.attachments || []).some((a) => a.kind === 'file') ? parseUserMessage(e.text).text : e.text;
-    const c = ic ? splitContext(raw) : { text: raw, context: null };
-    const text = c.text;
-    out.push({ ...(c.context ? { context: clip(c.context, 20000) } : {}), role: 'user', text, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error } });
+    // Our own notes in front (author, label) and document notes (the entry shows those as its file cards) read
+    // as they will in the transcript.
+    const p = parseUserMessage(e.text);
+    const { text, context } = ic ? splitContext(p.text) : { text: p.text, context: null };
+    out.push({ ...(context ? { context: clip(context, 20000) } : {}), role: 'user', text, meta: p.meta, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error } });
   }
   // Waiting in Hermes' FIFO from another client (Slack, desktop app): shown, not editable here.
   const mine = new Set(entries.map((e) => e.admissionId).filter(Boolean));
@@ -1103,6 +1103,7 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   board.save();
   const lv = getLive(id);
   const busy = sessionRunning(id, row);
+  const before = { running: lv.running, activity: lv.activity };
   // Mid-turn the message waits in Hermes' queue (or joins the turn via steer): keep showing what the
   // running turn does.
   if (!busy) {
@@ -1147,6 +1148,8 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
     if (note) labels.markSent(id, note.key);
   } catch (err) {
     outbox.update(entry.id, { status: 'failed', error: err.message });
+    if (!busy) Object.assign(lv, before); // no turn started
+    pushCard(id, true);
     broadcast('reload', { id, final: false });
     throw err;
   }
@@ -2546,7 +2549,7 @@ async function replyToBotPost(id, body) {
   if (systemBot.convo(id)?.running) throw Object.assign(new Error(`${settings.systemBot.name} is still answering`), { status: 409 });
   const q = quick.get(id);
   const b = q.bot || {};
-  const about = { post: botPostContext(id), cardId: b.cardId || null, context: {} };
+  const about = { post: botPostContext(id), cardId: b.cardId || null, context: {}, author: body.author };
   if (b.cardId && !isBotPost(b.cardId)) {
     try { about.context = (await botContext(`card:${b.cardId}`, [{ cardId: b.cardId }])).context; } catch { /* the card is gone */ }
   }
@@ -2583,7 +2586,7 @@ function botThreadMessages(id) {
   const out = [botThreadMessage(q)];
   for (const m of systemBot.convo(id)?.messages || []) {
     const ts = m.at / 1000;
-    if (m.role === 'user') out.push({ key: `sysbot-msg:${m.id}`, role: 'user', text: m.text, ts });
+    if (m.role === 'user') out.push({ key: `sysbot-msg:${m.id}`, role: 'user', text: m.text, ts, ...(m.author ? { meta: [{ kind: 'author', text: m.author }] } : {}) });
     else {
       const actions = (m.actions || []).map((a) => systemBot.action(a)).filter(Boolean)
         .map(({ id: aid, kind, column, title, undoable, undone }) => ({ id: aid, kind, ...(column ? { column } : {}), title, undoable, undone: !!undone }));
