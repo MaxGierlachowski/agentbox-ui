@@ -12,6 +12,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **Settings → Memory.** What the assistant remembers about you and its own notes: read, correct, add, delete. A hint when
   it is almost full. `GET` and `POST /api/memory` (`src/memory.mjs`), closed to the agents' tools.
 - **Today.** An automation opens Settings → Automations; a failed run says so in words, a good one says nothing.
+- **Failed messages.** A message that could not be sent (Ace restarts) no longer leaves its card on *running*.
+- **Teams.** A colleague's reply to a post of Ace names them, to Ace and in the thread, and a message that waits no longer
+  shows the note about its author as text.
+- **Run now** says when an automation did not start. The monthly amount in Settings → Usage is saved once per change.
 
 ## 0.28.0 – 2026-12-25
 

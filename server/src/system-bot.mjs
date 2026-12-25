@@ -26,6 +26,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { inQuietHours } from './settings.mjs';
+import { authorNote } from './user-markers.mjs';
 import { ANSWERS, BUDGET_KINDS, BUILTIN_RULES, checkLearnedRule, IGNORE_AFTER_MS, judge, keepDoneChoices, LEARNED_CHECK, parseRuleJudge, policyLines, REACTIONS, relayCheck, ruleHash, ruleJudgePrompt, RULES_MIGRATION, STOPGAP_RULE_HASHES, verbatimRelay } from './ace-policy.mjs';
 
 export const ACTOR = 'system-bot';
@@ -1203,7 +1204,8 @@ export class SystemBot {
    * whenever it changes (the user's message, running, the answer).
    * @param {string} postId
    * @param {string} text
-   * @param {{ post?: object, context?: object, cardId?: string|null }} [about] the post and its context (first turn)
+   * @param {{ post?: object, context?: object, cardId?: string|null, author?: string|null }} [about] the post and
+   *   its context (first turn), and the colleague who writes when several people share the box
    */
   async converse(postId, text, about = {}) {
     const c = this.cfg;
@@ -1212,7 +1214,7 @@ export class SystemBot {
     if (!this.talkOne) throw Object.assign(new Error('conversations are not available'), { status: 503 });
     const convo = (this.data.convos[postId] ||= { sessionId: null, at: this.now(), messages: [] });
     if (convo.running) throw Object.assign(new Error(`${c.name} is still answering`), { status: 409 });
-    convo.messages.push({ id: crypto.randomUUID(), role: 'user', text: t, at: this.now() });
+    convo.messages.push({ id: crypto.randomUUID(), role: 'user', text: t, at: this.now(), ...(about.author ? { author: about.author } : {}) });
     convo.running = true;
     convo.error = null;
     this.#trimConvos();
@@ -1223,9 +1225,10 @@ export class SystemBot {
     this.running = { runId, key: `convo:${postId}`, cardId: about.cardId || null, convo: postId, origin: { conversation: clip(about.post?.message || '', 400), userSaid: clip(t, 800) } };
     try {
       const first = !convo.sessionId;
+      const said = `${about.author ? authorNote(about.author) : ''}${t}`;
       const prompt = first
-        ? buildConversationPrompt({ name: c.name, autonomy: c.autonomy, post: about.post, context: about.context, rules: this.data.rules, text: t, sources: this.#sources(), helpers: this.#helpers(), projects: this.#projects() })
-        : conversationTurn(c.name, t);
+        ? buildConversationPrompt({ name: c.name, autonomy: c.autonomy, post: about.post, context: about.context, rules: this.data.rules, text: said, sources: this.#sources(), helpers: this.#helpers(), projects: this.#projects() })
+        : conversationTurn(c.name, said);
       const { model, provider } = this.settings().models.systemBot || {};
       const res = await this.talkOne({ postId, sessionId: convo.sessionId, prompt, transcript: convo.messages, about, title: `${c.name} · ${clip(about.post?.message || t, 60)}`, ...(model && provider ? { model, provider } : {}), runId });
       if (res?.sessionId) convo.sessionId = res.sessionId;
