@@ -193,10 +193,13 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
     const bad = o && (o.status === 'lost' || o.status === 'failed')
     const reply = m.meta?.find((x) => x.kind === 'reply')
     const origin = m.meta?.find((x) => x.kind === 'origin')
+    // A colleague who shares the box; the owner's own messages carry no name.
+    const author = m.meta?.find((x) => x.kind === 'author')
     // The handoff note of a bot label (ADR 0038): one line, the note itself went to Hermes only.
     const handoff = m.meta?.find((x) => x.kind === 'label')
     return (
       <View className="items-end">
+        {author && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="message-author">{author.text}</Text>}
         {(reply || origin) && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1}>{reply ? `↳ ${reply.text}` : t('via {where}', { where: origin!.text })}</Text>}
         {handoff && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="handoff-note">{t('Label {name}: an den Bot übergeben', { name: handoff.text })}</Text>}
         {m.steer && !o && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="steer-note">{t('gesendet, während der Agent arbeitete')}</Text>}

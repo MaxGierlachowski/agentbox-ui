@@ -5,6 +5,15 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.27.0 – 2026-12-25
+
+**Backend changed.**
+
+- **Ace knows who is writing.** On a box a team shares, a colleague's message carries their name: Ace answers them, not
+  the owner, and the chat shows who wrote it (hosted boxes from agentbox 0.1.0-rc.12 on, header `X-Agentbox-Member`).
+- **Starts faster in the browser.** The start bundle is 17 percent smaller (964 instead of 1157 KB): the demo's sample data
+  loads on demand. The logo shows while it loads, not a blank page.
+
 ## 0.26.0 – 2026-12-25
 
 **Backend changed.**

@@ -37,7 +37,7 @@ import { Push } from './src/push.mjs';
 import { parseNotify, readNotifyBody } from './src/notify.mjs';
 import { cachedModelOptions, modelChoice, pickerOptions } from './src/models.mjs';
 import { Automations } from './src/automations.mjs';
-import { BOT_REPLY_CLOSE, BOT_REPLY_OPEN, parseUserMessage, previewOf } from './src/user-markers.mjs';
+import { authorNote, BOT_REPLY_CLOSE, BOT_REPLY_OPEN, parseUserMessage, previewOf } from './src/user-markers.mjs';
 import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
 import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, NO_REPORT, parseAction } from './src/system-bot.mjs';
@@ -1064,7 +1064,7 @@ artifacts.on('change', (ids) => {
 });
 
 // ---------- sending ----------
-async function sendPrompt(id, { text = '', images = [], audio = null, files = [] }) {
+async function sendPrompt(id, { text = '', images = [], audio = null, files = [], author = null }) {
   const row = store.getSession(id);
   const afterMsgId = row?.last_msg_id || 0;
   const attachments = [];
@@ -1113,7 +1113,8 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   delete board.data.overrides[id];
   // A card whose label names a bot: the main assistant is told once to read the task and delegate it (ADR 0038).
   const note = labels.handoffNote(id);
-  const sent = `${note ? note.text : ''}${body || t('seeAttachment')}`;
+  const by = author && !body.trimStart().startsWith('/') ? authorNote(author) : '';
+  const sent = `${note ? note.text : ''}${by}${body || t('seeAttachment')}`;
   // Kept until Hermes writes the message to the transcript (mid-turn messages land there late, or never).
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
   const entry = outbox.add(id, { text: sent, afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
@@ -1227,7 +1228,7 @@ function botProjects() {
   return { current, missing: current ? null : own, list };
 }
 
-async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider, project = DEFAULT_PROJECT, label = null }) {
+async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider, project = DEFAULT_PROJECT, label = null, author = null }) {
   const stamp = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const base = clip(String(title || text || files?.[0]?.name || t('voiceTitle')).replace(/^TEST\b\s*[·:]?\s*/i, ''), 40);
   const finalTitle = test ? `TEST · ${base} · ${stamp}` : title || undefined;
@@ -1241,7 +1242,7 @@ async function startSession({ title, text, images = [], audio = null, files = []
   board.save();
   pushCard(id, true); // shows up in "New Task" first
   // Submit right after so the card visibly travels New Task -> Doing.
-  setTimeout(() => sendPrompt(id, { text, images, audio, files }).catch((err) => {
+  setTimeout(() => sendPrompt(id, { text, images, audio, files, author }).catch((err) => {
     getLive(id).activity = `⚠️ ${err.message}`;
     getLive(id).running = false;
     pushCard(id, true);
@@ -1368,24 +1369,24 @@ function quickFeed({ limit, before }) {
 }
 
 // One message = one session: marked before its first turn, so no poll ever shows it as a board card.
-async function startQuick({ text = '', images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT }) {
+async function startQuick({ text = '', images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT, author = null }) {
   const cwd = projects.cwdFor(project); // the chat runs in the project's folder; the Chat tab stays one feed
   const { id } = await gateway.createSession({ ...chatModel({ model, provider }), ...(cwd ? { cwd } : {}) });
   if (project !== DEFAULT_PROJECT) { board.data.cardProject[id] = project; board.save(); }
   quick.add(id, { text: String(text || '').slice(0, 4000) });
-  try { await sendPrompt(id, { text, images, audio, files }); } catch (err) {
+  try { await sendPrompt(id, { text, images, audio, files, author }); } catch (err) {
     // Stays in the feed with the message marked as failed ("send again" in the thread).
     console.warn(`quick ${id}: ${err.message}`);
   }
   return id;
 }
 
-async function startDraft(draftId) {
+async function startDraft(draftId, author = null) {
   const d = board.data.drafts[draftId];
   if (!d) throw new Error('draft not found');
   const loadMedia = (m) => m && { type: m.type, name: m.name, data: fs.readFileSync(board.mediaPath(...m.url.split('/').slice(-2).map(decodeURIComponent))).toString('base64') };
   const files = (d.files || []).map((f) => ({ name: f.name, type: f.type, path: path.join(board.mediaDir, f.rel) }));
-  const id = await startSession({ title: d.title, text: d.text, test: d.test, ...modelChoice(d), project: d.project || DEFAULT_PROJECT, images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio), files });
+  const id = await startSession({ title: d.title, text: d.text, test: d.test, ...modelChoice(d), project: d.project || DEFAULT_PROJECT, images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio), files, author });
   labels.move(draftId, id);
   delete board.data.drafts[draftId];
   snoozes.clear(draftId);
@@ -2711,6 +2712,10 @@ function proxyUser(req) {
   if (typeof given !== 'string' || !given || !user) return null;
   return crypto.timingSafeEqual(sha256(given), PROXY_SECRET_HASH) ? user.slice(0, 120) : null;
 }
+/** The colleague who asks, when it is not the owner: the proxy sends the name URL encoded. */
+function proxyMember(req) {
+  try { return decodeURIComponent(String(req.headers['x-agentbox-member'] || '')).trim().slice(0, 60) || null; } catch { return null; }
+}
 function authorized(req, url) {
   // The MCP server (`agentbox-ui mcp`) on this machine, in every auth mode; mcpAllowed() limits what it may call.
   if (isLocal(req) && sameSecret(bearer(req), MCP_TOKEN)) return { via: 'mcp' };
@@ -2721,7 +2726,7 @@ function authorized(req, url) {
     if (!user) return null;
     // X-Agentbox-Via: how the request reached the proxy (browser session, a paired device over iroh, …).
     const via = String(req.headers['x-agentbox-via'] || '').trim().slice(0, 40);
-    return { via: 'proxy', user, proxyVia: via || null };
+    return { via: 'proxy', user, proxyVia: via || null, member: proxyMember(req) };
   }
   const rid = irohId(req);
   if (rid) {
@@ -2932,7 +2937,7 @@ const server = http.createServer(async (req, res) => {
     if (auth.device) deviceConns.track(auth.device.id, req, res);
     renewDevice(req, res, auth);
     // Who did something, for logs and inbox entries: the paired device, the proxy's user, "token" or "mcp".
-    const actor = auth.device?.name || auth.user || auth.via;
+    const actor = auth.device?.name || auth.member || auth.user || auth.via;
     // The MCP token (ADR 0031): the board tools' routes only, text-only bodies.
     if (auth.via === 'mcp') {
       if (!mcpAllowed(req.method, p)) return send(res, 403, { error: 'not available to the MCP token' });
@@ -3332,7 +3337,7 @@ const server = http.createServer(async (req, res) => {
       if (!String(body.text || '').trim() && !body.images?.length && !body.audio && !body.files?.length) return send(res, 400, { error: 'empty message' });
       const bad = checkFiles(body.files);
       if (bad) return send(res, bad.status, { error: bad.message });
-      const id = await startQuick({ ...body, project: toolProject(toolToken || typeof body.project === 'string' ? body.project : null, auth.via === BOT_ACTOR).id });
+      const id = await startQuick({ ...body, author: auth.member, project: toolProject(toolToken || typeof body.project === 'string' ? body.project : null, auth.via === BOT_ACTOR).id });
       const card = cardById(id);
       if (!card) return send(res, 502, { error: 'Agentbox did not create the session' });
       const item = quickItem(card);
@@ -3641,7 +3646,7 @@ const server = http.createServer(async (req, res) => {
       if (bad) return send(res, bad.status, { error: bad.message });
       const place = { project: toolToken ? toolProject(body.project, auth.via === BOT_ACTOR).id : typeof body.project === 'string' && body.project ? body.project : DEFAULT_PROJECT, label: typeof body.label === 'string' && body.label ? body.label : null };
       if (body.draft) return send(res, 200, { session: createDraft({ title: body.title || '', text: body.text || '', test: !!body.test, images: body.images || [], audio: body.audio || null, files: body.files || [], ...modelChoice(body), ...place }) });
-      const id = await startSession({ ...body, ...place });
+      const id = await startSession({ ...body, ...place, author: auth.member });
       return send(res, 200, { session: cardById(id) });
     }
 
@@ -3697,7 +3702,7 @@ const server = http.createServer(async (req, res) => {
       if (isBotPost(id)) {
         if (toolToken) return send(res, 403, { error: 'posts of the system bot are answered by people' });
         if (!quick.has(id)) return send(res, 404, { error: 'not found' });
-        try { return send(res, 200, await replyToBotPost(id, body)); } catch (err) { return send(res, err.status || 502, { error: err.message }); }
+        try { return send(res, 200, await replyToBotPost(id, { ...body, author: auth.member })); } catch (err) { return send(res, err.status || 502, { error: err.message }); }
       }
       if (id.startsWith('draft:')) {
         const d = board.data.drafts[id];
@@ -3706,12 +3711,12 @@ const server = http.createServer(async (req, res) => {
           const file = saveDocument(board.mediaDir, id, f);
           (d.files ||= []).push({ type: f.type, name: path.basename(file), rel: path.relative(board.mediaDir, file) });
         }
-        const newId = await startDraft(id);
+        const newId = await startDraft(id, auth.member);
         return send(res, 200, { session: cardById(newId) });
       }
       let sent;
       try {
-        sent = await sendPrompt(id, body);
+        sent = await sendPrompt(id, { ...body, author: auth.member });
       } catch (err) {
         // The message stays in the thread as failed, with "send again".
         return send(res, 502, { error: err.message, session: cardById(id), ...threadMessagesPage(id) });
@@ -3764,7 +3769,7 @@ const server = http.createServer(async (req, res) => {
       if (!['auto', 'new', 'doing', 'waiting', 'done'].includes(column)) return send(res, 400, { error: 'bad column' });
       if (id.startsWith('draft:')) {
         if (column === 'doing') {
-          const newId = await startDraft(id);
+          const newId = await startDraft(id, auth.member);
           return send(res, 200, { session: cardById(newId), replaced: id });
         }
         if (column === 'done') {

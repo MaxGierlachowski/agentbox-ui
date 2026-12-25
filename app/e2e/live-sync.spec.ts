@@ -128,3 +128,18 @@ test('a box whose setup was skipped says that Ace has no AI and leads to the set
   await expect(page.getByTestId('board-empty')).toBeVisible({ timeout: 20_000 })
   await expect(banner).toHaveCount(0)
 })
+
+test('a message of a colleague shows their name, the owner\'s does not', async ({ page }) => {
+  const text = (role: string, id: number, body: string, meta: object[] = []) => ({ id, role, text: body, ts: 1_766_640_000 + id, attachments: [], meta })
+  await page.route('**/api/sessions/*', async (route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!)
+    const { sessions } = await (await fetch(`${backend!.origin}/api/sessions`)).json()
+    const messages = [text('user', 1, 'Is the report ready?', [{ kind: 'author', text: 'Zoë Berger' }]), text('assistant', 2, 'Yes, Zoë.'), text('user', 3, 'Send it to me too.')]
+    await route.fulfill({ json: { session: sessions.find((s: { id: string }) => s.id === id), messages, hasMore: false } })
+  })
+  const server = await liveBoard(page)
+  await page.getByText(server.title).first().click()
+  await expect(page.getByText('Send it to me too.')).toBeVisible()
+  await expect(page.getByTestId('message-author')).toHaveText(['Zoë Berger'])
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/message-author.png` })
+})
