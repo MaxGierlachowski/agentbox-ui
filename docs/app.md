@@ -53,7 +53,7 @@ stay unchanged.
 ## Build (Android)
 
 Requirements (all installed / checked by `scripts/bootstrap.sh --mobile`, versions in
-[development.md](development.md)): Node 24, JDK 17, Android SDK (platform 37, build-tools 37), NDK
+[development.md](development.md)): Node 24, JDK 21, Android SDK (platform 37, build-tools 37), NDK
 27.1 (React Native) and 28.2 (iroh library), Rust from `rust-toolchain.toml` via rustup, `cargo-ndk`.
 
 ```bash

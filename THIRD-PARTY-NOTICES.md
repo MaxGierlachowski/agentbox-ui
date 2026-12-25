@@ -184,7 +184,7 @@ Play Core Software Development Kit Terms of Service (https://developer.android.c
 - @jsamr/counter-style 2.0.2 (app)
 - @jsamr/react-native-li 2.3.1 (app)
 - @modelcontextprotocol/sdk 1.32.2 (server)
-- @mxgi/app-kit 0.1.0 (app)
+- @mxgi/app-kit 0.2.0 (server, app)
 - @napi-rs/canvas 1.2.0 (app)
 - @napi-rs/canvas-darwin-arm64 1.2.0 (app)
 - @noble/ciphers 2.4.0 (server)

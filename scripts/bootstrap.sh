@@ -2,7 +2,7 @@
 # One command from a fresh clone to a working setup (macOS; Linux for backend + web).
 #
 #   scripts/bootstrap.sh              backend + web app: Node, npm ci (root and app/), iroh-gateway, checks, tests, build
-#   scripts/bootstrap.sh --mobile     + the app's toolchain (JDK 17, Android SDK/NDK, Rust, cargo-ndk,
+#   scripts/bootstrap.sh --mobile     + the app's toolchain (JDK 21, Android SDK/NDK, Rust, cargo-ndk,
 #                                       Xcode/CocoaPods on macOS) and the iroh library for Android/iOS
 #   scripts/bootstrap.sh --start      afterwards start the backend and the app's dev server
 #   --yes                             install missing tools with Homebrew / sdkmanager / rustup without asking
@@ -84,13 +84,13 @@ fi
 
 # ---------- mobile app ----------
 if [[ $MOBILE == 1 ]]; then
-  step "JDK 17"
+  step "JDK 21"
   if [[ -z "${JAVA_HOME:-}" || ! -x "${JAVA_HOME:-}/bin/java" ]]; then
-    JAVA_HOME="$( (/usr/libexec/java_home -v 17 2>/dev/null) || ls -d "$HOME"/Library/Java/JavaVirtualMachines/*17*/Contents/Home 2>/dev/null | head -1 || true)"
+    JAVA_HOME="$( (/usr/libexec/java_home -v 21 2>/dev/null) || ls -d "$HOME"/Library/Java/JavaVirtualMachines/*21*/Contents/Home 2>/dev/null | head -1 || true)"
   fi
   if [[ -z "$JAVA_HOME" || ! -x "$JAVA_HOME/bin/java" ]]; then
-    brew_install --cask temurin@17
-    JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+    brew_install --cask temurin@21
+    JAVA_HOME="$(/usr/libexec/java_home -v 21)"
   fi
   export JAVA_HOME
   ok "$("$JAVA_HOME/bin/java" -version 2>&1 | head -1)"

@@ -1,0 +1,4 @@
+Die erste Version in den Stores.
+• Demo-Modus: Tipp auf dem ersten Bildschirm auf „Demo ansehen“ und probier die App mit Beispieldaten aus – ganz ohne Backend
+• Fit für die Stores: Datenschutz-Manifest, nur die Berechtigungen, die die App wirklich braucht, klarere Einstellungen für Benachrichtigungen und Hintergrund
+• Die Demo lässt sich jederzeit beenden, danach koppelst du dein eigenes Backend

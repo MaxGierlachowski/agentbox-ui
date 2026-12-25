@@ -1,0 +1,38 @@
+name: Store listing
+
+# Started by hand: brings App Store Connect and Google Play to the texts and pictures in store/ (the folder is explained in
+# https://github.com/MaxGierlachowski/app-kit/tree/main/actions/store-listing). Only sends what differs, selects no build
+# and submits nothing for review. The dry run changes nothing and lists what would change.
+on:
+  workflow_dispatch:
+    inputs:
+      platforms: { description: Which stores, type: choice, options: [all, ios, android], default: all }
+      only: { description: What, type: choice, options: [all, texts, screenshots], default: all }
+      dry-run: { description: Only show what would change, type: boolean, default: true }
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-listing
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: app
+        run: echo "version=$(jq -r .version app/version.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: MaxGierlachowski/app-kit/actions/store-listing@v0.2.0
+        with:
+          platforms: ${{ inputs.platforms }}
+          only: ${{ inputs.only }}
+          dry-run: ${{ inputs.dry-run }}
+          version: ${{ steps.app.outputs.version }}
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}
+          service-account: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}

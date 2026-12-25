@@ -72,7 +72,7 @@ release. Pre-releases of the desktop app up to 0.4.0 were tagged `desktop-spike-
 | Decision | Where | Why it is permanent |
 |---|---|---|
 | **App id** (`AGENTBOX_UI_APP_ID`, e.g. `com.example.hermesui`) | `app/.env` | Play package names and iOS bundle ids are permanent once uploaded. A different id is a different app: users reinstall, reviews and installs start from zero. Use reverse DNS of a domain you own. The default `app.hermesui.mobile` is fine for local builds, but you do not own `hermesui.app`. |
-| **Store name** | `AGENTBOX_UI_APP_NAME`, `store/listing/*.md` | The name can change later, but the first one shapes the listing. See [Naming](#naming). |
+| **Store name** | `AGENTBOX_UI_APP_NAME`, `store/metadata/ios/*/name.txt`, `store/metadata/android/*/title.txt` | The name can change later, but the first one shapes the listing. See [Naming](#naming). |
 | **Upload key** | `app/.secrets/` | Updates must be signed with it. With Play App Signing a lost upload key can be reset through Google support, but the old key is still what installed APKs outside Play check. Back it up now ([secrets-and-state.md](secrets-and-state.md)). |
 
 Changing the app id later also means the sideloaded APKs (the `mobile-app-v0.x` / `app-v0.x` pre-releases) cannot update
@@ -98,7 +98,7 @@ to the store version: uninstall them first.
 
 **Recommendation:** an own product name as the title, "for Hermes Agent" only in the subtitle /
 short description, and in every listing: *"Unofficial client. Not affiliated with or endorsed by Nous
-Research."* (already in `store/listing/`). Check the name in the USPTO, EUIPO (TMview) and WIPO
+Research."* (already in `store/metadata/`). Check the name in the USPTO, EUIPO (TMview) and WIPO
 databases before you settle on it. Renaming the repo or the app is a separate decision.
 
 ## 1. Accounts
@@ -230,13 +230,13 @@ eas submit -p android --profile production         # needs the Play service acco
 ### Google Play
 
 1. Play Console → your app → **Test and release → Internal testing** → create release → upload
-   `dist/agentbox-ui-<v>-<b>.aab` → release notes from `store/listing/*.md`.
+   `dist/agentbox-ui-<v>-<b>.aab` → release notes from `store/metadata/ios/<locale>/release_notes.txt`.
 2. **App content** (all required before review): privacy policy URL
    (`https://<you>.github.io/agentbox-ui/privacy/`), app access (→ `store/review-notes.md`: "Try the
    demo" needs no login), ads: no, content rating questionnaire, target audience (18+ or 13+; not for
    children), data safety (→ `store/play/data-safety.md`), government app: no, financial features: no,
    health: no, **foreground service permissions** (→ `store/play/foreground-service.md`, with the video).
-3. **Store listing**: texts from `store/listing/`, icon `store/graphics/icon-512.png`, feature graphic
+3. **Store listing**: texts from `store/metadata/android/`, icon `store/graphics/icon-512.png`, feature graphic
    `store/graphics/feature-graphic.png`, phone + tablet screenshots `store/screenshots/` (or run the Store listing workflow).
 4. Closed testing (personal accounts): a track with ≥ 12 testers (a Google Group or e-mail list),
    14 days continuously opted in, then **Apply for production**.
@@ -254,7 +254,7 @@ eas submit -p android --profile production         # needs the Play service acco
    `store/apple/app-privacy.md`.
 4. Archive in Xcode → Distribute App → App Store Connect (or Transporter) → **TestFlight**: internal
    testers (up to 100, no review) right away; external testers after a short beta review.
-5. **App Review**: review notes from `store/review-notes.md`. The app needs a self-hosted backend, so
+5. **App Review**: review notes from `store/metadata/ios/review_notes.txt`. The app needs a self-hosted backend, so
    reviewers use **Try the demo** on the first screen. Guideline 2.1 says a demo mode "in lieu of a
    demo account" needs Apple's prior approval: ask in the notes (text prepared), and be ready to offer
    a demo backend if they insist.
@@ -262,17 +262,16 @@ eas submit -p android --profile production         # needs the Play service acco
 ### Store listing upload
 
 The texts, screenshots and graphics in `store/` are uploaded by the manual workflow **Store listing**
-(`.github/workflows/store-listing.yml`, choose store, `all`/`texts`/`screenshots`, optional dry run):
-`store/scripts/upload-appstore.mjs` fills the App Store version that is being prepared (creates it if there
-is none: version string from `app/version.json`), app information, categories, content rights, age rating
-and App Review information; `store/scripts/upload-play.mjs` saves the Play listing (texts, contact, icon,
-feature graphic, phone screenshots) in one edit. Settings that are not texts are in `store/store.json`.
-Screenshots go in `store/screenshots/<device>/<locale>/` (light ones first, then by name); a locale
-without a folder keeps what the store has. The manual workflow **Store screenshots** takes them from the real app
-in its demo mode (simulators and an Android emulator, every locale, light and dark) and leaves them as an
-artifact in that layout. Neither script selects a build, submits for review or
-touches a release track. Not covered by the APIs and done in the browser: App Privacy (Apple), App
-content (Play), export compliance documentation (Apple).
+(`.github/workflows/store.yml`: store, `all`/`texts`/`screenshots`, and a dry run, which is the default). It uses the
+action [`store-listing`](https://github.com/MaxGierlachowski/app-kit/tree/main/actions/store-listing) of app-kit, whose
+README explains the folder; it only sends what differs. For Apple it fills the version that is being prepared (creates it
+if there is none: version string from `app/version.json`), app information, categories, content rights, age rating and App
+Review information; for Google Play it saves texts, contact, icon, feature graphic and phone screenshots in one edit.
+Settings that are not texts are in `store/store.json`. Screenshots go in `store/screenshots/<device>/<locale>/` (by name,
+`dark-…` last); a locale without a folder keeps what the store has. The manual workflow **Store screenshots** takes them
+from the real app in its demo mode (simulators and an Android emulator, every locale, light and dark) and leaves them as an
+artifact in that layout. The upload selects no build, submits nothing for review and touches no release track. Not covered
+by the APIs and done in the browser: App Privacy (Apple), App content (Play), export compliance documentation (Apple).
 
 ## 6. Store-specific details
 

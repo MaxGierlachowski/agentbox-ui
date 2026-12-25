@@ -24,8 +24,8 @@ Offer two mechanisms that can be used together:
    - Other modes: "always" (more battery) and "off".
    - Finished turns and new approvals arrive as local notifications; a tap opens the thread.
 2. **FCM (optional).** The app registers its FCM token at `POST /api/push/native`. The backend
-   (`server/src/push-fcm.mjs`) sends through the FCM HTTP v1 API with a self-signed OAuth JWT, no extra
-   dependency, and uses the same per-device settings as Web Push. It is enabled only when the app is
+   (`server/src/push-fcm.mjs`) sends through the FCM HTTP v1 API with a self-signed OAuth JWT (since
+   0.23 by `createFcm` of `@mxgi/app-kit`), and uses the same per-device settings as Web Push. It is enabled only when the app is
    built with `GOOGLE_SERVICES_JSON` and the backend has `AGENTBOX_UI_FCM_SERVICE_ACCOUNT`.
 
 ## Consequences

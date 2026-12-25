@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@mxgi/app-kit": "https://github.com/MaxGierlachowski/app-kit/releases/download/v0.2.0/mxgi-app-kit-0.2.0.tgz",
     "qrcode": "^1.5.4",
     "smol-toml": "1.9.1",
     "web-push": "4.0.0",

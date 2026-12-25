@@ -1,0 +1,4 @@
+First release in the stores.
+• Demo mode: tap "Try the demo" on the first screen to explore the app with sample data, no backend needed
+• Ready for the stores: privacy manifest, only the permissions the app needs, clearer notification and background settings
+• Exit the demo at any time and pair with your own backend

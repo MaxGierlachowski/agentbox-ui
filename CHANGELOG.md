@@ -102,6 +102,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **Shared logic comes from `@mxgi/app-kit`** ([app-kit](https://github.com/MaxGierlachowski/app-kit), MIT): the queue of the
   usage data, the client of the support chat and the update prompts, the same code as in the maintainer's other apps.
   Nothing changes for users, and saved answers stay.
+- **More of it in `@mxgi/app-kit` 0.2.0**: sending through Firebase, the limit for wrong passwords, building and signing for
+  iPhone, uploading the store listing. The texts for the stores are now plain files in `store/metadata/`
+  ([store/README.md](store/README.md)). The secret `IOS_PROFILE` is no longer used; the profile comes from Apple.
+- **Backend: the limit for wrong passwords cannot be dodged with a made-up address.** Behind a proxy it counts by the address
+  that the nearest proxy reports, not by whatever `X-Forwarded-For` starts with.
+- iOS: the privacy manifest names the data the app collects. Builds need JDK 21 instead of 17.
 
 ## 0.22.0 – 2026-12-24
 

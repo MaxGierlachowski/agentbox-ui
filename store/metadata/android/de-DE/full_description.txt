@@ -1,0 +1,45 @@
+Dein Assistent Ace arbeitet auf deinem Rechner. Mit dieser App hast du ihn auch unterwegs im Blick. Jeder Chat ist eine Karte auf einem Kanban-Board, das sich live aktualisiert. Du liest mit, beantwortest Rückfragen und gibst Befehle frei, ohne an den Schreibtisch zu müssen.
+
+Das hier ist ein unabhängiges Open-Source-Projekt.
+
+SO FUNKTIONIERT ES
+Auf deinem Rechner läuft neben deinem Agent das quelloffene Backend. Die App koppelst du einmal per QR-Code, danach verbindet sie sich Ende-zu-Ende-verschlüsselt über iroh (Peer-to-Peer-QUIC): direkt, wenn es geht, sonst über ein Relay, das nur verschlüsselte Daten weiterreicht. Kein Konto, kein Cloud-Dienst des Entwicklers, kein offener Port auf deinem Rechner.
+
+DAS BOARD
+• Jeder Chat ist eine Karte – egal ob vom Desktop, aus Slack, von Cron-Jobs, aus der CLI oder aus der App
+• Spalten New Task, Doing, Waiting und Done, live aktualisiert
+• Zwischen den Spalten wischen, zum Aktualisieren ziehen, sofort sehen, welcher Chat auf dich wartet
+
+CHATS
+• Antworten erscheinen Wort für Wort, während Ace schreibt
+• Markdown, Codeblöcke, Tool-Aufrufe, Bilder und Sprachnachrichten
+• Neue Chats starten und antworten – mit Text, Fotos aus der Mediathek oder der Kamera oder per Sprachnachricht
+• Einen laufenden Durchgang stoppen
+
+FREIGABEN UND RÜCKFRAGEN
+• Befehle freigeben oder ablehnen, die Ace ausführen will (einmal, für die Sitzung, immer)
+• Rückfragen mit den angebotenen Optionen oder freiem Text beantworten
+• Eine Inbox sammelt alle offenen Anfragen aus allen Chats, dazu einen Verlauf
+
+CODING-AGENTEN
+• Die Paseo-Coding-Agenten eines Chats sehen, mit Transkripten zum Mitlesen
+• Ihre Berechtigungsanfragen direkt aus der Inbox beantworten
+
+GEMACHT FÜRS HANDY
+• Volltextsuche über alle Chats
+• Offline-Cache: Der letzte Stand ist sofort da, auch ohne Verbindung
+• Hell und dunkel, Deutsch und Englisch
+• Android: Text oder Bilder aus anderen Apps teilen und damit einen Chat starten
+• Benachrichtigungen für fertige Antworten und neue Anfragen, solange die App läuft; unter Android auf Wunsch auch im Hintergrund über eine dezente Daueranzeige
+
+OHNE BACKEND AUSPROBIEREN
+Tipp auf dem ersten Bildschirm auf „Demo ansehen“. Die Demo zeigt Beispiel-Chats, eine Freigabe, eine Rückfrage, Coding-Agenten und die Inbox und spielt eine Antwort ab, wenn du eine Nachricht schickst. Die Beispieldaten verlassen dein Gerät nie.
+
+DATENSCHUTZ
+Keine Werbung, kein Tracking – und der Entwickler bekommt nur, was du selbst in den Support-Chat schreibst, und Nutzungsdaten unter einer Zufallsnummer, wenn du zustimmst (nie deine Chats). Chats, Bilder und Sprachnachrichten gehen nur zwischen deinem Handy und deinem eigenen Backend hin und her, Ende-zu-Ende-verschlüsselt.
+
+WAS DU BRAUCHST
+• Agentbox auf deinem eigenen Rechner oder Server: das kostenlose, quelloffene Backend (MIT-Lizenz) von der GitHub-Seite des Projekts und der Agent, mit dem es arbeitet
+• Ein paar Minuten für die Einrichtung; die Anleitung auf GitHub führt dich durch
+
+Open Source unter der MIT-Lizenz. Fehlermeldungen und Beiträge sind auf GitHub willkommen.

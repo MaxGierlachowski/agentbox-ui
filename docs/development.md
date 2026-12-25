@@ -27,7 +27,7 @@ Pinned in the repo; `bootstrap.sh` checks or installs them.
 |---|---|---|---|
 | Node.js | 24.20.0 (≥ 24 works) | `.nvmrc`, `.node-version`, `mise.toml` | mise, nvm or fnm |
 | npm | the one bundled with Node 24 (11.x) | — | — |
-| JDK | 17 (Temurin) | `mise.toml`, `Brewfile` | `brew install --cask temurin@17` |
+| JDK | 21 (Temurin) | `mise.toml`, `Brewfile` | `brew install --cask temurin@21` |
 | Android SDK | platform 37 (compileSdk), build-tools 37.0.0, platform-tools | `scripts/bootstrap.sh` | Android Studio or `brew install --cask android-commandlinetools` |
 | Android NDK | 27.1.12297006 (React Native) and 28.2.13676358 (iroh library) | `scripts/bootstrap.sh` | `sdkmanager "ndk;…"` |
 | Rust | 1.100.0, targets `aarch64-linux-android`, `x86_64-linux-android`, `aarch64-apple-ios`, `aarch64-apple-ios-sim` | `app/modules/expo-iroh/rust/rust-toolchain.toml` | rustup (`brew install rustup`); installs the pin on first use |

@@ -15,7 +15,7 @@ const CODE = ['app/src', 'shared', 'server/src', 'server/plugins', 'server/bin',
 /** Resources without comments that could trip the check: read as plain text. */
 const TEXT = [
   'app/locales', 'app/public', 'automotive/app/src/main/res', 'desktop-app/src-tauri/tauri.conf.json',
-  'server/plugins', 'store/listing', 'store/graphics/src',
+  'server/plugins', 'store/metadata/ios/de-DE', 'store/metadata/ios/en-US', 'store/metadata/android', 'store/graphics/src',
 ]
 /** Literals that are no text for a user: `file: literal`. */
 const ALLOWED = new Set(['server/src/hermes-ws.mjs: X-Hermes-Gateway-Ticket'])
@@ -49,7 +49,7 @@ test('string literals and JSX text of the app and the backend', () => {
 })
 
 test('manifests, plugin descriptions, native strings and store listings', () => {
-  const hits = TEXT.flatMap((dir) => files(dir, /\.(json|xml|html|webmanifest|md)$/)).flatMap((name) =>
+  const hits = TEXT.flatMap((dir) => files(dir, /\.(json|xml|html|webmanifest|md|txt)$/)).flatMap((name) =>
     fs.readFileSync(path.join(ROOT, name), 'utf8').split('\n')
       .flatMap((line, i) => (WORD.test(line) ? [`${name}:${i + 1}: ${line.trim().slice(0, 160)}`] : [])))
   assert.deepEqual(hits, [], 'say Agentbox (the product) or Ace (the assistant)')
