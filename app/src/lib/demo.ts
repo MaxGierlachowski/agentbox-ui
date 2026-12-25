@@ -86,7 +86,7 @@ function build(): Data {
     s('demo-logs', { title: L('Check the staging deploy logs', 'Logs vom Staging-Deploy prüfen'), column: 'doing', autoColumn: 'doing', running: true, activity: 'grep -r "ERROR" logs/', source: 'cli', updatedAt: T - 60 }),
     s('demo-weekly', { title: L('Summarise the week for the team', 'Wochenbericht für das Team zusammenfassen'), activity: L('💬 Done: the summary is in the thread', '💬 Fertig: Bericht steht im Thread'), updatedAt: T - 1800 }),
     s('demo-idea', { title: L('Idea: test the onboarding email', 'Idee: Onboarding-Mail testen'), column: 'new', autoColumn: 'new', draft: true, messageCount: 0, updatedAt: T - 7200 }),
-    s('demo-invoices', { title: L('Export last month’s invoices', 'Rechnungen vom letzten Monat exportieren'), column: 'done', autoColumn: 'done', override: true, updatedAt: T - 86400, messageCount: 12 }),
+    s('demo-invoices', { title: L('Export last month’s invoices', 'Rechnungen vom letzten Monat exportieren'), column: 'done', autoColumn: 'done', override: true, updatedAt: T - 86400, messageCount: 6 }),
     s('demo-daily', { title: L('Daily summary', 'Tägliche Zusammenfassung'), column: 'done', autoColumn: 'done', source: 'cron', updatedAt: T - 40000, messageCount: 3 }),
     s(DEMO_FILES_SESSION, { title: L('Q3 Lighthouse report for the landing page', 'Lighthouse-Bericht Q3 für die Landingpage'), activity: L('💬 Done: the report is attached', '💬 Fertig: Bericht hängt an'), source: 'desktop', updatedAt: T - 900, messageCount: 4 }),
   ]
@@ -118,6 +118,14 @@ function build(): Data {
     { id: 3, key: '3:1', role: 'agent', ts: T - 370, text: '', agent: { action: 'create', ref: subChroma.id, agentId: subChroma.id, title: subChroma.title, provider: 'hermes', kind: 'subagent' } },
   ])
   messages.set(DEMO_FILES_SESSION, demoFileMessages(T, L))
+  messages.set('demo-invoices', [
+    { id: 1, role: 'user', ts: T - 86900, text: L('Export last month’s invoices as a CSV file.', 'Exportier die Rechnungen vom letzten Monat als CSV-Datei.') },
+    { id: 2, role: 'tool', ts: T - 86800, toolName: 'tool_describe', text: '{"name": "mcp__billing__list_invoices"}' },
+    { id: 3, role: 'tool', ts: T - 86790, toolName: 'mcp__billing__list_invoices', summary: '2026-11', text: '14 invoices' },
+    { id: 4, role: 'tool', ts: T - 86700, toolName: 'write_file', summary: '~/Reports/invoices-2026-11.csv', text: '' },
+    { id: 5, role: 'tool', ts: T - 86690, toolName: 'terminal', summary: 'wc -l ~/Reports/invoices-2026-11.csv', text: '15' },
+    { id: 6, role: 'assistant', ts: T - 86400, text: L('Done: 14 invoices are in the file.', 'Fertig: 14 Rechnungen stehen in der Datei.') },
+  ])
   messages.set('demo-weekly', [
     { id: 1, role: 'user', ts: T - 2400, text: L('Summarise the week for the team.', 'Fass die Woche für das Team zusammen.') },
     { id: 2, role: 'assistant', ts: T - 1800, text: L(

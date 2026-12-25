@@ -14,6 +14,7 @@ import { AGENT_STATE, agentBusy, agentStateLabel, backgroundTaskText } from '@/c
 import { cachedAgents, cachedAgentTimeline, loadAgents as fetchAgents, loadAgentTimeline, sessionOf, useStore } from '@/lib/store'
 import { SyncBar } from '@/components/SyncBar'
 import { ThreadList } from '@/components/thread/ThreadList'
+import { toolLabel } from '@/lib/tool-label'
 import { cn } from '@/lib/utils'
 import { clock, relTime, t } from '@/lib/i18n'
 import { showThread } from '@/lib/nav'
@@ -60,7 +61,7 @@ function ItemView({ it }: { it: AgentItem }) {
       <View className="items-start">
         <Pressable onPress={() => setOpen((o) => !o)} className="min-h-9 max-w-full flex-row items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1.5">
           <Icon as={Wrench} size={12} tone="muted-foreground" />
-          <Text className="font-mono text-xs text-muted-foreground">{it.toolName}</Text>
+          <Text className="text-xs text-muted-foreground">{t(toolLabel(it.toolName))}</Text>
           {!!it.summary && <Text className="shrink text-xs text-muted-foreground/80" numberOfLines={1}>· {it.summary}</Text>}
         </Pressable>
         {open && !!it.text && <Text selectable className="mt-1.5 w-full rounded-md bg-muted/60 p-2 font-mono text-[11.5px]">{it.text}</Text>}

@@ -5,7 +5,8 @@ import type { AgentChip as AgentChipData, Session } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { CardShell } from '@/components/ui/card'
-import { AGENT_STATE, StatusDot, sourceIcon } from './status'
+import { AGENT_STATE, StatusDot, chatSourceLabel, sourceIcon } from './status'
+import { activityText } from '@/lib/tool-label'
 import { cn } from '@/lib/utils'
 import { relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -53,7 +54,7 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
       ) : s.limit ? (
         <LimitBadge limit={s.limit} dense={D} />
       ) : s.activity ? (
-        <Text className={cn('text-muted-foreground', D ? 'text-xs leading-4' : 'text-dense', s.running && 'text-foreground/80')} numberOfLines={2}>{s.activity.replace(/^💬\s*/, '')}</Text>
+        <Text className={cn('text-muted-foreground', D ? 'text-xs leading-4' : 'text-dense', s.running && 'text-foreground/80')} numberOfLines={2}>{activityText(s.activity.replace(/^💬\s*/, ''), t)}</Text>
       ) : null}
       {active.length > 0 && (
         <View className="flex-row flex-wrap items-center gap-1">
@@ -75,7 +76,7 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
         </View>
       )}
       <View className="flex-row items-center gap-2">
-        <View className="flex-row items-center gap-1"><Icon as={SourceIcon} size={ICON} tone="muted-foreground" /><Text className={META}>{s.source}</Text></View>
+        <View className="flex-row items-center gap-1"><Icon as={SourceIcon} size={ICON} tone="muted-foreground" /><Text className={META}>{chatSourceLabel(s.source)}</Text></View>
         {s.test && <View className="flex-row items-center gap-0.5"><Icon as={FlaskConical} size={ICON} tone="warning-foreground" /><Text className={cn(META, 'text-warning-foreground')}>Test</Text></View>}
         {s.draft && <Text className="rounded border border-border px-1 text-[10px] uppercase tracking-wide text-muted-foreground">{t('Entwurf')}</Text>}
         {s.override && <Icon as={Pin} size={ICON} tone="primary" accessibilityLabel={t('Manuell verschoben')} />}

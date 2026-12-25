@@ -56,6 +56,21 @@ test('store + HermesAgents: the running background process is a child, the finis
   assert.equal(ha.timeline('hermes:default:proc_bb22').items.length, 2);
 });
 
+test('HermesAgents: a process that ended before this backend started is not running; one seen alive waits for its notice', () => {
+  let now = 9000;
+  let alive = false;
+  const agents = () => new HermesAgents({ store: {}, hermesHome: os.tmpdir(), isAlive: () => alive, now: () => now });
+  const call = { callId: 'c', index: 0, pid: 7, ts: 1000, resultTs: 1001 };
+  assert.equal(agents().liveness('chat', call, now).goneFor, 7999);
+  const ha = agents();
+  alive = true;
+  ha.liveness('chat', call, now);
+  alive = false;
+  assert.equal(ha.liveness('chat', call, now).goneFor, 0);
+  now += 5;
+  assert.equal(ha.liveness('chat', call, now).goneFor, 5);
+});
+
 test('store: terminal calls a source asks for are scanned for links, their results found by call id', () => {
   const store = fixture();
   const refs = store.toolRefs(0, PASEO_REFS).filter((r) => r.role === 'assistant');

@@ -42,6 +42,9 @@ export function StatusDot({ column, tone, running, pending, className, testID, l
 }
 
 export const SOURCE_ICON: Record<string, LucideIcon> = { slack: MessageCircle, desktop: Laptop, kanban: LayoutGrid, cron: Clock, webhook: Webhook, oneshot: Terminal, cli: Terminal }
+/** Where a chat comes from, in the user's words (the server's ids are the agent's platform names). */
+const SOURCE_LABEL: Record<string, string> = { slack: 'Slack', desktop: 'Desktop', kanban: 'Board', cron: 'Automation', webhook: 'Webhook', oneshot: 'Terminal', cli: 'Terminal' }
+export const chatSourceLabel = (source: string) => t(SOURCE_LABEL[source] || source)
 export const sourceIcon = (source: string) => SOURCE_ICON[source] || Bot
 
 export const AGENT_STATE: Record<AgentState, { label: string; dot: string; text?: string }> = {

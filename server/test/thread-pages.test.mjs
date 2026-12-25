@@ -11,9 +11,21 @@ const auth = { Authorization: `Bearer ${TOKEN}` };
 const messages = Array.from({ length: 150 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `m${i + 1}` }));
 // Sent from the board after row 10 (belongs to user row 11) and after row 140 (belongs to 141).
 const media = [{ afterMsgId: 10, kind: 'image', url: '/api/media/s/early.png' }, { afterMsgId: 140, kind: 'image', url: '/api/media/s/late.png' }];
+const call = (id, name, args) => ({ id, function: { name, arguments: JSON.stringify(args) } });
+const tools = [
+  { role: 'user', content: 'Build it' },
+  { role: 'assistant', content: '', toolCalls: [
+    call('c1', 'terminal', { command: 'npm run build', timeout: 60 }),
+    call('c2', 'tool_call', { calls: [{ name: 'web_extract', arguments: { urls: ['https://example.com/a'] } }] }),
+    call('c3', 'todo', {}),
+  ] },
+  { role: 'tool', content: 'ok', toolName: 'terminal', toolCallId: 'c1' },
+  { role: 'tool', content: 'ok', toolName: 'tool_call', toolCallId: 'c2' },
+  { role: 'tool', content: 'ok', toolName: 'todo', toolCallId: 'c3' },
+];
 let srv;
 
-before(async () => { srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN }, { sessions: [{ id: 's', messages }], data: { 'board.json': { media: { s: media } } } }); });
+before(async () => { srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN }, { sessions: [{ id: 's', messages }, { id: 'tools', messages: tools }], data: { 'board.json': { media: { s: media } } } }); });
 after(() => srv?.stop());
 
 const get = async (p) => {
@@ -65,4 +77,13 @@ test('?around= widens the window back to a search hit, contiguous up to the newe
 test('drafts have no older pages; an unknown chat is a 404', async () => {
   assert.deepEqual((await get('/api/sessions/draft:x/messages?before=1')).body, { messages: [], hasMore: false });
   assert.equal((await get('/api/sessions/nope/messages?before=1')).status, 404);
+});
+
+test('a tool row from history says what the call was about, like the live row', async () => {
+  const rows = (await get('/api/sessions/tools')).body.messages.filter((m) => m.role === 'tool');
+  assert.deepEqual(rows.map((m) => [m.toolName, m.summary]), [
+    ['terminal', 'npm run build'],
+    ['web_extract', 'https://example.com/a'],
+    ['todo', undefined],
+  ]);
 });

@@ -94,7 +94,7 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
         <View className={cn('h-2 w-2 rounded-full', COLUMN_COLOR[col])} />
         <Text className={cn('font-medium text-foreground/90', D ? 'text-label' : 'text-dense')}>{meta.label}</Text>
         <Text className={cn('font-medium tabular-nums text-muted-foreground', D ? 'text-label' : 'text-dense')}>{shown ? shown.length : list.filter((s) => !s.archivedAt).length}</Text>
-        {shown && <ArchiveAllButton cards={shown} className="-mr-1.5 ml-auto" />}
+        {shown && <ArchiveAllButton cards={shown} className="-mr-1.5 ml-auto min-w-0 shrink" />}
       </View>
       <FlatList
         data={list}
