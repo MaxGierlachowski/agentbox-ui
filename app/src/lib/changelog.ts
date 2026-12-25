@@ -16,6 +16,16 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.25.0', date: '2026-12-25',
+    added: [
+      ['Einstellungen → Verbrauch: was dein Assistent in den letzten 7 oder 30 Tagen gekostet hat und wofür.', 'Settings → Usage: what your assistant cost in the last 7 or 30 days and what for.'],
+      ['Ein neuer Chat bietet Ideen zum Starten an, passend zu deiner Arbeit. Ein Tipp füllt die Nachricht aus.', 'A new chat offers ideas to start with that fit your work. A tap fills in the message.'],
+    ],
+    fixed: [
+      ['Einstellungen → Über zeigt im Browser und in der Mac App jetzt die richtige Version.', 'Settings → About now shows the right version in the browser and the Mac app.'],
+    ],
+  },
+  {
     version: '0.24.0', date: '2026-12-25',
     added: [
       ['Chats sagen in einfachen Worten, was passiert ist, zum Beispiel „Befehl ausführen“ statt eines technischen Namens.', 'Chats say in plain words what happened, for example “Run a command” instead of a technical name.'],

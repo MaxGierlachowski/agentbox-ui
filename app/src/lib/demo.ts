@@ -21,6 +21,10 @@ import { pageOf } from './thread-window'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
 const now = () => Math.floor(Date.now() / 1000)
+const DEMO_IDEAS = () => [
+  L('Pick three competitors with me and show me a weekly news digest about them.', 'Such mit mir drei Mitbewerber aus und zeig mir, wie ein wöchentlicher Überblick über sie aussieht.'),
+  L('Turn the notes I paste next into a plan for this week.', 'Mach aus den Notizen, die ich gleich einfüge, einen Plan für diese Woche.'),
+]
 // Served by download() below into the media cache, like a real backend image.
 const DEMO_IMAGE = '/api/media/demo/build-error.jpg'
 
@@ -706,6 +710,7 @@ export class DemoBackend implements Backend {
     }
     // An agentbox box (/demo?backend=…): one newer release; "updating" takes a few seconds.
     if (p === '/api/box/update' && this.backend) return reply(200, { json: this.boxUpdate() })
+    if (p === '/api/box/ideas') return reply(200, { json: { ideas: DEMO_IDEAS() } })
     if (p === '/api/box/update/start' && this.backend) { this.boxUpdatedAt = Date.now() + 3000; return reply(200, { json: { ok: true } }) }
     const fileText = demoFileText(path)
     if (fileText) return reply(fileText.status, fileText.body)

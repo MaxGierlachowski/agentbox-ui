@@ -42,6 +42,7 @@ import { UsageSection } from './UsageSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
 import { DevicesSection } from './DevicesSection'
 import { ChangelogGroup } from './ChangelogGroup'
+import { RELEASES } from '@/lib/changelog'
 
 type SectionMeta = { label: string; description: string; icon: LucideIcon }
 export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
@@ -296,11 +297,14 @@ function AnalyticsRow() {
   )
 }
 
+// Web and desktop app carry the release's version (its changelog entry is a must); only the phone app has its own.
+const APP_VERSION = Platform.OS === 'web' ? RELEASES[0].version : String(Constants.expoConfig?.version || '–')
+
 function AboutSection() {
   return (
     <>
       <SettingsGroup title="Agentbox">
-        <InfoRow label={t('Version')} value={String(Constants.expoConfig?.version || '–')} />
+        <InfoRow label={t('Version')} value={APP_VERSION} />
         <InfoRow label={t('Lizenz')} value="MIT" />
         <InfoRow label={t('Laufzeit')} value={libraryInfo()} />
         {isDesktop && <AppUpdateRow />}

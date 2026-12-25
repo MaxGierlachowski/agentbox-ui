@@ -23,7 +23,7 @@ One version for everything in the repository (semver; pre-releases `X.Y.Z-rc.N`)
 
    Then `npm install --package-lock-only` (root and `desktop-app/`) and `cargo update -p agentbox-ui-desktop`
    (or a build) so `package-lock.json` and `Cargo.lock` agree. `app/version.json` is the phone app's
-   store line (version + build, shown in Settings → About); raise it only when a phone build ships
+   store line (version + build, shown in its Settings → About; web and desktop show the release); raise it only when a phone build ships
    ([Version and build number](#3-version-and-build-number)).
 2. **`CHANGELOG.md`:** turn the top section into `## X.Y.Z – YYYY-MM-DD` (add "(pre-release)" for an
    rc); mark changes that need a backend update ("**Backend changed.**"). Add the same version and date at the top of
