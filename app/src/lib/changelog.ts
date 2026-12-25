@@ -16,6 +16,15 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.26.0', date: '2026-12-25',
+    added: [
+      ['Einstellungen → Verbrauch zeigt auch, was dein Assistent diesen Monat gekostet hat.', 'Settings → Usage also shows what your assistant cost this month.'],
+    ],
+    settings: [
+      ['Einstellungen → Verbrauch: Ab einem Betrag deiner Wahl bekommst du eine Nachricht. Gestoppt wird nichts.', 'Settings → Usage: get a message once an amount you choose is reached. Nothing is stopped.'],
+    ],
+  },
+  {
     version: '0.25.0', date: '2026-12-25',
     added: [
       ['Einstellungen → Verbrauch: was dein Assistent in den letzten 7 oder 30 Tagen gekostet hat und wofür.', 'Settings → Usage: what your assistant cost in the last 7 or 30 days and what for.'],
