@@ -3356,6 +3356,16 @@ const server = http.createServer(async (req, res) => {
       try { return send(res, 200, { month: spend.setLimit((await readJson(req)).limit) }); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
     }
 
+    // ---- Settings → Automations: what Ace does on a schedule; people only (Ace has his own logged route) ----
+    if (p === '/api/automations' || p.startsWith('/api/automations/')) {
+      if (toolToken) return send(res, 403, { error: 'not available to the tools' });
+      try {
+        if (req.method === 'POST') await hermesAdmin.automation(String((await readJson(req)).op || ''), p.slice('/api/automations/'.length));
+        else if (req.method !== 'GET') return send(res, 405, { error: 'method not allowed' });
+        return send(res, 200, { automations: hermesAdmin.automations() });
+      } catch (err) { return send(res, err.status || 500, { error: err.message }); }
+    }
+
     // ---- Settings → Ace: the default chat model and the system bot (ADR 0032); people only ----
     if (p === '/api/settings' || p.startsWith('/api/system-bot')) {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });

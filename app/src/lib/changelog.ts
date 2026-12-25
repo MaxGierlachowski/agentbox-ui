@@ -18,6 +18,7 @@ export const RELEASES: Release[] = [
   {
     version: '0.28.0', date: '2026-12-25',
     settings: [
+      ['Einstellungen → Automationen: alles, was Ace zu festen Zeiten erledigt. Anhalten, sofort starten, löschen, neue anlegen.', 'Settings → Automations: everything Ace does at set times. Pause, run now, delete, add new ones.'],
       ['Einstellungen → Über: Deine Box installiert neue Versionen auf Wunsch nachts von selbst.', 'Settings → About: your box can install new versions by itself at night.'],
     ],
     fixed: [

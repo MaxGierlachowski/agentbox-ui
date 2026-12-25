@@ -20,8 +20,9 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { EmptyBox } from '@/components/ui/empty'
 import { SwipeRate } from '@/components/chat/SwipeRate'
+import { scheduleText } from '@/lib/schedule'
 import { rateBotPost, setInboxView, useStore } from '@/lib/store'
-import { atTime, dayLabel, relTime, t } from '@/lib/i18n'
+import { LOCALE, atTime, dayLabel, relTime, t } from '@/lib/i18n'
 import { showThread } from '@/lib/nav'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -141,7 +142,7 @@ function AutomationRow({ item }: { item: Routine }) {
       <View className="min-w-0 flex-1">
         <Text className="text-dense" numberOfLines={1}>{item.purpose}</Text>
         <Text className="text-meta text-muted-foreground" numberOfLines={1}>
-          {[item.schedule, nextRun && t('nächster Lauf {time}', { time: nextRun })].filter(Boolean).join(' · ')}
+          {[scheduleText(item.schedule, t, LOCALE), nextRun && t('nächster Lauf {time}', { time: nextRun })].filter(Boolean).join(' · ')}
         </Text>
       </View>
       {item.lastStatus && <Text className={cn('text-meta font-medium', statusClass)}>{item.lastStatus}</Text>}
