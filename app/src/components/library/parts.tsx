@@ -72,7 +72,8 @@ export function Panel({ open, onClose, side, title, subtitle, children, footer, 
   const body = (
     <>
       {head}
-      <ScrollView className="flex-1" contentContainerClassName={wide && !side ? 'gap-5 px-4 pb-4 pt-4' : 'gap-5 p-4'} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      {/* A dialog is as high as its content: `flex-1` there is no height at all in the native layout engine. */}
+      <ScrollView className={wide && !side ? 'shrink' : 'flex-1'} contentContainerClassName={wide && !side ? 'gap-5 px-4 pb-4 pt-4' : 'gap-5 p-4'} keyboardShouldPersistTaps="handled">{children}</ScrollView>
       {footer && <View className={cn('flex-row items-center justify-end gap-2 border-t border-border px-4', wide ? 'py-3' : 'pt-3')} style={wide ? undefined : { paddingBottom: insets.bottom + 12 }}>{footer}</View>}
     </>
   )

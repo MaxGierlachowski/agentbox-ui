@@ -16,6 +16,17 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.30.0', date: '2026-12-25',
+    added: [
+      ['Auf dem iPad: Die Breite des Chats neben dem Board lässt sich mit dem Finger ziehen.', 'On an iPad: drag the edge of the chat next to the board to change its width.'],
+    ],
+    fixed: [
+      ['iPad: Skills, MCP-Server und Artefakte lassen sich wieder scrollen, ihre Karten sind so hoch wie ihr Inhalt.', 'iPad: skills, MCP servers and artifacts scroll again, and their cards are as high as their content.'],
+      ['iPad: Die Fenster zum Hinzufügen von Skills und MCP-Servern zeigen ihren Inhalt, Menüs öffnen sich auch im Hochformat.', 'iPad: the windows for adding skills and MCP servers show their content, and menus open upright too.'],
+      ['iPad: Der Titel eines Chats neben dem Board ist wieder lesbar, Kopfzeile, Filter und Einstellungen passen zur Bildschirmgröße.', 'iPad: the title of a chat next to the board is readable again; header, filters and settings fit the screen.'],
+    ],
+  },
+  {
     version: '0.29.0', date: '2026-12-25',
     added: [
       ['„Heute“: Ein Tipp auf eine Automation öffnet ihre Einstellungen.', 'Today: a tap on an automation opens its settings.'],

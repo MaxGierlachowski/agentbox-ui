@@ -30,11 +30,12 @@ test('upright: settings keep a readable width', async ({ page }) => {
 })
 
 test('upright: the inbox filters share one toolbar', async ({ page }) => {
-  await open(page, 'tab=inbox', { width: 1032, height: 1376 })
+  await open(page, 'tab=inbox', { width: 744, height: 1133 })
   await expect(page.getByTestId('inbox-view-heute')).toBeVisible()
   const view = await box(page, 'inbox-view-heute')
   const kind = (await page.getByRole('tab', { name: 'Freigaben' }).boundingBox())!
   expect(kind.y).toBe(view.y)
+  expect((await page.getByRole('button', { name: 'Alle gelesen' }).boundingBox())!.y).toBe(view.y)
 })
 
 test('sideways: the header holds its button, the chat pane shows the title above its actions', async ({ page }) => {

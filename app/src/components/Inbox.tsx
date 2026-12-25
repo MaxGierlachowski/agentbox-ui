@@ -499,7 +499,7 @@ function InboxRoot() {
       {!D && views}
       {kinds}
       {sources}
-      <Button variant="ghost" size="sm" className="ml-auto" disabled={!inbox.unread} onPress={() => markRead('all')}><Icon as={CheckCheck} size={14} /><Text className="text-xs">{t('Alle gelesen')}</Text></Button>
+      <Button variant="ghost" size={D ? 'sm' : 'icon-sm'} className="ml-auto" disabled={!inbox.unread} onPress={() => markRead('all')} accessibilityLabel={t('Alle gelesen')}><Icon as={CheckCheck} size={D ? 14 : 18} />{D && <Text className="text-xs">{t('Alle gelesen')}</Text>}</Button>
     </TabBar>
   ) : (
     // Phones: kinds and "mark all read" in one row, the sources in a row of their own.

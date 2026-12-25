@@ -143,7 +143,7 @@ function LibraryRoot() {
   }
 
   const search_ = (
-    <View className={cn('flex-row items-center', wide && 'w-64')}>
+    <View className={cn('flex-row items-center', wide && (D ? 'w-64' : 'w-44 max-w-64 grow'))}>
       <Icon as={Search} size={14} tone="muted-foreground" style={{ position: 'absolute', left: 9, zIndex: 1 }} />
       <Input
         ref={search}

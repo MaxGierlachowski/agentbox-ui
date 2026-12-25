@@ -11,3 +11,9 @@ for (const file of ['library/Library.tsx', 'artifacts/Artifacts.tsx']) {
     assert.doesNotMatch(code, /\bh-full\b/)
   })
 }
+
+// The same for a dialog: `flex-1` has no height in a box that is as high as its content.
+test('library/parts.tsx: the body of a dialog shrinks instead of taking flex-1', () => {
+  const code = fs.readFileSync(new URL('../src/components/library/parts.tsx', import.meta.url), 'utf8')
+  assert.match(code, /<ScrollView className=\{wide && !side \? 'shrink' : 'flex-1'\}/)
+})
