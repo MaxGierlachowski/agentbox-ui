@@ -54,7 +54,7 @@ for (const size of [{ width: 744, height: 1133 }, UPRIGHT, { width: 1032, height
   test(`${size.width} px: no tab is wider than the screen`, async ({ page }) => {
     for (const query of ['places=1', 'tab=chat', 'tab=inbox', 'tab=library', 'tab=artifacts', 'tab=plugin:mails', 'thread=demo-site']) {
       await open(page, query, size)
-      await expect(page.getByTestId('header-settings').or(page.getByTestId('thread-archive')).first()).toBeVisible()
+      await expect(page.getByTestId(/^(header-settings|thread-archive)$/).filter({ visible: true }).first()).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth), query).toBeLessThanOrEqual(size.width)
     }
   })
