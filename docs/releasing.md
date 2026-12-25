@@ -26,7 +26,9 @@ One version for everything in the repository (semver; pre-releases `X.Y.Z-rc.N`)
    store line (version + build, shown in Settings → About); raise it only when a phone build ships
    ([Version and build number](#3-version-and-build-number)).
 2. **`CHANGELOG.md`:** turn the top section into `## X.Y.Z – YYYY-MM-DD` (add "(pre-release)" for an
-   rc); mark changes that need a backend update ("**Backend changed.**").
+   rc); mark changes that need a backend update ("**Backend changed.**"). Add the same version and date at the top of
+   `app/src/lib/changelog.ts` with a few short lines for users (new, configurable, fixed; German and English):
+   Settings → About shows them, and `npm run test:app` fails without them.
 3. **Check:** `npm run verify`, `npm run test:ui`, `npm run release:tarball` (its smoke test serves the
    unpacked tarball at `/` and below `/hermes`).
 4. **Tag and push:** `git tag vX.Y.Z && git push origin vX.Y.Z`. `.github/workflows/release.yml` runs the
