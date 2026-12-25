@@ -23,6 +23,11 @@ export const RELEASES: Release[] = [
     settings: [
       ['Einstellungen → Gedächtnis: was sich dein Assistent über dich gemerkt hat. Lesen, ausbessern, ergänzen, löschen.', 'Settings → Memory: what your assistant remembers about you. Read, correct, add, delete.'],
     ],
+    fixed: [
+      ['Schlägt das Senden fehl, steht der Chat nicht mehr auf „läuft“.', 'When a message cannot be sent, the chat no longer stays on "running".'],
+      ['Im Team steht jetzt auch bei Antworten auf Aces Meldungen, wer schreibt.', 'In a team, replies to posts of Ace now say who wrote them, too.'],
+      ['„Jetzt ausführen“ sagt Bescheid, wenn eine Automation nicht startet.', '"Run now" tells you when an automation does not start.'],
+    ],
   },
   {
     version: '0.28.0', date: '2026-12-25',

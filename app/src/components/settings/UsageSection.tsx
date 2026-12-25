@@ -76,7 +76,7 @@ function Month({ initial }: { initial: SpendMonth }) {
       </SettingRow>
       <SettingRow label={t('Bescheid geben ab')} description={error || t('Betrag in Dollar im Monat. Nur ein Hinweis, nichts wird angehalten.')}>
         <Text className="text-dense text-muted-foreground">$</Text>
-        <Input value={text} onChangeText={setText} onBlur={save} onSubmitEditing={save} placeholder={t('Kein Betrag')} inputMode="decimal" maxLength={8} className="min-h-9 w-28 text-right" accessibilityLabel={t('Bescheid geben ab')} testID="usage-limit" />
+        <Input value={text} onChangeText={setText} onBlur={save} placeholder={t('Kein Betrag')} inputMode="decimal" maxLength={8} className="min-h-9 w-28 text-right" accessibilityLabel={t('Bescheid geben ab')} testID="usage-limit" />
       </SettingRow>
     </SettingsGroup>
   )
