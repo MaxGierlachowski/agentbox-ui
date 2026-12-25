@@ -16,6 +16,20 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.26.0', date: '2026-12-25',
+    added: [
+      ['Einstellungen → Verbrauch zeigt auch, was dein Assistent diesen Monat gekostet hat.', 'Settings → Usage also shows what your assistant cost this month.'],
+      ['Ein leeres Board erklärt jetzt, wofür es da ist, und startet den ersten Chat.', 'An empty board now explains what it is for and starts the first chat.'],
+    ],
+    settings: [
+      ['Einstellungen → Verbrauch: Ab einem Betrag deiner Wahl bekommst du eine Nachricht. Gestoppt wird nichts.', 'Settings → Usage: get a message once an amount you choose is reached. Nothing is stopped.'],
+    ],
+    fixed: [
+      ['Ohne verbundene KI sagt Agentbox jetzt, warum Ace nicht antwortet, und führt zur Einrichtung.', 'Without a connected AI, Agentbox now says why Ace does not answer and leads to the setup.'],
+      ['Einstellungen laden jetzt auch, wenn du sie über einen Link oder nach einem Neuladen öffnest.', 'Settings now also load when you open them by a link or after a reload.'],
+    ],
+  },
+  {
     version: '0.25.0', date: '2026-12-25',
     added: [
       ['Einstellungen → Verbrauch: was dein Assistent in den letzten 7 oder 30 Tagen gekostet hat und wofür.', 'Settings → Usage: what your assistant cost in the last 7 or 30 days and what for.'],

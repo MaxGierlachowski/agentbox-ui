@@ -331,12 +331,23 @@ function AboutSection() {
   )
 }
 
+/** Settings can be the first page that opens, before the backend answers. A lost connection later changes nothing. */
+function useConnectedOnce() {
+  const auth = useStore((s) => s.auth)
+  const [connected, setConnected] = useState(auth === 'ok')
+  if (auth === 'ok' && !connected) setConnected(true)
+  return { connected, waiting: !connected && (auth === 'unknown' || auth === 'connecting') }
+}
+
 /** One section's content, under its head. */
 export function SectionContent({ section }: { section: SettingsSection }) {
   const bot = useBotName()
   const meta = sectionMeta(section, bot)
+  const { connected, waiting } = useConnectedOnce()
+  if (waiting && section !== 'connection') return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
+  // The key: sections load their data once, so they start again when the backend is there.
   return (
-    <View className="gap-6" testID={`settings-section-${section}`}>
+    <View key={String(connected)} className="gap-6" testID={`settings-section-${section}`}>
       {D && <SectionHead title={meta.label} description={meta.description} />}
       {section === 'general' && <GeneralSection />}
       {section === 'board' && <BoardSection />}

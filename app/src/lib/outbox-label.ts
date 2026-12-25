@@ -7,7 +7,7 @@ export const OUTBOX_LABEL: Record<string, string> = {
   waiting: 'wartet · läuft nach dem aktuellen Turn',
   queued: 'wartet · läuft nach dem aktuellen Turn',
   started: 'wird übernommen …',
-  lost: 'nicht übernommen',
+  lost: 'von Ace nicht bearbeitet',
   failed: 'nicht zugestellt',
   // a session.steer call that itself timed out server-side (server.mjs sendPrompt): neither confirmed
   // delivered nor lost, resolved later once Hermes' transcript shows what actually happened.

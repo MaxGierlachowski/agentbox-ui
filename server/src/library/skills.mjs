@@ -78,6 +78,12 @@ export function scanSkillDirs(skillsDir) {
   return out;
 }
 
+/** Hermes' own rule for `platforms:` in a skill (agent/skill_utils.py): absent = everywhere. */
+export function runsOn(platforms, os = process.platform) {
+  const list = [platforms ?? []].flat().map((p) => String(p).toLowerCase().trim());
+  return !list.length || list.some((p) => os.startsWith({ macos: 'darwin', windows: 'win32' }[p] ?? p));
+}
+
 /** One skill with its metadata: name from the folder, description from the frontmatter, size, hash. */
 export function readSkill(entry) {
   const files = listFiles(entry.dir);
@@ -89,6 +95,7 @@ export function readSkill(entry) {
     title: typeof data.name === 'string' ? data.name : entry.name,
     description: typeof data.description === 'string' ? data.description.trim() : '',
     problem: error,
+    runsHere: runsOn(data.platforms),
     files: files.length,
     size: files.reduce((n, f) => n + f.size, 0),
     mtimeMs: Math.max(0, ...files.map((f) => f.mtimeMs)),

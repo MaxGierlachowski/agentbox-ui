@@ -712,6 +712,7 @@ export class DemoBackend implements Backend {
     }
     // An agentbox box (/demo?backend=…): one newer release; "updating" takes a few seconds.
     if (p === '/api/box/update' && this.backend) return reply(200, { json: this.boxUpdate() })
+    if (p === '/api/box/ai') return reply(200, { json: { connected: true } })
     if (p === '/api/box/ideas') return reply(200, { json: { ideas: DEMO_IDEAS() } })
     if (p === '/api/box/update/start' && this.backend) { this.boxUpdatedAt = Date.now() + 3000; return reply(200, { json: { ok: true } }) }
     const fileText = demoFileText(path)

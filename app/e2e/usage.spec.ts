@@ -1,5 +1,6 @@
 // Settings → Usage: this month's cost and the amount at which the owner gets a notice.
 import { expect, test } from '@playwright/test'
+import { startBackend } from './live-backend.mjs'
 
 test('the owner sets the monthly amount for a notice', async ({ page }) => {
   await page.goto('/demo?settings=usage')
@@ -15,4 +16,17 @@ test('the owner sets the monthly amount for a notice', async ({ page }) => {
   await limit.press('Enter')
   await saved
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/usage-limit.png` })
+})
+
+test('opened by a link, it waits for the backend', async ({ page }, info) => {
+  const usage = { days: 30, ace: null, total: { tokens: 0, costUsd: 0, included: 0 }, groups: [], top: [] }
+  const server = {
+    bootId: 'boot-1', build: null, heartbeatMs: 15000, title: 'x', streams: 0, sessionLoads: 0,
+    route: (p: string, _q: URLSearchParams, json: (body: unknown) => void) => { if (p !== '/api/usage') return false; json(usage); return true },
+  }
+  const backend = await startBackend(server, info.project.testDir)
+  await page.addInitScript(() => localStorage.setItem('hermes-ui.target', JSON.stringify({ kind: 'http', baseUrl: location.origin, token: 'test-token' })))
+  await page.goto(`${backend.origin}/settings?section=usage`)
+  await expect(page.getByTestId('usage-empty')).toBeVisible()
+  await backend.close()
 })
