@@ -508,9 +508,14 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
 **Settings → Usage** shows what the assistant used in the last 7 or 30 days: the total, the split into chats, automations
 (source `cron`) and each other profile, and the eight chats and automations that used the most. `GET /api/usage?days=30`
 reads `*_tokens`, `actual_cost_usd` / `estimated_cost_usd` and `cost_status` of the sessions in every profile's `state.db`
-(`server/src/usage.mjs`); nothing is stored and agents' tools get 403. A sub-session (a delegated task, the part after a
+(`server/src/usage.mjs`); agents' tools get 403. A sub-session (a delegated task, the part after a
 compression) counts to the chat it belongs to. Hermes keeps one sum per session, so a chat that was active in the time
 counts as a whole. Tokens covered by a subscription read *in your plan*. Coding agents are not included.
+
+**This month** adds up how much those sums grew since the first of the month (`server/src/spend.mjs`, looked at every ten
+minutes, kept in `<data-dir>/spend.json`), so an old chat counts only with what it cost since. With an amount under *Tell
+me at* (`PUT /api/usage {"limit": 25}`, `null` for none) one inbox entry and one push a month say that it is reached.
+Nothing is stopped.
 
 ## Agents (Hermes profiles and their default model)
 

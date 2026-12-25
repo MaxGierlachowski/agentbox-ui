@@ -42,6 +42,7 @@ import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
 import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, NO_REPORT, parseAction } from './src/system-bot.mjs';
 import { HermesAdmin } from './src/hermes-admin.mjs';
+import { SpendMeter } from './src/spend.mjs';
 import { readUsage } from './src/usage.mjs';
 import { listProfiles, profileContents, profileHome, profileHomes, PROFILE_NAME } from './src/hermes-profiles.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
@@ -2174,6 +2175,16 @@ function idleSweep() {
   } catch (err) { console.warn(`system-bot: idle sweep: ${err.message}`); }
 }
 setInterval(idleSweep, 10 * 60e3).unref();
+
+// ---------- what the assistant costs this month (src/spend.mjs, Settings → Usage) ----------
+const spend = new SpendMeter(cfg.dataDir, {
+  profiles: () => profileHomes(hermesRoot(HERMES_HOME)),
+  onLimit: ({ usd, limit }) => {
+    const amount = `$${usd.toFixed(2)}`;
+    notifyAutomation(inbox.add(parseNotify({ title: t('spendTitle', { amount }), group: 'Agentbox', level: 'warn', text: t('spendText', { limit: `$${limit}` }) })));
+  },
+});
+setInterval(() => spend.look(), 10 * 60e3).unref();
 setTimeout(idleSweep, 60e3).unref();
 
 systemBot = new SystemBot(cfg.dataDir, {
@@ -3328,7 +3339,11 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/usage' && req.method === 'GET') {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });
       const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30));
-      return send(res, 200, { ...readUsage(profileHomes(hermesRoot(HERMES_HOME)), { main: PROFILE, days }), ace: botProfile.name });
+      return send(res, 200, { ...readUsage(profileHomes(hermesRoot(HERMES_HOME)), { main: PROFILE, days }), ace: botProfile.name, month: spend.look() });
+    }
+    if (p === '/api/usage' && req.method === 'PUT') {
+      if (toolToken) return send(res, 403, { error: 'not available to the tools' });
+      try { return send(res, 200, { month: spend.setLimit((await readJson(req)).limit) }); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
     }
 
     // ---- Settings → Ace: the default chat model and the system bot (ADR 0032); people only ----

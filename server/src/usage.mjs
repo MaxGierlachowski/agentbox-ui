@@ -34,6 +34,16 @@ function readProfile(home, since) {
   } catch { return []; } finally { try { db?.close(); } catch { /* closed */ } }
 }
 
+/** What all sessions of a profile cost so far, or null when its store cannot be read. */
+export function readCost(home) {
+  let db;
+  try {
+    db = new DatabaseSync(path.join(home, 'state.db'), { readOnly: true, timeout: 3000 });
+    const actual = db.prepare("SELECT 1 FROM pragma_table_info('sessions') WHERE name = 'actual_cost_usd'").get() ? 'NULLIF(actual_cost_usd, 0), ' : '';
+    return db.prepare(`SELECT COALESCE(SUM(COALESCE(${actual}estimated_cost_usd, 0)), 0) AS usd FROM sessions`).get().usd;
+  } catch { return null; } finally { try { db?.close(); } catch { /* closed */ } }
+}
+
 const add = (sum, s) => {
   sum.costUsd += s.costUsd;
   sum.tokens += s.tokens;

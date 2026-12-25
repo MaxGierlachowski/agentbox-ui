@@ -2,11 +2,12 @@
 // work it went to, and the chats and routines that used the most.
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import type { UsageGroup, UsageSum, UsageView } from '@shared/types'
+import type { SpendMonth, UsageGroup, UsageSum, UsageView } from '@shared/types'
+import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
 import { Segmented } from '@/components/ui/segmented'
-import { loadUsage } from '@/lib/store'
-import { t } from '@/lib/i18n'
+import { loadUsage, saveSpendLimit } from '@/lib/store'
+import { lang, t } from '@/lib/i18n'
 import { cost, tokens } from '@/lib/usage'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
@@ -47,8 +48,37 @@ export function UsageSection() {
       <View className={D ? 'self-start' : undefined}><Segmented value={days} onChange={setDays} options={[{ id: '7', label: t('7 Tage') }, { id: '30', label: t('30 Tage') }]} /></View>
       {!!error && <Text className="text-sm text-muted-foreground">{t('Verbrauch nicht geladen: {error}', { error })}</Text>}
       {!error && !view && <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>}
+      {!error && !!view?.month && (view.total.costUsd > 0 || view.month.limit !== null) && <Month initial={view.month} />}
       {!error && !!view && <Usage view={view} />}
     </>
+  )
+}
+
+/** What this month cost so far, and the amount at which the owner wants a notice. */
+function Month({ initial }: { initial: SpendMonth }) {
+  const [month, setMonth] = useState(initial)
+  const [text, setText] = useState(initial.limit === null ? '' : String(initial.limit))
+  const [error, setError] = useState('')
+  const since = new Date(month.since)
+  async function save() {
+    const limit = text.trim() ? Number(text.trim().replace(',', '.')) : null
+    if (limit === month.limit) return setError('')
+    if (limit !== null && !(limit > 0)) return setError(t('Bitte einen Betrag über 0 eingeben.'))
+    try {
+      setMonth((await saveSpendLimit(limit)).month)
+      setError('')
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+  }
+  return (
+    <SettingsGroup testID="usage-month">
+      <SettingRow label={t('Dieser Monat')} description={since.getDate() > 1 ? t('Gezählt seit {date}.', { date: since.toLocaleDateString(lang, { day: 'numeric', month: 'long' }) }) : undefined}>
+        <Text className="text-dense font-medium tabular-nums">{cost(month.usd)}</Text>
+      </SettingRow>
+      <SettingRow label={t('Bescheid geben ab')} description={error || t('Betrag in Dollar im Monat. Nur ein Hinweis, nichts wird angehalten.')}>
+        <Text className="text-dense text-muted-foreground">$</Text>
+        <Input value={text} onChangeText={setText} onBlur={save} onSubmitEditing={save} placeholder={t('Kein Betrag')} inputMode="decimal" maxLength={8} className="min-h-9 w-28 text-right" accessibilityLabel={t('Bescheid geben ab')} testID="usage-limit" />
+      </SettingRow>
+    </SettingsGroup>
   )
 }
 

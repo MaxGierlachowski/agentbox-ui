@@ -246,12 +246,14 @@ function demoModels(): ModelOptions {
   }
 }
 
+let demoLimit: number | null = 25
 /** GET /api/usage of the demo: a month of chats, routines and Ace's own runs. */
 function demoUsage(days: number): UsageView {
   const sum = (costUsd: number, tokens: number) => ({ costUsd: (costUsd * days) / 30, tokens: Math.round((tokens * days) / 30), included: 0, unpriced: 0 })
   return {
     days,
     ace: 'default-ace',
+    month: { usd: 14.6, since: new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(), limit: demoLimit },
     total: sum(18.42, 9_840_000),
     groups: [
       { kind: 'chat', ...sum(11.9, 6_100_000) },
@@ -766,6 +768,10 @@ export class DemoBackend implements Backend {
       return reply(200, { item: quickItem(d.sessions.get(id)!, d.messages.get(id)!) })
     }
     if (p === '/api/usage' && method === 'GET') return reply(200, demoUsage(Number(params.get('days')) || 30))
+    if (p === '/api/usage' && method === 'PUT') {
+      demoLimit = typeof body.limit === 'number' ? body.limit : null
+      return reply(200, { month: demoUsage(30).month })
+    }
     // The "new chat" model picker: two providers, one model rate-limited for the next hour.
     if (p === '/api/models' && method === 'GET') {
       if (!this.models) return reply(503, { error: 'Agentbox gateway not connected' })
