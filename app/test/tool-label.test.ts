@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { toolLabel } from '../src/lib/tool-label.ts'
+import { activityText, toolLabel } from '../src/lib/tool-label.ts'
 import { EN } from '../../shared/i18n-en.ts'
 
 test('known tools have a label with an English translation', () => {
@@ -35,7 +35,7 @@ test('unknown MCP tools: server and action, the server not repeated', () => {
 
 test('other unknown tools: plain words', () => {
   assert.equal(toolLabel('browser_click'), 'Browser click')
-  assert.equal(toolLabel('WebSearch'), 'Web search')
+  assert.equal(toolLabel('NotebookEdit'), 'Notebook edit')
   assert.equal(toolLabel('constructor'), 'Constructor')
   assert.equal(toolLabel(''), 'Tool')
   assert.equal(toolLabel(undefined), 'Tool')
@@ -45,4 +45,12 @@ test('the assistant is called Ace', () => {
   assert.equal(toolLabel('mcp__agentbox_ui__hermes_cron_list'), 'Agentbox: Ace cron list')
   assert.equal(toolLabel('mcp__hermes__status'), 'Ace: status')
   assert.equal(toolLabel('HERMES_status'), 'Ace status')
+})
+
+test('the live line of a card', () => {
+  const say = (s: string) => activityText(s, (key) => key)
+  assert.equal(say('🔧 terminal: npm test'), '🔧 Befehl ausführen: npm test')
+  assert.equal(say('✓ mcp__billing__list_invoices'), '✓ Billing: list invoices')
+  assert.equal(say('⚠️ terminal: failed'), '⚠️ terminal: failed')
+  assert.equal(say('Liest 12 Seiten …'), 'Liest 12 Seiten …')
 })

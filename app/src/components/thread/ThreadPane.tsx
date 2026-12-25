@@ -27,7 +27,7 @@ import { TransitionReady } from '@/components/Media'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { SyncBar } from '@/components/SyncBar'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
-import { COLUMN_COLOR, StatusDot, agentBusy, sourceIcon } from '@/components/status'
+import { COLUMN_COLOR, StatusDot, agentBusy, chatSourceLabel, sourceIcon } from '@/components/status'
 import { ThreadList, type OlderPages, type Row, type ThreadListHandle } from './ThreadList'
 import { LimitBanner, LimitHeaderChip } from '@/components/LimitIndicator'
 import { SUMMARY_PILL_SPACE, SummaryPill, useSummaryPill } from './SummaryPill'
@@ -216,7 +216,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
             </View>
             {session && (
               <View className="flex-row items-center gap-2 pl-4">
-                <View className="flex-row items-center gap-1"><Icon as={sourceIcon(session.source)} size={12} tone="muted-foreground" /><Text className="text-xs text-muted-foreground">{session.source}</Text></View>
+                <View className="flex-row items-center gap-1"><Icon as={sourceIcon(session.source)} size={12} tone="muted-foreground" /><Text className="text-xs text-muted-foreground">{chatSourceLabel(session.source)}</Text></View>
                 <Text className="text-xs tabular-nums text-muted-foreground">{clock(session.createdAt)}</Text>
               </View>
             )}

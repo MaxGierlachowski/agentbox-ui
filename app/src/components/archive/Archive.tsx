@@ -54,8 +54,8 @@ export function ArchiveAllButton({ cards, className }: { cards: Session[]; class
       testID="archive-done"
       {...(D ? ({ dataSet: { tip: label } } as object) : {})}
     >
-      <Icon as={Archive} size={D ? 14 : 16} tone="muted-foreground" />
-      <Text className="text-muted-foreground">{t('Alle archivieren')}</Text>
+      <Icon as={Archive} size={D ? 14 : 16} tone="muted-foreground" style={{ flexShrink: 0 }} />
+      <Text className="shrink text-muted-foreground" numberOfLines={1}>{t('Alle archivieren')}</Text>
       <Text className="tabular-nums text-muted-foreground">{cards.length}</Text>
     </Button>
   )

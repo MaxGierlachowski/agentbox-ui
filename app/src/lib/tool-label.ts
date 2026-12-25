@@ -39,6 +39,17 @@ const LABEL: Record<string, string> = {
   paseo_wait_for_events: 'Auf Coding-Agent warten',
   paseo_respond_permission: 'Freigabe beantworten',
   paseo_archive_agent: 'Coding-Agent archivieren',
+  // Claude Code's own tools, in a coding agent's thread.
+  Bash: 'Befehl ausführen',
+  Read: 'Datei lesen',
+  Write: 'Datei schreiben',
+  Edit: 'Datei bearbeiten',
+  Grep: 'Dateien durchsuchen',
+  Glob: 'Dateien durchsuchen',
+  WebSearch: 'Im Web suchen',
+  WebFetch: 'Webseite lesen',
+  TodoWrite: 'Aufgabenliste aktualisieren',
+  Agent: 'Aufgabe an einen Helfer geben',
 }
 
 const words = (s: string) => s.replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean)
@@ -59,3 +70,7 @@ export function toolLabel(name = ''): string {
   const title = server.join(' ') === 'agentbox ui' ? 'Agentbox' : readable(server.map(capital))
   return `${title}: ${(own ? action.slice(server.length) : action).join(' ').replace(/hermes/g, 'Ace')}`
 }
+
+/** A chat's live line with the tool's label (i18n key through `translate`): "🔧 terminal: ls" → "🔧 Befehl ausführen: ls". */
+export const activityText = (activity: string, translate: (key: string) => string) =>
+  activity.replace(/^(🔧|✓) ([\w.-]+)(?=:|$)/u, (_, mark, name) => `${mark} ${translate(toolLabel(name))}`)

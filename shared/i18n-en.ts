@@ -101,6 +101,8 @@ export const EN: Record<string, string> = {
   'Nachricht nicht zugestellt': 'Message not delivered',
   'Event': 'Event',
   'Webhook': 'Webhook',
+  'Slack': 'Slack',
+  'Automation': 'Automation',
   'Cron': 'Cron',
   'Geplanter Lauf': 'Scheduled run',
   'Hintergrundprozess': 'Background process',
