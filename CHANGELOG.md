@@ -12,6 +12,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **Settings → Usage: what your assistant used and what for.** The estimated cost and the tokens of the last 7 or 30
   days, split into chats, automations and the other assistants, and the chats and automations that used the most.
   The figures are those Hermes keeps per session; coding agents run on their own accounts and are not included.
+- Settings → About shows the real version in the web and desktop app (it was the phone app's).
 
 ## 0.24.0 – 2026-12-25
 
