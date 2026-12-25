@@ -1108,6 +1108,7 @@ export const EN: Record<string, string> = {
   '{n} von {max} Posts': '{n} of {max} posts',
   'Gedächtnis': 'Memory',
   'Noch leer': 'Empty so far',
+  'Regel': 'Rule',
   'Regeln': 'Rules',
   'Was {name} aus deinem Feedback gelernt hat (Rückgängig, Antworten, Behalten, eigenes Verschieben). Bearbeite oder lösche, was nicht stimmt.': "What {name} learned from your feedback (undo, replies, keep, your own moves). Edit or delete what isn't right.",
   'von dir': 'by you',

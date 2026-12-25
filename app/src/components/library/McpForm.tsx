@@ -39,7 +39,7 @@ function Pairs({ rows, onChange, keyHint, testID }: { rows: Pair[]; onChange: (r
             autoCorrect={false}
             className="flex-1 font-mono"
           />
-          <Pressable onPress={() => onChange(rows.filter((_, j) => j !== i))} hitSlop={6} accessibilityLabel={t('Entfernen')} className="h-8 w-8 items-center justify-center rounded-md web:hover:bg-muted"><Icon as={X} size={14} tone="muted-foreground" /></Pressable>
+          <Pressable accessibilityRole="button" onPress={() => onChange(rows.filter((_, j) => j !== i))} hitSlop={6} accessibilityLabel={t('Entfernen')} className="h-8 w-8 items-center justify-center rounded-md web:hover:bg-muted"><Icon as={X} size={14} tone="muted-foreground" /></Pressable>
         </View>
       ))}
       <View className="flex-row"><Button size="sm" variant="ghost" onPress={() => onChange([...rows, { key: '', value: '', stored: false }])}><Icon as={Plus} size={13} /><Text>{t('Hinzufügen')}</Text></Button></View>

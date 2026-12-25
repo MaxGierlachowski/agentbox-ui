@@ -219,7 +219,7 @@ function Properties({ s, busy, onPick }: { s: PropertiesSection; busy: string | 
             <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{open.label}</Text>
             <ScrollView className="max-h-96">
               {(open.options || []).map((o) => (
-                <Pressable key={o.value} onPress={() => pick(open, o.value)} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent" testID={`plugin-option-${o.value}`}>
+                <Pressable accessibilityRole="button" key={o.value} onPress={() => pick(open, o.value)} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent" testID={`plugin-option-${o.value}`}>
                   {o.tone ? <View className={cn('h-2.5 w-2.5 rounded-full', TONE_DOT[tone(o.tone)])} /> : <View className="w-2.5" />}
                   <Text className="flex-1 text-touch">{o.label}</Text>
                   {(open.selected || []).includes(o.value) && <Icon as={Check} size={18} tone="primary" />}
@@ -608,7 +608,7 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
       <BottomSheet open={sheet} onClose={() => setSheet(false)}>
         <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Verschieben nach')}</Text>
         {targets.map((c) => (
-          <Pressable key={c.id} onPress={() => move(c.id)} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
+          <Pressable accessibilityRole="button" key={c.id} onPress={() => move(c.id)} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
             <View className={cn('h-2.5 w-2.5 rounded-full', TONE_DOT[tone(c.tone)])} />
             <Text className="flex-1 text-touch">{c.label}</Text>
           </Pressable>

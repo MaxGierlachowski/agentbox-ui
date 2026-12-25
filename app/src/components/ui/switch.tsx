@@ -1,16 +1,19 @@
+import { useContext } from 'react'
 import { Pressable, View } from 'react-native'
+import { RowLabel } from './row-label'
 import { cn } from '@/lib/utils'
 import { haptic } from '@/lib/haptics'
 import { shadow } from '@/lib/shadow'
 
 /** The web UI's switch (shadcn): 32 × 18 track, primary when on. */
 export function Switch({ value, onValueChange, accessibilityLabel, disabled, testID }: { value: boolean; onValueChange: (v: boolean) => void; accessibilityLabel?: string; disabled?: boolean; testID?: string }) {
+  const rowLabel = useContext(RowLabel)
   return (
     <Pressable
       testID={testID}
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }} aria-checked={value}
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ?? rowLabel}
       disabled={disabled}
       hitSlop={8}
       onPress={() => { haptic('select'); onValueChange(!value) }}

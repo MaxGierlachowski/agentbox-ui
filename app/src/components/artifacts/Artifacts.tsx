@@ -231,7 +231,7 @@ export function ArtifactsView({ session, embedded, wide, title, onBack, onWide, 
         accessibilityLabel={t('Artefakte suchen')}
       />
       {q ? (
-        <Pressable onPress={() => setQ('')} hitSlop={8} className="absolute right-2" accessibilityLabel={t('Suche leeren')}><Icon as={X} size={14} tone="muted-foreground" /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setQ('')} hitSlop={8} className="absolute right-2" accessibilityLabel={t('Suche leeren')}><Icon as={X} size={14} tone="muted-foreground" /></Pressable>
       ) : desktop && !session ? <Kbd className="absolute right-1.5">/</Kbd> : null}
     </View>
   )

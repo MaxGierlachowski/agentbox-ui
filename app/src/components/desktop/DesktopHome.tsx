@@ -98,17 +98,17 @@ function Header() {
       <View {...drag} className="mr-1 flex-row items-center gap-2">
         <BrandTile size={24} />
         <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox</Text>
-        <View className={cn('h-1.5 w-1.5 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} {...({ dataSet: { tip: live && gateway ? t('Live mit Agentbox verbunden') : live ? t('Gateway nicht verbunden (nur Lesen)') : t('Nicht verbunden') } } as object)} accessibilityLabel={live ? 'live' : 'offline'} />
+        <View className={cn('h-1.5 w-1.5 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} {...({ dataSet: { tip: live && gateway ? t('Live mit Agentbox verbunden') : live ? t('Gateway nicht verbunden (nur Lesen)') : t('Nicht verbunden') } } as object)} accessibilityRole="image" accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (
-          <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
+          <Pressable accessibilityRole="button" onPress={async () => { await exitDemo(); router.replace('/pair') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
             <Text className="text-xs font-medium text-primary">Demo</Text><Icon as={X} size={12} tone="primary" />
           </Pressable>
         )}
       </View>
-      <View className="flex-row items-center gap-0.5 rounded-lg bg-muted p-0.5">
+      <View className="flex-row items-center gap-0.5 rounded-lg bg-muted p-0.5" accessibilityRole="tablist">
         {tabs.map((x) => <HeaderTab key={x.id} {...x} selected={tab === x.id} badge={x.id === 'inbox' ? badge : 0} iconOnly={x.plugin ? pluginsIconOnly : !!x.more && narrow} />)}
       </View>
-      <Pressable onPress={showSearch} className="ml-2 h-8 w-64 min-w-24 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted" accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
+      <Pressable accessibilityRole="button" onPress={showSearch} className="ml-2 h-8 w-64 min-w-24 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted" accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
         <Icon as={Search} size={14} tone="muted-foreground" />
         <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{t('Suchen oder Befehl …')}</Text>
         <Kbd>⌘K</Kbd>

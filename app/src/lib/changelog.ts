@@ -21,7 +21,7 @@ export const RELEASES: Release[] = [
       ['Einstellungen → Über: Deine Box installiert neue Versionen auf Wunsch nachts von selbst.', 'Settings → About: your box can install new versions by itself at night.'],
     ],
     fixed: [
-      ['Screenreader lesen jetzt vor, ob ein Schalter an ist und welcher Tab offen ist.', 'Screen readers now say whether a switch is on and which tab is open.'],
+      ['Screenreader nennen jetzt jeden Knopf, jedes Feld und jeden Schalter beim Namen und sagen, ob er an ist.', 'Screen readers now name every button, field and switch, and say whether it is on.'],
     ],
   },
   {

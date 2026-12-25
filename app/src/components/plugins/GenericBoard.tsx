@@ -58,13 +58,13 @@ function MoveSheet({ view, card, onClose, onMove }: { view: BoardView; card: Car
       <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Verschieben nach')}</Text>
       {targets.length === 0 && <Text className="px-1 py-3 text-sm text-muted-foreground">{t('Diese Karte lässt sich nicht verschieben.')}</Text>}
       {targets.map((c) => (
-        <Pressable key={c.id} onPress={() => { haptic('select'); onClose(); if (card) onMove(card.id, c.id) }} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
+        <Pressable accessibilityRole="button" key={c.id} onPress={() => { haptic('select'); onClose(); if (card) onMove(card.id, c.id) }} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
           <View className={cn('h-2.5 w-2.5 rounded-full', TONE_DOT[tone(c.tone)])} />
           <Text className="flex-1 text-touch">{c.label}</Text>
         </Pressable>
       ))}
       {card && (
-        <Pressable onPress={onClose} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
+        <Pressable accessibilityRole="button" onPress={onClose} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
           <Icon as={Check} size={14} tone="muted-foreground" />
           <Text className="flex-1 text-touch text-muted-foreground">{view.columns.find((c) => c.id === card.column)?.label}</Text>
         </Pressable>
@@ -149,7 +149,7 @@ function PhoneBoard({ view, onOpen, onMove }: Props) {
         <ColumnTabs columns={view.columns.map((c) => ({ id: c.id, label: c.label, dot: TONE_DOT[tone(c.tone)] }))} counts={counts} pending={{}} page={page} progress={progress} onPick={(i) => { haptic('select'); setPage(i); pager.current?.setPage(i) }} />
       ) : (
       <View className="border-b border-border py-1.5">
-        <ScrollView ref={pills} horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1 px-2">
+        <ScrollView ref={pills} horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1 px-2" accessibilityRole="tablist">
           {view.columns.map((c, i) => {
             const on = i === page
             return (

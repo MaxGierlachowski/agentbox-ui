@@ -108,7 +108,7 @@ export function BotProjectPicker({ value, missing, onChange }: { value: string; 
   }
   return (
     <View ref={ref} collapsable={false}>
-      <Button variant="outline" size="sm" onPress={open} accessibilityRole="combobox" accessibilityLabel={t('Projekt')} className="max-w-60 justify-between" testID="bot-project">
+      <Button variant="outline" size="sm" onPress={open} accessibilityRole="combobox" aria-expanded={sheet} accessibilityLabel={t('Projekt')} className="max-w-60 justify-between" testID="bot-project">
         <Text className="shrink" numberOfLines={1}>{current?.name || t('Bitte wählen')}</Text>
         <Icon as={ChevronDown} size={14} tone="muted-foreground" />
       </Button>

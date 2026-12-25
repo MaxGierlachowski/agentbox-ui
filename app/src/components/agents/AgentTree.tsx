@@ -165,7 +165,7 @@ export function AgentCrumbs({ path, onRoot, onOpen, desktop }: { path: TreeNode[
         return (
           <Fragment key={n.key}>
             <Icon as={ChevronRight} size={12} tone="muted-foreground" />
-            <Pressable disabled={last} onPress={() => onOpen(n)} className={cn('min-w-0', last && 'shrink')}>
+            <Pressable accessibilityRole="button" disabled={last} onPress={() => onOpen(n)} className={cn('min-w-0', last && 'shrink')}>
               <Text className={cn('text-xs', last ? 'font-medium text-foreground' : 'text-muted-foreground', desktop && 'web:hover:underline')} numberOfLines={1}>{nodeInfo(n).title}</Text>
             </Pressable>
           </Fragment>

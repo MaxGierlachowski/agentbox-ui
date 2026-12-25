@@ -83,6 +83,7 @@ export function ModelPicker({ options, value, onChange, wide, withDefault = true
         size="sm"
         onPress={open}
         accessibilityRole="combobox"
+        aria-expanded={sheet}
         accessibilityLabel={a11y || t('Modell')}
         {...(wide ? ({ dataSet: { tip: a11y || t('Modell') } } as object) : {})}
         className={cn('justify-between', wide ? 'max-w-60' : 'w-full')}
