@@ -27,7 +27,7 @@ export function PermissionNotice({ kind, onClose }: { kind: PermissionKind; onCl
         </Pressable>
       )}
       {onClose && (
-        <Pressable onPress={onClose} hitSlop={8} accessibilityLabel={t('Schließen')} className="p-1">
+        <Pressable accessibilityRole="button" onPress={onClose} hitSlop={8} accessibilityLabel={t('Schließen')} className="p-1">
           <Icon as={X} size={14} tone="warning-foreground" />
         </Pressable>
       )}

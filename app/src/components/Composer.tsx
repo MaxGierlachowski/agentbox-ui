@@ -207,7 +207,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const iconSize = isWebDesktop ? 16 : 20
 
   const attach = (
-    <Pressable disabled={listening} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
+    <Pressable accessibilityRole="button" disabled={listening} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
       <Icon as={Paperclip} size={iconSize} tone="muted-foreground" />
     </Pressable>
   )
@@ -225,7 +225,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     </BottomSheet>
   )
   const camera_ = (
-    <Pressable
+    <Pressable accessibilityRole="button"
       disabled={listening}
       onPress={async () => {
         // Desktop / web: the live camera preview; phones: the system camera.
@@ -244,7 +244,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const fill = (bg: string) => (isWebDesktop ? bg : '')
   const actions = (
     <>
-      <Pressable
+      <Pressable accessibilityRole="button"
         onPress={canDictate ? toggleDictation : toggleLive}
         disabled={voice?.phase === 'sending'}
         className={cn(round, listening ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')}
@@ -258,18 +258,18 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             : <Icon as={Mic} size={iconSize} tone="muted-foreground" />}
       </Pressable>
       {running && !canSend && !listening ? (
-        <Pressable onPress={() => { haptic('warning'); onStop?.() }} className={cn(round, fill('bg-foreground'))} accessibilityLabel={t('Stopp')}>
+        <Pressable accessibilityRole="button" onPress={() => { haptic('warning'); onStop?.() }} className={cn(round, fill('bg-foreground'))} accessibilityLabel={t('Stopp')}>
           {filled('bg-foreground', <Icon as={Square} size={12} color={c.background} fill={c.background} />)}
         </Pressable>
       ) : (
-        <Pressable disabled={!canSend || busy} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy) && 'opacity-40')} accessibilityLabel={t('Senden')}>
+        <Pressable accessibilityRole="button" disabled={!canSend || busy} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy) && 'opacity-40')} accessibilityLabel={t('Senden')}>
           {filled('bg-primary', busy ? <ActivityIndicator size="small" color="#fff" /> : <Icon as={ArrowUp} size={iconSize} tone="primary-foreground" />)}
         </Pressable>
       )}
     </>
   )
   const remove = (label: string, onPress: () => void) => (
-    <Pressable onPress={onPress} accessibilityLabel={label} className={cn('absolute -right-2 -top-2 items-center justify-center rounded-full bg-foreground', isWebDesktop ? 'h-5 w-5' : 'h-7 w-7')}>
+    <Pressable accessibilityRole="button" onPress={onPress} accessibilityLabel={label} className={cn('absolute -right-2 -top-2 items-center justify-center rounded-full bg-foreground', isWebDesktop ? 'h-5 w-5' : 'h-7 w-7')}>
       <Icon as={X} size={isWebDesktop ? 12 : 14} color={c.background} />
     </Pressable>
   )
@@ -379,8 +379,8 @@ function VoiceProgress({ voice, onRetry, onDiscard }: { voice: { phase: 'sending
       <View className={cn('flex-row items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-3', isWebDesktop ? 'min-h-10' : 'min-h-12 rounded-2xl')} accessibilityRole="alert">
         <Icon as={AudioLines} size={16} tone="destructive" />
         <Text className="flex-1 text-sm text-destructive" numberOfLines={2}>{t('Sprachnachricht ({len}) nicht gesendet', { len: mmss(voice.secs) })}{voice.error ? ` – ${voice.error}` : ''}</Text>
-        <Pressable onPress={onRetry} className="h-10 flex-row items-center gap-1 px-2" accessibilityLabel={t('Erneut senden')}><Icon as={RotateCcw} size={14} /><Text className="text-sm">{t('Erneut senden')}</Text></Pressable>
-        <Pressable onPress={onDiscard} className="h-10 justify-center px-2"><Text className="text-sm text-muted-foreground">{t('Verwerfen')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={onRetry} className="h-10 flex-row items-center gap-1 px-2" accessibilityLabel={t('Erneut senden')}><Icon as={RotateCcw} size={14} /><Text className="text-sm">{t('Erneut senden')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={onDiscard} className="h-10 justify-center px-2"><Text className="text-sm text-muted-foreground">{t('Verwerfen')}</Text></Pressable>
       </View>
     )
   }

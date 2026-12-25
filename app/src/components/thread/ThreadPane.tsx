@@ -47,13 +47,13 @@ function ColumnSheet({ open, onClose, current, onPick }: { open: boolean; onClos
     <BottomSheet open={open} onClose={onClose}>
         <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Spalte')}</Text>
         {COLUMNS.map((c) => (
-          <Pressable key={c.id} onPress={() => onPick(c.id)} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
+          <Pressable accessibilityRole="button" key={c.id} onPress={() => onPick(c.id)} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
             <View className={cn('h-2.5 w-2.5 rounded-full', COLUMN_COLOR[c.id])} />
             <Text className="flex-1 text-touch">{c.label}</Text>
             {current === c.id && <Icon as={Check} size={18} tone="primary" />}
           </Pressable>
         ))}
-        <Pressable onPress={() => onPick('auto')} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
+        <Pressable accessibilityRole="button" onPress={() => onPick('auto')} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent">
           <View className="h-2.5 w-2.5" />
           <Text className="flex-1 text-touch text-muted-foreground">{t('Automatisch')}</Text>
         </Pressable>
@@ -300,7 +300,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
                 </View>
               )}
               <Text className="text-label text-muted-foreground">{handoff ? t('Antwort startet einen normalen Chat') : t('Antwort geht an {name}', { name: botName })}</Text>
-              {!opensChat && <Pressable onPress={() => { haptic('select'); setHandoff((h) => !h) }} accessibilityRole="switch" accessibilityState={{ checked: handoff }} testID="bot-handoff"
+              {!opensChat && <Pressable onPress={() => { haptic('select'); setHandoff((h) => !h) }} accessibilityRole="switch" accessibilityState={{ checked: handoff }} aria-checked={handoff} testID="bot-handoff"
                 className={cn('flex-row items-center gap-1 rounded-md px-1.5 web:hover:bg-muted', embedded ? 'py-0.5' : 'min-h-9 py-1')}>
                 <Icon as={handoff ? Undo2 : MessagesSquare} size={12} tone="primary" />
                 <Text className="text-label font-medium text-primary">{handoff ? t('Doch an {name}', { name: botName }) : t('Als normalen Chat fortsetzen')}</Text>

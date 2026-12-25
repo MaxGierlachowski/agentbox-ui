@@ -23,7 +23,7 @@ export function relTime(ts?: number) {
   return SHORT_DATE.format(ts * 1000)
 }
 // Created once: toLocale…String builds a new formatter on every call (once per message in a long thread).
-const LOCALE = lang === 'de' ? 'de-DE' : 'en-GB'
+export const LOCALE = lang === 'de' ? 'de-DE' : 'en-GB'
 const SHORT_DATE = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit' })
 const CLOCK = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'short', timeStyle: 'short' })
 export const clock = (ts?: number) => (ts ? CLOCK.format(ts * 1000) : '')

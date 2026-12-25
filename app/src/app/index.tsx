@@ -67,7 +67,7 @@ function Header() {
             {/* With projects (ADR 0038) the board's title is its project, and a tap switches it. */}
             {places ? <ProjectSwitcher wide={false} /> : <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Agentbox</Text>}
           </>}
-        <View className={cn('h-2 w-2 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} accessibilityLabel={live ? 'live' : 'offline'} />
+        <View className={cn('h-2 w-2 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} accessibilityRole="image" accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (
           <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} accessibilityRole="button" accessibilityLabel={t('Demo beenden')} hitSlop={8} className="ml-1 shrink flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1">
             <Text className="text-xs font-semibold text-primary">{t('Demo')}</Text>
@@ -219,7 +219,7 @@ function BottomBar() {
   const inMore = more.some((x) => x.id === tab)
   const pick = (id: Tab) => { haptic('select'); setSheet(false); setTab(id) }
   return (
-    <View className="flex-row border-t border-border bg-background" style={{ paddingBottom: insets.bottom }}>
+    <View className="flex-row border-t border-border bg-background" style={{ paddingBottom: insets.bottom }} accessibilityRole="tablist">
       {main.map((x) => <BarItem key={x.id} id={x.id} icon={x.icon} label={x.label} selected={tab === x.id} badge={x.id === 'inbox' ? badge : undefined} onPress={() => setTab(x.id)} />)}
       <BarItem id="more" icon={Ellipsis} label={t('Mehr')} selected={inMore} onPress={() => { perfStart('sheet:more-sheet'); setSheet(true) }} />
       <BottomSheet open={sheet} onClose={() => setSheet(false)} testID="more-sheet">

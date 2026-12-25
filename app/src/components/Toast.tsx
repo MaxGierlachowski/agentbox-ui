@@ -109,7 +109,7 @@ function ToastCard({ item, depth, offset, paused, wide, onHeight, onHover }: { i
                 <Text className="text-xs font-medium">{item.action.label}</Text>
               </Pressable>
             )}
-            <Pressable
+            <Pressable accessibilityRole="button"
               onPress={leave}
               hitSlop={8}
               accessibilityLabel={t('Schließen')}

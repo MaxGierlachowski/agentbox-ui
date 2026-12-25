@@ -4,7 +4,7 @@
 //
 // It exists so that anyone, app reviewers included, can try the app without running a backend.
 import { File } from 'expo-file-system'
-import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, InboxItem, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload, UsageView } from '@shared/types'
+import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, Automation, AutomationOp, InboxItem, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload, UsageView } from '@shared/types'
 import type { LibraryTarget } from '@shared/library'
 import { threadSummary } from '@shared/quick-chat'
 import type { Backend } from './connection'
@@ -651,10 +651,16 @@ export class DemoBackend implements Backend {
   /** /demo?backend=0.12.1 (or =old: a backend that names no version): an older backend's hello. */
   private backend?: string
   private boxUpdatedAt = 0
+  private boxAuto = false
+  private automations: Automation[] = [
+    { id: 'r1', name: L('Morning overview', 'Morgenüberblick'), active: true, schedule: '0 8 * * 1-5', prompt: null, lastStatus: 'ok', lastError: null, nextRunAt: '2099-01-05T08:00:00+01:00' },
+    { id: 'r2', name: L('Is the website up?', 'Website erreichbar?'), active: true, schedule: '*/15 * * * *', prompt: null, lastStatus: 'error', lastError: 'timeout', nextRunAt: '2099-01-01T12:15:00+01:00' },
+    { id: 'r3', name: L('Weekly report', 'Wochenbericht'), active: false, schedule: '0 17 * * FRI', prompt: null, lastStatus: 'ok', lastError: null, nextRunAt: null },
+  ]
   private boxUpdate() {
     const running = Date.now() < this.boxUpdatedAt
     const done = this.boxUpdatedAt > 0 && !running
-    return { current: done ? '0.1.0-rc.7' : '0.1.0-rc.6', latest: '0.1.0-rc.7', available: !done && !running, running, failed: false }
+    return { current: done ? '0.1.0-rc.7' : '0.1.0-rc.6', latest: '0.1.0-rc.7', available: !done && !running, running, failed: false, auto: this.boxAuto }
   }
   events(_path: string, onEvent: (event: string, data: string) => void, onState?: (open: boolean) => void) {
     this.listeners.add(onEvent)
@@ -715,6 +721,7 @@ export class DemoBackend implements Backend {
     if (p === '/api/box/ai') return reply(200, { json: { connected: true } })
     if (p === '/api/box/ideas') return reply(200, { json: { ideas: DEMO_IDEAS() } })
     if (p === '/api/box/update/start' && this.backend) { this.boxUpdatedAt = Date.now() + 3000; return reply(200, { json: { ok: true } }) }
+    if (p === '/api/box/update/auto' && this.backend) { this.boxAuto = (body as { json: { on: boolean } }).json.on; return reply(200, { json: { ok: true } }) }
     const fileText = demoFileText(path)
     if (fileText) return reply(fileText.status, fileText.body)
     // Without ?places=1 an older backend: no projects (404), one board.
@@ -767,6 +774,14 @@ export class DemoBackend implements Backend {
       d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: uploads(id) }])
       this.play(id)
       return reply(200, { item: quickItem(d.sessions.get(id)!, d.messages.get(id)!) })
+    }
+    if (p === '/api/automations') return reply(200, { automations: this.automations })
+    if ((m = p.match(/^\/api\/automations\/([^/]+)$/))) {
+      const id = m[1]
+      const op = body.op as AutomationOp
+      if (op === 'remove') this.automations = this.automations.filter((a) => a.id !== id)
+      if (op === 'pause' || op === 'resume') this.automations = this.automations.map((a) => (a.id === id ? { ...a, active: op === 'resume' } : a))
+      return reply(200, { automations: this.automations })
     }
     if (p === '/api/usage' && method === 'GET') return reply(200, demoUsage(Number(params.get('days')) || 30))
     if (p === '/api/usage' && method === 'PUT') {

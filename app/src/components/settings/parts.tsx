@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
+import { RowLabel } from '@/components/ui/row-label'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -43,7 +44,7 @@ export function SettingRow({ label, description, children, stack, testID, classN
         {typeof label === 'string' ? <Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')}>{label}</Text> : label}
         {typeof description === 'string' ? <Text className="text-xs text-muted-foreground">{description}</Text> : description}
       </View>
-      {children != null && <View className={cn(under ? 'self-stretch' : 'shrink-0 flex-row items-center gap-2')}>{children}</View>}
+      {children != null && <View className={cn(under ? 'self-stretch' : 'shrink-0 flex-row items-center gap-2')}><RowLabel.Provider value={typeof label === 'string' ? label : undefined}>{children}</RowLabel.Provider></View>}
     </View>
   )
 }

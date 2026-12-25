@@ -81,7 +81,7 @@ export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; pro
           {choices.map((c) => {
             const on = picked.includes(c.label)
             return (
-              <Pressable key={c.raw} onPress={() => { haptic('select'); setPicked((x) => (on ? x.filter((y) => y !== c.label) : [...x, c.label])) }} className={cn('flex-row items-center rounded-md border border-border bg-background/70 web:hover:bg-background', D ? 'gap-2 px-2.5 py-2' : 'min-h-12 gap-3 px-3', on && 'border-primary/60')}>
+              <Pressable key={c.raw} accessibilityRole="checkbox" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => { haptic('select'); setPicked((x) => (on ? x.filter((y) => y !== c.label) : [...x, c.label])) }} className={cn('flex-row items-center rounded-md border border-border bg-background/70 web:hover:bg-background', D ? 'gap-2 px-2.5 py-2' : 'min-h-12 gap-3 px-3', on && 'border-primary/60')}>
                 <Icon as={on ? SquareCheck : Square} size={D ? 16 : 18} tone={on ? 'primary' : 'muted-foreground'} />
                 <Text className={cn('flex-1', D && 'text-sm')}>{c.label}</Text>
                 {c.recommended && <Text className="text-meta text-muted-foreground">{t('empfohlen')}</Text>}

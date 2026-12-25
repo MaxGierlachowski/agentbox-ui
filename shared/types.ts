@@ -216,6 +216,9 @@ export type KanbanStats = { running: number; blocked: number; todo: number; tria
 /** One active (enabled, not paused) Hermes cron job for the Heute "routines" row (GET /api/kanban/routines).
  *  Generic over any job, not instance-specific; `purpose` is the job's own name, or its id when unnamed. */
 export type Routine = { id: string; purpose: string; schedule: string | null; lastStatus: string | null; nextRunAt: string | null }
+/** A job Ace runs on a schedule (Settings → Automations, GET /api/automations): the paused ones too. */
+export type Automation = { id: string; name: string; active: boolean; schedule: string | null; prompt: string | null; lastStatus: string | null; lastError: string | null; nextRunAt: string | null }
+export type AutomationOp = 'pause' | 'resume' | 'run' | 'remove'
 /** One Hermes Kanban task by id + title, for the Heute view's own-work-by-name rows. */
 export type KanbanTaskRef = { id: string; title: string }
 /** Hermes Kanban's own running/blocked tasks by title (GET /api/kanban/active), not just their counts.

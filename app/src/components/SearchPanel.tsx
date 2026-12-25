@@ -183,13 +183,13 @@ export function SearchPanel({ palette = false, onClose, onPick, onCommand }: { p
         renderItem={({ item: it, index }) => it.kind === 'group' ? (
           <Text className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">{it.label}</Text>
         ) : it.kind === 'cmd' ? (
-          <Pressable onPress={() => choose(it)} onHoverIn={() => hover(index)} className={cn('flex-row items-center gap-2 rounded-lg px-2', palette ? 'h-8' : 'h-12', index === selIndex && 'bg-muted')}>
+          <Pressable accessibilityRole="button" onPress={() => choose(it)} onHoverIn={() => hover(index)} className={cn('flex-row items-center gap-2 rounded-lg px-2', palette ? 'h-8' : 'h-12', index === selIndex && 'bg-muted')}>
             <Icon as={it.cmd.icon} size={16} tone="muted-foreground" />
             <Text className="flex-1 text-sm">{t(it.cmd.label)}</Text>
             {!!it.cmd.hint && <Text className="text-xs tracking-widest text-muted-foreground">{it.cmd.hint}</Text>}
           </Pressable>
         ) : (
-          <Pressable onPress={() => choose(it)} onHoverIn={palette ? () => hover(index) : undefined} className="active:bg-accent">
+          <Pressable accessibilityRole="button" onPress={() => choose(it)} onHoverIn={palette ? () => hover(index) : undefined} className="active:bg-accent">
             <HitRow hit={it.hit} query={q.trim()} selected={index === selIndex} palette={palette} />
           </Pressable>
         )}

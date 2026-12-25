@@ -5,6 +5,20 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.28.0 – 2026-12-25
+
+**Backend changed.**
+
+- **Settings → Automations.** Everything Ace does on a schedule in one list, the paused ones too: when it runs next, why the
+  last run failed, a switch, *run now* and *delete*. Examples open a new chat with the text filled in. Schedules read as
+  words (*Weekdays at 08:00*), in the inbox's Today view as well. `GET /api/automations`, `POST /api/automations/:id`.
+- **Automatic updates.** Settings → About on an agentbox box has a switch: new releases install themselves between 3 and 5
+  at night, when neither Ace nor a coding agent works (agentbox 0.1.0-rc.13 on, `/api/box/update/auto`). Off by default.
+- **Screen readers.** On the web, switches, checkboxes, tabs and foldable rows now report their state (`aria-checked`,
+  `aria-selected`, `aria-expanded`); React Native Web drops `accessibilityState`. Fields and switches in Settings
+  carry the name of their row, every pressable has a role, and small grey text is a little darker. `e2e/accessibility.spec.ts`
+  runs axe over the main screens.
+
 ## 0.27.0 – 2026-12-25
 
 **Backend changed.**

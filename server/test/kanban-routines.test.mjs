@@ -96,3 +96,17 @@ test('kanbanActive: no tenant (default) never adds --tenant, so every task keeps
   await a.kanbanActive();
   for (const args of calls) assert.equal(args.includes('--tenant'), false);
 });
+
+test('automations: the paused ones too, and one tap calls the CLI for that job only, a run is not waited for', async () => {
+  const served = tmp();
+  fs.mkdirSync(path.join(served, 'cron'));
+  fs.writeFileSync(path.join(served, 'cron', 'jobs.json'), JSON.stringify({ jobs: [{ id: 'abc123', name: 'digest', enabled: true, paused_at: '2026-12-01T00:00:00Z', prompt: 'Sum up' }] }));
+  const calls = [];
+  const a = new HermesAdmin({ bin: 'hermes', homes: () => ({ served, own: null }), exec: (bin, args, opts, cb) => { calls.push(args); if (args[1] !== 'run') cb(null, '', ''); } });
+  assert.deepEqual(a.automations().map((j) => [j.name, j.active, j.prompt]), [['digest', false, 'Sum up']]);
+  await a.automation('resume', 'abc123');
+  await a.automation('run', 'abc123');
+  await assert.rejects(a.automation('edit', 'abc123'), /op: pause/);
+  await assert.rejects(a.automation('run', 'other1'), /no cron job/);
+  assert.deepEqual(calls, [['cron', 'resume', 'abc123'], ['cron', 'run', 'abc123']]);
+});

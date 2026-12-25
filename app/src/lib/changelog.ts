@@ -16,6 +16,16 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.28.0', date: '2026-12-25',
+    settings: [
+      ['Einstellungen → Automationen: alles, was Ace zu festen Zeiten erledigt. Anhalten, sofort starten, löschen, neue anlegen.', 'Settings → Automations: everything Ace does at set times. Pause, run now, delete, add new ones.'],
+      ['Einstellungen → Über: Deine Box installiert neue Versionen auf Wunsch nachts von selbst.', 'Settings → About: your box can install new versions by itself at night.'],
+    ],
+    fixed: [
+      ['Screenreader nennen jetzt jeden Knopf, jedes Feld und jeden Schalter beim Namen und sagen, ob er an ist.', 'Screen readers now name every button, field and switch, and say whether it is on.'],
+    ],
+  },
+  {
     version: '0.27.0', date: '2026-12-25',
     added: [
       ['Teilt ihr euch eine Box im Team, weiß Ace, wer schreibt, und der Chat zeigt den Namen.', 'When a team shares a box, Ace knows who is writing and the chat shows the name.'],

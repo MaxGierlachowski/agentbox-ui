@@ -163,7 +163,7 @@ export function Chip({ on, label, onPress, count, tone, testID, disabled }: { on
       disabled={disabled}
       onPress={() => { haptic('select'); onPress() }}
       accessibilityRole="checkbox"
-      accessibilityState={{ checked: on, disabled }}
+      accessibilityState={{ checked: on, disabled }} aria-checked={on}
       className={cn('flex-row items-center gap-1.5 rounded-full border web:transition-colors', D ? 'h-7 px-2.5' : 'h-9 px-3',
         on ? (tone === 'warning' ? 'border-warning bg-warning/10' : 'border-primary bg-primary/10') : 'border-border bg-background web:hover:bg-muted', disabled && 'opacity-50')}
     >

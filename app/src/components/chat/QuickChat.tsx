@@ -90,7 +90,6 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
       onPress={() => { if (!justSwiped()) showThread(item.id) }}
       onLongPress={D ? undefined : () => { haptic(); openItemActions({ ...item, label: item.title || item.message.text }) }}
       accessibilityRole="button"
-      accessibilityLabel={t('Thread öffnen')}
       {...({ dataSet: { hkRow: '' } } as object)}
       className={cn('w-full flex-row gap-3 rounded-lg border border-transparent px-2 py-2 web:transition-colors', open ? 'border-border bg-muted' : 'web:hover:bg-muted/50 active:bg-muted', local && 'opacity-70', (archived || snoozed) && !open && 'opacity-60')}
     >

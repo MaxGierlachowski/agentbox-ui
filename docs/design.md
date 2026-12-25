@@ -53,7 +53,7 @@ The tokens are CSS variables in `app/src/global.css` and the same values as hex 
 | `foreground` | `#09090b` | `#fafafa` |
 | `card`, `popover` | `#ffffff` | `#18181b` (oklch 0.21) |
 | `muted`, `secondary`, `accent` | `#f4f4f5` | `#18181b` / `#27272a` |
-| `muted-foreground` | `#71717b` | `#9f9fa9` |
+| `muted-foreground` | `#6b6b75` | `#9f9fa9` |
 | `border`, `input` | `#e4e4e7` | `#27272a` |
 | `primary`, `ring` | `#615fff` (oklch 0.585 0.233 277) | same |
 | `destructive` | `#e7000b` | `#ff6467` |

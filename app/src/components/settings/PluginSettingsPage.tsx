@@ -45,7 +45,7 @@ function Field({ def, value, onChange, secret, onSecret, configured }: { def: Se
         ) : (
           <View className="flex-row flex-wrap justify-end gap-1.5">
             {options.map((o) => (
-              <Pressable key={o.value} onPress={() => { haptic('select'); onChange(o.value) }} className={cn('flex-row items-center gap-1 rounded-md border px-2.5', D ? 'h-7' : 'h-11', value === o.value ? 'border-primary bg-primary/10' : 'border-border')}>
+              <Pressable accessibilityRole="button" key={o.value} onPress={() => { haptic('select'); onChange(o.value) }} className={cn('flex-row items-center gap-1 rounded-md border px-2.5', D ? 'h-7' : 'h-11', value === o.value ? 'border-primary bg-primary/10' : 'border-border')}>
                 {value === o.value && <Icon as={Check} size={12} tone="primary" />}
                 <Text className={D ? 'text-xs' : 'text-sm'}>{o.label}</Text>
               </Pressable>
@@ -202,7 +202,7 @@ export function PluginSettingsPage({ id }: { id: string }) {
       )}
       {!!p.message && p.state !== 'ok' && (
         <Notice tone={p.state === 'error' ? 'danger' : 'warning'} icon={TriangleAlert} title={p.message} testID="plugin-state-message">
-          {p.state === 'error' && <Pressable onPress={() => setLogs(true)}><Text className="text-xs text-muted-foreground underline">{t('Logs anzeigen')}</Text></Pressable>}
+          {p.state === 'error' && <Pressable accessibilityRole="button" onPress={() => setLogs(true)}><Text className="text-xs text-muted-foreground underline">{t('Logs anzeigen')}</Text></Pressable>}
         </Notice>
       )}
 

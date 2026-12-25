@@ -14,6 +14,18 @@ test('an agentbox box shows its version and updates from About', async ({ page }
   await expect(page.getByTestId('box-update-start')).toHaveCount(0)
 })
 
+test('a box can update itself at night', async ({ page }) => {
+  await page.goto(`/demo?backend=${APP.version}&settings=about`)
+  const auto = page.getByTestId('box-update-auto')
+  await expect(auto).not.toBeChecked()
+  await auto.click()
+  await expect(auto).toBeChecked()
+  // The box kept it: still on after leaving the section.
+  await page.getByTestId('settings-nav-usage').click()
+  await page.getByTestId('settings-nav-about').click()
+  await expect(auto).toBeChecked()
+})
+
 test('without agentbox there is no box update', async ({ page }) => {
   await page.goto('/demo?settings=about')
   await expect(page.getByTestId('settings-section-about')).toBeVisible()

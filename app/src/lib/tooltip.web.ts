@@ -22,7 +22,8 @@ export function setupTooltips() {
   if (!isWebDesktop || typeof document === 'undefined') return () => {}
   const tip = document.createElement('div')
   tip.className = 'hk-tip'
-  tip.setAttribute('role', 'tooltip')
+  // It repeats the button's label, which screen readers read anyway.
+  tip.setAttribute('aria-hidden', 'true')
   document.body.appendChild(tip)
   let current: HTMLElement | null = null
   let timer: ReturnType<typeof setTimeout> | undefined

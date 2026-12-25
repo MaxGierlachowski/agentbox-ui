@@ -12,7 +12,7 @@ export const THEME = {
     "secondary": "#f4f4f5",
     "secondary-foreground": "#171717",
     "muted": "#f4f4f5",
-    "muted-foreground": "#71717b",
+    "muted-foreground": "#6b6b75",
     "accent": "#f4f4f5",
     "accent-foreground": "#171717",
     "destructive": "#e7000b",

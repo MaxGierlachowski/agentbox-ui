@@ -19,7 +19,7 @@ export function ColumnTabs({ columns, counts, pending, page, progress, onPick }:
     <View className="border-b border-border px-2 py-1.5">
       {/* The pill fills the row of tabs (top 0 to bottom 0), so the bar's padding is the same above and
           below it. Fixed dp did not match on native, where NativeWind's rem is 14 (h-12 = 42 dp). */}
-      <View className="flex-row" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View className="flex-row" accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {seg > 0 && (
           // Plain styles: NativeWind classes do not reach an Animated.View on the web.
           <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 8, backgroundColor: THEME[colorScheme === 'dark' ? 'dark' : 'light'].muted, width: seg, transform: [{ translateX: Animated.multiply(progress, seg) }] }} />
@@ -27,7 +27,7 @@ export function ColumnTabs({ columns, counts, pending, page, progress, onPick }:
         {columns.map((c, i) => {
           const on = i === page
           return (
-            <Pressable key={c.id} onPress={() => onPick(i)} className="h-12 flex-1 flex-row items-center justify-center gap-1.5" accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={`${c.label} ${counts[c.id] ?? 0}`}>
+            <Pressable key={c.id} onPress={() => onPick(i)} className="h-12 flex-1 flex-row items-center justify-center gap-1.5" accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${c.label} ${counts[c.id] ?? 0}`}>
               <View className={cn('h-2 w-2 rounded-full', pending[c.id] ? 'bg-warning' : c.dot)} />
               <Text className={cn('text-[13.5px] font-medium', on ? 'text-foreground' : 'text-muted-foreground')} numberOfLines={1}>{c.label.replace(' Task', '')}</Text>
               <Text className={cn('text-dense tabular-nums', on ? 'text-foreground/70' : 'text-muted-foreground/80')}>{counts[c.id] ?? 0}</Text>

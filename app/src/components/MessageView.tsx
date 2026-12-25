@@ -30,7 +30,7 @@ function ToolChip({ m }: { m: ThreadMessage }) {
   const [open, setOpen] = useState(false)
   return (
     <View className="items-start">
-      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="tool-row"
+      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} testID="tool-row"
         className={cn('max-w-full flex-row items-center gap-1.5 rounded-md border border-border bg-muted/50 web:transition-colors', D ? 'px-2 py-1 web:hover:bg-muted' : 'min-h-9 px-2.5 py-1.5')}>
         <Icon as={Wrench} size={12} tone="muted-foreground" />
         <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>{t(toolLabel(m.toolName))}{m.summary ? ` · ${m.summary}` : ''}</Text>
@@ -51,7 +51,7 @@ function EventCard({ m }: { m: ThreadMessage }) {
   const ev = m.event!
   return (
     <View className="rounded-xl border border-border bg-muted/30">
-      <Pressable onPress={() => setOpen((o) => !o)} className={cn('flex-row items-start gap-2 px-3 py-2', !D && 'min-h-12')}>
+      <Pressable accessibilityRole="button" onPress={() => setOpen((o) => !o)} className={cn('flex-row items-start gap-2 px-3 py-2', !D && 'min-h-12')}>
         <Icon as={EVENT_ICON[ev.source] || Bell} size={14} tone="muted-foreground" style={{ marginTop: 2 }} />
         <View className="flex-1">
           <Text className="text-meta text-muted-foreground" numberOfLines={1}>{t(EVENT_LABEL[ev.source] || 'Event')}{ev.route ? ` · ${ev.route}` : ''}{m.ts ? `  ·  ${clock(m.ts)}` : ''}</Text>
@@ -107,7 +107,7 @@ function AgentInline({ m, chips, sessionId }: { m: ThreadMessage; chips: AgentCh
     const ActionIcon = p.action === 'archive' ? Archive : p.action === 'permission' ? ShieldCheck : CornerDownRight
     const what = p.action === 'archive' ? t('Agent „{title}“ archiviert', { title }) : p.action === 'permission' ? t('Freigabe für „{title}“ beantwortet', { title }) : t('Nachricht an „{title}“', { title })
     return (
-      <Pressable onPress={open} className="min-h-10 flex-row items-center gap-2 py-1">
+      <Pressable accessibilityRole="button" onPress={open} className="min-h-10 flex-row items-center gap-2 py-1">
         <Icon as={ActionIcon} size={14} tone="muted-foreground" />
         <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={2}>{what}{p.text ? ` – ${p.text}` : ''}</Text>
       </Pressable>
@@ -118,7 +118,7 @@ function AgentInline({ m, chips, sessionId }: { m: ThreadMessage; chips: AgentCh
   const tasks = chip?.backgroundTasks || 0
   return (
     <View className={cn('overflow-hidden rounded-xl border border-border bg-card', D && 'max-w-md')} style={shadow('xs')} testID="agent-tree-card">
-      <Pressable onPress={open} className={cn('flex-row items-center gap-3 px-3 py-2.5 active:bg-accent web:transition-colors web:hover:bg-accent/50', !D && 'min-h-14')}>
+      <Pressable accessibilityRole="button" onPress={open} className={cn('flex-row items-center gap-3 px-3 py-2.5 active:bg-accent web:transition-colors web:hover:bg-accent/50', !D && 'min-h-14')}>
         <View className="h-8 w-8 items-center justify-center rounded-lg border border-border/60 bg-muted"><Icon as={agentIcon(who)} size={16} tone="muted-foreground" /></View>
         <View className="flex-1">
           <Text className="text-sm font-medium" numberOfLines={1}>{title}</Text>
@@ -132,7 +132,7 @@ function AgentInline({ m, chips, sessionId }: { m: ThreadMessage; chips: AgentCh
       {(children.length > 0 || tasks > 0) && (
         <View className="ml-7 border-l border-border pb-1.5 pl-3">
           {children.map((c) => (
-            <Pressable key={c.id} onPress={() => showAgents(sessionId, c.id)} className="min-h-8 flex-row items-center gap-2 pr-3 active:bg-accent">
+            <Pressable accessibilityRole="button" key={c.id} onPress={() => showAgents(sessionId, c.id)} className="min-h-8 flex-row items-center gap-2 pr-3 active:bg-accent">
               <View className={cn('h-1.5 w-1.5 rounded-full', (AGENT_STATE[c.state] || AGENT_STATE.unknown).dot)} />
               <Text className="flex-1 text-xs" numberOfLines={1}>{c.title || c.id.slice(0, 8)}</Text>
               <Text className="text-meta text-muted-foreground">{agentStateLabel(c)}</Text>
@@ -142,7 +142,7 @@ function AgentInline({ m, chips, sessionId }: { m: ThreadMessage; chips: AgentCh
         </View>
       )}
       {(children.length > 0 || tasks > 0) && (
-        <Pressable onPress={() => showAgents(sessionId)} className="min-h-9 flex-row items-center justify-center gap-1 border-t border-border active:bg-accent">
+        <Pressable accessibilityRole="button" onPress={() => showAgents(sessionId)} className="min-h-9 flex-row items-center justify-center gap-1 border-t border-border active:bg-accent">
           <Text className="text-xs font-medium text-primary">{t('Alle Agents ansehen')}</Text>
         </Pressable>
       )}
@@ -171,7 +171,7 @@ function ContextNote({ text }: { text: string }) {
   const [open, setOpen] = useState(false)
   return (
     <View className="mt-1 max-w-[85%] items-end" testID="message-context">
-      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} testID="message-context-toggle"
+      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} testID="message-context-toggle"
         className={cn('flex-row items-center gap-1 rounded-md px-1.5 web:hover:bg-muted', D ? 'py-0.5' : 'min-h-9 py-1')}>
         <Icon as={ChevronRight} size={12} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
         <Text className="text-meta text-muted-foreground">{open ? t('Mitgeschickten Kontext ausblenden') : t('Mitgeschickter Kontext')}</Text>
@@ -214,7 +214,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
             {bad && <Icon as={AlertTriangle} size={12} tone="destructive" />}
             <Text className={cn('text-meta', bad ? 'text-destructive' : 'text-muted-foreground')}>{t(outboxLabel(o))}</Text>
             {bad && o.id && (
-              <Pressable onPress={() => retryOutbox(sessionId, o.id!)} className="h-9 flex-row items-center gap-1 rounded-md border border-border px-3">
+              <Pressable accessibilityRole="button" onPress={() => retryOutbox(sessionId, o.id!)} className="h-9 flex-row items-center gap-1 rounded-md border border-border px-3">
                 <Icon as={RotateCcw} size={12} /><Text className="text-xs">{t('Erneut senden')}</Text>
               </Pressable>
             )}
