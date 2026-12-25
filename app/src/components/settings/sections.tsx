@@ -40,6 +40,7 @@ import { SystemBotSection, botName, useBotName } from './SystemBotSection'
 import { AgentsSection } from './AgentsSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
 import { DevicesSection } from './DevicesSection'
+import { ChangelogGroup } from './ChangelogGroup'
 
 type SectionMeta = { label: string; description: string; icon: LucideIcon }
 export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
@@ -55,7 +56,7 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   devices: { label: 'Geräte', description: 'Gekoppelte Geräte, neues Gerät koppeln', icon: MonitorSmartphone },
   connection: { label: 'Verbindung', description: 'Backend und Verbindungsweg dieses Geräts', icon: Network },
   plugins: { label: 'Plugins', description: 'Erweiterungen, die auf dem Backend laufen', icon: Blocks },
-  about: { label: 'Über', description: 'Version, Support und Tastenkürzel', icon: Info },
+  about: { label: 'Über', description: 'Version, Neuerungen, Support und Tastenkürzel', icon: Info },
 }
 /**
  * The nav entry of a section: a built-in one (label translated) or one a running plugin adds (its own label).
@@ -312,6 +313,7 @@ function AboutSection() {
         {analyticsAvailable && <AnalyticsRow />}
       </SettingsGroup>
       <BoxUpdateGroup />
+      <ChangelogGroup />
       {D && (
         <SettingsGroup title={t('Tastenkürzel')}>
           {KEYS.map(([k, what]) => (

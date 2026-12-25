@@ -32,6 +32,9 @@ const WEEKDAY_HM = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', hour: '2-
 /** The time of day, "14:05" (the Chat tab's messages). */
 export const hm = (ts?: number) => (ts ? HM.format(ts * 1000) : '')
 const DAY = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })
+const FULL_DATE = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeZone: 'UTC' })
+/** A calendar date ("2026-12-24"): "24.12.2026", "24 Dec 2026". */
+export const fullDate = (iso: string) => FULL_DATE.format(new Date(iso))
 /** A day divider: "Heute", "Gestern", else "Mittwoch, 2. Dezember". */
 export function dayLabel(ts: number, nowMs = Date.now()) {
   const d = new Date(ts * 1000)
