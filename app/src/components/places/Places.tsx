@@ -89,7 +89,7 @@ export function LabelButton({ sessionId, labelId, embedded }: { sessionId: strin
   return (
     <View ref={ref} collapsable={false}>
       <Button variant="ghost" size={embedded ? 'sm' : 'icon'} onPress={open} accessibilityLabel={t('Label')} testID="thread-label" {...({ dataSet: { tip: t('Label') } } as object)}>
-        {current && embedded ? <LabelChip label={current} /> : <Icon as={Tag} size={embedded ? 16 : 20} tone={current ? 'primary' : 'foreground'} />}
+        {current && embedded ? <LabelChip label={current} className="self-center" /> : <Icon as={Tag} size={embedded ? 16 : 20} tone={current ? 'primary' : 'foreground'} />}
       </Button>
       {!embedded && (
         <BottomSheet open={sheet} onClose={() => setSheet(false)} testID="label-sheet">

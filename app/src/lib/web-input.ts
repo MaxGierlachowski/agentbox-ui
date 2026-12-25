@@ -1,6 +1,7 @@
 // Desktop input on the web build (web-input.web.ts): keyboard sending and files by paste / drop in
-// the composer, drag & drop of cards, right-click menus. Native: all no-ops.
-import type { RefObject } from 'react'
+// the composer, drag & drop of cards, right-click menus. Native: no-ops, except the split view's handle.
+import { useRef, type RefObject } from 'react'
+import { PanResponder, type GestureResponderHandlers } from 'react-native'
 import type { Upload } from '@shared/types'
 import type { Attached } from './attachments'
 
@@ -8,7 +9,20 @@ export type DroppedImage = { uri: string; upload: Upload }
 export function useComposerKeys(_ref: RefObject<unknown>, _opts: { onSend: () => void; onAttach: (a: Attached) => void }) {}
 export function useCardDrag(_ref: RefObject<unknown>, _id: string, _onContextMenu?: (at: { x: number; y: number }) => void, _mime?: string) {}
 export function useColumnDrop(_ref: RefObject<unknown>, _onDrop: (id: string) => void, _mime?: string): boolean { return false }
-export function useSplitResize(_ref: RefObject<unknown>, _onResize: (dx: number) => void, _onEnd?: () => void) {}
+/** The split view's handle on a tablet: a finger drags it. Returns the handlers for the handle's view. */
+export function useSplitResize(_ref: RefObject<unknown>, onResize: (dx: number) => void, onEnd?: () => void): GestureResponderHandlers {
+  const latest = useRef({ onResize, onEnd })
+  latest.current = { onResize, onEnd }
+  const lastX = useRef(0)
+  return useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => { lastX.current = 0 },
+    onPanResponderMove: (_e, g) => { latest.current.onResize(g.dx - lastX.current); lastX.current = g.dx },
+    onPanResponderRelease: () => latest.current.onEnd?.(),
+    onPanResponderTerminate: () => latest.current.onEnd?.(),
+  })).current.panHandlers
+}
 export const isWebDesktop = false
 /** Window-wide key handler (web); return true when the key was handled. */
 export function useKeydown(_fn: (e: { key: string; meta: boolean; shift: boolean; alt: boolean; typing: boolean; prevented: boolean; preventDefault(): void }) => boolean | void) {}

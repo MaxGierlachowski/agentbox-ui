@@ -50,17 +50,18 @@ function ItemCard({ row, targets, grid }: { row: Row; targets: LibraryTarget[]; 
   const on = isOn(row)
   const linked = row.kind === 'skill' && Object.values(row.copies).some((c) => c.linked)
   return (
+    // `grow`, not `h-full`: the native layout engine takes 100 % of a wrapping row's cell as the row's whole height.
     // data-hk-card: the board card's hover shadow and focus ring (PlatformShell.web.tsx).
-    <View {...({ dataSet: { hkCard: '' } } as object)} className={cn(CARD_RADIUS, grid && 'h-full')}>
+    <View {...({ dataSet: { hkCard: '' } } as object)} className={cn(CARD_RADIUS, grid && 'grow')}>
       <CardShell
         testID="library-card"
         accessibilityLabel={row.name}
         onPress={() => setLibrary({ open: { kind: row.kind, name: row.name } })}
-        className={cn('gap-2', grid && 'h-full')}
+        className={cn('gap-2', grid && 'grow')}
       >
         <View className={cn('flex-row items-start', D ? 'gap-2' : 'gap-2.5')}>
           <StatusDot tone={itemTone(row)} className={D ? 'mt-[5px]' : 'mt-1.5'} testID={row.outOfSync ? 'drift-dot' : undefined} label={row.outOfSync ? t('Nicht synchron') : undefined} />
-          <Text className={cn('flex-1 font-medium', D ? 'text-dense leading-[18px]' : 'text-touch leading-snug')} numberOfLines={1}>{row.name}</Text>
+          <Text className={cn('min-w-0 flex-1 font-medium', D ? 'text-dense leading-[18px]' : 'text-touch leading-snug')} numberOfLines={1}>{row.name}</Text>
           {/* One switch for all its targets; per target in the details. Built-in servers have none (ADR 0031). */}
           {row.kind === 'mcp' && row.builtin ? (
             <View testID="builtin-badge" className="flex-row items-center gap-1 rounded-full bg-muted px-2 py-0.5 dark:bg-accent" {...({ dataSet: { tip: t('In jedem Profil immer an') } } as object)}>
@@ -150,13 +151,13 @@ function LibraryRoot() {
         value={q}
         onChangeText={(v) => setLibrary({ q: v })}
         placeholder={segment === 'skills' ? t('Skills suchen …') : t('MCP-Server suchen …')}
-        className={cn('flex-1 pl-8', D && 'h-7 min-h-7 text-xs', q ? 'pr-8' : wide ? 'pr-9' : '')}
+        className={cn('min-w-0 flex-1 pl-8', D && 'h-7 min-h-7 text-xs', q ? 'pr-8' : wide && D ? 'pr-9' : '')}
         autoCorrect={false}
         autoCapitalize="none"
       />
       {q ? (
         <Pressable accessibilityRole="button" onPress={() => setLibrary({ q: '' })} hitSlop={8} className="absolute right-2" accessibilityLabel={t('Suche leeren')}><Icon as={X} size={14} tone="muted-foreground" /></Pressable>
-      ) : wide ? <Kbd className="absolute right-1.5">/</Kbd> : null}
+      ) : wide && D ? <Kbd className="absolute right-1.5">/</Kbd> : null}
     </View>
   )
   const segments = (

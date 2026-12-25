@@ -36,6 +36,7 @@ import { snoozeFrom } from '@/components/snooze/Snooze'
 import { closeThread, showAgents, showArtifacts, showThread } from '@/lib/nav'
 import { ArtifactsButton } from '@/components/artifacts/Artifacts'
 import { openMenu } from '@/lib/menu'
+import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
 import { atTime, clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
@@ -189,16 +190,18 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   }
   const summary = useSummaryPill(sessionId, session?.draft ? 0 : messages.length, !!session?.running || !!session?.pending?.length)
 
+  // The pane next to the board on a touch screen: 44 px buttons would leave the title no room, so they get their own row.
+  const twoRows = embedded && !D
   const agents = session?.agents?.length || 0
   const agentsRunning = session?.agents?.filter((a) => agentBusy(a.state) && a.rel !== 'watches').length || 0
   const agentsWaiting = session?.agents?.filter((a) => a.state === 'needs-attention').length || 0
   return (
     <View className="flex-1 bg-background" testID={bare ? 'item-chat-thread' : undefined}>
-      {!bare && <View className={cn('flex-row gap-1 border-b border-border', embedded ? 'items-start px-2 py-2' : 'items-center px-1 pb-1')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
+      {!bare && <View className={cn('flex-row gap-1 border-b border-border', embedded ? 'items-start px-2 py-2' : 'items-center px-1 pb-1', twoRows && 'flex-wrap items-center')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
         {!embedded && <Button variant="ghost" size="icon" onPress={closeThread} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
         {quick ? (
           // Chat tab: "Thread" and where it belongs (Chat · profile), Hermes' title of the session below.
-          <View className={cn('min-w-0 flex-1 gap-0.5', embedded ? 'pl-2 pt-1' : 'pl-1')}>
+          <View className={cn('min-w-0 gap-0.5', twoRows ? 'w-full' : 'flex-1', embedded ? 'pl-2 pt-1' : 'pl-1')}>
             <View className="flex-row items-center gap-2">
               {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} />}
               <Text className={cn('font-semibold', embedded ? 'text-touch leading-5' : 'text-title')}>{t('Thread')}</Text>
@@ -209,7 +212,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
           </View>
         ) : embedded ? (
           // Desktop split: the web UI's thread header (title on up to two lines, source · created below; the id is in the card's menu).
-          <View className="min-w-0 flex-1 gap-0.5 pl-2 pt-1">
+          <View className={cn('min-w-0 gap-0.5 pl-2 pt-1', twoRows ? 'w-full' : 'flex-1')}>
             <View className="flex-row items-start gap-2">
               {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} className="mt-[6px]" />}
               <Text className="flex-1 text-touch font-semibold leading-5" numberOfLines={2} selectable>{session?.title || t('Ohne Titel')}</Text>
@@ -251,6 +254,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
             <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={columnMenu} accessibilityLabel={t('Spalte')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
           </View>
         )}
+        {twoRows && <View className="flex-1" />}
         {embedded && <DetailModeButton />}
         {embedded && <Button variant="ghost" size="icon-sm" onPress={closeThread} accessibilityLabel={`${t('Schließen')}`} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
       </View>}

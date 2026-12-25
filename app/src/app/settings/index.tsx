@@ -37,7 +37,7 @@ export default function SettingsScreen() {
   return (
     <View className="flex-1 bg-background" testID={sec ? `settings-screen-${sec}` : 'settings-screen'}>
       <ScreenHeader title={sec ? sectionLabel(sec, bot) : t('Einstellungen')} onBack={closeSettings} />
-      <ScrollView contentContainerClassName="gap-6 p-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName="mx-auto w-full max-w-content gap-6 p-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
         {sec ? <SectionContent section={sec} /> : (
           <Card className="overflow-hidden" testID="settings-sections">
             {sections.map((s, i) => {

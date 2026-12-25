@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowLeft, Check, X } from 'lucide-react-native'
 import type { CopyStatus, LibraryTarget, McpRow, SkillRow } from '@shared/library'
 import { Text } from '@/components/ui/text'
+import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Badge, type BadgeVariant } from '@/components/ui/badge'
@@ -83,7 +84,8 @@ export function Panel({ open, onClose, side, title, subtitle, children, footer, 
     )
   }
   return (
-    <View className={cn('absolute inset-0 z-40', side ? 'flex-row justify-end' : 'items-center justify-center')}>
+    // iPad: a dialog moves up when the keyboard opens.
+    <KeyboardAvoider className={cn('absolute inset-0 z-40', side ? 'flex-row justify-end' : 'items-center justify-center')}>
       <Pressable {...anim('overlay')} className={OVERLAY} onPress={onClose} accessibilityRole="none" />
       <View
         {...anim(side ? 'sheet' : 'dialog')}
@@ -93,7 +95,7 @@ export function Panel({ open, onClose, side, title, subtitle, children, footer, 
       >
         {body}
       </View>
-    </View>
+    </KeyboardAvoider>
   )
 }
 

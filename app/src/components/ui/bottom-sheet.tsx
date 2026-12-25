@@ -12,6 +12,8 @@ import { cn } from '@/lib/utils'
 import { perfShown } from '@/lib/perf'
 
 const IN = { duration: 220, easing: Easing.out(Easing.cubic) }
+// On a tablet the sheet keeps a readable width, centred.
+const SHEET = { width: '100%', maxWidth: 640, alignSelf: 'center' } as const
 const OUT = { duration: 160, easing: Easing.in(Easing.quad) }
 
 /**
@@ -61,7 +63,7 @@ export function BottomSheet({ open, onClose, children, testID }: { open: boolean
         </Animated.View>
         <View className="flex-1 justify-end" pointerEvents="box-none">
           <GestureDetector gesture={pan}>
-            <Animated.View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[panel, !height && { opacity: 0 }]}>
+            <Animated.View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[SHEET, panel, !height && { opacity: 0 }]}>
               <View className="rounded-t-2xl border-t border-border bg-background px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }} testID={testID}>
                 <View className="mb-2 h-1 w-10 self-center rounded-full bg-border" />
                 {children}

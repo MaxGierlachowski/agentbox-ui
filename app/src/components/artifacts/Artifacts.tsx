@@ -112,8 +112,8 @@ const ArtifactCard = memo(function ArtifactCard({ a, grid, showChat, onOpen, onM
     )
   }
   return (
-    <View {...({ dataSet: { hkCard: '' } } as object)} className={cn(CARD_RADIUS, 'h-full')}>
-      <CardShell testID="artifact-card" accessibilityLabel={a.name} onPress={() => onOpen(a)} className="h-full gap-2 px-2 pt-2">
+    <View {...({ dataSet: { hkCard: '' } } as object)} className={cn(CARD_RADIUS, 'grow')}>
+      <CardShell testID="artifact-card" accessibilityLabel={a.name} onPress={() => onOpen(a)} className="grow gap-2 px-2 pt-2">
         <View className="overflow-hidden rounded-md border border-border/60" style={{ aspectRatio: 16 / 10 }}><Visual a={a} /></View>
         <View className="flex-row items-start gap-1 px-1">
           <View className="min-w-0 flex-1 gap-0.5">
@@ -171,7 +171,8 @@ export function ArtifactsView({ session, embedded, wide, title, onBack, onWide, 
 
   // The grid's columns follow the width the view has (the pane is narrower than the tab).
   const own = width ? pageFor(width) : page
-  const cols = gridColumns(own)
+  // A tablet on its side: three, or two previews would fill the screen.
+  const cols = !D && own.size === 'medium' && own.width >= 960 ? 3 : gridColumns(own)
   const grid = cols > 1
   const pad = own.pad
   const desktop = isWide()
@@ -225,14 +226,14 @@ export function ArtifactsView({ session, embedded, wide, title, onBack, onWide, 
         value={q}
         onChangeText={setQ}
         placeholder={session ? t('In diesem Chat suchen …') : t('Artefakte suchen …')}
-        className={cn('flex-1 pl-8', D && 'h-7 min-h-7 text-xs', q ? 'pr-8' : desktop && !session ? 'pr-9' : '')}
+        className={cn('min-w-0 flex-1 pl-8', D && 'h-7 min-h-7 text-xs', q ? 'pr-8' : desktop && D && !session ? 'pr-9' : '')}
         autoCorrect={false}
         autoCapitalize="none"
         accessibilityLabel={t('Artefakte suchen')}
       />
       {q ? (
         <Pressable accessibilityRole="button" onPress={() => setQ('')} hitSlop={8} className="absolute right-2" accessibilityLabel={t('Suche leeren')}><Icon as={X} size={14} tone="muted-foreground" /></Pressable>
-      ) : desktop && !session ? <Kbd className="absolute right-1.5">/</Kbd> : null}
+      ) : desktop && D && !session ? <Kbd className="absolute right-1.5">/</Kbd> : null}
     </View>
   )
   const scopes = (

@@ -23,6 +23,7 @@ import { applyTheme } from '@/lib/theme-mode'
 import { NewVersionHint } from '@/components/NewVersionHint'
 import { BackendVersionHint } from '@/components/BackendVersionHint'
 import { Toast } from '@/components/Toast'
+import { MenuHost } from '@/components/MenuHost'
 import { SnoozeHost } from '@/components/snooze/Snooze'
 import { ItemActionsHost } from '@/components/archive/Archive'
 import { ErrorView } from '@/components/ErrorBoundary'
@@ -118,6 +119,8 @@ export default function RootLayout() {
                 <Stack.Screen name="demo" options={{ animation: 'none' }} />
               </Stack>
               <SnoozeHost />
+              {/* Here, not on the home screen: the tablet's tabs and its settings screens open menus too. */}
+              <MenuHost />
               <ItemActionsHost />
               <Toast />
               <NewVersionHint />

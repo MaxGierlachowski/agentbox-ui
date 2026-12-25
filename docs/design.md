@@ -123,7 +123,7 @@ right size when it is shown. No tab has a fixed maximum width; tabs fill the spa
 | `medium` | 720–1199 px | a tablet, 1440 px with the chat pane open |
 | `wide` | ≥ 1200 px (`PAGE_WIDE`) | a desktop window without the chat pane |
 | `PAGE_PAD` | 12 px compact, 16 px medium and wide | outer padding of the toolbar, lists, grids and board columns |
-| `BOARD_COLUMN_MIN` | 180 px | board columns (the board and plugin boards) share the width while each gets this much; below, they keep 180 px and the row scrolls sideways instead of squeezing |
+| `BOARD_COLUMN_MIN` | 180 px, 220 px on touch screens | board columns (the board and plugin boards) share the width while each gets this much; below, they keep that width and the row scrolls sideways instead of squeezing |
 | `PAGE_GAP` | 12 px | gap between board columns |
 | `gridColumns` | 1 compact · 2 medium · 3 wide · 4 from 1600 px | card grids (Skills & MCPs) |
 | `MEASURE` | 680 px | readable line: text inside a row or card stops here, the row stays as wide as its pane |
@@ -131,7 +131,7 @@ right size when it is shown. No tab has a fixed maximum width; tabs fill the spa
 What each tab does with its size:
 
 - **Board, plugin boards:** columns side by side at every desktop size, scrolling sideways when the
-  tab is narrower than four 180 px columns. Tablet: two per screen with snap. Phone: the pager.
+  tab is narrower than four columns at `BOARD_COLUMN_MIN`. Tablet: two per screen with snap. Phone: the pager.
 - **Inbox:** compact is one column ("Needs you" above the history). From medium on two panes: "Needs
   you" on the left (45 % of the tab, 360–660 px, so an approval's four buttons fit in one row on a wide
   window), the history fills the rest; each pane scrolls on its own. In the medium pane the cards' "Open
