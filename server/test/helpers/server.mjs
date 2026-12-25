@@ -108,8 +108,8 @@ export async function fakeHermesState(file, sessions) {
   for (const s of sessions) {
     db.prepare('INSERT INTO sessions (id, source, title, started_at, last_activity_at, message_count) VALUES (?, ?, ?, ?, ?, ?)')
       .run(s.id, s.source || 'cli', s.title || s.id, now - 60, now, s.messages.length);
-    s.messages.forEach((m, i) => db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)')
-      .run(s.id, m.role, m.content, now - 60 + i));
+    s.messages.forEach((m, i) => db.prepare('INSERT INTO messages (session_id, role, content, tool_calls, tool_name, tool_call_id, timestamp) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(s.id, m.role, m.content, m.toolCalls ? JSON.stringify(m.toolCalls) : null, m.toolName ?? null, m.toolCallId ?? null, now - 60 + i));
   }
   db.close();
 }

@@ -45,7 +45,7 @@ import { HermesAdmin } from './src/hermes-admin.mjs';
 import { listProfiles, profileContents, profileHome, PROFILE_NAME } from './src/hermes-profiles.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
 import { Outbox, queuedRow } from './src/outbox.mjs';
-import { callsOf } from './src/tool-calls.mjs';
+import { callsOf, callSummary } from './src/tool-calls.mjs';
 import { HermesAgents } from './src/hermes-agents.mjs';
 import { agentColumn, agentsBusy, isBusyState, sortAgents } from './src/agent-column.mjs';
 import { agentBlock, blockKey, hermesBlock, hermesLimit, hermesRecovery, hermesRetryLimit, isLimitText, limitSentence, limitState, poolRecovery } from './src/agent-limit.mjs';
@@ -867,7 +867,13 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
       }
     }
     if (r.role === 'tool') {
-      const msg = { id: r.id, role: 'tool', toolName: r.tool_name || 'Tool', text: clip(r.content, 4000), ts: r.timestamp };
+      // A single call through the wrapper `tool_call` shows as the tool it was for.
+      const made = calls.get(r.tool_call_id) || [];
+      const mine = made.length > 1 ? made.filter((c) => c.name === r.tool_name) : made;
+      const call = mine.length === 1 ? mine[0] : null;
+      const msg = { id: r.id, role: 'tool', toolName: call?.name || r.tool_name || 'Tool', text: clip(r.content, 4000), ts: r.timestamp };
+      const summary = clip(callSummary(call?.args), 140);
+      if (summary) msg.summary = summary;
       const found = fileInfos(id, fileRefKeys(r.content));
       if (found.length) msg.files = found;
       out.push(msg);
