@@ -5,6 +5,18 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.24.0 – unreleased
+
+**Backend changed.**
+
+- **A chat says what happened in plain words.** Tool rows read *Run a command*, *Start a coding agent* or *Search the
+  web* instead of raw names like `mcp__paseo__create_agent`; the raw name moved to the expanded details. The same goes
+  for the live line on a card and for the tools of coding agents.
+- **Tool rows keep their detail after a reload.** Command, file or search text used to be there only while the call ran.
+  An older backend shows the rows without it.
+- **No technical words around chats.** Sources read *Board*, *Terminal* or *Automation* instead of `kanban`, `cli` or
+  `cron`, the chat header no longer shows an id (it stays in the menu), and *Archive all* fits into a narrow column.
+
 ## 0.23.0 – 2026-12-25
 
 **Backend changed.**
