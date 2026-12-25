@@ -1,7 +1,7 @@
 # Store screenshots from the real app (demo mode) in every store locale, light and dark: iPhone 6.9" and
 # iPad 13" simulators, an Android phone emulator. Manual only; the result is the artifact
 # "store-screenshots" in the layout of store/screenshots/ – check it, copy it there, commit, then run
-# the "Store listing" workflow. Needs no secrets (unsigned simulator build, debug-signed APK).
+# the "Store listing" workflow. The platform "ipad" is a layout check instead: every tab on three iPad sizes. Needs no secrets (unsigned simulator build, debug-signed APK).
 name: Store screenshots
 
 on:
@@ -10,7 +10,7 @@ on:
       platform:
         description: Which platform
         type: choice
-        options: [both, ios, android]
+        options: [both, ios, android, ipad]
         default: both
 
 permissions:
@@ -48,7 +48,7 @@ jobs:
             ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build -quiet
           echo "APP=$PWD/$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)" >> "$GITHUB_ENV"
       - name: Screenshots
-        run: ../.github/scripts/store-screenshots.sh ios "$APP" "$RUNNER_TEMP/shots"
+        run: ../.github/scripts/store-screenshots.sh ${{ inputs.platform == 'ipad' && 'ipad' || 'ios' }} "$APP" "$RUNNER_TEMP/shots"
       - uses: actions/upload-artifact@v4
         with:
           name: store-screenshots-ios
@@ -56,7 +56,7 @@ jobs:
           retention-days: 14
 
   android:
-    if: inputs.platform != 'ios'
+    if: inputs.platform == 'both' || inputs.platform == 'android'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
