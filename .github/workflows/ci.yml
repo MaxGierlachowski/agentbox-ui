@@ -48,6 +48,10 @@ jobs:
   # between engines (e.g. the PDF preview). Pixel checks, no baselines, so Linux is fine.
   app-ui-tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,18 +64,19 @@ jobs:
       - run: npm ci   # the backend, for the specs that run against it
       - run: npm ci
         working-directory: app
-      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: app
       - run: npm run web:export
         working-directory: app
-      - run: npm run test:ui
+      - run: npm run test:ui -- --project=${{ matrix.browser }}
         working-directory: app
       # The release tarball (backend + web app) unpacks and serves / and /hermes/ offline.
-      - run: npm run release:tarball -- --skip-build
+      - if: matrix.browser == 'webkit'
+        run: npm run release:tarball -- --skip-build
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: app-playwright-results
+          name: app-playwright-results-${{ matrix.browser }}
           path: app/test-results/
           retention-days: 7
 
