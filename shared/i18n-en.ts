@@ -340,6 +340,8 @@ export const EN: Record<string, string> = {
   'Aktualisiere …': 'Updating …',
   'Offline, Stand von {when}': 'Offline, as of {when}',
   'Keine Chats in dieser Spalte.': 'No chats in this column.',
+  'Gib Ace die erste Aufgabe': 'Give Ace the first task',
+  'Jeder Chat wird hier zu einer Karte. Du siehst, woran Ace arbeitet, wo eine Antwort von dir fehlt und was fertig ist.': 'Every chat becomes a card here. You see what Ace works on, where it needs an answer from you and what is done.',
   'Backend nicht erreichbar': 'Backend not reachable',
   'Erneut verbinden': 'Reconnect',
   'Neu koppeln': 'Pair again',

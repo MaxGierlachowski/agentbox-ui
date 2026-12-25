@@ -16,6 +16,7 @@ import { ArtifactsTab } from '@/components/artifacts/Artifacts'
 import { SessionCard } from '@/components/SessionCard'
 import { LoadMoreFooter, onColumnScroll } from '@/components/LoadMore'
 import { ColumnTabs } from '@/components/board/ColumnTabs'
+import { EmptyBoard, useBoardEmpty } from '@/components/board/EmptyBoard'
 import { Inbox } from '@/components/Inbox'
 import { Library } from '@/components/library/Library'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
@@ -159,6 +160,7 @@ const Board = memo(function Board() {
     pager.current?.setPageWithoutAnimation(index)
   }, [index])
 
+  if (useBoardEmpty()) return <EmptyBoard />
   return (
     <View className="flex-1" testID="board-pager">
       <ColumnTabs columns={BOARD_TABS} counts={counts} pending={pending} page={shown} progress={progress} onPick={(i) => { haptic('select'); pager.current?.setPage(i) }} />

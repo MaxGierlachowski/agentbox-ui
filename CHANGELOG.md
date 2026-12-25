@@ -11,6 +11,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 - **Settings → Usage: a notice at your amount.** What the assistant cost this month, and an amount in dollars at which you
   get an inbox entry and a push. Nothing is stopped.
+- **A new box starts with an invitation**, not with four empty columns: what the board is for, and a button for the first chat.
 - **Settings opened by a link or a reload** wait for the connection. Usage, Assistant, Agents and plugin pages showed
   "not connected" until you left them.
 

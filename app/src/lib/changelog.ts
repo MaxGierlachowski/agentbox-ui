@@ -19,6 +19,7 @@ export const RELEASES: Release[] = [
     version: '0.26.0', date: '2026-12-25',
     added: [
       ['Einstellungen → Verbrauch zeigt auch, was dein Assistent diesen Monat gekostet hat.', 'Settings → Usage also shows what your assistant cost this month.'],
+      ['Ein leeres Board erklärt jetzt, wofür es da ist, und startet den ersten Chat.', 'An empty board now explains what it is for and starts the first chat.'],
     ],
     settings: [
       ['Einstellungen → Verbrauch: Ab einem Betrag deiner Wahl bekommst du eine Nachricht. Gestoppt wird nichts.', 'Settings → Usage: get a message once an amount you choose is reached. Nothing is stopped.'],
