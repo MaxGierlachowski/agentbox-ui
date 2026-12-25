@@ -205,7 +205,7 @@ Uploads need Xcode 26+ with the iOS 26 SDK (Apple's rule since 2026-04-28).
 
 ### iOS (CI)
 
-`.github/workflows/ios.yml` builds on a macOS runner: unsigned compile check for every change, signed archive
+`.github/workflows/ios.yml` builds on a macOS runner: unsigned compile check for every change on main and for pull requests that touch more than screens and tests (those are bundled for iOS in `ci.yml`), signed archive
 uploaded to TestFlight for a tag `app-v*` or a manual start. It needs the variable `APPLE_TEAM_ID` and the secrets
 `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (team key with the Admin role, so Xcode manages certificates and
 profiles itself). The CI uses the workflow run number as `CFBundleVersion`, not `version.json`.
