@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
-import { COLUMN_COLOR, StatusDot, sourceIcon } from '@/components/status'
+import { COLUMN_COLOR, StatusDot, chatSourceLabel, sourceIcon } from '@/components/status'
 import { Kbd } from '@/components/ui/kbd'
 import { searchChats, useStore, type SearchHit } from '@/lib/store'
 import { pluginTabs } from '@/lib/tabs'
@@ -59,7 +59,7 @@ function HitRow({ hit: { session: s, hit }, query, selected, palette }: { hit: S
           <Text className="text-meta tabular-nums text-muted-foreground">{relTime(s.updatedAt)}</Text>
         </View>
         <View className="mt-0.5 flex-row flex-wrap items-center gap-x-2">
-          <View className="flex-row items-center gap-1"><Icon as={SourceIcon} size={12} tone="muted-foreground" /><Text className="text-meta text-muted-foreground">{s.source}</Text></View>
+          <View className="flex-row items-center gap-1"><Icon as={SourceIcon} size={12} tone="muted-foreground" /><Text className="text-meta text-muted-foreground">{chatSourceLabel(s.source)}</Text></View>
           {col && <View className="flex-row items-center gap-1"><View className={cn('h-1.5 w-1.5 rounded-full', COLUMN_COLOR[s.column])} /><Text className="text-meta text-muted-foreground">{col.label}</Text></View>}
           {s.messageCount > 0 && <View className="flex-row items-center gap-1"><Icon as={MessagesSquare} size={12} tone="muted-foreground" /><Text className="text-meta text-muted-foreground">{s.messageCount}</Text></View>}
           {agents > 0 && <View className="flex-row items-center gap-1"><Icon as={Bot} size={12} tone="muted-foreground" /><Text className="text-meta text-muted-foreground">{agents}</Text></View>}
@@ -183,13 +183,13 @@ export function SearchPanel({ palette = false, onClose, onPick, onCommand }: { p
         renderItem={({ item: it, index }) => it.kind === 'group' ? (
           <Text className="px-2 pb-1 pt-2 text-xs font-medium text-muted-foreground">{it.label}</Text>
         ) : it.kind === 'cmd' ? (
-          <Pressable onPress={() => choose(it)} onHoverIn={() => hover(index)} className={cn('flex-row items-center gap-2 rounded-lg px-2', palette ? 'h-8' : 'h-12', index === selIndex && 'bg-muted')}>
+          <Pressable accessibilityRole="button" onPress={() => choose(it)} onHoverIn={() => hover(index)} className={cn('flex-row items-center gap-2 rounded-lg px-2', palette ? 'h-8' : 'h-12', index === selIndex && 'bg-muted')}>
             <Icon as={it.cmd.icon} size={16} tone="muted-foreground" />
             <Text className="flex-1 text-sm">{t(it.cmd.label)}</Text>
             {!!it.cmd.hint && <Text className="text-xs tracking-widest text-muted-foreground">{it.cmd.hint}</Text>}
           </Pressable>
         ) : (
-          <Pressable onPress={() => choose(it)} onHoverIn={palette ? () => hover(index) : undefined} className="active:bg-accent">
+          <Pressable accessibilityRole="button" onPress={() => choose(it)} onHoverIn={palette ? () => hover(index) : undefined} className="active:bg-accent">
             <HitRow hit={it.hit} query={q.trim()} selected={index === selIndex} palette={palette} />
           </Pressable>
         )}

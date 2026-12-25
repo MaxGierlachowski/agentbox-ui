@@ -1,6 +1,7 @@
 # iOS build on a macOS runner (free for public repositories).
 #
-# Every change to app/ on main and every pull request only checks that the app compiles (unsigned). A tag app-v* or a manual start
+# Every change to app/ on main, and a pull request that touches more than its screens and tests, only checks that the
+# app compiles (unsigned); that the screens bundle for iOS is part of ci.yml. A tag app-v* or a manual start
 # signs the app and uploads it to TestFlight once these are set (docs/releasing.md):
 #   variable APPLE_TEAM_ID     Team ID (developer.apple.com, Membership)
 #   secret   ASC_KEY_ID        App Store Connect team key with the Admin role
@@ -22,7 +23,7 @@ on:
     paths: [app/**, shared/**, .github/workflows/ios.yml]
     tags: ['app-v*']
   pull_request:
-    paths: [app/**, shared/**, .github/workflows/ios.yml]
+    paths: [app/**, '!app/src/**', '!app/e2e/**', '!app/test/**', .github/workflows/ios.yml]
   workflow_dispatch:
     inputs:
       upload: { description: 'Upload to TestFlight (off, only sign the app as a check)', type: boolean, default: true }

@@ -128,7 +128,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
             <Field label={t('Mehrere Skills gefunden – welcher?')}>
               <Card className="overflow-hidden">
                 {candidates.map((c, i) => (
-                  <Pressable key={c.rel} onPress={() => setSubdir(c.rel)} className={cn('flex-row items-center gap-2 px-3 py-2', i > 0 && 'border-t border-border', subdir === c.rel && 'bg-primary/10')}>
+                  <Pressable accessibilityRole="button" key={c.rel} onPress={() => setSubdir(c.rel)} className={cn('flex-row items-center gap-2 px-3 py-2', i > 0 && 'border-t border-border', subdir === c.rel && 'bg-primary/10')}>
                     <Text className="text-dense font-medium">{c.name}</Text><Text className="font-mono text-meta text-muted-foreground">{c.rel || '/'}</Text>
                   </Pressable>
                 ))}
@@ -146,7 +146,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
           {results && (results.length ? (
             <Card className="overflow-hidden">
               {results.map((r, i) => (
-                <Pressable key={r.id} onPress={() => setRegId(r.id)} className={cn('gap-0.5 px-3 py-2', i > 0 && 'border-t border-border', regId === r.id && 'bg-primary/10')}>
+                <Pressable accessibilityRole="button" key={r.id} onPress={() => setRegId(r.id)} className={cn('gap-0.5 px-3 py-2', i > 0 && 'border-t border-border', regId === r.id && 'bg-primary/10')}>
                   <View className="flex-row items-center gap-2"><Text className="text-dense font-medium">{r.name}</Text><Text className="text-meta text-muted-foreground">{r.source}</Text></View>
                   {!!r.description && <Text className="text-xs text-muted-foreground" numberOfLines={2}>{r.description}</Text>}
                 </Pressable>

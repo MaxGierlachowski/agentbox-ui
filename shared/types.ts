@@ -216,6 +216,9 @@ export type KanbanStats = { running: number; blocked: number; todo: number; tria
 /** One active (enabled, not paused) Hermes cron job for the Heute "routines" row (GET /api/kanban/routines).
  *  Generic over any job, not instance-specific; `purpose` is the job's own name, or its id when unnamed. */
 export type Routine = { id: string; purpose: string; schedule: string | null; lastStatus: string | null; nextRunAt: string | null }
+/** A job Ace runs on a schedule (Settings → Automations, GET /api/automations): the paused ones too. */
+export type Automation = { id: string; name: string; active: boolean; schedule: string | null; prompt: string | null; lastStatus: string | null; lastError: string | null; nextRunAt: string | null }
+export type AutomationOp = 'pause' | 'resume' | 'run' | 'remove'
 /** One Hermes Kanban task by id + title, for the Heute view's own-work-by-name rows. */
 export type KanbanTaskRef = { id: string; title: string }
 /** Hermes Kanban's own running/blocked tasks by title (GET /api/kanban/active), not just their counts.
@@ -269,7 +272,7 @@ export type ThreadMessage = {
   files?: FileInfo[]
   /** source 'system-bot': a message of the system bot (title = its name), with what it did in that turn. */
   event?: { source: string; route?: string; title: string; actions?: BotAction[] }
-  meta?: { kind: 'reply' | 'origin' | 'label'; text: string }[]
+  meta?: { kind: 'reply' | 'origin' | 'label' | 'author'; text: string }[]
   steer?: boolean
   threadContext?: string
   /** A message in an item's own chat (ADR 0046): the item's context it carried for the model, shown on demand. */
@@ -624,3 +627,12 @@ export type PushSettings = {
   quiet: { enabled: boolean; from: string; to: string }
   tz: string | null
 }
+
+// ---------- Settings → Usage (server/src/usage.mjs) ----------
+/** `included`: tokens a subscription covers; `unpriced`: tokens of models without a known price. */
+export type UsageSum = { costUsd: number; tokens: number; included: number; unpriced: number }
+/** What it was used for; `agent`: another profile than the main one, by `name`. */
+export type UsageGroup = UsageSum & { kind: 'chat' | 'routine' | 'agent'; name?: string }
+/** Since `since` (ms) in this calendar month; `limit`: the owner gets a notice at this amount in dollars. */
+export type SpendMonth = { usd: number; since: number; limit: number | null }
+export type UsageView = { /** Missing on a backend before 0.26.0. */ month?: SpendMonth; days: number; ace: string | null; total: UsageSum; groups: UsageGroup[]; top: (UsageGroup & { id: string; title: string | null })[] }

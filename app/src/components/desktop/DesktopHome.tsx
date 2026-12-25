@@ -23,6 +23,7 @@ import { DIALOG, DialogHeader, OVERLAY } from '@/components/ui/dialog'
 import { Inbox } from '@/components/Inbox'
 import { Library, focusLibrarySearch } from '@/components/library/Library'
 import { ArtifactsTab, ArtifactsView, focusArtifactsSearch } from '@/components/artifacts/Artifacts'
+import { NoAiBanner } from '@/components/NoAiBanner'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { SearchPanel } from '@/components/SearchPanel'
 import { Composer } from '@/components/Composer'
@@ -65,7 +66,7 @@ const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, b
   // Plugin tabs always carry their name as tooltip; another tab only while it shows just its icon (Artifacts, narrow).
   const tip = plugin || iconOnly
   return (
-    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => showTab(id)} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }}>
+    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => showTab(id)} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn('h-7 flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }} aria-selected={selected}>
       <Icon as={icon} size={14} tone={selected ? 'foreground' : 'muted-foreground'} />
       {!iconOnly && <Text className={cn('text-dense font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
       {badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}
@@ -97,17 +98,17 @@ function Header() {
       <View {...drag} className="mr-1 flex-row items-center gap-2">
         <BrandTile size={24} />
         <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox</Text>
-        <View className={cn('h-1.5 w-1.5 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} {...({ dataSet: { tip: live && gateway ? t('Live mit Agentbox verbunden') : live ? t('Gateway nicht verbunden (nur Lesen)') : t('Nicht verbunden') } } as object)} accessibilityLabel={live ? 'live' : 'offline'} />
+        <View className={cn('h-1.5 w-1.5 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} {...({ dataSet: { tip: live && gateway ? t('Live mit Agentbox verbunden') : live ? t('Gateway nicht verbunden (nur Lesen)') : t('Nicht verbunden') } } as object)} accessibilityRole="image" accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (
-          <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
+          <Pressable accessibilityRole="button" onPress={async () => { await exitDemo(); router.replace('/pair') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
             <Text className="text-xs font-medium text-primary">Demo</Text><Icon as={X} size={12} tone="primary" />
           </Pressable>
         )}
       </View>
-      <View className="flex-row items-center gap-0.5 rounded-lg bg-muted p-0.5">
+      <View className="flex-row items-center gap-0.5 rounded-lg bg-muted p-0.5" accessibilityRole="tablist">
         {tabs.map((x) => <HeaderTab key={x.id} {...x} selected={tab === x.id} badge={x.id === 'inbox' ? badge : 0} iconOnly={x.plugin ? pluginsIconOnly : !!x.more && narrow} />)}
       </View>
-      <Pressable onPress={showSearch} className="ml-2 h-8 w-64 min-w-24 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted" accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
+      <Pressable accessibilityRole="button" onPress={showSearch} className="ml-2 h-8 w-64 min-w-24 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted" accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
         <Icon as={Search} size={14} tone="muted-foreground" />
         <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{t('Suchen oder Befehl …')}</Text>
         <Kbd>⌘K</Kbd>
@@ -139,6 +140,7 @@ function NewChatDialog() {
         autoFocus
         initial={initial}
         draftKey="new-chat"
+        ideas
         placeholder={t('Worum geht es?')}
         onSend={async (msg) => {
           const s = await createChat({ ...msg, title: title.trim() || undefined, draft, ...decodeChoice(model), ...(label ? { label } : {}) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
@@ -297,6 +299,7 @@ export function DesktopHome() {
       <Header />
       <SyncBar />
       <OfflineBanner />
+      <NoAiBanner />
       {/* Settings take the area under the header; board, inbox and the open chat stay mounted behind them. */}
       {settings && <SettingsShell nav={settings} />}
       <View className="flex-1 flex-row" style={settings ? HIDDEN : undefined}>

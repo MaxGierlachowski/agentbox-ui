@@ -43,7 +43,7 @@ export function MediaImage({ url, onOpen }: { url: string; onOpen: (uri: string,
   // The placeholder has the size the image will most likely have: no jump when it arrives.
   if (!uri) return <View className="items-center justify-center rounded-[10px] bg-muted" style={{ width: IMG_W, maxWidth: '100%', aspectRatio: ratio }}><ActivityIndicator /></View>
   return (
-    <Pressable onPress={() => onOpen(uri, url)} accessibilityLabel={t('Bild vergrößern')} style={{ maxWidth: '100%' }}>
+    <Pressable accessibilityRole="button" onPress={() => onOpen(uri, url)} accessibilityLabel={t('Bild vergrößern')} style={{ maxWidth: '100%' }}>
       <Image
         source={{ uri }}
         style={{ width: IMG_W, maxWidth: '100%', aspectRatio: ratio, borderRadius: 10 }}
@@ -65,7 +65,7 @@ function Player({ uri }: { uri: string }) {
   const status = useAudioPlayerStatus(player)
   const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       onPress={() => { if (status.playing) player.pause(); else { if (status.didJustFinish || (status.duration && status.currentTime >= status.duration - 0.1)) player.seekTo(0); player.play() } }}
       className="h-12 flex-row items-center gap-3 self-start rounded-full border border-border bg-card px-3"
     >

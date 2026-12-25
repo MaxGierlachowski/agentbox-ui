@@ -30,10 +30,13 @@
       html, body { height: 100%; }
       body { overflow: hidden; }
       #root { display: flex; height: 100%; flex: 1; }
+      /* The logo until the first render, only when loading takes a moment. React replaces it. */
+      #start { margin: auto; width: 56px; height: 56px; opacity: 0; animation: start 1.6s ease-in-out .4s infinite alternate; }
+      @keyframes start { 25%, 50% { opacity: 1; } to { opacity: .45; } }
     </style>
   </head>
   <body>
     <noscript>Agentbox needs JavaScript.</noscript>
-    <div id="root"></div>
+    <div id="root"><img id="start" src="favicon.svg" alt="" /></div>
   </body>
 </html>

@@ -5,6 +5,70 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.28.0 – 2026-12-25
+
+**Backend changed.**
+
+- **Settings → Automations.** Everything Ace does on a schedule in one list, the paused ones too: when it runs next, why the
+  last run failed, a switch, *run now* and *delete*. Examples open a new chat with the text filled in. Schedules read as
+  words (*Weekdays at 08:00*), in the inbox's Today view as well. `GET /api/automations`, `POST /api/automations/:id`.
+- **Automatic updates.** Settings → About on an agentbox box has a switch: new releases install themselves between 3 and 5
+  at night, when neither Ace nor a coding agent works (agentbox 0.1.0-rc.13 on, `/api/box/update/auto`). Off by default.
+- **Screen readers.** On the web, switches, checkboxes, tabs and foldable rows now report their state (`aria-checked`,
+  `aria-selected`, `aria-expanded`); React Native Web drops `accessibilityState`. Fields and switches in Settings
+  carry the name of their row, every pressable has a role, and small grey text is a little darker. `e2e/accessibility.spec.ts`
+  runs axe over the main screens.
+
+## 0.27.0 – 2026-12-25
+
+**Backend changed.**
+
+- **Ace knows who is writing.** On a box a team shares, a colleague's message carries their name: Ace answers them, not
+  the owner, and the chat shows who wrote it (hosted boxes from agentbox 0.1.0-rc.12 on, header `X-Agentbox-Member`).
+- **Starts faster in the browser.** The start bundle is 17 percent smaller (964 instead of 1157 KB): the demo's sample data
+  loads on demand. The logo shows while it loads, not a blank page.
+
+## 0.26.0 – 2026-12-25
+
+**Backend changed.**
+
+- **Settings → Usage: a notice at your amount.** What the assistant cost this month, and an amount in dollars at which you
+  get an inbox entry and a push. Nothing is stopped.
+- **A new box starts with an invitation**, not with four empty columns: what the board is for, and a button for the first chat.
+- **A box without an AI says so.** With the setup skipped, a message failed without a reason and the inbox called it done.
+  Now a line on top leads to the setup, and the inbox reports the failure.
+- **Skills & MCPs** leaves out skills that cannot run on this system (Apple Notes on a Linux box).
+- **Settings opened by a link or a reload** wait for the connection. Usage, Assistant, Agents and plugin pages showed
+  "not connected" until you left them.
+
+## 0.25.0 – 2026-12-25
+
+**Backend changed.**
+
+- **Settings → Usage: what your assistant used and what for.** The estimated cost and the tokens of the last 7 or 30
+  days, split into chats, automations and the other assistants, and the chats and automations that used the most.
+  The figures are those Hermes keeps per session; coding agents run on their own accounts and are not included.
+- **A new chat offers tasks to start with** that fit the work the box is set up for (boxes from agentbox 0.1.0-rc.11 on).
+  A tap fills in the message, nothing is sent.
+- Settings → About shows the real version in the web and desktop app (it was the phone app's).
+
+## 0.24.0 – 2026-12-25
+
+**Backend changed.**
+
+- **A chat says what happened in plain words.** Tool rows read *Run a command*, *Start a coding agent* or *Search the
+  web* instead of raw names like `mcp__paseo__create_agent`; the raw name moved to the expanded details. The same goes
+  for the live line on a card and for the tools of coding agents.
+- **Tool rows keep their detail after a reload.** Command, file or search text used to be there only while the call ran.
+  An older backend shows the rows without it.
+- **No technical words around chats.** Sources read *Board*, *Terminal* or *Automation* instead of `kanban`, `cli` or
+  `cron`, the chat header no longer shows an id (it stays in the menu), and *Archive all* fits into a narrow column.
+- **What's new in Settings → About.** Every version since 0.1.0 with what it added, what can be configured since then
+  (and where) and what it fixed, in German and English. The newest one is open. The texts are in
+  `app/src/lib/changelog.ts`; a release without its entry there fails the app's tests.
+- After an update a chat no longer says for two minutes that a background process runs when it ended long ago.
+- No more "Board tools for chats are ready" in the inbox after an update.
+
 ## 0.23.0 – 2026-12-25
 
 **Backend changed.**
@@ -1442,6 +1506,10 @@ gained since `app-v0.5.3-beta`:
 ### Backend
 - `HERMES_UI_CORS_ORIGINS`: CORS for the desktop app (`tauri://localhost`, always) and listed origins,
   Bearer token only.
+
+## 0.3.1 – 2026-11-23
+
+- Fixed: video attachments (`MEDIA:`) play (range requests).
 
 ## 0.3.0 – 2026-11-19
 

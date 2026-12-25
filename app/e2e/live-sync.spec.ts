@@ -94,3 +94,52 @@ test('reloading for a new build keeps the text typed in a chat', async ({ page }
   // Reloaded for that build: it is not offered again.
   await expect(page.getByTestId('new-version-hint')).toHaveCount(0)
 })
+
+for (const width of [1280, 390]) {
+  test(`a new box invites to the first chat instead of showing empty columns (${width} px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    const server = { bootId: 'boot-1', build: null, heartbeatMs: 15000, title: '', streams: 0, sessionLoads: 0, sessions: [] }
+    backend = await startBackend(server, test.info().project.testDir)
+    await page.addInitScript(() => localStorage.setItem('hermes-ui.target', JSON.stringify({ kind: 'http', baseUrl: location.origin, token: 'test-token' })))
+    await page.goto(`${backend.origin}/`)
+    const empty = page.getByTestId('board-empty')
+    await expect(empty).toBeVisible({ timeout: 20_000 })
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/board-empty-${width}.png` })
+    await empty.getByRole('button', { name: 'Neuer Chat' }).click()
+    await expect(page.getByPlaceholder('Worum geht es?')).toBeVisible()
+  })
+}
+
+test('a box whose setup was skipped says that Ace has no AI and leads to the setup', async ({ page }) => {
+  let connected = false
+  const server = {
+    bootId: 'boot-1', build: null, heartbeatMs: 15000, title: '', streams: 0, sessionLoads: 0, sessions: [], install: 'agentbox',
+    route: (p: string, _q: URLSearchParams, json: (body: unknown) => void) => { if (p !== '/api/box/ai') return false; json({ json: { connected } }); return true },
+  }
+  backend = await startBackend(server, test.info().project.testDir)
+  await page.addInitScript(() => localStorage.setItem('hermes-ui.target', JSON.stringify({ kind: 'origin' })))
+  await page.goto(`${backend.origin}/`)
+  const banner = page.getByTestId('no-ai')
+  await expect(banner).toBeVisible({ timeout: 20_000 })
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/no-ai.png` })
+  await expect(banner.getByRole('button', { name: 'KI verbinden' })).toBeVisible()
+  connected = true
+  await page.reload()
+  await expect(page.getByTestId('board-empty')).toBeVisible({ timeout: 20_000 })
+  await expect(banner).toHaveCount(0)
+})
+
+test('a message of a colleague shows their name, the owner\'s does not', async ({ page }) => {
+  const text = (role: string, id: number, body: string, meta: object[] = []) => ({ id, role, text: body, ts: 1_766_640_000 + id, attachments: [], meta })
+  await page.route('**/api/sessions/*', async (route) => {
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!)
+    const { sessions } = await (await fetch(`${backend!.origin}/api/sessions`)).json()
+    const messages = [text('user', 1, 'Is the report ready?', [{ kind: 'author', text: 'Zoë Berger' }]), text('assistant', 2, 'Yes, Zoë.'), text('user', 3, 'Send it to me too.')]
+    await route.fulfill({ json: { session: sessions.find((s: { id: string }) => s.id === id), messages, hasMore: false } })
+  })
+  const server = await liveBoard(page)
+  await page.getByText(server.title).first().click()
+  await expect(page.getByText('Send it to me too.')).toBeVisible()
+  await expect(page.getByTestId('message-author')).toHaveText(['Zoë Berger'])
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/message-author.png` })
+})

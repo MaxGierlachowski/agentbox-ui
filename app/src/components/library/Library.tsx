@@ -155,7 +155,7 @@ function LibraryRoot() {
         autoCapitalize="none"
       />
       {q ? (
-        <Pressable onPress={() => setLibrary({ q: '' })} hitSlop={8} className="absolute right-2" accessibilityLabel={t('Suche leeren')}><Icon as={X} size={14} tone="muted-foreground" /></Pressable>
+        <Pressable accessibilityRole="button" onPress={() => setLibrary({ q: '' })} hitSlop={8} className="absolute right-2" accessibilityLabel={t('Suche leeren')}><Icon as={X} size={14} tone="muted-foreground" /></Pressable>
       ) : wide ? <Kbd className="absolute right-1.5">/</Kbd> : null}
     </View>
   )

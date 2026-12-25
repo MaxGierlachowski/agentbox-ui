@@ -27,6 +27,8 @@ import { modelOf, PROFILE_NAME } from './hermes-profiles.mjs';
 
 const JOB_ID = /^[\w-]{1,80}$/;
 const KEY = /^[A-Za-z_][\w-]*(\.[\w-]+){0,6}$/;
+// An automation started by hand may work for long.
+const RUN_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 const NAME = /^[\w.@/-]{1,120}$/;
 // A model id and a provider slug for `hermes config set` (never a leading dash: no CLI flag by accident).
 export const MODEL_ID = /^[A-Za-z0-9][\w.:/@+-]{0,199}$/;
@@ -97,11 +99,11 @@ export class HermesAdmin {
   }
 
   /** Runs `hermes <args>` with the profile's HERMES_HOME; resolves with stdout, rejects with Hermes' message. */
-  run(profile, args) {
+  run(profile, args, { timeoutMs = this.timeoutMs } = {}) {
     if (!this.bin) return Promise.reject(new AdminError('the agent CLI is switched off (AGENTBOX_UI_HERMES_BIN=off)', 503));
     const env = { ...process.env, HERMES_HOME: this.home(profile), NO_COLOR: '1', HERMES_NONINTERACTIVE: '1' };
     return new Promise((resolve, reject) => {
-      this.exec(this.bin, args, { env, timeout: this.timeoutMs, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
+      this.exec(this.bin, args, { env, timeout: timeoutMs, maxBuffer: 4 << 20 }, (err, stdout, stderr) => {
         if (err) reject(new AdminError(`agent CLI (${args.slice(0, 3).join(' ')}): ${String(stderr || err.message).trim().split('\n').slice(-3).join(' ').slice(0, 400)}`, 502));
         else resolve(String(stdout || ''));
       });
@@ -190,6 +192,27 @@ export class HermesAdmin {
     return this.jobs(profile)
       .filter((j) => j.enabled && !j.paused)
       .map((j) => ({ id: j.id, purpose: j.name || j.id, schedule: j.schedule, lastStatus: j.lastStatus, nextRunAt: j.nextRunAt }));
+  }
+
+  /** Settings → Automations: every cron job, the paused ones too, with what it does. */
+  automations() {
+    return this.jobs().map((j) => ({
+      id: j.id, name: j.name || j.id, active: j.enabled && !j.paused, schedule: j.schedule, prompt: j.prompt ? j.prompt.slice(0, 2000) : null,
+      lastStatus: j.lastStatus, lastError: j.lastError, nextRunAt: j.nextRunAt,
+    }));
+  }
+
+  /**
+   * One tap in Settings → Automations. `run` works in the CLI's own process until the job is done, so nobody
+   * waits for it: the result, also a failure, comes to the inbox like that of any run.
+   */
+  async automation(op, id) {
+    const change = { pause: 'pause', resume: 'resume', run: 'run', remove: 'remove' }[op];
+    if (!change) throw new AdminError('op: pause, resume, run or remove');
+    const { id: job } = this.job(id);
+    const done = this.run('served', ['cron', change, job], { timeoutMs: op === 'run' ? RUN_TIMEOUT_MS : this.timeoutMs });
+    if (op === 'run') done.catch((err) => console.warn(`automations: run ${job}: ${err.message}`));
+    else await done;
   }
 
   /**

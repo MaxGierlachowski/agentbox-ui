@@ -15,6 +15,7 @@ import { Archive, ArchiveRestore, LayoutGrid } from 'lucide-react-native'
 import { Button } from '@/components/ui/button'
 import { LoadMoreFooter, onColumnScroll } from '@/components/LoadMore'
 import { COLUMN_COLOR } from '@/components/status'
+import { EmptyBoard, useBoardEmpty } from '@/components/board/EmptyBoard'
 import { archiveCard, setColumn, prefetchThread, useStore } from '@/lib/store'
 import { LabelFilterBar, ProjectSwitcher } from '@/components/places/Places'
 import { useCardDrag, useColumnDrop } from '@/lib/web-input'
@@ -94,7 +95,7 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
         <View className={cn('h-2 w-2 rounded-full', COLUMN_COLOR[col])} />
         <Text className={cn('font-medium text-foreground/90', D ? 'text-label' : 'text-dense')}>{meta.label}</Text>
         <Text className={cn('font-medium tabular-nums text-muted-foreground', D ? 'text-label' : 'text-dense')}>{shown ? shown.length : list.filter((s) => !s.archivedAt).length}</Text>
-        {shown && <ArchiveAllButton cards={shown} className="-mr-1.5 ml-auto" />}
+        {shown && <ArchiveAllButton cards={shown} className="-mr-1.5 ml-auto min-w-0 shrink" />}
       </View>
       <FlatList
         data={list}
@@ -135,11 +136,13 @@ function BoardBarRoot({ snoozed, archived }: { snoozed: number; archived: number
  */
 function BoardColumnsRoot({ lists, visible, selection, openId }: { lists: Record<Column, Session[]>; visible: 2 | 4; selection: { col: number; idx: number } | null; openId: string | null }) {
   const page = usePage()
+  const empty = useBoardEmpty()
   const width = boardColumnWidth(page, COLUMNS.length, visible === 2 ? 2 : undefined)
   const cols = COLUMNS.map((c, i) => (
     <BoardColumn key={c.id} col={c.id} list={lists[c.id]} width={width} selected={selection?.col === i ? selection.idx : -1} openId={openId} />
   ))
   const pad = { padding: page.pad, gap: PAGE_GAP }
+  if (empty) return <EmptyBoard />
   if (!width) return <View className="flex-1 flex-row" style={pad} testID="board-columns">{cols}</View>
   return (
     <ScrollView testID="board-columns" horizontal snapToInterval={visible === 2 ? width + PAGE_GAP : undefined} decelerationRate="fast" showsHorizontalScrollIndicator={D} contentContainerClassName="flex-grow" contentContainerStyle={pad}>

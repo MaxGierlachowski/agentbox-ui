@@ -50,6 +50,7 @@ export default function NewChat() {
       <View>
         <Composer
           autoFocus={!initial}
+          ideas
           initial={initial}
           placeholder={t('Worum geht es?')}
           onSend={async (msg) => {

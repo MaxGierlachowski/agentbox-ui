@@ -4,7 +4,7 @@
 //
 // It exists so that anyone, app reviewers included, can try the app without running a backend.
 import { File } from 'expo-file-system'
-import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, InboxItem, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload } from '@shared/types'
+import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, Automation, AutomationOp, InboxItem, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload, UsageView } from '@shared/types'
 import type { LibraryTarget } from '@shared/library'
 import { threadSummary } from '@shared/quick-chat'
 import type { Backend } from './connection'
@@ -21,6 +21,10 @@ import { pageOf } from './thread-window'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
 const now = () => Math.floor(Date.now() / 1000)
+const DEMO_IDEAS = () => [
+  L('Pick three competitors with me and show me a weekly news digest about them.', 'Such mit mir drei Mitbewerber aus und zeig mir, wie ein wöchentlicher Überblick über sie aussieht.'),
+  L('Turn the notes I paste next into a plan for this week.', 'Mach aus den Notizen, die ich gleich einfüge, einen Plan für diese Woche.'),
+]
 // Served by download() below into the media cache, like a real backend image.
 const DEMO_IMAGE = '/api/media/demo/build-error.jpg'
 
@@ -86,7 +90,7 @@ function build(): Data {
     s('demo-logs', { title: L('Check the staging deploy logs', 'Logs vom Staging-Deploy prüfen'), column: 'doing', autoColumn: 'doing', running: true, activity: 'grep -r "ERROR" logs/', source: 'cli', updatedAt: T - 60 }),
     s('demo-weekly', { title: L('Summarise the week for the team', 'Wochenbericht für das Team zusammenfassen'), activity: L('💬 Done: the summary is in the thread', '💬 Fertig: Bericht steht im Thread'), updatedAt: T - 1800 }),
     s('demo-idea', { title: L('Idea: test the onboarding email', 'Idee: Onboarding-Mail testen'), column: 'new', autoColumn: 'new', draft: true, messageCount: 0, updatedAt: T - 7200 }),
-    s('demo-invoices', { title: L('Export last month’s invoices', 'Rechnungen vom letzten Monat exportieren'), column: 'done', autoColumn: 'done', override: true, updatedAt: T - 86400, messageCount: 12 }),
+    s('demo-invoices', { title: L('Export last month’s invoices', 'Rechnungen vom letzten Monat exportieren'), column: 'done', autoColumn: 'done', override: true, updatedAt: T - 86400, messageCount: 6 }),
     s('demo-daily', { title: L('Daily summary', 'Tägliche Zusammenfassung'), column: 'done', autoColumn: 'done', source: 'cron', updatedAt: T - 40000, messageCount: 3 }),
     s(DEMO_FILES_SESSION, { title: L('Q3 Lighthouse report for the landing page', 'Lighthouse-Bericht Q3 für die Landingpage'), activity: L('💬 Done: the report is attached', '💬 Fertig: Bericht hängt an'), source: 'desktop', updatedAt: T - 900, messageCount: 4 }),
   ]
@@ -118,6 +122,14 @@ function build(): Data {
     { id: 3, key: '3:1', role: 'agent', ts: T - 370, text: '', agent: { action: 'create', ref: subChroma.id, agentId: subChroma.id, title: subChroma.title, provider: 'hermes', kind: 'subagent' } },
   ])
   messages.set(DEMO_FILES_SESSION, demoFileMessages(T, L))
+  messages.set('demo-invoices', [
+    { id: 1, role: 'user', ts: T - 86900, text: L('Export last month’s invoices as a CSV file.', 'Exportier die Rechnungen vom letzten Monat als CSV-Datei.') },
+    { id: 2, role: 'tool', ts: T - 86800, toolName: 'tool_describe', text: '{"name": "mcp__billing__list_invoices"}' },
+    { id: 3, role: 'tool', ts: T - 86790, toolName: 'mcp__billing__list_invoices', summary: '2026-11', text: '14 invoices' },
+    { id: 4, role: 'tool', ts: T - 86700, toolName: 'write_file', summary: '~/Reports/invoices-2026-11.csv', text: '' },
+    { id: 5, role: 'tool', ts: T - 86690, toolName: 'terminal', summary: 'wc -l ~/Reports/invoices-2026-11.csv', text: '15' },
+    { id: 6, role: 'assistant', ts: T - 86400, text: L('Done: 14 invoices are in the file.', 'Fertig: 14 Rechnungen stehen in der Datei.') },
+  ])
   messages.set('demo-weekly', [
     { id: 1, role: 'user', ts: T - 2400, text: L('Summarise the week for the team.', 'Fass die Woche für das Team zusammen.') },
     { id: 2, role: 'assistant', ts: T - 1800, text: L(
@@ -230,6 +242,28 @@ function demoModels(): ModelOptions {
     providers: [
       { slug: 'anthropic', name: 'Anthropic', models: ['claude-opus-5-5', 'claude-sonnet-5-5', 'claude-haiku-5-5'] },
       { slug: 'openrouter', name: 'OpenRouter', models: ['google/gemini-2.5-pro', 'openai/gpt-5'], limited: { 'openai/gpt-5': inAnHour } },
+    ],
+  }
+}
+
+let demoLimit: number | null = 25
+/** GET /api/usage of the demo: a month of chats, routines and Ace's own runs. */
+function demoUsage(days: number): UsageView {
+  const sum = (costUsd: number, tokens: number) => ({ costUsd: (costUsd * days) / 30, tokens: Math.round((tokens * days) / 30), included: 0, unpriced: 0 })
+  return {
+    days,
+    ace: 'default-ace',
+    month: { usd: 14.6, since: new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(), limit: demoLimit },
+    total: sum(18.42, 9_840_000),
+    groups: [
+      { kind: 'chat', ...sum(11.9, 6_100_000) },
+      { kind: 'routine', ...sum(5.12, 3_020_000) },
+      { kind: 'agent', name: 'default-ace', ...sum(1.4, 720_000) },
+    ],
+    top: [
+      { id: 'demo-site', title: L('Fix the landing page build and deploy it', 'Landingpage-Build reparieren und deployen'), kind: 'chat', ...sum(4.31, 2_210_000) },
+      { id: 'demo-usage-daily', title: L('Daily summary', 'Tageszusammenfassung'), kind: 'routine', ...sum(3.6, 2_140_000) },
+      { id: 'demo-usage-db', title: L('Compare three vector databases', 'Drei Vektordatenbanken vergleichen'), kind: 'chat', ...sum(2.75, 1_480_000) },
     ],
   }
 }
@@ -617,10 +651,16 @@ export class DemoBackend implements Backend {
   /** /demo?backend=0.12.1 (or =old: a backend that names no version): an older backend's hello. */
   private backend?: string
   private boxUpdatedAt = 0
+  private boxAuto = false
+  private automations: Automation[] = [
+    { id: 'r1', name: L('Morning overview', 'Morgenüberblick'), active: true, schedule: '0 8 * * 1-5', prompt: null, lastStatus: 'ok', lastError: null, nextRunAt: '2099-01-05T08:00:00+01:00' },
+    { id: 'r2', name: L('Is the website up?', 'Website erreichbar?'), active: true, schedule: '*/15 * * * *', prompt: null, lastStatus: 'error', lastError: 'timeout', nextRunAt: '2099-01-01T12:15:00+01:00' },
+    { id: 'r3', name: L('Weekly report', 'Wochenbericht'), active: false, schedule: '0 17 * * FRI', prompt: null, lastStatus: 'ok', lastError: null, nextRunAt: null },
+  ]
   private boxUpdate() {
     const running = Date.now() < this.boxUpdatedAt
     const done = this.boxUpdatedAt > 0 && !running
-    return { current: done ? '0.1.0-rc.7' : '0.1.0-rc.6', latest: '0.1.0-rc.7', available: !done && !running, running, failed: false }
+    return { current: done ? '0.1.0-rc.7' : '0.1.0-rc.6', latest: '0.1.0-rc.7', available: !done && !running, running, failed: false, auto: this.boxAuto }
   }
   events(_path: string, onEvent: (event: string, data: string) => void, onState?: (open: boolean) => void) {
     this.listeners.add(onEvent)
@@ -678,7 +718,10 @@ export class DemoBackend implements Backend {
     }
     // An agentbox box (/demo?backend=…): one newer release; "updating" takes a few seconds.
     if (p === '/api/box/update' && this.backend) return reply(200, { json: this.boxUpdate() })
+    if (p === '/api/box/ai') return reply(200, { json: { connected: true } })
+    if (p === '/api/box/ideas') return reply(200, { json: { ideas: DEMO_IDEAS() } })
     if (p === '/api/box/update/start' && this.backend) { this.boxUpdatedAt = Date.now() + 3000; return reply(200, { json: { ok: true } }) }
+    if (p === '/api/box/update/auto' && this.backend) { this.boxAuto = (body as { json: { on: boolean } }).json.on; return reply(200, { json: { ok: true } }) }
     const fileText = demoFileText(path)
     if (fileText) return reply(fileText.status, fileText.body)
     // Without ?places=1 an older backend: no projects (404), one board.
@@ -731,6 +774,19 @@ export class DemoBackend implements Backend {
       d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: uploads(id) }])
       this.play(id)
       return reply(200, { item: quickItem(d.sessions.get(id)!, d.messages.get(id)!) })
+    }
+    if (p === '/api/automations') return reply(200, { automations: this.automations })
+    if ((m = p.match(/^\/api\/automations\/([^/]+)$/))) {
+      const id = m[1]
+      const op = body.op as AutomationOp
+      if (op === 'remove') this.automations = this.automations.filter((a) => a.id !== id)
+      if (op === 'pause' || op === 'resume') this.automations = this.automations.map((a) => (a.id === id ? { ...a, active: op === 'resume' } : a))
+      return reply(200, { automations: this.automations })
+    }
+    if (p === '/api/usage' && method === 'GET') return reply(200, demoUsage(Number(params.get('days')) || 30))
+    if (p === '/api/usage' && method === 'PUT') {
+      demoLimit = typeof body.limit === 'number' ? body.limit : null
+      return reply(200, { month: demoUsage(30).month })
     }
     // The "new chat" model picker: two providers, one model rate-limited for the next hour.
     if (p === '/api/models' && method === 'GET') {

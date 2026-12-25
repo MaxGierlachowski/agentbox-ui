@@ -16,6 +16,7 @@ import { fileIcon } from './files/FileChip'
 import { BottomSheet } from './ui/bottom-sheet'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
+import { Ideas } from '@/components/chat/Ideas'
 import { THEME } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
@@ -56,7 +57,7 @@ let recognizerFailed = false
  * Hermes works and the field is empty. Sits above the keyboard (the screen uses KeyboardAvoider);
  * touch targets are 48 dp.
  */
-export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey }: {
+export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, ideas }: {
   onSend: (msg: OutgoingMessage) => Promise<unknown>
   running?: boolean
   onStop?: () => void
@@ -65,6 +66,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   autoFocus?: boolean
   /** Keeps unsent text under this key (the chat id). */
   draftKey?: string
+  /** Offers tasks to start with, to tap while the field is empty. */
+  ideas?: boolean
 }) {
   // Unsent text per chat survives closing and reopening it, and a reload for a new UI build (lib/unsent).
   const [text, setTextState] = useState(initial?.text || (draftKey ? draftText(draftKey) : '') || '')
@@ -204,7 +207,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const iconSize = isWebDesktop ? 16 : 20
 
   const attach = (
-    <Pressable disabled={listening} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
+    <Pressable accessibilityRole="button" disabled={listening} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
       <Icon as={Paperclip} size={iconSize} tone="muted-foreground" />
     </Pressable>
   )
@@ -222,7 +225,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     </BottomSheet>
   )
   const camera_ = (
-    <Pressable
+    <Pressable accessibilityRole="button"
       disabled={listening}
       onPress={async () => {
         // Desktop / web: the live camera preview; phones: the system camera.
@@ -241,7 +244,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const fill = (bg: string) => (isWebDesktop ? bg : '')
   const actions = (
     <>
-      <Pressable
+      <Pressable accessibilityRole="button"
         onPress={canDictate ? toggleDictation : toggleLive}
         disabled={voice?.phase === 'sending'}
         className={cn(round, listening ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')}
@@ -255,18 +258,18 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             : <Icon as={Mic} size={iconSize} tone="muted-foreground" />}
       </Pressable>
       {running && !canSend && !listening ? (
-        <Pressable onPress={() => { haptic('warning'); onStop?.() }} className={cn(round, fill('bg-foreground'))} accessibilityLabel={t('Stopp')}>
+        <Pressable accessibilityRole="button" onPress={() => { haptic('warning'); onStop?.() }} className={cn(round, fill('bg-foreground'))} accessibilityLabel={t('Stopp')}>
           {filled('bg-foreground', <Icon as={Square} size={12} color={c.background} fill={c.background} />)}
         </Pressable>
       ) : (
-        <Pressable disabled={!canSend || busy} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy) && 'opacity-40')} accessibilityLabel={t('Senden')}>
+        <Pressable accessibilityRole="button" disabled={!canSend || busy} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy) && 'opacity-40')} accessibilityLabel={t('Senden')}>
           {filled('bg-primary', busy ? <ActivityIndicator size="small" color="#fff" /> : <Icon as={ArrowUp} size={iconSize} tone="primary-foreground" />)}
         </Pressable>
       )}
     </>
   )
   const remove = (label: string, onPress: () => void) => (
-    <Pressable onPress={onPress} accessibilityLabel={label} className={cn('absolute -right-2 -top-2 items-center justify-center rounded-full bg-foreground', isWebDesktop ? 'h-5 w-5' : 'h-7 w-7')}>
+    <Pressable accessibilityRole="button" onPress={onPress} accessibilityLabel={label} className={cn('absolute -right-2 -top-2 items-center justify-center rounded-full bg-foreground', isWebDesktop ? 'h-5 w-5' : 'h-7 w-7')}>
       <Icon as={X} size={isWebDesktop ? 12 : 14} color={c.background} />
     </Pressable>
   )
@@ -323,6 +326,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           </View>
         </View>
         <Text className="px-1 text-meta text-muted-foreground">{t('↵ senden · ⇧↵ neue Zeile · Dateien und Bilder per Einfügen oder Drag & Drop')}</Text>
+        {ideas && <Ideas disabled={!!text} onPick={setText} />}
       </View>
     )
   }
@@ -332,6 +336,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
       <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={(p) => setImages((x) => [...x, p].slice(0, 6))} onDenied={() => setBlocked('camera')} />
       {attachChoice}
+      {ideas && <Ideas disabled={!!text} onPick={setText} />}
       {thumbs}
       {voiceRow}
       <View {...({ dataSet: { hkBox: '' } } as object)} className="flex-row items-end rounded-[25px] border border-input bg-card">
@@ -374,8 +379,8 @@ function VoiceProgress({ voice, onRetry, onDiscard }: { voice: { phase: 'sending
       <View className={cn('flex-row items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-3', isWebDesktop ? 'min-h-10' : 'min-h-12 rounded-2xl')} accessibilityRole="alert">
         <Icon as={AudioLines} size={16} tone="destructive" />
         <Text className="flex-1 text-sm text-destructive" numberOfLines={2}>{t('Sprachnachricht ({len}) nicht gesendet', { len: mmss(voice.secs) })}{voice.error ? ` – ${voice.error}` : ''}</Text>
-        <Pressable onPress={onRetry} className="h-10 flex-row items-center gap-1 px-2" accessibilityLabel={t('Erneut senden')}><Icon as={RotateCcw} size={14} /><Text className="text-sm">{t('Erneut senden')}</Text></Pressable>
-        <Pressable onPress={onDiscard} className="h-10 justify-center px-2"><Text className="text-sm text-muted-foreground">{t('Verwerfen')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={onRetry} className="h-10 flex-row items-center gap-1 px-2" accessibilityLabel={t('Erneut senden')}><Icon as={RotateCcw} size={14} /><Text className="text-sm">{t('Erneut senden')}</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={onDiscard} className="h-10 justify-center px-2"><Text className="text-sm text-muted-foreground">{t('Verwerfen')}</Text></Pressable>
       </View>
     )
   }

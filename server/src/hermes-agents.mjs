@@ -29,15 +29,16 @@ export class HermesAgents {
     this.childOf = new Map(); // child session id -> chat id (for pushing the chat when a child changes)
     this.index = new Map(); // agent id -> { parent, profile, sessionId }
     this.stores = new Map(); // profile -> Store | null
-    this.goneSince = new Map(); // call key -> when its pid was first seen gone (notify grace, hermes-children.mjs)
+    this.goneSince = new Map(); // call key -> when its pid was first seen gone, null while alive (notify grace, hermes-children.mjs)
   }
 
   /** pidAlive for a call, and for how long its pid has been gone (null while alive or unknown). */
   liveness(chatId, c, now) {
     const alive = c.pid && c.exitCode == null ? this.isAlive(c.pid) : null;
     const key = `${chatId}:${c.callId}:${c.index}`;
-    if (alive !== false) { this.goneSince.delete(key); return { pidAlive: alive, goneFor: null }; }
-    if (!this.goneSince.has(key)) this.goneSince.set(key, now);
+    if (alive !== false) { this.goneSince.set(key, null); return { pidAlive: alive, goneFor: null }; }
+    // Never seen alive: it ended soon after its start, or before this backend started (an update).
+    if (this.goneSince.get(key) == null) this.goneSince.set(key, this.goneSince.has(key) ? now : c.resultTs ?? c.ts);
     return { pidAlive: alive, goneFor: now - this.goneSince.get(key) };
   }
 

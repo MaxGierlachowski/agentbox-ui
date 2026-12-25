@@ -102,7 +102,7 @@ export function Lightbox({ uri: openUri, source, onClose }: { uri: string | null
               </View>
             )}
           </View>
-          <Pressable onPress={close} accessibilityLabel={t('Schließen')} style={[styles.close, { top: insets.top + 8 }]}>
+          <Pressable accessibilityRole="button" onPress={close} accessibilityLabel={t('Schließen')} style={[styles.close, { top: insets.top + 8 }]}>
             <Icon as={X} color="#fff" />
           </Pressable>
         </Animated.View>

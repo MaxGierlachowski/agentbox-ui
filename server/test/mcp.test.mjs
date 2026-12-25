@@ -215,10 +215,10 @@ test('agents_list + agent_timeline: the subagent a card started', async () => {
   assert.ok(unknown.isError, 'another profile\'s session by id is not readable');
 });
 
-test('inbox_read: the note about reloading MCP servers', async () => {
+test('inbox_read: a pending reload of MCP servers is no message for the user', async () => {
   const out = await tool('inbox_read');
   assert.match(out, /0 open request\(s\)/);
-  assert.match(out, /\[unread\] .*Board tools for chats are ready/);
+  assert.doesNotMatch(out, /reload/i);
 });
 
 test('errors come back as tool errors, not crashes', async () => {

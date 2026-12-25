@@ -109,11 +109,11 @@ function NumberField({ value, onSave, testID, suffix }: { value: number; onSave:
   )
 }
 
-function TextField({ value, onSave, testID, className, placeholder }: { value: string; onSave: (s: string) => void; testID: string; className?: string; placeholder?: string }) {
+function TextField({ value, onSave, testID, className, placeholder, label }: { label?: string; value: string; onSave: (s: string) => void; testID: string; className?: string; placeholder?: string }) {
   const [text, setText] = useState(value)
   useEffect(() => setText(value), [value])
   const commit = () => { if (text.trim() && text.trim() !== value) onSave(text.trim()); else setText(value) }
-  return <Input value={text} onChangeText={setText} onBlur={commit} onSubmitEditing={commit} placeholder={placeholder} className={className} testID={testID} />
+  return <Input value={text} onChangeText={setText} onBlur={commit} onSubmitEditing={commit} placeholder={placeholder} className={className} testID={testID} {...(label ? { accessibilityLabel: label } : {})} />
 }
 
 /** One skill of the bot: name, what it is for, made or patched by it; tap shows its SKILL.md. */
@@ -345,7 +345,7 @@ export function SystemBotSection() {
 
       <SettingsGroup title={t('Deine Regeln')} description={t('Kommen zu den Grundregeln dazu: deine eigenen und die, die {name} aus deinem Feedback ableitet. „Stumm“-Regeln entstehen aus „Nein“ oder „brauchst du mir nicht melden“: ähnliche Ereignisse bleiben dann still. Bearbeite oder lösche, was nicht stimmt.', { name: bot.name })} testID="bot-rules">
         {rules.map((r) => (
-          <SettingRow key={r.id} testID={`bot-rule-row-${r.id}`} label={<TextField value={r.text} onSave={(text) => editRule(r.id, text)} className="flex-1" testID={`bot-rule-${r.id}`} />} description={[r.match ? t('stumm') : '', ruleOrigin(r, bot.name), relTime(r.at / 1000)].filter(Boolean).join(' · ')}>
+          <SettingRow key={r.id} testID={`bot-rule-row-${r.id}`} label={<TextField label={t('Regel')} value={r.text} onSave={(text) => editRule(r.id, text)} className="flex-1" testID={`bot-rule-${r.id}`} />} description={[r.match ? t('stumm') : '', ruleOrigin(r, bot.name), relTime(r.at / 1000)].filter(Boolean).join(' · ')}>
             {r.by === 'bot' && <Badge variant="info" size="sm"><Text>{t('gelernt')}</Text></Badge>}
             <Button variant="ghost" size="icon" onPress={() => dropRule(r.id)} accessibilityLabel={t('Regel löschen')} testID={`bot-rule-delete-${r.id}`}><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
           </SettingRow>

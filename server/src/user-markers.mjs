@@ -20,6 +20,9 @@ export const BOT_REPLY_OPEN = (name) => `[Agentbox UI: reply to ${name}, the sys
 export const BOT_REPLY_CLOSE = '[/Agentbox UI context]';
 // The handoff note in front of a message of a card whose label names a bot (ADR 0038, src/labels.mjs handoffText).
 const LABEL_NOTE_RE = /^\[Agentbox UI: label "([^"\n]{1,60})", bot "[^"\n]{1,64}"\]\n[\s\S]*?\n\[\/Agentbox UI context\]\s*/;
+// In front of a message by a colleague who shares the box: Ace knows whom it answers, the thread shows the name.
+export const authorNote = (name) => `[Agentbox UI: written by "${name.replace(/["\]\s]+/g, ' ').trim().slice(0, 60)}"]\n\n`;
+const AUTHOR_RE = /^\[Agentbox UI: written by "([^"\]\n]{1,60})"\]\s*/;
 const BOT_REPLY_RE = /^\[Agentbox UI: reply to [^\]\n]{1,60}, the system bot\]\n([\s\S]*?)\n\[\/Agentbox UI context\]\s*/;
 
 // Notices Hermes delivers as a user turn (display_kind, or the text prefix for older rows).
@@ -116,6 +119,12 @@ export function parseUserMessage(content, { kind = null, meta = null } = {}) {
   if (labelNote) {
     out.meta.push({ kind: 'label', text: labelNote[1] });
     t = t.slice(labelNote[0].length);
+  }
+
+  const author = t.match(AUTHOR_RE);
+  if (author) {
+    out.meta.push({ kind: 'author', text: author[1] });
+    t = t.slice(author[0].length);
   }
 
   const botReply = t.match(BOT_REPLY_RE);

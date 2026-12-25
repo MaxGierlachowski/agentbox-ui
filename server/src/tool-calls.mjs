@@ -28,3 +28,14 @@ export function callsOf(toolCallsJson) {
   return out;
 }
 
+/** The argument that says what a call was about, best first: the command, the file, the search text. */
+const SUBJECT = ['command', 'path', 'file_path', 'query', 'pattern', 'url', 'urls', 'title', 'goal', 'question', 'message', 'prompt', 'name', 'action'];
+
+/** One line about a call for its row in the thread, like the preview Hermes sends while the call runs. */
+export function callSummary(args = {}) {
+  for (const key of SUBJECT) {
+    const value = Array.isArray(args[key]) ? args[key][0] : args[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+}

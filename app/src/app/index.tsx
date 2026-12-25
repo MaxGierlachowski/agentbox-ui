@@ -16,8 +16,10 @@ import { ArtifactsTab } from '@/components/artifacts/Artifacts'
 import { SessionCard } from '@/components/SessionCard'
 import { LoadMoreFooter, onColumnScroll } from '@/components/LoadMore'
 import { ColumnTabs } from '@/components/board/ColumnTabs'
+import { EmptyBoard, useBoardEmpty } from '@/components/board/EmptyBoard'
 import { Inbox } from '@/components/Inbox'
 import { Library } from '@/components/library/Library'
+import { NoAiBanner } from '@/components/NoAiBanner'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { badgeCount, bootstrap, exitDemo, loadSessions, prefetchThread, setPrefs, setTab, useStore, type Tab } from '@/lib/store'
 import { useTabs, type TabDef } from '@/lib/tabs'
@@ -65,7 +67,7 @@ function Header() {
             {/* With projects (ADR 0038) the board's title is its project, and a tap switches it. */}
             {places ? <ProjectSwitcher wide={false} /> : <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Agentbox</Text>}
           </>}
-        <View className={cn('h-2 w-2 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} accessibilityLabel={live ? 'live' : 'offline'} />
+        <View className={cn('h-2 w-2 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} accessibilityRole="image" accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (
           <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} accessibilityRole="button" accessibilityLabel={t('Demo beenden')} hitSlop={8} className="ml-1 shrink flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1">
             <Text className="text-xs font-semibold text-primary">{t('Demo')}</Text>
@@ -159,6 +161,7 @@ const Board = memo(function Board() {
     pager.current?.setPageWithoutAnimation(index)
   }, [index])
 
+  if (useBoardEmpty()) return <EmptyBoard />
   return (
     <View className="flex-1" testID="board-pager">
       <ColumnTabs columns={BOARD_TABS} counts={counts} pending={pending} page={shown} progress={progress} onPick={(i) => { haptic('select'); pager.current?.setPage(i) }} />
@@ -216,7 +219,7 @@ function BottomBar() {
   const inMore = more.some((x) => x.id === tab)
   const pick = (id: Tab) => { haptic('select'); setSheet(false); setTab(id) }
   return (
-    <View className="flex-row border-t border-border bg-background" style={{ paddingBottom: insets.bottom }}>
+    <View className="flex-row border-t border-border bg-background" style={{ paddingBottom: insets.bottom }} accessibilityRole="tablist">
       {main.map((x) => <BarItem key={x.id} id={x.id} icon={x.icon} label={x.label} selected={tab === x.id} badge={x.id === 'inbox' ? badge : undefined} onPress={() => setTab(x.id)} />)}
       <BarItem id="more" icon={Ellipsis} label={t('Mehr')} selected={inMore} onPress={() => { perfStart('sheet:more-sheet'); setSheet(true) }} />
       <BottomSheet open={sheet} onClose={() => setSheet(false)} testID="more-sheet">
@@ -285,6 +288,7 @@ export default function Home() {
       <Header />
       <SyncBar />
       <OfflineBanner />
+      <NoAiBanner />
       {content ? (
         // Every home tab stays mounted: switching keeps each one's scroll position. A hidden tab is pre-rendered
         // at idle priority and paused (<Activity> in TabPage); its effects (the library loads its data) start

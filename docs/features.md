@@ -43,6 +43,8 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
 - **In-app notifications:** toasts for new requests and finished chats while the app is visible (a click opens the thread or the inbox), a badge on the Inbox tab and on the app icon (Badging API where available).
 - **Push notifications (Web Push, see below).**
 - **Search (⌘K, `/` or the search field):** full text over the titles and content of all chats, using Hermes' own FTS5 index (`messages_fts`, read-only; user and Hermes messages, no tool output). Results show title, source, column, last activity, message and Paseo-agent counts and a snippet with the hit marked; Enter opens the thread at the matching message. Archived chats on request. Also: new chat (N), theme, language, cron/system filter, remote access.
+- **Automations (Settings → Automations):** the served profile's cron jobs with schedule, next run and last error; pause,
+  resume, run now and delete call the agent CLI (`src/hermes-admin.mjs`). New ones are made in a chat, examples fill one in.
 - **Devices (Settings → Devices, [ADR 0048](decisions/0048-device-management-from-paired-devices.md)):** every paired device with its name, *This device*, how it connects (iroh, tunnel, token), last seen, paired on (and by which device), valid until; devices that expire within 14 days and expired ones are marked. The list updates live. **Pair a new device** from the phone, the web app or the desktop app: a QR code (dark on white, also in dark mode), *Copy link*, *Share* (the share sheet on phones), a countdown, *New code* after expiry and *Cancel*; when the other device redeems the code the view switches to *paired* by itself. **Rename** (1 to 60 characters), **remove** a device (its connections end at once) and **remove all other devices**, each after a confirmation that names what goes; removing this device ends on the pairing screen. Without remote access, with `AGENTBOX_UI_PAIRING=host`, behind a proxy or with an older backend the section says why it cannot pair and what to do. Demo: `/demo?settings=devices` (a made-up tablet redeems the code), `&devices=old|host|proxy|off|offline` for the other states.
 - **Light and dark mode**, English and German, a phone layout, and in the browser installable as a PWA
   (Settings → General → *Install app*).
@@ -422,8 +424,8 @@ invoices end with?"*, *"create a card for the migration and start it"*. Decision
 - **Always there:** Agentbox writes `mcp_servers.agentbox-ui` into the `config.yaml` of the Hermes home and
   of every profile, on start and every few seconds after (a new profile has it at once). Missing, switched
   off or changed, it is put back; the rest of the file and its comments stay. There is no switch to turn it
-  off. After a write Hermes is asked to reload its MCP servers; if Hermes asks for confirmation, the inbox
-  says to send `/reload-mcp now` in a chat (or restart the gateway).
+  off. After a write Hermes is asked to reload its MCP servers; if Hermes asks for confirmation, the
+  next gateway start loads it (sooner with `/reload-mcp now` in a chat; the log says so).
 - **Skills & MCPs** shows it with a *Built in* badge: no switch, no edit, no sync, no remove (the API refuses
   those too); *Test connection* works.
 - **Hermes only:** Claude Code and Codex (the agents Paseo starts) do not get it.
@@ -502,6 +504,20 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
 - **Project:** *Settings → Ace → Project* is where his cards, drafts, chats and questions go when he names no other
   one. When that project was archived or deleted, he creates nothing without naming one until you choose again.
 - **Name:** one setting (default "Ace"); the Chat tab, Settings and push use it.
+
+## Usage
+
+**Settings → Usage** shows what the assistant used in the last 7 or 30 days: the total, the split into chats, automations
+(source `cron`) and each other profile, and the eight chats and automations that used the most. `GET /api/usage?days=30`
+reads `*_tokens`, `actual_cost_usd` / `estimated_cost_usd` and `cost_status` of the sessions in every profile's `state.db`
+(`server/src/usage.mjs`); agents' tools get 403. A sub-session (a delegated task, the part after a
+compression) counts to the chat it belongs to. Hermes keeps one sum per session, so a chat that was active in the time
+counts as a whole. Tokens covered by a subscription read *in your plan*. Coding agents are not included.
+
+**This month** adds up how much those sums grew since the first of the month (`server/src/spend.mjs`, looked at every ten
+minutes, kept in `<data-dir>/spend.json`), so an old chat counts only with what it cost since. With an amount under *Tell
+me at* (`PUT /api/usage {"limit": 25}`, `null` for none) one inbox entry and one push a month say that it is reached.
+Nothing is stopped.
 
 ## Agents (Hermes profiles and their default model)
 

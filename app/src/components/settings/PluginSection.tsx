@@ -45,7 +45,7 @@ function SelectControl({ c, onPick, testID, label }: { c: Select; onPick: (value
   }
   return (
     <>
-      <Button ref={trigger} variant="outline" size="sm" onPress={open} disabled={c.disabled} accessibilityRole="combobox" accessibilityLabel={label} className={cn('justify-between', D ? 'max-w-72' : 'w-full')} testID={testID}>
+      <Button ref={trigger} variant="outline" size="sm" onPress={open} disabled={c.disabled} accessibilityRole="combobox" aria-expanded={sheet} accessibilityLabel={label} className={cn('justify-between', D ? 'max-w-72' : 'w-full')} testID={testID}>
         <Text className="shrink" numberOfLines={1}>{text}</Text>
         <Icon as={ChevronDown} size={14} tone="muted-foreground" />
       </Button>

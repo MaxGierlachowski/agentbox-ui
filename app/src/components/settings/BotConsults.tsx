@@ -58,7 +58,7 @@ export function ConsultRow({ c, name, outcomeText }: { c: BotConsult; name: stri
   ].filter(Boolean).join(' · ')
   return (
     <View testID={`bot-consult-${c.id}`}>
-      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={t('Frage an {name}: {question}', { name: c.recipient, question: c.question })}
+      <Pressable onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} accessibilityLabel={t('Frage an {name}: {question}', { name: c.recipient, question: c.question })}
         className={cn('flex-row items-center gap-3 web:hover:bg-muted/40', D ? 'min-h-12 px-4 py-2.5' : 'min-h-14 px-4 py-3')} testID={`bot-consult-open-${c.id}`}>
         <View className="min-w-0 flex-1 gap-0.5">
           <View className="flex-row items-center gap-1.5">
@@ -108,7 +108,7 @@ export function BotProjectPicker({ value, missing, onChange }: { value: string; 
   }
   return (
     <View ref={ref} collapsable={false}>
-      <Button variant="outline" size="sm" onPress={open} accessibilityRole="combobox" accessibilityLabel={t('Projekt')} className="max-w-60 justify-between" testID="bot-project">
+      <Button variant="outline" size="sm" onPress={open} accessibilityRole="combobox" aria-expanded={sheet} accessibilityLabel={t('Projekt')} className="max-w-60 justify-between" testID="bot-project">
         <Text className="shrink" numberOfLines={1}>{current?.name || t('Bitte wählen')}</Text>
         <Icon as={ChevronDown} size={14} tone="muted-foreground" />
       </Button>

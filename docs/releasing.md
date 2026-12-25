@@ -23,10 +23,12 @@ One version for everything in the repository (semver; pre-releases `X.Y.Z-rc.N`)
 
    Then `npm install --package-lock-only` (root and `desktop-app/`) and `cargo update -p agentbox-ui-desktop`
    (or a build) so `package-lock.json` and `Cargo.lock` agree. `app/version.json` is the phone app's
-   store line (version + build, shown in Settings → About); raise it only when a phone build ships
+   store line (version + build, shown in its Settings → About; web and desktop show the release); raise it only when a phone build ships
    ([Version and build number](#3-version-and-build-number)).
 2. **`CHANGELOG.md`:** turn the top section into `## X.Y.Z – YYYY-MM-DD` (add "(pre-release)" for an
-   rc); mark changes that need a backend update ("**Backend changed.**").
+   rc); mark changes that need a backend update ("**Backend changed.**"). Add the same version and date at the top of
+   `app/src/lib/changelog.ts` with a few short lines for users (new, configurable, fixed; German and English):
+   Settings → About shows them, and `npm run test:app` fails without them.
 3. **Check:** `npm run verify`, `npm run test:ui`, `npm run release:tarball` (its smoke test serves the
    unpacked tarball at `/` and below `/hermes`).
 4. **Tag and push:** `git tag vX.Y.Z && git push origin vX.Y.Z`. `.github/workflows/release.yml` runs the
@@ -203,7 +205,7 @@ Uploads need Xcode 26+ with the iOS 26 SDK (Apple's rule since 2026-04-28).
 
 ### iOS (CI)
 
-`.github/workflows/ios.yml` builds on a macOS runner: unsigned compile check for every change, signed archive
+`.github/workflows/ios.yml` builds on a macOS runner: unsigned compile check for every change on main and for pull requests that touch more than screens and tests (those are bundled for iOS in `ci.yml`), signed archive
 uploaded to TestFlight for a tag `app-v*` or a manual start. It needs the variable `APPLE_TEAM_ID` and the secrets
 `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (team key with the Admin role, so Xcode manages certificates and
 profiles itself). The CI uses the workflow run number as `CFBundleVersion`, not `version.json`.

@@ -130,7 +130,7 @@ function TrustChoice({ bot, source, busy, onTrust }: { bot: string; source: BotD
           // A phone has no room for three segments side by side: one row per choice, the chosen one checked.
           <View className="overflow-hidden rounded-lg border border-border">
             {options.map((o, i) => (
-              <Pressable key={o.id} testID={o.testID} onPress={() => pick(o.id)} accessibilityRole="radio" accessibilityState={{ checked: value === o.id }}
+              <Pressable key={o.id} testID={o.testID} onPress={() => pick(o.id)} accessibilityRole="radio" accessibilityState={{ checked: value === o.id }} aria-checked={value === o.id}
                 className={cn('h-11 flex-row items-center gap-2 px-3', i > 0 && 'border-t border-border', value === o.id && 'bg-muted')}>
                 <Icon as={Check} size={14} tone={value === o.id ? 'foreground' : 'muted-foreground'} style={{ opacity: value === o.id ? 1 : 0 }} />
                 <Text className={cn('text-dense', value === o.id ? 'font-medium' : 'text-muted-foreground')}>{o.label}</Text>

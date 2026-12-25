@@ -53,8 +53,8 @@ read another card's thread, or create and start new cards, without setting anyth
    …") instead of showing another profile's board. Two backends for two profiles write identical entries.
 8. **Loaded without restarting the gateway.** After writing, the backend calls the gateway's `reload.mcp`
    (JSON-RPC, as Hermes' own clients do). Hermes honours `approvals.mcp_reload_confirm`: when it answers
-   `confirm_required`, the backend does not force it but puts a note in the inbox (*send `/reload-mcp now` in a
-   chat, or restart the gateway*).
+   `confirm_required`, the backend does not force it: the log says how, and the next gateway start loads it.
+   (Until 0.23 a note in the inbox said so after every update; nobody could act on it.)
 9. **Traceable.** Writes through the token are logged as `mcp: <method> <path>`, a hand-moved column stores
    `by: "mcp"` in `board.json`, the actor of any further log line is `mcp`.
 

@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Bot, BotMessageSquare, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, Bot, BotMessageSquare, ChartNoAxesColumn, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Repeat, type LucideIcon } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -38,8 +38,12 @@ import { PluginsSection } from './PluginsSection'
 import { ProjectsSection } from './ProjectsSection'
 import { SystemBotSection, botName, useBotName } from './SystemBotSection'
 import { AgentsSection } from './AgentsSection'
+import { AutomationsSection } from './AutomationsSection'
+import { UsageSection } from './UsageSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
 import { DevicesSection } from './DevicesSection'
+import { ChangelogGroup } from './ChangelogGroup'
+import { RELEASES } from '@/lib/changelog'
 
 type SectionMeta = { label: string; description: string; icon: LucideIcon }
 export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
@@ -48,14 +52,16 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   projects: { label: 'Projekte & Labels', description: 'Projekte, Labels und welcher Bot eine Karte übernimmt', icon: FolderKanban },
   // The system bot (ADR 0032): titled with its name (default "Ace", changeable in the section).
   bot: { get label() { return botName() }, description: 'Der System-Bot: was er beachtet, darf und gelernt hat', icon: Bot },
+  automations: { label: 'Automationen', description: 'Was dein Assistent zu festen Zeiten erledigt', icon: Repeat },
   // Settings → Agents (ADR 0040): the Hermes profiles and their default model.
   agents: { label: 'Agents', description: 'Die Profile und ihr Standardmodell', icon: BotMessageSquare },
+  usage: { label: 'Verbrauch', description: 'Was dein Assistent verbraucht hat und wofür', icon: ChartNoAxesColumn },
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
   // Settings → Devices (ADR 0048): the paired devices, pairing, renaming, removing.
   devices: { label: 'Geräte', description: 'Gekoppelte Geräte, neues Gerät koppeln', icon: MonitorSmartphone },
   connection: { label: 'Verbindung', description: 'Backend und Verbindungsweg dieses Geräts', icon: Network },
   plugins: { label: 'Plugins', description: 'Erweiterungen, die auf dem Backend laufen', icon: Blocks },
-  about: { label: 'Über', description: 'Version, Support und Tastenkürzel', icon: Info },
+  about: { label: 'Über', description: 'Version, Neuerungen, Support und Tastenkürzel', icon: Info },
 }
 /**
  * The nav entry of a section: a built-in one (label translated) or one a running plugin adds (its own label).
@@ -293,11 +299,14 @@ function AnalyticsRow() {
   )
 }
 
+// Web and desktop app carry the release's version (its changelog entry is a must); only the phone app has its own.
+const APP_VERSION = Platform.OS === 'web' ? RELEASES[0].version : String(Constants.expoConfig?.version || '–')
+
 function AboutSection() {
   return (
     <>
       <SettingsGroup title="Agentbox">
-        <InfoRow label={t('Version')} value={String(Constants.expoConfig?.version || '–')} />
+        <InfoRow label={t('Version')} value={APP_VERSION} />
         <InfoRow label={t('Lizenz')} value="MIT" />
         <InfoRow label={t('Laufzeit')} value={libraryInfo()} />
         {isDesktop && <AppUpdateRow />}
@@ -312,6 +321,7 @@ function AboutSection() {
         {analyticsAvailable && <AnalyticsRow />}
       </SettingsGroup>
       <BoxUpdateGroup />
+      <ChangelogGroup />
       {D && (
         <SettingsGroup title={t('Tastenkürzel')}>
           {KEYS.map(([k, what]) => (
@@ -323,18 +333,31 @@ function AboutSection() {
   )
 }
 
+/** Settings can be the first page that opens, before the backend answers. A lost connection later changes nothing. */
+function useConnectedOnce() {
+  const auth = useStore((s) => s.auth)
+  const [connected, setConnected] = useState(auth === 'ok')
+  if (auth === 'ok' && !connected) setConnected(true)
+  return { connected, waiting: !connected && (auth === 'unknown' || auth === 'connecting') }
+}
+
 /** One section's content, under its head. */
 export function SectionContent({ section }: { section: SettingsSection }) {
   const bot = useBotName()
   const meta = sectionMeta(section, bot)
+  const { connected, waiting } = useConnectedOnce()
+  if (waiting && section !== 'connection') return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
+  // The key: sections load their data once, so they start again when the backend is there.
   return (
-    <View className="gap-6" testID={`settings-section-${section}`}>
+    <View key={String(connected)} className="gap-6" testID={`settings-section-${section}`}>
       {D && <SectionHead title={meta.label} description={meta.description} />}
       {section === 'general' && <GeneralSection />}
       {section === 'board' && <BoardSection />}
       {section === 'projects' && <ProjectsSection />}
       {section === 'bot' && <SystemBotSection />}
+      {section === 'automations' && <AutomationsSection />}
       {section === 'agents' && <AgentsSection />}
+      {section === 'usage' && <UsageSection />}
       {section === 'notifications' && <NotificationsSection />}
       {section === 'devices' && <DevicesSection />}
       {section === 'connection' && <ConnectionSection />}
