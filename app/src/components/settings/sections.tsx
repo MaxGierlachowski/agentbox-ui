@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Bot, BotMessageSquare, Brain, ChartNoAxesColumn, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Repeat, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, Bot, BotMessageSquare, Brain, ChartNoAxesColumn, CreditCard, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Repeat, type LucideIcon } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -28,6 +28,7 @@ import { analyticsAvailable, setAnalyticsConsent, useAnalyticsConsent } from '@/
 import { SETTINGS_SECTIONS, isPluginSection, layoutFor, pluginSectionOf, showSettings, type BuiltinSettingsSection, type SettingsSection } from '@/lib/nav'
 import type { PluginInfo } from '@shared/plugins'
 import { pluginIcon } from '@/lib/plugins'
+import { useCloudLinks } from '@/lib/box-cloud'
 import { PluginSection } from './PluginSection'
 import { DETAIL_MODES, setDetailMode, useDetailMode } from '@/lib/detail-mode'
 import { detailModeLabel } from '@/components/DetailModeButton'
@@ -42,6 +43,7 @@ import { AutomationsSection } from './AutomationsSection'
 import { MemorySection } from './MemorySection'
 import { UsageSection } from './UsageSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
+import { CloudSection } from './CloudSection'
 import { DevicesSection } from './DevicesSection'
 import { ChangelogGroup } from './ChangelogGroup'
 import { RELEASES } from '@/lib/changelog'
@@ -49,6 +51,8 @@ import { RELEASES } from '@/lib/changelog'
 type SectionMeta = { label: string; description: string; icon: LucideIcon }
 export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
+  // Only on a box hosted by Agentbox Cloud.
+  cloud: { label: 'Abo & Server', description: 'Dashboard, Zahlung und Rechnungen bei Agentbox Cloud', icon: CreditCard },
   board: { label: 'Board', description: 'Welche Chats das Board zeigt', icon: LayoutGrid },
   projects: { label: 'Projekte & Labels', description: 'Projekte, Labels und welcher Bot eine Karte übernimmt', icon: FolderKanban },
   // The system bot (ADR 0032): titled with its name (default "Ace", changeable in the section).
@@ -83,8 +87,10 @@ export const sectionLabel = (s: SettingsSection, bot: string = botName()) => sec
 export function useSettingsSections(): SettingsSection[] {
   const plugins = useStore((st) => st.plugins)
   const ext: SettingsSection[] = plugins.filter((p) => p.enabled && p.state !== 'off').flatMap((p) => (p.sections || []).map((x) => `ext:${p.id}:${x.id}` as const))
-  const i = SETTINGS_SECTIONS.indexOf('agents') + 1
-  return [...SETTINGS_SECTIONS.slice(0, i), ...ext, ...SETTINGS_SECTIONS.slice(i)]
+  const hosted = !!useCloudLinks()
+  const builtin = SETTINGS_SECTIONS.filter((s) => s !== 'cloud' || hosted)
+  const i = builtin.indexOf('agents') + 1
+  return [...builtin.slice(0, i), ...ext, ...builtin.slice(i)]
 }
 
 type Theme = 'system' | 'light' | 'dark'
@@ -354,6 +360,7 @@ export function SectionContent({ section }: { section: SettingsSection }) {
     <View key={String(connected)} className="gap-6" testID={`settings-section-${section}`}>
       {D && <SectionHead title={meta.label} description={meta.description} />}
       {section === 'general' && <GeneralSection />}
+      {section === 'cloud' && <CloudSection />}
       {section === 'board' && <BoardSection />}
       {section === 'projects' && <ProjectsSection />}
       {section === 'bot' && <SystemBotSection />}
