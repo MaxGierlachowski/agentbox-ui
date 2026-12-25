@@ -30,7 +30,7 @@ const FIRST_TASK = 'Plan unser Wochenende in Lissabon'
 const TRAFFIC_LIGHTS = isDesktop && isMac ? 88 : 0
 
 /** The frame's copy, through t(); Ace's name from its settings. */
-function texts(name: string): SceneText {
+export function sceneTexts(name: string): SceneText {
   const lines = (s: string) => s.split('|')
   const [before, after] = t('Das ist {name}.', { name: '\u0000' }).split('\u0000')
   return {
@@ -87,7 +87,7 @@ export default function Onboarding() {
   const steps = useMemo(() => STEPS.filter((s) => s !== 'ace' || bot), [bot])
   // Built once both are known: a new init would start the stage over.
   const init = useMemo<SceneInit | null>(() => (bot === undefined || reduced === undefined ? null : {
-    steps, level: level.current, text: texts(bot?.name || 'Ace'), reduced,
+    steps, level: level.current, text: sceneTexts(bot?.name || 'Ace'), reduced,
     insets: { top: insets.top, bottom: insets.bottom, left: TRAFFIC_LIGHTS },
   }), [bot === undefined, reduced === undefined])
 

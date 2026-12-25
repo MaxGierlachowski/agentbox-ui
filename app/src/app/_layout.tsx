@@ -29,6 +29,7 @@ import { ItemActionsHost } from '@/components/archive/Archive'
 import { ErrorView } from '@/components/ErrorBoundary'
 import { AnalyticsConsent } from '@/components/AnalyticsConsent'
 import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
+import { Proto } from '@/proto/Proto'
 
 SplashScreen.preventAutoHideAsync()
 
@@ -70,13 +71,9 @@ export default function RootLayout() {
   const dark = colorScheme === 'dark'
   const auth = useStore((s) => s.auth)
   useEffect(() => {
-    AsyncStorage.getItem('hk_theme').then((v) => applyTheme(v === 'light' || v === 'dark' ? v : 'system'))
-    if (DEMO_TOUR) demoTour()
-    else if (startLink.pairLink) pairFromLink(startLink.pairLink)
-    else bootstrap()
+    AsyncStorage.getItem('hk_theme').then((v) => applyTheme(v === 'light' || v === 'system' ? v : 'dark'))
     setupNotifications(false).catch(() => {})
     startKeepAlivePolicy()
-    registerServiceWorker()
     return onNavigateRequest(openRoute, pairFromLink)
   }, [])
   useEffect(watchSupportReplies, [])
@@ -122,11 +119,8 @@ export default function RootLayout() {
               {/* Here, not on the home screen: the tablet's tabs and its settings screens open menus too. */}
               <MenuHost />
               <ItemActionsHost />
+              <Proto />
               <Toast />
-              <NewVersionHint />
-              <BackendVersionHint />
-              <AnalyticsConsent />
-              <AppUpdatePrompt />
             </View>
           </ThemeProvider>
         </PlatformShell>

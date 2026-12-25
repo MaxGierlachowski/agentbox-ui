@@ -3,7 +3,7 @@ import { EN } from '@shared/i18n-en'
 
 export type Lang = 'de' | 'en'
 export const deviceLocale = (() => { try { return Intl.DateTimeFormat().resolvedOptions().locale || 'en' } catch { return 'en' } })()
-export const lang: Lang = deviceLocale.toLowerCase().startsWith('de') ? 'de' : 'en'
+export const lang: Lang = !(globalThis as { __proto?: unknown }).__proto && deviceLocale.toLowerCase().startsWith('de') ? 'de' : 'en'
 
 export function t(key: string, vars: Record<string, string | number> = {}) {
   // A missing key (e.g. a lookup for a value the app does not know yet) must not take the screen down.

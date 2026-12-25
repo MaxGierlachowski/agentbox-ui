@@ -6,12 +6,14 @@ import { ChevronRight } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Card } from '@/components/ui/card'
-import { SectionContent, sectionLabel, sectionMeta, useSettingsSections } from '@/components/settings/sections'
+import { SectionContent, sectionLabel, sectionMeta } from '@/components/settings/sections'
 import { useBotName } from '@/components/settings/SystemBotSection'
 import { ScreenHeader } from '@/components/settings/parts'
 import { closeSettings, isSettingsSection, layoutFor, showSettings } from '@/lib/nav'
 import { useStore } from '@/lib/store'
 import { t } from '@/lib/i18n'
+import { SectionLabel } from '@/components/ui/section-label'
+import { AccountLinks, BoxHead, GROUPS, OpenSteps } from '@/proto/Settings'
 
 /**
  * Settings on a phone (and tablet): /settings lists the sections, /settings?section=<id> is one section.
@@ -24,7 +26,6 @@ export default function SettingsScreen() {
   const wide = layoutFor(useWindowDimensions().width) === 'desktop'
   const insets = useSafeAreaInsets()
   const plugins = useStore((s) => s.plugins.length)
-  const sections = useSettingsSections()
   const bot = useBotName() // the bot's section shows its name (default "Ace")
   useEffect(() => {
     if (!wide) return
@@ -39,8 +40,14 @@ export default function SettingsScreen() {
       <ScreenHeader title={sec ? sectionLabel(sec, bot) : t('Einstellungen')} onBack={closeSettings} />
       <ScrollView contentContainerClassName="mx-auto w-full max-w-content gap-6 p-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
         {sec ? <SectionContent section={sec} /> : (
-          <Card className="overflow-hidden" testID="settings-sections">
-            {sections.map((s, i) => {
+          <>
+            <BoxHead />
+            <OpenSteps />
+            {GROUPS.map((g) => (
+              <View key={g.title} className="gap-2">
+                <View className="px-1"><SectionLabel>{g.title}</SectionLabel></View>
+          <Card className="overflow-hidden">
+            {g.ids.map((s, i) => {
               const meta = sectionMeta(s, bot)
               return (
                 <View key={s}>
@@ -58,6 +65,10 @@ export default function SettingsScreen() {
               )
             })}
           </Card>
+              </View>
+            ))}
+            <AccountLinks />
+          </>
         )}
       </ScrollView>
     </View>

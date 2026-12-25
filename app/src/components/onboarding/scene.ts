@@ -45,7 +45,7 @@ export function mountScene(host: HTMLElement | ShadowRoot, init: SceneInit, send
 [role=button]{cursor:pointer}
 .blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;will-change:transform}
 .grain{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px);background-size:3px 3px;pointer-events:none}
-.top{position:absolute;left:24px;right:24px;top:max(58px,calc(var(--sat) + 11px));display:flex;align-items:center;gap:6px}
+.top{position:absolute;z-index:5;left:24px;right:24px;top:max(58px,calc(var(--sat) + 11px));display:flex;align-items:center;gap:6px}
 .seg{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
 .seg i{display:block;height:100%;width:0;background:var(--color-foreground)}
 .skip{font-size:var(--text-dense);color:var(--color-muted-foreground);margin-left:12px}
@@ -91,9 +91,9 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
 .hl{position:absolute;left:0;top:0;height:30px;padding:0 12px;border-radius:15px;background:rgba(24,24,27,.95);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;gap:7px;font-size:var(--text-xs);font-weight:var(--font-weight-medium);white-space:nowrap;opacity:0}
 .alt{position:absolute;font-size:var(--text-dense);color:var(--color-muted-foreground);line-height:20px;padding:0 4px}
 #m-who{left:24px;top:462px}#m-cap{left:24px;right:24px;top:486px}#m-seg{left:24px;right:24px;top:580px}#m-desc{left:24px;right:24px;top:640px;text-align:center}#m-alt{left:50%;top:700px;transform:translateX(-50%)}
-@media (min-width:800px){
-.top{left:max(64px,var(--tl));right:64px;top:36px}
-.type{left:96px;top:220px;right:auto;width:640px}
+@media (min-width:800px) and (min-aspect-ratio:1/1){
+.top{left:max(64px,var(--tl));right:64px;top:max(36px,calc(var(--sat) + 11px))}
+.type{left:96px;top:220px;right:auto;width:900px}
 .ln{font-size:var(--text-onb-kinetic-lg)}
 .sub{font-size:var(--text-base);max-width:420px}
 .small{font-size:var(--text-onb-display)}
@@ -181,7 +181,7 @@ ${T.ace.helpers.map((h, i) => `<div class="hl"><i class="dot" style="background:
   // The frame is drawn at its design size (390 × 844 phone, 1440 × 900 from 800 px on) and scaled to the window.
   function psize() {
     const W = innerWidth, H = innerHeight
-    PD = W >= 800
+    PD = W >= 800 && W >= H
     const k = PD ? Math.min(W / 1440, H / 900) : Math.min(W / 390, H / 844)
     PW = W / k; PH = H / k
     S(root, { width: PW + 'px', height: PH + 'px', transform: `scale(${k})` })

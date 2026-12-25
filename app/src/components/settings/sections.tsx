@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Bot, BotMessageSquare, Brain, ChartNoAxesColumn, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Repeat, type LucideIcon } from 'lucide-react-native'
+import { BookOpen, Box, FolderGit2, Globe, Plug, Sparkles, Bell, Blocks, Bot, BotMessageSquare, Brain, ChartNoAxesColumn, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Repeat, type LucideIcon } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -46,8 +46,15 @@ import { DevicesSection } from './DevicesSection'
 import { ChangelogGroup } from './ChangelogGroup'
 import { RELEASES } from '@/lib/changelog'
 
+import { Outside, Overview, RulesGroup, StepSection } from '@/proto/Settings'
 type SectionMeta = { label: string; description: string; icon: LucideIcon }
 export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
+  overview: { label: 'Overview', description: 'Your box at a glance', icon: Box },
+  ai: { label: 'AI account', description: 'The Claude account Ace thinks with', icon: Sparkles },
+  code: { label: 'Code and projects', description: 'GitHub, GitLab, Bitbucket and your projects', icon: FolderGit2 },
+  apps: { label: 'Apps and services', description: 'Mail, calendar and other tools for Ace', icon: Plug },
+  skills: { label: 'Skills', description: 'What Ace knows how to do well', icon: BookOpen },
+  browser: { label: 'Browser logins', description: 'Websites Ace may use signed in', icon: Globe },
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
   board: { label: 'Board', description: 'Welche Chats das Board zeigt', icon: LayoutGrid },
   projects: { label: 'Projekte & Labels', description: 'Projekte, Labels und welcher Bot eine Karte übernimmt', icon: FolderKanban },
@@ -249,7 +256,7 @@ function ConnectionSection() {
         </SettingRow>
       </SettingsGroup>
       <SettingsGroup title={t('Kopplung')}>
-        {demo ? (
+        {demo && false ? (
           <SettingRow label={t('Demo-Modus')} description={t('Beispieldaten, kein Backend')}>
             <Button variant="outline" size="sm" onPress={async () => { await exitDemo(); router.replace('/pair') }}><Text>{t('Demo beenden und koppeln')}</Text></Button>
           </SettingRow>
@@ -353,6 +360,9 @@ export function SectionContent({ section }: { section: SettingsSection }) {
   return (
     <View key={String(connected)} className="gap-6" testID={`settings-section-${section}`}>
       {D && <SectionHead title={meta.label} description={meta.description} />}
+      {section === 'overview' && <Overview />}
+      {(section === 'ai' || section === 'code' || section === 'apps' || section === 'skills' || section === 'browser') && <StepSection key={section} id={section} />}
+      {section === 'bot' && <RulesGroup />}
       {section === 'general' && <GeneralSection />}
       {section === 'board' && <BoardSection />}
       {section === 'projects' && <ProjectsSection />}
@@ -367,6 +377,7 @@ export function SectionContent({ section }: { section: SettingsSection }) {
       {section === 'plugins' && <PluginsSection />}
       {section === 'about' && <AboutSection />}
       {isPluginSection(section) && <PluginSection key={section} {...pluginSectionOf(section)} />}
+      <Outside section={section} />
     </View>
   )
 }

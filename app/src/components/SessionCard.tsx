@@ -15,6 +15,8 @@ import { LimitBadge } from './LimitIndicator'
 import { SnoozeBadge } from './snooze/Snooze'
 import { ArchivedBadge } from './archive/Archive'
 import { CardLabel } from './places/Places'
+import { STEP } from '@/proto/steps'
+import type { StepId } from '@/proto/state'
 
 // Desktop: the web UI's card density (13 px title, 12 px text, 11 px meta); phones: a size up for touch.
 const ICON = D ? 12 : 13
@@ -36,6 +38,7 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
   const pending = s.pending?.[0]
   const active = s.agents?.filter((a) => !a.archived && a.rel !== 'watches') ?? []
   const SourceIcon = sourceIcon(s.source)
+  const setup = s.id.startsWith('setup-') ? STEP[s.id.slice(6) as StepId] : null
   return (
     <CardShell onPress={onPress} onLongPress={onLongPress} className={cn('gap-2', pending && (D ? 'border-l-2 border-l-warning' : 'border-l-[3px] border-l-warning'), s.archivedAt && 'opacity-60')}>
       <View className={cn('flex-row items-start', D ? 'gap-2' : 'gap-2.5')}>
@@ -75,7 +78,12 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
           <Text className={cn(META, 'shrink')} numberOfLines={1} testID="draft-model">{s.model}</Text>
         </View>
       )}
-      <View className="flex-row items-center gap-2">
+      {setup ? (
+        <View className="flex-row items-center gap-1.5">
+          <Icon as={setup.icon} size={ICON} tone="primary" /><Text className={cn(META, 'text-primary')}>Set up</Text>
+          <Text className={cn(META, 'ml-auto')}>{s.column === 'done' ? 'Done' : `About ${setup.minutes} min`}</Text>
+        </View>
+      ) : <View className="flex-row items-center gap-2">
         <View className="flex-row items-center gap-1"><Icon as={SourceIcon} size={ICON} tone="muted-foreground" /><Text className={META}>{chatSourceLabel(s.source)}</Text></View>
         {s.test && <View className="flex-row items-center gap-0.5"><Icon as={FlaskConical} size={ICON} tone="warning-foreground" /><Text className={cn(META, 'text-warning-foreground')}>Test</Text></View>}
         {s.draft && <Text className="rounded border border-border px-1 text-[10px] uppercase tracking-wide text-muted-foreground">{t('Entwurf')}</Text>}
@@ -84,7 +92,7 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
           {s.messageCount > 0 && <View className="flex-row items-center gap-0.5"><Icon as={MessageSquare} size={ICON} tone="muted-foreground" /><Text className={cn(META, 'tabular-nums')}>{s.messageCount}</Text></View>}
           <Text className={cn(META, 'tabular-nums')}>{relTime(s.updatedAt)}</Text>
         </View>
-      </View>
+      </View>}
     </CardShell>
   )
 })

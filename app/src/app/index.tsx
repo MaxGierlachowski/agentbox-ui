@@ -70,7 +70,7 @@ function Header() {
             {places ? <ProjectSwitcher wide={false} /> : <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Agentbox</Text>}
           </>}
         <View className={cn('h-2 w-2 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} accessibilityRole="image" accessibilityLabel={live ? 'live' : 'offline'} />
-        {demo && (
+        {demo && false && (
           <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} accessibilityRole="button" accessibilityLabel={t('Demo beenden')} hitSlop={8} className="ml-1 shrink flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1">
             <Text className="text-xs font-semibold text-primary">{t('Demo')}</Text>
             <Text className="shrink text-xs text-primary" numberOfLines={1}>· {t('beenden')}</Text>

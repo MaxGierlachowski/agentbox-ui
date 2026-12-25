@@ -327,11 +327,11 @@ export async function signInHere(token: string) {
 /** Demo mode: the app with sample data and no backend, e.g. for a first look or an app review. */
 export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
   // The sample data is no part of the start bundle: nobody with a backend needs it.
-  const { DemoBackend } = await import('./demo')
+  const { ProtoBackend } = await import('@/proto/backend')
   clearTimeout(retryTimer)
   stopEvents()
   clearCache()
-  setDemoBackend(new DemoBackend(opts))
+  setDemoBackend(new ProtoBackend(opts))
   emitLibraryEvent({ rev: -1, reason: 'reset' })
   set({ demo: true, auth: 'connecting', error: null, sessions: {}, openId: null, messages: [], hydrated: false, boardAt: null, plugins: [], tab: 'board', quick: NO_QUICK, boardArchive: NO_ARCHIVE })
   trackEvent('demo_started')

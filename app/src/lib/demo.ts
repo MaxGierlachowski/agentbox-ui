@@ -204,8 +204,8 @@ function automationItems(T: number): InboxItem[] {
       title: L('BLOCKED (configuration): BACKUP_TARGET is not set', 'BLOCKED (configuration): BACKUP_TARGET ist nicht gesetzt'),
       text: L('The job needs BACKUP_TARGET in its environment; the run was not started.', 'Der Job braucht BACKUP_TARGET in seiner Umgebung; der Lauf wurde nicht gestartet.'),
       body: L(
-        'The run was **not started**: the job needs `BACKUP_TARGET` in its environment.\n\nSet it in the job\'s configuration, then run it again:\n\n```bash\nhermes cron run backup-check\n```',
-        'Der Lauf wurde **nicht gestartet**: Der Job braucht `BACKUP_TARGET` in seiner Umgebung.\n\nIn der Konfiguration des Jobs setzen und neu starten:\n\n```bash\nhermes cron run backup-check\n```'),
+        'The run was **not started**: the job needs `BACKUP_TARGET` in its environment.\n\nSet it in the job\'s configuration, then run it again:\n\n```bash\nagentbox cron run backup-check\n```',
+        'Der Lauf wurde **nicht gestartet**: Der Job braucht `BACKUP_TARGET` in seiner Umgebung.\n\nIn der Konfiguration des Jobs setzen und neu starten:\n\n```bash\nagentbox cron run backup-check\n```'),
     }),
     // webhook "ci-pipeline": a run in the landing page chat.
     auto('webhook:ci-pipeline:run-482', 'webhook', 'ci-pipeline', T - 2 * 3600, {
@@ -270,7 +270,7 @@ function demoUsage(days: number): UsageView {
 
 // ---------- the stand-in backend ----------
 type Json = Record<string, unknown>
-const reply = (status: number, body: unknown) => {
+export const reply = (status: number, body: unknown) => {
   const text = JSON.stringify(body)
   return { status, ok: status >= 200 && status < 300, text: async () => text, cancel() {} }
 }
@@ -484,13 +484,13 @@ const probe = (): DemoProbe => ((globalThis as { __hkDemo?: DemoProbe }).__hkDem
 export class DemoBackend implements Backend {
   readonly gateway = { endpointId: 'demo' }
   readonly endpointId = 'demo'
-  private data: Data
+  protected data: Data
   private listeners = new Set<(event: string, data: string) => void>()
   private timers = new Set<ReturnType<typeof setTimeout>>()
-  private nextId = 1000
+  protected nextId = 1000
   /** The Skills & MCPs tab's sample data (demo-library.ts). */
   private library = new DemoLibrary((event, data) => this.emit(event, data))
-  private devices: DemoDevices
+  protected devices: DemoDevices
 
   private plugins: DemoPlugins
 
@@ -502,9 +502,9 @@ export class DemoBackend implements Backend {
    */
   /** `models: false`: GET /api/models answers 503 like a backend whose gateway is offline (no model picker). */
   private models: boolean
-  private bot: DemoBot
-  private agents = new DemoAgents()
-  private places: DemoPlaces | null = null
+  protected bot: DemoBot
+  protected agents = new DemoAgents()
+  protected places: DemoPlaces | null = null
 
   constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
     this.devices = new DemoDevices((event, data) => this.emit(event, data), opts.variants?.devices)
@@ -652,12 +652,12 @@ export class DemoBackend implements Backend {
   private backend?: string
   private boxUpdatedAt = 0
   private boxAuto = false
-  private automations: Automation[] = [
+  protected automations: Automation[] = [
     { id: 'r1', name: L('Morning overview', 'Morgenüberblick'), active: true, schedule: '0 8 * * 1-5', prompt: null, lastStatus: 'ok', lastError: null, nextRunAt: '2099-01-05T08:00:00+01:00' },
     { id: 'r2', name: L('Is the website up?', 'Website erreichbar?'), active: true, schedule: '*/15 * * * *', prompt: null, lastStatus: 'error', lastError: 'timeout', nextRunAt: '2099-01-01T12:15:00+01:00' },
     { id: 'r3', name: L('Weekly report', 'Wochenbericht'), active: false, schedule: '0 17 * * FRI', prompt: null, lastStatus: 'ok', lastError: null, nextRunAt: null },
   ]
-  private memory = {
+  protected memory = {
     user: [L('Runs a small web agency in Vienna.', 'Führt eine kleine Webagentur in Wien.'), L('Wants short answers, first the result.', 'Will kurze Antworten, zuerst das Ergebnis.')],
     notes: [L('Customer websites are in ~/projects, one folder each.', 'Die Websites der Kunden liegen in ~/projects, je ein Ordner.')],
   }
@@ -968,20 +968,20 @@ export class DemoBackend implements Backend {
   }
 
   // ---------- simulation ----------
-  private emit(event: string, data: unknown) {
+  protected emit(event: string, data: unknown) {
     const s = JSON.stringify(data)
     this.listeners.forEach((l) => l(event, s))
   }
-  private later(ms: number, fn: () => void) {
+  protected later(ms: number, fn: () => void) {
     const t = setTimeout(() => { this.timers.delete(t); fn() }, ms)
     this.timers.add(t)
   }
   private unread() { return this.data.items.filter((x) => !x.read).length }
-  private emitInbox() { this.emit('inbox', { open: this.data.open, unread: this.unread(), agentSources: this.agentSources() }) }
+  protected emitInbox() { this.emit('inbox', { open: this.data.open, unread: this.unread(), agentSources: this.agentSources() }) }
   private archivedCount() { return [...this.data.sessions.values()].filter((s) => !s.quick && s.archivedAt).length }
   private emitArchive() { this.emit('board-archive', { count: this.archivedCount() }) }
   /** `touch`: counts as activity (updatedAt); a snooze or archive mark does not. */
-  private update(id: string, patch: Partial<Session>, touch = true) {
+  protected update(id: string, patch: Partial<Session>, touch = true) {
     const s = this.data.sessions.get(id)
     if (!s) return null
     const next = { ...s, ...patch, updatedAt: touch ? now() : s.updatedAt }
@@ -1001,7 +1001,7 @@ export class DemoBackend implements Backend {
 
   private playing = new Set<string>()
   /** Plays a reply: Doing, the text streamed word by word, then Waiting and a "done" inbox entry. */
-  private play(id: string, as?: { text: string; updates: unknown[] }) {
+  protected play(id: string, as?: { text: string; updates: unknown[] }) {
     if (this.playing.has(id)) return
     this.playing.add(id)
     if (as) this.itemUpdates.set(id, as.updates)
@@ -1022,7 +1022,7 @@ export class DemoBackend implements Backend {
     })
   }
   private itemUpdates = new Map<string, unknown[]>()
-  private finish(id: string, stopped: boolean) {
+  protected finish(id: string, stopped: boolean) {
     if (!this.playing.delete(id)) return
     this.emit('reload', { id, final: true })
     const ic = this.itemChats.get(id)

@@ -5,12 +5,18 @@ import { Pressable, ScrollView, View } from 'react-native'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { showSettings, type SettingsNav } from '@/lib/nav'
-import { useStore } from '@/lib/store'
+import { ArrowUpRight } from 'lucide-react-native'
+import { isWebDesktop as D } from '@/lib/web-input'
+import { ACCOUNT, GROUPS } from '@/proto/Settings'
+import { account, useProto } from '@/proto/state'
+import { openSteps } from '@/proto/steps'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
-import { SectionContent, sectionMeta, useSettingsSections } from './sections'
+import { SectionContent, sectionMeta } from './sections'
 import { useBotName } from './SystemBotSection'
 import { PluginSettingsPage } from './PluginSettingsPage'
+
+const ROW = cn(D ? 'h-8' : 'h-10', 'flex-row items-center gap-2.5 rounded-md px-2.5 web:transition-colors')
 
 function NavItem({ id, active, count }: { id: SettingsNav['section']; active: boolean; count?: number }) {
   const bot = useBotName() // the bot's section shows its name (default "Ace")
@@ -18,7 +24,7 @@ function NavItem({ id, active, count }: { id: SettingsNav['section']; active: bo
   return (
     <Pressable
       onPress={() => showSettings(id)}
-      className={cn('h-8 flex-row items-center gap-2.5 rounded-md px-2.5 web:transition-colors', active ? 'bg-muted' : 'web:hover:bg-muted/50')}
+      className={cn(ROW, active ? 'bg-muted' : 'web:hover:bg-muted/50')}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       aria-selected={active}
@@ -32,14 +38,29 @@ function NavItem({ id, active, count }: { id: SettingsNav['section']; active: bo
 }
 
 export function SettingsShell({ nav }: { nav: SettingsNav }) {
-  const plugins = useStore((s) => s.plugins.length)
-  const sections = useSettingsSections()
+  const open = useProto((s) => openSteps(s).length)
   return (
     <View className="flex-1 flex-row" testID="settings-shell">
-      <View className="w-60 gap-0.5 border-r border-border px-3 py-4" accessibilityRole="tablist">
+      <ScrollView className="w-60 grow-0 border-r border-border" contentContainerClassName="gap-0.5 px-3 pb-8 pt-4" accessibilityRole="tablist">
         <Text className="px-2.5 pb-2 text-label font-semibold text-muted-foreground">{t('Einstellungen')}</Text>
-        {sections.map((s) => <NavItem key={s} id={s} active={nav.section === s} count={s === 'plugins' ? plugins : undefined} />)}
-      </View>
+        <NavItem id="overview" active={nav.section === 'overview'} count={open} />
+        {GROUPS.map((g) => (
+          <View key={g.title} className="gap-0.5 pt-4">
+            <Text className="px-2.5 pb-1 text-meta font-medium text-muted-foreground">{g.title}</Text>
+            {g.ids.map((s) => <NavItem key={s} id={s} active={nav.section === s} />)}
+          </View>
+        ))}
+        <View className="gap-0.5 pt-4" testID="settings-account-nav">
+          <Text className="px-2.5 pb-1 text-meta font-medium text-muted-foreground">Your Agentbox account</Text>
+          {ACCOUNT.map((a) => (
+            <Pressable key={a.page} accessibilityRole="link" testID={`account-${a.page}`} onPress={() => account(a.page)} className={cn(ROW, 'web:hover:bg-muted/50')}>
+              <Icon as={a.icon} size={15} tone="muted-foreground" />
+              <Text className="flex-1 text-dense text-muted-foreground">{a.label}</Text>
+              <Icon as={ArrowUpRight} size={13} tone="muted-foreground" />
+            </Pressable>
+          ))}
+        </View>
+      </ScrollView>
       <ScrollView className="flex-1" contentContainerClassName="mx-auto w-full max-w-content px-8 pb-16 pt-8" keyboardShouldPersistTaps="handled">
         {nav.plugin
           ? <PluginSettingsPage key={nav.plugin} id={nav.plugin} />
