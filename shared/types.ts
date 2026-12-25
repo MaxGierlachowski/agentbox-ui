@@ -218,6 +218,11 @@ export type KanbanStats = { running: number; blocked: number; todo: number; tria
 export type Routine = { id: string; purpose: string; schedule: string | null; lastStatus: string | null; nextRunAt: string | null }
 /** A job Ace runs on a schedule (Settings → Automations, GET /api/automations): the paused ones too. */
 export type Automation = { id: string; name: string; active: boolean; schedule: string | null; prompt: string | null; lastStatus: string | null; lastError: string | null; nextRunAt: string | null }
+/** What the assistant remembers (Settings → Memory, GET /api/memory): about the user, and its own notes. */
+export type MemoryList = { entries: { id: string; text: string }[]; used: number; limit: number }
+export type MemoryView = { user: MemoryList; notes: MemoryList }
+/** Without `id` a new entry; with `id` and an empty text the entry goes. */
+export type MemoryChange = { list: keyof MemoryView; id?: string; text: string }
 export type AutomationOp = 'pause' | 'resume' | 'run' | 'remove'
 /** One Hermes Kanban task by id + title, for the Heute view's own-work-by-name rows. */
 export type KanbanTaskRef = { id: string; title: string }

@@ -16,6 +16,15 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.29.0', date: '2026-12-25',
+    added: [
+      ['„Heute“: Ein Tipp auf eine Automation öffnet ihre Einstellungen.', 'Today: a tap on an automation opens its settings.'],
+    ],
+    settings: [
+      ['Einstellungen → Gedächtnis: was sich dein Assistent über dich gemerkt hat. Lesen, ausbessern, ergänzen, löschen.', 'Settings → Memory: what your assistant remembers about you. Read, correct, add, delete.'],
+    ],
+  },
+  {
     version: '0.28.0', date: '2026-12-25',
     settings: [
       ['Einstellungen → Automationen: alles, was Ace zu festen Zeiten erledigt. Anhalten, sofort starten, löschen, neue anlegen.', 'Settings → Automations: everything Ace does at set times. Pause, run now, delete, add new ones.'],
