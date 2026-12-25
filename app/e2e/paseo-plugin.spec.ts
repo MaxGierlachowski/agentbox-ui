@@ -63,7 +63,7 @@ test('desktop: switched on (consent with host capabilities), agents, pane and pe
   await expect(dialog).toContainText('Agents eines lokalen Agent-Runners an den Chats zeigen')
   await expect(dialog).toContainText('Usage-Limits seiner Agents erkennen')
   await expect(dialog).toContainText('weitere Ziele (Konten seiner Agents) in Skills & MCPs eintragen')
-  await expect(dialog).toContainText('Hermes-Profile einrichten')
+  await expect(dialog).toContainText('Profile einrichten')
   // What switching it on changes beyond the capabilities (the manifest's consentNote).
   await expect(page.getByTestId('plugin-confirm-note')).toBeVisible()
   await page.getByTestId('plugin-confirm-ok').click()

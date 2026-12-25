@@ -212,7 +212,7 @@ export function PluginSettingsPage({ id }: { id: string }) {
         </SettingsGroup>
       )}
 
-      <SettingsGroup title={t('Darf')} description={p.requires.hermesPlugins.length ? t('Braucht in Hermes: {list}', { list: p.requires.hermesPlugins.join(', ') }) : undefined} testID="plugin-capabilities">
+      <SettingsGroup title={t('Darf')} description={p.requires.hermesPlugins.length ? t('Braucht diese Erweiterungen: {list}', { list: p.requires.hermesPlugins.join(', ') }) : undefined} testID="plugin-capabilities">
         {p.capabilities.length === 0 && <SettingRow label={t('nichts außer seine Ansicht zeigen')} />}
         {p.capabilities.map((c) => (
           <SettingRow

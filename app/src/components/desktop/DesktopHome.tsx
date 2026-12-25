@@ -97,7 +97,7 @@ function Header() {
       <View {...drag} className="mr-1 flex-row items-center gap-2">
         <BrandTile size={24} />
         <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox</Text>
-        <View className={cn('h-1.5 w-1.5 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} {...({ dataSet: { tip: live && gateway ? t('Live mit dem Hermes-Gateway verbunden') : live ? t('Gateway nicht verbunden (nur Lesen)') : t('Nicht verbunden') } } as object)} accessibilityLabel={live ? 'live' : 'offline'} />
+        <View className={cn('h-1.5 w-1.5 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} {...({ dataSet: { tip: live && gateway ? t('Live mit Agentbox verbunden') : live ? t('Gateway nicht verbunden (nur Lesen)') : t('Nicht verbunden') } } as object)} accessibilityLabel={live ? 'live' : 'offline'} />
         {demo && (
           <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
             <Text className="text-xs font-medium text-primary">Demo</Text><Icon as={X} size={12} tone="primary" />
@@ -131,7 +131,7 @@ function NewChatDialog() {
   return (
     // The web UI's dialog: popover surface, hairline ring, 16 px padding, title 16 px medium.
     <View {...anim('dialog')} className={cn(DIALOG, 'w-[576px] max-w-full')} style={shadow('lg')}>
-      <DialogHeader title={t('Neuer Chat')} subtitle={t('Hermes startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')} onClose={() => setOverlay(null)} />
+      <DialogHeader title={t('Neuer Chat')} subtitle={t('Ace startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')} onClose={() => setOverlay(null)} />
       <View className="px-4 pt-3">
         <Input value={title} onChangeText={setTitle} placeholder={t('Titel (optional)')} className="min-h-9" />
       </View>

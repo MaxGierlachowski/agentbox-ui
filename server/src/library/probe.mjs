@@ -83,7 +83,7 @@ export function hermesTest(bin, target, model, { timeoutMs = 60_000 } = {}) {
     const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs);
     child.stdout.on('data', (d) => { if (out.length < 200_000) out += d; });
     child.stderr.on('data', (d) => { if (out.length < 200_000) out += d; });
-    child.on('error', (err) => { clearTimeout(timer); resolve({ ok: false, tools: [], error: err.code === 'ENOENT' ? 'hermes CLI not found' : err.message, ms: Date.now() - started, via: 'hermes', missing: err.code === 'ENOENT' }); });
+    child.on('error', (err) => { clearTimeout(timer); resolve({ ok: false, tools: [], error: err.code === 'ENOENT' ? 'agent CLI not found' : err.message, ms: Date.now() - started, via: 'hermes', missing: err.code === 'ENOENT' }); });
     child.on('close', (code) => {
       clearTimeout(timer);
       const text = out.replace(/\x1b\[[0-9;]*m/g, '');

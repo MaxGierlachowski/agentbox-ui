@@ -7,21 +7,20 @@ enthält das Skript, das sie zählt.
 ## Namen (die einzige Stelle, an der der sichtbare Name steht)
 
 Der Arbeitsname ist **Agentbox**. Er steht **nur** in den beiden Titelfeldern unten; alle anderen
-Texte sagen „die App“ (und „Hermes“ meint immer Hermes Agent). Für eine Umbenennung reicht es, diesen
+Texte sagen „die App“ (der Assistent heißt Ace). Für eine Umbenennung reicht es, diesen
 Abschnitt zu ändern.
 
 <!-- field: apple.name max=30 -->
 ```text
-Agentbox für Hermes Agent
+Agentbox: KI-Agenten-Board
 ```
 
 <!-- field: play.title max=30 -->
 ```text
-Agentbox für Hermes Agent
+Agentbox: KI-Agenten-Board
 ```
 
-Muster für andere Namen: `<Name> für Hermes Agent` (der Zusatz hat 17 Zeichen, der Name selbst also
-höchstens 13).
+Muster für andere Namen: `<Name>: KI-Agenten-Board` (höchstens 30 Zeichen).
 
 ## Untertitel (App Store)
 
@@ -34,7 +33,7 @@ Dein KI-Agent, selbst gehostet
 
 <!-- field: play.short max=80 -->
 ```text
-Inoffizieller Client für deinen selbst gehosteten Hermes Agent – Board & Chats.
+Dein selbst gehosteter KI-Agent für unterwegs: Board, Chats und Freigaben.
 ```
 
 ## Werbetext (App Store)
@@ -52,12 +51,12 @@ Reiner Text; beide Stores zeigen Zeilenumbrüche, aber kein Markdown.
 
 <!-- field: description max=4000 -->
 ```text
-Hermes Agent arbeitet auf deinem Rechner – mit dieser App hast du ihn auch unterwegs im Blick. Jeder Hermes-Chat ist eine Karte auf einem Kanban-Board, das sich live aktualisiert. Du liest mit, beantwortest Rückfragen und gibst Befehle frei, ohne an den Schreibtisch zu müssen.
+Dein Assistent Ace arbeitet auf deinem Rechner. Mit dieser App hast du ihn auch unterwegs im Blick. Jeder Chat ist eine Karte auf einem Kanban-Board, das sich live aktualisiert. Du liest mit, beantwortest Rückfragen und gibst Befehle frei, ohne an den Schreibtisch zu müssen.
 
-Inoffizielle App: Das hier ist ein unabhängiges Open-Source-Projekt. Es steht in keiner Verbindung zu Nous Research, den Machern von Hermes Agent, und wird von ihnen weder unterstützt noch gesponsert.
+Das hier ist ein unabhängiges Open-Source-Projekt.
 
 SO FUNKTIONIERT ES
-Auf deinem Rechner läuft neben Hermes Agent das quelloffene Backend. Die App koppelst du einmal per QR-Code, danach verbindet sie sich Ende-zu-Ende-verschlüsselt über iroh (Peer-to-Peer-QUIC): direkt, wenn es geht, sonst über ein Relay, das nur verschlüsselte Daten weiterreicht. Kein Konto, kein Cloud-Dienst des Entwicklers, kein offener Port auf deinem Rechner.
+Auf deinem Rechner läuft neben deinem Agent das quelloffene Backend. Die App koppelst du einmal per QR-Code, danach verbindet sie sich Ende-zu-Ende-verschlüsselt über iroh (Peer-to-Peer-QUIC): direkt, wenn es geht, sonst über ein Relay, das nur verschlüsselte Daten weiterreicht. Kein Konto, kein Cloud-Dienst des Entwicklers, kein offener Port auf deinem Rechner.
 
 DAS BOARD
 • Jeder Chat ist eine Karte – egal ob vom Desktop, aus Slack, von Cron-Jobs, aus der CLI oder aus der App
@@ -65,13 +64,13 @@ DAS BOARD
 • Zwischen den Spalten wischen, zum Aktualisieren ziehen, sofort sehen, welcher Chat auf dich wartet
 
 CHATS
-• Antworten erscheinen Wort für Wort, während Hermes schreibt
+• Antworten erscheinen Wort für Wort, während Ace schreibt
 • Markdown, Codeblöcke, Tool-Aufrufe, Bilder und Sprachnachrichten
 • Neue Chats starten und antworten – mit Text, Fotos aus der Mediathek oder der Kamera oder per Sprachnachricht
 • Einen laufenden Durchgang stoppen
 
 FREIGABEN UND RÜCKFRAGEN
-• Befehle freigeben oder ablehnen, die Hermes ausführen will (einmal, für die Sitzung, immer)
+• Befehle freigeben oder ablehnen, die Ace ausführen will (einmal, für die Sitzung, immer)
 • Rückfragen mit den angebotenen Optionen oder freiem Text beantworten
 • Eine Inbox sammelt alle offenen Anfragen aus allen Chats, dazu einen Verlauf
 
@@ -93,8 +92,7 @@ DATENSCHUTZ
 Keine Werbung, kein Tracking – und der Entwickler bekommt nur, was du selbst in den Support-Chat schreibst, und Nutzungsdaten unter einer Zufallsnummer, wenn du zustimmst (nie deine Chats). Chats, Bilder und Sprachnachrichten gehen nur zwischen deinem Handy und deinem eigenen Backend hin und her, Ende-zu-Ende-verschlüsselt.
 
 WAS DU BRAUCHST
-• Hermes Agent auf deinem Rechner
-• Das kostenlose, quelloffene Backend (MIT-Lizenz) von der GitHub-Seite des Projekts
+• Agentbox auf deinem eigenen Rechner oder Server: das kostenlose, quelloffene Backend (MIT-Lizenz) von der GitHub-Seite des Projekts und der Agent, mit dem es arbeitet
 • Ein paar Minuten für die Einrichtung; die Anleitung auf GitHub führt dich durch
 
 Open Source unter der MIT-Lizenz. Fehlermeldungen und Beiträge sind auf GitHub willkommen.

@@ -44,7 +44,7 @@ export class Store {
     if (this.handle) return this.handle;
     this.cwdCol = null;
     if (!fs.existsSync(this.path)) {
-      if (!this.warned) { console.log(`Hermes state not found yet: ${this.path} (the board stays empty until Hermes creates it)`); this.warned = true; }
+      if (!this.warned) { console.log(`Agent state not found yet: ${this.path} (the board stays empty until the agent creates it)`); this.warned = true; }
       return NO_DB;
     }
     this.handle = new DatabaseSync(this.path, { readOnly: true });

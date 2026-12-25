@@ -34,7 +34,7 @@ for (const scheme of SCHEMES) {
       await page.waitForTimeout(900)
       await page.screenshot({ path: `${dir}/${scheme}-${width}-mail-running-side.png` })
       await expect(page.getByTestId('item-chat-thread').getByText(/Erledigt: 3 der Aktionen/)).toBeVisible({ timeout: 10_000 })
-      await expect(page.getByTestId('item-context-summary')).toContainText('Hermes hat geantwortet', { timeout: 10_000 })
+      await expect(page.getByTestId('item-context-summary')).toContainText('Ace hat geantwortet', { timeout: 10_000 })
       for (const [m, label] of MODES) { await mode(page, label); await snap(page, `${dir}/${scheme}-${width}-mail-collapsed-${m}.png`) }
       await page.getByTestId('item-context-toggle').click()
       await snap(page, `${dir}/${scheme}-${width}-mail-context-full.png`)
@@ -62,7 +62,7 @@ for (const scheme of SCHEMES) {
     await snap(page, `${dir}/${scheme}-phone-mail-open.png`)
     await page.getByTestId('item-go').tap()
     await expect(page.getByTestId('item-chat-thread').getByText(/Erledigt: 3 der Aktionen/)).toBeVisible({ timeout: 10_000 })
-    await expect(page.getByTestId('item-context-summary')).toContainText('Hermes hat geantwortet', { timeout: 10_000 })
+    await expect(page.getByTestId('item-context-summary')).toContainText('Ace hat geantwortet', { timeout: 10_000 })
     await snap(page, `${dir}/${scheme}-phone-mail-chat.png`)
     await page.getByTestId('item-context-toggle').tap()
     await snap(page, `${dir}/${scheme}-phone-mail-context.png`)

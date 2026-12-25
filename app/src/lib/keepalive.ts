@@ -17,7 +17,7 @@ let stopTimer: ReturnType<typeof setTimeout> | undefined
 const working = () => Object.values(getState().sessions).filter((s) => s.running).length
 
 function text(n: number) {
-  return n ? t('Hermes arbeitet an {n} Chat(s) – Antworten kommen als Benachrichtigung', { n }) : t('Verbunden – neue Inbox-Einträge kommen als Benachrichtigung')
+  return n ? t('Ace arbeitet an {n} Chat(s) – Antworten kommen als Benachrichtigung', { n }) : t('Verbunden – neue Inbox-Einträge kommen als Benachrichtigung')
 }
 
 function apply() {

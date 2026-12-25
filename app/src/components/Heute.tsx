@@ -112,7 +112,7 @@ function KanbanCounts() {
             </View>
           ))}
         </View>
-        <Text className="text-meta text-muted-foreground">{t('Hermes Kanban')}</Text>
+        <Text className="text-meta text-muted-foreground">{t('Aces Aufgaben')}</Text>
       </Row>
       {active && named.some((x) => active[x.key].length) && (
         <View className="gap-1" testID="heute-kanban-active">

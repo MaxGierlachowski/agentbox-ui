@@ -166,7 +166,7 @@ test('desktop: labels on the cards, a thread archived in the mail app is done, A
   const d = detail(page)
   await expect(d.getByText('weder eine Antwort noch sonst etwas nötig')).toBeVisible()
   await expect(d.getByTestId('plugin-action-archive')).toBeVisible()
-  await expect(d.getByText('Von Hermes gesetzt')).toBeVisible()
+  await expect(d.getByText('Von Ace gesetzt')).toBeVisible()
   await shot(page, info.project.name, 'archive-detail-desktop')
   await d.getByTestId('plugin-action-archive').click()
   await expect(column(page, 'Done')).toContainText('Ihr Kontoauszug für November ist da')

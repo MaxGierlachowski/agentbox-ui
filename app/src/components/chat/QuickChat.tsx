@@ -38,11 +38,11 @@ type Row = { key: string; kind: 'msg'; item: Item } | { key: string; kind: 'day'
 /** Where an entry sits in the feed: the time it came back from a snooze (Gmail: on top again), else its message's. */
 const feedTs = (x: Item) => x.returnedAt || x.message.ts || x.createdAt
 
-/** Hermes' tile (an "H") or the user's; `size` in px. */
+/** Ace's tile (an "A") or the user's; `size` in px. */
 export function ChatAvatar({ who, size }: { who: 'hermes' | 'user'; size: number }) {
   const box = { width: size, height: size }
   return who === 'hermes'
-    ? <View style={box} className="items-center justify-center rounded-md bg-primary"><Text className={cn('font-bold text-primary-foreground', size >= 28 ? 'text-sm' : 'text-meta')}>H</Text></View>
+    ? <View style={box} className="items-center justify-center rounded-md bg-primary"><Text className={cn('font-bold text-primary-foreground', size >= 28 ? 'text-sm' : 'text-meta')}>A</Text></View>
     : <View style={box} className="items-center justify-center rounded-md border border-border bg-muted"><Icon as={User} size={Math.round(size * 0.55)} tone="muted-foreground" /></View>
 }
 
@@ -53,8 +53,8 @@ function ThreadLine({ item }: { item: Item }) {
   const asking = !!item.pending?.length
   const status = failed ? t('nicht zugestellt')
     : o?.status === 'sending' ? t('wird gesendet …')
-      : asking ? t('Hermes wartet auf dich')
-        : item.running ? (item.bot ? t('{name} antwortet …', { name: item.bot.name }) : item.replies ? t('Hermes schreibt …') : t('Hermes antwortet …')) : ''
+      : asking ? t('Ace wartet auf dich')
+        : item.running ? (item.bot ? t('{name} antwortet …', { name: item.bot.name }) : item.replies ? t('Ace schreibt …') : t('Ace antwortet …')) : ''
   return (
     <View className="flex-row flex-wrap items-center gap-2">
       {item.replies > 0 && (
@@ -195,7 +195,7 @@ function QuickChatRoot() {
       <TabBar className="flex-row items-center">
         <Icon as={MessagesSquare} size={16} tone="muted-foreground" />
         <Text className="text-dense font-semibold">{t('Chat')}</Text>
-        {quick.profile && <Badge variant="muted" size="sm" testID="quick-profile" {...(D ? ({ dataSet: { tip: t('Hermes-Profil dieses Backends') } } as object) : {})}><Text>{quick.profile.label}</Text></Badge>}
+        {quick.profile && <Badge variant="muted" size="sm" testID="quick-profile" {...(D ? ({ dataSet: { tip: t('Profil dieses Backends') } } as object) : {})}><Text>{quick.profile.label}</Text></Badge>}
         {size !== 'compact' && <Text className="ml-1 shrink text-xs text-muted-foreground" numberOfLines={1}>{t('Jede Nachricht startet eine eigene Session mit eigenem Thread. Nicht auf dem Board.')}</Text>}
         <View className="flex-1" />
         {(size !== 'compact' || snoozedCount > 0 || showSnoozed) && <SnoozedFilter chat count={snoozedCount} compact={size === 'compact'} />}
@@ -210,7 +210,7 @@ function QuickChatRoot() {
           ) : quick.loaded && !rows.length && archivedCount > 0 ? (
             <EmptyState icon={Archive} title={t('Alles archiviert')} text={t('Archivierte Nachrichten zeigt der Filter „Archiviert“ oben.')} testID="quick-all-archived" />
           ) : quick.loaded && !rows.length ? (
-            <EmptyState icon={MessagesSquare} title={t('Noch keine Nachrichten')} text={t('Eine kurze Frage an Hermes, ohne Karte: Jede Nachricht startet eine eigene Session, die Antwort kommt im Thread darunter.')} testID="quick-empty" />
+            <EmptyState icon={MessagesSquare} title={t('Noch keine Nachrichten')} text={t('Eine kurze Frage an Ace, ohne Karte: Jede Nachricht startet eine eigene Session, die Antwort kommt im Thread darunter.')} testID="quick-empty" />
           ) : (
             <ThreadList
               ref={list}
@@ -223,7 +223,7 @@ function QuickChatRoot() {
         </View>
         {/* The composer pads itself by 12 px; the rest lines it up with the page (PAGE_PAD). */}
         <View className="bg-background" style={{ paddingHorizontal: pad - 12 }}>
-          <Composer draftKey="quick-chat" placeholder={t('Nachricht an Hermes …')} onSend={async (msg) => { if (!(await sendQuick(msg))) return false }} />
+          <Composer draftKey="quick-chat" placeholder={t('Nachricht an Ace …')} onSend={async (msg) => { if (!(await sendQuick(msg))) return false }} />
         </View>
       </KeyboardAvoider>
       <Lightbox uri={lightbox?.uri ?? null} source={lightbox?.source} onClose={() => setLightbox(null)} />

@@ -7,21 +7,20 @@ has the snippet that counts them.
 ## Names (the only place the store-visible name is set)
 
 The working name is **Agentbox**. It appears **only** in the two title fields below; every other
-text says "the app" (and "Hermes" always means Hermes Agent), so a rename means editing this section
+text says "the app" (the assistant is called Ace), so a rename means editing this section
 only.
 
 <!-- field: apple.name max=30 -->
 ```text
-Agentbox for Hermes Agent
+Agentbox: AI Agent Board
 ```
 
 <!-- field: play.title max=30 -->
 ```text
-Agentbox for Hermes Agent
+Agentbox: AI Agent Board
 ```
 
-Pattern for other names: `<Name> for Hermes Agent` (the suffix is 17 characters, so the name itself can
-have at most 13).
+Pattern for other names: `<Name>: AI Agent Board` (at most 30 characters).
 
 ## Subtitle (App Store)
 
@@ -34,7 +33,7 @@ Self-hosted AI agent on the go
 
 <!-- field: play.short max=80 -->
 ```text
-Unofficial, self-hosted client for Hermes Agent: board, chats, approvals.
+Your self-hosted AI agent on the go: board, chats and approvals.
 ```
 
 ## Promotional text (App Store)
@@ -52,12 +51,12 @@ Plain text; both stores show line breaks but no Markdown.
 
 <!-- field: description max=4000 -->
 ```text
-A mobile client for Hermes Agent that you host yourself. Every Hermes chat shows up as a card on a live Kanban board, and you can follow, answer and steer your agent from your phone.
+The mobile app for your own Agentbox, which you host yourself. Every chat with your assistant Ace shows up as a card on a live Kanban board, and you can follow, answer and steer your agent from your phone.
 
-Unofficial app: this is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Nous Research, the makers of Hermes Agent.
+This is an independent open-source project.
 
 HOW IT WORKS
-You run the open-source backend on your own computer, next to Hermes Agent. The app pairs with it once through a QR code and then connects end-to-end encrypted over iroh (peer-to-peer QUIC): directly when it can, otherwise through a relay that only forwards encrypted traffic. No account, no cloud service of the developer, no open port on your machine.
+You run the open-source backend on your own computer, next to your agent. The app pairs with it once through a QR code and then connects end-to-end encrypted over iroh (peer-to-peer QUIC): directly when it can, otherwise through a relay that only forwards encrypted traffic. No account, no cloud service of the developer, no open port on your machine.
 
 THE BOARD
 • Every chat – from the desktop, Slack, cron jobs, the CLI or the app – is a card
@@ -65,13 +64,13 @@ THE BOARD
 • Swipe between columns, pull to refresh, see at a glance which chat needs you
 
 THREADS
-• Replies stream in as Hermes writes them
+• Replies stream in as Ace writes them
 • Markdown, code blocks, tool calls, images and voice messages
 • Start new chats and answer with text, photos from your library or camera, or a voice message
 • Stop a running turn
 
 APPROVALS AND QUESTIONS
-• Approve or deny commands Hermes wants to run (once, for the session, always)
+• Approve or deny commands Ace wants to run (once, for the session, always)
 • Answer clarifying questions with the offered options or free text
 • One inbox collects every open request across all chats, plus a history
 
@@ -93,8 +92,7 @@ PRIVACY
 The app has no ads and no tracking. The developer receives only what you write to the support chat yourself and, if you agree, usage data under a random number (never your chats). Chats, images and voice messages travel only between your phone and your own backend, end-to-end encrypted.
 
 WHAT YOU NEED
-• Hermes Agent running on your computer
-• The free, open-source backend (MIT licence) from the project's GitHub page
+• Agentbox on your own computer or server: the free, open-source backend (MIT licence) from the project's GitHub page and the agent it works with
 • A few minutes for the setup; the guide on GitHub walks you through it
 
 Open source under the MIT licence. Issues and contributions are welcome on GitHub.

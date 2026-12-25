@@ -75,7 +75,7 @@ export class DemoAgents {
       return this.write({ kind: 'profile.restore', target: `profile ${name}`, before: null, after: { name }, undo: { op: 'profileDelete', args: [name] } })
     }
     const prof = find(name)
-    if (!prof) return err(404, 'no such Hermes profile')
+    if (!prof) return err(404, 'no such profile')
     if (!m[2] && method === 'PATCH') {
       if (typeof body.name === 'string' && body.name !== name) {
         if (kept(name)) return err(403, `${name} cannot be renamed here`)
@@ -88,7 +88,7 @@ export class DemoAgents {
         return this.write({ kind: 'profile.rename', target: `profile ${name} → ${to}`, before: { name }, after: { name: to }, undo: { op: 'profileRename', args: [to, name] } })
       }
       const d = String(body.description ?? '').replace(/\s+/g, ' ').trim()
-      if (!d) return err(400, 'description: Hermes keeps a description once set; write a new one instead')
+      if (!d) return err(400, 'description: a description cannot be emptied once set; write a new one instead')
       const before = prof.description
       prof.description = d
       return this.write({ kind: 'profile.describe', target: `profile ${name}`, before: { description: before }, after: { description: d }, undo: before ? { op: 'profileDescribe', args: [name, before] } : null })
@@ -126,7 +126,7 @@ export class DemoAgents {
     const m = p.match(/^\/api\/hermes\/profiles\/([^/]+)\/(models|model)$/)
     if (!m) return null
     const prof = this.list.find((x) => x.name === decodeURIComponent(m[1]))
-    if (!prof) return { status: 404, body: { error: 'no such Hermes profile' } }
+    if (!prof) return { status: 404, body: { error: 'no such profile' } }
     if (m[2] === 'models' && method === 'GET') {
       const o = options(prof.name, prof.model)
       return o ? { status: 200, body: o } : { status: 502, body: { error: `profile ${prof.name} is not served by the gateway` } }

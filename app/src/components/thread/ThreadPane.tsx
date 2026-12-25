@@ -180,7 +180,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   const submit = async (msg: OutgoingMessage) => {
     if (onSend) return onSend(msg)
     if (botName && !handoff && (msg.images.length || msg.audio || msg.files?.length)) {
-      toast(t('Bilder, Dateien und Sprache gehen an Hermes: „Als normalen Chat fortsetzen“'), 'error')
+      toast(t('Bilder, Dateien und Sprache gehen nur in einem normalen Chat: „Als normalen Chat fortsetzen“'), 'error')
       return false
     }
     const next = await sendMessage(sessionId, botName && handoff ? { ...msg, handoff: true } : msg)
@@ -300,7 +300,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
                   <Text className="text-label text-muted-foreground">·</Text>
                 </View>
               )}
-              <Text className="text-label text-muted-foreground">{handoff ? t('Antwort geht an Hermes, als normaler Chat') : t('Antwort geht an {name}', { name: botName })}</Text>
+              <Text className="text-label text-muted-foreground">{handoff ? t('Antwort startet einen normalen Chat') : t('Antwort geht an {name}', { name: botName })}</Text>
               {!opensChat && <Pressable onPress={() => { haptic('select'); setHandoff((h) => !h) }} accessibilityRole="switch" accessibilityState={{ checked: handoff }} testID="bot-handoff"
                 className={cn('flex-row items-center gap-1 rounded-md px-1.5 web:hover:bg-muted', embedded ? 'py-0.5' : 'min-h-9 py-1')}>
                 <Icon as={handoff ? Undo2 : MessagesSquare} size={12} tone="primary" />

@@ -63,7 +63,7 @@ function ItemCard({ row, targets, grid }: { row: Row; targets: LibraryTarget[]; 
           <Text className={cn('flex-1 font-medium', D ? 'text-dense leading-[18px]' : 'text-touch leading-snug')} numberOfLines={1}>{row.name}</Text>
           {/* One switch for all its targets; per target in the details. Built-in servers have none (ADR 0031). */}
           {row.kind === 'mcp' && row.builtin ? (
-            <View testID="builtin-badge" className="flex-row items-center gap-1 rounded-full bg-muted px-2 py-0.5 dark:bg-accent" {...({ dataSet: { tip: t('In jedem Hermes-Profil immer an') } } as object)}>
+            <View testID="builtin-badge" className="flex-row items-center gap-1 rounded-full bg-muted px-2 py-0.5 dark:bg-accent" {...({ dataSet: { tip: t('In jedem Profil immer an') } } as object)}>
               <Icon as={Lock} size={ICON - 1} tone="muted-foreground" /><Text className={META}>{t('Eingebaut')}</Text>
             </View>
           ) : (

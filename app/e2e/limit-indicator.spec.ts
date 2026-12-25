@@ -49,7 +49,7 @@ for (const scheme of SCHEMES) {
 
       for (const [title, id, state, text] of [
         [AGENT, 'demo-limit-agent', 'limited', /Limit erreicht · frei ab \d{2}:\d{2} \(in 2 h 10 min\)/],
-        [HERMES, 'demo-limit-hermes', 'limited', /Hermes ist mit den Modell-Zugängen/],
+        [HERMES, 'demo-limit-hermes', 'limited', /Ace ist mit den Modell-Zugängen/],
         [RESUME, 'demo-limit-resume', 'resuming', /Limit vorbei, die Arbeit geht weiter/],
       ] as const) {
         // Desktop: open the chat from its card; phone: straight to the chat screen (a fresh load each).

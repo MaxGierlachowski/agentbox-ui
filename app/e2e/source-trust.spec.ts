@@ -56,7 +56,7 @@ test('trust: an old untrusted grant says its calls are refused; "Automatisch" wi
   await expect(page.getByTestId('bot-source-trust-auto-tickets')).toHaveClass(SELECTED)
   await expect(page.getByTestId('bot-source-refused-tickets')).toHaveCount(0)
   await expect(rowT).toContainText('Nur lesen: 3 Tools · ohne Rückfrage')
-  await expect(page.getByTestId('bot-source-trust-now-tickets')).toContainText('Hermes führt die freigegebenen Lese-Tools aus')
+  await expect(page.getByTestId('bot-source-trust-now-tickets')).toContainText('Agentbox führt die freigegebenen Lese-Tools aus')
   // The tool list stays open and unchanged.
   await expect(page.getByTestId('bot-source-group-granted-tickets')).toContainText('search_issues')
 

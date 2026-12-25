@@ -25,7 +25,7 @@ test('the Chat tab sits next to the board, shows the feed with thread lines and 
   await expect(branch).toContainText('Wie benenne ich einen Git-Branch lokal und auf dem Remote um?')
   await expect(branch).toContainText('4 Antworten')
   await expect(page.getByTestId('quick-demo-q-regex')).toContainText('1 Antwort')
-  await expect(page.getByTestId('quick-demo-q-summary')).toContainText('Hermes antwortet …')
+  await expect(page.getByTestId('quick-demo-q-summary')).toContainText('Ace antwortet …')
   await expect(shown(page, 'Gestern')).toBeVisible()
   await expect(shown(page, 'Heute')).toBeVisible()
 })
@@ -64,7 +64,7 @@ test('a click opens the thread on the right: the message on top, the replies und
 
 test('sending: a new message is its own chat, Hermes answers in its thread, the inbox jumps to the Chat tab', async ({ page }) => {
   await open(page)
-  const box = page.getByPlaceholder('Nachricht an Hermes …')
+  const box = page.getByPlaceholder('Nachricht an Ace …')
   await box.fill('Wie viele Tage hat der Februar 2028?')
   await box.press('Enter')
   const row = page.getByTestId('quick-chat').locator('[data-testid^="quick-demo-q-"]').filter({ hasText: 'Wie viele Tage hat der Februar 2028?' })
@@ -86,7 +86,7 @@ test('sending: a new message is its own chat, Hermes answers in its thread, the 
 test('empty: a short hint what the tab is for', async ({ page }) => {
   await open(page, 'tab=chat&quick=0')
   await expect(page.getByTestId('quick-empty')).toBeVisible()
-  await expect(page.getByPlaceholder('Nachricht an Hermes …')).toBeVisible()
+  await expect(page.getByPlaceholder('Nachricht an Ace …')).toBeVisible()
 })
 
 test('phone: the tab in the bottom bar, the thread as a full screen', async ({ browser }, info) => {

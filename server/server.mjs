@@ -15,7 +15,7 @@ import { loadConfig, PKG, ROOT } from './src/config.mjs';
 import { installedVersion, isGitCheckout, startUpdateCheck } from './src/update.mjs';
 import { needsBasePath, renderIndex, withBasePath } from './src/page.mjs';
 import { IrohGateway } from './src/iroh.mjs';
-import { t, setLang, getLang } from './src/i18n.mjs';
+import { t, setLang, getLang, productText } from './src/i18n.mjs';
 import { Store } from './src/store.mjs';
 import { emptyShell, sessionPage } from './src/session-page.mjs';
 import { Board } from './src/board.mjs';
@@ -407,7 +407,7 @@ function limitFor(row, agents, lv, { done = false, wake = false } = {}) {
     else if (lv?.running && lv.retryLimit) {
       // Hermes waits inside its running turn for a rate limit: blocked; the turn goes on by itself.
       const r = lv.retryLimit;
-      block = { source: 'hermes', agentId: null, agentTitle: 'Hermes', account: null, archived: false, since: r.at, resetAt: r.resetAt, text: r.text };
+      block = { source: 'hermes', agentId: null, agentTitle: 'Ace', account: null, archived: false, since: r.at, resetAt: r.resetAt, text: r.text };
       recovery = { recovered: false, resetAt: r.resetAt };
     } else {
       block = hermesBlock(limitStore.hermesLimit(sessionId), { now, running: !!lv?.running, opts: LIMIT_OPTS });
@@ -1739,10 +1739,10 @@ async function ensureBotProfile() {
     return botProfile.name;
   }
   if (botProfile.mode === 'fallback' && Date.now() - botProfile.failedAt < 3600e3) return null;
-  if (!gateway.connected) throw new Error('Hermes gateway not connected');
+  if (!gateway.connected) throw new Error('Agentbox gateway not connected');
   botProfileBusy ||= (async () => {
     const name = settings.systemBot.name;
-    const base = { name: botProfile.name, no_alias: true, description: `${name}, the system bot of the Agentbox board of Hermes profile ${PROFILE}`, soul: botSoul(name, PROFILE) };
+    const base = { name: botProfile.name, no_alias: true, description: `${name}, the system bot of the Agentbox board of profile ${PROFILE}`, soul: botSoul(name, PROFILE) };
     try {
       try {
         // The served profile's config (model, credentials); what is the user's is reset right after (ADR 0035).
@@ -1753,7 +1753,7 @@ async function ensureBotProfile() {
         await gateway.call('profiles.create', base, 180000);
       }
       Object.assign(botProfile, { mode: 'profile', error: null });
-      console.log(`system-bot: created Hermes profile ${botProfile.name}`);
+      console.log(`system-bot: created profile ${botProfile.name}`);
       systemBot?.resume('profile');
       prepareBotProfile({ fresh: true });
       // The model the user picked for Ace before the profile existed goes into it.
@@ -1770,7 +1770,7 @@ async function ensureBotProfile() {
 
 /** One run: a hidden session in the bot's profile, the prompt, the final reply text (null on timeout or error). */
 async function botRun({ prompt, title, model, provider }) {
-  if (!gateway.connected) throw new Error('Hermes gateway not connected');
+  if (!gateway.connected) throw new Error('Agentbox gateway not connected');
   const profile = await ensureBotProfile();
   assertBuiltins();
   // In its own profile the model is the profile's (Settings write it there); the per-run pick is the fallback's.
@@ -1814,7 +1814,7 @@ function botReply(id) {
  * the conversation so far as context.
  */
 async function botTalk({ sessionId, prompt, transcript, about, title, model, provider, helper = false }) {
-  if (!gateway.connected) throw new Error('Hermes gateway not connected');
+  if (!gateway.connected) throw new Error('Agentbox gateway not connected');
   if (sessionId) {
     const reply = botReply(sessionId);
     try {
@@ -1930,7 +1930,7 @@ function helperRecipients() {
 
 const consultHome = (name) => {
   const home = name === PROFILE ? HERMES_HOME : profileHome(hermesRoot(HERMES_HOME), name);
-  if (!home) throw new Error(`no Hermes profile ${name}`);
+  if (!home) throw new Error(`no profile ${name}`);
   return home;
 };
 const consultIo = {
@@ -1940,10 +1940,10 @@ const consultIo = {
   project: (input) => toolProject(input, true),
   connected: () => gateway.connected,
   ready: async (profile, home) => {
-    if (!gateway.connected) throw new Error('Hermes gateway not connected');
+    if (!gateway.connected) throw new Error('Agentbox gateway not connected');
     if (!(await gateway.serves(home))) throw new Error('the gateway does not serve this profile');
     const busy = consults.open().some((c) => c.profile === profile && c.sessionId);
-    if (await ensureConsultPlugin({ home, busy, run: (args) => hermesAdmin.run(adminProfile(profile), args), reload: (h) => gateway.reloadPlugins(h) })) console.log(`system-bot: ${profile}: Hermes plugin agentbox-consult put in place`);
+    if (await ensureConsultPlugin({ home, busy, run: (args) => hermesAdmin.run(adminProfile(profile), args), reload: (h) => gateway.reloadPlugins(h) })) console.log(`system-bot: ${profile}: plugin agentbox-consult put in place`);
   },
   // The first session of a profile after a gateway start connects its MCP servers: longer than a plain call.
   create: async ({ title, profile, toolsets, cwd }) => (await gateway.createSession({ title, hidden: true, toolsets, ...(profile === PROFILE ? {} : { profile }), ...(cwd ? { cwd } : {}), timeoutMs: 120000 })).id,
@@ -2649,6 +2649,8 @@ function cors(req, res) {
   return true;
 }
 function send(res, status, body, headers = {}) {
+  // Errors of the agent gateway and CLI are passed on to the app: they name the product as the user knows it.
+  if (status >= 400 && typeof body?.error === 'string') body = { ...body, error: productText(body.error) };
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
   res.end(JSON.stringify(body));
 }
@@ -2951,7 +2953,7 @@ const server = http.createServer(async (req, res) => {
     }
     // ---- Ace's local Hermes administration (ADR 0037): his token only, logged with before/after and undo ----
     if (p.startsWith('/api/admin/hermes/')) {
-      if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers Hermes through this route' });
+      if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot administers the agent through this route' });
       try { return send(res, 200, await hermesAdminRoute(req, p, url)); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
     }
     if (p.startsWith('/api/admin/agentbox/')) {
@@ -3309,7 +3311,7 @@ const server = http.createServer(async (req, res) => {
       if (bad) return send(res, bad.status, { error: bad.message });
       const id = await startQuick({ ...body, project: toolProject(toolToken || typeof body.project === 'string' ? body.project : null, auth.via === BOT_ACTOR).id });
       const card = cardById(id);
-      if (!card) return send(res, 502, { error: 'Hermes did not create the session' });
+      if (!card) return send(res, 502, { error: 'Agentbox did not create the session' });
       const item = quickItem(card);
       broadcast('quick', item);
       return send(res, 200, { item });
@@ -3535,7 +3537,7 @@ const server = http.createServer(async (req, res) => {
         console.log(`agents: profile ${name} restored from ${body.backup} (${actor})`);
         return r;
       });
-      if (!m || !PROFILE_NAME.test(name) || !profileHome(hermesRoot(HERMES_HOME), name)) return send(res, 404, { error: 'no such Hermes profile' });
+      if (!m || !PROFILE_NAME.test(name) || !profileHome(hermesRoot(HERMES_HOME), name)) return send(res, 404, { error: 'no such profile' });
       if (!m[2] && req.method === 'PATCH') return profileWrite(res, async () => {
         const body = await readJson(req);
         if (typeof body?.name === 'string' && body.name !== name) {
@@ -3577,7 +3579,7 @@ const server = http.createServer(async (req, res) => {
         return r;
       });
       if (m[2] === 'models' && req.method === 'GET') {
-        if (!gateway.connected) return send(res, 503, { error: 'Hermes gateway not connected' });
+        if (!gateway.connected) return send(res, 503, { error: 'Agentbox gateway not connected' });
         try { return send(res, 200, await profileOptions(name)); } catch (err) { return send(res, 502, { error: err.message }); }
       }
       if (m[2] === 'model' && req.method === 'PUT') {
@@ -3595,7 +3597,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/models' && req.method === 'GET') {
-      if (!gateway.connected) return send(res, 503, { error: 'Hermes gateway not connected' });
+      if (!gateway.connected) return send(res, 503, { error: 'Agentbox gateway not connected' });
       try { return send(res, 200, await modelOptionsCached()); } catch (err) { return send(res, 502, { error: err.message }); }
     }
 
@@ -3912,12 +3914,12 @@ async function reloadMcp() {
   try {
     const r = await gateway.call('reload.mcp', {}, 180000);
     if (r?.status === 'confirm_required') {
-      console.log('mcp: Hermes asks before reloading MCP servers; the board tools come with /reload-mcp or the next gateway start');
+      console.log('mcp: the gateway asks before reloading MCP servers; the board tools come with /reload-mcp or the next gateway start');
       if (shouldNotifyMcpReload(cfg.dataDir, AGENTBOX_VERSION)) {
-        inbox.add(parseNotify({ title: MCP_RELOAD_TITLE, group: 'Agentbox', text: 'Agentbox put its board tools (mcp_servers.agentbox-ui) into the Hermes profiles\' config.yaml. Hermes asks before reloading MCP servers: send `/reload-mcp now` in a chat, or restart the gateway, to load them.' }));
+        inbox.add(parseNotify({ title: MCP_RELOAD_TITLE, group: 'Agentbox', text: 'Agentbox put its board tools (mcp_servers.agentbox-ui) into the profiles\' config.yaml. The gateway asks before reloading MCP servers: send `/reload-mcp now` in a chat, or restart the gateway, to load them.' }));
         pushInbox();
       }
-    } else console.log(`mcp: Hermes reloaded its MCP servers (${r?.status || 'ok'})`);
+    } else console.log(`mcp: the gateway reloaded its MCP servers (${r?.status || 'ok'})`);
   } catch (err) {
     console.warn(`mcp: reload.mcp failed (${err.message}); the board tools come with the next gateway start or /reload-mcp`);
   } finally { mcpReloading = false; }
