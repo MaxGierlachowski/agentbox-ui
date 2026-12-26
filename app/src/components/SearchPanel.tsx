@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ArrowLeft, Blocks, Bot, Files, FolderKanban, Inbox, LayoutGrid, MessagesSquare, Plus, Search as SearchIcon, Settings, Tags, type LucideIcon } from 'lucide-react-native'
+import { ArrowLeft, Blocks, Bot, Files, FolderKanban, Inbox, LayoutGrid, MessagesSquare, Plus, Search as SearchIcon, Settings, Tags, UsersRound, type LucideIcon } from 'lucide-react-native'
 import { COLUMNS, DEFAULT_PROJECT } from '@shared/types'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
@@ -109,14 +109,17 @@ export function SearchPanel({ palette = false, onClose, onPick, onCommand }: { p
   const plugins = useStore((st) => st.plugins)
   const places = useStore((st) => st.places)
   const project = useStore((st) => st.project)
+  const accounts = useStore((st) => st.accounts)
+  const account = useStore((st) => st.account)
   // Plugin tabs join the actions (⌘5 … ⌘9 in the order of the header); then switching to another project (ADR 0038).
   const commands = useMemo(() => {
     const projects: Command[] = places ? [
       ...places.projects.filter((p) => p.id !== project).map((p) => ({ id: `project:${p.id}`, label: `${t('Projekt')}: ${p.id === DEFAULT_PROJECT ? t('Standard') : p.name}`, icon: FolderKanban })),
       { id: 'projects', label: t('Projekte & Labels verwalten'), icon: Tags },
     ] : []
-    return [...PALETTE_COMMANDS.slice(0, 4), ...pluginTabs(plugins).map((tb, i) => ({ id: tb.id, label: tb.label, icon: tb.icon, hint: i < 5 ? `⌘${i + 5}` : undefined })), ...projects, ...PALETTE_COMMANDS.slice(4)]
-  }, [plugins, places, project])
+    const others: Command[] = accounts.filter((a) => a.id !== account).map((a) => ({ id: `account:${a.id}`, label: t('Zu {name} wechseln', { name: a.name }), icon: UsersRound }))
+    return [...PALETTE_COMMANDS.slice(0, 4), ...pluginTabs(plugins).map((tb, i) => ({ id: tb.id, label: tb.label, icon: tb.icon, hint: i < 5 ? `⌘${i + 5}` : undefined })), ...projects, ...others, ...PALETTE_COMMANDS.slice(4)]
+  }, [plugins, places, project, accounts, account])
   const recent = useMemo(() => (palette ? Object.values(sessions).filter((x) => !x.system).sort((x, y) => y.updatedAt - x.updatedAt).slice(0, 5) : []), [sessions, palette])
   const groups: Item[] = []
   if (palette && q.trim().length < 2) {

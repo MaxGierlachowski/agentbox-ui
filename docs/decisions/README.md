@@ -54,6 +54,7 @@ supersedes it and says so.
 | [0046](0046-item-chat.md) | A plugin item's own chat (hidden session, context composed by the plugin, update block; Mails: one chat per thread) | Accepted |
 | [0047](0047-update-prompts-of-the-phone-app.md) | The phone app asks to update, by where it was installed from (Google Play, TestFlight, App Store) | Accepted |
 | [0048](0048-device-management-from-paired-devices.md) | Device management in the app: every paired device may pair, rename and remove devices (`AGENTBOX_UI_PAIRING=host` keeps pairing on the host); sliding device expiry | Accepted |
+| [0049](0049-several-accounts-on-one-device.md) | Several accounts on one device: a list of backends, one open at a time, a cache space each | Accepted |
 
 ## Adding a record
 

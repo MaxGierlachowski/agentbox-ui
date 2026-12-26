@@ -5,6 +5,8 @@
 //     with the app closed; a click opens the chat or inbox entry (public/sw.js).
 import type { InboxItem } from '@shared/types'
 import { invoke, isDesktop } from './desktop.web'
+import { withAccount } from './accounts'
+import { cacheSpace } from './cache'
 import { targetUrl } from './notify-target'
 import { openTarget } from './nav'
 import { loadAutomationPush, rememberPushEndpoint } from './push-settings'
@@ -37,17 +39,18 @@ export const setupNotifications = async (ask: boolean) => (await notificationPer
 export const appInBackground = () => typeof document !== 'undefined' && (document.hidden || !document.hasFocus())
 
 export async function notifyInboxItem(item: InboxItem, label: string, title: string) {
+  const url = withAccount(targetUrl(item), cacheSpace())
   const body = item.text ? (item.text.length > 140 ? `${item.text.slice(0, 139)}…` : item.text) : ''
   try {
     if (isDesktop) {
       // The shell hands `sessionId` back on a click ("notification-click"): the route to open, not only a chat.
-      if (await invoke<boolean>('notify', { title: `${label} · ${title}`, body, sessionId: targetUrl(item) })) return
+      if (await invoke<boolean>('notify', { title: `${label} · ${title}`, body, sessionId: url })) return
       ;(await plugin()).sendNotification({ title: `${label} · ${title}`, body })
       return
     }
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       const n = new Notification(`${label} · ${title}`, { body, tag: item.id })
-      n.onclick = () => { window.focus(); n.close(); openTarget(targetUrl(item)) }
+      n.onclick = () => { window.focus(); n.close(); openTarget(url) }
     }
   } catch { /* no permission */ }
 }
@@ -67,3 +70,6 @@ export async function registerRemotePush(): Promise<WebPushResult> {
   if (r.endpoint) rememberPushEndpoint(r.endpoint)
   return r.state
 }
+
+/** Web Push belongs to one backend per browser (its key): another account does not take it over by itself. */
+export async function syncRemotePush() {}

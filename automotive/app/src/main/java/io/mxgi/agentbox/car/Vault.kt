@@ -9,13 +9,16 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** The paired box: its iroh endpoint id, optional relay URL and the path prefix (/hermes on an agentbox). */
-data class Target(val endpointId: String, val relay: String?, val base: String)
+data class Target(val endpointId: String, val relay: String?, val base: String) {
+  fun isSameBox(other: Target?) = endpointId == other?.endpointId && base == other.base
+}
 
 /**
- * What survives a restart: this car's iroh secret key and the paired box. The secret key is this
+ * What survives a restart: this car's iroh secret key, the paired boxes and which of them is open. The secret key is this
  * device's identity, so it is sealed with an Android Keystore key and never leaves the car.
  */
 object Vault {
@@ -24,20 +27,39 @@ object Vault {
 
   private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-  fun secretKey(ctx: Context): String? = prefs(ctx).getString("secret", null)?.let(::open)
+  fun secretKey(ctx: Context): String? = prefs(ctx).getString("secret", null)?.let(::unseal)
 
   fun saveSecretKey(ctx: Context, key: String) = prefs(ctx).edit().putString("secret", seal(key)).apply()
 
-  fun target(ctx: Context): Target? {
-    val raw = prefs(ctx).getString("target", null) ?: return null
-    val json = JSONObject(raw)
-    return Target(json.getString("endpointId"), json.optString("relay").ifEmpty { null }, json.optString("base"))
+  /** The open box. */
+  fun target(ctx: Context): Target? = prefs(ctx).getString("target", null)?.let { parse(JSONObject(it)) }
+
+  /** Every paired box, in the order they were added. */
+  fun targets(ctx: Context): List<Target> {
+    val saved = JSONArray(prefs(ctx).getString("targets", "[]"))
+    val all = (0 until saved.length()).map { parse(saved.getJSONObject(it)) }
+    val open = target(ctx) // paired before there was a list
+    return if (open == null || all.any { it.isSameBox(open) }) all else all + open
   }
 
-  fun saveTarget(ctx: Context, t: Target?) {
-    val value = t?.let { JSONObject().put("endpointId", it.endpointId).put("relay", it.relay ?: "").put("base", it.base).toString() }
-    prefs(ctx).edit().putString("target", value).apply()
+  /** Opens a box and keeps it in the list. */
+  fun open(ctx: Context, t: Target) {
+    val all = targets(ctx)
+    save(ctx, if (all.any { it.isSameBox(t) }) all.map { if (it.isSameBox(t)) t else it } else all + t, t)
   }
+
+  /** Forgets the open box; the first of the others opens. */
+  fun forgetOpen(ctx: Context) {
+    val rest = targets(ctx).filterNot { it.isSameBox(target(ctx)) }
+    save(ctx, rest, rest.firstOrNull())
+  }
+
+  private fun save(ctx: Context, all: List<Target>, open: Target?) =
+    prefs(ctx).edit().putString("targets", JSONArray(all.map(::json)).toString()).putString("target", open?.let { json(it).toString() }).apply()
+
+  private fun json(t: Target) = JSONObject().put("endpointId", t.endpointId).put("relay", t.relay ?: "").put("base", t.base)
+
+  private fun parse(j: JSONObject) = Target(j.getString("endpointId"), j.optString("relay").ifEmpty { null }, j.optString("base"))
 
   private fun key(): SecretKey {
     val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -54,7 +76,7 @@ object Vault {
     return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)
   }
 
-  private fun open(sealed: String): String? = runCatching {
+  private fun unseal(sealed: String): String? = runCatching {
     val bytes = Base64.decode(sealed, Base64.NO_WRAP)
     val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, 12)) }
     String(cipher.doFinal(bytes, 12, bytes.size - 12))
