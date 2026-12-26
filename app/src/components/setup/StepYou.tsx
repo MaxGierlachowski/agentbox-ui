@@ -15,13 +15,15 @@ function language() {
 }
 const timezone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' } catch { return 'UTC' } }
 
-/** Saves who the owner is; the box keeps a language and a time zone it already has. */
-export const saveYou = (you: { name?: string; role?: Role; about?: string }, known: { language: string; timezone: string } | null) => saveSetup({
+type Place = { language: string; timezone: string }
+/** The box keeps a language and a time zone it already has; its catalog and Ace speak that language. */
+export const placeOf = (known: Place | null): Place => ({ language: known?.language || language(), timezone: known?.timezone || timezone() })
+
+export const saveYou = (you: { name?: string; role?: Role; about?: string }, known: Place | null) => saveSetup({
   ...(you.name ? { name: you.name } : {}),
   roles: [you.role ?? 'custom'],
   ...(you.about !== undefined ? { about: you.about } : {}),
-  language: known?.language || language(),
-  timezone: known?.timezone || timezone(),
+  ...placeOf(known),
   completed: ['role'],
 })
 

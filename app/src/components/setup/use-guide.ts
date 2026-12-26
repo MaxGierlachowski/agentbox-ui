@@ -1,5 +1,5 @@
-// Free text in the setup chat: Ace answers on the box (/api/box/guide). His old way to open screens in the box's own
-// setup page is left out; the steps here come in a fixed order.
+// Free text in the setup chat: Ace answers on the box (/api/box/guide). `answerOnly`: he starts no steps
+// or installs of his own, the steps here come in a fixed order.
 import { useEffect, useState } from 'react'
 import { boxGet, boxPost, type Guide, type GuideItem } from '@/lib/box-api'
 
@@ -19,7 +19,7 @@ export function useGuide() {
   return {
     working,
     /** Sends a message and returns its id, for `repliesTo`. */
-    send: async (text: string) => (await change('send', { text })).items.findLast((i) => i.kind === 'user')?.id,
+    send: async (text: string) => (await change('send', { text, answerOnly: true })).items.findLast((i) => i.kind === 'user')?.id,
     approve: (id: string, choice: string) => change('approve', { id, choice }),
     retry: () => change('retry'),
     repliesTo(id: string): Reply[] {
