@@ -17,10 +17,13 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
   const [problem, setProblem] = useState<string | null>(null)
   const [blocked, setBlocked] = useState(false)
   const tab = useRef<LaterTab | null>(null)
+  // Counts up when a sign in ends, so an answer that arrives later cannot bring it back.
+  const round = useRef(0)
   const done = useRef(onDone)
   done.current = onDone
 
   const end = (text: string | null) => {
+    round.current++
     AsyncStorage.removeItem(key).catch(() => {})
     tab.current?.close()
     tab.current = null
@@ -68,12 +71,14 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
       setBusy(true)
       tab.current = open ? openLater() : null
       setBlocked(open && !tab.current)
+      const mine = round.current
       try {
         const f = await start()
+        if (mine !== round.current) { boxPost('flows/cancel', { flowId: f.flowId }).catch(() => {}); return }
         AsyncStorage.setItem(key, f.flowId).catch(() => {})
         setBusy(false)
         follow(f)
-      } catch (e) { end(errorText(e)) }
+      } catch (e) { if (mine === round.current) end(errorText(e)) }
     },
     /** Goes on with a sign in the box still knows. */
     resume: (f: LoginFlow) => { if (!flow) follow(f) },
@@ -81,7 +86,11 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
     async submit(code: string) {
       if (!flow) return
       setBusy(true)
-      try { const f = await boxPost<LoginFlow>('ai/accountLoginFinish', { flowId: flow.flowId, code: code.trim() }); setBusy(false); follow(f) } catch (e) { setBusy(false); setProblem(errorText(e)) }
+      const mine = round.current
+      try {
+        const f = await boxPost<LoginFlow>('ai/accountLoginFinish', { flowId: flow.flowId, code: code.trim() })
+        if (mine === round.current) { setBusy(false); follow(f) }
+      } catch (e) { if (mine === round.current) { setBusy(false); setProblem(errorText(e)) } }
     },
     cancel() {
       if (flow) boxPost('flows/cancel', { flowId: flow.flowId }).catch(() => {})
