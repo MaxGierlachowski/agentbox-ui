@@ -17,6 +17,7 @@ import { agentTimelinePath } from './agents'
 import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
 import { deadline, makeTrack } from './sync'
 import { emitDevicesEvent } from './devices'
+import { disableWebPush } from './pwa'
 import { emitLibraryEvent } from './library-events'
 import { emitArtifactsEvent } from './artifacts-events'
 import { mergeWindow, oldestId, prependPage } from './thread-window'
@@ -450,13 +451,20 @@ export async function exitDemo() {
   set({ auth: 'unpaired', accounts: await loadAccounts() })
 }
 
+/** What may stay in a browser after signing out: how the app looks, and the accounts of other boxes. Everything else
+ *  the app keeps is the box's, so a new key goes unless it is named here. */
+const STAYS = ['hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hermes-ui.target', 'hermes-ui.accounts']
+
 /** Ends this browser's session on the box that serves the page; nothing of the box stays behind in the browser. */
 export async function signOut() {
+  await disableWebPush() // the box only takes it while the session counts
   const ended = await fetch('/auth/logout', { method: 'POST' }).then((r) => r.ok, () => false)
   if (!ended) return false
   leave() // first, or a late answer is cached again
   await clearCache()
   clearMedia()
+  const keys = await AsyncStorage.getAllKeys()
+  await AsyncStorage.multiRemove(keys.filter((k) => /^(hk_|hermes-ui\.)/.test(k) && !STAYS.includes(k)))
   window.location.assign('/login/')
   return true
 }

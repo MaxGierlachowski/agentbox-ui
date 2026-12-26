@@ -132,6 +132,18 @@ export async function enableWebPush(settings: Partial<PushSettings>): Promise<{ 
   return { state: 'on', endpoint: r.endpoint }
 }
 
+/** Ends this browser's push, also when the backend cannot be told, and takes away what it still shows. */
+export async function disableWebPush() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration()
+    for (const n of await reg?.getNotifications() ?? []) n.close()
+    const sub = await reg?.pushManager?.getSubscription()
+    if (!sub) return
+    await api('/api/push/unsubscribe', { method: 'POST', json: { endpoint: sub.endpoint }, timeoutMs: 5000 }).catch(() => {})
+    await sub.unsubscribe()
+  } catch { /* no push in this browser */ }
+}
+
 // "No push while the app is open and visible": the backend needs to know. Heartbeat while visible.
 let presenceTimer: ReturnType<typeof setInterval> | undefined
 let presenceOn = false

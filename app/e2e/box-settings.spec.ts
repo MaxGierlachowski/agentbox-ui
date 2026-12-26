@@ -178,6 +178,32 @@ const cached = (page: Page) => page.evaluate(() => new Promise<number>((resolve)
   }
 }))
 
+/** This browser gets push from the box; the test cannot subscribe at a real push service. */
+const withPush = (page: Page) => page.addInitScript(() => {
+  const subscription = { endpoint: 'https://push.example.com/this-browser', unsubscribe: async () => { localStorage.setItem('test_push', 'ended'); return true } }
+  navigator.serviceWorker.getRegistration = async () => ({ getNotifications: async () => [], pushManager: { getSubscription: async () => subscription } }) as never
+})
+
+for (const told of [true, false]) {
+  test(`signing out ends this browser's push and leaves only how the app looks${told ? '' : ', also when the box does not take the push back'}`, async ({ page }) => {
+    await selfHosted(page)
+    await withPush(page)
+    const order: string[] = []
+    await page.route('**/api/push/unsubscribe', (r) => { order.push((r.request().postDataJSON() as { endpoint: string }).endpoint); return r.fulfill({ status: told ? 200 : 500, json: { ok: told } }) })
+    await page.route('**/auth/logout', (r) => { order.push('logout'); return r.fulfill({ json: { ok: true } }) })
+    await page.route('**/login/', (r) => r.fulfill({ contentType: 'text/html', body: 'Sign in page' }))
+    await openSection(page, 'about')
+    const boxKeys = ['hk_browser_sites', 'hk_sign_in_claude', 'hk_prefs', 'hk_support_contact', 'hk_support_read', 'hk_push', 'hk_push_endpoint', 'hk_tour', 'hk_inbox_source', 'hk_a_key_of_tomorrow']
+    await page.evaluate((keys) => { for (const k of [...keys, 'hk_theme', 'someone-elses']) localStorage.setItem(k, k === 'hk_theme' ? 'dark' : '1') }, boxKeys)
+    await page.getByTestId('sign-out').click()
+    await expect(page.getByText('Sign in page')).toBeVisible()
+    expect(order).toEqual(['https://push.example.com/this-browser', 'logout'])
+    const left = await page.evaluate(() => ({ ...localStorage }) as Record<string, string>)
+    expect(Object.keys(left).filter((k) => boxKeys.includes(k))).toEqual([])
+    expect(left).toMatchObject({ test_push: 'ended', hk_theme: 'dark', 'someone-elses': '1' })
+  })
+}
+
 test('signing out ends the box\'s session and opens its sign in page; a failure says so', async ({ page }) => {
   await selfHosted(page)
   let status = 502

@@ -14,4 +14,5 @@ export const isIOS = false
 export type WebPushResult = 'on' | 'denied' | 'unavailable' | 'backend-missing' | 'needs-install'
 export const webPushEndpoint = async (): Promise<string | null> => null
 export const enableWebPush = async (_settings: Partial<PushSettings>): Promise<{ state: WebPushResult; endpoint?: string }> => ({ state: 'unavailable' })
+export const disableWebPush = async () => {}
 export const startPresence = () => {}
