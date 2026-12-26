@@ -63,7 +63,7 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
         </View>
       )}
       {!!s.initialPrompt && s.initialPrompt !== s.title && !pending && (
-        <Text className={cn('text-muted-foreground/70', D ? 'text-[11.5px]' : 'text-xs')} numberOfLines={1}>„{s.initialPrompt}“</Text>
+        <Text className={cn('text-muted-foreground', D ? 'text-[11.5px]' : 'text-xs')} numberOfLines={1}>„{s.initialPrompt}“</Text>
       )}
       <SnoozeBadge s={s} />
       {/* Archived (ADR 0028, the board's filter on): dimmed, marked, and on a phone "Restore" right here. */}

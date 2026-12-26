@@ -62,7 +62,7 @@ function ItemView({ it }: { it: AgentItem }) {
         <Pressable accessibilityRole="button" onPress={() => setOpen((o) => !o)} className="min-h-9 max-w-full flex-row items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1.5">
           <Icon as={Wrench} size={12} tone="muted-foreground" />
           <Text className="text-xs text-muted-foreground">{t(toolLabel(it.toolName))}</Text>
-          {!!it.summary && <Text className="shrink text-xs text-muted-foreground/80" numberOfLines={1}>· {it.summary}</Text>}
+          {!!it.summary && <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>· {it.summary}</Text>}
         </Pressable>
         {open && !!it.text && <Text selectable className="mt-1.5 w-full rounded-md bg-muted/60 p-2 font-mono text-[11.5px]">{it.text}</Text>}
       </View>

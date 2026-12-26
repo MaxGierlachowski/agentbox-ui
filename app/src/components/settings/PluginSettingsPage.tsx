@@ -218,7 +218,6 @@ export function PluginSettingsPage({ id }: { id: string }) {
           <SettingRow
             key={c}
             label={<Text className={cn(D ? 'text-dense' : 'text-sm', !p.granted.includes(c) && 'text-muted-foreground')}>{capabilityLabel(c, p.oauth, p)}</Text>}
-            description={<Text className="font-mono text-meta text-muted-foreground">{c}</Text>}
           >
             <Text className="text-xs text-muted-foreground">{p.granted.includes(c) ? t('erlaubt') : t('nicht erlaubt')}</Text>
           </SettingRow>

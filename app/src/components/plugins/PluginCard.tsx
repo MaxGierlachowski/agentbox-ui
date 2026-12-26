@@ -51,7 +51,7 @@ export const PluginCard = memo(function PluginCard({ card, dot, board, onPress, 
         </Text>
       </View>
       {!!card.subtitle && <Text className={cn('text-muted-foreground', D ? 'text-xs' : 'text-dense')} numberOfLines={1}>{card.subtitle}</Text>}
-      {!!card.preview && <Text className={cn('text-muted-foreground/80', D ? 'text-xs leading-4' : 'text-dense')} numberOfLines={2}>{card.preview}</Text>}
+      {!!card.preview && <Text className={cn('text-muted-foreground', D ? 'text-xs leading-4' : 'text-dense')} numberOfLines={2}>{card.preview}</Text>}
       {(!!card.badges?.length || !!card.time || !!card.people?.length) && (
         <View className="flex-row flex-wrap items-center gap-1">
           {card.badges?.slice(0, 4).map((b, i) => (

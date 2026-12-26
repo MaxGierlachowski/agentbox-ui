@@ -43,7 +43,7 @@ horizontal overflow. **After:** 0 / 0 / 0, no field below 16 px, desktop unchang
 | Image zoom | Pinch and double tap zoom only the image; the page scale stays 1 | – | Done; tested via `visualViewport.scale` |
 | Haptics | Short vibration on send, answer, column change, long-press (Android only, never the only feedback) | MDN | Done |
 | Reduced motion | `prefers-reduced-motion` shortens all animations | WCAG 2.3.3 | Done |
-| Contrast | Text 4.5:1, controls and icons 3:1 | WCAG 1.4.3, 1.4.11 | Mostly; two token pairs fall just short (open) |
+| Contrast | Text 4.5:1, controls and icons 3:1 | WCAG 1.4.3, 1.4.11 | Yes; checked by `e2e/accessibility.spec.ts` |
 
 ## What changed
 
@@ -102,8 +102,6 @@ and `useKeyboardInset`.
 
 ## Open items
 
-- **Contrast:** white on the indigo primary is 4.38:1 and muted text on muted surfaces in light mode is
-  4.39:1, just under WCAG AA. A slightly darker primary would fix it but changes the desktop too.
 - **Desktop composer in dark mode** shows a faintly lighter inner box. It was left alone to keep the
   desktop pixel-identical; a one-line change if wanted.
 - **Real devices:** all checks ran in Chromium with touch emulation. iOS Safari behaviour (keyboard
