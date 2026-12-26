@@ -215,6 +215,21 @@ test('done or put away on one device, the card goes from the other without a rel
   await Promise.all([first.close(), second.close()])
 })
 
+test('phone: a new box without chats opens on the column with the cards', async ({ context }) => {
+  const { page } = await device(context, newBox())
+  await page.setViewportSize(FORMS.phone)
+  await page.goto('/')
+  await expect(card(page, 'soul')).toBeInViewport()
+  await expect(page.getByRole('tab', { name: /^New Task/ })).toHaveAttribute('aria-selected', 'true')
+  // A column the owner picked stays.
+  await page.getByRole('tab', { name: /^Done/ }).click()
+  await expect(page.getByRole('tab', { name: /^Done/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(card(page, 'soul')).not.toBeInViewport()
+  await page.reload()
+  await expect(page.getByRole('tab', { name: /^New Task 2/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /^Done/ })).toHaveAttribute('aria-selected', 'true')
+})
+
 test('a page opens by its address and leads back to the board', async ({ context }) => {
   const { page } = await device(context, newBox())
   await page.goto('/step/soul')
