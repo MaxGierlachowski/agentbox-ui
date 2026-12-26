@@ -1,4 +1,4 @@
-// The first-start onboarding (app/onboarding.tsx on the stage of components/onboarding/scene.ts) against the demo
+// The first-start onboarding (app/onboarding.tsx on the stage of shared/ace/scene.ts) against the demo
 // backend (/demo?onboarding=1&bot=1): every step on a phone and on a desktop, Ace's autonomy picked on the stage,
 // the tab tour on the board (components/Tour.tsx), then the first task opens a new chat. With SHOTS_DIR set, each step writes $SHOTS_DIR/onboarding/<form>-<nn>-<step>.png.
 import { expect, test, type Browser } from '@playwright/test'
@@ -139,3 +139,27 @@ test('the stage plays its intro, holds, and moves on only on the CTA', async ({ 
   await expect(page.getByText('was du brauchst.')).toBeVisible({ timeout: 5000 })
   await ctx.close()
 })
+
+for (const [width, height] of [[1440, 900], [390, 844], [820, 1180]]) {
+  test(`${width}x${height}: skip and the button lie free, no text runs into them`, async ({ browser, baseURL }) => {
+    const ctx = await browser.newContext({ viewport: { width, height }, locale: 'de-DE', baseURL, reducedMotion: 'reduce', serviceWorkers: 'block' })
+    const page = await ctx.newPage()
+    await page.goto('/demo?onboarding=1&bot=1')
+    for (const step of STEPS) {
+      await expect(page.getByTestId(`onboarding-${step}`)).toBeVisible({ timeout: 20_000 })
+      await expect(page.getByTestId('onb-next')).toHaveText(CTA[step])
+      // A trial click fails when something else lies on top.
+      await page.getByTestId('onb-close').click({ trial: true })
+      await page.getByTestId('onb-next').click({ trial: true })
+      const button = (await page.getByTestId('onb-next').boundingBox())!
+      for (const text of await page.locator('.sc .ln, .sc .sub').filter({ visible: true }).all()) {
+        const box = (await text.boundingBox())!
+        expect(box.y + box.height).toBeLessThanOrEqual(button.y)
+      }
+      if (step !== 'ready') await page.getByTestId('onb-next').click()
+    }
+    await page.getByTestId('onb-close').click()
+    await expect(page.getByTestId('onboarding-ready')).toHaveCount(0)
+    await ctx.close()
+  })
+}

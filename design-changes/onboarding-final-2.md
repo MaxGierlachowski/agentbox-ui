@@ -6,7 +6,7 @@ Approved by the owner on 2026-12-19 ("wirklich 1:1 so umgesetzt, mit den Motions
 responsive HTML (breakpoint 800 px); it is saved verbatim in [onboarding-final-2/frame.html](onboarding-final-2/frame.html)
 (22 545 characters, identical for both frames). Tokens: the canvas's dark theme (`data-doop-theme="dark"`).
 
-Implemented in `app/src/app/onboarding.tsx` (steps, what is saved), `app/src/components/onboarding/scene.ts`
+Implemented in `app/src/app/onboarding.tsx` (steps, what is saved), `shared/ace/scene.ts`
 (the stage), `SceneHost.tsx` (iOS / Android, WebView) and `SceneHost.web.tsx` (web, desktop app), released in 0.15.0.
 
 ## How the frame became the app
@@ -50,6 +50,14 @@ story as the transition: caption 3, the three helpers (Hotels, Flug, Tisch) with
 particles floating free again, then scene 4. "Ohne Ace weiter" (quiet text under the description on the phone, next
 to the CTA on the desktop, appears with the control) switches Ace off and plays the same transition. Without Ace
 settings on the backend the step is left out (five progress segments) and the particles never gather.
+
+## Changed on 2026-12-26 (approved prototype of the whole journey)
+- Ace's sphere is a part of its own (`shared/ace/sphere.ts`, `components/ace/AceSphere`) and stands wherever someone
+  waits for Ace or the Agentbox. The stage turns its points with the same function.
+- The desktop layout needs a landscape window: an upright tablet shows the phone's composition, larger.
+- "Überspringen" lies above the notifications; the title may be 900 px wide, so its last line does not break into
+  the button.
+- `init.build` shows a notice above the steps while the Agentbox is still being built (Agentbox Cloud).
 
 ## Deviations from the frame
 - Progress segments fill as in the frame (over the scene's length); while a step holds, its segment stays where

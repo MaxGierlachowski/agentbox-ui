@@ -2,7 +2,7 @@
 // class names stay its own). No iframe, no inline script: the desktop app's CSP allows scripts from 'self' only.
 import { useEffect, useRef, type ComponentRef, type RefObject } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { mountScene, type SceneEvent, type SceneInit } from './scene'
+import { mountScene, type SceneEvent, type SceneInit } from '@shared/ace/scene'
 
 export type SceneControl = { advance(): void }
 type Props = { init: SceneInit; onEvent: (e: SceneEvent) => void; control: RefObject<SceneControl | null> }
