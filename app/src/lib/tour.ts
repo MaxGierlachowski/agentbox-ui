@@ -16,12 +16,20 @@ export const useTourStep = () => useSyncExternalStore((l) => { listeners.add(l);
 /** Starts the tour; `then` runs once it ends (the onboarding's first task). */
 export function startTour(then?: () => void) {
   after = then
-  AsyncStorage.setItem(KEY, '1').catch(() => {})
+  planTour()
   set(0)
 }
-/** A tour that was left unfinished (the app closed during it) starts again. */
+/** Leaves the tour for the next time the board opens. */
+export const planTour = () => AsyncStorage.setItem(KEY, '1').catch(() => {})
+const planned = async () => (await AsyncStorage.getItem(KEY).catch(() => null)) === '1'
+/** A tour that was planned or left unfinished (the app closed during it) starts. */
 export async function resumeTour() {
-  if (step === null && (await AsyncStorage.getItem(KEY).catch(() => null)) === '1') set(0)
+  if (step === null && (await planned())) set(0)
+}
+/** Runs `then` once a tour that is still to come has ended, else at once. */
+export async function afterTour(then: () => void) {
+  if (await planned()) after = then
+  else then()
 }
 export const goTour = (s: number) => set(s)
 /** Finished or skipped: seen, and what was waiting for it runs. */

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { TabArea, TabPage } from '@/components/ui/page'
 import { ArtifactsTab } from '@/components/artifacts/Artifacts'
+import { SetupCards } from '@/components/setup/SetupCards'
 import { SessionCard } from '@/components/SessionCard'
 import { LoadMoreFooter, onColumnScroll } from '@/components/LoadMore'
 import { ColumnTabs } from '@/components/board/ColumnTabs'
@@ -28,6 +29,7 @@ import { BottomSheet, SheetItem, SheetTitle } from '@/components/ui/bottom-sheet
 import { PluginTab } from '@/components/plugins/PluginTab'
 import { QuickChat } from '@/components/chat/QuickChat'
 import { archivable, groupSessions, snoozedCount } from '@/lib/board'
+import { useSetupCards, type SetupId } from '@/lib/box-setup'
 import { useBoardFilter } from '@/lib/places'
 import { SnoozedFilter } from '@/components/snooze/Snooze'
 import { ArchiveAllButton, ArchivedFilter, openItemActions } from '@/components/archive/Archive'
@@ -91,7 +93,7 @@ function Header() {
 const BOARD_TABS = COLUMNS.map((c) => ({ id: c.id, label: c.label, dot: COLUMN_COLOR[c.id] }))
 
 /** One column: its own list, own scroll position and pull to refresh. Done starts with "Archive all" (ADR 0028). */
-const ColumnPage = memo(function ColumnPage({ list, done }: { list: Session[]; done?: boolean }) {
+const ColumnPage = memo(function ColumnPage({ list, done, setup }: { list: Session[]; done?: boolean; setup?: SetupId[] }) {
   const [refreshing, setRefreshing] = useState(false)
   return (
     <FlashList
@@ -100,12 +102,12 @@ const ColumnPage = memo(function ColumnPage({ list, done }: { list: Session[]; d
       contentContainerStyle={COLUMN_CONTENT}
       ItemSeparatorComponent={Gap}
       renderItem={renderCard}
-      ListHeaderComponent={done ? <DoneHeader list={list} /> : undefined}
+      ListHeaderComponent={done ? <DoneHeader list={list} /> : setup?.length ? <SetupCards ids={setup} className={list.length ? 'px-4 pb-2.5' : 'px-4'} /> : undefined}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadSessions(); setRefreshing(false) }} />}
       onScroll={onColumnScroll}
       scrollEventThrottle={100}
       ListFooterComponent={LoadMoreFooter}
-      ListEmptyComponent={<Text className="py-16 text-center text-muted-foreground">{t('Keine Chats in dieser Spalte.')}</Text>}
+      ListEmptyComponent={setup?.length ? undefined : <Text className="py-16 text-center text-muted-foreground">{t('Keine Chats in dieser Spalte.')}</Text>}
     />
   )
 })
@@ -156,6 +158,9 @@ const Board = memo(function Board() {
   const filter = useBoardFilter()
   const { lists, counts, pending } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive : null, filter), [sessions, showSnoozed, showArchived, archive, filter])
 
+  const setup = useSetupCards()
+  const tabCounts = useMemo(() => ({ ...counts, new: counts.new + setup.length }), [counts, setup])
+
   // Column changed elsewhere (first load picks the first non-empty one): follow without animation.
   useEffect(() => {
     if (page.current === index) return
@@ -167,7 +172,7 @@ const Board = memo(function Board() {
   if (useBoardEmpty()) return <EmptyBoard />
   return (
     <View className="flex-1" testID="board-pager">
-      <ColumnTabs columns={BOARD_TABS} counts={counts} pending={pending} page={shown} progress={progress} onPick={(i) => { haptic('select'); pager.current?.setPage(i) }} />
+      <ColumnTabs columns={BOARD_TABS} counts={tabCounts} pending={pending} page={shown} progress={progress} onPick={(i) => { haptic('select'); pager.current?.setPage(i) }} />
       <LabelFilterBar className="border-b border-border" />
       <Pager
         ref={pager}
@@ -182,7 +187,7 @@ const Board = memo(function Board() {
           setPrefs({ column: COLUMNS[i].id })
         }}
       >
-        {COLUMNS.map((c) => <View key={c.id} collapsable={false} className="flex-1"><ColumnPage list={lists[c.id]} done={c.id === 'done'} /></View>)}
+        {COLUMNS.map((c) => <View key={c.id} collapsable={false} className="flex-1"><ColumnPage list={lists[c.id]} done={c.id === 'done'} setup={c.id === 'new' ? setup : undefined} /></View>)}
       </Pager>
     </View>
   )
