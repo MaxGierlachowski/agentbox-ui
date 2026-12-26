@@ -157,7 +157,8 @@ async function device(context: BrowserContext, box: Box) {
   })
   const page = await context.newPage()
   const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
+  // Safari reports a request that opening the next page cuts off as an error of this kind.
+  page.on('pageerror', (e) => { if (!e.message.endsWith('due to access control checks.')) errors.push(e.message) })
   return { page, errors }
 }
 const newBox = (old?: Box['old']): Box => ({ completed: [], dismissed: [], later: [], rules: [], old })
