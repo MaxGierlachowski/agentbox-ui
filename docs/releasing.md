@@ -201,7 +201,7 @@ npx expo prebuild --platform ios --clean && (cd ios && pod install)
 open ios/AgentboxUI.xcworkspace   # Signing & Capabilities: your team; Product → Archive → Distribute
 ```
 
-Uploads need Xcode 26+ with the iOS 26 SDK (Apple's rule since 2026-04-28).
+Uploads need Xcode 26+ with the iOS 26 SDK (Apple's rule since 2026-04-28), from April 2027 the iOS 27 SDK. CI builds with Xcode 27.
 
 ### iOS (CI)
 
