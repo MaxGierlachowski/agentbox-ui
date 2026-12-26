@@ -166,7 +166,6 @@ export const SETUP: Record<string, string> = {
   'Ace startet auch Aufgaben und schreibt in deinen Chats mit.': 'Ace also starts tasks and writes in your chats.',
   'Das hast du in der Einführung gewählt. Bestätige es, oder ändere es hier.': 'You chose this in the introduction. Confirm it, or change it here.',
   'So machen wir es': 'Let’s do it this way',
-  '{name}, verbunden. Projekte auswählen': '{name}, connected. Choose projects',
   'Projekte auswählen': 'Choose projects',
   'Neu anfangen': 'Start again',
   '{name} fragt dich gleich nach diesem Code:': '{name} will ask you for this code:',

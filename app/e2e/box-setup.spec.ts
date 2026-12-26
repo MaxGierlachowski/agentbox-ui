@@ -82,6 +82,28 @@ test('all nine parts have a page with their widget; "Later" keeps the card', asy
   await expect(page.getByTestId('setup-page-ai')).toBeVisible()
 })
 
+test('phone: no button or field of a page is cut off at the edge', async ({ page }) => {
+  await page.setViewportSize(FORMS.phone)
+  const cutOff = () => page.locator('[data-testid^="setup-page-"]').last().locator('button, input, textarea, [role="button"]').evaluateAll((all) => all.filter((x) => x.getBoundingClientRect().right > window.innerWidth).map((x) => x.textContent || x.getAttribute('aria-label')))
+  await page.goto(`/demo?backend=${APP.version}&setup=chat&intro=seen`)
+  await page.getByTestId('chat-skip').click()
+  await page.getByTestId('tour-skip').click()
+  await page.getByRole('tab', { name: /^New Task/ }).click()
+  for (const [id, inside] of Object.entries({ ai: 'ai-plan', you: 'you-name', repos: 'git-bitbucket', accounts: 'app-google', toolkit: 'step-action', soul: 'rule-new', routines: 'step-action', browser: 'site-new', devices: 'phone-open' })) {
+    await card(page, id).click()
+    await expect(page.getByTestId(`setup-page-${id}`).getByTestId(inside)).toBeVisible()
+    expect(await cutOff(), id).toEqual([])
+    if (id === 'repos') {
+      await page.getByTestId('git-bitbucket').click()
+      await page.getByTestId('git-check').click()
+      await expect(page.getByTestId('git-address')).toBeVisible({ timeout: 15_000 })
+      expect(await cutOff(), 'Bitbucket').toEqual([])
+    }
+    await page.getByTestId('settings-back').click()
+    await expect(page.getByTestId(`setup-page-${id}`)).toHaveCount(0)
+  }
+})
+
 test('rules: three are ticked, an own one counts too', async ({ page }) => {
   await page.goto(`/demo?backend=${APP.version}&setup=chat&intro=seen`)
   await page.getByTestId('chat-skip').click()

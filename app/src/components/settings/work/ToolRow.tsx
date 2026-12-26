@@ -1,9 +1,11 @@
 // One skill, tool or service of the box's catalog: add, sign in or give its key, and remove.
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
+import { Check } from 'lucide-react-native'
 import { Connector } from '@/components/setup/StepApps'
 import { Problem } from '@/components/setup/kit'
 import { Button } from '@/components/ui/button'
+import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Text } from '@/components/ui/text'
@@ -66,7 +68,9 @@ export function ToolRow({ item, toolkit, onChange, signing, setSigning }: { item
         stack
         label={name}
         description={<>
-          {!!state && <Text className={connected && !issue ? 'text-xs text-success' : 'text-xs text-warning-foreground'}>{state}</Text>}
+          {!!state && (connected && !issue
+            ? <View className="flex-row items-center gap-1"><Icon as={Check} size={12} tone="success" /><Text className="text-xs">{state}</Text></View>
+            : <Text className="text-xs text-warning-foreground">{state}</Text>)}
           {!!summary && <Text className="text-xs text-muted-foreground" numberOfLines={2}>{summary}</Text>}
         </>}
       >
