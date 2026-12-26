@@ -67,7 +67,7 @@ async function openSection(page: Page, section: string) {
 test('parts of the setup this app has no card for do not break the board; Settings lead to the ones it knows', async ({ page }) => {
   await selfHosted(page)
   await page.goto('/')
-  await expect(page.getByTestId('setup-cards').getByRole('button')).toHaveCount(1)
+  await expect(page.getByTestId('setup-cards').getByRole('button')).toHaveCount(2)
   await openSection(page, 'overview')
   await expect(page.getByTestId('open-step-repos')).toBeVisible()
   await page.getByTestId('open-step-you').click()

@@ -1,30 +1,94 @@
-// The settings of an agentbox box (agentbox: docs/plan/v1-interfaces.md, "Box API for agentbox-ui"), wrapped as {json: …}.
-import { useCallback, useEffect, useState } from 'react'
-import { api, ApiError } from './connection'
+// The box behind the app (agentbox: docs/plan/v1-interfaces.md, "Box API for agentbox-ui"): what the setup with Ace
+// and the settings of the box read and change below /api/box/. The types are the parts of agentbox's contract used here.
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { api, ApiError, isNetworkError, Unauthorized } from './connection'
+import { t } from './i18n'
 import { toast, useStore } from './store'
 
-type Input = Record<string, unknown>
-const url = (route: string, input?: Input) => `/api/box/${route}${input ? `?data=${encodeURIComponent(JSON.stringify({ json: input }))}` : ''}`
+export type SetupId = 'ai' | 'you' | 'repos' | 'accounts' | 'toolkit' | 'soul' | 'routines' | 'browser' | 'devices'
+export type SetupArea = { id: SetupId; done: boolean; later: boolean; card: boolean; names: string[] }
+export type Selection = { skills: string[]; mcps: string[]; clis: string[] }
+/** The setup's steps as the box saves them in `completed`. */
+export type BoxStep = 'ai' | 'role' | 'toolkit' | 'soul' | 'accounts' | 'repos' | 'browser'
+export type Onboarding = {
+  completed: BoxStep[]; later: SetupId[]; dismissed: SetupId[]
+  name: string; roles: string[]; about: string; language: string; timezone: string
+  selection: Selection; introSeen: boolean; finishedAt: string | null
+}
+export type KeyProvider = 'anthropic' | 'openai' | 'openrouter'
+export type AiStatus = {
+  accounts: { slug: string; label: string; status: 'pending' | 'ready' | 'error'; email: string | null; message: string | null; isDefault: boolean }[]
+  apiKeys: { provider: KeyProvider; set: boolean; last4: string | null }[]
+  hermes: { source: 'claude-account' | 'api-key' | 'none'; provider: string | null; model: string | null; ready: boolean; message: string | null }
+  models: Record<string, string[]>
+  planForAce: 'shared' | 'settings' | 'never'
+}
+export type LoginFlow = {
+  flowId: string; url: string | null; code: string | null; needsPaste: boolean
+  state: 'starting' | 'waiting' | 'done' | 'error' | 'cancelled'; message: string | null; user: string | null
+}
+export type CatalogHit = { id: string; kind: 'skill' | 'mcp' | 'cli'; name: string; summary: string; needsAuth: boolean; reason: string | null; installed: boolean }
+export type ToolkitState = {
+  selection: Selection; installed: Selection; connected: string[]
+  issues: { id: string; name: string; state: 'failed' | 'waiting'; message: string }[]
+  run: { id: string; done: number; total: number; current: string | null } | null
+}
+export type Cli = { id: 'gh' | 'glab'; installed: boolean; authed: boolean; user: string | null; host: string; flow?: LoginFlow | null }
+export type GitHost = 'github.com' | 'gitlab.com'
+export type Ssh = { publicKey: string | null; registered: Record<GitHost | 'bitbucket.org', boolean> }
+export type RemoteRepo = { fullName: string; sshUrl: string; description: string | null; pushedAt: string | null; private: boolean; cloned: boolean }
+export type Workflow = { name: string; prompt: string; repeat: 'daily' | 'weekdays' | 'weekly' | 'monthly'; time: string; active: boolean; /** The weekday of a weekly one, 0 is Sunday; left out: Monday. */ day?: number }
+export type BoxDevice = { id: string; name: string }
+export type Pairing = { code: string; expiresAt: string; pwaLink: string }
+export type Run = { id: string; status: 'running' | 'succeeded' | 'failed' | 'cancelled' }
+export type GuideItem =
+  | { id: string; kind: 'user' | 'assistant' | 'error' | 'note'; text: string }
+  | { id: string; kind: 'question'; text: string; options: string[]; answer: string | null }
+  | { id: string; kind: 'approval'; command: string; choices: string[]; answer: string | null }
+  | { id: string; kind: 'tool' | 'panel' }
+export type Guide = { items: GuideItem[]; busy: boolean; restarting: boolean }
 
-export const boxPost = <T>(route: string, input?: Input, timeoutMs?: number) =>
-  api<{ json: T }>(url(route), { method: 'POST', json: input ? { json: input } : {}, timeoutMs }).then((r) => r.json)
+const query = (input?: object) => (input ? `?data=${encodeURIComponent(JSON.stringify({ json: input }))}` : '')
+export const boxGet = <T>(route: string, input?: object) => api<{ json: T }>(`/api/box/${route}${query(input)}`).then((r) => r.json)
+/** A change; installs, sign ins and tests on the box may take a while. */
+export const boxPost = <T = { ok: boolean }>(route: string, input?: object, timeoutMs = 90_000) =>
+  api<{ json: T }>(`/api/box/${route}`, { method: 'POST', json: input ? { json: input } : {}, timeoutMs }).then((r) => r.json)
 
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e))
+/** What went wrong, for people. The box's own words only where it refused an input. */
+export function errorText(e: unknown): string {
+  if (e instanceof Unauthorized) return t('Deine Anmeldung ist abgelaufen. Lade die Seite neu und melde dich wieder an.')
+  if (isNetworkError(e)) return t('Deine Agentbox ist gerade nicht erreichbar. Versuch es gleich noch einmal.')
+  if (e instanceof ApiError && e.status === 400 && !e.message.startsWith('HTTP')) return e.message
+  return t('Das hat nicht geklappt. Versuch es noch einmal.')
+}
 
-/** `data` stays undefined off a box; `old`: a box from before this route. */
-export function useBox<T>(route: string, input?: Input) {
-  const path = url(route, input)
+/**
+ * Reads a route, again every `pollMs` while given. `data` stays undefined off a box and until it is loaded; a failed
+ * reload keeps what is shown. `old`: a box from before this route.
+ */
+export function useBox<T>(route: string | null, input?: object, pollMs?: number) {
   const onBox = useStore((s) => s.backend?.install === 'agentbox')
   const [state, setState] = useState<{ data?: T; error?: string; old?: boolean }>({})
+  const key = onBox && route ? route + query(input) : null
+  const latest = useRef(key)
+  latest.current = key
   const reload = useCallback(async () => {
+    if (!key) return
     try {
-      setState({ data: (await api<{ json: T }>(path)).json })
+      const data = await boxGet<T>(key)
+      if (latest.current === key) setState({ data })
     } catch (e) {
+      if (latest.current !== key) return
       if (e instanceof ApiError && e.status === 404) setState({ old: true })
       else setState((s) => ({ ...s, error: errorText(e) }))
     }
-  }, [path])
-  useEffect(() => { if (onBox) reload() }, [onBox, reload])
+  }, [key])
+  useEffect(() => { setState({}); reload() }, [reload])
+  useEffect(() => {
+    if (!pollMs) return
+    const timer = setInterval(reload, pollMs)
+    return () => clearInterval(timer)
+  }, [reload, pollMs])
   const setData = (data: T) => setState({ data })
   return { ...state, reload, setData }
 }

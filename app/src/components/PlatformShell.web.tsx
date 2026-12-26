@@ -28,6 +28,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* Focus: shadcn's 3 px ring at half strength, for the keyboard only. */
 :focus { outline: none; }
 :focus-visible { outline: 3px solid hsl(var(--ring) / 0.5); outline-offset: 0; }
+/* A part that takes the focus so the keyboard goes on there (app/setup.tsx), not a control: no ring. */
+[role="group"][tabindex="-1"]:focus-visible { outline: none; }
 /* Board cards sit at the edge of a clipping scroll area: their rings go inside the card. */
 [data-hk-card] :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
 [data-hk-card="selected"] > :first-child { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }

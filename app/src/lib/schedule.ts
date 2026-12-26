@@ -3,7 +3,7 @@ type Translate = (key: string, vars?: Record<string, string | number>) => string
 const pad = (n: number) => String(n).padStart(2, '0')
 const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT']
 // 4 January 2026 is a Sunday.
-const weekday = (n: number, locale: string) => new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(2026, 0, 4 + n))
+export const weekday = (n: number, locale: string) => new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(2026, 0, 4 + n))
 
 /** A cron expression in words where it is a common one ("Werktags um 08:00"), everything else as it is. */
 export function scheduleText(schedule: string | null, t: Translate, locale: string) {
