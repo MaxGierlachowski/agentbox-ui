@@ -129,6 +129,21 @@ test('the sign in opens a new tab, a wrong code and a cancel lead back', async (
   await expect(page.getByTestId('step-problem')).toHaveCount(0)
 })
 
+test('a cancel before the box has the address stays a cancel', async ({ page }) => {
+  await page.goto(CHAT)
+  await expect(page.getByTestId('ai-plan')).toBeVisible()
+  // Both clicks inside the page, faster than the box answers.
+  await page.evaluate(async () => {
+    const find = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)
+    find('ai-plan')!.click()
+    while (!find('ai-cancel')) await new Promise(requestAnimationFrame)
+    find('ai-cancel')!.click()
+  })
+  await page.waitForTimeout(600)
+  await expect(page.getByTestId('ai-plan')).toBeVisible()
+  await expect(page.getByTestId('ai-code')).toHaveCount(0)
+})
+
 test('what was left for later or done can be changed in the chat', async ({ page }) => {
   await page.goto(CHAT)
   await later(page, 'ai')
