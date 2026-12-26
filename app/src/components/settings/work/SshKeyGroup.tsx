@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/ui/notice'
 import { Spinner } from '@/components/ui/spinner'
-import { boxPost, tryBox, useBox } from '@/lib/box-api'
+import { boxPost, tryBox, type KeyHost, type Ssh } from '@/lib/box-api'
 import { copyText } from '@/lib/clipboard'
 import { confirm } from '@/lib/confirm'
 import { openExternal } from '@/lib/desktop'
@@ -15,16 +15,14 @@ import { t } from '@/lib/i18n'
 import { SettingRow, SettingsGroup } from '../parts'
 import { twoCalls } from './two-calls'
 
-const HOSTS = {
+export const HOSTS: Record<KeyHost, { name: string; keys: string }> = {
   'github.com': { name: 'GitHub', keys: 'https://github.com/settings/keys' },
   'gitlab.com': { name: 'GitLab', keys: 'https://gitlab.com/-/user_settings/ssh_keys' },
   'bitbucket.org': { name: 'Bitbucket', keys: 'https://bitbucket.org/account/settings/ssh-keys/' },
 }
-type Host = keyof typeof HOSTS
-export type Ssh = { publicKey: string | null; fingerprint: string | null; registered: Record<Host, boolean> }
-type Replacement = { done: boolean; confirm: string | null; automatic: Host[]; manual: Host[]; leftover: Host[]; ssh: Ssh }
+type Replacement = { done: boolean; confirm: string | null; automatic: KeyHost[]; manual: KeyHost[]; leftover: KeyHost[]; ssh: Ssh }
 
-const names = (hosts: Host[]) => hosts.map((h) => HOSTS[h].name).join(', ')
+const names = (hosts: KeyHost[]) => hosts.map((h) => HOSTS[h].name).join(', ')
 
 const askReplace = ({ automatic, manual, leftover }: Replacement) => confirm(
   t('Neuen Schlüssel machen?'),
@@ -58,7 +56,7 @@ function Outcome({ result }: { result: Replacement }) {
 }
 
 /** `signedIn`: where the box may add its key by itself. */
-export function SshKeyGroup({ ssh, signedIn, onChange }: { ssh: Ssh; signedIn: Host[]; onChange: (ssh: Ssh) => void }) {
+export function SshKeyGroup({ ssh, signedIn, onChange }: { ssh: Ssh; signedIn: KeyHost[]; onChange: (ssh: Ssh) => void }) {
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<Replacement | null>(null)
   const run = async (change: Promise<Ssh | undefined>) => {

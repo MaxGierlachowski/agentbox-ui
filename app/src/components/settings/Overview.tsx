@@ -38,7 +38,7 @@ export function BoxHead() {
 }
 
 /** Where in Settings an open part of the setup is done; a newer box can name parts this app does not know. */
-const SECTION_OF: Partial<Record<string, BuiltinSettingsSection>> = { ai: 'ai', you: 'bot', repos: 'code', accounts: 'apps', toolkit: 'skills', soul: 'bot', routines: 'automations', agents: 'agents', browser: 'browser', devices: 'devices' }
+export const SECTION_OF: Partial<Record<string, BuiltinSettingsSection>> = { ai: 'ai', you: 'bot', repos: 'code', accounts: 'apps', toolkit: 'skills', soul: 'bot', routines: 'automations', agents: 'agents', browser: 'browser', devices: 'devices' }
 
 export function OpenSteps() {
   const open = useOpenSetups().filter((id) => SECTION_OF[id])

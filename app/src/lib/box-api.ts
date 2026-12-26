@@ -14,6 +14,8 @@ export type Onboarding = {
   completed: BoxStep[]; later: SetupId[]; dismissed: SetupId[]
   name: string; roles: string[]; about: string; language: string; timezone: string
   selection: Selection; introSeen: boolean; finishedAt: string | null
+  /** Websites that fit the owner's work, to sign in to in the box's browser. */
+  suggestedSites?: string[]
 }
 export type KeyProvider = 'anthropic' | 'openai' | 'openrouter'
 export type AiStatus = {
@@ -21,6 +23,8 @@ export type AiStatus = {
   apiKeys: { provider: KeyProvider; set: boolean; last4: string | null }[]
   hermes: { source: 'claude-account' | 'api-key' | 'none'; provider: string | null; model: string | null; ready: boolean; message: string | null }
   models: Record<string, string[]>
+  /** The model of a provider when the owner does not choose one. */
+  defaultModels?: Record<string, string>
   planForAce: 'shared' | 'settings' | 'never'
 }
 export type LoginFlow = {
@@ -35,7 +39,8 @@ export type ToolkitState = {
 }
 export type Cli = { id: 'gh' | 'glab'; installed: boolean; authed: boolean; user: string | null; host: string; flow?: LoginFlow | null }
 export type GitHost = 'github.com' | 'gitlab.com'
-export type Ssh = { publicKey: string | null; registered: Record<GitHost | 'bitbucket.org', boolean> }
+export type KeyHost = GitHost | 'bitbucket.org'
+export type Ssh = { publicKey: string | null; registered: Record<KeyHost, boolean> }
 export type RemoteRepo = { fullName: string; sshUrl: string; description: string | null; pushedAt: string | null; private: boolean; cloned: boolean }
 export type Workflow = { name: string; prompt: string; repeat: 'daily' | 'weekdays' | 'weekly' | 'monthly'; time: string; active: boolean; /** The weekday of a weekly one, 0 is Sunday; left out: Monday. */ day?: number }
 export type BoxDevice = { id: string; name: string }

@@ -7,12 +7,17 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
-import { boxPost, errorText, tryBox } from '@/lib/box-api'
+import { boxPost, errorText, tryBox, type AiStatus, type KeyProvider } from '@/lib/box-api'
 import { confirm } from '@/lib/confirm'
 import { openExternal } from '@/lib/desktop'
 import { t } from '@/lib/i18n'
 import { SettingRow, SettingsGroup } from '../parts'
-import { PROVIDERS, type AiStatus } from './ai'
+
+export const PROVIDERS: { id: KeyProvider; name: string; url: string; hint: string }[] = [
+  { id: 'anthropic', name: 'Anthropic', url: 'https://platform.claude.com/settings/keys', hint: 'sk-ant-…' },
+  { id: 'openai', name: 'OpenAI', url: 'https://platform.openai.com/api-keys', hint: 'sk-…' },
+  { id: 'openrouter', name: 'OpenRouter', url: 'https://openrouter.ai/settings/keys', hint: 'sk-or-…' },
+]
 
 function KeyForm({ provider, onSaved }: { provider: (typeof PROVIDERS)[number]; onSaved: (ai: AiStatus) => void }) {
   const [key, setKey] = useState('')
@@ -36,11 +41,11 @@ function KeyForm({ provider, onSaved }: { provider: (typeof PROVIDERS)[number]; 
   )
 }
 
-export function ApiKeysGroup({ ai, onChange, reload }: { ai: AiStatus; onChange: (ai: AiStatus) => void; reload: () => void }) {
+export function ApiKeysGroup({ ai, onChange }: { ai: AiStatus; onChange: (ai?: AiStatus) => void }) {
   const [open, setOpen] = useState<string | null>(null)
   const remove = async (id: string, name: string) => {
     if (!(await confirm(t('{name} Schlüssel entfernen?', { name }), t('Was damit läuft, hört auf zu arbeiten, bis du etwas anderes verbindest.'), t('Entfernen')))) return
-    if (await tryBox(boxPost('ai/removeApiKey', { provider: id }))) reload()
+    if (await tryBox(boxPost('ai/removeApiKey', { provider: id }))) onChange()
   }
   return (
     <SettingsGroup title={t('API Schlüssel')} description={t('Du zahlst, was Ace und deine Coding Agents verbrauchen. Schlüssel bleiben verschlüsselt auf dieser Box.')} testID="ai-keys">
@@ -49,8 +54,8 @@ export function ApiKeysGroup({ ai, onChange, reload }: { ai: AiStatus; onChange:
         const isOpen = open === p.id
         return [
           <SettingRow key={p.id} label={p.name} description={saved?.set ? t('Gespeichert, endet auf {last}', { last: saved.last4 ?? '' }) : t('Nicht verbunden')} testID={`key-${p.id}`}>
-            <Button size="sm" variant="outline" accessibilityLabel={`${p.name}: ${isOpen ? t('Abbrechen') : saved?.set ? t('Ersetzen') : t('Hinzufügen')}`} onPress={() => setOpen(isOpen ? null : p.id)}><Text>{isOpen ? t('Abbrechen') : saved?.set ? t('Ersetzen') : t('Hinzufügen')}</Text></Button>
-            {saved?.set && !isOpen && <Button size="sm" variant="ghost" accessibilityLabel={t('{name} entfernen', { name: p.name })} onPress={() => remove(p.id, p.name)}><Text className="text-destructive">{t('Entfernen')}</Text></Button>}
+            <Button size="sm" variant="outline" accessibilityLabel={`${p.name}: ${isOpen ? t('Abbrechen') : saved?.set ? t('Ersetzen') : t('Hinzufügen')}`} onPress={() => setOpen(isOpen ? null : p.id)} testID={`key-open-${p.id}`}><Text>{isOpen ? t('Abbrechen') : saved?.set ? t('Ersetzen') : t('Hinzufügen')}</Text></Button>
+            {saved?.set && !isOpen && <Button size="sm" variant="ghost" accessibilityLabel={t('{name} entfernen', { name: p.name })} onPress={() => remove(p.id, p.name)} testID={`key-remove-${p.id}`}><Text className="text-destructive">{t('Entfernen')}</Text></Button>}
           </SettingRow>,
           isOpen && <KeyForm key={`${p.id}-form`} provider={p} onSaved={(next) => { setOpen(null); onChange(next) }} />,
         ]

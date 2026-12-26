@@ -1,0 +1,262 @@
+// Settings, "What Ace works with" (components/settings/work), a test per function: AI accounts, keys and model (K1),
+// code (K2), services and skills (K3) and the box's browser (K4), on the demo's box (lib/demo-box.ts).
+import { expect, test, type Page } from '@playwright/test'
+import APP from '../version.json' with { type: 'json' }
+
+declare const process: { env: Record<string, string | undefined> }
+const open = async (page: Page, section: string, setup = '') => {
+  await page.goto(`/demo?backend=${APP.version}&settings=${section}${setup}`)
+  await expect(page.getByTestId(`settings-section-${section}`)).toBeVisible()
+}
+const shot = async (page: Page, name: string) => { if (process.env.SHOTS_DIR) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.SHOTS_DIR}/${name}.png` }) } }
+/** Answers the browser's dialogs with yes and keeps what they said. */
+const dialogs = (page: Page) => { const said: string[] = []; page.on('dialog', (d) => { said.push(d.message()); d.accept() }); return said }
+const pick = async (page: Page, picker: string, option: string) => { await page.getByTestId(picker).click(); await page.getByRole('menuitem', { name: option }).or(page.getByRole('menuitemradio', { name: option })).first().click() }
+
+test.beforeEach(({ context }) => context.route('https://auth.example.com/**', (r) => r.fulfill({ body: 'sign in' })))
+
+test.describe('K1, AI account', () => {
+  async function addAccount(page: Page, name: string) {
+    await page.getByTestId('account-add').click()
+    await page.getByTestId('account-label').fill(name)
+    const popup = page.waitForEvent('popup')
+    await page.getByTestId('account-sign-in').click()
+    await (await popup).close()
+    await page.getByTestId('ai-code-input').fill('good-code')
+    await page.getByTestId('ai-code-send').click()
+    await expect(page.getByTestId('ai-accounts')).toContainText(name)
+  }
+
+  test('add a second account, make it the default, disconnect it', async ({ page }) => {
+    const said = dialogs(page)
+    await open(page, 'ai')
+    const accounts = page.getByTestId(/^account-(claude|account-\d+)$/)
+    await expect(accounts).toHaveCount(1)
+    await addAccount(page, 'Arbeit')
+    await expect(accounts).toHaveCount(2)
+    await expect(accounts.nth(0)).toContainText('Standard')
+    await accounts.nth(1).getByRole('button', { name: 'Arbeit als Standard' }).click()
+    await expect(accounts.nth(1)).toContainText('Standard')
+    await expect(accounts.nth(0)).not.toContainText('· Standard')
+    await shot(page, 'settings-ai-two-accounts')
+    await accounts.nth(1).getByRole('button', { name: 'Arbeit trennen' }).click()
+    await expect(accounts).toHaveCount(1)
+    expect(said[0]).toContain('Arbeit trennen?')
+  })
+
+  test('a wrong code says so and adds nothing', async ({ page }) => {
+    await open(page, 'ai')
+    await page.getByTestId('account-add').click()
+    await page.getByTestId('account-sign-in').click()
+    await page.getByTestId('ai-code-input').fill('wrong-code')
+    await page.getByTestId('ai-code-send').click()
+    await expect(page.getByRole('alert')).toContainText('Der Code hat nicht funktioniert')
+    await expect(page.getByTestId('account-sign-in')).toBeVisible()
+  })
+
+  test('a key per provider: refused, saved, replaced, removed', async ({ page }) => {
+    const said = dialogs(page)
+    await open(page, 'ai')
+    for (const id of ['anthropic', 'openai', 'openrouter']) await expect(page.getByTestId(`key-${id}`)).toContainText('Nicht verbunden')
+    await page.getByTestId('key-open-openai').click()
+    await page.getByTestId('key-input-openai').fill('sk-invalid-key')
+    await page.getByTestId('key-save-openai').click()
+    await expect(page.getByRole('alert')).toContainText('abgelehnt')
+    await page.getByTestId('key-input-openai').fill('sk-good-key-1234')
+    await page.getByTestId('key-save-openai').click()
+    await expect(page.getByTestId('key-openai')).toContainText('endet auf 1234')
+    await expect(page.locator('body')).not.toContainText('sk-good-key')
+    await page.getByTestId('key-open-openai').click()
+    await page.getByTestId('key-input-openai').fill('sk-good-key-5678')
+    await page.getByTestId('key-save-openai').click()
+    await expect(page.getByTestId('key-openai')).toContainText('endet auf 5678')
+    await page.getByTestId('key-remove-openai').click()
+    await expect(page.getByTestId('key-openai')).toContainText('Nicht verbunden')
+    expect(said[0]).toContain('OpenAI Schlüssel entfernen?')
+  })
+
+  test('another model and another access for Ace, tested at once', async ({ page }) => {
+    await open(page, 'ai')
+    await expect(page.getByTestId('ace-model')).toContainText('Claude Opus 5')
+    await pick(page, 'ace-model', 'Claude Sonnet 5')
+    await expect(page.getByTestId('ace-model')).toContainText('Claude Sonnet 5')
+    await expect(page.getByTestId('ace-state')).toContainText('Ace hat geantwortet.')
+    await page.getByTestId('key-open-openai').click()
+    await page.getByTestId('key-input-openai').fill('sk-good-key-1234')
+    await page.getByTestId('key-save-openai').click()
+    await expect(page.getByTestId('key-openai')).toContainText('endet auf 1234')
+    await expect(page.getByTestId('ace-access')).toContainText('Claude Abo') // a key alone changes nothing
+    await pick(page, 'ace-access', 'OpenAI Schlüssel')
+    await expect(page.getByTestId('ace-access')).toContainText('OpenAI')
+    await expect(page.getByTestId('ace-model')).toContainText('gpt-5.2')
+    await page.getByTestId('ace-test').click()
+    await expect(page.getByTestId('ace-state')).toContainText('Ace hat geantwortet.')
+  })
+
+  test('without any AI the widget of the setup is there', async ({ page }) => {
+    dialogs(page)
+    await open(page, 'ai')
+    await page.getByTestId('account-remove-claude').click()
+    await expect(page.getByTestId('work-widget-ai').getByTestId('ai-plan')).toBeVisible()
+  })
+})
+
+test.describe('K2, code', () => {
+  test('sign out of GitHub, then sign in again and bring a project', async ({ page }) => {
+    const said = dialogs(page)
+    await open(page, 'code')
+    await expect(page.getByTestId('code-gh')).toContainText('@mara')
+    await page.getByTestId('code-sign-out-gh').click()
+    await expect(page.getByTestId('code-connected')).toHaveCount(0)
+    expect(said[0]).toContain('Von GitHub abmelden?')
+    await page.getByTestId('work-open-repos').click()
+    await page.getByTestId('git-github').click()
+    await page.getByTestId('repo-website').click({ timeout: 15_000 })
+    await page.getByTestId('step-action').click()
+    await expect(page.getByTestId('project-mara/website')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('code-gh')).toBeVisible()
+    await expect(page.getByTestId('work-open-repos')).toBeVisible() // the widget is closed again
+    await shot(page, 'settings-code')
+  })
+
+  test('GitLab signs in with a code, Bitbucket with the key', async ({ page }) => {
+    await open(page, 'code')
+    await page.getByTestId('work-open-repos').click()
+    await page.getByTestId('git-gitlab').click()
+    await expect(page.getByTestId('git-code')).toHaveText('DEMO-1234')
+    await expect(page.getByTestId('code-glab')).toBeVisible({ timeout: 15_000 })
+    await page.getByTestId('git-more').click()
+    await page.getByTestId('git-bitbucket').click()
+    await page.getByTestId('git-check').click()
+    await expect(page.getByTestId('code-connected')).toContainText('Bitbucket', { timeout: 15_000 })
+  })
+
+  test('an own server with a token', async ({ page }) => {
+    await open(page, 'code')
+    await page.getByTestId('token-open').click()
+    await page.getByTestId('token-host').fill('gitlab.example.com')
+    await expect(page.getByTestId('token-save')).toBeDisabled()
+    await page.getByTestId('token-value').fill('glpat-12345678')
+    await page.getByTestId('token-save').click()
+    await expect(page.getByTestId('code-glab')).toContainText('gitlab.example.com')
+  })
+
+  test('a new key warns first and says what is left to do', async ({ page }) => {
+    const said = dialogs(page)
+    await open(page, 'code')
+    await page.getByTestId('ssh-replace').click()
+    await expect(page.getByTestId('ssh-outcome')).toContainText('Von selbst getauscht: GitHub')
+    await expect(page.getByTestId('ssh-outcome')).toContainText('eigene Server')
+    expect(said).toHaveLength(1)
+    expect(said[0]).toContain('Von selbst getauscht: GitHub')
+  })
+
+  test('removing a project says what would be lost, and a no keeps it', async ({ page }) => {
+    const said: string[] = []
+    page.on('dialog', (d) => { said.push(d.message()); if (said.length === 1) d.dismiss(); else d.accept() })
+    await open(page, 'code')
+    const project = page.getByTestId('project-mara/webshop')
+    await project.getByRole('button').click()
+    await expect.poll(() => said.length).toBe(1)
+    for (const text of ['Geänderte Dateien: 2', 'Nicht hochgeladene Commits: 1', '.env', 'Hier arbeitet gerade: Checkout']) expect(said[0]).toContain(text)
+    await expect(project).toBeVisible()
+    await project.getByRole('button').click()
+    await expect(project).toHaveCount(0)
+  })
+
+  test('the name in commits stays', async ({ page }) => {
+    await open(page, 'code')
+    await expect(page.getByTestId('git-name')).toHaveValue('Mara')
+    await page.getByTestId('git-name').fill('Mara Beispiel')
+    await page.getByTestId('git-email').fill('no address')
+    await expect(page.getByTestId('git-save')).toBeDisabled()
+    await page.getByTestId('git-email').fill('mara@example.org')
+    await page.getByTestId('git-save').click()
+    await expect(page.getByTestId('git-save')).toBeDisabled()
+    await page.getByTestId('settings-nav-ai').click()
+    await page.getByTestId('settings-nav-code').click()
+    await expect(page.getByTestId('git-name')).toHaveValue('Mara Beispiel')
+    await expect(page.getByTestId('git-email')).toHaveValue('mara@example.org')
+  })
+})
+
+test.describe('K3, services and skills', () => {
+  test('a service with a sign in: find, connect, remove', async ({ page }) => {
+    dialogs(page)
+    await open(page, 'apps')
+    await expect(page.getByTestId('tool-mcp.linear')).toContainText('Verbunden')
+    await page.getByTestId('tools-search').fill('notion')
+    const notion = page.getByTestId('tool-mcp.notion')
+    await notion.getByTestId('tool-add').click()
+    await notion.getByTestId('app-connect-notion').click()
+    await expect(page.getByTestId('tools-installed').getByTestId('tool-mcp.notion')).toContainText('Verbunden', { timeout: 15_000 })
+    await shot(page, 'settings-apps')
+    await notion.getByTestId('tool-remove').click()
+    await expect(page.getByTestId('tools-installed').getByTestId('tool-mcp.notion')).toHaveCount(0)
+  })
+
+  test('a service with a key asks for it before it installs', async ({ page }) => {
+    await open(page, 'apps')
+    await page.getByTestId('tools-search').fill('postgres')
+    await page.getByTestId('tool-add').click()
+    await expect(page.getByTestId('tool-save')).toBeDisabled()
+    await page.getByTestId('tool-value-DATABASE_URI').fill('postgres://localhost/shop')
+    await page.getByTestId('tool-save').click()
+    await expect(page.getByTestId('tools-installed').getByTestId('tool-mcp.postgres')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('tool-mcp.postgres').getByTestId('tool-key')).toHaveText('Schlüssel ändern')
+  })
+
+  test('the suggested apps are the widget of the setup', async ({ page }) => {
+    await open(page, 'apps')
+    await page.getByTestId('work-open-accounts').click()
+    await expect(page.getByTestId('work-widget-accounts').getByTestId('app-linear')).toBeVisible()
+    await page.getByTestId('work-close-accounts').click()
+    await expect(page.getByTestId('work-open-accounts')).toBeVisible()
+  })
+
+  test('skills: find, add, remove, and pick the suggested ones', async ({ page }) => {
+    dialogs(page)
+    await open(page, 'skills')
+    await expect(page.getByTestId('tool-skill.code-review')).toContainText('Code Review')
+    await page.getByTestId('tools-search').fill('rezept')
+    await page.getByTestId('tool-skill.recipes').getByTestId('tool-add').click()
+    const recipes = page.getByTestId('tools-installed').getByTestId('tool-skill.recipes')
+    await expect(recipes).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('tools-catalog')).toContainText('Nichts Neues zu „rezept“ gefunden.')
+    await recipes.getByTestId('tool-remove').click()
+    await expect(recipes).toHaveCount(0)
+    await page.getByTestId('work-open-toolkit').click()
+    await page.getByRole('checkbox', { name: 'Tests zuerst' }).click()
+    await page.getByTestId('step-action').click()
+    await expect(page.getByTestId('tools-installed').getByTestId('tool-skill.test-first')).toBeVisible({ timeout: 15_000 })
+  })
+})
+
+test.describe("K4, the box's browser", () => {
+  test('take control, open the stream, hand it back', async ({ page }) => {
+    await open(page, 'browser')
+    await expect(page.getByTestId('browser-state')).toContainText('Läuft')
+    await page.getByTestId('browser-control').click()
+    await expect(page.getByTestId('box-browser-open')).toBeVisible()
+    await expect(page.getByText('Du steuerst.')).toBeVisible()
+    await page.getByTestId('browser-control').click()
+    await expect(page.getByTestId('box-browser-open')).toHaveCount(0)
+    await expect(page.getByTestId('browser-hand-back')).toHaveCount(0)
+  })
+
+  test('sign in to a suggested and to an own website; both stay on the list', async ({ page }) => {
+    await open(page, 'browser')
+    await page.getByTestId('work-open-browser').click()
+    await page.getByTestId('site-LinkedIn').getByRole('button').click()
+    await page.getByTestId('site-signed-in').click()
+    await page.getByTestId('site-new').fill('kein sinn')
+    await expect(page.getByTestId('site-add')).toBeDisabled()
+    await page.getByTestId('site-new').fill('app.example.com/login')
+    await page.getByTestId('site-add').click()
+    await page.getByTestId('site-Example').getByTestId('site-signed-in').click()
+    await page.getByTestId('step-action').click()
+    await page.getByTestId('work-open-browser').click()
+    for (const name of ['LinkedIn', 'Example']) await expect(page.getByTestId(`site-${name}`)).toContainText('Von dir angemeldet')
+    await shot(page, 'settings-browser')
+  })
+})

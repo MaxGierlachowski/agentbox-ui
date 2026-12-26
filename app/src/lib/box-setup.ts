@@ -3,9 +3,10 @@
 // column (components/setup/SetupCards.tsx) until it is done or put away. The chat with Ace (app/setup.tsx) and every
 // place that finishes a part call loadSetup(), so it is gone everywhere at once.
 import { useSyncExternalStore } from 'react'
+import { router } from 'expo-router'
 import { DEFAULT_PROJECT } from '@shared/types'
 import { boxGet, boxPost, type Onboarding, type SetupArea, type SetupId } from '@/lib/box-api'
-import { currentTarget } from '@/lib/connection'
+import { ApiError, currentTarget } from '@/lib/connection'
 import { useStore } from '@/lib/store'
 
 export type { SetupId }
@@ -18,7 +19,6 @@ export type Setup = { areas: SetupArea[]; onboarding: Onboarding | null }
 const NONE: SetupId[] = []
 let setup: Setup | null = null
 let cards = NONE
-let open: SetupId | null = null
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((l) => l())
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
@@ -33,27 +33,26 @@ export function useSetupCards() {
 }
 /** The same parts for Settings, whatever the board shows. */
 export const useOpenSetups = () => useSyncExternalStore(subscribe, () => cards)
-/** The part whose view is open. */
-export const useOpenSetup = () => useSyncExternalStore(subscribe, () => open)
-export const showSetup = (id: SetupId | null) => { open = id; changed() }
+/** Opens a part's page (app/step/[id].tsx); `instead` of the one that is shown. */
+export const showSetup = (id: SetupId, instead?: boolean) => router[instead ? 'replace' : 'push'](`/step/${id}`)
 
 /** Null when the box has no such setup, or cannot be reached. */
 export async function loadSetup(): Promise<Setup | null> {
   // A box before this feature answers 404.
   const [areas, onboarding] = await Promise.all([
     boxGet<SetupArea[]>('setup').catch(() => null),
-    boxGet<Onboarding>('onboarding/get').catch(() => null),
+    boxGet<Onboarding>('onboarding/get').catch((e) => (e instanceof ApiError && e.status === 404 ? null : setup?.onboarding ?? null)),
   ])
   if (!areas) return null
   setup = { areas: areas.filter((a) => SETUP_IDS.includes(a.id)), onboarding }
-  cards = setup.areas.filter((a) => a.card).map((a) => a.id)
+  // A box that cannot do the steps from here gets no cards for them.
+  cards = onboarding ? setup.areas.filter((a) => a.card).map((a) => a.id) : NONE
   changed()
   return setup
 }
 export function clearSetup() {
   setup = null
   cards = NONE
-  open = null
   changed()
 }
 /** Saves answers or progress. `completed` and `later` are added to what the box knows. */
@@ -65,7 +64,7 @@ export async function saveSetup(patch: Partial<Onboarding>) {
 export async function dismissSetup(id: SetupId) {
   await boxPost('setup/dismiss', { id })
   cards = cards.filter((c) => c !== id)
-  showSetup(null)
+  changed()
   loadSetup()
 }
 

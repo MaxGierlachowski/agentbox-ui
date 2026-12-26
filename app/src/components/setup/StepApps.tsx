@@ -109,7 +109,7 @@ export function StepApps({ onDone, onLater, action }: StepProps) {
 }
 
 /** Installed first where it is not there yet, then its page opens in the box's browser. */
-function Connector({ item, toolkit, reload, open, disabled, setOpen }: { item: CatalogHit; toolkit: ToolkitState; reload: () => Promise<unknown>; open: boolean; disabled: boolean; setOpen: (on: boolean) => void }) {
+export function Connector({ item, toolkit, reload, open, disabled, setOpen }: { item: CatalogHit; toolkit: ToolkitState; reload: () => Promise<unknown>; open: boolean; disabled: boolean; setOpen: (on: boolean) => void }) {
   const [problem, setProblem] = useState<string | null>(null)
   const brand = item.id.slice(4)
   const on = toolkit.connected.includes(item.id)
