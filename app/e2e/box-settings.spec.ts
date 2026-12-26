@@ -13,7 +13,6 @@ async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
     markdown: '# Who you are\nYou are Ace.\n',
     you: { name: '', about: '', language: 'German', timezone: 'Europe/Berlin' } as Record<string, unknown>,
     password: 'old password here',
-    restored: '',
     checks: [{ id: 'service.chrome', level: 'fail', message: 'Chrome: inactive' }, { id: 'network.exposure', level: 'ok', message: 'Only sshd face the network (TCP)' }],
     ...over,
   }
@@ -48,7 +47,7 @@ async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
         if (input().current !== box.password) return route.fulfill({ status: 400, json: { json: { code: 'BAD_REQUEST', message: 'The current password is wrong' } } })
         box.password = input().next as string
         return json({ ok: true })
-      case 'box/data/restore': box.restored = route.request().postData() ?? ''; return route.fulfill({ json: { failed: ['writer'] } })
+      case 'box/data/restore': return route.fulfill({ json: { failed: ['writer'] } })
       case 'box/system/info': return json({ version: '0.1.0-rc.15', hostname: 'home', startedAt: '2026-12-01T10:00:00.000Z', lanUrl: 'https://192.168.1.50:8443', certFingerprint: 'AA:BB:CC' })
       case 'box/system/doctor': return json({ checks: box.checks })
       case 'box/runs/list': return JSON.parse(searchParams.get('data') ?? '{}').json?.limit ? json([{ id: 'r1', title: 'Install 4 tools', status: 'succeeded', startedAt: '2026-12-01T10:00:00.000Z' }]) : route.fulfill({ status: 400, json: { json: { message: 'Input validation failed' } } })
@@ -138,16 +137,24 @@ test('K7: the owner of a self-hosted box changes the password; a wrong one says 
 
 test('K9: data goes out as a file and comes back; without Agentbox Cloud there is no template', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
-  const box = await selfHosted(page)
+  await selfHosted(page)
   await openSection(page, 'data')
   const download = page.waitForEvent('download')
   await page.getByTestId('data-download').click()
   expect((await download).url()).toMatch(/\/api\/box\/data\/download$/)
   const chooser = page.waitForEvent('filechooser')
   await page.getByTestId('data-restore-start').click()
+  // Playwright sees no file in a request of WebKit, so the page itself tells what it sends.
+  const sent = page.evaluate(() => new Promise<string>((resolve) => {
+    const send = window.fetch
+    window.fetch = (url, init) => {
+      if (init?.body instanceof File) void init.body.text().then(resolve)
+      return send(url, init)
+    }
+  }))
   await (await chooser).setFiles({ name: 'agentbox-home.tar.gz', mimeType: 'application/gzip', buffer: Buffer.from('archive') })
   await expect(page.getByTestId('data-restore')).toContainText('nur diese Assistenten nicht: writer')
-  expect(box.restored).toBe('archive')
+  expect(await sent).toBe('archive')
   await expect(page.getByTestId('data-template')).toHaveCount(0)
 })
 
