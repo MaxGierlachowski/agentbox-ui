@@ -2,8 +2,9 @@
 // app's documents directory. Read synchronously at startup and on navigation (the board, inbox and a
 // thread render from it in the first frame), written debounced after every fresh load or live event.
 // Bounded: the newest THREADS threads and AGENTS agent transcripts, the last MESSAGES messages each; media
-// files are capped by size (connection.ts). Removed on unpairing.
+// files are capped by size (connection.ts). Every account has its own space (a folder); removed with the account.
 import { Directory, File, Paths } from 'expo-file-system'
+import { hash } from './hash'
 
 const MESSAGES = 80
 const THREADS = 40
@@ -11,20 +12,22 @@ const AGENTS = 20
 
 type Entry<T> = { at: number; data: T }
 
-let dirRef: Directory | null = null
-const dir = () => {
-  if (!dirRef) {
-    dirRef = new Directory(Paths.document, 'hermes-cache')
-    if (!dirRef.exists) dirRef.create({ intermediates: true, idempotent: true })
+let space = 'none'
+/** The account whose data is read and written from now on. */
+export const setCacheSpace = (id: string) => { space = id }
+export const cacheSpace = () => space
+
+const dirs = new Map<string, Directory>()
+const dirOf = (id: string) => {
+  let d = dirs.get(id)
+  if (!d) {
+    d = new Directory(Paths.document, 'hermes-cache', id)
+    if (!d.exists) d.create({ intermediates: true, idempotent: true })
+    dirs.set(id, d)
   }
-  return dirRef
+  return d
 }
 
-const hash = (s: string) => {
-  let h1 = 0x811c9dc5, h2 = 0x01000193
-  for (let i = 0; i < s.length; i++) { h1 = Math.imul(h1 ^ s.charCodeAt(i), 16777619); h2 = Math.imul(h2 ^ s.charCodeAt(i), 2246822519) }
-  return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)
-}
 // board / inbox keep their names; per-chat and per-agent entries are hashed into a prefix family.
 const fileName = (key: string) => {
   const i = key.indexOf(':')
@@ -40,45 +43,52 @@ const remember = (key: string, e: Entry<unknown>) => {
   if (mem.size > MEM_MAX) mem.delete(mem.keys().next().value!)
 }
 
-/** Native: files are read on demand, nothing to load up front (web: cache.web.ts preloads IndexedDB). */
-export async function initCache() {}
+/**
+ * Native: files are read on demand, nothing to load up front (web: cache.web.ts preloads IndexedDB). Files
+ * from before there were accounts lie in the root and belong to no space: they go.
+ */
+export async function initCache() {
+  try {
+    for (const f of new Directory(Paths.document, 'hermes-cache').list()) if (f instanceof File) f.delete()
+  } catch { /* nothing cached yet */ }
+}
 
 export function readCache<T>(key: string): Entry<T> | null {
-  const m = mem.get(key)
+  const at = `${space}/${key}`
+  const m = mem.get(at)
   if (m) return m as Entry<T>
   try {
-    const f = new File(dir(), fileName(key))
+    const f = new File(dirOf(space), fileName(key))
     if (!f.exists) return null
     const e = JSON.parse(f.textSync()) as Entry<T>
-    remember(key, e)
+    remember(at, e)
     return e
   } catch { return null }
 }
 
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
-let generation = 0
 
 /** Stores data for a key: in memory at once, on disk after a short debounce (live events come in bursts). */
 export function writeCache<T>(key: string, data: T, delayMs = 400) {
   const e: Entry<T> = { at: Date.now(), data }
-  remember(key, e)
-  clearTimeout(timers.get(key))
-  const gen = generation
-  timers.set(key, setTimeout(() => {
-    timers.delete(key)
-    if (gen !== generation) return
+  const id = space
+  const at = `${id}/${key}`
+  remember(at, e)
+  clearTimeout(timers.get(at))
+  timers.set(at, setTimeout(() => {
+    timers.delete(at)
     try {
-      new File(dir(), fileName(key)).write(JSON.stringify(e))
-      if (key.includes(':')) prune(key.slice(0, key.indexOf(':')))
+      new File(dirOf(id), fileName(key)).write(JSON.stringify(e))
+      if (key.includes(':')) prune(id, key.slice(0, key.indexOf(':')))
     } catch { /* a full disk only costs the cache */ }
   }, delayMs))
 }
 
 /** Keeps the newest files of one family (thread-…, agents-…). */
-function prune(family: string) {
+function prune(id: string, family: string) {
   const keep = family === 'thread' ? THREADS : AGENTS
   try {
-    const files = dir().list().filter((f): f is File => f instanceof File && f.name.startsWith(`${family}-`))
+    const files = dirOf(id).list().filter((f): f is File => f instanceof File && f.name.startsWith(`${family}-`))
     if (files.length <= keep) return
     files
       .map((f) => ({ f, t: f.modificationTime ?? 0 }))
@@ -91,12 +101,11 @@ function prune(family: string) {
 /** The last MESSAGES messages of a thread are enough to render it at once; the rest comes from the backend. */
 export const trimMessages = <T,>(messages: T[]) => (messages.length > MESSAGES ? messages.slice(-MESSAGES) : messages)
 
-/** Unpairing: everything this backend showed goes. */
-export function clearCache() {
-  generation++
-  timers.forEach(clearTimeout)
-  timers.clear()
-  mem.clear()
-  try { dir().delete() } catch { /* nothing cached */ }
-  dirRef = null
+/** Everything cached for one account goes (default: the open one). */
+export function clearCache(id = space) {
+  const mine = (key: string) => key.startsWith(`${id}/`)
+  for (const [key, timer] of timers) if (mine(key)) { clearTimeout(timer); timers.delete(key) }
+  for (const key of [...mem.keys()]) if (mine(key)) mem.delete(key)
+  try { dirOf(id).delete() } catch { /* nothing cached */ }
+  dirs.delete(id)
 }

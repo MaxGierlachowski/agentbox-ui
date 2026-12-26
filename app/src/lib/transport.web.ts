@@ -16,6 +16,7 @@ import { followEvents } from '@shared/live-stream'
 import type { Backend, ConnectionPath } from './connection'
 import { invoke, isDesktop, localBackend } from './desktop.web'
 import { parsePageConfig, type PageConfig } from './page-config'
+import { upsertAccount, type Account } from './accounts'
 import { webDeviceName } from './device-name'
 
 /** base: path prefix of the backend behind a reverse proxy (e.g. /hermes on an agentbox), see connection.ts. */
@@ -28,6 +29,7 @@ export const pageConfig: PageConfig | null = typeof document === 'undefined' || 
 const originBase = () => new URL('.', document.baseURI).href.replace(/\/$/, '')
 
 const KEY = 'hermes-ui.target'
+const ACCOUNTS_KEY = 'hermes-ui.accounts'
 
 class TransportError extends Error {
   constructor(message: string, readonly kind: 'network' | 'timeout' | 'aborted' = 'network') { super(message) }
@@ -79,7 +81,17 @@ export async function activeTarget(): Promise<Target | null> {
   return saved
 }
 
-export const rememberTarget = (t: Target) => secretSet(KEY, JSON.stringify(t))
+// The page's own backend needs no saved choice: it is where activeTarget ends without one.
+export const rememberTarget = (t: Target) => (t.kind === 'origin' ? secretDelete(KEY) : secretSet(KEY, JSON.stringify(t)))
+
+/** The accounts of this browser or desktop app; a page served by a backend always has that backend's. */
+export async function loadAccounts(): Promise<Account[]> {
+  let saved: Account[] = []
+  try { saved = JSON.parse((await secretGet(ACCOUNTS_KEY)) || '[]') } catch { /* none yet */ }
+  return !pageConfig || saved.some((a) => a.target.kind === 'origin') ? saved : upsertAccount(saved, { kind: 'origin' }, location.hostname)
+}
+export const saveAccounts = (accounts: Account[]) => secretSet(ACCOUNTS_KEY, JSON.stringify(accounts))
+
 export async function forgetTarget() {
   await secretDelete(KEY)
   // Desktop: stop the built-in backend too, or the next start would connect to it again.
@@ -179,9 +191,12 @@ const loadIrohFetch = () => (irohModule ??= new Promise((resolve, reject) => {
   document.head.appendChild(s)
 }))
 const IROH_ORIGIN = 'https://agentbox-ui.iroh'
+let opens = 0
 let iroh: Awaited<ReturnType<IrohFetchModule['createIrohFetch']>> | null = null
 
 export async function openTransport(target: Target, timeoutMs: number): Promise<Backend> {
+  const turn = ++opens
+  await closeTransport()
   if (target.kind === 'origin') {
     const base = originBase()
     return new HttpBackend(base, null, (u, i) => fetch(u, { ...i, credentials: 'same-origin' }), new URL(base).host, { endpointId: base })
@@ -190,14 +205,15 @@ export async function openTransport(target: Target, timeoutMs: number): Promise<
     const base = target.baseUrl.replace(/\/$/, '')
     return new HttpBackend(base, target.token, (u, i) => fetch(u, i), 'HTTP · 127.0.0.1', { endpointId: base })
   }
-  await closeTransport()
   const { createIrohFetch } = await loadIrohFetch()
-  iroh = await createIrohFetch({
+  const client = await createIrohFetch({
     backends: { [IROH_ORIGIN]: target.relayUrl ? { endpointId: target.endpointId, relayUrl: target.relayUrl } : target.endpointId },
     persistIdentity: true, // stable device id: the gateway's allow-list knows this device
     connectTimeout: timeoutMs,
   })
-  const client = iroh
+  // Another account was opened meanwhile: two clients with one identity would fight over the relay.
+  if (turn !== opens) { await client.close().catch(() => {}); throw new TransportError('superseded', 'aborted') }
+  iroh = client
   return new HttpBackend(IROH_ORIGIN, null, client.fetch.bind(client), client.endpointId, { endpointId: target.endpointId, relayUrl: target.relayUrl }, (p) => client.objectUrl(IROH_ORIGIN + p))
 }
 

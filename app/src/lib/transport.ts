@@ -3,11 +3,13 @@
 //
 // Stored in the platform keystore (expo-secure-store → Android Keystore / iOS Keychain):
 //   - the gateway (endpoint id + relay hint) this app is paired with,
+//   - the accounts: every gateway it is paired with (accounts.ts), the one above is the open one,
 //   - this device's iroh secret key, so its endpoint id (what the gateway allow-lists) never changes.
 import * as SecureStore from 'expo-secure-store'
 import { IrohBackend, IrohError } from 'expo-iroh'
 import { Platform } from 'react-native'
 import type { Backend } from './connection'
+import type { Account } from './accounts'
 import { nativeDeviceName } from './device-name'
 
 /** Where the backend is. Native apps only reach it over iroh. */
@@ -17,6 +19,7 @@ export type Target = { kind?: 'iroh'; endpointId: string; relayUrl?: string; bas
 export const pageConfig = null as import('./page-config').PageConfig | null
 
 const GATEWAY_KEY = 'hermes-ui.gateway'
+const ACCOUNTS_KEY = 'hermes-ui.accounts'
 const SECRET_KEY = 'hermes-ui.iroh-secret-key'
 
 export async function savedTarget(): Promise<Target | null> {
@@ -31,6 +34,11 @@ export async function rememberTarget(target: Target) {
 export async function forgetTarget() {
   await SecureStore.deleteItemAsync(GATEWAY_KEY)
 }
+
+export async function loadAccounts(): Promise<Account[]> {
+  try { return JSON.parse((await SecureStore.getItemAsync(ACCOUNTS_KEY)) || '[]') } catch { return [] }
+}
+export const saveAccounts = (accounts: Account[]) => SecureStore.setItemAsync(ACCOUNTS_KEY, JSON.stringify(accounts))
 
 /** Creates the endpoint (with the stored identity) and dials the gateway. */
 export async function openTransport(target: Target, timeoutMs: number): Promise<Backend> {

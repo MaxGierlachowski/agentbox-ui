@@ -53,6 +53,11 @@ test('Push: native tokens need FCM config; with it they get notifications and ar
   assert.equal(await push.notify({ category: 'done', source: 'hermes', title: 'Fertig', body: 'ok', tag: 't', url: '#/board' }), 1);
   assert.ok(calls.some((c) => c.url.includes('messages:send') && c.init.body.includes('b'.repeat(40))));
 
+  // An app with several accounts names this backend; the push says which one it is from.
+  push.subscribeNative('dev-1', 'Android · Agentbox app', { token: 'c'.repeat(40), account: 'k3x9' });
+  await push.notify({ category: 'done', source: 'hermes', title: 'Fertig', body: 'ok', url: '#/board/s1' });
+  assert.equal(JSON.parse(calls.at(-1).init.body).message.data.url, '#/board/s1?account=k3x9');
+
   answer = fakeFetch(404, { error: { details: [{ errorCode: 'UNREGISTERED' }] } }).fn;
   assert.equal(await push.notify({ category: 'done', source: 'hermes', title: 'Fertig', body: 'ok' }), 0);
   assert.equal(push.subs.length, 0);

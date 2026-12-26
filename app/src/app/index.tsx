@@ -32,6 +32,7 @@ import { useBoardFilter } from '@/lib/places'
 import { SnoozedFilter } from '@/components/snooze/Snooze'
 import { ArchiveAllButton, ArchivedFilter, openItemActions } from '@/components/archive/Archive'
 import { layoutFor, showNewChat, showSearch, showSettings, showThread } from '@/lib/nav'
+import { OtherAccounts } from '@/components/settings/AccountsSection'
 import { DesktopHome } from '@/components/desktop/DesktopHome'
 import { Tour } from '@/components/Tour'
 import { tourTarget } from '@/lib/tour'
@@ -251,7 +252,8 @@ function Offline() {
           : error || ''}
       </Text>
       <Button onPress={() => bootstrap()}><Text>{t('Erneut verbinden')}</Text></Button>
-      <Button variant="outline" onPress={() => router.push('/pair')}><Text>{t('Neu koppeln')}</Text></Button>
+      <Button variant="outline" onPress={() => router.push({ pathname: '/pair', params: { add: '1' } })}><Text>{t('Neu koppeln')}</Text></Button>
+      <OtherAccounts />
     </View>
   )
 }
@@ -265,6 +267,8 @@ function useSeenTabs(tab: Tab) {
 
 export default function Home() {
   const auth = useStore((s) => s.auth)
+  // Another account starts with fresh screens: their loaded lists and filters belong to the one before.
+  const account = useStore((s) => s.account)
   const tab = useStore((s) => s.tab)
   const seen = useSeenTabs(tab)
   const hydrated = useStore((s) => s.hydrated)
@@ -274,7 +278,7 @@ export default function Home() {
   if (auth === 'unpaired') return <Redirect href={(demoArgHref() ?? '/pair') as Href} />
   // With a cached board the app shows it at once, also while connecting or offline.
   const content = auth === 'ok' || (hydrated && (auth === 'connecting' || auth === 'offline'))
-  if (layout === 'desktop' && content) return <DesktopHome />
+  if (layout === 'desktop' && content) return <DesktopHome key={account} />
   // Desktop without data yet: the connection state alone, centred (no phone header or tab bar).
   if (layout === 'desktop') {
     return (
@@ -295,7 +299,7 @@ export default function Home() {
         // Every home tab stays mounted: switching keeps each one's scroll position. A hidden tab is pre-rendered
         // at idle priority and paused (<Activity> in TabPage); its effects (the library loads its data) start
         // when it is first shown. Plugin tabs mount on their first visit.
-        <TabArea>
+        <TabArea key={account}>
           <TabPage id="board" hidden={tab !== 'board'}>{layout === 'tablet' ? <TwoColumnBoard /> : <Board />}</TabPage>
           {/* The Chat tab (ADR 0022): its threads open as screens (/thread/<id>), full screen like any chat. */}
           <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>

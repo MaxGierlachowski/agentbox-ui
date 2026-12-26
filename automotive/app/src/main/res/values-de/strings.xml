@@ -44,7 +44,8 @@
   <string name="send">Senden</string>
   <string name="approve">Einmal erlauben</string>
   <string name="deny">Ablehnen</string>
-  <string name="unpair">Auto entkoppeln</string>
+  <string name="unpair">Diesen Account entfernen</string>
+  <string name="account_add">Account hinzufügen</string>
   <string name="back">Zurück</string>
   <string name="refresh">Aktualisieren</string>
   <string name="driving_hint">Während der Fahrt steckt Agentbox in der Medien App: Briefing, Antworten und Neuer Chat per Stimme.</string>

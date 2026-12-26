@@ -128,16 +128,17 @@ export class Push {
 
   /**
    * Native app token (FCM). Stored like a Web Push subscription with kind 'fcm'; the endpoint key
-   * `fcm:<token>` keeps one entry per app install. Throws 501 when the backend has no FCM config.
+   * `fcm:<token>` keeps one entry per app install. `account`: what the app calls this backend, one of
+   * several it may know; its pushes carry it, so a tap opens the right one. Throws 501 when the backend has no FCM config.
    */
-  subscribeNative(deviceKey, deviceName, { token, kind = 'fcm', platform = 'android' } = {}, settings) {
+  subscribeNative(deviceKey, deviceName, { token, kind = 'fcm', platform = 'android', account } = {}, settings) {
     if (kind !== 'fcm') throw Object.assign(new Error(`native push kind ${kind} is not supported`), { status: 400 });
     if (!this.fcm) throw Object.assign(new Error('native push not configured (AGENTBOX_UI_FCM_SERVICE_ACCOUNT)'), { status: 501 });
     if (typeof token !== 'string' || token.length < 20 || token.length > 4096) throw Object.assign(new Error('invalid push token'), { status: 400 });
     const endpoint = `fcm:${token}`;
     const prev = this.subs.find((s) => s.endpoint === endpoint);
     this.subs = this.subs.filter((s) => s.endpoint !== endpoint && !(isNative(s) && s.deviceKey === deviceKey));
-    const entry = { kind: 'fcm', endpoint, token, platform: String(platform).slice(0, 16), deviceKey, deviceName: String(deviceName || '').slice(0, 60), createdAt: prev?.createdAt || Date.now(), settings: cleanSettings(settings, prev?.settings) };
+    const entry = { kind: 'fcm', endpoint, token, platform: String(platform).slice(0, 16), ...(/^[a-z0-9]{1,32}$/.test(account || '') ? { account } : {}), deviceKey, deviceName: String(deviceName || '').slice(0, 60), createdAt: prev?.createdAt || Date.now(), settings: cleanSettings(settings, prev?.settings) };
     this.subs.push(entry);
     this.save();
     return { endpoint, settings: entry.settings };
@@ -175,7 +176,7 @@ export class Push {
   async sendOne(sub, ev) {
     if (isNative(sub)) {
       if (!this.fcm) return false;
-      const r = await this.fcm.send(sub.token, { title: ev.title, body: ev.body, tag: ev.tag, url: ev.url, badge: ev.badge ?? null }, { urgent: ev.category === 'approval' || !!ev.urgent, ttl: ev.ttl ?? 3600 });
+      const r = await this.fcm.send(sub.token, { title: ev.title, body: ev.body, tag: ev.tag, url: sub.account && ev.url ? `${ev.url}?account=${sub.account}` : ev.url, badge: ev.badge ?? null }, { urgent: ev.category === 'approval' || !!ev.urgent, ttl: ev.ttl ?? 3600 });
       if (r === 'gone') {
         this.subs = this.subs.filter((s) => s.endpoint !== sub.endpoint);
         this.save();
