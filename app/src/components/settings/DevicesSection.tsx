@@ -58,9 +58,9 @@ export function DevicesSection() {
     }
     const r = await removeDevice(c.device.id)
     if (r.self) {
-      // This device is gone: forget the backend and show the pairing screen.
+      // This device is gone: forget the backend; the next account opens, or the pairing screen.
       await unpair()
-      router.replace('/pair')
+      router.replace('/')
       return
     }
     setDevices(r.devices)

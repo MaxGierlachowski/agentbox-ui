@@ -42,7 +42,7 @@ import { PluginTab } from '@/components/plugins/PluginTab'
 import { PluginDetail } from '@/components/plugins/PluginDetail'
 import { groupSessions } from '@/lib/board'
 import { useBoardFilter } from '@/lib/places'
-import { closePluginItem, closeSettings, closeThread, hasLayer, setOverlay, setPane, showNewChat, showSearch, showSettings, showTab, showThread, useNav } from '@/lib/nav'
+import { closePluginItem, closeSettings, closeThread, hasLayer, openAccount, setOverlay, setPane, showNewChat, showSearch, showSettings, showTab, showThread, useNav } from '@/lib/nav'
 import { SettingsShell } from '@/components/settings/SettingsShell'
 import { isWebDesktop as D, useKeydown, useSplitResize } from '@/lib/web-input'
 import { isDesktop, isMac, onShellAction } from '@/lib/desktop'
@@ -180,6 +180,7 @@ function Overlay() {
               else if (id === 'settings') showSettings()
               else if (id === 'projects') showSettings('projects')
               else if (id.startsWith('project:')) { showTab('board'); setPrefs({ project: id.slice(8) }) }
+              else if (id.startsWith('account:')) openAccount(id.slice(8))
             }}
           />
         </View>

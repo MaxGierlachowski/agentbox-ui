@@ -1,6 +1,24 @@
 // English translations of the UI strings. The German source strings are the keys (used by web and mobile).
 
 export const EN: Record<string, string> = {
+  // Settings → Accounts (components/settings/AccountsSection.tsx)
+  'Zwischen deinen Agentboxen wechseln': 'Switch between your Agentboxes',
+  'Accounts': 'Accounts',
+  'Deine Accounts': 'Your accounts',
+  'Tippe auf einen Account, um zu wechseln.': 'Tap an account to switch to it.',
+  'Account hinzufügen': 'Add account',
+  'Verbinde eine weitere Agentbox. Die anderen Accounts bleiben angemeldet.': 'Connect another Agentbox. The other accounts stay signed in.',
+  'Account entfernen?': 'Remove account?',
+  '„{name}“ verschwindet nur von diesem Gerät. Auf der Agentbox bleibt alles, wie es ist.': '"{name}" only goes from this device. On the Agentbox everything stays as it is.',
+  '{name}, aktiv': '{name}, active',
+  'Zu {name} wechseln': 'Switch to {name}',
+  'Diese Seite': 'This page',
+  'Account umbenennen': 'Rename account',
+  'Der Name gilt nur auf diesem Gerät.': 'The name is only for this device.',
+  'Account wechseln?': 'Switch account?',
+  'Wechseln': 'Switch',
+  'Name, z. B. Arbeit (optional)': 'Name, e.g. Work (optional)',
+  'Öffne auf der anderen Agentbox Einstellungen → Geräte, kopple ein neues Gerät und scanne den Code oder füge den Link hier ein.': 'On the other Agentbox, open Settings → Devices, pair a new device, then scan the code or paste the link here.',
   // Settings → Usage (components/settings/UsageSection.tsx)
   'Was dein Assistent zu festen Zeiten erledigt': 'What your assistant does at set times',
   'Alle {n} Minuten': 'Every {n} minutes',

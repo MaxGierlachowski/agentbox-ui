@@ -6,9 +6,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { DEFAULT_PROJECT, type AgentInfo, type MemoryChange, type MemoryView, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type Automation, type AutomationOp, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SpendMonth, type SystemBotStatus, type Tab as TabId, type ThreadMessage, type UsageView } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
-import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, forgetGateway, getBackend, isNetworkError, pruneMedia, rememberGateway, setDemoBackend, Unauthorized, type Target } from './connection'
-import { clearCache, initCache, readCache, trimMessages, writeCache } from './cache'
-import { appInBackground, notifyInboxItem } from './notify'
+import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, disconnect, forgetGateway, getBackend, isNetworkError, loadAccounts, pruneMedia, rememberGateway, saveAccounts, setDemoBackend, Superseded, Unauthorized, type Target } from './connection'
+import { accountId, cleanName, upsertAccount, type Account } from './accounts'
+import { clearCache, initCache, readCache, setCacheSpace, trimMessages, writeCache } from './cache'
+import { appInBackground, notifyInboxItem, syncRemotePush } from './notify'
 import { wantsNotification } from './push-settings'
 import { atTime, lang, t } from './i18n'
 import { track as trackEvent } from './analytics'
@@ -31,6 +32,9 @@ export type Tab = TabId
 
 type State = {
   auth: Auth
+  /** The Agentboxes this device is signed in to (ADR 0049), and the open one (null: none, or the demo). */
+  accounts: Account[]
+  account: string | null
   error: string | null
   sessions: Record<string, Session>
   gateway: boolean
@@ -115,23 +119,15 @@ const NO_QUICK: QuickState = { items: {}, cards: {}, nextCursor: null, loaded: f
 type BoardArchive = { items: Record<string, Session>; count: number; loaded: boolean }
 const NO_ARCHIVE: BoardArchive = { items: {}, count: 0, loaded: false }
 
-let state: State = {
-  auth: 'unknown',
-  error: null,
+/** What belongs to the open account: another one starts without it (leave). */
+const BLANK = {
   sessions: {},
   gateway: false,
   live: false,
-  days: 0,
-  system: false,
-  showSnoozed: false,
-  showArchived: false,
-  showQuickSnoozed: false,
-  showBoardArchived: false,
   boardArchive: NO_ARCHIVE,
   nextCursor: null,
   loadingMore: false,
   tab: 'board',
-  column: 'doing',
   openId: null,
   messages: [],
   loadingThread: false,
@@ -142,8 +138,6 @@ let state: State = {
   pendingFirst: null,
   inbox: { open: [], items: [], unread: 0, loaded: false, agentSources: [] },
   inboxFocus: null,
-  toasts: [],
-  syncing: 0,
   boardAt: null,
   hydrated: false,
   demo: false,
@@ -160,6 +154,23 @@ let state: State = {
   kanban: null,
   routines: null,
   kanbanActive: null,
+} satisfies Partial<State>
+
+let state: State = {
+  ...BLANK,
+  auth: 'unknown',
+  accounts: [],
+  account: null,
+  error: null,
+  days: 0,
+  system: false,
+  showSnoozed: false,
+  showArchived: false,
+  showQuickSnoozed: false,
+  showBoardArchived: false,
+  column: 'doing',
+  toasts: [],
+  syncing: 0,
   inboxView: 'verlauf',
 }
 const listeners = new Set<() => void>()
@@ -195,6 +206,7 @@ export function toastAction(text: string, kind: 'info' | 'error' | 'success', ac
 export const dismissToast = (id?: number) => set((s) => ({ toasts: id == null ? [] : s.toasts.filter((x) => x.id !== id) }))
 
 const handle = (err: unknown, quiet = false) => {
+  if (err instanceof Superseded) return
   // Served by the backend: not signed in (any more) → the sign-in on the pairing screen.
   if (err instanceof Unauthorized) { set({ auth: currentTarget()?.kind === 'origin' ? 'unpaired' : 'refused' }); return }
   // A background refresh that cannot reach the backend keeps what is on screen; the header says offline.
@@ -229,36 +241,151 @@ const persistInbox = () => { const { loaded: _, ...rest } = state.inbox; writeCa
 const threadKey = (id: string) => `thread:${id}`
 const persistThread = (id: string, messages: ThreadMessage[]) => writeCache(threadKey(id), trimMessages(messages.filter((m) => !m.live)))
 
+// ---------- accounts (ADR 0049) ----------
+/** Leaves the open account: nothing of it stays on screen, and nothing it still sends arrives. */
+function leave() {
+  boots++
+  clearTimeout(retryTimer)
+  clearTimeout(reloadTimer)
+  stopEvents()
+  if (state.demo) { setDemoBackend(null); clearCache() }
+  else if (state.account) savePlace()
+  disconnect()
+  emitLibraryEvent({ rev: -1, reason: 'reset' })
+  generation++
+  paged = false
+  loadedThread = null
+  archiving.clear()
+  quickIds.clear()
+  set({ ...BLANK, account: null })
+}
+
+/** The account behind `target` is the open one from now on; one this device does not know yet joins the list. */
+async function enter(target: Target, name?: string) {
+  await initCache()
+  const known = await loadAccounts()
+  const accounts = upsertAccount(known, target, name)
+  if (JSON.stringify(accounts) !== JSON.stringify(known)) await saveAccounts(accounts)
+  set({ accounts })
+  show(accountId(target))
+}
+
+/** The account's project and label filter, and its board as it was last seen. */
+function show(id: string) {
+  setCacheSpace(id)
+  const place = readCache<Pick<State, 'project' | 'labelFilter'>>('place')
+  set({ account: id, ...place?.data })
+  if (!state.hydrated) hydrate()
+}
+
+export async function switchAccount(id: string) {
+  const next = state.accounts.find((a) => a.id === id)
+  if (!next || id === state.account) return
+  leave()
+  set({ auth: 'connecting', error: null })
+  show(id)
+  await rememberGateway(next.target)
+  savePrefs()
+  await bootstrap()
+}
+
+export async function renameAccount(id: string, name: string) {
+  const accounts = state.accounts.map((a) => (a.id === id ? { ...a, name: cleanName(name) || a.name } : a))
+  set({ accounts })
+  await saveAccounts(accounts)
+}
+
+/** Forgets an account on this device. The open one: the next account opens, without one the pairing screen. */
+export async function removeAccount(id: string) {
+  const gone = state.accounts.find((a) => a.id === id)
+  if (!gone) return
+  const accounts = state.accounts.filter((a) => a.id !== id)
+  if (id !== state.account) {
+    clearCache(id)
+    set({ accounts })
+    await saveAccounts(accounts)
+    return
+  }
+  // Served by the backend: sign out (the device cookie is revoked and cleared).
+  if (gone.target.kind === 'origin') await api('/api/logout', { method: 'POST' }).catch(() => {})
+  leave()
+  clearCache()
+  clearMedia()
+  set({ accounts, auth: 'connecting', error: null })
+  await saveAccounts(accounts)
+  // Forgetting also stops the desktop app's own backend: only when that is the account that goes.
+  if (!accounts.length || gone.target.kind === 'http') await forgetGateway()
+  if (!accounts.length) { set({ auth: 'unpaired' }); return }
+  await rememberGateway(accounts[0].target)
+  await bootstrap()
+}
+
+/** Without a sign-in of its own: the backend has to answer before it is remembered. */
+const reachable = () => api('/api/sessions?limit=1')
+
+/** Signs in to `target` next to the accounts there are; when that fails, the account from before opens again. */
+async function addAccount(target: Target, name: string | undefined, signIn: () => Promise<unknown>) {
+  // The app can start with a pairing link: the account from before is not open yet, maybe not even noted.
+  await loadPrefs()
+  const before = await activeTarget()
+  if (before && !state.account) await enter(before)
+  leave()
+  set({ auth: 'connecting', error: null })
+  const boot = boots
+  try {
+    await connect(target)
+    await signIn()
+    await rememberGateway(target)
+    await enter(target, name)
+    savePrefs()
+    await start()
+  } catch (err) {
+    if (boot === boots) {
+      leave()
+      if (before) bootstrap()
+      else set({ auth: 'unpaired', error: err instanceof Error ? err.message : String(err) })
+    }
+    throw err
+  }
+}
+
 // ---------- startup and pairing ----------
+let boots = 0 // bumped by every start and by leave(): an earlier start that is still waiting ends there
 let prefsLoaded = false
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 // Startup marks (DevTools → Performance, scripts/measure-ui.mjs): where the cold start goes.
 const mark = (name: string) => { try { globalThis.performance?.mark?.(`hk:${name}`) } catch { /* not supported */ } }
 
+async function loadPrefs() {
+  if (prefsLoaded) return
+  // `window` replaced `days` (0.5.1): the old default of 3 days must not stick as a filter.
+  const { window, system, column, showSnoozed, showArchived, showQuickSnoozed, showBoardArchived, project, labelFilter } = JSON.parse((await AsyncStorage.getItem('hk_prefs')) || '{}') as { window?: number; system?: boolean; column?: Column; showSnoozed?: boolean; showArchived?: boolean; showQuickSnoozed?: boolean; showBoardArchived?: boolean; project?: string; labelFilter?: string[] }
+  const prefs = { ...(window != null && { days: window }), ...(system != null && { system }), ...(column && { column }), showSnoozed: !!showSnoozed, showArchived: !!showArchived, showQuickSnoozed: !!showQuickSnoozed, showBoardArchived: !!showBoardArchived, project: project || DEFAULT_PROJECT, labelFilter: Array.isArray(labelFilter) ? labelFilter : [] }
+  set(prefs)
+  columnChosen = !!prefs.column
+  prefsLoaded = true
+}
+
 export async function bootstrap() {
   mark('bootstrap')
   clearTimeout(retryTimer)
-  if (!prefsLoaded) {
-    // `window` replaced `days` (0.5.1): the old default of 3 days must not stick as a filter.
-    const { window, system, column, showSnoozed, showArchived, showQuickSnoozed, showBoardArchived, project, labelFilter } = JSON.parse((await AsyncStorage.getItem('hk_prefs')) || '{}') as { window?: number; system?: boolean; column?: Column; showSnoozed?: boolean; showArchived?: boolean; showQuickSnoozed?: boolean; showBoardArchived?: boolean; project?: string; labelFilter?: string[] }
-    const prefs = { ...(window != null && { days: window }), ...(system != null && { system }), ...(column && { column }), showSnoozed: !!showSnoozed, showArchived: !!showArchived, showQuickSnoozed: !!showQuickSnoozed, showBoardArchived: !!showBoardArchived, project: project || DEFAULT_PROJECT, labelFilter: Array.isArray(labelFilter) ? labelFilter : [] }
-    set(prefs)
-    columnChosen = !!prefs.column
-    prefsLoaded = true
-  }
+  const boot = ++boots
+  await loadPrefs()
   if (state.demo) return
   mark('prefs')
   await initCache()
   mark('cache')
   const gw = await activeTarget()
   mark('target')
-  // Not paired: nothing cached is worth keeping (e.g. what a demo left behind).
-  if (!gw) { clearCache(); set({ auth: 'unpaired' }); return }
-  if (!state.hydrated) hydrate()
+  if (boot !== boots) return
+  if (!gw) { set({ auth: 'unpaired', accounts: await loadAccounts() }); return }
+  if (state.account !== accountId(gw)) await enter(gw)
+  if (boot !== boots) return
   set({ auth: 'connecting', error: null })
   try {
     await track((async () => { await connect(gw); await start() })())
   } catch (err) {
+    if (boot !== boots) return
     const refused = err instanceof Unauthorized
     // Served by the backend and not signed in (yet): the sign-in on the pairing screen (pair.tsx).
     if (refused && gw.kind === 'origin') { set({ auth: 'unpaired', error: null }); return }
@@ -273,38 +400,22 @@ export async function bootstrap() {
  * gateway. With base (an agentbox: base=/hermes) the code is redeemed at {base}/api/pair/redeem, which
  * the agentbox answers, and the app talks to {base}/api/… from then on.
  */
-export async function pair(link: string) {
+export async function pair(link: string, name?: string) {
   const p = parsePairingLink(link)
   if (!p) throw new Error(t('Das ist kein Kopplungslink (#iroh=…).'))
   if (state.demo) await exitDemo()
-  set({ auth: 'connecting', error: null })
   const gateway: Target = { endpointId: p.endpointId, relayUrl: p.relayUrl, ...(p.base ? { base: p.base } : {}) }
-  try {
-    await connect(gateway)
-    if (p.code) await api('/api/pair/redeem', { method: 'POST', json: { code: p.code, name: deviceName() }, timeoutMs: 30_000 })
-    await rememberGateway(gateway)
-    await start()
-    toast(t('Gerät gekoppelt'), 'success')
-    trackEvent('server_paired')
-  } catch (err) {
-    set({ auth: 'unpaired', error: err instanceof Error ? err.message : String(err) })
-    throw err
-  }
+  await addAccount(gateway, name, () => (p.code
+    ? api('/api/pair/redeem', { method: 'POST', json: { code: p.code, name: deviceName() }, timeoutMs: 30_000 })
+    : reachable()))
+  toast(t('Gerät gekoppelt'), 'success')
+  trackEvent('server_paired')
 }
 
 /** Desktop / web: a backend on this machine, reached over plain HTTP with its token (no iroh). */
-export async function connectLocal(baseUrl: string, token: string) {
+export async function connectLocal(baseUrl: string, token: string, name?: string) {
   if (state.demo) await exitDemo()
-  set({ auth: 'connecting', error: null })
-  const target: Target = { kind: 'http', baseUrl: baseUrl.replace(/\/$/, ''), token }
-  try {
-    await connect(target)
-    await rememberGateway(target)
-    await start()
-  } catch (err) {
-    set({ auth: 'unpaired', error: err instanceof Error ? err.message : String(err) })
-    throw err
-  }
+  await addAccount({ kind: 'http', baseUrl: baseUrl.replace(/\/$/, ''), token }, name, reachable)
 }
 
 /**
@@ -313,13 +424,9 @@ export async function connectLocal(baseUrl: string, token: string) {
  */
 export async function signInHere(token: string) {
   if (state.demo) await exitDemo()
-  set({ auth: 'connecting', error: null })
   try {
-    await connect({ kind: 'origin' })
-    await api('/api/login', { method: 'POST', json: { token, name: deviceName() } })
-    await start()
+    await addAccount({ kind: 'origin' }, undefined, () => api('/api/login', { method: 'POST', json: { token, name: deviceName() } }))
   } catch (err) {
-    set({ auth: 'unpaired', error: null })
     throw err instanceof Unauthorized ? new Error(t('Token falsch')) : err
   }
 }
@@ -328,35 +435,24 @@ export async function signInHere(token: string) {
 export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
   // The sample data is no part of the start bundle: nobody with a backend needs it.
   const { DemoBackend } = await import('./demo')
-  clearTimeout(retryTimer)
-  stopEvents()
+  leave()
+  setCacheSpace('demo')
   clearCache()
   setDemoBackend(new DemoBackend(opts))
-  emitLibraryEvent({ rev: -1, reason: 'reset' })
-  set({ demo: true, auth: 'connecting', error: null, sessions: {}, openId: null, messages: [], hydrated: false, boardAt: null, plugins: [], tab: 'board', quick: NO_QUICK, boardArchive: NO_ARCHIVE })
+  set({ demo: true, auth: 'connecting', error: null })
   trackEvent('demo_started')
   await start()
 }
 
 export async function exitDemo() {
-  stopEvents()
-  setDemoBackend(null)
-  emitLibraryEvent({ rev: -1, reason: 'reset' })
-  clearCache()
+  leave()
   clearMedia()
-  set({ demo: false, auth: 'unpaired', sessions: {}, openId: null, messages: [], streaming: null, hydrated: false, boardAt: null, inbox: { ...state.inbox, open: [], items: [], unread: 0, loaded: false }, plugins: [], tab: 'board', quick: NO_QUICK, boardArchive: NO_ARCHIVE })
+  set({ auth: 'unpaired', accounts: await loadAccounts() })
 }
 
 export async function unpair() {
   if (state.demo) return exitDemo()
-  // Served by the backend: sign out (the device cookie is revoked and cleared).
-  if ((await activeTarget())?.kind === 'origin') await api('/api/logout', { method: 'POST' }).catch(() => {})
-  stopEvents()
-  await forgetGateway()
-  emitLibraryEvent({ rev: -1, reason: 'reset' })
-  clearCache()
-  clearMedia()
-  set({ auth: 'unpaired', sessions: {}, openId: null, messages: [], hydrated: false, boardAt: null, inbox: { ...state.inbox, open: [], items: [], unread: 0, loaded: false }, plugins: [], tab: 'board', quick: NO_QUICK, boardArchive: NO_ARCHIVE })
+  if (state.account) await removeAccount(state.account)
 }
 
 async function start() {
@@ -371,6 +467,7 @@ async function start() {
   loadInbox()
   loadPlugins()
   setTimeout(pruneMedia, 5000)
+  if (!state.demo) syncRemotePush()
 }
 
 // ---------- loading ----------
@@ -430,13 +527,19 @@ function pickColumn(sessions: Session[]) {
 }
 
 let columnChosen = false
+/** Project and label filter belong to an account: back there, they are as they were (show). */
+const savePlace = () => writeCache('place', { project: state.project, labelFilter: state.labelFilter })
+function savePrefs() {
+  if (state.account) savePlace()
+  return AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived, showQuickSnoozed: state.showQuickSnoozed, showBoardArchived: state.showBoardArchived, project: state.project, labelFilter: state.labelFilter }))
+}
 export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'column' | 'showSnoozed' | 'showArchived' | 'showQuickSnoozed' | 'showBoardArchived' | 'project' | 'labelFilter'>>) {
   if (patch.column) columnChosen = true
   // Another project: its own cards, and the label filter starts empty (labels belong to one project).
   const otherProject = patch.project != null && patch.project !== state.project
   set(otherProject ? { ...patch, labelFilter: [] } : patch)
   if (patch.showBoardArchived) loadBoardArchive()
-  await AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived, showQuickSnoozed: state.showQuickSnoozed, showBoardArchived: state.showBoardArchived, project: state.project, labelFilter: state.labelFilter }))
+  await savePrefs()
   if ('days' in patch || 'system' in patch || otherProject) { set({ sessions: {}, nextCursor: null, loadingMore: false }); loadSessions(false, true) }
 }
 export const setTab = (tab: Tab) => { if (tab !== state.tab) perfStart(`tab:${tab}`); set({ tab }); if (tab === 'inbox') { loadInbox(); if (state.inboxView === 'heute') loadHeute() }; if (tab === 'chat') loadQuick(true) }

@@ -65,11 +65,17 @@ class BriefingService : MediaLibraryService() {
       .setMediaButtonPreferences(buttons())
       .setSessionActivity(settingsIntent())
       .build()
+    Backend.onSwitch = {
+      chats = emptyList()
+      player.clearMediaItems()
+      session.notifyChildrenChanged(ROOT, 0, null)
+    }
   }
 
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
   override fun onDestroy() {
+    Backend.onSwitch = null
     scope.cancel()
     session.release()
     player.release()

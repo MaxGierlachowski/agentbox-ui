@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Bot, BotMessageSquare, Brain, ChartNoAxesColumn, CreditCard, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Repeat, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, Bot, BotMessageSquare, Brain, ChartNoAxesColumn, CreditCard, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Repeat, UsersRound, type LucideIcon } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -36,6 +36,7 @@ import { t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
 import { PluginsSection } from './PluginsSection'
+import { AccountsSection } from './AccountsSection'
 import { ProjectsSection } from './ProjectsSection'
 import { SystemBotSection, botName, useBotName } from './SystemBotSection'
 import { AgentsSection } from './AgentsSection'
@@ -51,6 +52,8 @@ import { RELEASES } from '@/lib/changelog'
 type SectionMeta = { label: string; description: string; icon: LucideIcon }
 export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
+  // Settings → Accounts (ADR 0049): the Agentboxes this device is signed in to.
+  accounts: { label: 'Accounts', description: 'Zwischen deinen Agentboxen wechseln', icon: UsersRound },
   // Only on a box hosted by Agentbox Cloud.
   cloud: { label: 'Abo & Server', description: 'Dashboard, Zahlung und Rechnungen bei Agentbox Cloud', icon: CreditCard },
   board: { label: 'Board', description: 'Welche Chats das Board zeigt', icon: LayoutGrid },
@@ -264,7 +267,7 @@ function ConnectionSection() {
             <Button variant="destructive" size="sm" onPress={async () => {
               if (!(await confirm(t('Verbindung vergessen'), t('Die App vergisst das Backend. Die Geräte-Identität bleibt, neu koppeln geht jederzeit.'), t('Vergessen')))) return
               await unpair()
-              router.replace('/pair')
+              router.replace('/')
             }}>
               <Text>{t('Vergessen')}</Text>
             </Button>
@@ -354,12 +357,13 @@ export function SectionContent({ section }: { section: SettingsSection }) {
   const bot = useBotName()
   const meta = sectionMeta(section, bot)
   const { connected, waiting } = useConnectedOnce()
-  if (waiting && section !== 'connection') return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
+  if (waiting && section !== 'connection' && section !== 'accounts') return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
   // The key: sections load their data once, so they start again when the backend is there.
   return (
     <View key={String(connected)} className="gap-6" testID={`settings-section-${section}`}>
       {D && <SectionHead title={meta.label} description={meta.description} />}
       {section === 'general' && <GeneralSection />}
+      {section === 'accounts' && <AccountsSection />}
       {section === 'cloud' && <CloudSection />}
       {section === 'board' && <BoardSection />}
       {section === 'projects' && <ProjectsSection />}

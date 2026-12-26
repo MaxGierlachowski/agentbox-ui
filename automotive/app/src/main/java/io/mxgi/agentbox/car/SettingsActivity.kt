@@ -10,6 +10,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -89,12 +91,28 @@ class SettingsActivity : ComponentActivity() {
 @Composable
 private fun App(initialLink: String) {
   val ctx = LocalContext.current
-  var paired by remember { mutableStateOf(Backend.paired(ctx)) }
-  if (!paired) PairScreen(initialLink) { paired = true } else ChatsScreen { Backend.unpair(ctx); paired = false }
+  var open by remember { mutableStateOf(Vault.target(ctx)) }
+  var adding by remember { mutableStateOf(false) }
+  // A pairing link opened in the car adds its box, also next to others.
+  LaunchedEffect(initialLink) { if (Backend.parseLink(initialLink) != null) adding = true }
+
+  val box = open
+  if (box == null || adding) {
+    PairScreen(initialLink, onCancel = if (box == null) null else ({ adding = false })) { open = Vault.target(ctx); adding = false }
+  } else {
+    key(box) {
+      ChatsScreen(
+        box,
+        onSwitch = { Backend.open(ctx, it); open = it },
+        onAdd = { adding = true },
+        onUnpair = { Backend.unpair(ctx); open = Vault.target(ctx) },
+      )
+    }
+  }
 }
 
 @Composable
-private fun PairScreen(initialLink: String, onPaired: () -> Unit) {
+private fun PairScreen(initialLink: String, onCancel: (() -> Unit)?, onPaired: () -> Unit) {
   val ctx = LocalContext.current
   val scope = rememberCoroutineScope()
   var link by remember(initialLink) { mutableStateOf(initialLink) }
@@ -118,12 +136,15 @@ private fun PairScreen(initialLink: String, onPaired: () -> Unit) {
     OutlinedTextField(link, { link = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.pair_link)) }, textStyle = MaterialTheme.typography.titleLarge, singleLine = true)
     OutlinedTextField(code, { code = it.uppercase() }, Modifier.width(320.dp), label = { Text(stringResource(R.string.pair_code)) }, textStyle = MaterialTheme.typography.titleLarge, singleLine = true)
     error?.let { Body(it, Danger) }
-    Action(stringResource(if (busy) R.string.pairing else R.string.pair_button), primary = true, enabled = !busy) { pair() }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+      Action(stringResource(if (busy) R.string.pairing else R.string.pair_button), primary = true, enabled = !busy) { pair() }
+      onCancel?.let { Action(stringResource(R.string.back), enabled = !busy, onClick = it) }
+    }
   }
 }
 
 @Composable
-private fun ChatsScreen(onUnpair: () -> Unit) {
+private fun ChatsScreen(box: Target, onSwitch: (Target) -> Unit, onAdd: () -> Unit, onUnpair: () -> Unit) {
   val ctx = LocalContext.current
   val scope = rememberCoroutineScope()
   var chats by remember { mutableStateOf<List<Chat>>(emptyList()) }
@@ -150,11 +171,24 @@ private fun ChatsScreen(onUnpair: () -> Unit) {
         items(chats, key = { it.id }) { c -> ChatRow(c, selected = c.id == open?.id) { open = c } }
       }
       Body(stringResource(R.string.driving_hint), Muted)
+      AccountsRow(box, onSwitch, onAdd)
       Action(stringResource(R.string.unpair)) { onUnpair() }
     }
     Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(24.dp)).background(Surface).padding(40.dp)) {
       open?.let { ChatDetail(it) { load(); open = null } }
     }
+  }
+}
+
+/** The paired boxes side by side (the open one filled), and one more. */
+@Composable
+private fun AccountsRow(box: Target, onSwitch: (Target) -> Unit, onAdd: () -> Unit) {
+  val boxes = Vault.targets(LocalContext.current)
+  Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (boxes.size > 1) {
+      boxes.forEach { b -> Action(b.endpointId.take(8), primary = b.isSameBox(box)) { if (!b.isSameBox(box)) onSwitch(b) } }
+    }
+    Action(stringResource(R.string.account_add), onClick = onAdd)
   }
 }
 

@@ -22,6 +22,8 @@ const ready = Promise.all([AsyncStorage.getItem(KEY), AsyncStorage.getItem(ENDPO
 }).catch(() => {})
 
 export async function loadAutomationPush() { await ready; return current }
+/** Remote push was switched on on this device. */
+export async function pushEnabled() { await ready; return !!endpoint }
 export const automationPush = () => current
 
 /** Saves a switch; with remote push on, the backend gets it too (best effort, the device keeps it either way). */

@@ -13,12 +13,15 @@ class NotPaired : Exception("not paired")
 class ApiException(val status: Int, message: String) : Exception(message)
 
 /**
- * The car's one connection to the Agentbox backend on the box, over iroh (the phone app's Rust
+ * The car's connection to the open Agentbox (one of the paired boxes, Vault), over iroh (the phone app's Rust
  * client). Same API as the phone app: JSON under {base}/api/…, this device allow-listed by pairing.
  */
 object Backend {
   private var client: IrohClient? = null
   private val lock = Mutex()
+
+  /** Another box is open: what the media app shows and plays belongs to the one before. */
+  var onSwitch: (() -> Unit)? = null
 
   fun paired(ctx: Context) = Vault.target(ctx) != null
 
@@ -55,10 +58,18 @@ object Backend {
   suspend fun pair(ctx: Context, linkOrId: String, typedCode: String) {
     val (target, code) = parseLink(linkOrId, typedCode) ?: throw IllegalArgumentException()
     call(ctx, target, "POST", "/api/pair/redeem", JSONObject().put("code", code).put("name", "${Build.MANUFACTURER} ${Build.MODEL}".trim()))
-    Vault.saveTarget(ctx, target)
+    open(ctx, target)
   }
 
-  fun unpair(ctx: Context) = Vault.saveTarget(ctx, null)
+  fun open(ctx: Context, target: Target) {
+    Vault.open(ctx, target)
+    onSwitch?.invoke()
+  }
+
+  fun unpair(ctx: Context) {
+    Vault.forgetOpen(ctx)
+    onSwitch?.invoke()
+  }
 
   fun parseLink(input: String, typedCode: String = ""): Pair<Target, String>? {
     val text = input.trim()

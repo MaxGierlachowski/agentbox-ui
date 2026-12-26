@@ -49,7 +49,8 @@
   <string name="send">Send</string>
   <string name="approve">Allow once</string>
   <string name="deny">Deny</string>
-  <string name="unpair">Unpair this car</string>
+  <string name="unpair">Remove this account</string>
+  <string name="account_add">Add account</string>
   <string name="back">Back</string>
   <string name="refresh">Refresh</string>
   <string name="driving_hint">While driving, Agentbox lives in the media app: briefing, Reply and New chat by voice.</string>
