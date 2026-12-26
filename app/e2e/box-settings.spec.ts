@@ -34,7 +34,7 @@ async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
       case 'inbox': return route.fulfill({ json: { open: [], items: [], unread: 0 } })
       case 'plugins': return route.fulfill({ json: { plugins: [], viewVersion: 1, enabled: false } })
       case 'box/cloud': case 'box/soul/templateUrl': return json(null)
-      case 'box/setup': return json(['you', 'repos', 'a-part-of-tomorrow'].map((id) => ({ id, card: true, done: false })))
+      case 'box/setup': return json((searchParams.get('data') === '{"json":{"all":true}}' ? ['you', 'repos', 'a-part-of-tomorrow'] : ['repos']).map((id) => ({ id, card: true, done: false })))
       case 'box/soul/rules': return json({ rules: box.rules })
       case 'box/soul/saveRules': box.rules = input().rules as string[]; return json({ rules: box.rules })
       case 'box/soul/get': return json({ markdown: box.markdown, generated: true })

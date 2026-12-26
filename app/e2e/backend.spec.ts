@@ -216,7 +216,7 @@ test.describe('on a box, in the middle of its setup', () => {
 
   test('an open part of the setup leads to its page', async ({ page }) => {
     await page.route(`${caddy.base}/onboarding/**`, (r) => r.fulfill({ contentType: 'text/html', body: 'setup' }))
-    await page.route('**/api/box/setup', (r) => r.fulfill({ json: { json: [{ id: 'ai', card: false }, { id: 'repos', card: true }] } }))
+    await page.route('**/api/box/setup?*', (r) => r.fulfill({ json: { json: [{ id: 'ai', card: false }, { id: 'repos', card: true }] } }))
     await page.goto(`${caddy.base}/hermes/`)
     await page.getByTestId('setup-card-repos').click()
     await page.getByTestId('setup-start').click()

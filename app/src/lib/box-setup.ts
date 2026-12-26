@@ -29,9 +29,12 @@ export const useOpenSetups = () => useSyncExternalStore(subscribe, () => cards)
 export const useOpenSetup = () => useSyncExternalStore(subscribe, () => open)
 export const showSetup = (id: SetupId | null) => { open = id; changed() }
 
+// Apps built before this break on parts they do not know, so the box names its newer ones only when asked for all.
+const ALL = encodeURIComponent('{"json":{"all":true}}')
+
 export async function loadSetup() {
   // A box before this feature answers 404.
-  const areas = await api<{ json: Area[] }>('/api/box/setup').then((r) => r.json, () => null)
+  const areas = await api<{ json: Area[] }>(`/api/box/setup?data=${ALL}`).then((r) => r.json, () => null)
   if (areas) { cards = areas.filter((a) => a.card).map((a) => a.id); changed() }
 }
 export function clearSetup() {
