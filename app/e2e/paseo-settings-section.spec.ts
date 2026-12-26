@@ -21,7 +21,7 @@ test('plugin off: no Paseo section', async ({ page }) => {
   await expect(page.getByTestId(NAV)).toHaveCount(0)
 })
 
-test('plugin on: the section after Agents with providers, default models and the custom entry kept', async ({ page }) => {
+test('plugin on: its section with providers, default models and the custom entry kept', async ({ page }) => {
   await open(page)
   await page.getByTestId(NAV).click()
   await expect(page.getByTestId('plugin-section-paseo-paseo')).toBeVisible()
@@ -30,7 +30,8 @@ test('plugin on: the section after Agents with providers, default models and the
   // No credentials, only option names.
   await expect(page.getByTestId('section-row-options:claude')).toContainText('thinking')
   const nav = await page.locator('[data-testid^="settings-nav-"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')))
-  expect(nav.indexOf(NAV)).toBe(nav.indexOf('settings-nav-agents') + 1)
+  // Under what Ace works with, before the app's own settings.
+  expect(nav.indexOf(NAV)).toBe(nav.indexOf('settings-nav-general') - 1)
 })
 
 test('a catalog model as default, then undo; a provider switched on', async ({ page }) => {

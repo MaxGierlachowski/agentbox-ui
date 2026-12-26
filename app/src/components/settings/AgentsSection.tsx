@@ -29,6 +29,7 @@ import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
 import { botName } from './SystemBotSection'
+import { AgentIdeas } from './AgentIdeas'
 import { Backups, DeleteConfirm, DescribeForm, NewProfile, RenameForm, SoulDiff, SoulEditor } from './AgentProfileForms'
 
 const CUSTOM = 'custom'
@@ -220,13 +221,10 @@ export function AgentsSection() {
   if (error) return <Text className="text-sm text-muted-foreground">{t('Profile nicht geladen: {error}', { error })}</Text>
   if (!view) return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
   const onChanged = (r: AgentModelChange) => setView({ served: r.served, ace: r.ace, profiles: r.profiles })
-  const onWrite = (r: ProfileWrite, undone = false) => {
-    onChanged({ ...r, name: '', before: { model: null, provider: null }, after: { model: null, provider: null } })
-    setLast(undone ? null : r.change)
-    setShowDiff(false)
-    setVersion((v) => v + 1)
+  const show = (v: AgentProfilesView) => {
+    setView({ served: v.served, ace: v.ace, profiles: v.profiles })
     // A new or renamed profile: its own model list.
-    for (const p of r.profiles) {
+    for (const p of v.profiles) {
       if (options[p.name]) continue
       setOptions((all) => ({ ...all, [p.name]: { state: 'loading' } }))
       agentModelOptions(p.name)
@@ -234,6 +232,12 @@ export function AgentsSection() {
         .catch((e): Options => ({ state: 'none', error: String(e?.message || e) }))
         .then((o) => setOptions((all) => ({ ...all, [p.name]: o })))
     }
+  }
+  const onWrite = (r: ProfileWrite, undone = false) => {
+    show(r)
+    setLast(undone ? null : r.change)
+    setShowDiff(false)
+    setVersion((v) => v + 1)
   }
   const undo = () => {
     if (!last?.undo) return
@@ -255,10 +259,11 @@ export function AgentsSection() {
           {!!undoError && <Text className="text-xs text-destructive">{undoError}</Text>}
         </Notice>
       )}
-      <SettingsGroup title={t('Profile')} description={t('Das Standardmodell jedes Profils (model.default in seiner config.yaml). Die Liste ist die, die Agentbox für dieses Profil anbietet.')} testID="agents-list">
+      <SettingsGroup title={t('Profile')} description={t('Jedes Profil hat sein eigenes Standardmodell. Die Liste ist die, die Agentbox für dieses Profil anbietet.')} testID="agents-list">
         {view.profiles.map((p) => <AgentRow key={p.name} profile={p} options={options[p.name]} onChanged={onChanged} onWrite={onWrite} />)}
       </SettingsGroup>
       <NewProfile options={served?.state === 'ok' ? served.options : null} taken={taken} onDone={onWrite} />
+      <AgentIdeas onCreated={() => loadAgentProfiles().then(show, (e) => setError(String(e?.message || e)))} />
       <Backups taken={taken} version={version} onDone={onWrite} />
     </View>
   )

@@ -111,6 +111,7 @@ test('Chat-tab thread and a plugin item use the same modes; Settings show the ch
   await expect(pane(page)).toHaveCount(0)
 
   await page.getByTestId('header-settings').click()
+  await page.getByTestId('settings-nav-general').click()
   const row = page.getByTestId('setting-detail-mode')
   await expect(row).toBeVisible()
   await row.getByText('Seitlich', { exact: true }).click()

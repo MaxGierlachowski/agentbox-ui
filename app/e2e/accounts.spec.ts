@@ -57,7 +57,8 @@ async function addWork(page: Page) {
 
 test('add a second account, switch between both, and stay there after a reload', async ({ page }) => {
   const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
+  // Safari reports a request the reload below cuts off as an error of this kind.
+  page.on('pageerror', (e) => { if (!e.message.endsWith('due to access control checks.')) errors.push(e.message) })
   await backends(page)
   await signedIn(page)
   await page.goto('/')

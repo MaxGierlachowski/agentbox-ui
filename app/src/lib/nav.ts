@@ -17,8 +17,11 @@ export type Layout = 'phone' | 'tablet' | 'desktop'
 export const layoutFor = (width: number): Layout => (width >= 1024 ? 'desktop' : width >= 700 ? 'tablet' : 'phone')
 
 export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?: boolean } | { kind: 'artifacts'; wide?: boolean } | { kind: 'plugin'; plugin: string; item: string }
-/** Settings' sections (components/settings/): the left column on the desktop, the list on a phone. */
-export const SETTINGS_SECTIONS = ['general', 'accounts', 'cloud', 'board', 'projects', 'bot', 'automations', 'memory', 'agents', 'usage', 'notifications', 'devices', 'connection', 'plugins', 'about'] as const
+/** Settings' sections; components/settings/sections.tsx groups them. Agentbox Cloud links to them by id. */
+export const SETTINGS_SECTIONS = [
+  'overview', 'bot', 'memory', 'automations', 'agents', 'usage', 'ai', 'code', 'apps', 'skills', 'browser',
+  'general', 'accounts', 'board', 'projects', 'notifications', 'devices', 'connection', 'plugins', 'data', 'health', 'about',
+] as const
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]
 /** A section a running plugin adds (ADR 0041): `ext:<plugin>:<section>`. */
 export type PluginSettingsSection = `ext:${string}`
@@ -26,6 +29,8 @@ export type SettingsSection = BuiltinSettingsSection | PluginSettingsSection
 const EXT_SECTION = /^ext:[a-z0-9][\w-]*:[a-z][\w-]*$/
 export const isPluginSection = (s: unknown): s is PluginSettingsSection => typeof s === 'string' && EXT_SECTION.test(s)
 export const isSettingsSection = (s: unknown): s is SettingsSection => SETTINGS_SECTIONS.includes(s as BuiltinSettingsSection) || isPluginSection(s)
+/** The section an address names. `cloud` was a section of its own before its links moved to the overview. */
+export const sectionFromUrl = (s: unknown) => (s === 'cloud' ? 'overview' : isSettingsSection(s) ? s : undefined)
 /** `ext:<plugin>:<section>` → its parts. */
 export const pluginSectionOf = (s: PluginSettingsSection) => { const [, plugin, section] = s.split(':'); return { plugin, section } }
 /** Settings open in the wide layout: a section, or one plugin's settings inside Plugins. */
@@ -103,16 +108,16 @@ export function showArtifactSource(sessionId: string, msgId: number) {
 /**
  * Settings: in the wide layout an area of the home screen under the same header as Board and Inbox
  * (components/desktop/DesktopHome.tsx), on a phone screens on the stack (/settings, /settings?section=…,
- * /settings/plugins/<id>). Without a section the phone shows the list of sections, the desktop General.
+ * /settings/plugins/<id>). Without a section the phone shows the list of sections, which is its overview, the desktop the overview.
  */
 export function showSettings(section?: SettingsSection, plugin?: string) {
   if (isWide()) {
-    set({ settings: { section: section || 'general', ...(plugin ? { plugin } : {}) }, overlay: null })
+    set({ settings: { section: section || 'overview', ...(plugin ? { plugin } : {}) }, overlay: null })
     if (router.canGoBack()) router.dismissTo('/')
     return
   }
   if (plugin) router.push({ pathname: '/settings/plugins/[id]', params: { id: plugin } })
-  else router.push(section ? { pathname: '/settings', params: { section } } : '/settings')
+  else router.push(section && section !== 'overview' ? { pathname: '/settings', params: { section } } : '/settings')
 }
 /** A tab of the home screen (Board, Inbox, …); closes Settings in the wide layout. */
 export function showTab(tab: Parameters<typeof setTab>[0]) {

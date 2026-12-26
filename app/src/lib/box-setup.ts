@@ -14,13 +14,17 @@ const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((l) => l())
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
 const NONE: SetupId[] = []
+// A newer box names parts this app has no card for yet (components/setup/SetupCards.tsx).
+const WITH_CARD: SetupId[] = ['ai', 'repos', 'accounts', 'toolkit', 'soul', 'browser', 'devices']
 
 /** The open parts as cards: on the default project's board, not among filtered cards. */
 export function useSetupCards() {
   const list = useSyncExternalStore(subscribe, () => cards)
   const shown = useStore((s) => s.project === DEFAULT_PROJECT && !s.labelFilter.length)
-  return shown ? list : NONE
+  return shown ? list.filter((id) => WITH_CARD.includes(id)) : NONE
 }
+/** The same parts for Settings, whatever the board shows. */
+export const useOpenSetups = () => useSyncExternalStore(subscribe, () => cards)
 /** The part whose view is open. */
 export const useOpenSetup = () => useSyncExternalStore(subscribe, () => open)
 export const showSetup = (id: SetupId | null) => { open = id; changed() }

@@ -6,8 +6,11 @@ import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { showSettings, type SettingsNav } from '@/lib/nav'
 import { useStore } from '@/lib/store'
+import { useOpenSetups } from '@/lib/box-setup'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
+import { isWebDesktop as D } from '@/lib/web-input'
+import { AccountNav } from './AccountLinks'
 import { SectionContent, sectionMeta, useSettingsSections } from './sections'
 import { useBotName } from './SystemBotSection'
 import { PluginSettingsPage } from './PluginSettingsPage'
@@ -18,7 +21,7 @@ function NavItem({ id, active, count }: { id: SettingsNav['section']; active: bo
   return (
     <Pressable
       onPress={() => showSettings(id)}
-      className={cn('h-8 flex-row items-center gap-2.5 rounded-md px-2.5 web:transition-colors', active ? 'bg-muted' : 'web:hover:bg-muted/50')}
+      className={cn('flex-row items-center gap-2.5 rounded-md px-2.5 web:transition-colors', D ? 'h-8' : 'h-10', active ? 'bg-muted' : 'web:hover:bg-muted/50')}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
       aria-selected={active}
@@ -33,12 +36,22 @@ function NavItem({ id, active, count }: { id: SettingsNav['section']; active: bo
 
 export function SettingsShell({ nav }: { nav: SettingsNav }) {
   const plugins = useStore((s) => s.plugins.length)
-  const sections = useSettingsSections()
+  const groups = useSettingsSections()
+  const open = useOpenSetups().length
   return (
     <View className="flex-1 flex-row" testID="settings-shell">
-      <View className="w-60 gap-0.5 border-r border-border px-3 py-4" accessibilityRole="tablist">
-        <Text className="px-2.5 pb-2 text-label font-semibold text-muted-foreground">{t('Einstellungen')}</Text>
-        {sections.map((s) => <NavItem key={s} id={s} active={nav.section === s} count={s === 'plugins' ? plugins : undefined} />)}
+      <View className="w-60 border-r border-border">
+        <ScrollView contentContainerClassName="gap-0.5 px-3 py-4" accessibilityRole="tablist">
+          <Text className="px-2.5 pb-2 text-label font-semibold text-muted-foreground">{t('Einstellungen')}</Text>
+          <NavItem id="overview" active={nav.section === 'overview'} count={open} />
+          {groups.map((g) => (
+            <View key={g.title} className="gap-0.5 pt-4">
+              <Text className="px-2.5 pb-1 text-meta font-medium text-muted-foreground">{g.title}</Text>
+              {g.sections.map((s) => <NavItem key={s} id={s} active={nav.section === s} count={s === 'plugins' ? plugins : undefined} />)}
+            </View>
+          ))}
+        </ScrollView>
+        <AccountNav />
       </View>
       <ScrollView className="flex-1" contentContainerClassName="mx-auto w-full max-w-content px-8 pb-16 pt-8" keyboardShouldPersistTaps="handled">
         {nav.plugin

@@ -7,6 +7,7 @@
 // Node's Buffer (the app's tsconfig has no Node types; Playwright runs in Node).
 declare const Buffer: { from(s: string, encoding?: string): never }
 import { expect, test, type Browser, type Page } from '@playwright/test'
+import APP from '../version.json' with { type: 'json' }
 
 const ZIP = { name: 'bookmarks.zip', mimeType: 'application/zip', buffer: Buffer.from('PK\x05\x06' + '\0'.repeat(18), 'binary') }
 
@@ -32,6 +33,62 @@ test('usage: the total, what it went to and what used the most, for 7 or 30 days
   await expect(page.getByTestId('usage-total')).toContainText('$4.30')
 })
 
+/** Every settings page of 0.30.0 with what it offers: a rebuilt panel must not lose one (what each does: the spec of its page). */
+const INVENTORY: Record<string, string[]> = {
+  bot: ['einschalten', 'Selbstständigkeit', 'Modell von Ace',  'Datenquellen', 'Worauf Ace achtet', 'Grenzen', 'Fragen an andere Agents', 'Profil und Gedächtnis', 'Skills von Ace', 'Grundregeln (eingebaut)', 'Regeln für Meldungen', 'Was Ace getan hat', 'Log'],
+  memory: ['Über dich', 'Notizen', 'Hinzufügen'],
+  automations: ['Morgenüberblick', 'Neue Automation'],
+  agents: ['Profile', 'Neues Profil'],
+  usage: ['30 Tage', 'Am meisten verbraucht'],
+  general: ['Erscheinungsbild', 'Details öffnen'],
+  accounts: ['Demo'],
+  board: ['Zeitraum', 'Cron- und System-Chats zeigen'],
+  projects: ['Projekte', 'Labels'],
+  notifications: ['Test-Benachrichtigung', 'Push (Web Push)', 'Automationen: Meldungen', 'Automationen: Fehler', 'Nachrichten von Skripten (notify)', 'Plugins', 'Ace im Chat-Tab'],
+  devices: ['Gekoppelte Geräte', 'Koppeln'],
+  connection: ['Pfad', 'Backend (Gateway)', 'Dieses Gerät', 'Gekoppelte Geräte', 'Kopplung'],
+  plugins: ['Plugin installieren'],
+  about: ['Version', 'Lizenz', 'Laufzeit', 'Einführung', 'Box updaten', 'Automatisch updaten', 'Was ist neu', 'Tastenkürzel'],
+}
+test('no setting got lost: every page is in the navigation with all its parts', async ({ page }) => {
+  await page.goto(`/demo?backend=${APP.version}&places=1&bot=1&settings=overview`)
+  for (const [section, parts] of Object.entries(INVENTORY)) {
+    await page.getByTestId(`settings-nav-${section}`).click()
+    for (const part of parts) await expect(page.getByTestId(`settings-section-${section}`).getByText(part).first(), `${section}: ${part}`).toBeVisible()
+  }
+})
+
+test('what this device keeps stays after a reload: appearance, period, system chats, notifications', async ({ page }) => {
+  await page.goto('/demo?settings=general')
+  await page.getByTestId('setting-theme').getByText('Dunkel').click()
+  await page.getByTestId('settings-nav-board').click()
+  await page.getByTestId('setting-days').getByText('30 Tage').click()
+  const system = page.getByTestId('setting-system')
+  const before = await system.isChecked()
+  await system.click()
+  await page.getByTestId('settings-nav-notifications').click()
+  const errors = page.getByRole('switch', { name: 'Automationen: Fehler' })
+  await errors.click()
+  await expect(errors).not.toBeChecked()
+
+  await page.goto('/demo?settings=notifications')
+  await expect(errors).not.toBeChecked()
+  await expect(page.locator('html')).toHaveClass(/dark/)
+  await page.getByTestId('settings-nav-board').click()
+  await expect(system).toBeChecked({ checked: !before })
+  await expect(page.getByTestId('setting-days').getByRole('tab', { name: '30 Tage' })).toHaveAttribute('aria-selected', 'true')
+})
+
+test('the board leads to the projects, forgetting the connection to the pairing screen', async ({ page }) => {
+  await page.goto('/demo?places=1')
+  await page.getByTestId('project-switcher').filter({ visible: true }).click()
+  await page.getByText('Projekte & Labels verwalten').click()
+  await expect(page.getByTestId('settings-section-projects')).toBeVisible()
+  await page.getByTestId('settings-nav-connection').click()
+  await page.getByText('Demo beenden und koppeln').click()
+  await expect(page).toHaveURL(/pair/)
+})
+
 test('desktop: Settings keep the app header; sections on the left; Esc and the tabs leave them', async ({ page }) => {
   await page.goto('/demo?enable=example')
   await page.getByTestId('header-settings').click()
@@ -40,10 +97,10 @@ test('desktop: Settings keep the app header; sections on the left; Esc and the t
   // The same header as the board: tabs, search, new chat.
   await expect(page.getByTestId('tab-board')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Neuer Chat' })).toBeVisible()
-  await expect(page.getByTestId('settings-section-general')).toBeVisible()
-  await expect(page.getByTestId('settings-nav-general')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('settings-section-overview')).toBeVisible()
+  await expect(page.getByTestId('settings-nav-overview')).toHaveAttribute('aria-selected', 'true')
 
-  for (const s of ['board', 'notifications', 'connection', 'about', 'plugins'] as const) {
+  for (const s of ['general', 'board', 'notifications', 'connection', 'about', 'plugins'] as const) {
     await page.getByTestId(`settings-nav-${s}`).click()
     await expect(page.getByTestId(`settings-section-${s}`)).toBeVisible()
   }
@@ -236,7 +293,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('tab-board')).toBeVisible()
     await shot(page, 'board', 'desktop')
     await page.getByTestId('header-settings').click()
-    await expect(page.getByTestId('settings-section-general')).toBeVisible()
+    await expect(page.getByTestId('settings-section-overview')).toBeVisible()
     await shot(page, 'settings', 'desktop')
     await page.getByTestId('settings-nav-notifications').click()
     await shot(page, 'settings-notifications', 'desktop')

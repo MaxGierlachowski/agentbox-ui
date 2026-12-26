@@ -102,7 +102,10 @@ export async function api<T = unknown>(path: string, init: { method?: string; js
   const text = await own(res.text())
   let body: unknown = {}
   try { body = text ? JSON.parse(text) : {} } catch { body = { error: text.slice(0, 200) } }
-  if (!res.ok) throw new ApiError((body as { error?: string }).error || `HTTP ${res.status}`, res.status)
+  if (!res.ok) {
+    const { error, json } = body as { error?: string; json?: { message?: string } } // `json`: an agentbox route (/api/box/…)
+    throw new ApiError(error || json?.message || `HTTP ${res.status}`, res.status)
+  }
   return body as T
 }
 
