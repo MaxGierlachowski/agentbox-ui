@@ -105,7 +105,7 @@ export function StepAi({ onDone, onLater, action }: StepProps) {
 }
 
 /** The Claude page is open in another tab, the code it shows goes here. */
-function PasteCode({ signIn }: { signIn: SignIn }) {
+export function PasteCode({ signIn }: { signIn: SignIn }) {
   const [code, setCode] = useState('')
   const url = signIn.flow?.url
   const checking = signIn.busy || (!!url && signIn.flow?.state === 'starting')

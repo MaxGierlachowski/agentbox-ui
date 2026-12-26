@@ -1,6 +1,6 @@
 // The demo's box setup (/demo?backend=…): what agentbox answers for the chat with Ace and its widgets, kept in memory.
 // ?setup=chat is a new box, ?setup=1 one with a few open parts, without it everything is set up.
-import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, Ssh, Workflow } from './box-api'
+import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, KeyHost, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, Ssh, Workflow } from './box-api'
 import { lang } from './i18n'
 import type { Role } from './setup-roles'
 
@@ -13,6 +13,7 @@ const CODE_ROLES = ['developer', 'custom']
 const hit = (id: string, name: string, summary = '', needsAuth = false): CatalogHit => ({ id, kind: id.split('.')[0] as CatalogHit['kind'], name, summary, needsAuth, reason: null, installed: false })
 const app = (id: string, name: string) => hit(`mcp.${id}`, name, '', true)
 const GOOGLE = [app('gmail', 'Gmail'), app('google-calendar', 'Google Calendar')]
+const POSTGRES = app('postgres', 'Postgres')
 const BASE = () => [{ ...hit('skill.web-research', L('Web research', 'Recherche im Web')), reason: 'Part of every box' }]
 
 /** What the catalog suggests per kind of work: its services, skills and routines. */
@@ -94,7 +95,9 @@ export class DemoBox {
   private flows = new Map<string, Flow>()
   private clis: Cli[]
   private ssh: Ssh = { publicKey: null, registered: { 'github.com': false, 'gitlab.com': false, 'bitbucket.org': false } }
-  private cloned: { fullName: string; host: string }[] = []
+  private cloned: { path: string; fullName: string; host: string }[] = []
+  private identity = { name: 'Mara', email: 'mara@example.com' }
+  private locked = false
   private runs = new Map<string, number>()
   private installed = none()
   private connected: string[] = []
@@ -111,11 +114,12 @@ export class DemoBox {
     const all = setup === undefined
     this.onboarding = {
       ...(fresh ? NOBODY : MARA()), later: [], dismissed: [], selection: none(), introSeen: !fresh, finishedAt: fresh ? null : '2026-12-01T09:00:00Z',
+      suggestedSites: ['https://www.linkedin.com/'],
       completed: fresh ? [] : ['ai', 'role', 'toolkit', 'soul', ...(all ? ['repos', 'accounts', 'browser'] as BoxStep[] : [])],
     }
     this.ai = {
       accounts: [], apiKeys: (['anthropic', 'openai', 'openrouter'] as const).map((provider) => ({ provider, set: false, last4: null })),
-      hermes: { source: 'none', provider: null, model: null, ready: false, message: null }, models: { anthropic: MODELS }, planForAce: 'shared',
+      hermes: { source: 'none', provider: null, model: null, ready: false, message: null }, models: { anthropic: MODELS, openai: ['gpt-5.2'], openrouter: ['anthropic/claude-opus-5'] }, planForAce: 'shared',
     }
     this.clis = (['gh', 'glab'] as const).map((id) => ({ id, installed: true, authed: false, user: null, host: id === 'gh' ? 'github.com' : 'gitlab.com', flow: null }))
     if (fresh) return
@@ -125,7 +129,8 @@ export class DemoBox {
     this.routines.set(name, { name, prompt, repeat, time, active: true })
     if (!all) return
     this.signedIn('gh')
-    this.cloned = [{ fullName: 'mara/webshop', host: 'github.com' }]
+    this.cloned = [this.clone('github.com', 'mara/webshop')]
+    this.installed.mcps = ['mcp.linear']
     this.connected = ['mcp.linear']
     this.devices = [{ id: 'd1', name: 'iPhone' }]
   }
@@ -134,11 +139,13 @@ export class DemoBox {
     this.ai.accounts = [{ slug: 'claude', label: 'Claude', status: 'ready', email: 'mara@example.com', message: null, isDefault: true }]
     this.ai.hermes = { source: 'claude-account', provider: 'anthropic', model: MODELS[0], ready: true, message: null }
   }
+  private noAi() { this.ai.hermes = { source: 'none', provider: null, model: null, ready: false, message: null } }
   private signedIn(id: Cli['id']) {
     const cli = this.clis.find((c) => c.id === id)!
     Object.assign(cli, { authed: true, user: 'mara', flow: null })
     this.ssh = { publicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoDemoDemo agentbox', registered: { ...this.ssh.registered, [cli.host]: true } }
   }
+  private clone = (host: string, fullName: string) => ({ path: `/home/agentbox/work/${host}/${fullName}`, host, fullName })
   private flow(url: string, patch: Partial<Flow>, finish: () => void): LoginFlow {
     const flowId = `flow-${++this.count}`
     this.flows.set(flowId, { flowId, url, code: null, needsPaste: false, state: 'waiting', message: null, user: null, finish, ...patch })
@@ -184,6 +191,10 @@ export class DemoBox {
       card: !done[id] && !o.dismissed.includes(id) && (id !== 'repos' || !o.roles.length || o.roles.some((r) => CODE_ROLES.includes(r))),
     }))
   }
+  private catalog() {
+    const items = [...BASE(), ...workOf(Object.keys(WORK)).flatMap((w) => w.items), POSTGRES]
+    return items.filter((item, i) => items.findIndex((x) => x.id === item.id) === i)
+  }
   private pair() {
     if (this.pairedAt && Date.now() > this.pairedAt) { this.pairedAt = 0; this.devices.push({ id: `d${++this.count}`, name: 'iPhone' }) }
   }
@@ -217,7 +228,21 @@ export class DemoBox {
       case 'ai': return json({ connected: this.ai.hermes.source !== 'none', ready: this.ai.hermes.ready && Date.now() > this.readyAt })
       case 'ai/status': return json(this.ai)
       case 'ai/probe': return json({ ok: true, message: null })
-      case 'ai/accountLoginStart': return json(this.flow('https://auth.example.com/claude', { needsPaste: true }, () => { this.claude(); this.readyAt = Date.now() + 1500 }))
+      case 'ai/accountLoginStart': return json(this.flow('https://auth.example.com/claude', { needsPaste: true }, () => {
+        if (this.ai.accounts.length) this.ai.accounts = [...this.ai.accounts, { slug: `account-${++this.count}`, label: String(input.label), status: 'ready', email: 'work@example.com', message: null, isDefault: false }]
+        else { this.claude(); this.readyAt = Date.now() + 1500 }
+      }))
+      case 'ai/accountSetDefault': this.ai.accounts = this.ai.accounts.map((a) => ({ ...a, isDefault: a.slug === input.slug })); return ok()
+      case 'ai/accountRemove': {
+        const left = this.ai.accounts.filter((a) => a.slug !== input.slug)
+        this.ai.accounts = left.map((a, i) => ({ ...a, isDefault: left.some((x) => x.isDefault) ? a.isDefault : i === 0 }))
+        if (!left.length && this.ai.hermes.source === 'claude-account') this.noAi()
+        return ok()
+      }
+      case 'ai/removeApiKey':
+        this.ai.apiKeys = this.ai.apiKeys.map((k) => (k.provider === input.provider ? { ...k, set: false, last4: null } : k))
+        if (this.ai.hermes.source === 'api-key' && this.ai.hermes.provider === input.provider) this.noAi()
+        return ok()
       case 'ai/accountLoginFinish': {
         const f = this.flows.get(String(input.flowId))
         if (!f) return { status: 404, body: { json: { code: 'NOT_FOUND', message: 'Unknown flow' } } }
@@ -230,10 +255,10 @@ export class DemoBox {
         if (key.includes('invalid')) return bad(L('The provider refused this key.', 'Der Anbieter hat diesen Schlüssel abgelehnt.'))
         const provider = input.provider as AiStatus['apiKeys'][number]['provider']
         this.ai.apiKeys = this.ai.apiKeys.map((k) => (k.provider === provider ? { provider, set: true, last4: key.slice(-4) } : k))
-        this.ai.hermes = { source: 'api-key', provider, model: MODELS[0], ready: true, message: null }
+        if (input.use) this.ai.hermes = { source: 'api-key', provider, model: this.ai.models[provider][0], ready: true, message: null }
         return json(this.ai)
       }
-      case 'ai/setHermesModel': this.ai.hermes.model = String(input.model); return json(this.ai)
+      case 'ai/setHermesModel': this.ai.hermes = { source: input.source as AiStatus['hermes']['source'], provider: String(input.provider), model: String(input.model), ready: true, message: null }; return json(this.ai)
       case 'flows/get': { const f = this.readFlow(String(input.flowId)); return f ? json(f) : { status: 404, body: { json: { code: 'NOT_FOUND', message: 'Unknown flow' } } } }
       case 'flows/cancel': { const f = this.flows.get(String(input.flowId)); if (f) f.state = 'cancelled'; for (const c of this.clis) if (c.flow?.flowId === input.flowId) c.flow = null; return ok() }
       case 'clis/status': return json(this.clis)
@@ -242,13 +267,35 @@ export class DemoBox {
         cli.flow = this.flow(`https://auth.example.com/${cli.id}`, { code: 'DEMO-1234', doneAt: Date.now() + 3000 }, () => this.signedIn(cli.id))
         return json(cli.flow)
       }
+      case 'clis/signOut': case 'clis/setToken': {
+        const cli = this.clis.find((c) => c.id === input.cli)!
+        const signedIn = path.endsWith('setToken')
+        Object.assign(cli, { authed: signedIn, user: signedIn ? 'mara' : null, host: input.host ?? (cli.id === 'gh' ? 'github.com' : 'gitlab.com') })
+        if (!signedIn) this.ssh = { ...this.ssh, registered: { ...this.ssh.registered, [cli.host]: false } }
+        return json(signedIn ? cli : { ok: true, message: null })
+      }
+      case 'git/identity': return json(this.identity)
+      case 'git/setIdentity': this.identity = input as typeof this.identity; return json(this.identity)
+      case 'ssh/replace': {
+        const hosts = (Object.keys(this.ssh.registered) as KeyHost[]).filter((h) => this.ssh.registered[h])
+        const automatic = hosts.filter((h) => h !== 'bitbucket.org')
+        const manual = hosts.filter((h) => h === 'bitbucket.org')
+        const done = input.confirm === this.ssh.publicKey
+        if (done) this.ssh = { publicKey: `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoKey${++this.count} agentbox`, registered: { ...this.ssh.registered, 'bitbucket.org': false } }
+        return json({ done, confirm: done ? null : this.ssh.publicKey, automatic, manual, leftover: manual, ssh: this.ssh })
+      }
       case 'ssh/status': return json(this.ssh)
       case 'ssh/generate': this.ssh = { ...this.ssh, publicKey: this.ssh.publicKey ?? 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoDemoDemo agentbox' }; return json(this.ssh)
       case 'ssh/register': case 'ssh/check': this.ssh = { ...this.ssh, registered: { ...this.ssh.registered, [String(input.host)]: true } }; return json(this.ssh)
       case 'repos/list': return json(REPOS().map((r) => ({ ...r, sshUrl: `git@${input.host}:${r.fullName}.git`, cloned: this.cloned.some((c) => c.fullName === r.fullName && c.host === input.host) })))
       case 'repos/local': return json(this.cloned)
+      case 'repos/remove': {
+        const done = input.confirm === 'yes'
+        if (done) this.cloned = this.cloned.filter((r) => r.path !== input.path)
+        return json({ done, confirm: done ? null : 'yes', changedFiles: 2, unpushedCommits: 1, stashes: 0, ignored: ['.env'], worktrees: [], agents: ['Checkout'] })
+      }
       case 'repos/clone': {
-        for (const url of input.repos as string[]) { const [, host, fullName] = url.match(/@([^:]+):(.+)\.git$/)!; this.cloned.push({ host, fullName }) }
+        for (const url of input.repos as string[]) { const [, host, fullName] = url.match(/@([^:]+):(.+)\.git$/)!; this.cloned.push(this.clone(host, fullName)) }
         const id = `clone-${++this.count}`
         this.runs.set(id, Date.now() + 2000)
         return json({ id, status: 'running' } satisfies Run)
@@ -260,15 +307,26 @@ export class DemoBox {
         const of = (kind: string) => items.filter((i) => i.kind === kind && !i.needsAuth).map((i) => i.id)
         return json({ selection: { skills: of('skill'), mcps: of('mcp'), clis: of('cli') }, items })
       }
+      case 'catalog/search': {
+        const { q, kind } = input as { q: string; kind: string }
+        return json(this.catalog().filter((i) => i.kind === kind && `${i.name} ${i.summary}`.toLowerCase().includes(q.toLowerCase())))
+      }
+      case 'catalog/get': {
+        const item = this.catalog().find((i) => i.id === input.id)
+        const detail = item && { auth: { type: item.id === POSTGRES.id ? 'api_key' : item.needsAuth ? 'oauth' : 'none' }, env: item.id === POSTGRES.id ? [{ name: 'DATABASE_URI', secret: true, required: true }] : [] }
+        return item ? json({ ...item, detail }) : { status: 404, body: { json: { code: 'NOT_FOUND', message: 'Unknown item' } } }
+      }
       case 'toolkit/get': return json(this.toolkit())
       case 'toolkit/apply': {
         for (const id of (input.remove as string[] | undefined) ?? []) this.installed[listOf(id)] = this.installed[listOf(id)].filter((x) => x !== id)
+        this.connected = this.connected.filter((id) => !((input.remove as string[] | undefined) ?? []).includes(id))
         this.install = { id: `install-${++this.count}`, ids: (input.add as string[] | undefined) ?? [], startedAt: Date.now() }
         return json({ id: this.install.id, status: 'running' } satisfies Run)
       }
       case 'toolkit/connect': { const id = String(input.id); return json(this.flow('https://auth.example.com/app', { doneAt: Date.now() + 3000 }, () => { this.connected.push(id) })) }
-      case 'browser/status': return json({ running: true, locked: false, path: '/browser/' })
-      case 'browser/open': case 'browser/setLock': return ok()
+      case 'browser/setLock': this.locked = !!input.locked; return json({ running: true, locked: this.locked, path: '/browser/' })
+      case 'browser/status': return json({ running: true, locked: this.locked, path: '/browser/' })
+      case 'browser/open': return ok()
       case 'workflows/list': return json(workOf(o.roles).flatMap((w) => w.routines).map(([name, prompt, repeat, time, day]) => this.routines.get(name) ?? { name, prompt, repeat, time, day, active: false }))
       case 'workflows/start': this.routines.set(String(input.name), { ...(input as Omit<Workflow, 'active'>), active: true }); return ok()
       case 'workflows/stop': this.routines.delete(String(input.name)); return ok()
