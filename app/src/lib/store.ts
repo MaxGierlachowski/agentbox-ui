@@ -536,6 +536,10 @@ function pickColumn(sessions: Session[]) {
   const first = attention ? 'waiting' : (['doing', 'waiting', 'new', 'done'] as Column[]).find((c) => sessions.some((s) => s.column === c))
   if (first) set({ column: first })
 }
+/** A new box has no chats yet, only its open setup steps as cards (lib/box-setup.ts): the phone starts where they are. */
+export function showNewColumn() {
+  if (!columnChosen && !Object.keys(state.sessions).length) set({ column: 'new' })
+}
 
 let columnChosen = false
 /** Project and label filter belong to an account: back there, they are as they were (show). */

@@ -26,6 +26,24 @@ for (const [name, path] of [['board', '/demo'], ['chat tab', '/demo?tab=chat'], 
   })
 }
 
+for (const section of ['ai', 'code', 'apps', 'skills', 'browser']) {
+  test(`${section} settings: nothing hidden from screen readers`, async ({ page }) => {
+    await page.goto(`/demo?backend=${APP.version}&settings=${section}`)
+    await expect(page.getByTestId(`settings-section-${section}`)).not.toContainText('Lädt')
+    expect(await violations(page)).toEqual([])
+  })
+}
+
+test('pages of the setup steps: nothing hidden from screen readers', async ({ page }) => {
+  await page.goto(`/demo?backend=${APP.version}&setup=1`)
+  for (const id of ['repos', 'accounts', 'browser', 'devices']) {
+    await page.getByTestId(`setup-card-${id}`).click()
+    await expect(page.getByTestId(`setup-page-${id}`).getByTestId('step-later')).toBeVisible()
+    expect(await violations(page), id).toEqual([])
+    await page.getByTestId('settings-back').click()
+  }
+})
+
 test('phone: nothing hidden from screen readers', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/demo')

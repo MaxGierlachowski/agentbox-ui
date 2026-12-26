@@ -82,6 +82,28 @@ test('all nine parts have a page with their widget; "Later" keeps the card', asy
   await expect(page.getByTestId('setup-page-ai')).toBeVisible()
 })
 
+test('phone: no button or field of a page is cut off at the edge', async ({ page }) => {
+  await page.setViewportSize(FORMS.phone)
+  const cutOff = () => page.locator('[data-testid^="setup-page-"]').last().locator('button, input, textarea, [role="button"]').evaluateAll((all) => all.filter((x) => x.getBoundingClientRect().right > window.innerWidth).map((x) => x.textContent || x.getAttribute('aria-label')))
+  await page.goto(`/demo?backend=${APP.version}&setup=chat&intro=seen`)
+  await page.getByTestId('chat-skip').click()
+  await page.getByTestId('tour-skip').click()
+  await page.getByRole('tab', { name: /^New Task/ }).click()
+  for (const [id, inside] of Object.entries({ ai: 'ai-plan', you: 'you-name', repos: 'git-bitbucket', accounts: 'app-google', toolkit: 'step-action', soul: 'rule-new', routines: 'step-action', browser: 'site-new', devices: 'phone-open' })) {
+    await card(page, id).click()
+    await expect(page.getByTestId(`setup-page-${id}`).getByTestId(inside)).toBeVisible()
+    expect(await cutOff(), id).toEqual([])
+    if (id === 'repos') {
+      await page.getByTestId('git-bitbucket').click()
+      await page.getByTestId('git-check').click()
+      await expect(page.getByTestId('git-address')).toBeVisible({ timeout: 15_000 })
+      expect(await cutOff(), 'Bitbucket').toEqual([])
+    }
+    await page.getByTestId('settings-back').click()
+    await expect(page.getByTestId(`setup-page-${id}`)).toHaveCount(0)
+  }
+})
+
 test('rules: three are ticked, an own one counts too', async ({ page }) => {
   await page.goto(`/demo?backend=${APP.version}&setup=chat&intro=seen`)
   await page.getByTestId('chat-skip').click()
@@ -193,6 +215,21 @@ test('done or put away on one device, the card goes from the other without a rel
   await Promise.all([first.close(), second.close()])
 })
 
+test('phone: a new box without chats opens on the column with the cards', async ({ context }) => {
+  const { page } = await device(context, newBox())
+  await page.setViewportSize(FORMS.phone)
+  await page.goto('/')
+  await expect(card(page, 'soul')).toBeInViewport()
+  await expect(page.getByRole('tab', { name: /^New Task/ })).toHaveAttribute('aria-selected', 'true')
+  // A column the owner picked stays.
+  await page.getByRole('tab', { name: /^Done/ }).click()
+  await expect(page.getByRole('tab', { name: /^Done/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(card(page, 'soul')).not.toBeInViewport()
+  await page.reload()
+  await expect(page.getByRole('tab', { name: /^New Task 2/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /^Done/ })).toHaveAttribute('aria-selected', 'true')
+})
+
 test('a page opens by its address and leads back to the board', async ({ context }) => {
   const { page } = await device(context, newBox())
   await page.goto('/step/soul')
@@ -201,6 +238,21 @@ test('a page opens by its address and leads back to the board', async ({ context
   await expect(page.getByTestId('board-columns')).toBeVisible()
   await page.goto('/step/something')
   await expect(page.getByTestId('board-columns')).toBeVisible()
+})
+
+test('the page does not jump when the step has loaded', async ({ context }) => {
+  const { page } = await device(context, newBox())
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => { answer = resolve })
+  await context.route('**/api/box/clis/status*', async (route) => { await held; await route.fallback() })
+  await page.goto('/step/repos')
+  const question = page.getByRole('button', { name: 'Wir nutzen mehr als einen Dienst' })
+  await expect(question).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const before = (await question.boundingBox())!.y
+  answer()
+  await expect(page.getByTestId('git-github')).toBeVisible()
+  expect(Math.abs((await question.boundingBox())!.y - before)).toBeLessThan(2)
 })
 
 for (const old of ['all', 'steps'] as const) {

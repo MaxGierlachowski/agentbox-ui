@@ -79,7 +79,7 @@ export function StepBrowser({ onDone, onLater, action }: StepProps) {
         )
       })}
       <View className="flex-row gap-2">
-        <Input className="flex-1" value={text} onChangeText={setText} onSubmitEditing={add} inputMode="url" autoCapitalize="none" autoCorrect={false} placeholder={t('Andere Website, z. B. example.com')} accessibilityLabel={t('Andere Website, z. B. example.com')} testID="site-new" />
+        <Input className="min-w-0 flex-1" value={text} onChangeText={setText} onSubmitEditing={add} inputMode="url" autoCapitalize="none" autoCorrect={false} placeholder={t('Andere Website, z. B. example.com')} accessibilityLabel={t('Andere Website, z. B. example.com')} testID="site-new" />
         <Button variant="outline" disabled={!own || !!open} onPress={add} testID="site-add"><Text>{t('Öffnen')}</Text></Button>
       </View>
       {!!problem && <Problem text={problem} />}

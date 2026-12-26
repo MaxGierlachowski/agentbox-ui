@@ -45,7 +45,7 @@ export function StepCode({ onDone, onLater, action }: StepProps) {
       {PROVIDERS.map((p) => {
         const on = connected(p)
         return (
-          <Pressable key={p.id} accessibilityRole="button" accessibilityLabel={on ? t('{name}, verbunden. Projekte auswählen', { name: p.name }) : t('{name} verbinden', { name: p.name })} testID={`git-${p.id}`} onPress={() => setOpen(p)} className={cn(ROW, 'border-border bg-background active:bg-accent web:hover:bg-muted/50')}>
+          <Pressable key={p.id} accessibilityRole="button" testID={`git-${p.id}`} onPress={() => setOpen(p)} className={cn(ROW, 'border-border bg-background active:bg-accent web:hover:bg-muted/50')}>
             <Mark brand={p.id} icon={GitBranch} />
             <Title title={p.name} note={on ? [cliOf(p)?.user && `@${cliOf(p)!.user}`, t('Projekte auswählen')].filter(Boolean).join(' · ') : null} />
             {on ? <Icon as={Check} size={18} tone="success" /> : <Text className="text-sm font-medium text-primary">{t('Verbinden')}</Text>}
@@ -190,7 +190,7 @@ function Projects({ provider, user, ssh, onSsh, onBack, onDone, action }: { prov
         </>
       ) : (
         <>
-          <View className="flex-row gap-2"><Input className="flex-1" value={filter} onChangeText={setFilter} onSubmitEditing={add} autoCapitalize="none" autoCorrect={false} placeholder="git@bitbucket.org:team/app.git" accessibilityLabel={t('Adresse des Projekts')} testID="git-address" /><Button variant="outline" disabled={!bitbucketUrl(filter)} onPress={add} testID="git-add"><Text>{t('Hinzufügen')}</Text></Button></View>
+          <View className="flex-row gap-2"><Input className="min-w-0 flex-1" value={filter} onChangeText={setFilter} onSubmitEditing={add} autoCapitalize="none" autoCorrect={false} placeholder="git@bitbucket.org:team/app.git" accessibilityLabel={t('Adresse des Projekts')} testID="git-address" /><Button variant="outline" disabled={!bitbucketUrl(filter)} onPress={add} testID="git-add"><Text>{t('Hinzufügen')}</Text></Button></View>
           {here.map((name) => <Pick key={name} on disabled onPress={() => {}} title={name} note={t('Schon auf deiner Agentbox')} />)}
           {added.filter((u) => !here.includes(short(u))).map((u) => <Pick key={u} on={picked.includes(u)} onPress={() => setPicked(toggle(picked, u))} title={short(u)} />)}
         </>
