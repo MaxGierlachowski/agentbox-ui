@@ -140,7 +140,10 @@ function Chat({ setup, box }: { setup: Setup; box: BoxFacts }) {
         next()
       } else if (!hasAi) answer({ ace: current === 'ai' && box.needsKey ? t('Antworten kann ich erst, wenn eine KI verbunden ist. Füge oben einen API Schlüssel ein.') : current === 'ai' ? t('Antworten kann ich erst, wenn eine KI verbunden ist. Melde dich oben mit Claude an, oder nimm einen API Schlüssel.') : t('Antworten kann ich erst, wenn eine KI verbunden ist. Das holst du oben mit „Jetzt machen“ nach. Die Schritte hier gehen auch ohne.') })
       else answer({ sent: await guide.send(user) })
-    } catch (e) { answer({ ace: errorText(e) }) }
+    } catch (e) {
+      answer({ ace: errorText(e) })
+      setText((now) => now || user)
+    }
   }
   const down = () => scroll.current?.scrollToEnd({ animated: true })
   const latest = extras.at(-1)?.sent
@@ -268,7 +271,7 @@ function Talk({ extra, guide, onAnswer }: { extra: Extra; guide: ReturnType<type
 }
 
 function Answer({ reply, onAnswer, onApprove, onRetry }: { reply: Reply; onAnswer: (text: string) => void; onApprove: (choice: string) => void; onRetry: () => void }) {
-  if (reply.kind === 'error') return <Problem text={t('Das hat nicht geklappt.')} action={t('Nochmal versuchen')} onPress={onRetry} />
+  if (reply.kind === 'error') return <Problem text={reply.text || t('Das hat nicht geklappt.')} action={t('Nochmal versuchen')} onPress={onRetry} />
   if (reply.kind === 'question') {
     return (
       <View className="gap-2">

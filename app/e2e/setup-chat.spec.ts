@@ -166,6 +166,15 @@ test('where Ace needs an API key he asks for that, and a refused key is explaine
   await expect(done(page, 'ai')).toContainText('Ace denkt mit', { timeout: 15_000 })
 })
 
+test('an answer that failed says why', async ({ page }) => {
+  await page.goto(CHAT)
+  await signIn(page)
+  await page.getByTestId('chat-input').fill('Was ist mit dem Limit?')
+  await page.getByTestId('chat-send').click()
+  await expect(page.getByTestId('step-problem')).toContainText('Dein KI Tarif hat sein Limit erreicht.', { timeout: 10_000 })
+  await expect(page.getByTestId('step-problem').getByRole('button', { name: 'Nochmal versuchen' })).toBeVisible()
+})
+
 test('what was left for later or done can be changed in the chat', async ({ page }) => {
   await page.goto(CHAT)
   await later(page, 'ai')

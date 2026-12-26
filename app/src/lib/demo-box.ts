@@ -202,7 +202,10 @@ export class DemoBox {
   private talk() {
     if (this.answerAt && Date.now() > this.answerAt) {
       this.answerAt = 0
-      this.guide.push({ id: `g${++this.count}`, kind: 'assistant', text: L('In the demo I only know a few answers. With your own Agentbox I answer right here.', 'In der Demo kenne ich nur wenige Antworten. Mit deiner eigenen Agentbox antworte ich dir genau hier.') })
+      // A message about a limit shows what an answer that failed looks like.
+      const last = this.guide.findLast((i) => i.kind === 'user')
+      if (last?.kind === 'user' && /limit/i.test(last.text)) this.guide.push({ id: `g${++this.count}`, kind: 'error', text: L('Your AI plan reached its limit. Wait until it resets, or switch the model.', 'Dein KI Tarif hat sein Limit erreicht. Warte, bis es zurückgesetzt wird, oder wechsle das Modell.') })
+      else this.guide.push({ id: `g${++this.count}`, kind: 'assistant', text: L('In the demo I only know a few answers. With your own Agentbox I answer right here.', 'In der Demo kenne ich nur wenige Antworten. Mit deiner eigenen Agentbox antworte ich dir genau hier.') })
     }
     return { items: [...this.guide], busy: !!this.answerAt, restarting: false }
   }
