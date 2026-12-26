@@ -1410,7 +1410,7 @@ async function startDraft(draftId, author = null) {
     board.data.workspaces[id] = workspace;
     delete board.data.workspaces[draftId];
     for (const item of inbox.items) {
-      if (item.sessionId === draftId) inbox.update(item.id, { sessionId: id });
+      if (item.sessionId === draftId) inbox.update(item.id, { sessionId: id }, { publish: false });
     }
     agentSources.get(workspace.provider)?.linksChanged();
   }
@@ -1501,7 +1501,11 @@ function pushInbox() {
   clearTimeout(inboxTimer);
   inboxTimer = setTimeout(() => broadcast('inbox', { open: openItems(), unread: inbox.unread(inboxVisible), agentSources: agentSources.infos() }), 150);
 }
-inbox.on('item', (item) => { broadcast('inbox-item', item); pushInbox(); publishInboxItem(item); });
+inbox.on('item', (item, { publish = true } = {}) => {
+  broadcast('inbox-item', item);
+  pushInbox();
+  if (publish) publishInboxItem(item);
+});
 
 // Push to the paired devices' browsers. The payload carries no content: chat title + what happened.
 function notify(ev) {
@@ -3769,6 +3773,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (id.startsWith('draft:')) {
         const d = board.data.drafts[id];
+        if (!d) return send(res, 404, { error: 'draft not found' });
         if (body.text) d.text = [d.text, body.text].filter(Boolean).join('\n\n');
         for (const f of body.files || []) {
           const file = saveDocument(board.mediaDir, id, f);

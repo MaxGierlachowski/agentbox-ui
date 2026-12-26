@@ -255,3 +255,27 @@ test('New chat creates a linked workspace draft and asks before discarding input
     await expect(page.getByText('Paseo · Release notes (release)', { exact: true }).first()).toBeVisible()
   } finally { await board.stop() }
 })
+
+test('phone: a workspace draft notification opens the started chat for replies', async ({ page }) => {
+  const gatewayModule = pathToFileURL(path.resolve(__dirname, '../../server/test/helpers/fake-gateway.mjs'))
+  const { fakeGateway }: typeof import('../../server/test/helpers/fake-gateway.mjs') = await import(gatewayModule.href)
+  let started!: ReturnType<typeof fakeGateway>
+  const board = await startServer({ ...env, AGENTBOX_UI_TOKEN: TOKEN }, {
+    sessions: [{ id: 'release', title: 'Release notes', messages: [{ role: 'user', content: 'Review progress' }] }],
+    data: { 'board.json': { started: { 'draft:release': { id: 'release' } }, workspaces: { release: { provider: 'paseo', id: 'sample' } } } },
+    home: (dir) => { started = fakeGateway(path.join(dir, 'hermes')) },
+  })
+  const gateway = await started
+  try {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(board.base)
+    await signIn(page)
+    await expect(page.getByText('Release notes').first()).toBeVisible()
+    await page.goto(board.base + '/thread/draft%3Arelease')
+    await expect(page).toHaveURL(/\/thread\/release$/)
+    await expect(page.getByText('Release notes', { exact: true }).first()).toBeVisible()
+    await page.getByRole('textbox').last().fill('Continue the review')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect.poll(() => gateway.submitted()).toContainEqual(expect.objectContaining({ session_id: 'release', text: 'Continue the review' }))
+  } finally { await gateway.close(); await board.stop() }
+})

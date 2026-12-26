@@ -83,6 +83,8 @@ test('workspace draft follows agents before the first turn and transfers to the 
   assert.match(text, /release/);
   assert.ok(text.includes(agent.id));
   assert.match(text, /Summarize progress/);
+  const stale = await request('sessions/' + encodeURIComponent(draft.id) + '/messages', { text: 'Retry' });
+  assert.equal(stale.status, 404);
 });
 
 test('daemon startup includes agents beyond the first page', async (context) => {
