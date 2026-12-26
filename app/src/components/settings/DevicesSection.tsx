@@ -1,6 +1,6 @@
 // Settings → Devices (ADR 0048): the paired devices, live; pairing a new one, renaming and removing devices.
 // Every paired device may do that (unless the backend says otherwise: `pairing` of GET /api/remote). An older
-// backend without that field gets a read-only list; proxy mode links to the proxy's own device page.
+// backend without that field gets a read-only list. On a box (proxy mode) the box keeps the devices: BoxDevices.
 import { useState } from 'react'
 import { Linking, Platform, View } from 'react-native'
 import { router } from 'expo-router'
@@ -10,23 +10,25 @@ import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
-import { Input } from '@/components/ui/input'
 import { Notice } from '@/components/ui/notice'
 import { Spinner } from '@/components/ui/spinner'
 import { EmptyBox } from '@/components/ui/empty'
 import { DeviceDialog } from '@/components/devices/DeviceDialog'
 import { PairingView } from '@/components/devices/PairingView'
-import { DEVICE_NAME_MAX, deviceDate, deviceError, expiryOf, pairingBlocker, removeDevice, removeOtherDevices, renameDevice, useDevices, viaLabel } from '@/lib/devices'
-import { toast, unpair } from '@/lib/store'
+import { RenameDialog } from '@/components/devices/RenameDialog'
+import { deviceDate, deviceError, expiryOf, pairingBlocker, removeDevice, removeOtherDevices, renameDevice, useDevices, viaLabel } from '@/lib/devices'
+import { toast, unpair, useStore } from '@/lib/store'
 import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
+import { BoxDevices } from './BoxDevices'
 import { SettingRow, SettingsGroup } from './parts'
 
 type Confirm = { kind: 'remove'; device: Device; self: boolean } | { kind: 'others'; count: number; hasCurrent: boolean }
 
 export function DevicesSection() {
   const { state, reload, setDevices } = useDevices()
+  const onBox = useStore((s) => s.backend?.install === 'agentbox')
   const [pairing, setPairing] = useState(false)
   const [renaming, setRenaming] = useState<Device | null>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
@@ -41,7 +43,10 @@ export function DevicesSection() {
     )
   }
   const info = state.info
-  if (info.remote?.auth === 'proxy') return <ProxyNotice url={info.remote.pairingUrl || null} />
+  if (info.remote?.auth === 'proxy') {
+    const notice = <ProxyNotice url={info.remote.pairingUrl || null} />
+    return onBox ? <BoxDevices old={notice} /> : notice
+  }
 
   const manage = !!info.pairing?.manage
   const current = info.current ?? null
@@ -92,7 +97,7 @@ export function DevicesSection() {
         </SettingsGroup>
       )}
       <PairingView open={pairing} onClose={() => setPairing(false)} />
-      <RenameDialog device={renaming} onClose={() => setRenaming(null)} onSaved={(list) => { setDevices(list); setRenaming(null) }} />
+      <RenameDialog device={renaming} onClose={() => setRenaming(null)} onSave={async (id, name) => { setDevices((await renameDevice(id, name)).devices); setRenaming(null) }} />
       <ConfirmDialog c={confirm} onClose={() => setConfirm(null)} onConfirm={onConfirmed} />
     </>
   )
@@ -154,41 +159,6 @@ function DeviceRow({ d, current, now, manage, renews, onRename, onRemove }: { d:
         </>
       )}
     </SettingRow>
-  )
-}
-
-function RenameDialog({ device, onClose, onSaved }: { device: Device | null; onClose: () => void; onSaved: (devices: Device[]) => void }) {
-  const [name, setName] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [forId, setForId] = useState<string | null>(null)
-  if (device && device.id !== forId) { setForId(device.id); setName(device.name); setError(null) }
-  const clean = name.replace(/\s+/g, ' ').trim()
-  const save = async () => {
-    if (!device || !clean) return
-    setBusy(true)
-    try { onSaved((await renameDevice(device.id, clean)).devices) } catch (e) { setError(deviceError(e)) } finally { setBusy(false) }
-  }
-  return (
-    <DeviceDialog
-      open={!!device}
-      onClose={onClose}
-      title={t('Gerät umbenennen')}
-      subtitle={t('So erscheint es auf allen deinen Geräten.')}
-      testID="device-rename-dialog"
-      footer={(
-        <>
-          <Button variant="outline" onPress={onClose}><Text>{t('Abbrechen')}</Text></Button>
-          <Button disabled={!clean || busy || clean === device?.name} onPress={save} testID="device-rename-save"><Text>{t('Speichern')}</Text></Button>
-        </>
-      )}
-    >
-      <View className="gap-1.5">
-        <Input value={name} onChangeText={(v) => { setName(v); setError(null) }} maxLength={DEVICE_NAME_MAX} autoFocus={Platform.OS === 'web'} onSubmitEditing={save} returnKeyType="done" accessibilityLabel={t('Name')} testID="device-rename-input" />
-        <Text className="text-xs tabular-nums text-muted-foreground">{`${[...name].length}/${DEVICE_NAME_MAX}`}</Text>
-        {!!error && <Text className="text-sm text-destructive" testID="device-rename-error">{error}</Text>}
-      </View>
-    </DeviceDialog>
   )
 }
 

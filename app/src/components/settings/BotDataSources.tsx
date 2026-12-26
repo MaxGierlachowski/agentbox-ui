@@ -6,7 +6,8 @@
 // "ohne Rückfrage" (full) — both after a confirmation when they switch to full — or "mit Rückfrage" (untrusted:
 // Ace's calls are refused). A grant from before that is still `untrusted` shows no choice selected until a click.
 import { useEffect, useState } from 'react'
-import { Linking, Platform, Pressable, View } from 'react-native'
+import { Pressable, View } from 'react-native'
+import { router } from 'expo-router'
 import { Check, ChevronRight, Database, Minus, RefreshCw, X } from 'lucide-react-native'
 import type { BotDataSource, BotSourceOverrides, BotSourceTool, BotSourceTrust, BotSourcesView } from '@shared/types'
 import { Text } from '@/components/ui/text'
@@ -19,14 +20,11 @@ import { confirm } from '@/lib/confirm'
 import { Segmented } from '@/components/ui/segmented'
 import { Badge } from '@/components/ui/badge'
 import { Notice } from '@/components/ui/notice'
-import { loadBotSources, probeBotSource, recommendedBotSources, setBotSource, setBotSourceOverrides, setBotSourceTrust } from '@/lib/store'
+import { loadBotSources, probeBotSource, recommendedBotSources, setBotSource, setBotSourceOverrides, setBotSourceTrust, useStore } from '@/lib/store'
 import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
-
-/** Where OAuth MCP servers are signed in: Agentbox Setup's "Connect accounts" step, on the same origin as the UI. */
-const SIGN_IN_URL = '/onboarding/?step=accounts'
 
 /** Why a tool is (not) granted, as the backend classifies it (server/src/system-bot-sources.mjs). */
 const REASON: Record<string, string> = {
@@ -247,6 +245,7 @@ function ToolList({ bot, source, edit, busy, onLoad, onEdit, onConfirm, onCancel
   )
 }
 export function BotDataSources({ name }: { name: string }) {
+  const onBox = useStore((st) => st.backend?.install === 'agentbox')
   const [view, setView] = useState<BotSourcesView | null>(null)
   const [error, setError] = useState('')
   // The server whose tool list is open, and whether it is the confirmation (checkboxes) or just the list.
@@ -302,12 +301,12 @@ export function BotDataSources({ name }: { name: string }) {
                   {s.login === 'signed-out' && <Badge variant="warning" size="sm" testID={`bot-source-signed-out-${s.name}`}><Text>{t('Nicht angemeldet')}</Text></Badge>}
                 </Pressable>
               )}
-              description={s.login === 'signed-out' ? `${desc}\n${t('Melde den Server einmal in Agentbox Setup an (Konten verbinden). {name} nutzt dann deine Anmeldung.', { name })}` : desc}
+              description={s.login === 'signed-out' && onBox ? `${desc}\n${t('Melde dich unter „Apps und Dienste“ einmal an. {name} nutzt dann deine Anmeldung.', { name })}` : desc}
               stack
             >
               <View className={cn('flex-row items-center gap-2', !D && 'justify-between')}>
-              {s.login === 'signed-out' && Platform.OS === 'web' && (
-                <Button variant="outline" size="sm" onPress={() => Linking.openURL(SIGN_IN_URL)} testID={`bot-source-sign-in-${s.name}`}><Text>{t('Anmelden')}</Text></Button>
+              {s.login === 'signed-out' && onBox && (
+                <Button variant="outline" size="sm" onPress={() => router.push('/settings?section=apps')} testID={`bot-source-sign-in-${s.name}`}><Text>{t('Anmelden')}</Text></Button>
               )}
               <Button variant="ghost" size="sm" onPress={() => setOpen(shown ? null : { name: s.name, edit: false })} testID={`bot-source-toggle-${s.name}`}><Text>{shown ? t('Tools ausblenden') : t('Tools ansehen')}</Text></Button>
               <Segmented fit

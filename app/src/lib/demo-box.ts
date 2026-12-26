@@ -81,6 +81,7 @@ const REPOS = () => [
   { fullName: 'mara/website', description: L('Our own website', 'Unsere eigene Website'), pushedAt: '2026-12-11T10:00:00Z', private: false },
   { fullName: 'mara/notes', description: null, pushedAt: '2026-10-02T10:00:00Z', private: true },
 ]
+const phone = (id: string): BoxDevice => ({ id, name: 'iPhone', createdAt: new Date().toISOString(), lastSeenAt: new Date().toISOString() })
 const none = (): Selection => ({ skills: [], mcps: [], clis: [] })
 const LISTS = { skill: 'skills', mcp: 'mcps', cli: 'clis' } as const
 const listOf = (id: string) => LISTS[id.split('.')[0] as keyof typeof LISTS]
@@ -132,7 +133,7 @@ export class DemoBox {
     this.cloned = [this.clone('github.com', 'mara/webshop')]
     this.installed.mcps = ['mcp.linear']
     this.connected = ['mcp.linear']
-    this.devices = [{ id: 'd1', name: 'iPhone' }]
+    this.devices = [phone('d1')]
   }
 
   private claude() {
@@ -196,7 +197,7 @@ export class DemoBox {
     return items.filter((item, i) => items.findIndex((x) => x.id === item.id) === i)
   }
   private pair() {
-    if (this.pairedAt && Date.now() > this.pairedAt) { this.pairedAt = 0; this.devices.push({ id: `d${++this.count}`, name: 'iPhone' }) }
+    if (this.pairedAt && Date.now() > this.pairedAt) { this.pairedAt = 0; this.devices.push(phone(`d${++this.count}`)) }
   }
   private talk() {
     if (this.answerAt && Date.now() > this.answerAt) {
@@ -331,7 +332,9 @@ export class DemoBox {
       case 'workflows/start': this.routines.set(String(input.name), { ...(input as Omit<Workflow, 'active'>), active: true }); return ok()
       case 'workflows/stop': this.routines.delete(String(input.name)); return ok()
       case 'devices/list': this.pair(); return json(this.devices)
-      case 'devices/pairStart': this.pairedAt = Date.now() + 6000; return json({ code: 'DEMO1234', expiresAt: new Date(Date.now() + 600_000).toISOString(), pwaLink: 'https://app.example.com/#iroh=demo&pair=DEMO1234&base=/hermes' })
+      case 'devices/pairStart': this.pairedAt = Date.now() + 6000; return json({ code: 'DEMO1234', expiresAt: new Date(Date.now() + 600_000).toISOString(), pwaLink: 'https://app.example.com/#iroh=demo&pair=DEMO1234&base=/hermes', connectCommand: 'agentbox connect demo --code DEMO1234' })
+      case 'devices/rename': this.devices = this.devices.map((d) => (d.id === input.id ? { ...d, name: String(input.name) } : d)); return json({ ok: true })
+      case 'devices/revoke': this.devices = this.devices.filter((d) => d.id !== input.id); return json({ ok: true })
     }
     return null
   }
