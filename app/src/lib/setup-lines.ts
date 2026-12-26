@@ -20,17 +20,20 @@ const APPS: Record<Role, () => string> = {
   personal: () => t('Womit organisierst du deinen Alltag?'),
 }
 
-/** **bold** is shown bold. `greeted`: the step before already said hello. `box`: the name the owner gave it. */
-export function stepLine(id: ChatStep, setup: Setup, { greeted, box }: { greeted?: boolean; box?: string | null } = {}): string {
+/** What Ace knows about the box: the name the owner gave it, and whether he needs an API key of his own instead of the Claude plan. */
+export type BoxFacts = { name: string | null; needsKey: boolean }
+
+/** **bold** is shown bold. `greeted`: the step before already said hello. */
+export function stepLine(id: ChatStep, setup: Setup, box: BoxFacts, greeted = false): string {
   const o = setup.onboarding
   const name = o?.name
   const role = roleOf(o)
   const nice = greeted ? t('Alles klar.') : name ? t('Freut mich, {name}.', { name }) : t('Freut mich.')
   switch (id) {
     case 'ai': return [
-      t('Hallo, ich bin Ace.'), box ? t('Das hier ist **{box}**, deine eigene Agentbox.', { box }) : t('Das hier ist deine eigene Agentbox.'),
-      t('Ich wohne darin und arbeite für dich, auch wenn deine Geräte aus sind.\n\nZum Denken brauche ich Claude. Melde dich mit deinem Claude Konto an, dann kann ich loslegen.'),
-    ].join(' ')
+      t('Hallo, ich bin Ace.'), box.name ? t('Das hier ist **{box}**, deine eigene Agentbox.', { box: box.name }) : t('Das hier ist deine eigene Agentbox.'),
+      t('Ich wohne darin und arbeite für dich, auch wenn deine Geräte aus sind.'),
+    ].join(' ') + '\n\n' + (box.needsKey ? t('Zum Denken brauche ich einen API Schlüssel. Füge ihn unten ein, dann kann ich loslegen.') : t('Zum Denken brauche ich Claude. Melde dich mit deinem Claude Konto an, dann kann ich loslegen.'))
     case 'you': return `${areaOf(setup, 'ai')?.done ? t('Danke, jetzt kann ich denken.') : t('Alles klar, das wartet auf deinem Board. Wir können trotzdem weitermachen.')} ${t('Erzähl mir kurz von dir, dann zeige ich dir nur, was zu dir passt.')}`
     case 'autonomy': return `${nice} ${t('Wie viel darf ich allein entscheiden? Löschen, Bezahlen und alles, was nach außen geht, frage ich immer.')}`
     case 'repos': return `${nice} ${t('Wo ist dein Code? Ich hole deine Projekte hierher und kümmere mich um die Schlüssel.')}`

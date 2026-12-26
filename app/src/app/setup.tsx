@@ -23,14 +23,14 @@ import { SETUP_WIDGETS } from '@/components/setup/widgets'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
-import { boxPost, errorText, useBox, type SetupId, type ToolkitState, type Workflow } from '@/lib/box-api'
+import { boxGet, boxPost, errorText, useBox, type AiStatus, type SetupId, type ToolkitState, type Workflow } from '@/lib/box-api'
 import { loadBoxName } from '@/lib/box-cloud'
 import { loadSetup, saveSetup, useSetup, type Setup } from '@/lib/box-setup'
 import { haptic } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
 import { showNewChat } from '@/lib/nav'
 import { finishOnboarding } from '@/lib/onboarding'
-import { firstRepo, some, stepLine, stepName, stepResult, type ChatStep } from '@/lib/setup-lines'
+import { firstRepo, some, stepLine, stepName, stepResult, type BoxFacts, type ChatStep } from '@/lib/setup-lines'
 import { chatSteps, firstTasks, passed, roleIn, roleOf, type FirstTask } from '@/lib/setup-roles'
 import { setSharedDraft } from '@/lib/share'
 import { setTab, toast, useStore } from '@/lib/store'
@@ -47,13 +47,13 @@ export default function SetupScreen() {
   const auth = useStore((s) => s.auth)
   const setup = useSetup()
   const [checked, setChecked] = useState(false)
-  const [box, setBox] = useState<string | null>(null)
+  const [box, setBox] = useState<BoxFacts>({ name: null, needsKey: false })
   useEffect(() => {
     if (auth === 'unpaired' || auth === 'refused') { router.replace('/pair'); return }
     if (auth !== 'ok') return
     let gone = false
     ;(async () => {
-      const [found, name] = await Promise.all([loadSetup(), loadBoxName()])
+      const [found, name, needsKey] = await Promise.all([loadSetup(), loadBoxName(), boxGet<AiStatus>('ai/status').then((ai) => ai.planForAce !== 'shared', () => false)])
       if (gone) return
       // Not a box, or one from before this chat.
       if (!found?.onboarding) { router.replace('/'); return }
@@ -62,7 +62,7 @@ export default function SetupScreen() {
       if (!found.onboarding.introSeen || !found.onboarding.language) await saveSetup({ introSeen: true, ...placeOf(found.onboarding) }).catch(() => {})
       // Fills in what a template of Agentbox Cloud brought along.
       if (!found.onboarding.finishedAt) { await boxPost('guide/start').catch(() => {}); await loadSetup() }
-      if (!gone) { setBox(name); setChecked(true) }
+      if (!gone) { setBox({ name, needsKey }); setChecked(true) }
     })()
     return () => { gone = true }
   }, [auth])
@@ -76,7 +76,7 @@ export default function SetupScreen() {
 /** Something the owner wrote: answered by Ace on the box (`sent`), or right here (`ace`). */
 type Extra = { key: number; step: number; user: string; ace?: string; sent?: string }
 
-function Chat({ setup, box }: { setup: Setup; box: string | null }) {
+function Chat({ setup, box }: { setup: Setup; box: BoxFacts }) {
   const insets = useSafeAreaInsets()
   const { colorScheme } = useColorScheme()
   const [asked] = useState(autonomyOf(useLocalSearchParams<{ autonomy?: string }>().autonomy))
@@ -138,7 +138,7 @@ function Chat({ setup, box }: { setup: Setup; box: string | null }) {
         await saveYou({ name: name && /^\p{Lu}/u.test(name) ? name : undefined, role, about: user }, o)
         answer({ ace: t('Verstanden.') })
         next()
-      } else if (!hasAi) answer({ ace: current === 'ai' ? t('Antworten kann ich erst, wenn eine KI verbunden ist. Melde dich oben mit Claude an, oder nimm einen API Schlüssel.') : t('Antworten kann ich erst, wenn eine KI verbunden ist. Das holst du oben mit „Jetzt machen“ nach. Die Schritte hier gehen auch ohne.') })
+      } else if (!hasAi) answer({ ace: current === 'ai' && box.needsKey ? t('Antworten kann ich erst, wenn eine KI verbunden ist. Füge oben einen API Schlüssel ein.') : current === 'ai' ? t('Antworten kann ich erst, wenn eine KI verbunden ist. Melde dich oben mit Claude an, oder nimm einen API Schlüssel.') : t('Antworten kann ich erst, wenn eine KI verbunden ist. Das holst du oben mit „Jetzt machen“ nach. Die Schritte hier gehen auch ohne.') })
       else answer({ sent: await guide.send(user) })
     } catch (e) { answer({ ace: errorText(e) }) }
   }
@@ -168,7 +168,7 @@ function Chat({ setup, box }: { setup: Setup; box: string | null }) {
             {extras.filter((x) => x.step === i).map((x) => <Talk key={x.key} extra={x} guide={guide} onAnswer={send} />)}
           </View>
         ))}
-        {!current && <Finish steps={steps} setup={setup} box={box} autonomy={autonomy} hasAi={hasAi} leaving={leaving} onSaid={setSaid} onBoard={toBoard} />}
+        {!current && <Finish steps={steps} setup={setup} box={box.name} autonomy={autonomy} hasAi={hasAi} leaving={leaving} onSaid={setSaid} onBoard={toBoard} />}
         {!current && extras.filter((x) => x.step >= steps.length).map((x) => <Talk key={x.key} extra={x} guide={guide} onAnswer={send} />)}
       </ScrollView>
       <View className="mx-auto w-full max-w-content px-4 pb-4 pt-2">
@@ -191,10 +191,10 @@ function useFocusOn(box: RefObject<ComponentRef<typeof View> | null>, open: bool
   }, [open])
 }
 
-type StepInfo = { id: ChatStep; setup: Setup; box: string | null; live: boolean; first: boolean; greeted: boolean; onSaid: (text: string) => void; onNext: () => void; onLater: () => void; autonomy?: { asked: Autonomy; now: Autonomy | 'later' | null; end: (level: Autonomy | 'later') => void } }
+type StepInfo = { id: ChatStep; setup: Setup; box: BoxFacts; live: boolean; first: boolean; greeted: boolean; onSaid: (text: string) => void; onNext: () => void; onLater: () => void; autonomy?: { asked: Autonomy; now: Autonomy | 'later' | null; end: (level: Autonomy | 'later') => void } }
 
-function Step({ id, setup, box: name, live, first, greeted, onSaid, onNext, onLater, autonomy }: StepInfo) {
-  const [text] = useState(() => stepLine(id, setup, { greeted, box: name }))
+function Step({ id, setup, box: facts, live, first, greeted, onSaid, onNext, onLater, autonomy }: StepInfo) {
+  const [text] = useState(() => stepLine(id, setup, facts, greeted))
   const [phase, setPhase] = useState<'think' | 'talk' | 'ask'>(live ? 'think' : 'ask')
   const [again, setAgain] = useState(false)
   const box = useRef<ComponentRef<typeof View>>(null)

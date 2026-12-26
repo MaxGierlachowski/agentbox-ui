@@ -155,6 +155,17 @@ test('a cancel before the box has the address stays a cancel', async ({ page }) 
   await expect(page.getByTestId('ai-code')).toHaveCount(0)
 })
 
+test('where Ace needs an API key he asks for that, and a refused key is explained in German', async ({ page }) => {
+  await page.goto(CHAT.replace('setup=chat', 'setup=key'))
+  await expect(page.getByTestId('chat-announce')).toContainText('Zum Denken brauche ich einen API Schlüssel.')
+  await page.getByTestId('ai-key-input').fill('sk-ant-invalid')
+  await page.getByTestId('ai-key-save').click()
+  await expect(page.getByTestId('step-problem')).toContainText('Anthropic hat diesen Schlüssel abgelehnt.')
+  await page.getByTestId('ai-key-input').fill('sk-ant-good')
+  await page.getByTestId('ai-key-save').click()
+  await expect(done(page, 'ai')).toContainText('Ace denkt mit', { timeout: 15_000 })
+})
+
 test('what was left for later or done can be changed in the chat', async ({ page }) => {
   await page.goto(CHAT)
   await later(page, 'ai')
