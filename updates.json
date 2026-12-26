@@ -1,0 +1,12 @@
+{
+  "id": "io.mxgi.agentbox",
+  "appId": "6850349519",
+  "testflight": {
+    "ios": {
+      "version": "0.31.0",
+      "build": "283",
+      "minOs": "16.4",
+      "expires": "2027-03-26T15:43:55-07:00"
+    }
+  }
+}
