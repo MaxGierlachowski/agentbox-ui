@@ -1,5 +1,5 @@
 // The first-start onboarding (Doop: "Onboarding · Handy" / "Onboarding · Desktop", design-changes/onboarding-final-2.md):
-// six steps on the frame's own animated stage (components/onboarding/scene.ts), once per device after its first
+// six steps on the frame's own animated stage (shared/ace/scene.ts), once per device after its first
 // connection (lib/onboarding.ts), again from Settings → About. The stage draws and plays; this screen saves:
 // Ace on or off and its autonomy, the notification permission, and the first task. The last CTA hands over to the
 // tab tour on the board (components/Tour.tsx), "Überspringen" skips both. With ?setup=1 (an agentbox opens it in the
@@ -11,7 +11,9 @@ import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { HermesSettings } from '@shared/types'
 import { SceneHost, type SceneControl } from '@/components/onboarding/SceneHost'
-import type { SceneEvent, SceneInit, SceneLevel, SceneStep, SceneText } from '@/components/onboarding/scene'
+import { AceWaiting } from '@/components/ace/AceWaiting'
+import type { SceneEvent, SceneInit, SceneLevel, SceneStep } from '@shared/ace/scene'
+import { sceneText } from '@shared/ace/scene-text'
 import { loadBotSettings, saveBotSettings, setTab, toast, useStore } from '@/lib/store'
 import { setupNotifications } from '@/lib/notify'
 import { automationPush, saveAutomationPush } from '@/lib/push-settings'
@@ -29,46 +31,6 @@ const STEPS: SceneStep[] = ['welcome', 'how', 'ace', 'labels', 'notifications', 
 const FIRST_TASK = 'Plan unser Wochenende in Lissabon'
 /** The macOS traffic lights sit over the window's top left corner (titleBarStyle "Overlay"). */
 const TRAFFIC_LIGHTS = isDesktop && isMac ? 88 : 0
-
-/** The frame's copy, through t(); Ace's name from its settings. */
-function texts(name: string): SceneText {
-  const lines = (s: string) => s.split('|')
-  const [before, after] = t('Das ist {name}.', { name: '\u0000' }).split('\u0000')
-  return {
-    skip: t('Überspringen'),
-    lines: {
-      welcome: lines(t('Dein|Assistent.|Denkt mit.')), how: lines(t('Du sagst,|was du brauchst.')), ace: [before, name + after],
-      labels: lines(t('Ordnung|von Anfang an.')), notifications: lines(t('Nur wenn es|wirklich zählt.')), ready: lines(t('Start|klar.')),
-    },
-    sub: {
-      welcome: t('Agentbox erledigt Aufgaben für dich und meldet sich, wenn es dich braucht.'),
-      how: t('Daraus wird eine Karte. Dein Assistent kümmert sich.'),
-      labels: t('Labels sortieren deine Karten. Reisen, Haushalt, Familie.'),
-      notifications: t('Fertig, Frage oder Freigabe. Sonst bleibt es still.'),
-      ready: t('Womit soll dein Assistent anfangen?'),
-    },
-    cta: { welcome: t("Los geht's"), how: t('Fortfahren'), ace: t('{name} einschalten', { name }), labels: t('Fortfahren'), notifications: t('Fortfahren'), ready: t('Aufgabe starten') },
-    cards: [
-      [t('Reisen'), t('Zugtickets Hamburg'), t('Freitag, 2 Personen'), t('Fertig')],
-      [t('Familie'), t('Geschenk für Mama'), t('Etwas zum Lesen, bis 40 €'), t('Läuft')],
-      [t('Haushalt'), t('Tisch für Samstag'), t('19:30, vier Personen'), t('Wartet auf dich')],
-    ],
-    labels: ['Reisen', 'Haushalt', 'Arbeit', 'Familie', 'Gesundheit', 'Freunde'].map((l) => t(l)),
-    notes: [
-      ['AGENTBOX', t('jetzt'), t('Tisch für Samstag'), t('Reserviert für 19:30, vier Personen.')],
-      [`${name.toUpperCase()} · ${t('FRAGE')}`, t('vor {n} Min', { n: 2 }), t('Drei Hotels gefunden'), t('Soll ich sie für dich vergleichen?')],
-      ['AGENTBOX', t('vor {n} Min', { n: 10 }), t('Fertig: Wochenrückblick'), t('Fünf Punkte für deine Woche.')],
-    ],
-    trip: t('Wochenende in Lissabon'),
-    ace: {
-      who: name.toUpperCase(), listening: t('hört zu'), speaking: t('spricht …'),
-      caps: [t('Hallo, ich bin {name}. Ich behalte alles für dich im Blick.', { name }), t('Wie viel soll ich selbst entscheiden?'), t('Große Aufgaben teile ich auf. Du bekommst Bescheid, wenn alles fertig ist.')],
-      levels: [t('Vorsichtig'), t('Normal'), t('Voll')],
-      descs: [t('Fragt vor jeder Aktion.'), t('Erledigt Kleinigkeiten selbst, fragt bei Wichtigem.'), t('Handelt selbst und sagt dir danach Bescheid.')],
-      helpers: [t('Hotels'), t('Flug'), t('Tisch')], done: t('Fertig, alles auf deinem Board'), without: t('Ohne {name} weiter', { name }),
-    },
-  }
-}
 
 export default function Onboarding() {
   const insets = useSafeAreaInsets()
@@ -92,7 +54,7 @@ export default function Onboarding() {
   const steps = useMemo(() => STEPS.filter((s) => (s !== 'ace' || bot) && (s !== 'ready' || !setup)), [bot, setup])
   // Built once both are known: a new init would start the stage over.
   const init = useMemo<SceneInit | null>(() => (bot === undefined || reduced === undefined ? null : {
-    steps, level: level.current, text: texts(bot?.name || 'Ace'), reduced,
+    steps, level: level.current, text: sceneText(bot?.name || 'Ace', t), reduced,
     insets: { top: insets.top, bottom: insets.bottom, left: TRAFFIC_LIGHTS },
   }), [bot === undefined, reduced === undefined])
 
@@ -145,7 +107,7 @@ export default function Onboarding() {
   return (
     <View className="flex-1 bg-onb-stage" testID={`onboarding-${steps[at]}`}>
       <StatusBar style="light" />
-      {init && <SceneHost init={init} onEvent={onEvent} control={control} />}
+      {init ? <SceneHost init={init} onEvent={onEvent} control={control} /> : <AceWaiting label={t('Lädt …')} tone="dark" />}
     </View>
   )
 }

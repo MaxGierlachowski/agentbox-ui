@@ -5,8 +5,11 @@
 // it plays a step's intro, stops at the step's hold point and moves on when the app says `advance()`; `a` is
 // wall time and drives what never stops (particles drifting, blobs, the sphere turning, the CTA's shimmer).
 //
-// Self-contained on purpose (no imports, browser globals only): on the web it runs in the page (in a shadow root),
-// on iOS / Android scripts/onboarding-scene.mjs compiles it into scene-doc.ts for a WebView.
+// Browser globals only, and no import but the sphere: on the web it runs in the page (in a shadow root), on
+// iOS / Android app/scripts/onboarding-scene.mjs compiles both files into scene-doc.ts for a WebView. The agentbox
+// repository holds a copy of this folder (its scripts/sync-ace.ts).
+
+import { spherePoint } from './sphere'
 
 export type SceneStep = 'welcome' | 'how' | 'ace' | 'labels' | 'notifications' | 'ready'
 export type SceneLevel = 'cautious' | 'normal' | 'full'
@@ -31,12 +34,16 @@ export type SceneInit = {
   /** Safe area (status bar, home indicator) and room for the macOS traffic lights, in px. */
   insets: { top: number; bottom: number; left: number }
   reduced: boolean
+  /** The Agentbox is still being built: a notice above the steps says how far it is. */
+  build?: SceneBuild
 }
+/** `progress` from 0 to 1; 1 is ready. */
+export type SceneBuild = { label: string; progress: number }
 export type SceneEvent = { type: 'next'; step: SceneStep } | { type: 'skip' } | { type: 'without' } | { type: 'pick'; level: SceneLevel }
-export type Scene = { advance(): void; seek(t: number): void; destroy(): void }
+export type Scene = { advance(): void; setBuild(b: SceneBuild): void; seek(t: number): void; destroy(): void }
 
 export function mountScene(host: HTMLElement | ShadowRoot, init: SceneInit, send: (e: SceneEvent) => void): Scene {
-  const TOKENS = '--color-onb-stage:#07070c;--color-onb-glow:#8b89ff;--color-foreground:#fafafa;--color-muted-foreground:#9f9fa9;--color-primary:#615fff;--color-primary-foreground:#fafafa;--color-success:#10b981;--color-warning:#f59e0b;--color-info:#6366f1;--color-label-orange:#f97316;--color-label-amber:#f59e0b;--color-label-green:#22c55e;--color-label-teal:#14b8a6;--color-label-blue:#3b82f6;--color-label-violet:#8b5cf6;--color-label-pink:#ec4899;--font-sans:"Geist Variable","Geist",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--font-weight-medium:500;--font-weight-semibold:600;--font-weight-bold:700;--text-meta:11px;--text-xs:12px;--text-dense:13px;--text-sm:14px;--text-touch:15px;--text-base:16px;--text-onb-hero:28px;--text-onb-display:40px;--text-onb-kinetic:64px;--text-onb-kinetic-lg:112px;--radius-md:6px;--radius-lg:8px;--radius-xl:11px;--radius-sheet:16px;--radius-full:9999px'
+  const TOKENS = '--color-onb-stage:#07070c;--color-onb-glow:#8b89ff;--color-foreground:#fafafa;--color-muted-foreground:#9f9fa9;--color-primary:#615fff;--color-primary-foreground:#fafafa;--color-success:#10b981;--color-warning:#f59e0b;--color-info:#6366f1;--color-label-orange:#f97316;--color-label-amber:#f59e0b;--color-label-green:#22c55e;--color-label-teal:#14b8a6;--color-label-blue:#3b82f6;--color-label-violet:#8b5cf6;--color-label-pink:#ec4899;--font-sans:"Geist Variable",var(--font-geist-sans,"Geist"),-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--font-weight-medium:500;--font-weight-semibold:600;--font-weight-bold:700;--text-meta:11px;--text-xs:12px;--text-dense:13px;--text-sm:14px;--text-touch:15px;--text-base:16px;--text-onb-hero:28px;--text-onb-display:40px;--text-onb-kinetic:64px;--text-onb-kinetic-lg:112px;--radius-md:6px;--radius-lg:8px;--radius-xl:11px;--radius-sheet:16px;--radius-full:9999px'
   const CSS = `
 *{margin:0;box-sizing:border-box}
 .onb{${TOKENS};position:absolute;left:0;top:0;overflow:hidden;transform-origin:0 0;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
@@ -45,7 +52,7 @@ export function mountScene(host: HTMLElement | ShadowRoot, init: SceneInit, send
 [role=button]{cursor:pointer}
 .blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;will-change:transform}
 .grain{position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.035) 1px,transparent 1px);background-size:3px 3px;pointer-events:none}
-.top{position:absolute;left:24px;right:24px;top:max(58px,calc(var(--sat) + 11px));display:flex;align-items:center;gap:6px}
+.top{position:absolute;z-index:5;left:24px;right:24px;top:max(58px,calc(var(--sat) + 11px));display:flex;align-items:center;gap:6px}
 .seg{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.12);overflow:hidden}
 .seg i{display:block;height:100%;width:0;background:var(--color-foreground)}
 .skip{font-size:var(--text-dense);color:var(--color-muted-foreground);margin-left:12px}
@@ -91,9 +98,9 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
 .hl{position:absolute;left:0;top:0;height:30px;padding:0 12px;border-radius:15px;background:rgba(24,24,27,.95);border:1px solid rgba(255,255,255,.14);display:flex;align-items:center;gap:7px;font-size:var(--text-xs);font-weight:var(--font-weight-medium);white-space:nowrap;opacity:0}
 .alt{position:absolute;font-size:var(--text-dense);color:var(--color-muted-foreground);line-height:20px;padding:0 4px}
 #m-who{left:24px;top:462px}#m-cap{left:24px;right:24px;top:486px}#m-seg{left:24px;right:24px;top:580px}#m-desc{left:24px;right:24px;top:640px;text-align:center}#m-alt{left:50%;top:700px;transform:translateX(-50%)}
-@media (min-width:800px){
-.top{left:max(64px,var(--tl));right:64px;top:36px}
-.type{left:96px;top:220px;right:auto;width:640px}
+@media (min-width:800px) and (min-aspect-ratio:1/1){
+.top{left:max(64px,var(--tl));right:64px;top:max(36px,calc(var(--sat) + 11px))}
+.type{left:96px;top:220px;right:auto;width:900px}
 .ln{font-size:var(--text-onb-kinetic-lg)}
 .sub{font-size:var(--text-base);max-width:420px}
 .small{font-size:var(--text-onb-display)}
@@ -106,7 +113,16 @@ canvas{position:absolute;left:0;top:0;pointer-events:none}
 .sun{top:210px}
 .nt{left:60px;right:60px}
 #m-who{left:96px;top:330px}#m-cap{left:96px;width:560px;right:auto;top:356px}#m-cap .cap{font-size:32px}#m-seg{left:96px;width:440px;right:auto;top:480px}#m-desc{left:96px;width:440px;right:auto;top:542px;text-align:left}#m-alt{left:420px;top:auto;bottom:127px;transform:none}
-}`
+}
+.build{position:absolute;z-index:6;left:50%;top:10px;transform:translateX(-50%);width:330px;max-width:62%;padding:8px 14px;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(20,20,28,.88);color:#fafafa;font:500 12px/16px "Geist Variable",var(--font-geist-sans,"Geist"),-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;pointer-events:none}
+.build>div{display:flex;align-items:center;gap:8px}.build p{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.build b{font-weight:400;color:rgba(255,255,255,.7);font-variant-numeric:tabular-nums}
+.build u{display:block;height:6px;margin-top:6px;border-radius:99px;overflow:hidden;background:rgba(255,255,255,.1)}
+.build u i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7c7aff,#c4c3ff);transition:width .7s}
+.build s{width:12px;height:12px;border-radius:50%;border:2px solid rgba(163,161,255,.3);border-top-color:#a3a1ff;animation:turn 1s linear infinite}
+.build.ok{border-color:rgba(52,211,153,.4)}.build.ok s{border-color:#34d399;background:#34d399;animation:none}.build.ok b,.build.ok u{display:none}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.build s{animation:none}}`
 
   const { steps, text: T } = init
   const STEPS: SceneStep[] = ['welcome', 'how', 'ace', 'labels', 'notifications', 'ready']
@@ -160,6 +176,24 @@ ${T.ace.helpers.map((h, i) => `<div class="hl"><i class="dot" style="background:
   host.appendChild(style)
   host.appendChild(root)
 
+  // Not scaled with the stage: it reads the same on every screen.
+  const notice = document.createElement('div')
+  function setBuild({ label, progress }: SceneBuild) {
+    const percent = Math.floor(Math.min(1, Math.max(0, progress)) * 100)
+    if (!notice.isConnected) {
+      notice.innerHTML = '<div><s></s><p role="status"></p><b aria-hidden="true"></b></div><u role="progressbar" aria-valuemin="0" aria-valuemax="100"><i></i></u>'
+      host.appendChild(notice)
+    }
+    notice.className = percent < 100 ? 'build' : 'build ok'
+    const text = notice.querySelector('p')!
+    if (text.textContent !== label) text.textContent = label
+    notice.querySelector('b')!.textContent = `${percent} %`
+    notice.querySelector('u')!.setAttribute('aria-label', label)
+    notice.querySelector('u')!.setAttribute('aria-valuenow', String(percent))
+    notice.querySelector('u i')!.setAttribute('style', `width:${Math.max(3, percent)}%`)
+  }
+  if (init.build) setBuild(init.build)
+
   // ——— from here on the frame's script, with `t` (timeline) and `a` (wall time) split where they differ ———
   const $ = (s: string) => root.querySelector(s) as HTMLElement, $$ = (s: string) => [...root.querySelectorAll(s)] as HTMLElement[]
   const cl = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x), pr = (t: number, a: number, b: number) => cl((t - a) / (b - a)), lerp = (a: number, b: number, p: number) => a + (b - a) * p
@@ -181,11 +215,11 @@ ${T.ace.helpers.map((h, i) => `<div class="hl"><i class="dot" style="background:
   // The frame is drawn at its design size (390 × 844 phone, 1440 × 900 from 800 px on) and scaled to the window.
   function psize() {
     const W = innerWidth, H = innerHeight
-    PD = W >= 800
+    PD = W >= 800 && W >= H
     const k = PD ? Math.min(W / 1440, H / 900) : Math.min(W / 390, H / 844)
     PW = W / k; PH = H / k
     S(root, { width: PW + 'px', height: PH + 'px', transform: `scale(${k})` })
-    root.style.setProperty('--sat', init.insets.top / k + 'px')
+    root.style.setProperty('--sat', (init.insets.top + (init.build ? 58 : 0)) / k + 'px')
     root.style.setProperty('--sab', init.insets.bottom / k + 'px')
     root.style.setProperty('--tl', init.insets.left / k + 'px')
     const dpr = Math.min(2, devicePixelRatio || 1) * k; cv.width = PW * dpr; cv.height = PH * dpr; cv.style.width = PW + 'px'; cv.style.height = PH + 'px'
@@ -196,7 +230,7 @@ ${T.ace.helpers.map((h, i) => `<div class="hl"><i class="dot" style="background:
     const dt = x.getImageData(0, 0, r * 2, r * 2).data, pts: number[][] = []; for (let y = 0; y < r * 2; y += 2) for (let xx = 0; xx < r * 2; xx += 2) if (dt[(y * r * 2 + xx) * 4 + 3] > 128) pts.push([xx - r, y - r]); CHK = P.map((_, i) => pts[Math.floor((i * pts.length) / N)] || [0, 0])
   }
   psize()
-  function sph(p: (typeof P)[number], t: number, R: number, amp: number) { const r = Math.sqrt(1 - p.fy * p.fy), a = p.fa + t * 0.35; const x = Math.cos(a) * r, z = Math.sin(a) * r, y = p.fy; const y2 = y * Math.cos(0.35) - z * Math.sin(0.35), z2 = y * Math.sin(0.35) + z * Math.cos(0.35); const w = 1 + amp * Math.sin(y * 7 + t * 6) * Math.sin(t * 3.1 + x * 4); return [x * R * w, y2 * R * w, z2] }
+  const sph = (p: (typeof P)[number], t: number, R: number, amp: number) => spherePoint(p.fy, p.fa, t, R, amp)
   const speaking = (t: number) => CAPS.reduce((m, [c, s]) => m + win(t, s + 0.3, s + 0.3 + c.split(' ').length * 0.24, 0.3, 0.3), 0)
   const col = [tok('--color-onb-glow'), tok('--color-foreground'), tok('--color-primary')], ok = tok('--color-success')
   function particles(t: number, a: number) {
@@ -315,6 +349,7 @@ ${T.ace.helpers.map((h, i) => `<div class="hl"><i class="dot" style="background:
   }
 
   return {
+    setBuild,
     advance() {
       waiting = false
       if (k >= steps.length - 1) return
@@ -326,6 +361,6 @@ ${T.ace.helpers.map((h, i) => `<div class="hl"><i class="dot" style="background:
     },
     /** The frame's window.seek(t) for screenshots and tests: one moment of the timeline, everything still. */
     seek(T: number) { frozen = true; path = []; t = a = T; draw(t, a) },
-    destroy() { cancelAnimationFrame(raf); raf = -1; removeEventListener('resize', onResize); style.remove(); root.remove() },
+    destroy() { cancelAnimationFrame(raf); raf = -1; removeEventListener('resize', onResize); style.remove(); root.remove(); notice.remove() },
   }
 }

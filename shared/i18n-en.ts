@@ -255,7 +255,7 @@ export const EN: Record<string, string> = {
   'Titel (optional)': 'Title (optional)',
   'Token (AGENTBOX_UI_TOKEN aus .env)': 'Token (AGENTBOX_UI_TOKEN from .env)',
   'URL kopiert': 'URL copied',
-  'Verbinde über iroh …': 'Connecting over iroh …',
+  'Verbinde mit deiner Agentbox …': 'Connecting to your Agentbox …',
   'Verbinden': 'Connect',
   'Verbindung vergessen': 'Forget connection',
   'Verbindungsstatus': 'Connection status',
