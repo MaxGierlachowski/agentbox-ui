@@ -124,6 +124,7 @@ test('the sign in opens a new tab, a wrong code and a cancel lead back', async (
   await page.getByTestId('ai-code-send').click()
   await expect(page.getByTestId('step-problem')).toContainText('Der Code hat nicht funktioniert')
   await page.getByTestId('ai-plan').click()
+  await expect(page.getByTestId('ai-code-input')).toBeVisible() // until then the button below it still moves
   await page.getByTestId('ai-cancel').click()
   await expect(page.getByTestId('ai-plan')).toBeVisible()
   await expect(page.getByTestId('step-problem')).toHaveCount(0)

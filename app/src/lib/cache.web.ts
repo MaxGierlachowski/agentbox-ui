@@ -54,12 +54,12 @@ export function readCache<T>(key: string): Entry<T> | null {
 const timers = new Map<string, ReturnType<typeof setTimeout>>()
 
 function put(key: string, e: Entry<unknown> | null) {
-  open().then((d) => {
-    if (!d) return
+  return open().then((d) => d && new Promise<void>((resolve) => {
     const tx = d.transaction(STORE, 'readwrite')
+    tx.oncomplete = tx.onabort = () => resolve()
     if (e) tx.objectStore(STORE).put(e, key)
     else tx.objectStore(STORE).delete(key)
-  }).catch(() => { /* quota: only costs the cache */ })
+  })).catch(() => { /* quota: only costs the cache */ })
 }
 
 /** Stores data for a key: in memory at once, in IndexedDB after a short debounce. */
@@ -85,9 +85,11 @@ function prune(family: string) {
 
 export const trimMessages = <T,>(messages: T[]) => (messages.length > MESSAGES ? messages.slice(-MESSAGES) : messages)
 
-/** Everything cached for one account goes (default: the open one). */
-export function clearCache(id = space) {
+/** Everything cached for one account goes (default: the open one); wait for it before the page goes away. */
+export async function clearCache(id = space) {
   const mine = (key: string) => key.startsWith(`${id}/`)
   for (const [key, timer] of timers) if (mine(key)) { clearTimeout(timer); timers.delete(key) }
-  for (const key of [...mem.keys()]) if (mine(key)) { mem.delete(key); put(key, null) }
+  const keys = [...mem.keys()].filter(mine)
+  for (const key of keys) mem.delete(key)
+  await Promise.all(keys.map((key) => put(key, null)))
 }

@@ -122,9 +122,10 @@ test('a box whose setup was skipped says that Ace has no AI and leads to the set
   const banner = page.getByTestId('no-ai')
   await expect(banner).toBeVisible({ timeout: 20_000 })
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/no-ai.png` })
-  await expect(banner.getByRole('button', { name: 'KI verbinden' })).toBeVisible()
+  await banner.getByRole('button', { name: 'KI verbinden' }).click()
+  await expect(page.getByTestId('settings-section-ai')).toBeVisible()
   connected = true
-  await page.reload()
+  await page.goto(`${backend.origin}/`)
   await expect(page.getByTestId('board-empty')).toBeVisible({ timeout: 20_000 })
   await expect(banner).toHaveCount(0)
 })

@@ -450,6 +450,17 @@ export async function exitDemo() {
   set({ auth: 'unpaired', accounts: await loadAccounts() })
 }
 
+/** Ends this browser's session on the box that serves the page; nothing of the box stays behind in the browser. */
+export async function signOut() {
+  const ended = await fetch('/auth/logout', { method: 'POST' }).then((r) => r.ok, () => false)
+  if (!ended) return false
+  leave() // first, or a late answer is cached again
+  await clearCache()
+  clearMedia()
+  window.location.assign('/login/')
+  return true
+}
+
 export async function unpair() {
   if (state.demo) return exitDemo()
   if (state.account) await removeAccount(state.account)

@@ -11,7 +11,7 @@ import { confirm } from '@/lib/confirm'
 import { openExternal } from '@/lib/desktop'
 import { t } from '@/lib/i18n'
 import { SettingRow, SettingsGroup } from '../parts'
-import { GitIdentityGroup } from './GitIdentityGroup'
+import { GitIdentityGroup, type Identity } from './GitIdentityGroup'
 import { OnBoxPage } from './OnBoxPage'
 import { ProjectsGroup, type Project } from './ProjectsGroup'
 import { Note, SetupWidget, Waiting } from './SetupWidget'
@@ -24,8 +24,11 @@ export function CodeSection() {
   const clis = useBox<Cli[]>('clis/status')
   const ssh = useBox<Ssh>('ssh/status')
   const projects = useBox<Project[]>('repos/local')
+  const identity = useBox<Identity | null>('git/identity')
   if (clis.old) return <OnBoxPage part="repos" />
   if (!clis.data || !ssh.data || !projects.data) return <Waiting error={clis.error ?? ssh.error ?? projects.error} reload={() => { clis.reload(); ssh.reload(); projects.reload() }} />
+  // It comes in with the rest, or everything below it would jump.
+  if (identity.data === undefined && !identity.old && !identity.error) return <Waiting reload={identity.reload} />
   const reload = () => { clis.reload(); ssh.reload(); projects.reload(); loadSetup() }
   const signedIn = clis.data.filter((c) => c.authed)
   const keyHosts = signedIn.map((c) => c.host).filter((h) => h === 'github.com' || h === 'gitlab.com')
@@ -35,7 +38,7 @@ export function CodeSection() {
       <ProjectsGroup projects={projects.data} onChange={reload} />
       <SetupWidget id="repos" label={t('Projekte oder einen Dienst hinzufügen')} onChange={reload} />
       <SshKeyGroup ssh={ssh.data} signedIn={keyHosts} onChange={(next) => { ssh.setData(next); loadSetup() }} />
-      <GitIdentityGroup />
+      {identity.data !== undefined && <GitIdentityGroup saved={identity.data} onSaved={identity.setData} />}
       <TokenGroup clis={clis.data} onChange={reload} />
       <Note>{partOf('repos').safe}</Note>
     </>

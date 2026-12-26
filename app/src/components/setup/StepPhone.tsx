@@ -1,5 +1,5 @@
 // The owner's phone: a code to scan, then the box says when the phone is there. On a phone itself the link is opened.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Dimensions, View } from 'react-native'
 import { encode } from 'uqr'
 import { Check, ExternalLink } from 'lucide-react-native'
@@ -22,7 +22,8 @@ function qr(link: string) {
 const isPhone = () => { const { width, height } = Dimensions.get('screen'); return Math.min(width, height) < 500 }
 const minutes = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`
 
-export function StepPhone({ onDone, onLater, action }: StepProps) {
+/** `more`: other ways to use the same code, below it. */
+export function StepPhone({ onDone, onLater, action, more }: StepProps & { more?: (pairing: Pairing) => ReactNode }) {
   const { data: devices } = useBox<BoxDevice[]>('devices/list', undefined, 2000)
   const known = useRef<string[]>(undefined)
   const [pairing, setPairing] = useState<Pairing>()
@@ -64,6 +65,7 @@ export function StepPhone({ onDone, onLater, action }: StepProps) {
                 </View>
               </View>
             )}
+      {pairing && left > 0 && more?.(pairing)}
       {onLater && <View className="self-start"><Later onPress={onLater} /></View>}
     </View>
   )

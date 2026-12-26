@@ -1,4 +1,4 @@
-// The settings that live on the box (components/settings: AboutWork, SignInGroup, DataSection, HealthSection,
+// The settings that live on the box (components/settings: AboutWork, SignInGroup, BoxDevices, DataSection, HealthSection,
 // AgentIdeas): against a self-hosted box answered by the test, which keeps what the app saves over a reload, and in the demo.
 import { expect, test, type Page } from '@playwright/test'
 import APP from '../version.json' with { type: 'json' }
@@ -13,6 +13,7 @@ async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
     markdown: '# Who you are\nYou are Ace.\n',
     you: { name: '', about: '', language: 'German', timezone: 'Europe/Berlin' } as Record<string, unknown>,
     password: 'old password here',
+    devices: [{ id: 'laptop', name: 'Laptop', createdAt: '2026-12-01T10:00:00.000Z', lastSeenAt: null }, { id: 'phone', name: 'iPhone', createdAt: '2026-12-02T10:00:00.000Z', lastSeenAt: '2026-12-20T10:00:00.000Z' }],
     checks: [{ id: 'service.chrome', level: 'fail', message: 'Chrome: inactive' }, { id: 'network.exposure', level: 'ok', message: 'Only sshd face the network (TCP)' }],
     ...over,
   }
@@ -42,6 +43,11 @@ async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
       case 'box/soul/regenerate': box.markdown = '# Fresh\n'; return json({ markdown: box.markdown, generated: true })
       case 'box/onboarding/get': return json(box.you)
       case 'box/onboarding/save': box.you = { ...box.you, ...input() }; return json(box.you)
+      case 'remote': return route.fulfill({ json: { remote: { auth: 'proxy', mode: 'off', pairingUrl: '/devices/?pair=1' }, devices: [] } })
+      case 'box/devices/list': return json(box.devices)
+      case 'box/devices/pairStart': return json({ code: 'ABCD2345', expiresAt: new Date(Date.now() + 600_000).toISOString(), pwaLink: 'https://app.example.com/#pair=ABCD2345', connectCommand: 'agentbox connect 8f3c --code ABCD2345' })
+      case 'box/devices/rename': box.devices = box.devices.map((d) => (d.id === input().id ? { ...d, name: input().name as string } : d)); return json({ ok: true })
+      case 'box/devices/revoke': box.devices = box.devices.filter((d) => d.id !== input().id); return json({ ok: true })
       case 'box/auth/me': return json({ hasPassword: true })
       case 'box/auth/changePassword':
         if (input().current !== box.password) return route.fulfill({ status: 400, json: { json: { code: 'BAD_REQUEST', message: 'The current password is wrong' } } })
@@ -135,6 +141,60 @@ test('K7: the owner of a self-hosted box changes the password; a wrong one says 
   expect(box.password).toBe('three little birds')
 })
 
+test('K12: the box lists its devices; renaming, removing and pairing stay after a reload', async ({ page }) => {
+  page.on('dialog', (d) => d.accept())
+  const box = await selfHosted(page)
+  await openSection(page, 'devices')
+  const list = page.getByTestId('settings-devices')
+  await expect(list.locator('[data-testid^="device-remove-"]')).toHaveCount(2)
+  await expect(page.getByTestId('device-laptop')).toContainText('noch nie benutzt · gekoppelt am 1. Dez. 2026')
+  await page.getByTestId('device-rename-laptop').click()
+  await page.getByTestId('device-rename-input').fill('Büro')
+  await page.getByTestId('device-rename-save').click()
+  await expect(page.getByTestId('device-laptop')).toContainText('Büro')
+  await page.getByTestId('device-remove-phone').click()
+  await expect(page.getByTestId('device-phone')).toHaveCount(0)
+
+  await page.getByTestId('devices-pair').click()
+  await expect(page.getByTestId('phone-qr')).toBeVisible()
+  await expect(page.getByTestId('pair-command')).toHaveText('agentbox connect 8f3c --code ABCD2345')
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/pairing.png` })
+  box.devices = [...box.devices, { id: 'new', name: 'Pixel', createdAt: '2026-12-26T10:00:00.000Z', lastSeenAt: null }]
+  await expect(page.getByTestId('phone-paired')).toContainText('Pixel ist verbunden')
+  await page.getByTestId('phone-paired').getByRole('button', { name: 'Fertig' }).click()
+
+  await openSection(page, 'devices')
+  await expect(page.getByTestId('device-laptop')).toContainText('Büro')
+  await expect(page.getByTestId('device-new')).toBeVisible()
+  await expect(page.getByTestId('device-phone')).toHaveCount(0)
+})
+
+/** How much of the box this browser keeps (lib/cache.web.ts). */
+const cached = (page: Page) => page.evaluate(() => new Promise<number>((resolve) => {
+  const db = indexedDB.open('hermes-cache')
+  db.onsuccess = () => {
+    const keys = db.result.transaction('entries').objectStore('entries').getAllKeys()
+    keys.onsuccess = () => { db.result.close(); resolve(keys.result.length) }
+  }
+}))
+
+test('signing out ends the box\'s session and opens its sign in page; a failure says so', async ({ page }) => {
+  await selfHosted(page)
+  let status = 502
+  await page.route('**/auth/logout', (r) => r.fulfill({ status, json: { ok: true } }))
+  // The page still lives for a moment: what arrives then must not be kept again.
+  await page.route('**/login/', async (r) => { await new Promise((done) => setTimeout(done, 2500)); await r.fulfill({ contentType: 'text/html', body: 'Sign in page' }) })
+  await openSection(page, 'about')
+  await expect.poll(() => cached(page)).toBeGreaterThan(0)
+  await page.getByTestId('sign-out').click()
+  await expect(page.getByText('Abmelden hat nicht geklappt. Versuch es noch einmal.')).toBeVisible()
+  status = 200
+  await page.getByTestId('sign-out').click()
+  await expect(page.getByText('Sign in page')).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe('/login/')
+  expect(await cached(page)).toBe(0)
+})
+
 test('K9: data goes out as a file and comes back; without Agentbox Cloud there is no template', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
   await selfHosted(page)
@@ -193,6 +253,8 @@ test('a box from before these settings shows none of them and no error', async (
   await expect(page.getByTestId('sign-in')).toHaveCount(0)
   await openSection(page, 'health')
   await expect(page.getByTestId('health-old')).toBeVisible()
+  await openSection(page, 'devices')
+  await expect(page.getByTestId('devices-proxy-open')).toBeVisible()
   await expect(page.getByRole('alert')).toHaveCount(0)
 })
 

@@ -43,8 +43,8 @@ export type KeyHost = GitHost | 'bitbucket.org'
 export type Ssh = { publicKey: string | null; registered: Record<KeyHost, boolean> }
 export type RemoteRepo = { fullName: string; sshUrl: string; description: string | null; pushedAt: string | null; private: boolean; cloned: boolean }
 export type Workflow = { name: string; prompt: string; repeat: 'daily' | 'weekdays' | 'weekly' | 'monthly'; time: string; active: boolean; /** The weekday of a weekly one, 0 is Sunday; left out: Monday. */ day?: number }
-export type BoxDevice = { id: string; name: string }
-export type Pairing = { code: string; expiresAt: string; pwaLink: string }
+export type BoxDevice = { id: string; name: string; createdAt: string; lastSeenAt: string | null }
+export type Pairing = { code: string; expiresAt: string; pwaLink: string; /** For another computer with agentbox. */ connectCommand: string }
 export type Run = { id: string; status: 'running' | 'succeeded' | 'failed' | 'cancelled' }
 export type GuideItem =
   | { id: string; kind: 'user' | 'assistant' | 'error' | 'note'; text: string }
