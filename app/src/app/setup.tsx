@@ -15,7 +15,7 @@ import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { AceSays, Announce, BehindIcon, DoneRow, Mine, Say, type Behind } from '@/components/setup/ChatParts'
 import { Problem, RISE } from '@/components/setup/kit'
 import { autonomyName, autonomyOf, StepAutonomy, type Autonomy } from '@/components/setup/StepAutonomy'
-import { saveYou } from '@/components/setup/StepYou'
+import { placeOf, saveYou } from '@/components/setup/StepYou'
 import { useGuide, type Reply } from '@/components/setup/use-guide'
 import { SETUP_WIDGETS } from '@/components/setup/widgets'
 import { Button } from '@/components/ui/button'
@@ -55,7 +55,7 @@ export default function SetupScreen() {
       if (!found?.onboarding) { router.replace('/'); return }
       if (intro !== 'seen' && !found.onboarding.introSeen) { router.replace('/onboarding?next=setup'); return }
       finishOnboarding()
-      if (!found.onboarding.introSeen) saveSetup({ introSeen: true }).catch(() => {})
+      if (!found.onboarding.introSeen || !found.onboarding.language) await saveSetup({ introSeen: true, ...placeOf(found.onboarding) }).catch(() => {})
       // Fills in what a template of Agentbox Cloud brought along.
       if (!found.onboarding.finishedAt) { await boxPost('guide/start').catch(() => {}); await loadSetup() }
       if (!gone) setChecked(true)

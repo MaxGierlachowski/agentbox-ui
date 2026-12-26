@@ -41,7 +41,8 @@ export const showSetup = (id: SetupId | null) => { open = id; changed() }
 export async function loadSetup(): Promise<Setup | null> {
   // A box before this feature answers 404.
   const [areas, onboarding] = await Promise.all([
-    boxGet<SetupArea[]>('setup').catch(() => null),
+    // Apps built before this break on parts they do not know, so the box names its newer ones only when asked for all.
+    boxGet<SetupArea[]>('setup', { all: true }).catch(() => null),
     boxGet<Onboarding>('onboarding/get').catch(() => null),
   ])
   if (!areas) return null
