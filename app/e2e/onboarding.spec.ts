@@ -163,3 +163,22 @@ for (const [width, height] of [[1440, 900], [390, 844], [820, 1180]]) {
     await ctx.close()
   })
 }
+
+for (const colorScheme of ['dark', 'light'] as const) {
+  test(`${colorScheme}: while the app waits for the Agentbox, Ace's sphere turns`, async ({ browser, baseURL }) => {
+    for (const form of ['desktop', 'phone'] as const) {
+      const ctx = await browser.newContext({ ...FORMS[form], locale: 'de-DE', baseURL, colorScheme, serviceWorkers: 'block' })
+      const page = await ctx.newPage()
+      const target = JSON.stringify({ kind: 'http', baseUrl: `${baseURL}/box`, token: 'x' })
+      await page.addInitScript((t) => { localStorage.setItem('hk_onboarded', '1'); localStorage.setItem('hermes-ui.target', t) }, target)
+      await page.route('**/box/**', () => {}) // no answer yet
+      await page.goto('/')
+      await expect(page.getByText('Verbinde mit deiner Agentbox …')).toBeVisible({ timeout: 20_000 })
+      const picture = () => page.getByTestId('ace-sphere').evaluate((c) => (c as HTMLCanvasElement).toDataURL())
+      const first = await picture()
+      await expect.poll(async () => (await picture()) !== first).toBe(true)
+      if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/onboarding/waiting-${form}-${colorScheme}.png` })
+      await ctx.close()
+    }
+  })
+}

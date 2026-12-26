@@ -2,10 +2,11 @@
 // six steps on the frame's own animated stage (shared/ace/scene.ts), once per device after its first
 // connection (lib/onboarding.ts), again from Settings → About. The stage draws and plays; this screen saves:
 // Ace on or off and its autonomy, the notification permission, and the first task. The last CTA hands over to the
-// tab tour on the board (components/Tour.tsx), "Überspringen" skips both.
+// tab tour on the board (components/Tour.tsx), "Überspringen" skips both. With ?setup=1 (an agentbox opens it in the
+// middle of its setup) there is no first task: it goes back to the setup, and the tour waits for the board.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { HermesSettings } from '@shared/types'
@@ -13,13 +14,13 @@ import { SceneHost, type SceneControl } from '@/components/onboarding/SceneHost'
 import { AceWaiting } from '@/components/ace/AceWaiting'
 import type { SceneEvent, SceneInit, SceneLevel, SceneStep } from '@shared/ace/scene'
 import { sceneText } from '@shared/ace/scene-text'
-import { loadBotSettings, saveBotSettings, setTab, toast } from '@/lib/store'
+import { loadBotSettings, saveBotSettings, setTab, toast, useStore } from '@/lib/store'
 import { setupNotifications } from '@/lib/notify'
 import { automationPush, saveAutomationPush } from '@/lib/push-settings'
 import { finishOnboarding } from '@/lib/onboarding'
 import { setSharedDraft } from '@/lib/share'
 import { closeSettings, isWide, showNewChat } from '@/lib/nav'
-import { startTour } from '@/lib/tour'
+import { planTour, startTour } from '@/lib/tour'
 import { isDesktop, isMac } from '@/lib/desktop'
 import { haptic } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
@@ -33,6 +34,9 @@ const TRAFFIC_LIGHTS = isDesktop && isMac ? 88 : 0
 
 export default function Onboarding() {
   const insets = useSafeAreaInsets()
+  const setup = useLocalSearchParams<{ setup?: string }>().setup === '1'
+  // Opened by its address, the page still has to connect.
+  const connecting = useStore((s) => s.auth === 'unknown' || s.auth === 'connecting')
   // undefined while loading; null: the backend has no Ace (its step is left out).
   const [bot, setBot] = useState<Bot | null>()
   const [reduced, setReduced] = useState<boolean>()
@@ -41,12 +45,13 @@ export default function Onboarding() {
   const busy = useRef(false)
   const control = useRef<SceneControl>(null)
   useEffect(() => {
+    if (connecting) return
     const slow = setTimeout(() => setBot((b) => (b === undefined ? null : b)), 4000)
     loadBotSettings().then((v) => { level.current = v.settings.systemBot.autonomy; setBot(v.settings.systemBot) }).catch(() => setBot(null)).finally(() => clearTimeout(slow))
-    AccessibilityInfo.isReduceMotionEnabled().then(setReduced).catch(() => setReduced(false))
     return () => clearTimeout(slow)
-  }, [])
-  const steps = useMemo(() => STEPS.filter((s) => s !== 'ace' || bot), [bot])
+  }, [connecting])
+  useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setReduced).catch(() => setReduced(false)) }, [])
+  const steps = useMemo(() => STEPS.filter((s) => (s !== 'ace' || bot) && (s !== 'ready' || !setup)), [bot, setup])
   // Built once both are known: a new init would start the stage over.
   const init = useMemo<SceneInit | null>(() => (bot === undefined || reduced === undefined ? null : {
     steps, level: level.current, text: sceneText(bot?.name || 'Ace', t), reduced,
@@ -56,6 +61,13 @@ export default function Onboarding() {
   // Only the step's name: where new users stop (docs/analytics.md).
   useEffect(() => { if (init) track('onboarding_step', { step: steps[at] }) }, [!!init, at])
 
+  /** Back to the box's setup, which opens the board at its end. */
+  const backToSetup = async (skipped: boolean) => {
+    track('onboarding_completed', { skipped, step: steps[at] })
+    await finishOnboarding()
+    if (!skipped) await planTour()
+    window.location.assign('/onboarding/')
+  }
   /** To the board; from the last CTA the tab tour runs there first, then the first task opens. */
   const finish = async (task?: string) => {
     track('onboarding_completed', { skipped: !task, step: steps[at] })
@@ -73,12 +85,13 @@ export default function Onboarding() {
     try { await save() } catch (e) { toast(e instanceof Error ? e.message : String(e), 'error') }
     busy.current = false
     haptic('select')
+    if (setup && at === steps.length - 1) { backToSetup(false); return }
     setAt((i) => Math.min(i + 1, steps.length - 1))
     control.current?.advance()
   }
   const onEvent = (e: SceneEvent) => {
     if (e.type === 'pick') { level.current = e.level; haptic('select'); return }
-    if (e.type === 'skip') { finish(); return }
+    if (e.type === 'skip') { if (setup) backToSetup(true); else finish(); return }
     if (e.type === 'without') { track('onboarding_ace', { enabled: false }); next(() => saveBotSettings({ systemBot: { enabled: false } })); return }
     if (e.step === 'ready') { finish(FIRST_TASK); return }
     next(async () => {

@@ -1,6 +1,13 @@
 // English translations of the UI strings. The German source strings are the keys (used by web and mobile).
 
+import { SETTINGS } from './i18n/settings.ts'
+import { SETUP } from './i18n/setup.ts'
+import { WORK } from './i18n/work.ts'
+
 export const EN: Record<string, string> = {
+  ...SETTINGS,
+  ...SETUP,
+  ...WORK,
   // Settings → Accounts (components/settings/AccountsSection.tsx)
   'Zwischen deinen Agentboxen wechseln': 'Switch between your Agentboxes',
   'Accounts': 'Accounts',
@@ -248,7 +255,7 @@ export const EN: Record<string, string> = {
   'Titel (optional)': 'Title (optional)',
   'Token (AGENTBOX_UI_TOKEN aus .env)': 'Token (AGENTBOX_UI_TOKEN from .env)',
   'URL kopiert': 'URL copied',
-  'Verbinde über iroh …': 'Connecting over iroh …',
+  'Verbinde mit deiner Agentbox …': 'Connecting to your Agentbox …',
   'Verbinden': 'Connect',
   'Verbindung vergessen': 'Forget connection',
   'Verbindungsstatus': 'Connection status',

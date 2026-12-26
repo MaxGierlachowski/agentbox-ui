@@ -195,3 +195,31 @@ test('PWA: an install of the old web UI (its sw.js at the same path) is taken ov
     fs.rmSync(ui, { recursive: true, force: true })
   }
 })
+
+test.describe('on a box, in the middle of its setup', () => {
+  test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' } as object)
+
+  test('the introduction goes back to the setup, then the tour comes before the first task', async ({ page }) => {
+    await page.route(`${caddy.base}/onboarding/**`, (r) => r.fulfill({ contentType: 'text/html', body: 'setup' }))
+    await page.goto(`${caddy.base}/hermes/onboarding?setup=1`)
+    for (const step of ['welcome', 'how', 'ace', 'labels', 'notifications']) {
+      await expect(page.getByTestId(`onboarding-${step}`)).toBeVisible({ timeout: 20_000 })
+      await page.getByTestId('onb-next').click()
+    }
+    await page.waitForURL(`${caddy.base}/onboarding/`)
+    await page.goto(`${caddy.base}/hermes/?compose=Sort%20my%20mails`)
+    await expect(page.getByTestId('tour-step-1')).toBeVisible()
+    await expect(page.getByText('Sort my mails')).toHaveCount(0)
+    await page.getByTestId('tour-skip').click()
+    await expect(page.getByText('Sort my mails')).toBeVisible()
+  })
+
+  test('an open part of the setup leads to its page', async ({ page }) => {
+    await page.route(`${caddy.base}/onboarding/**`, (r) => r.fulfill({ contentType: 'text/html', body: 'setup' }))
+    await page.route('**/api/box/setup', (r) => r.fulfill({ json: { json: [{ id: 'ai', card: false }, { id: 'repos', card: true }] } }))
+    await page.goto(`${caddy.base}/hermes/`)
+    await page.getByTestId('setup-card-repos').click()
+    await page.getByTestId('setup-start').click()
+    await page.waitForURL(`${caddy.base}/onboarding/?step=repos&from=agentbox`)
+  })
+})

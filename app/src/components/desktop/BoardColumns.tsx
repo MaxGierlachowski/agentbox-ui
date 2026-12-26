@@ -7,6 +7,7 @@ import { FlatList, ScrollView, View } from 'react-native'
 import { COLUMNS, type Column, type Session } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { SessionCard } from '@/components/SessionCard'
+import { SetupCards } from '@/components/setup/SetupCards'
 import { CARD_RADIUS } from '@/components/ui/card'
 import { EmptyBox } from '@/components/ui/empty'
 import { PAGE_GAP, TabBar, boardColumnWidth, usePage } from '@/components/ui/page'
@@ -27,6 +28,7 @@ import { copyText } from '@/lib/clipboard'
 import { SnoozedFilter, onSnoozeItem, snoozeItems } from '@/components/snooze/Snooze'
 import { ArchiveAllButton, ArchivedFilter, openItemActions } from '@/components/archive/Archive'
 import { archivable } from '@/lib/board'
+import { useSetupCards } from '@/lib/box-setup'
 import { shadow } from '@/lib/shadow'
 import { isWebDesktop as D } from '@/lib/web-input'
 
@@ -87,6 +89,8 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
   const over = useColumnDrop(ref, (id) => setColumn(id, col))
   const meta = COLUMNS.find((c) => c.id === col)!
   const shown = col === 'done' ? archivable(list) : null
+  const open = useSetupCards()
+  const setup = col === 'new' ? open : []
   return (
     // Fixed width when the columns scroll sideways (tablet); flex-1 would shrink them to nothing there.
     // The web board's column: a quiet tray (muted/40, hairline border), header text 12.5 px.
@@ -94,7 +98,7 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
       <View className={cn('flex-row items-center gap-2 px-3', D ? 'h-9 pt-0.5' : 'h-10')}>
         <View className={cn('h-2 w-2 rounded-full', COLUMN_COLOR[col])} />
         <Text className={cn('font-medium text-foreground/90', D ? 'text-label' : 'text-dense')}>{meta.label}</Text>
-        <Text className={cn('font-medium tabular-nums text-muted-foreground', D ? 'text-label' : 'text-dense')}>{shown ? shown.length : list.filter((s) => !s.archivedAt).length}</Text>
+        <Text className={cn('font-medium tabular-nums text-muted-foreground', D ? 'text-label' : 'text-dense')}>{shown ? shown.length : setup.length + list.filter((s) => !s.archivedAt).length}</Text>
         {shown && <ArchiveAllButton cards={shown} className="-mr-1.5 ml-auto min-w-0 shrink" />}
       </View>
       <FlatList
@@ -102,7 +106,8 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
         keyExtractor={(s) => s.id}
         contentContainerClassName="gap-2 px-2 pb-2"
         renderItem={({ item, index }) => <Card s={item} selected={index === selected} open={item.id === openId} />}
-        ListEmptyComponent={<EmptyBox textClassName="text-muted-foreground/70">{t('Keine Karten')}</EmptyBox>}
+        ListHeaderComponent={setup.length ? <SetupCards ids={setup} /> : undefined}
+        ListEmptyComponent={setup.length ? undefined : <EmptyBox textClassName="text-muted-foreground/70">{t('Keine Karten')}</EmptyBox>}
         ListFooterComponent={LoadMoreFooter}
         onScroll={onColumnScroll}
         scrollEventThrottle={100}
