@@ -20,14 +20,17 @@ const APPS: Record<Role, () => string> = {
   personal: () => t('Womit organisierst du deinen Alltag?'),
 }
 
-/** **bold** is shown bold. `greeted`: the step before already said hello. */
-export function stepLine(id: ChatStep, setup: Setup, greeted = false): string {
+/** **bold** is shown bold. `greeted`: the step before already said hello. `box`: the name the owner gave it. */
+export function stepLine(id: ChatStep, setup: Setup, { greeted, box }: { greeted?: boolean; box?: string | null } = {}): string {
   const o = setup.onboarding
   const name = o?.name
   const role = roleOf(o)
   const nice = greeted ? t('Alles klar.') : name ? t('Freut mich, {name}.', { name }) : t('Freut mich.')
   switch (id) {
-    case 'ai': return t('Hallo, ich bin Ace. Das hier ist deine eigene Agentbox. Ich wohne darin und arbeite für dich, auch wenn deine Geräte aus sind.\n\nZum Denken brauche ich Claude. Melde dich mit deinem Claude Konto an, dann kann ich loslegen.')
+    case 'ai': return [
+      t('Hallo, ich bin Ace.'), box ? t('Das hier ist **{box}**, deine eigene Agentbox.', { box }) : t('Das hier ist deine eigene Agentbox.'),
+      t('Ich wohne darin und arbeite für dich, auch wenn deine Geräte aus sind.\n\nZum Denken brauche ich Claude. Melde dich mit deinem Claude Konto an, dann kann ich loslegen.'),
+    ].join(' ')
     case 'you': return `${areaOf(setup, 'ai')?.done ? t('Danke, jetzt kann ich denken.') : t('Alles klar, das wartet auf deinem Board. Wir können trotzdem weitermachen.')} ${t('Erzähl mir kurz von dir, dann zeige ich dir nur, was zu dir passt.')}`
     case 'autonomy': return `${nice} ${t('Wie viel darf ich allein entscheiden? Löschen, Bezahlen und alles, was nach außen geht, frage ich immer.')}`
     case 'repos': return `${nice} ${t('Wo ist dein Code? Ich hole deine Projekte hierher und kümmere mich um die Schlüssel.')}`
@@ -45,11 +48,12 @@ const SHORT: Partial<Record<ChatStep, () => string>> = {
 }
 export const stepName = (id: ChatStep) => SHORT[id]?.() ?? ''
 
-const some = (names: string[]) => (names.length > 3 ? t('{names} und {n} weitere', { names: names.slice(0, 3).join(', '), n: names.length - 3 }) : names.join(', '))
+export const some = (names: string[]) => (names.length > 3 ? t('{names} und {n} weitere', { names: names.slice(0, 3).join(', '), n: names.length - 3 }) : names.join(', '))
 const own = (o: Onboarding | null) => { const role = ROLES.find((r) => r.id === roleOf(o)); return role ? t(`${role.label}@@role`) : o?.about ?? '' }
 
-/** What the box knows about a step that is behind: `ok` only when it confirmed it or the owner decided against it. */
-export function stepResult(id: SetupId, area: SetupArea | undefined, setup: Setup): { ok: boolean; text: string } {
+/** What the box knows about a step that is behind: `ok` only when it confirmed it or the owner decided against it.
+ * `short` is for places that show the step's name already. */
+export function stepResult(id: SetupId, area: SetupArea | undefined, setup: Setup): { ok: boolean; text: string; short?: string } {
   const o = setup.onboarding
   if (area?.done) {
     switch (id) {
@@ -63,5 +67,5 @@ export function stepResult(id: SetupId, area: SetupArea | undefined, setup: Setu
   if (id === 'accounts' && areaOf(setup, 'browser')?.done && o?.completed.includes('accounts')) return { ok: true, text: t('Im Browser deiner Agentbox angemeldet') }
   if (id === 'routines' && o?.dismissed.includes(id)) return { ok: true, text: t('Im Moment keine Routinen') }
   if (id === 'repos' && o?.completed.includes('repos')) return { ok: false, text: t('Noch kein Code verbunden') }
-  return { ok: false, text: t('{step} wartet auf deinem Board', { step: stepName(id) }) }
+  return { ok: false, text: t('Auf deinem Board: {step}', { step: stepName(id) }), short: t('Wartet auf deinem Board') }
 }

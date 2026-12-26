@@ -2,10 +2,15 @@
 // (agentbox: /api/box/cloud, null when self-hosted; a box from before that answers 404).
 import { useEffect, useState } from 'react'
 import { api } from './connection'
+import { boxGet } from './box-api'
 import { useStore } from './store'
 
 /** Boxes from before the account pages send no `access` and `account`. */
 export type CloudLinks = { dashboard: string; billing: string; newBox: string; access?: string; account?: string }
+
+/** The name the owner gave the box when ordering it; null when self-hosted, where the machine's name is nobody's choice. */
+export const loadBoxName = () => Promise.all([boxGet<CloudLinks | null>('cloud'), boxGet<{ hostname: string }>('system/info')])
+  .then(([cloud, info]) => (cloud && info.hostname) || null, () => null)
 
 // The last answer and whose it is: several parts of Settings ask for it.
 let cached: { account: string | null; links: CloudLinks | null } | null = null

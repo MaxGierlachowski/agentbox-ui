@@ -55,7 +55,7 @@ export function StepRules({ onDone, onLater, action }: StepProps) {
     <View className="gap-2.5">
       {all.map((rule, i) => <Pick key={rule} on={on.includes(rule)} onPress={() => setPicked(toggle(on, rule))} title={rule} testID={`rule-${i}`} />)}
       <View className="flex-row gap-2">
-        <Input className="flex-1" value={text} onChangeText={setText} onSubmitEditing={add} maxLength={300} placeholder={t('Eigene Regel, ein Satz')} accessibilityLabel={t('Eigene Regel, ein Satz')} testID="rule-new" />
+        <Input className="min-w-0 flex-1" value={text} onChangeText={setText} onSubmitEditing={add} maxLength={300} placeholder={t('Eigene Regel, ein Satz')} accessibilityLabel={t('Eigene Regel, ein Satz')} testID="rule-new" />
         <Button variant="outline" disabled={!typed} onPress={add} testID="rule-add"><Icon as={Plus} size={15} /><Text>{t('Hinzufügen')}</Text></Button>
       </View>
       {!!problem && <Problem text={problem} />}

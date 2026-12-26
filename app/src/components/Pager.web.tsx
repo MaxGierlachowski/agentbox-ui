@@ -44,6 +44,8 @@ export const Pager = forwardRef<PagerHandle, Props>(function Pager({ initialPage
       scrollEventThrottle={16}
       onScroll={onScroll}
       onLayout={(e) => {
+        // Hidden below another page it has no width: a column drawn then would stay empty.
+        if (!e.nativeEvent.layout.width) return
         width.current = e.nativeEvent.layout.width
         laidOut.current = true
         go(goal.current, false)

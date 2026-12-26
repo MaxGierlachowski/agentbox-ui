@@ -7,7 +7,7 @@ import { router } from 'expo-router'
 import { DEFAULT_PROJECT } from '@shared/types'
 import { boxGet, boxPost, type Onboarding, type SetupArea, type SetupId } from '@/lib/box-api'
 import { ApiError, currentTarget } from '@/lib/connection'
-import { useStore } from '@/lib/store'
+import { showNewColumn, useStore } from '@/lib/store'
 
 export type { SetupId }
 /** A newer box may name parts this app has no card or step for: they are left out. */
@@ -48,6 +48,7 @@ export async function loadSetup(): Promise<Setup | null> {
   setup = { areas: areas.filter((a) => SETUP_IDS.includes(a.id)), onboarding }
   // A box that cannot do the steps from here gets no cards for them.
   cards = onboarding ? setup.areas.filter((a) => a.card).map((a) => a.id) : NONE
+  if (cards.length) showNewColumn()
   changed()
   return setup
 }
