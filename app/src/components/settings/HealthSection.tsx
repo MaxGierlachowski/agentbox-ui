@@ -35,7 +35,7 @@ const CHECK: Record<string, string> = {
 }
 const LEVEL: Record<Level, { text: string; variant: BadgeVariant }> = {
   ok: { text: 'Alles gut', variant: 'success' },
-  warn: { text: 'Antwortet nicht', variant: 'warning' },
+  warn: { text: 'Auffällig', variant: 'warning' },
   fail: { text: 'Problem', variant: 'danger' },
 }
 const RUN: Record<RunStatus, { text: string; variant: BadgeVariant }> = {
@@ -123,7 +123,7 @@ function RunDetails({ run, onChanged }: { run: Run; onChanged: () => void }) {
 }
 
 function Activity() {
-  const { data, reload } = useBox<Run[]>('runs/list')
+  const { data, reload } = useBox<Run[]>('runs/list', { limit: 20 })
   const active = data?.some((r) => r.status === 'running' || r.status === 'pending')
   useEffect(() => {
     if (!active) return
@@ -134,7 +134,7 @@ function Activity() {
   return (
     <SettingsGroup title={t('Zuletzt passiert')} description={t('Was auf deiner Box installiert, geladen und geprüft wurde')} testID="health-activity">
       {data.length
-        ? data.slice(0, 20).map((run) => <OpenRow key={run.id} label={run.title || t('Prüfung')} note={relTime(Date.parse(run.startedAt) / 1000)} badge={RUN[run.status]} testID={`run-${run.id}`}><RunDetails run={run} onChanged={reload} /></OpenRow>)
+        ? data.map((run) => <OpenRow key={run.id} label={run.title || t('Prüfung')} note={relTime(Date.parse(run.startedAt) / 1000)} badge={RUN[run.status]} testID={`run-${run.id}`}><RunDetails run={run} onChanged={reload} /></OpenRow>)
         : <Text className="p-4 text-sm text-muted-foreground">{t('Noch nichts.')}</Text>}
     </SettingsGroup>
   )

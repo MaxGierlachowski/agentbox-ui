@@ -106,7 +106,7 @@ export const SETTINGS: Record<string, string> = {
   'Schutz nach außen': 'Protection from outside',
   'Weitere Prüfung': 'Another check',
   'Alles gut': 'All good',
-  'Antwortet nicht': 'Not answering',
+  'Auffällig': 'Needs a look',
   'Problem': 'Problem',
   'Abgebrochen': 'Cancelled',
   'Deine Agentbox konnte sich gerade nicht prüfen.': 'Your Agentbox could not check itself just now.',

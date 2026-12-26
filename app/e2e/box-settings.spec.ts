@@ -25,7 +25,7 @@ async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
     return route.fulfill({ response: res, body: (await res.text()).replace('</head>', `${config}</head>`) })
   })
   await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
-    const { pathname } = new URL(route.request().url())
+    const { pathname, searchParams } = new URL(route.request().url())
     const input = () => (route.request().postDataJSON() as { json: Record<string, unknown> }).json
     const json = (answer: unknown) => route.fulfill({ json: { json: answer } })
     switch (pathname.replace('/api/', '')) {
@@ -35,6 +35,7 @@ async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
       case 'inbox': return route.fulfill({ json: { open: [], items: [], unread: 0 } })
       case 'plugins': return route.fulfill({ json: { plugins: [], viewVersion: 1, enabled: false } })
       case 'box/cloud': case 'box/soul/templateUrl': return json(null)
+      case 'box/setup': return json(['you', 'repos', 'a-part-of-tomorrow'].map((id) => ({ id, card: true, done: false })))
       case 'box/soul/rules': return json({ rules: box.rules })
       case 'box/soul/saveRules': box.rules = input().rules as string[]; return json({ rules: box.rules })
       case 'box/soul/get': return json({ markdown: box.markdown, generated: true })
@@ -50,7 +51,7 @@ async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
       case 'box/data/restore': box.restored = route.request().postData() ?? ''; return route.fulfill({ json: { failed: ['writer'] } })
       case 'box/system/info': return json({ version: '0.1.0-rc.15', hostname: 'home', startedAt: '2026-12-01T10:00:00.000Z', lanUrl: 'https://192.168.1.50:8443', certFingerprint: 'AA:BB:CC' })
       case 'box/system/doctor': return json({ checks: box.checks })
-      case 'box/runs/list': return json([])
+      case 'box/runs/list': return JSON.parse(searchParams.get('data') ?? '{}').json?.limit ? json([{ id: 'r1', title: 'Install 4 tools', status: 'succeeded', startedAt: '2026-12-01T10:00:00.000Z' }]) : route.fulfill({ status: 400, json: { json: { message: 'Input validation failed' } } })
     }
     return route.fulfill({ status: 404, json: { error: 'not found' } })
   })
@@ -63,6 +64,16 @@ async function openSection(page: Page, section: string) {
   await page.getByTestId(`settings-nav-${section}`).click()
   return page.getByTestId(`settings-section-${section}`)
 }
+
+test('parts of the setup this app has no card for do not break the board; Settings lead to the ones it knows', async ({ page }) => {
+  await selfHosted(page)
+  await page.goto('/')
+  await expect(page.getByTestId('setup-cards').getByRole('button')).toHaveCount(1)
+  await openSection(page, 'overview')
+  await expect(page.getByTestId('open-step-repos')).toBeVisible()
+  await page.getByTestId('open-step-you').click()
+  await expect(page.getByTestId('work-you')).toBeVisible()
+})
 
 test('K5: rules, instructions and what Ace knows about the owner stay after a reload', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
@@ -151,6 +162,7 @@ test('K10: health names a problem in plain words, details on a tap, and checks a
   await expect(browser).toContainText('Chrome: inactive')
   await page.getByTestId('health-fingerprint').getByRole('button').click()
   await expect(page.getByTestId('health-box')).toContainText('AA:BB:CC')
+  await expect(page.getByTestId('run-r1')).toContainText('Fertig')
   box.checks[0] = { id: 'service.chrome', level: 'ok', message: 'Chrome: healthy' }
   await page.getByTestId('health-again').click()
   await expect(page.getByTestId('health-summary')).toContainText('Alles läuft.')
