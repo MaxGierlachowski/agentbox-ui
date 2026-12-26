@@ -41,7 +41,7 @@ const onPath = (bin) => (process.env.PATH || '').split(path.delimiter).some((d) 
  */
 export const backgroundCount = (a) => a?.backgroundTasks?.count ?? a?.backgroundWork?.runningCount ?? a?.backgroundWork?.count ?? 0;
 
-const same = (a, b) => a && b && a.status === b.status && a.title === b.title && a.archivedAt === b.archivedAt
+const same = (a, b) => a && b && a.workspaceId === b.workspaceId && a.status === b.status && a.title === b.title && a.archivedAt === b.archivedAt
   && a.requiresAttention === b.requiresAttention && a.attentionReason === b.attentionReason
   && (a.pendingPermissions || []).length === (b.pendingPermissions || []).length && !!a.lastError === !!b.lastError
   && backgroundCount(a) === backgroundCount(b);
@@ -169,8 +169,14 @@ export class Paseo extends EventEmitter {
         } else if (u.agent?.status) this.agents.set(id, u.agent);
         this.emit('agent', id);
       });
-      const res = await this.client.agents.list({ filter: { includeArchived: false }, subscribe: {} });
-      for (const e of res.entries) this.agents.set(e.agent.id, e.agent);
+      let cursor;
+      do {
+        const { entries, pageInfo } = await this.client.agents.list({
+          filter: { includeArchived: false }, page: { limit: 200, cursor }, ...(!cursor ? { subscribe: {} } : {}),
+        });
+        for (const { agent } of entries) this.agents.set(agent.id, agent);
+        cursor = pageInfo?.nextCursor;
+      } while (cursor);
       this.mode = 'daemon';
       this.connected = true;
       this.emit('log', `paseo source: daemon ${this.url}`);

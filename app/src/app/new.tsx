@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Composer, fileUpload, type Picked } from '@/components/Composer'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
+import { WorkspacePicker } from '@/components/WorkspacePicker'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { LabelPicker } from '@/components/places/Places'
 import { createChat, toast } from '@/lib/store'
@@ -44,6 +45,7 @@ export default function NewChat() {
       </View>
       <View className="flex-1 justify-end gap-3 p-4">
         <Text className="text-sm text-muted-foreground">{t('Ace startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')}</Text>
+        <WorkspacePicker edited={!!label || model !== DEFAULT_MODEL} />
         <LabelPicker value={label} onChange={setLabel} />
         {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
       </View>

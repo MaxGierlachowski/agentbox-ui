@@ -78,7 +78,7 @@ for (const [form, viewport] of Object.entries(FORMS)) {
       await shot(page, `${form}-${role}-8-end`)
       await page.getByTestId('first-task-0').click()
       await expect(page.getByTestId('setup')).toHaveCount(0)
-      await expect(page.getByText('Überspringen').first()).toBeVisible() // the tab tour
+      await expect(page.getByTestId('tour-skip')).toBeVisible()
     })
   }
 }

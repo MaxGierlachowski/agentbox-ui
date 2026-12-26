@@ -59,6 +59,7 @@ type State = {
   tab: Tab
   column: Column
   openId: string | null
+  openedFromDraft: string | null
   messages: ThreadMessage[]
   loadingThread: boolean
   /** The open thread has messages older than the oldest one loaded (lib/thread-window.ts). */
@@ -130,6 +131,7 @@ const BLANK = {
   loadingMore: false,
   tab: 'board',
   openId: null,
+  openedFromDraft: null,
   messages: [],
   loadingThread: false,
   hasMoreOlder: false,
@@ -784,7 +786,7 @@ export async function openThread(id: string | null, opts: { highlight?: number }
   }
   const cached = id ? readCache<ThreadMessage[]>(threadKey(id))?.data : undefined
   loadedThread = null
-  set({ openId: id, messages: id && cached ? withPending(id, cached) : [], loadingThread: !!id && !cached, hasMoreOlder: false, loadingOlder: false, highlight, streaming: state.streaming?.id === id ? state.streaming : null })
+  set({ openId: id, openedFromDraft: null, messages: id && cached ? withPending(id, cached) : [], loadingThread: !!id && !cached, hasMoreOlder: false, loadingOlder: false, highlight, streaming: state.streaming?.id === id ? state.streaming : null })
   // A card back from a snooze is "back" until it is opened (ADR 0026).
   if (id && sessionOf(state, id)?.returnedAt) unsnooze(id, { quiet: true })
   // Only a thread without a cached copy shows the progress bar (and the pane's spinner) while it loads.
@@ -817,7 +819,9 @@ export async function refreshThread(id: string, quiet = false, around?: number) 
     const q = around != null ? `?around=${around}` : ''
     const { session, messages, hasMore } = await track(deadline(api<{ session: Session; messages: ThreadMessage[]; hasMore?: boolean }>(`/api/sessions/${encodeURIComponent(id)}${q}`)), quiet)
     upsert(session)
-    applyWindow(id, messages, !!hasMore)
+    // An inbox notification may still point at the draft this chat started from.
+    if (session.id !== id && id.startsWith('draft:') && state.openId === id) set({ openId: session.id, openedFromDraft: id })
+    applyWindow(session.id, messages, !!hasMore)
   } catch (err) {
     // Another thread opened meanwhile: its own request ends its spinner (openThread reset it if cached).
     if (state.openId === id) set({ loadingThread: false })
@@ -858,6 +862,14 @@ const e2eTest = __DEV__ && process.env.EXPO_PUBLIC_E2E_TEST === '1'
 
 /** What kind of message it was for analytics: counts and flags only, never its text, title, model or files. */
 const messageKind = (msg: OutgoingMessage) => ({ voice: !!msg.audio, images: msg.images.length, files: msg.files?.length ?? 0, demo: state.demo })
+
+export async function createWorkspaceCard(provider: string, workspaceId: string) {
+  const { session } = await api<{ session: Session }>('/api/agent-workspaces', {
+    method: 'POST', json: { provider, workspaceId, project: state.project },
+  })
+  upsert(session)
+  return session
+}
 
 export async function createChat(msg: OutgoingMessage) {
   const body = { project: state.project, ...msg }

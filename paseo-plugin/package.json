@@ -1,0 +1,13 @@
+{
+  "name": "agentbox-card",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "test": "node --test card.test.mjs", "typecheck": "tsc --noEmit" },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.22.3",
+    "@types/node": "^24",
+    "typescript": "^5.9.3",
+    "zod": "^4.4.3"
+  }
+}

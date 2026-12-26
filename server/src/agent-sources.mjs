@@ -13,6 +13,7 @@
 //   owns(agentId)                              whether timeline / permission calls for this id are its
 //   timeline(agentId, limit)                   async { agent, items, hasOlder }
 //   respondPermission(agentId, requestId, decision, message, actor)   async
+//   workspaces()                               async: active workspaces for new cards [{ id, title, project }]
 //   attachable()                               agents a card may be linked to by hand
 //   attach(sessionId, agentId)                 the user linked an agent by hand (board.json `attached`)
 //   linksChanged()                             manual links changed (attach, detach)
@@ -75,7 +76,7 @@ export class AgentSources extends EventEmitter {
     return this.list().map((s) => {
       let st = {};
       try { st = s.status?.() || {}; } catch { st = {}; }
-      return { id: s.id, label: s.label, connected: !!st.connected, canRespond: !!st.canRespond, via: st.via || null };
+      return { id: s.id, label: s.label, connected: !!st.connected, canRespond: !!st.canRespond, via: st.via || null, ...(s.workspaces ? { workspaces: true } : {}) };
     });
   }
 

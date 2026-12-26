@@ -495,7 +495,7 @@ function toCard(row) {
     running,
     agentNote,
     ...(limit ? { limit } : {}),
-    agents: agents.map(({ id, title, state, status, rel, account, kind, archived, pendingPermissions, createdAt, updatedAt, provider, providerLabel, match, via, successorOf, predecessorTitle, backgroundTasks }) => ({ id, title, state, status, rel, account, kind, archived, pendingCount: pendingPermissions?.length || 0, createdAt, updatedAt, provider, ...(providerLabel ? { providerLabel } : {}), ...(provider === 'hermes' ? { match } : {}), ...(via && via !== 'transcript' ? { via } : {}), ...(successorOf ? { successorOf, predecessorTitle } : {}), ...(backgroundTasks ? { backgroundTasks } : {}) })),
+    agents: agentChips(agents),
     activity: clip(activity, 220),
     initialPrompt: clip(prompt, 400),
     createdAt: row.started_at,
@@ -569,18 +569,22 @@ function snoozeFields(id) {
   return r ? { returnedAt: r.at } : {};
 }
 
+const agentChips = (agents) => agents.map(({ id, title, state, status, rel, account, kind, archived, pendingPermissions, createdAt, updatedAt, provider, providerLabel, match, via, successorOf, predecessorTitle, backgroundTasks }) => ({ id, title, state, status, rel, account, kind, archived, pendingCount: pendingPermissions?.length || 0, createdAt, updatedAt, provider, ...(providerLabel ? { providerLabel } : {}), ...(provider === 'hermes' ? { match } : {}), ...(via && via !== 'transcript' ? { via } : {}), ...(successorOf ? { successorOf, predecessorTitle } : {}), ...(backgroundTasks ? { backgroundTasks } : {}) }));
+
 function draftCard(d) {
+  const agents = board.data.workspaces[d.id] ? agentSources.agentsFor(d.id) : [];
+  const { column, note } = agentColumn({ autoColumn: 'waiting', column: 'new', agents, t });
   return {
     id: d.id,
     title: d.title || clip(d.text, 70) || t('newTask'),
     source: 'kanban',
     system: false,
-    column: 'new',
-    autoColumn: 'new',
+    column,
+    autoColumn: column,
     override: false,
     running: false,
     draft: true,
-    activity: t('draftNotStarted'),
+    activity: note || t('draftNotStarted'),
     initialPrompt: clip(d.text || (d.audio ? t('voiceMessage') : ''), 400),
     createdAt: d.createdAt,
     updatedAt: d.createdAt,
@@ -588,8 +592,8 @@ function draftCard(d) {
     test: !!d.test,
     ...(d.model ? { model: d.model } : {}),
     pending: [],
-    agents: [],
-    agentNote: '',
+    agents: agentChips(agents),
+    agentNote: note,
     ...snoozeFields(d.id),
     ...placeFields(d.id, null),
   };
@@ -1257,7 +1261,7 @@ async function startSession({ title, text, images = [], audio = null, files = []
 
 // A chat that is only created (New Task): it starts when the user sends it. Also what plugins get
 // (ctx.hermes.chat), so text built from outside content reaches an agent only after the user saw it.
-function createDraft({ title = '', text = '', test = false, images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT, label = null }) {
+function createDraft({ workspace, title = '', text = '', test = false, images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT, label = null }) {
   if (project !== DEFAULT_PROJECT) projects.cwdFor(project); // throws for an unknown project
   if (label) checkLabel(label, project);
   const id = `draft:${crypto.randomUUID()}`;
@@ -1271,6 +1275,10 @@ function createDraft({ title = '', text = '', test = false, images = [], audio =
     d.files.push({ type: f.type, name: path.basename(file), rel: path.relative(board.mediaDir, file) });
   }
   if (audio) d.audio = { type: audio.type, name: 'voice', url: board.saveMedia(id, { ...audio, name: 'voice' }) };
+  if (workspace) {
+    board.data.workspaces[id] = workspace;
+    agentSources.get(workspace.provider)?.linksChanged();
+  }
   board.data.drafts[id] = d;
   board.save();
   const card = draftCard(d);
@@ -1391,7 +1399,21 @@ async function startDraft(draftId, author = null) {
   if (!d) throw new Error('draft not found');
   const loadMedia = (m) => m && { type: m.type, name: m.name, data: fs.readFileSync(board.mediaPath(...m.url.split('/').slice(-2).map(decodeURIComponent))).toString('base64') };
   const files = (d.files || []).map((f) => ({ name: f.name, type: f.type, path: path.join(board.mediaDir, f.rel) }));
-  const id = await startSession({ title: d.title, text: d.text, test: d.test, ...modelChoice(d), project: d.project || DEFAULT_PROJECT, images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio), files, author });
+  const workspace = board.data.workspaces[draftId];
+  const context = workspace && JSON.stringify({
+    provider: workspace.provider, workspaceId: workspace.id,
+    agentIds: agentSources.agentsFor(draftId).filter((agent) => agent.provider === workspace.provider && !agent.archived).map((agent) => agent.id),
+  });
+  const text = context ? 'Continue in the linked workspace. Check the current agents before starting new work.\n' + context + '\n\n' + d.text : d.text;
+  const id = await startSession({ title: d.title, text, test: d.test, ...modelChoice(d), project: d.project || DEFAULT_PROJECT, images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio), files, author });
+  if (workspace) {
+    board.data.workspaces[id] = workspace;
+    delete board.data.workspaces[draftId];
+    for (const item of inbox.items) {
+      if (item.sessionId === draftId) inbox.update(item.id, { sessionId: id }, { publish: false });
+    }
+    agentSources.get(workspace.provider)?.linksChanged();
+  }
   labels.move(draftId, id);
   delete board.data.drafts[draftId];
   snoozes.clear(draftId);
@@ -1418,6 +1440,7 @@ function chatOf(id) {
 // source that is not registered (its plugin is off) are neither listed nor counted.
 const truncate = (s, n) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s || '');
 const sessionTitle = (sid) => {
+  if (board.data.drafts[sid]) return board.data.drafts[sid].title;
   const row = sid && store.getSession(sid);
   return row ? (row.title || clip(cleanPrompt(row.first_prompt), 70) || t('newSession')) : null;
 };
@@ -1478,7 +1501,11 @@ function pushInbox() {
   clearTimeout(inboxTimer);
   inboxTimer = setTimeout(() => broadcast('inbox', { open: openItems(), unread: inbox.unread(inboxVisible), agentSources: agentSources.infos() }), 150);
 }
-inbox.on('item', (item) => { broadcast('inbox-item', item); pushInbox(); publishInboxItem(item); });
+inbox.on('item', (item, { publish = true } = {}) => {
+  broadcast('inbox-item', item);
+  pushInbox();
+  if (publish) publishInboxItem(item);
+});
 
 // Push to the paired devices' browsers. The payload carries no content: chat title + what happened.
 function notify(ev) {
@@ -1548,7 +1575,9 @@ function hostApi(id, ctx) {
     knownSession,
     sessionTitle,
     isQuick: (sid) => !!sid && quick.has(sid),
-    board: Object.freeze({ attached: () => board.data.attached, detached: (sid) => board.data.detached[sid] || null }),
+    board: Object.freeze({
+      workspaces: () => Object.fromEntries(Object.entries(board.data.workspaces).filter(([, workspace]) => workspace.provider === id)),
+      attached: () => board.data.attached, detached: (sid) => board.data.detached[sid] || null }),
     cards: Object.freeze({ changed: (ids) => { for (const sid of new Set(ids || [])) pushCard(sid); } }),
     sourcesChanged: () => { broadcast('agents', { sources: agentSources.infos() }); pushInbox(); },
     limitsChanged,
@@ -3654,6 +3683,22 @@ const server = http.createServer(async (req, res) => {
       return send(res, 405, { error: 'method not allowed' });
     }
 
+    if (p === '/api/agent-workspaces' && ['GET', 'POST'].includes(req.method)) {
+      if (toolToken) return send(res, 403, { error: 'user access required' });
+      const body = req.method === 'POST' ? await readJson(req) : null;
+      const source = agentSources.get(body ? body.provider : url.searchParams.get('provider'));
+      if (!source?.workspaces) return send(res, 404, { error: 'Workspace source unavailable' });
+      let workspaces;
+      try { workspaces = await source.workspaces(); } catch (err) { return send(res, 503, { error: err.message }); }
+      if (!body) return send(res, 200, { workspaces });
+      const choice = workspaces.find((item) => item.id === body.workspaceId);
+      if (!choice) return send(res, 404, { error: 'Workspace not found' });
+      const workspace = { ...choice, provider: source.id };
+      const title = choice.title || choice.project;
+      const text = source.label + ' · ' + title + ' (' + choice.id + ')';
+      return send(res, 200, { session: createDraft({ workspace, title, text, project: body.project || DEFAULT_PROJECT }) });
+    }
+
     if (p === '/api/models' && req.method === 'GET') {
       if (!gateway.connected) return send(res, 503, { error: 'Agentbox gateway not connected' });
       try { return send(res, 200, await modelOptionsCached()); } catch (err) { return send(res, 502, { error: err.message }); }
@@ -3670,7 +3715,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if ((m = p.match(/^\/api\/sessions\/([^/]+)$/)) && req.method === 'GET') {
-      const id = decodeURIComponent(m[1]);
+      // A push sent before a workspace draft started still names the draft.
+      const requested = decodeURIComponent(m[1]);
+      const started = board.data.started[requested]?.id;
+      const id = started && board.data.workspaces[started] ? started : requested;
       if (toolToken && itemChatOf(id)) return send(res, 404, { error: 'not found' }); // an item's own chat (ADR 0046)
       if (id.startsWith('draft:')) {
         const d = board.data.drafts[id];
@@ -3725,6 +3773,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (id.startsWith('draft:')) {
         const d = board.data.drafts[id];
+        if (!d) return send(res, 404, { error: 'draft not found' });
         if (body.text) d.text = [d.text, body.text].filter(Boolean).join('\n\n');
         for (const f of body.files || []) {
           const file = saveDocument(board.mediaDir, id, f);
@@ -3794,6 +3843,11 @@ const server = http.createServer(async (req, res) => {
         if (column === 'done') {
           // Done on a draft deletes it: people only (the tools archive, they never delete).
           if (toolToken) return send(res, 403, { error: 'a draft moved to Done is deleted; not available to the MCP token' });
+          const workspace = board.data.workspaces[id];
+          if (workspace) {
+            delete board.data.workspaces[id];
+            agentSources.get(workspace.provider)?.linksChanged();
+          }
           delete board.data.drafts[id];
           snoozes.clear(id);
           board.save();

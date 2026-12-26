@@ -75,12 +75,12 @@ export class Inbox extends EventEmitter {
   }
 
   /** Fills in details that arrived later (e.g. the command of an agent's permission). */
-  update(id, patch) {
+  update(id, patch, { publish = true } = {}) {
     const item = this.byId.get(id);
     if (!item) return null;
     Object.assign(item, patch);
     this.save();
-    this.emit('item', item);
+    this.emit('item', item, { publish });
     return item;
   }
 
