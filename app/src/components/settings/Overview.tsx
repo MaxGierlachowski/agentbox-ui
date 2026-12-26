@@ -6,7 +6,7 @@ import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { partOf } from '@/components/setup/parts'
+import { usePartOf } from '@/components/setup/parts'
 import { useBox } from '@/lib/box-api'
 import { isDefaultName } from '@/lib/accounts'
 import { showSetup, useOpenSetups } from '@/lib/box-setup'
@@ -39,6 +39,7 @@ export function BoxHead() {
 /** The same parts as the cards on the board; each opens its own page. */
 export function OpenSteps() {
   const open = useOpenSetups()
+  const partOf = usePartOf()
   if (!open.length) return null
   return (
     <SettingsGroup title={t('Noch einzurichten · {n}', { n: open.length })} testID="settings-open-steps">

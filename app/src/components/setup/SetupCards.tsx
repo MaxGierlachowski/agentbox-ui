@@ -11,13 +11,14 @@ import { t } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
-import { partOf } from './parts'
+import { usePartOf } from './parts'
 
 const META = D ? 'text-meta' : 'text-xs'
 /** While cards wait, a part finished on another device goes from this one too. */
 const REFRESH_MS = 20_000
 
 export function SetupCards({ ids, className }: { ids: SetupId[]; className?: string }) {
+  const partOf = usePartOf()
   if (!ids.length) return null
   return (
     <View className={cn('gap-2', className)} testID="setup-cards">

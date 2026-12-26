@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import { router } from 'expo-router'
 import { DEFAULT_PROJECT } from '@shared/types'
-import { boxGet, boxPost, type Onboarding, type SetupArea, type SetupId } from '@/lib/box-api'
+import { boxGet, boxPost, type AiStatus, type Onboarding, type SetupArea, type SetupId } from '@/lib/box-api'
 import { ApiError, currentTarget } from '@/lib/connection'
 import { showNewColumn, useStore } from '@/lib/store'
 
@@ -13,8 +13,9 @@ export type { SetupId }
 /** A newer box may name parts this app has no card or step for: they are left out. */
 export const SETUP_IDS: SetupId[] = ['ai', 'you', 'repos', 'accounts', 'toolkit', 'soul', 'routines', 'browser', 'devices']
 
-/** `onboarding` is null on a box from before the setup in the app. */
-export type Setup = { areas: SetupArea[]; onboarding: Onboarding | null }
+/** `onboarding` is null on a box from before the setup in the app. `aceNeedsKey`: a Claude plan is for the coding agents
+ *  only, Ace thinks with an API key. */
+export type Setup = { areas: SetupArea[]; onboarding: Onboarding | null; aceNeedsKey: boolean }
 
 const NONE: SetupId[] = []
 let setup: Setup | null = null
@@ -39,13 +40,15 @@ export const showSetup = (id: SetupId, instead?: boolean) => router[instead ? 'r
 /** Null when the box has no such setup, or cannot be reached. */
 export async function loadSetup(): Promise<Setup | null> {
   // A box before this feature answers 404.
-  const [areas, onboarding] = await Promise.all([
+  const [areas, onboarding, aceNeedsKey] = await Promise.all([
     // Apps built before this break on parts they do not know, so the box names its newer ones only when asked for all.
     boxGet<SetupArea[]>('setup', { all: true }).catch(() => null),
     boxGet<Onboarding>('onboarding/get').catch((e) => (e instanceof ApiError && e.status === 404 ? null : setup?.onboarding ?? null)),
+    // Does not change while the app is open.
+    setup?.aceNeedsKey ?? boxGet<AiStatus>('ai/status').then((ai) => ai.planForAce !== 'shared', () => false),
   ])
   if (!areas) return null
-  setup = { areas: areas.filter((a) => SETUP_IDS.includes(a.id)), onboarding }
+  setup = { areas: areas.filter((a) => SETUP_IDS.includes(a.id)), onboarding, aceNeedsKey }
   // A box that cannot do the steps from here gets no cards for them.
   cards = onboarding ? setup.areas.filter((a) => a.card).map((a) => a.id) : NONE
   if (cards.length) showNewColumn()

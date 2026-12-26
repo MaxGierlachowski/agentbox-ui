@@ -1,6 +1,7 @@
 // What the parts of the setup are called and good for: on their cards, on their pages and in the settings.
 import { AudioLines, Clock, FolderGit2, Globe, Plug, Smartphone, Sparkles, UserRound, WandSparkles, type LucideIcon } from 'lucide-react-native'
 import type { SetupId } from '@/lib/box-api'
+import { useSetup } from '@/lib/box-setup'
 import { t } from '@/lib/i18n'
 
 export type Part = {
@@ -13,6 +14,18 @@ export type Part = {
   safe: string
   faq: [question: string, answer: string][]
 }
+
+/** The AI step where a Claude plan is for the coding agents only. */
+const aceKey = (): Part => ({
+  icon: Sparkles, title: t('API Schlüssel für Ace hinterlegen'), short: t('KI Konto'), minutes: 2,
+  why: t('Ace denkt über einen API Schlüssel. Ohne ihn kann er dir alles zeigen, aber nicht antworten und nicht arbeiten.'),
+  gains: [t('Ace antwortet und fängt an zu arbeiten'), t('Deine Coding Agents können dein Claude Abo nutzen')],
+  safe: t('Der Schlüssel geht direkt von deinem Browser zu deiner Agentbox und wird nicht wieder angezeigt.'),
+  faq: [
+    [t('Reicht mein Claude Abo?'), t('Für deine Coding Agents ja. Ace selbst braucht einen API Schlüssel von Anthropic, OpenAI oder OpenRouter.')],
+    [t('Was kostet ein API Schlüssel?'), t('Du zahlst beim Anbieter, was Ace verbraucht. In den Einstellungen unter Verbrauch siehst du, wofür.')],
+  ],
+})
 
 const PARTS: Record<SetupId, () => Part> = {
   ai: () => ({
@@ -89,3 +102,8 @@ const PARTS: Record<SetupId, () => Part> = {
   }),
 }
 export const partOf = (id: SetupId) => PARTS[id]()
+/** The same, with the AI step as this box needs it. */
+export function usePartOf() {
+  const aceNeedsKey = !!useSetup()?.aceNeedsKey
+  return (id: SetupId) => (id === 'ai' && aceNeedsKey ? aceKey() : partOf(id))
+}
