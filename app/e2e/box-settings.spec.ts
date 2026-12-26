@@ -133,6 +133,22 @@ test('K5: rules, instructions and what Ace knows about the owner stay after a re
   await expect(page.getByTestId('work-instructions-text')).toHaveValue('# Fresh\n')
 })
 
+test('text typed while an earlier change is saved is not lost', async ({ page }) => {
+  const box = await selfHosted(page)
+  let answer = () => {}
+  const typed = new Promise<void>((resolve) => { answer = resolve })
+  await page.route('**/api/box/onboarding/save', async (route) => { await typed; return route.fallback() }, { times: 1 })
+  await openSection(page, 'bot')
+  await page.getByTestId('you-role-developer').click()
+  await page.getByTestId('you-about').fill('Webagentur')
+  answer()
+  await expect.poll(() => box.you.roles).toContain('developer')
+  await expect(page.getByText('Gespeichert')).toBeVisible()
+  await expect(page.getByTestId('you-about')).toHaveValue('Webagentur')
+  await page.getByTestId('you-about').blur()
+  await expect.poll(() => box.you.about).toBe('Webagentur')
+})
+
 test('answering what Ace is used for most in the setup keeps the other kinds of work', async ({ page }) => {
   const box = await selfHosted(page)
   await page.goto('/step/you')
