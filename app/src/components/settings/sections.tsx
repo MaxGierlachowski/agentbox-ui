@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, Bot, BotMessageSquare, Brain, ChartNoAxesColumn, CreditCard, FolderKanban, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Repeat, UsersRound, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, BookOpen, Bot, BotMessageSquare, Box, Brain, ChartNoAxesColumn, FolderGit2, FolderKanban, Globe, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Plug, Repeat, Sparkles, UsersRound, type LucideIcon } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -25,10 +25,9 @@ import { isDesktop } from '@/lib/desktop'
 import { checkForUpdates, useAppUpdate } from '@/lib/desktop-update'
 import { supportEnabled } from '@/lib/support'
 import { analyticsAvailable, setAnalyticsConsent, useAnalyticsConsent } from '@/lib/analytics'
-import { SETTINGS_SECTIONS, isPluginSection, layoutFor, pluginSectionOf, showSettings, type BuiltinSettingsSection, type SettingsSection } from '@/lib/nav'
+import { isPluginSection, layoutFor, pluginSectionOf, showSettings, type BuiltinSettingsSection, type SettingsSection } from '@/lib/nav'
 import type { PluginInfo } from '@shared/plugins'
 import { pluginIcon } from '@/lib/plugins'
-import { useCloudLinks } from '@/lib/box-cloud'
 import { PluginSection } from './PluginSection'
 import { DETAIL_MODES, setDetailMode, useDetailMode } from '@/lib/detail-mode'
 import { detailModeLabel } from '@/components/DetailModeButton'
@@ -44,18 +43,29 @@ import { AutomationsSection } from './AutomationsSection'
 import { MemorySection } from './MemorySection'
 import { UsageSection } from './UsageSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
-import { CloudSection } from './CloudSection'
+import { AccountHint } from './AccountLinks'
+import { Overview } from './Overview'
+import { AiSection } from './work/AiSection'
+import { AppsSection } from './work/AppsSection'
+import { BrowserSection } from './work/BrowserSection'
+import { CodeSection } from './work/CodeSection'
+import { SkillsSection } from './work/SkillsSection'
 import { DevicesSection } from './DevicesSection'
 import { ChangelogGroup } from './ChangelogGroup'
 import { RELEASES } from '@/lib/changelog'
 
 type SectionMeta = { label: string; description: string; icon: LucideIcon }
 export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
+  overview: { label: 'Übersicht', description: 'Deine Agentbox auf einen Blick', icon: Box },
+  // What Ace works with (./work): only on a box, the parts of its setup.
+  ai: { label: 'KI Konto', description: 'Das Claude Konto, mit dem Ace denkt', icon: Sparkles },
+  code: { label: 'Code und Projekte', description: 'GitHub, GitLab, Bitbucket und deine Projekte', icon: FolderGit2 },
+  apps: { label: 'Apps und Dienste', description: 'Mail, Kalender und andere Werkzeuge für Ace', icon: Plug },
+  skills: { label: 'Fähigkeiten', description: 'Was Ace gut kann', icon: BookOpen },
+  browser: { label: 'Browser Anmeldungen', description: 'Seiten, auf denen Ace angemeldet arbeiten darf', icon: Globe },
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
   // Settings → Accounts (ADR 0049): the Agentboxes this device is signed in to.
   accounts: { label: 'Accounts', description: 'Zwischen deinen Agentboxen wechseln', icon: UsersRound },
-  // Only on a box hosted by Agentbox Cloud.
-  cloud: { label: 'Abo & Server', description: 'Dashboard, Zahlung und Rechnungen bei Agentbox Cloud', icon: CreditCard },
   board: { label: 'Board', description: 'Welche Chats das Board zeigt', icon: LayoutGrid },
   projects: { label: 'Projekte & Labels', description: 'Projekte, Labels und welcher Bot eine Karte übernimmt', icon: FolderKanban },
   // The system bot (ADR 0032): titled with its name (default "Ace", changeable in the section).
@@ -86,14 +96,23 @@ export function sectionMeta(s: SettingsSection, bot: string = botName(), plugins
   return { label: t(m?.label || plugin), description: t(m?.description || ''), icon: pluginIcon(m?.icon) }
 }
 export const sectionLabel = (s: SettingsSection, bot: string = botName()) => sectionMeta(s, bot).label
-/** Settings' sections now: the built-in ones, with the sections of running plugins after Agents (ADR 0041). */
-export function useSettingsSections(): SettingsSection[] {
+type SectionGroup = { title: string; sections: SettingsSection[] }
+/**
+ * Settings' sections now, in their groups; the overview stands before them. What Ace works with is there on a box
+ * only, followed by the sections of running plugins (ADR 0041).
+ */
+export function useSettingsSections(): SectionGroup[] {
   const plugins = useStore((st) => st.plugins)
-  const ext: SettingsSection[] = plugins.filter((p) => p.enabled && p.state !== 'off').flatMap((p) => (p.sections || []).map((x) => `ext:${p.id}:${x.id}` as const))
-  const hosted = !!useCloudLinks()
-  const builtin = SETTINGS_SECTIONS.filter((s) => s !== 'cloud' || hosted)
-  const i = builtin.indexOf('agents') + 1
-  return [...builtin.slice(0, i), ...ext, ...builtin.slice(i)]
+  const onBox = useStore((st) => st.backend?.install === 'agentbox')
+  const bot = useBotName()
+  const ext = plugins.filter((p) => p.enabled && p.state !== 'off').flatMap((p) => (p.sections || []).map((x) => `ext:${p.id}:${x.id}` as const))
+  const groups: SectionGroup[] = [
+    { title: bot, sections: ['bot', 'memory', 'automations', 'agents', 'usage'] },
+    { title: t('Womit {name} arbeitet', { name: bot }), sections: [...(onBox ? ['ai', 'code', 'apps', 'skills', 'browser'] as const : []), ...ext] },
+    { title: t('Diese App'), sections: ['general', 'accounts', 'board', 'projects', 'notifications', 'devices'] },
+    { title: t('Diese Box'), sections: ['connection', 'plugins', 'about'] },
+  ]
+  return groups.filter((g) => g.sections.length)
 }
 
 type Theme = 'system' | 'light' | 'dark'
@@ -362,9 +381,14 @@ export function SectionContent({ section }: { section: SettingsSection }) {
   return (
     <View key={String(connected)} className="gap-6" testID={`settings-section-${section}`}>
       {D && <SectionHead title={meta.label} description={meta.description} />}
+      {section === 'overview' && <Overview />}
+      {section === 'ai' && <AiSection />}
+      {section === 'code' && <CodeSection />}
+      {section === 'apps' && <AppsSection />}
+      {section === 'skills' && <SkillsSection />}
+      {section === 'browser' && <BrowserSection />}
       {section === 'general' && <GeneralSection />}
       {section === 'accounts' && <AccountsSection />}
-      {section === 'cloud' && <CloudSection />}
       {section === 'board' && <BoardSection />}
       {section === 'projects' && <ProjectsSection />}
       {section === 'bot' && <SystemBotSection />}
@@ -378,6 +402,7 @@ export function SectionContent({ section }: { section: SettingsSection }) {
       {section === 'plugins' && <PluginsSection />}
       {section === 'about' && <AboutSection />}
       {isPluginSection(section) && <PluginSection key={section} {...pluginSectionOf(section)} />}
+      <AccountHint section={section} />
     </View>
   )
 }

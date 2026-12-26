@@ -24,6 +24,8 @@ const now = () => Math.floor(Date.now() / 1000)
 const DEMO_CLOUD = {
   dashboard: 'https://app.example.com/from-box?box=demo&to=boxes',
   billing: 'https://app.example.com/from-box?box=demo&to=billing',
+  access: 'https://app.example.com/from-box?box=demo&to=access',
+  account: 'https://app.example.com/from-box?box=demo&to=account',
   newBox: 'https://app.example.com/from-box?box=demo&to=new',
 }
 const DEMO_IDEAS = () => [

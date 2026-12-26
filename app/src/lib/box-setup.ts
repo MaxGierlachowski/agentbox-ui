@@ -21,6 +21,8 @@ export function useSetupCards() {
   const shown = useStore((s) => s.project === DEFAULT_PROJECT && !s.labelFilter.length)
   return shown ? list : NONE
 }
+/** The same parts for Settings, whatever the board shows. */
+export const useOpenSetups = () => useSyncExternalStore(subscribe, () => cards)
 /** The part whose view is open. */
 export const useOpenSetup = () => useSyncExternalStore(subscribe, () => open)
 export const showSetup = (id: SetupId | null) => { open = id; changed() }

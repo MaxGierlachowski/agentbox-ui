@@ -40,10 +40,10 @@ test('desktop: Settings keep the app header; sections on the left; Esc and the t
   // The same header as the board: tabs, search, new chat.
   await expect(page.getByTestId('tab-board')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Neuer Chat' })).toBeVisible()
-  await expect(page.getByTestId('settings-section-general')).toBeVisible()
-  await expect(page.getByTestId('settings-nav-general')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('settings-section-overview')).toBeVisible()
+  await expect(page.getByTestId('settings-nav-overview')).toHaveAttribute('aria-selected', 'true')
 
-  for (const s of ['board', 'notifications', 'connection', 'about', 'plugins'] as const) {
+  for (const s of ['general', 'board', 'notifications', 'connection', 'about', 'plugins'] as const) {
     await page.getByTestId(`settings-nav-${s}`).click()
     await expect(page.getByTestId(`settings-section-${s}`)).toBeVisible()
   }
@@ -236,7 +236,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(page.getByTestId('tab-board')).toBeVisible()
     await shot(page, 'board', 'desktop')
     await page.getByTestId('header-settings').click()
-    await expect(page.getByTestId('settings-section-general')).toBeVisible()
+    await expect(page.getByTestId('settings-section-overview')).toBeVisible()
     await shot(page, 'settings', 'desktop')
     await page.getByTestId('settings-nav-notifications').click()
     await shot(page, 'settings-notifications', 'desktop')
