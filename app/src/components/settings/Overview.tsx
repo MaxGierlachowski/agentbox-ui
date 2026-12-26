@@ -6,7 +6,7 @@ import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { useOpenSetups, type SetupId } from '@/lib/box-setup'
+import { useOpenSetups } from '@/lib/box-setup'
 import { openExternal } from '@/lib/desktop'
 import { showSettings, type BuiltinSettingsSection } from '@/lib/nav'
 import { useStore } from '@/lib/store'
@@ -35,19 +35,20 @@ export function BoxHead() {
   )
 }
 
-/** Where in Settings an open part of the setup is done. */
-const SECTION_OF: Record<SetupId, BuiltinSettingsSection> = { ai: 'ai', repos: 'code', accounts: 'apps', toolkit: 'skills', soul: 'bot', browser: 'browser', devices: 'devices' }
+/** Where in Settings an open part of the setup is done; a newer box can name parts this app does not know. */
+const SECTION_OF: Partial<Record<string, BuiltinSettingsSection>> = { ai: 'ai', you: 'bot', repos: 'code', accounts: 'apps', toolkit: 'skills', soul: 'bot', routines: 'automations', agents: 'agents', browser: 'browser', devices: 'devices' }
 
 export function OpenSteps() {
-  const open = useOpenSetups()
+  const open = useOpenSetups().filter((id) => SECTION_OF[id])
   const bot = useBotName()
   if (!open.length) return null
   return (
     <SettingsGroup title={t('Noch einzurichten · {n}', { n: open.length })} testID="settings-open-steps">
       {open.map((id) => {
-        const { icon, label, description } = sectionMeta(SECTION_OF[id], bot)
+        const section = SECTION_OF[id]!
+        const { icon, label, description } = sectionMeta(section, bot)
         return (
-          <Pressable key={id} accessibilityRole="button" testID={`open-step-${id}`} onPress={() => showSettings(SECTION_OF[id])} className="min-h-14 flex-row items-center gap-3 px-4 py-2.5 active:bg-accent web:hover:bg-accent/50">
+          <Pressable key={id} accessibilityRole="button" testID={`open-step-${id}`} onPress={() => showSettings(section)} className="min-h-14 flex-row items-center gap-3 px-4 py-2.5 active:bg-accent web:hover:bg-accent/50">
             <View className="h-8 w-8 items-center justify-center rounded-lg bg-primary/15"><Icon as={icon} size={16} tone="primary" /></View>
             <View className="min-w-0 flex-1">
               <Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')}>{label}</Text>
