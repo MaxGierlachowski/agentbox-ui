@@ -9,20 +9,18 @@ import { toast } from '@/lib/store'
 import { t } from '@/lib/i18n'
 import { SettingsGroup } from '../parts'
 
-type Identity = { name: string; email: string }
+export type Identity = { name: string; email: string }
 
-export function GitIdentityGroup() {
-  const saved = useBox<Identity | null>('git/identity')
+export function GitIdentityGroup({ saved, onSaved }: { saved: Identity | null; onSaved: (next: Identity) => void }) {
   const me = useBox<{ name: string | null; login: string }>('auth/me').data
   const [draft, setDraft] = useState<Partial<Identity>>({})
-  if (saved.data === undefined) return null
-  const name = draft.name ?? saved.data?.name ?? me?.name ?? ''
-  const email = draft.email ?? saved.data?.email ?? (me?.login.includes('@') ? me.login : '')
-  const changed = name !== saved.data?.name || email !== saved.data?.email
+  const name = draft.name ?? saved?.name ?? me?.name ?? ''
+  const email = draft.email ?? saved?.email ?? (me?.login.includes('@') ? me.login : '')
+  const changed = name !== saved?.name || email !== saved?.email
   const save = async () => {
     const next = await tryBox(boxPost<Identity>('git/setIdentity', { name: name.trim(), email: email.trim() }))
     if (!next) return
-    saved.setData(next)
+    onSaved(next)
     setDraft({})
     toast(t('Gespeichert'), 'success')
   }
