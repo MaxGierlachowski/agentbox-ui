@@ -33,6 +33,9 @@ Agentbox Setup, Devices, pair a device: open the link in the car (it opens the s
 type the box id (64 hex characters) and the 8 character code there. The car gets its own iroh identity,
 kept in the app's storage sealed with an Android Keystore key.
 
+Several boxes can be paired: *Add account* in the settings activity adds one, a tap on its id switches. The media app
+always shows the open one.
+
 ## Build
 
 ```sh

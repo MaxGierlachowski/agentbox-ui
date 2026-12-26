@@ -8,8 +8,10 @@ import * as Notifications from 'expo-notifications'
 import { AppState, Platform } from 'react-native'
 import type { InboxItem } from '@shared/types'
 import { api } from './connection'
+import { withAccount } from './accounts'
+import { cacheSpace } from './cache'
 import { targetUrl } from './notify-target'
-import { loadAutomationPush, rememberPushEndpoint } from './push-settings'
+import { loadAutomationPush, pushEnabled, rememberPushEndpoint } from './push-settings'
 import { track } from './analytics'
 
 export const CHANNEL = 'hermes'
@@ -50,7 +52,7 @@ export async function notifyInboxItem(item: InboxItem, label: string, title: str
         title: `${label} · ${title}`,
         body: item.text ? (item.text.length > 140 ? `${item.text.slice(0, 139)}…` : item.text) : '',
         // url: the route a tap opens (components/PlatformShell.tsx), the same the backend's pushes carry.
-        data: { url: targetUrl(item), sessionId: item.sessionId },
+        data: { url: withAccount(targetUrl(item), cacheSpace()), sessionId: item.sessionId },
         ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {}),
       },
       trigger: null,
@@ -70,9 +72,14 @@ export async function registerRemotePush(): Promise<'on' | 'unavailable' | 'deni
   let token: Notifications.DevicePushToken
   try { token = await Notifications.getDevicePushTokenAsync() } catch { return 'unavailable' }
   try {
-    const r = await api<{ endpoint?: string }>('/api/push/native', { method: 'POST', json: { token: token.data, kind: token.type === 'ios' ? 'apns' : 'fcm', platform: Platform.OS, settings: await loadAutomationPush() } })
+    const r = await api<{ endpoint?: string }>('/api/push/native', { method: 'POST', json: { token: token.data, kind: token.type === 'ios' ? 'apns' : 'fcm', platform: Platform.OS, account: cacheSpace(), settings: await loadAutomationPush() } })
     rememberPushEndpoint(r?.endpoint)
     track('push_enabled')
     return 'on'
   } catch { return 'backend-missing' }
+}
+
+/** Push is on for this device: the account that just opened sends its own too (best effort). */
+export async function syncRemotePush() {
+  if (await pushEnabled()) await registerRemotePush().catch(() => {})
 }

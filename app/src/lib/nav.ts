@@ -5,7 +5,11 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { Dimensions } from 'react-native'
 import { router } from 'expo-router'
-import { focusInboxItem, getState, isItemChat, isQuick, itemChatTarget, openThread, setTab } from './store'
+import { focusInboxItem, getState, isItemChat, isQuick, itemChatTarget, openThread, setTab, subscribe, switchAccount } from './store'
+import { accountOf } from './accounts'
+import { confirm } from './confirm'
+import { t } from './i18n'
+import { unsentState } from './unsent'
 import { parseTarget, type NotifyTarget } from './notify-target'
 
 export type Layout = 'phone' | 'tablet' | 'desktop'
@@ -14,7 +18,7 @@ export const layoutFor = (width: number): Layout => (width >= 1024 ? 'desktop' :
 
 export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?: boolean } | { kind: 'artifacts'; wide?: boolean } | { kind: 'plugin'; plugin: string; item: string }
 /** Settings' sections (components/settings/): the left column on the desktop, the list on a phone. */
-export const SETTINGS_SECTIONS = ['general', 'board', 'projects', 'bot', 'automations', 'memory', 'agents', 'usage', 'notifications', 'devices', 'connection', 'plugins', 'about'] as const
+export const SETTINGS_SECTIONS = ['general', 'accounts', 'board', 'projects', 'bot', 'automations', 'memory', 'agents', 'usage', 'notifications', 'devices', 'connection', 'plugins', 'about'] as const
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]
 /** A section a running plugin adds (ADR 0041): `ext:<plugin>:<section>`. */
 export type PluginSettingsSection = `ext:${string}`
@@ -128,6 +132,22 @@ export function closeSettings() {
   else router.replace('/')
 }
 
+/** Closes Settings, the pane and any overlay: what is open belongs to the account that is left (ADR 0049). */
+export const resetNav = () => set({ pane: { kind: 'thread' }, overlay: null, settings: null })
+
+/** Asks first when leaving the open account would lose attachments that are not sent yet. */
+export const mayLeaveAccount = async () => unsentState() !== 'lost'
+  || confirm(t('Account wechseln?'), t('Anhänge, Sprachnachrichten und Aufnahmen, die noch nicht gesendet sind, gehen dabei verloren.'), t('Wechseln'))
+
+/** Opens another account at its board. */
+export async function openAccount(id: string) {
+  if (!(await mayLeaveAccount())) return
+  resetNav()
+  if (router.canGoBack()) router.dismissTo('/')
+  else router.replace('/')
+  await switchAccount(id)
+}
+
 export function showSearch() {
   if (isWide()) set({ overlay: 'search' })
   else router.push('/search')
@@ -183,6 +203,17 @@ export function openTarget(target: NotifyTarget | string | null | undefined) {
     : target.includes('#') ? parseTarget(target)
       : target ? { tab: 'board' as const, sessionId: target, itemId: null } : null
   if (!to) return false
+  // A notification of another account: that one opens first.
+  const account = typeof target === 'string' ? accountOf(target) : null
+  if (account && !getState().account) {
+    // The app just started with this tap: once its last account is known.
+    const stop = subscribe(() => { if (getState().account) { stop(); openTarget(target) } })
+    return true
+  }
+  if (account && account !== getState().account && getState().accounts.some((a) => a.id === account)) {
+    void openAccount(account).then(() => openTarget(to))
+    return true
+  }
   if (to.itemId) { showInboxItem(to.itemId); return true }
   if (to.tab.startsWith('plugin:')) {
     showTab(to.tab)

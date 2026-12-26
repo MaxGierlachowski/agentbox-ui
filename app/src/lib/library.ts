@@ -44,18 +44,18 @@ export function useLibrary<T>(select: (s: State) => T): T {
 }
 export const setLibrary = (patch: Partial<Pick<State, 'segment' | 'q' | 'target' | 'drift' | 'enabled' | 'open' | 'dialog'>>) => set(patch)
 /** The demo or a re-pairing: what the last backend showed must go. */
-export const resetLibrary = () => set({ inv: null, loading: false, error: null, open: null, dialog: null })
+export const resetLibrary = () => { inflight = null; set({ inv: null, loading: false, error: null, open: null, dialog: null }) }
 
 let inflight: Promise<void> | null = null
 /** quiet: the live refresh after a `library` event (no spinner). */
 export function loadLibrary(quiet = false) {
   if (inflight) return inflight
   if (!quiet) set({ loading: true, error: null })
-  inflight = api<LibraryInventory>('/api/library')
+  const run: Promise<void> = api<LibraryInventory>('/api/library')
     .then((inv) => set({ inv, loading: false, error: null }))
-    .catch((err) => set({ loading: false, error: err instanceof Error ? err.message : String(err) }))
-    .finally(() => { inflight = null })
-  return inflight
+    .catch((err) => { if (inflight === run) set({ loading: false, error: err instanceof Error ? err.message : String(err) }) })
+    .finally(() => { if (inflight === run) inflight = null })
+  return (inflight = run)
 }
 onLibraryEvent((d) => { if (d.reason === 'reset') resetLibrary(); else if (state.inv) loadLibrary(true) })
 

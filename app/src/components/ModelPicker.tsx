@@ -15,21 +15,22 @@ import { Icon } from '@/components/ui/icon'
 import { SectionLabel } from '@/components/ui/section-label'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { openMenu, type MenuItem } from '@/lib/menu'
-import { modelOptions } from '@/lib/store'
+import { modelOptions, useStore } from '@/lib/store'
 import { pickerRows, usableOptions, type PickerRow } from '@/lib/models'
 import { hm, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 // The last answer, so a reopened dialog shows the picker at once while a fresh list loads.
-let cached: ModelOptions | null = null
+let cached: { account: string | null; options: ModelOptions } | null = null
 
 /** The list for the picker, loaded when the new-chat flow opens; null = no picker. */
 export function useModelOptions() {
-  const [options, setOptions] = useState(cached)
+  const account = useStore((s) => s.account)
+  const [options, setOptions] = useState(cached?.account === account ? cached.options : null)
   useEffect(() => {
     let active = true
     modelOptions()
-      .then((loaded) => { cached = loaded; if (active) setOptions(loaded) })
+      .then((loaded) => { if (!active) return; cached = { account, options: loaded }; setOptions(loaded) })
       .catch(() => { /* gateway offline or older backend: no picker, chats use the gateway default */ })
     return () => { active = false }
   }, [])

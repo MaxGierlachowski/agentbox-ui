@@ -13,16 +13,20 @@
 import { cleanBasePath } from '@shared/pairing'
 import { withBase } from './base-path'
 import {
-  activeTarget, closeTransport, deviceName, forgetTarget, isTransportError, libraryInfo, openTransport,
-  pageConfig, rememberTarget, savedTarget, startBuiltInBackend, type Target,
+  activeTarget, closeTransport, deviceName, forgetTarget, isTransportError, libraryInfo, loadAccounts, openTransport,
+  pageConfig, rememberTarget, saveAccounts, savedTarget, startBuiltInBackend, type Target,
 } from './transport'
 
 export type { Target }
-export { deviceName, libraryInfo, pageConfig, startBuiltInBackend }
+export { deviceName, libraryInfo, loadAccounts, pageConfig, saveAccounts, startBuiltInBackend }
 
 export class Unauthorized extends Error {}
 /** No backend connection yet (still connecting, or offline with cached content on screen). */
 export class NotConnected extends Error {}
+/** The answer belongs to an account that is no longer open: nobody may use it, and there is nothing to tell. */
+export class Superseded extends NotConnected {
+  constructor() { super('another account is open') }
+}
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) { super(message) }
 }
@@ -61,8 +65,19 @@ let current: Target | null = null
 /** The target of the open connection (its kind: how a refusal is answered, see store.ts). */
 export const currentTarget = () => current
 
+// Counts the accounts opened: what an earlier one still answers is dropped (Superseded).
+let epoch = 0
+/** Before another account opens: no request reaches the last one any more, and its late answers are dropped. */
+export function disconnect() {
+  epoch++
+  backend = null
+  current = null
+}
+
 export async function connect(target: Target, timeoutMs = 20_000) {
+  const at = epoch
   const opened = await openTransport(target, timeoutMs)
+  if (at !== epoch) throw new Superseded()
   current = target
   backend = target.kind === 'http' || target.kind === 'origin' ? opened : withBase(opened, cleanBasePath(target.base))
   return backend
@@ -73,17 +88,18 @@ export const rememberGateway = rememberTarget
 /** Forgets the paired backend. The device identity stays (pairing again keeps the same device id). */
 export async function forgetGateway() {
   await forgetTarget()
-  backend = null
-  current = null
+  disconnect()
   await closeTransport().catch(() => {})
 }
 
 /** JSON API call. 401 / 403 (the backend refuses this device) → Unauthorized. */
 export async function api<T = unknown>(path: string, init: { method?: string; json?: unknown; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<T> {
   if (!backend) throw new NotConnected('not connected')
-  const res = await backend.fetch(path, { method: init.method, json: init.json, timeoutMs: init.timeoutMs, signal: init.signal })
+  const at = epoch
+  const own = <R>(answer: Promise<R>) => answer.finally(() => { if (at !== epoch) throw new Superseded() })
+  const res = await own(backend.fetch(path, { method: init.method, json: init.json, timeoutMs: init.timeoutMs, signal: init.signal }))
   if (res.status === 401 || res.status === 403) { res.cancel(); throw new Unauthorized('unauthorized') }
-  const text = await res.text()
+  const text = await own(res.text())
   let body: unknown = {}
   try { body = text ? JSON.parse(text) : {} } catch { body = { error: text.slice(0, 200) } }
   if (!res.ok) throw new ApiError((body as { error?: string }).error || `HTTP ${res.status}`, res.status)
