@@ -8,10 +8,8 @@ import { Spinner } from '@/components/ui/spinner'
 import { boxPost, errorText, useBox } from '@/lib/box-api'
 import { useCloudLinks } from '@/lib/box-cloud'
 import { servedByBox } from '@/lib/box-setup'
-import { clearCache } from '@/lib/cache'
-import { clearMedia } from '@/lib/connection'
 import { t } from '@/lib/i18n'
-import { toast } from '@/lib/store'
+import { signOut, toast } from '@/lib/store'
 import { SettingRow, SettingsGroup } from './parts'
 
 const MIN = 12
@@ -39,13 +37,8 @@ function PasswordForm({ onDone }: { onDone: () => void }) {
   )
 }
 
-/** Ends the box's session of this browser; nothing of the box stays behind in it. */
-async function signOut() {
-  const ended = await fetch('/auth/logout', { method: 'POST' }).then((r) => r.ok, () => false)
-  if (!ended) return toast(t('Abmelden hat nicht geklappt. Versuch es noch einmal.'), 'error')
-  clearCache()
-  clearMedia()
-  window.location.assign('/login/')
+async function onSignOut() {
+  if (!await signOut()) toast(t('Abmelden hat nicht geklappt. Versuch es noch einmal.'), 'error')
 }
 
 export function SignInGroup() {
@@ -67,7 +60,7 @@ export function SignInGroup() {
       {open && <PasswordForm onDone={() => { setOpen(false); setChanged(true) }} />}
       {served && (
         <SettingRow label={t('Dieser Browser')} description={t('Deine gekoppelten Geräte bleiben verbunden.')}>
-          <Button size="sm" variant="outline" onPress={signOut} testID="sign-out"><Text>{t('Abmelden')}</Text></Button>
+          <Button size="sm" variant="outline" onPress={onSignOut} testID="sign-out"><Text>{t('Abmelden')}</Text></Button>
         </SettingRow>
       )}
     </SettingsGroup>

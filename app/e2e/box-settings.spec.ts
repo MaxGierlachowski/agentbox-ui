@@ -182,7 +182,8 @@ test('signing out ends the box\'s session and opens its sign in page; a failure 
   await selfHosted(page)
   let status = 502
   await page.route('**/auth/logout', (r) => r.fulfill({ status, json: { ok: true } }))
-  await page.route('**/login/', (r) => r.fulfill({ contentType: 'text/html', body: 'Sign in page' }))
+  // The page still lives for a moment: what arrives then must not be kept again.
+  await page.route('**/login/', async (r) => { await new Promise((done) => setTimeout(done, 2500)); await r.fulfill({ contentType: 'text/html', body: 'Sign in page' }) })
   await openSection(page, 'about')
   await expect.poll(() => cached(page)).toBeGreaterThan(0)
   await page.getByTestId('sign-out').click()
