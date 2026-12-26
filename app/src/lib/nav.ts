@@ -18,7 +18,7 @@ export const layoutFor = (width: number): Layout => (width >= 1024 ? 'desktop' :
 
 export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?: boolean } | { kind: 'artifacts'; wide?: boolean } | { kind: 'plugin'; plugin: string; item: string }
 /** Settings' sections (components/settings/): the left column on the desktop, the list on a phone. */
-export const SETTINGS_SECTIONS = ['general', 'accounts', 'board', 'projects', 'bot', 'automations', 'memory', 'agents', 'usage', 'notifications', 'devices', 'connection', 'plugins', 'about'] as const
+export const SETTINGS_SECTIONS = ['general', 'accounts', 'cloud', 'board', 'projects', 'bot', 'automations', 'memory', 'agents', 'usage', 'notifications', 'devices', 'connection', 'plugins', 'about'] as const
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]
 /** A section a running plugin adds (ADR 0041): `ext:<plugin>:<section>`. */
 export type PluginSettingsSection = `ext:${string}`
