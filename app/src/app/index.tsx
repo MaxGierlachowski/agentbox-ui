@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Animated, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native'
+import { Animated, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Pager, type PagerHandle } from '@/components/Pager'
 import { FlashList } from '@shopify/flash-list'
 import { Redirect, router, type Href } from 'expo-router'
@@ -9,6 +9,7 @@ import { Ellipsis, Plus, Search, Settings, WifiOff } from 'lucide-react-native'
 import { COLUMNS, type Session } from '@shared/types'
 import { BrandTile } from '@/components/BrandTile'
 import { Text } from '@/components/ui/text'
+import { AceWaiting } from '@/components/ace/AceWaiting'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { TabArea, TabPage } from '@/components/ui/page'
@@ -289,7 +290,7 @@ export default function Home() {
     return (
       <View className="flex-1 bg-background">
         {auth === 'connecting'
-          ? <View className="flex-1 items-center justify-center gap-3"><ActivityIndicator size="large" /><Text className="text-sm text-muted-foreground">{t('Verbinde über iroh …')}</Text></View>
+          ? <AceWaiting label={t('Verbinde mit deiner Agentbox …')} />
           : <View className="mx-auto w-full max-w-md flex-1"><Offline /></View>}
       </View>
     )
@@ -313,7 +314,7 @@ export default function Home() {
           {seen.map((id) => <TabPage key={id} id={id} hidden={tab !== id}>{id === 'artifacts' ? <ArtifactsTab /> : <PluginTab tabId={id} layout={layout} />}</TabPage>)}
         </TabArea>
       ) : auth === 'connecting' ? (
-        <View className="flex-1 items-center justify-center gap-3"><ActivityIndicator size="large" /><Text className="text-muted-foreground">{t('Verbinde über iroh …')}</Text></View>
+        <AceWaiting label={t('Verbinde mit deiner Agentbox …')} />
       ) : <Offline />}
       {content && tab === 'board' && (
         <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 }, shadow('lg')]} onPress={showNewChat}>

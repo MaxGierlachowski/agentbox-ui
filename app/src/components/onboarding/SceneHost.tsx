@@ -2,7 +2,7 @@
 // talking to the app over postMessage. The web variant (SceneHost.web.tsx) runs scene.ts in the page.
 import { useEffect, useMemo, useRef, type RefObject } from 'react'
 import { WebView } from 'react-native-webview'
-import type { SceneEvent, SceneInit } from './scene'
+import type { SceneEvent, SceneInit } from '@shared/ace/scene'
 import { GEIST_LATIN_WOFF2, SCENE_JS } from './scene-doc'
 
 export type SceneControl = { advance(): void }
