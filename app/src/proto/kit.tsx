@@ -18,7 +18,6 @@ const CSS = `
 @keyframes pr-page { from { opacity: 0; transform: translateX(36px) } }
 @keyframes pr-spin { to { transform: rotate(360deg) } }
 @keyframes pr-dot { 30% { opacity: 1; transform: translateY(-3px) } 0%, 60%, 100% { opacity: .35 } }
-@keyframes pr-orb { 50% { transform: scale(.9); filter: brightness(1.25) } }
 @keyframes pr-check { from { transform: scale(0) } 60% { transform: scale(1.2) } }
 @keyframes pr-sheen { to { transform: translateX(220%) } }
 [data-pr="rise"] { animation: pr-rise .45s cubic-bezier(.16,1,.3,1) backwards }
@@ -26,23 +25,48 @@ const CSS = `
 [data-pr="page"] { animation: pr-page .28s cubic-bezier(.16,1,.3,1) }
 [data-pr="spin"] { animation: pr-spin 1s linear infinite }
 [data-pr="check"] { animation: pr-check .35s ease-out }
-.pr-orb { position: relative; border-radius: 50%; flex-shrink: 0; background: conic-gradient(from 210deg, #7c7aff, #c4c3ff, #4f39f6, #7c7aff); box-shadow: 0 0 0 1px rgba(255,255,255,.12) inset, 0 0 18px -2px rgba(124,122,255,.35) }
-.pr-orb::after { content: ''; position: absolute; inset: 22%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0, rgba(255,255,255,.6) 25%, rgba(255,255,255,0) 70%) }
-.pr-orb[data-busy="1"] { animation: pr-orb 1.6s ease-in-out infinite }
 .pr-dots i { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: hsl(var(--muted-foreground)); animation: pr-dot 1.2s infinite }
 .pr-dots i:nth-child(2) { animation-delay: .15s } .pr-dots i:nth-child(3) { animation-delay: .3s }
 .pr-bar { height: 6px; border-radius: 99px; overflow: hidden; background: rgba(255,255,255,.1) }
 .pr-bar > i { position: relative; display: block; height: 100%; border-radius: 99px; overflow: hidden; background: linear-gradient(90deg, #7c7aff, #c4c3ff); box-shadow: 0 0 16px rgba(124,122,255,.35); transition: width .7s }
 .pr-bar > i::after { content: ''; position: absolute; inset: 0; width: 45%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.6), transparent); transform: translateX(-100%); animation: pr-sheen 1.8s ease-in-out infinite }
 .pr-time { font: 500 16px 'Geist Variable', sans-serif; color: hsl(var(--foreground)); background: hsl(var(--muted)); border: 1px solid hsl(var(--border)); border-radius: 8px; height: 40px; padding: 0 8px; color-scheme: dark }
-@media (prefers-reduced-motion: reduce) { [data-pr]:not([data-pr="spin"]), .pr-orb, .pr-bar > i::after { animation: none !important } }
+@media (prefers-reduced-motion: reduce) { [data-pr]:not([data-pr="spin"]), .pr-bar > i::after { animation: none !important } }
 `
 if (typeof document !== 'undefined') document.head.append(Object.assign(document.createElement('style'), { textContent: CSS }))
 
 /** An enter animation from the styles above. */
 export const anim = (kind: 'rise' | 'fade' | 'page' | 'spin' | 'check', delay = 0) => ({ dataSet: { pr: kind }, ...(delay ? { style: { animationDelay: `${delay}ms` } } : {}) }) as object
 
-export const Orb = ({ size = 28, busy }: { size?: number; busy?: boolean }) => createElement('span', { className: 'pr-orb', 'data-busy': busy ? '1' : undefined, 'aria-hidden': true, style: { width: size, height: size, display: 'inline-block' } })
+/** Ace: the introduction's opening sphere (scene.ts, `sph`), all colour points together. Busy: it breathes while one waits. */
+const ORB_COLORS = ['#8b89ff', '#fafafa', '#615fff']
+function drawOrb(ctx: CanvasRenderingContext2D, size: number, t: number, wave: number) {
+  const count = Math.min(900, Math.round(30 + size * 3.4)), dot = Math.min(1, 0.42 + size / 260), radius = size * 0.47
+  ctx.clearRect(0, 0, size, size)
+  for (let i = 0; i < count; i++) {
+    const y = 1 - (2 * (i + 0.5)) / count, ring = Math.sqrt(1 - y * y), angle = i * 2.39996 + t * 0.35
+    const x = Math.cos(angle) * ring, z = Math.sin(angle) * ring
+    const tilted = y * Math.cos(0.35) - z * Math.sin(0.35), front = (y * Math.sin(0.35) + z * Math.cos(0.35) + 1) / 2
+    const w = radius * (1 + wave * Math.sin(y * 7 + t * 6) * Math.sin(t * 3.1 + x * 4))
+    ctx.globalAlpha = 0.25 + 0.75 * front
+    ctx.fillStyle = ORB_COLORS[i % 3]
+    ctx.beginPath()
+    ctx.arc(size / 2 + x * w, size / 2 + tilted * w, (0.6 + (Math.abs(Math.sin(i * 127.1) * 4375) % 1) * 1.3) * (0.7 + front * 0.9) * dot, 0, 7)
+    ctx.fill()
+  }
+}
+export function Orb({ size = 28, busy }: { size?: number; busy?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null)
+  useEffect(() => {
+    const ctx = ref.current!.getContext('2d')!, still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    ctx.setTransform(3, 0, 0, 3, 0, 0)
+    let raf = 0
+    const frame = (ms: number) => { drawOrb(ctx, size, 4 + ms / 1000, busy ? 0.05 : 0); if (!still) raf = requestAnimationFrame(frame) }
+    frame(0)
+    return () => cancelAnimationFrame(raf)
+  }, [size, busy])
+  return createElement('canvas', { ref, width: size * 3, height: size * 3, 'aria-hidden': true, style: { width: size, height: size, flexShrink: 0, display: 'block' } })
+}
 export const Bar = ({ value }: { value: number }) => createElement('div', { className: 'pr-bar', role: 'progressbar', 'aria-valuenow': Math.round(value * 100) }, createElement('i', { style: { width: `${Math.max(3, value * 100)}%` } }))
 export const Dots = () => createElement('span', { className: 'pr-dots', 'aria-label': 'Ace is writing', style: { padding: '8px 0' } }, createElement('i'), createElement('i'), createElement('i'))
 

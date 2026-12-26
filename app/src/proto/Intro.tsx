@@ -69,7 +69,7 @@ export function Waiting() {
     <View className="absolute inset-0 items-center justify-center bg-onb-stage p-6" {...anim('fade')} testID="proto-waiting">
       <View className="absolute" style={{ width: 620, height: 620, backgroundImage: 'radial-gradient(closest-side, rgba(124,122,255,.3), transparent)' } as object} />
       <View className="w-full max-w-[440px] items-center gap-6">
-        <Orb size={104} busy />
+        <Orb size={120} busy />
         <View className="items-center gap-2">
           <Text className="text-center text-[32px] font-bold leading-tight tracking-tight text-white">{ready ? 'Ace is here' : 'Ace is moving in'}</Text>
           <Text className="text-center text-base text-white/70">{ready ? 'Your Agentbox is ready. Here we go.' : 'As soon as your Agentbox is ready, the conversation starts by itself.'}</Text>
