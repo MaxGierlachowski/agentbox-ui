@@ -9,9 +9,10 @@ import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
 import { errorText, boxGet, boxPost, useBox, type AiStatus, type KeyProvider, type LoginFlow } from '@/lib/box-api'
+import { boxText } from '@/lib/box-text'
 import { saveSetup } from '@/lib/box-setup'
 import { openExternal } from '@/lib/desktop'
-import { t } from '@/lib/i18n'
+import { lang, t } from '@/lib/i18n'
 import { modelName } from '@/lib/models'
 import { cn } from '@/lib/utils'
 import { Chip, Foot, Later, Loading, Mark, Problem, RISE, ROW, Title, type StepProps } from './kit'
@@ -53,7 +54,7 @@ export function StepAi({ onDone, onLater, action }: StepProps) {
       onDone()
     } catch (e) {
       if (!alive.current) return
-      setProblem(e instanceof Error && e.constructor === Error && e.message ? e.message : errorText(e))
+      setProblem(e instanceof Error && e.constructor === Error && e.message ? boxText(e.message, lang) : errorText(e))
       await reload()
     }
     if (alive.current) setChecking(false)
@@ -68,7 +69,7 @@ export function StepAi({ onDone, onLater, action }: StepProps) {
   if (checking) return <View className="min-h-40" testID="ai-checking"><AceWaiting size={72} label={t('Ace meldet sich gleich …')} /></View>
   if (signIn.flow || (signIn.busy && !withKey)) return <PasteCode signIn={signIn} />
   if (!ai) return error ? <Problem text={error} action={t('Nochmal versuchen')} onPress={reload} /> : <Loading />
-  const failed = problem ?? (source !== 'none' && !ai.hermes.ready ? ai.hermes.message : null)
+  const failed = problem ?? (source !== 'none' && !ai.hermes.ready && ai.hermes.message ? boxText(ai.hermes.message, lang) : null)
   const agentsSignedIn = ai.accounts.some((a) => a.status === 'ready')
   const plan = (
     <Pressable accessibilityRole="button" onPress={() => signIn.begin()} className={cn(ROW, 'min-h-16', shared ? 'border-primary/60 bg-primary/10' : 'border-border bg-background')} testID="ai-plan">

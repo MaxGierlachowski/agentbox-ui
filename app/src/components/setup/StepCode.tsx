@@ -103,7 +103,8 @@ function Bitbucket({ ssh, onSsh, onBack }: { ssh: Ssh; onSsh: (s: Ssh) => void; 
     setProblem(null)
     try {
       const next = await boxPost<Ssh>('ssh/check', { host: 'bitbucket.org' })
-      if (!next.registered['bitbucket.org']) setProblem(t('Bitbucket kennt den Schlüssel noch nicht. Füge ihn dort ein und prüfe noch einmal.'))
+      if (next.reachable === false) setProblem(t('Bitbucket ist gerade nicht erreichbar. Versuch es gleich noch einmal.'))
+      else if (!next.registered['bitbucket.org']) setProblem(t('Bitbucket kennt den Schlüssel noch nicht. Füge ihn dort ein und prüfe noch einmal.'))
       onSsh(next)
     } catch (e) { setProblem(errorText(e)) }
     setBusy(false)

@@ -1,5 +1,5 @@
 // The demo's box setup (/demo?backend=…): what agentbox answers for the chat with Ace and its widgets, kept in memory.
-// ?setup=chat is a new box, ?setup=1 one with a few open parts, without it everything is set up.
+// ?setup=chat is a new box, ?setup=key one where Ace needs an API key, ?setup=1 one with a few open parts, without it everything is set up.
 import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, KeyHost, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, Ssh, Workflow } from './box-api'
 import { lang } from './i18n'
 import type { Role } from './setup-roles'
@@ -111,7 +111,7 @@ export class DemoBox {
   private count = 0
 
   constructor(setup?: string) {
-    const fresh = setup === 'chat'
+    const fresh = setup === 'chat' || setup === 'key'
     const all = setup === undefined
     this.onboarding = {
       ...(fresh ? NOBODY : MARA()), later: [], dismissed: [], selection: none(), introSeen: !fresh, finishedAt: fresh ? null : '2026-12-01T09:00:00Z',
@@ -120,7 +120,7 @@ export class DemoBox {
     }
     this.ai = {
       accounts: [], apiKeys: (['anthropic', 'openai', 'openrouter'] as const).map((provider) => ({ provider, set: false, last4: null })),
-      hermes: { source: 'none', provider: null, model: null, ready: false, message: null }, models: { anthropic: MODELS, openai: ['gpt-5.2'], openrouter: ['anthropic/claude-opus-5'] }, planForAce: 'shared',
+      hermes: { source: 'none', provider: null, model: null, ready: false, message: null }, models: { anthropic: MODELS, openai: ['gpt-5.2'], openrouter: ['anthropic/claude-opus-5'] }, planForAce: setup === 'key' ? 'settings' : 'shared',
     }
     this.clis = (['gh', 'glab'] as const).map((id) => ({ id, installed: true, authed: false, user: null, host: id === 'gh' ? 'github.com' : 'gitlab.com', flow: null }))
     if (fresh) return
@@ -202,7 +202,10 @@ export class DemoBox {
   private talk() {
     if (this.answerAt && Date.now() > this.answerAt) {
       this.answerAt = 0
-      this.guide.push({ id: `g${++this.count}`, kind: 'assistant', text: L('In the demo I only know a few answers. With your own Agentbox I answer right here.', 'In der Demo kenne ich nur wenige Antworten. Mit deiner eigenen Agentbox antworte ich dir genau hier.') })
+      // A message about a limit shows what an answer that failed looks like.
+      const last = this.guide.findLast((i) => i.kind === 'user')
+      if (last?.kind === 'user' && /limit/i.test(last.text)) this.guide.push({ id: `g${++this.count}`, kind: 'error', text: L('Your AI plan reached its limit. Wait until it resets, or switch the model.', 'Dein KI Tarif hat sein Limit erreicht. Warte, bis es zurückgesetzt wird, oder wechsle das Modell.') })
+      else this.guide.push({ id: `g${++this.count}`, kind: 'assistant', text: L('In the demo I only know a few answers. With your own Agentbox I answer right here.', 'In der Demo kenne ich nur wenige Antworten. Mit deiner eigenen Agentbox antworte ich dir genau hier.') })
     }
     return { items: [...this.guide], busy: !!this.answerAt, restarting: false }
   }
@@ -253,7 +256,7 @@ export class DemoBox {
       }
       case 'ai/setApiKey': {
         const key = String(input.key)
-        if (key.includes('invalid')) return bad(L('The provider refused this key.', 'Der Anbieter hat diesen Schlüssel abgelehnt.'))
+        if (key.includes('invalid')) return bad('Anthropic rejected this key. Check that you copied all of it.')
         const provider = input.provider as AiStatus['apiKeys'][number]['provider']
         this.ai.apiKeys = this.ai.apiKeys.map((k) => (k.provider === provider ? { provider, set: true, last4: key.slice(-4) } : k))
         if (input.use) this.ai.hermes = { source: 'api-key', provider, model: this.ai.models[provider][0], ready: true, message: null }
