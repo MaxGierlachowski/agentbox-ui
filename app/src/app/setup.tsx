@@ -3,7 +3,7 @@
 // to Ace once he has one. The box keeps the place, so a reload and another device go on at the same step.
 //   ?intro=seen       the introduction ran already (Agentbox Cloud plays it while the box is built)
 //   ?autonomy=normal  what the owner chose there, asked once more here before it counts
-import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react'
 import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useColorScheme } from 'nativewind'
@@ -92,6 +92,7 @@ function Chat({ setup, box }: { setup: Setup; box: string | null }) {
   const [leaving, setLeaving] = useState(false)
   const guide = useGuide()
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
   const current = steps[at] as ChatStep | undefined
   const hasAi = !!setup.areas.find((a) => a.id === 'ai')?.done
 
@@ -172,12 +173,22 @@ function Chat({ setup, box }: { setup: Setup; box: string | null }) {
       </ScrollView>
       <View className="mx-auto w-full max-w-content px-4 pb-4 pt-2">
         <View className="min-h-[50px] flex-row items-center gap-2 rounded-[25px] border border-input bg-card pl-5 pr-1.5" {...({ dataSet: { hkBox: '' } } as object)}>
-          <TextInput value={text} onChangeText={setText} onSubmitEditing={() => send()} submitBehavior="submit" placeholder={current ? t('Schreib Ace …') : t('Was soll Ace tun?')} accessibilityLabel={t('Nachricht an Ace')} className="flex-1 py-3 text-base text-foreground web:font-sans" placeholderTextColor={THEME[colorScheme === 'dark' ? 'dark' : 'light']['muted-foreground']} testID="chat-input" />
-          <Pressable accessibilityRole="button" accessibilityLabel={t('Senden')} disabled={!text.trim()} onPress={() => { haptic('select'); send() }} className={cn('h-10 w-10 items-center justify-center rounded-full bg-primary', !text.trim() && 'opacity-40')} testID="chat-send"><Icon as={ArrowUp} size={19} tone="primary-foreground" /></Pressable>
+          <TextInput ref={input} value={text} onChangeText={setText} onSubmitEditing={() => send()} submitBehavior="submit" blurOnSubmit={false} placeholder={current ? t('Schreib Ace …') : t('Was soll Ace tun?')} accessibilityLabel={t('Nachricht an Ace')} className="flex-1 py-3 text-base text-foreground web:font-sans" placeholderTextColor={THEME[colorScheme === 'dark' ? 'dark' : 'light']['muted-foreground']} testID="chat-input" />
+          <Pressable accessibilityRole="button" accessibilityLabel={t('Senden')} disabled={!text.trim()} onPress={() => { haptic('select'); send(); if (Platform.OS === 'web') input.current?.focus() }} className={cn('h-10 w-10 items-center justify-center rounded-full bg-primary', !text.trim() && 'opacity-40')} testID="chat-send"><Icon as={ArrowUp} size={19} tone="primary-foreground" /></Pressable>
         </View>
       </View>
     </KeyboardAvoider>
   )
+}
+
+/** On the web the keyboard goes on in what just appeared, unless the owner is writing. */
+function useFocusOn(box: RefObject<ComponentRef<typeof View> | null>, open: boolean) {
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web') return
+    const field = document.activeElement
+    if (field instanceof HTMLInputElement && field.value) return
+    ;(box.current as unknown as HTMLElement | null)?.focus({ preventScroll: true })
+  }, [open])
 }
 
 type StepInfo = { id: ChatStep; setup: Setup; box: string | null; live: boolean; first: boolean; greeted: boolean; onSaid: (text: string) => void; onNext: () => void; onLater: () => void; autonomy?: { asked: Autonomy; now: Autonomy | 'later' | null; end: (level: Autonomy | 'later') => void } }
@@ -193,13 +204,7 @@ function Step({ id, setup, box: name, live, first, greeted, onSaid, onNext, onLa
     return () => clearTimeout(timer)
   }, [])
   const open = phase === 'ask' && (live || again)
-  // The keyboard goes on in the new step, unless the owner is writing.
-  useEffect(() => {
-    if (!open || Platform.OS !== 'web') return
-    const field = document.activeElement
-    if (field instanceof HTMLInputElement && field.value) return
-    ;(box.current as unknown as HTMLElement | null)?.focus({ preventScroll: true })
-  }, [open])
+  useFocusOn(box, open)
   const Widget = id === 'autonomy' ? null : SETUP_WIDGETS[id]
   const done = () => { setAgain(false); if (live) onNext(); else loadSetup() }
   return (
@@ -302,6 +307,8 @@ function Finish({ steps, setup, box, autonomy, hasAi, leaving, onSaid, onBoard }
     return [o.name ? t('Das war’s, {name}.', { name: o.name }) : t('Das war’s.'), box ? t('**{box}** ist eingerichtet.', { box }) : t('Deine Agentbox ist eingerichtet.'), ...(open ? [t('Was noch offen ist, wartet als Karte auf deinem Board, ganz vorne unter „Neu“.')] : [])].join(' ')
   })
   const [said, setSaid] = useState(false)
+  const summary = useRef<ComponentRef<typeof View>>(null)
+  useFocusOn(summary, said)
   useEffect(() => onSaid(text), [])
   const tasks: FirstTask[] = firstTasks(roleOf(o), firstRepo(setup), t)
   return (
@@ -309,7 +316,7 @@ function Finish({ steps, setup, box, autonomy, hasAi, leaving, onSaid, onBoard }
       <Say text={text} live onDone={() => setSaid(true)} />
       {said && (
         <>
-          <View className={cn('overflow-hidden rounded-2xl border border-border bg-card', RISE)} testID="chat-summary">
+          <View ref={summary} tabIndex={-1} role="group" accessibilityLabel={t('Zusammenfassung')} className={cn('overflow-hidden rounded-2xl border border-border bg-card', RISE)} testID="chat-summary">
             {steps.map((id, i) => <SummaryRow key={id} id={id} setup={setup} autonomy={autonomy} first={i === 0} />)}
           </View>
           <Text className="text-touch leading-relaxed">{hasAi ? t('Womit soll ich anfangen? Such dir etwas aus, oder schreib unten etwas Eigenes.') : t('Loslegen kann ich, sobald eine KI verbunden ist. Dein Board kannst du dir schon ansehen.')}</Text>

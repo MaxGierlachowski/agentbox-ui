@@ -73,6 +73,7 @@ export const SETUP: Record<string, string> = {
   'Noch kein Code verbunden': 'No code connected yet',
   'Auf deinem Board: {step}': 'On your board: {step}',
   'Wartet auf deinem Board': 'Waits on your board',
+  'Zusammenfassung': 'Summary',
   '{name} um {time}': '{name} at {time}',
   'Erklär mir, wie {repo} aufgebaut ist': 'Explain to me how {repo} is built',
   'Schau dir {repo} an und erkläre in einfachen Worten, wie es aufgebaut ist und was riskant aussieht.': 'Look at {repo} and explain in simple words how it is built and what looks risky.',
