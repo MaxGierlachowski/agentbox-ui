@@ -11,7 +11,6 @@ export class DemoBoxSettings {
 
   private markdown = SOUL()
   private rules = [L('Keep answers short and get to the point.', 'Antworte kurz und komm zum Punkt.')]
-  private you = { name: 'Mara', about: L('I run a small web agency.', 'Ich leite eine kleine Webagentur.'), language: L('English', 'German'), timezone: 'Europe/Vienna' }
   private agents = ['default']
   private runs = [
     { id: 'run-3', kind: 'apply', title: L('Download 2 projects', '2 Projekte laden'), status: 'running', startedAt: ago(1), finishedAt: null as string | null },
@@ -29,8 +28,6 @@ export class DemoBoxSettings {
       case 'soul/rules': return json({ rules: this.rules })
       case 'soul/saveRules': this.rules = input.rules as string[]; return json({ rules: this.rules })
       case 'soul/templateUrl': return json('https://app.example.com/templates/new?from=demo')
-      case 'onboarding/get': return json(this.you)
-      case 'onboarding/save': this.you = { ...this.you, ...input }; return json(this.you)
       case 'auth/me': return json({ hasPassword: false })
       case 'profiles/list': return json(this.agents.map((slug) => ({ slug })))
       case 'profiles/draft': return json({ source: 'ai', profiles: [

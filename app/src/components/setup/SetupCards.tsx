@@ -2,7 +2,7 @@
 // opens, which says what the part is good for and leads to it (lib/box-setup.ts).
 import { useEffect, useState } from 'react'
 import { AppState, View } from 'react-native'
-import { Blocks, Check, GitBranch, Globe, KeyRound, Mail, SlidersHorizontal, Smartphone, type LucideIcon } from 'lucide-react-native'
+import { Blocks, Check, GitBranch, Globe, KeyRound, Mail, Repeat, SlidersHorizontal, Smartphone, User, type LucideIcon } from 'lucide-react-native'
 import { DeviceDialog } from '@/components/devices/DeviceDialog'
 import { Button } from '@/components/ui/button'
 import { CardShell } from '@/components/ui/card'
@@ -21,6 +21,11 @@ const parts = (): Record<SetupId, Part> => ({
     icon: KeyRound, title: t('KI verbinden'), hint: t('Damit Ace antworten kann'),
     why: t('Ace braucht einen KI Zugang zum Denken. Dein vorhandenes Claude Abo reicht aus.'),
     gains: [t('Ace antwortet dir und erledigt Aufgaben'), t('Coding Agents nutzen denselben Zugang')],
+  },
+  you: {
+    icon: User, title: t('Erzähl Ace von dir'), hint: t('Dann zeigt er dir, was zu dir passt'),
+    why: t('Ace schlägt Apps, Fähigkeiten und Routinen passend zu deiner Arbeit vor.'),
+    gains: [t('Vorschläge, die zu deiner Arbeit passen'), t('Ace spricht dich mit deinem Namen an')],
   },
   repos: {
     icon: GitBranch, title: t('Code und Projekte verbinden'), hint: t('GitHub, GitLab oder Bitbucket'),
@@ -41,6 +46,11 @@ const parts = (): Record<SetupId, Part> => ({
     icon: SlidersHorizontal, title: t('Sag Ace, wie du arbeitest'), hint: t('Tonfall und Vorlieben'),
     why: t('Ein paar Antworten zum Antippen, und Ace arbeitet so, wie du es magst.'),
     gains: [t('Antworten so kurz oder ausführlich, wie du willst'), t('Ace weiß, wann du gefragt werden möchtest')],
+  },
+  routines: {
+    icon: Repeat, title: t('Routinen für Ace'), hint: t('Was er tut, ohne dass du fragst'),
+    why: t('Ace erledigt Dinge zu festen Zeiten. Das Ergebnis liegt bereit, wenn du deinen Tag beginnst.'),
+    gains: [t('Du suchst aus, was wann passiert'), t('Jede Routine lässt sich jederzeit ändern oder anhalten')],
   },
   browser: {
     icon: Globe, title: t('Im Browser anmelden'), hint: t('Einmal anmelden, Ace nutzt denselben Browser'),

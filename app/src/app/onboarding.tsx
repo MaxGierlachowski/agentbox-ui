@@ -3,7 +3,8 @@
 // connection (lib/onboarding.ts), again from Settings → About. The stage draws and plays; this screen saves:
 // Ace on or off and its autonomy, the notification permission, and the first task. The last CTA hands over to the
 // tab tour on the board (components/Tour.tsx), "Überspringen" skips both. With ?setup=1 (an agentbox opens it in the
-// middle of its setup) there is no first task: it goes back to the setup, and the tour waits for the board.
+// middle of its setup) there is no first task: it goes back to the setup, and the tour waits for the board. With
+// ?next=setup the setup is the chat with Ace in this app (app/setup.tsx).
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AccessibilityInfo, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -34,7 +35,9 @@ const TRAFFIC_LIGHTS = isDesktop && isMac ? 88 : 0
 
 export default function Onboarding() {
   const insets = useSafeAreaInsets()
-  const setup = useLocalSearchParams<{ setup?: string }>().setup === '1'
+  const params = useLocalSearchParams<{ setup?: string; next?: string }>()
+  const toChat = params.next === 'setup'
+  const setup = toChat || params.setup === '1'
   // Opened by its address, the page still has to connect.
   const connecting = useStore((s) => s.auth === 'unknown' || s.auth === 'connecting')
   // undefined while loading; null: the backend has no Ace (its step is left out).
@@ -65,6 +68,7 @@ export default function Onboarding() {
   const backToSetup = async (skipped: boolean) => {
     track('onboarding_completed', { skipped, step: steps[at] })
     await finishOnboarding()
+    if (toChat) { router.replace('/setup?intro=seen'); return }
     if (!skipped) await planTour()
     window.location.assign('/onboarding/')
   }
