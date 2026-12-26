@@ -62,7 +62,7 @@ type SectionMeta = { label: string; description: string; icon: LucideIcon }
 export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   overview: { label: 'Übersicht', description: 'Deine Agentbox auf einen Blick', icon: Box },
   // What Ace works with (./work): only on a box, the parts of its setup.
-  ai: { label: 'KI Konto', description: 'Das Claude Konto, mit dem Ace denkt', icon: Sparkles },
+  ai: { label: 'KI Konto', description: 'Womit Ace und deine Coding Agents denken', icon: Sparkles },
   code: { label: 'Code und Projekte', description: 'GitHub, GitLab, Bitbucket und deine Projekte', icon: FolderGit2 },
   apps: { label: 'Apps und Dienste', description: 'Mail, Kalender und andere Werkzeuge für Ace', icon: Plug },
   skills: { label: 'Fähigkeiten', description: 'Was Ace gut kann', icon: BookOpen },

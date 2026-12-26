@@ -104,6 +104,25 @@ test('phone: no button or field of a page is cut off at the edge', async ({ page
   }
 })
 
+test('where a Claude plan is not for Ace, card, page and settings ask for an API key', async ({ page }) => {
+  await page.goto(`/demo?backend=${APP.version}&setup=key&intro=seen`)
+  await page.getByTestId('chat-skip').click()
+  await page.getByTestId('tour-skip').click()
+  await expect(card(page, 'ai')).toContainText('API Schlüssel für Ace hinterlegen')
+  await card(page, 'ai').click()
+  const view = page.getByTestId('setup-page-ai')
+  await expect(view.getByText('Ace denkt über einen API Schlüssel.')).toBeVisible()
+  await expect(view.getByText('Reicht mein Claude Abo?')).toBeVisible()
+  await expect(view.getByText(/Ace denkt mit Claude|Welches Abo brauche ich/)).toHaveCount(0)
+  await shot(page, 'desktop-page-ai-key')
+  await page.getByTestId('settings-back').click()
+  await page.getByTestId('header-settings').click()
+  await expect(page.getByTestId('open-step-ai')).toContainText('API Schlüssel für Ace hinterlegen')
+  await page.getByTestId('settings-nav-ai').click()
+  await expect(page.getByTestId('settings-section-ai')).toContainText('Womit Ace und deine Coding Agents denken')
+  await expect(page.getByTestId('settings-section-ai')).toContainText('Ace denkt über einen API Schlüssel.')
+})
+
 test('rules: three are ticked, an own one counts too', async ({ page }) => {
   await page.goto(`/demo?backend=${APP.version}&setup=chat&intro=seen`)
   await page.getByTestId('chat-skip').click()

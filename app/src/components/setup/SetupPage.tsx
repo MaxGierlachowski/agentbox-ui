@@ -16,13 +16,14 @@ import { stepResult } from '@/lib/setup-lines'
 import { toast } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { RISE } from './kit'
-import { partOf } from './parts'
+import { usePartOf } from './parts'
 import { SETUP_WIDGETS } from './widgets'
 
 /** Where in Settings each part is found later. */
 const SECTION_OF: Record<SetupId, BuiltinSettingsSection> = { ai: 'ai', you: 'bot', repos: 'code', accounts: 'apps', toolkit: 'skills', soul: 'bot', routines: 'automations', browser: 'browser', devices: 'devices' }
 
 export function SetupPage({ id, setup, onClose }: { id: SetupId; setup: Setup; onClose: () => void }) {
+  const partOf = usePartOf()
   const part = partOf(id)
   const area = setup.areas.find((a) => a.id === id)
   const [done, setDone] = useState(!!area?.done)

@@ -23,7 +23,7 @@ import { SETUP_WIDGETS } from '@/components/setup/widgets'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
-import { boxGet, boxPost, errorText, useBox, type AiStatus, type SetupId, type ToolkitState, type Workflow } from '@/lib/box-api'
+import { boxGet, boxPost, errorText, useBox, type SetupId, type ToolkitState, type Workflow } from '@/lib/box-api'
 import { loadBoxName } from '@/lib/box-cloud'
 import { loadSetup, saveSetup, useSetup, type Setup } from '@/lib/box-setup'
 import { haptic } from '@/lib/haptics'
@@ -53,7 +53,7 @@ export default function SetupScreen() {
     if (auth !== 'ok') return
     let gone = false
     ;(async () => {
-      const [found, name, needsKey] = await Promise.all([loadSetup(), loadBoxName(), boxGet<AiStatus>('ai/status').then((ai) => ai.planForAce !== 'shared', () => false)])
+      const [found, name] = await Promise.all([loadSetup(), loadBoxName()])
       if (gone) return
       // Not a box, or one from before this chat.
       if (!found?.onboarding) { router.replace('/'); return }
@@ -62,7 +62,7 @@ export default function SetupScreen() {
       if (!found.onboarding.introSeen || !found.onboarding.language) await saveSetup({ introSeen: true, ...placeOf(found.onboarding) }).catch(() => {})
       // Fills in what a template of Agentbox Cloud brought along.
       if (!found.onboarding.finishedAt) { await boxPost('guide/start').catch(() => {}); await loadSetup() }
-      if (!gone) { setBox({ name, needsKey }); setChecked(true) }
+      if (!gone) { setBox({ name, needsKey: found.aceNeedsKey }); setChecked(true) }
     })()
     return () => { gone = true }
   }, [auth])

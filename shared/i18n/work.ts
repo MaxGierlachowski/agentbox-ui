@@ -204,4 +204,12 @@ export const WORK: Record<string, string> = {
   'Dein Handy spricht direkt mit deiner Agentbox. In den Einstellungen kannst du es wieder entfernen.': 'Your phone talks directly to your Agentbox. You can remove it again in Settings.',
   'iPhone und Android?': 'iPhone and Android?',
   'Beides. Du kannst so viele Geräte verbinden, wie du möchtest.': 'Both. You can connect as many devices as you like.',
+  'API Schlüssel für Ace hinterlegen': 'Add an API key for Ace',
+  'Ace denkt über einen API Schlüssel. Ohne ihn kann er dir alles zeigen, aber nicht antworten und nicht arbeiten.': 'Ace thinks with an API key. Without one he can show you everything, but not answer or work.',
+  'Deine Coding Agents können dein Claude Abo nutzen': 'Your coding agents can use your Claude plan',
+  'Der Schlüssel geht direkt von deinem Browser zu deiner Agentbox und wird nicht wieder angezeigt.': 'The key goes straight from your browser to your Agentbox and is not shown again.',
+  'Reicht mein Claude Abo?': 'Is my Claude plan enough?',
+  'Für deine Coding Agents ja. Ace selbst braucht einen API Schlüssel von Anthropic, OpenAI oder OpenRouter.': 'For your coding agents, yes. Ace himself needs an API key from Anthropic, OpenAI or OpenRouter.',
+  'Was kostet ein API Schlüssel?': 'What does an API key cost?',
+  'Du zahlst beim Anbieter, was Ace verbraucht. In den Einstellungen unter Verbrauch siehst du, wofür.': 'You pay the provider for what Ace uses. Settings, Usage shows what it went to.',
 }

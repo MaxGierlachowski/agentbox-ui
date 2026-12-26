@@ -3,7 +3,7 @@ export const SETTINGS: Record<string, string> = {
   'Übersicht': 'Overview',
   'Deine Agentbox auf einen Blick': 'Your Agentbox at a glance',
   'KI Konto': 'AI account',
-  'Das Claude Konto, mit dem Ace denkt': 'The Claude account Ace thinks with',
+  'Womit Ace und deine Coding Agents denken': 'What Ace and your coding agents think with',
   'Code und Projekte': 'Code and projects',
   'GitHub, GitLab, Bitbucket und deine Projekte': 'GitHub, GitLab, Bitbucket and your projects',
   'Apps und Dienste': 'Apps and services',

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { ChevronRight } from 'lucide-react-native'
 import { Problem } from '@/components/setup/kit'
-import { partOf } from '@/components/setup/parts'
+import { usePartOf } from '@/components/setup/parts'
 import { SETUP_WIDGETS } from '@/components/setup/widgets'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -27,7 +27,7 @@ export function SetupWidget({ id, label, onChange }: { id: SetupId; label: strin
     before.current = now
   }, [now])
   const Widget = SETUP_WIDGETS[id]
-  const { icon, why } = partOf(id)
+  const { icon, why } = usePartOf()(id)
   if (!open) {
     return (
       <SettingsGroup>
