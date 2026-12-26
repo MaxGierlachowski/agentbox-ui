@@ -27,6 +27,25 @@ for (const [name, path] of [['board', '/demo'], ['chat tab', '/demo?tab=chat'], 
   })
 }
 
+test('introduction: every step reads well, the arrow keys choose how much Ace decides', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/demo?onboarding=1&bot=1')
+  for (const step of ['welcome', 'how', 'ace', 'labels', 'notifications', 'ready']) {
+    await expect(page.getByTestId(`onboarding-${step}`)).toBeVisible({ timeout: 20_000 })
+    if (step === 'ace') {
+      const chosen = page.getByRole('radiogroup', { name: 'Wie viel soll ich selbst entscheiden?' }).getByRole('radio', { checked: true })
+      await expect(chosen).toHaveText('Normal')
+      await chosen.press('ArrowRight')
+      await expect(chosen).toHaveText('Voll')
+      await expect(chosen).toBeFocused()
+      await chosen.press('ArrowRight')
+      await expect(chosen).toHaveText('Vorsichtig')
+    }
+    expect(await violations(page), step).toEqual([])
+    if (step !== 'ready') await page.getByTestId('onb-next').click()
+  }
+})
+
 for (const section of ['ai', 'code', 'apps', 'skills', 'browser']) {
   test(`${section} settings: nothing hidden from screen readers`, async ({ page }) => {
     await page.goto(`/demo?backend=${APP.version}&settings=${section}`)
