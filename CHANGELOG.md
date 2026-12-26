@@ -5,6 +5,27 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.31.0 – 2026-12-26
+
+**Backend changed.** The setup, its cards and the new box settings need Agentbox 0.1.0-rc.15 or newer; older boxes and
+backends without Agentbox show none of them.
+
+- **Set up a box with Ace.** After the introduction the box is set up in a chat: AI account, about you, code or apps, skills,
+  routines and your phone, each with its own widget. Every step can wait; the box keeps the place (`app/setup.tsx`,
+  `components/setup`).
+- **Setup cards.** Steps left open are cards in *New*. A card opens its own page: why, how long, what you get, and
+  *I don't need this*.
+- **Settings.** Sections stand in groups with an overview in front. New: AI, code, apps, skills and the box's browser,
+  rules and about you, sign in, your data, health, the box's devices and signing out. Nothing was removed.
+- **Several accounts.** Settings → Accounts lists the Agentboxes this device is signed in to: add, switch, rename, remove. An
+  Android push opens the account it came from ([ADR 0049](docs/decisions/0049-several-accounts-on-one-device.md)).
+- **Agentbox Cloud.** A hosted box links to its boxes, access, billing and account. A self-hosted one never does.
+- **Ace's sphere** from the introduction shows wherever you wait for Ace (`shared/ace`).
+- **Signing out** removes everything the box left in the browser and ends its push.
+- **Readability.** Stronger text and link colours in light and dark, better keyboard and screen reader support in the setup.
+- **Phone app:** Expo SDK 58.1.5, built with the iOS 27 SDK. **Car app** 0.2.0: several paired boxes, with a
+  switch at the top.
+
 ## 0.30.0 – 2026-12-25
 
 **App only.**

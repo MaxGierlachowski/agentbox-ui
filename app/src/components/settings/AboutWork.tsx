@@ -125,7 +125,8 @@ function AboutYou() {
     // A click on a role that did not get through is taken back; typed text stays to try again.
     if (!saved) { setDraft(({ roles: _, ...typed }) => typed); return }
     box.setData(saved)
-    setDraft({})
+    // Whatever changed while this was on its way stays and is saved next.
+    setDraft((now) => Object.fromEntries(Object.entries(now).filter(([key, value]) => (typeof value === 'string' ? value.trim() : value) !== patch[key as keyof You])))
     toast(t('Gespeichert'), 'success')
     // The cards and the suggestions follow the answers.
     loadSetup()
