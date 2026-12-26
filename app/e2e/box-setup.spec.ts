@@ -203,6 +203,21 @@ test('a page opens by its address and leads back to the board', async ({ context
   await expect(page.getByTestId('board-columns')).toBeVisible()
 })
 
+test('the page does not jump when the step has loaded', async ({ context }) => {
+  const { page } = await device(context, newBox())
+  let answer = () => {}
+  const held = new Promise<void>((resolve) => { answer = resolve })
+  await context.route('**/api/box/clis/status*', async (route) => { await held; await route.fallback() })
+  await page.goto('/step/repos')
+  const question = page.getByRole('button', { name: 'Wir nutzen mehr als einen Dienst' })
+  await expect(question).toBeVisible()
+  await page.evaluate(() => document.fonts.ready)
+  const before = (await question.boundingBox())!.y
+  answer()
+  await expect(page.getByTestId('git-github')).toBeVisible()
+  expect(Math.abs((await question.boundingBox())!.y - before)).toBeLessThan(2)
+})
+
 for (const old of ['all', 'steps'] as const) {
   test(`a box from before this (${old === 'all' ? 'no setup at all' : 'a setup without the steps'}): no cards, no errors`, async ({ context }) => {
     const { page, errors } = await device(context, newBox(old))

@@ -65,7 +65,8 @@ export function SetupPage({ id, setup, onClose }: { id: SetupId; setup: Setup; o
           </Notice>
         )}
 
-        <View className="rounded-2xl border border-border bg-card p-4">
+        {/* As high as most steps from the start (the AI account is a short one): what is below must not jump away from a click once the step has loaded. */}
+        <View className={cn('rounded-2xl border border-border bg-card p-4', !done && id !== 'ai' && 'min-h-[272px]')}>
           {done ? (
             <View className={cn('gap-4', RISE)} accessibilityLiveRegion="polite" testID="setup-done">
               <View className="flex-row items-center gap-3">
