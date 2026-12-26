@@ -1409,6 +1409,9 @@ async function startDraft(draftId, author = null) {
   if (workspace) {
     board.data.workspaces[id] = workspace;
     delete board.data.workspaces[draftId];
+    for (const item of inbox.items) {
+      if (item.sessionId === draftId) inbox.update(item.id, { sessionId: id });
+    }
     agentSources.get(workspace.provider)?.linksChanged();
   }
   labels.move(draftId, id);
@@ -1437,6 +1440,7 @@ function chatOf(id) {
 // source that is not registered (its plugin is off) are neither listed nor counted.
 const truncate = (s, n) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s || '');
 const sessionTitle = (sid) => {
+  if (board.data.drafts[sid]) return board.data.drafts[sid].title;
   const row = sid && store.getSession(sid);
   return row ? (row.title || clip(cleanPrompt(row.first_prompt), 70) || t('newSession')) : null;
 };
@@ -3707,7 +3711,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if ((m = p.match(/^\/api\/sessions\/([^/]+)$/)) && req.method === 'GET') {
-      const id = decodeURIComponent(m[1]);
+      // A push sent before a workspace draft started still names the draft.
+      const requested = decodeURIComponent(m[1]);
+      const started = board.data.started[requested]?.id;
+      const id = started && board.data.workspaces[started] ? started : requested;
       if (toolToken && itemChatOf(id)) return send(res, 404, { error: 'not found' }); // an item's own chat (ADR 0046)
       if (id.startsWith('draft:')) {
         const d = board.data.drafts[id];

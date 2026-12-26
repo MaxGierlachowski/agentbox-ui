@@ -169,8 +169,14 @@ export class Paseo extends EventEmitter {
         } else if (u.agent?.status) this.agents.set(id, u.agent);
         this.emit('agent', id);
       });
-      const res = await this.client.agents.list({ filter: { includeArchived: false }, subscribe: {} });
-      for (const e of res.entries) this.agents.set(e.agent.id, e.agent);
+      let cursor;
+      do {
+        const { entries, pageInfo } = await this.client.agents.list({
+          filter: { includeArchived: false }, page: { limit: 200, cursor }, ...(!cursor ? { subscribe: {} } : {}),
+        });
+        for (const { agent } of entries) this.agents.set(agent.id, agent);
+        cursor = pageInfo?.nextCursor;
+      } while (cursor);
       this.mode = 'daemon';
       this.connected = true;
       this.emit('log', `paseo source: daemon ${this.url}`);

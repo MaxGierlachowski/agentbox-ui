@@ -223,3 +223,35 @@ test.describe('on a box, in the middle of its setup', () => {
     await expect(page.getByTestId('setup-page-repos')).toBeVisible()
   })
 })
+
+test('New chat creates a linked workspace draft and asks before discarding input', async ({ page }) => {
+  const hook = pathToFileURL(path.resolve(__dirname, '../../server/test/helpers/fake-paseo-client-hook.mjs'))
+  const board = await startServer({
+    ...env, AGENTBOX_UI_TOKEN: TOKEN, AGENTBOX_UI_PASEO: '', NODE_OPTIONS: '--import=' + hook.href,
+  }, { sessions: [] })
+  try {
+    const enabled = await page.request.put(board.base + '/api/plugins/paseo', {
+      headers: { Authorization: 'Bearer ' + TOKEN },
+      data: { enabled: true, consent: ['host.agents', 'host.limits', 'host.library', 'host.hermes'], settings: { source: 'daemon' } },
+    })
+    expect(enabled.ok()).toBe(true)
+    await page.goto(board.base)
+    await signIn(page)
+    await page.getByRole('button', { name: 'New chat' }).first().click()
+    const title = page.getByPlaceholder('Title (optional)')
+    await title.fill('Unrelated task')
+    const picker = page.getByText('From Paseo workspace…')
+    let asked = false
+    page.once('dialog', (dialog) => { asked = true; void dialog.dismiss() })
+    await picker.click()
+    expect(asked).toBe(true)
+    await expect(page.getByText('Release notes', { exact: true })).toHaveCount(0)
+    await expect(title).toHaveValue('Unrelated task')
+    await title.clear()
+    await picker.click()
+    const created = page.waitForResponse((response) => response.url().endsWith('/api/agent-workspaces') && response.request().method() === 'POST')
+    await page.getByText('Release notes', { exact: true }).click()
+    expect((await (await created).json()).session).toMatchObject({ title: 'Release notes', draft: true, column: 'new' })
+    await expect(page.getByText('Paseo · Release notes (release)', { exact: true }).first()).toBeVisible()
+  } finally { await board.stop() }
+})

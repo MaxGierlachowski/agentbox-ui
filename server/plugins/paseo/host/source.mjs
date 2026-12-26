@@ -262,6 +262,7 @@ export class PaseoSource {
   /** The chat an agent belongs to: the one that started it, else one that steers it, else any. */
   chatOfAgent(agentId) {
     let best = null;
+    let workspaceCard = null;
     const detached = (sid) => !!this.api.board.detached(sid)?.[agentId];
     for (const sid of this.sessionsOfAgent(agentId)) {
       for (const [ref, link] of this.sessionAgents.get(sid) || []) {
@@ -272,9 +273,14 @@ export class PaseoSource {
     }
     for (const sid of this.agentRoots.get(agentId) || []) {
       const l = this.links.bySession.get(sid)?.get(agentId);
+      // A workspace observes the agent without taking its owner's inbox and push notifications.
+      if (l?.via === 'workspace') {
+        if (!detached(sid)) workspaceCard ??= sid;
+        continue;
+      }
       if (l && !detached(sid) && (!best || REL_RANK[l.rel] > REL_RANK[best.rel] || l.via === 'manual')) best = { sid, rel: l.rel };
     }
-    return best?.sid || null;
+    return best?.sid || workspaceCard;
   }
 
   onAgent(id) {

@@ -24,6 +24,22 @@ jobs:
       - run: npm run check
       - run: npm test
 
+  paseo-plugin:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: paseo-plugin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: paseo-plugin/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+
   app:
     runs-on: ubuntu-latest
     steps:

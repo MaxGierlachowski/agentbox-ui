@@ -45,7 +45,7 @@ export default function NewChat() {
       </View>
       <View className="flex-1 justify-end gap-3 p-4">
         <Text className="text-sm text-muted-foreground">{t('Ace startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')}</Text>
-        <WorkspacePicker />
+        <WorkspacePicker edited={!!label || model !== DEFAULT_MODEL} />
         <LabelPicker value={label} onChange={setLabel} />
         {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
       </View>

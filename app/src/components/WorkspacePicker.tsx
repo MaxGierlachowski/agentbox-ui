@@ -3,6 +3,8 @@ import { Pressable, ScrollView, View } from 'react-native'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { confirm } from '@/lib/confirm'
+import { unsentState } from '@/lib/unsent'
 import { api } from '@/lib/connection'
 import { createWorkspaceCard, toast, useStore } from '@/lib/store'
 import { showThread } from '@/lib/nav'
@@ -10,12 +12,16 @@ import { t } from '@/lib/i18n'
 
 type Workspace = { id: string; title: string; project: string }
 
-export function WorkspacePicker() {
+export function WorkspacePicker({ edited }: { edited: boolean }) {
   const sources = useStore((state) => state.inbox.agentSources)
   const [picker, setPicker] = useState<{ provider: string; choices: Workspace[] } | null>(null)
   const [busy, setBusy] = useState(false)
 
   async function choose(provider: string, workspaceId?: string) {
+    if (!workspaceId && (edited || unsentState() === 'lost')) {
+      const proceed = await confirm(t('Workspace auswählen'), t('Die Workspace-Karte übernimmt keine Eingaben aus diesem Formular. Fortfahren?'), t('Weiter'))
+      if (!proceed) return
+    }
     setBusy(true)
     try {
       if (workspaceId) {

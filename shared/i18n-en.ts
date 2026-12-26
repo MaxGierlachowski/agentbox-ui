@@ -215,6 +215,7 @@ export const EN: Record<string, string> = {
   'Nachricht an Ace …': 'Message Ace …',
   'Neue Geräte lassen sich nur am Rechner koppeln.': 'New devices can only be paired on the host machine.',
   'Aus {source}-Workspace …': 'From {source} workspace…',
+  'Die Workspace-Karte übernimmt keine Eingaben aus diesem Formular. Fortfahren?': 'The workspace card won’t include anything entered in this form. Continue?',
   'Workspace auswählen': 'Select workspace',
   'Keine aktiven Workspaces': 'No active workspaces',
   'Die Karte folgt allen Agents im Workspace. Ace startet erst mit deiner Nachricht.': 'The card follows all agents in the workspace. Ace starts when you send a message.',

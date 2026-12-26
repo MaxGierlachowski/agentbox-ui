@@ -805,7 +805,9 @@ export async function refreshThread(id: string, quiet = false, around?: number) 
     const q = around != null ? `?around=${around}` : ''
     const { session, messages, hasMore } = await track(deadline(api<{ session: Session; messages: ThreadMessage[]; hasMore?: boolean }>(`/api/sessions/${encodeURIComponent(id)}${q}`)), quiet)
     upsert(session)
-    applyWindow(id, messages, !!hasMore)
+    // An inbox notification may still point at the draft this chat started from.
+    if (session.id !== id && id.startsWith('draft:') && state.openId === id) set({ openId: session.id })
+    applyWindow(session.id, messages, !!hasMore)
   } catch (err) {
     // Another thread opened meanwhile: its own request ends its spinner (openThread reset it if cached).
     if (state.openId === id) set({ loadingThread: false })

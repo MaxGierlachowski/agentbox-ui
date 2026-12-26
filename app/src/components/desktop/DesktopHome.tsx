@@ -135,7 +135,7 @@ function NewChatDialog() {
     <View {...anim('dialog')} className={cn(DIALOG, 'w-[576px] max-w-full')} style={shadow('lg')}>
       <DialogHeader title={t('Neuer Chat')} subtitle={t('Ace startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')} onClose={() => setOverlay(null)} />
       <View className={cn('px-4 pt-3', !D && 'pb-3')}>
-        <WorkspacePicker />
+        <WorkspacePicker edited={!!title || !!initial || !!label || model !== DEFAULT_MODEL} />
         <Input value={title} onChangeText={setTitle} placeholder={t('Titel (optional)')} className="min-h-9" />
       </View>
       <Composer

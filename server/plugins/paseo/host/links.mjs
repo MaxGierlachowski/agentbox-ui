@@ -18,7 +18,7 @@
 export const SESSION_LABELS = ['origin_ref', 'hermes_chat_id', 'hermes_session_id', 'hermes_parent_session_id'];
 export const PREDECESSOR_LABEL = 'predecessor';
 export const PARENT_LABELS = ['parent_agent', 'paseo.parent-agent-id'];
-export const VIA_RANK = { workspace: 5, manual: 4, label: 3, transcript: 2, successor: 1, parent: 1 };
+export const VIA_RANK = { workspace: 0, manual: 4, label: 3, transcript: 2, successor: 1, parent: 1 };
 const RANK = { created: 3, steers: 2, watches: 1 };
 
 // A full agent id or a prefix of at least 6 hex characters (like `paseo ls` prints).
@@ -103,9 +103,6 @@ export function extraLinks({ agents, direct, workspaces = {}, manual = {}, isSes
   // Own links: label, manual, and (for predecessors) the transcript.
   const own = (id, withTranscript) => {
     const out = [];
-    for (const card of cardsByWorkspace.get(agents.get(id)?.workspaceId) || []) {
-      out.push({ sessionId: card, rel: 'created', via: 'workspace' });
-    }
     for (const sid of labelSessions(agents.get(id)?.labels, isSession)) out.push({ sessionId: rootOf(sid), rel: 'created', via: 'label' });
     for (const sid of manualOf.get(id) || []) out.push({ sessionId: rootOf(sid), rel: 'created', via: 'manual' });
     if (withTranscript) for (const l of direct(id)) out.push({ sessionId: rootOf(l.sessionId), rel: l.rel, via: 'transcript' });
@@ -154,7 +151,10 @@ export function extraLinks({ agents, direct, workspaces = {}, manual = {}, isSes
   };
   const bySession = new Map();
   for (const id of new Set([...agents.keys(), ...manualOf.keys()])) {
-    for (const l of all(id)) {
+    // Workspace membership is direct. A parent or predecessor can belong to a different workspace.
+    const membership = (cardsByWorkspace.get(agents.get(id)?.workspaceId) || [])
+      .map((sessionId) => ({ sessionId, rel: 'created', via: 'workspace' }));
+    for (const l of [...all(id), ...membership]) {
       const entry = { rel: l.rel, via: l.via, successorOf: l.successorOf ?? predOf(id) ?? null };
       if (!bySession.has(l.sessionId)) bySession.set(l.sessionId, new Map());
       const m = bySession.get(l.sessionId);
