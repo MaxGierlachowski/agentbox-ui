@@ -28,10 +28,14 @@ test('the old address of these links opens the overview', async ({ page }) => {
   await expect(page.getByTestId('settings-section-overview')).toBeVisible()
 })
 
-test('what is still to set up leads to its section', async ({ page }) => {
+test('what is still to set up is called like its card, opens its page and leads back', async ({ page }) => {
   await page.goto(`/demo?backend=${APP.version}&setup=1&settings=overview`)
+  await expect(page.getByTestId('open-step-repos')).toContainText('Code verbinden')
+  await expect(page.getByTestId('open-step-repos')).toContainText('Etwa 2 Min.')
   await page.getByTestId('open-step-repos').click()
-  await expect(page.getByTestId('settings-section-code')).toBeVisible()
+  await expect(page.getByTestId('setup-page-repos')).toBeVisible()
+  await page.goBack()
+  await expect(page.getByTestId('settings-section-overview')).toBeVisible()
 })
 
 test('without Agentbox Cloud nothing mentions the account', async ({ page }) => {

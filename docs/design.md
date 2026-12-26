@@ -53,10 +53,12 @@ The tokens are CSS variables in `app/src/global.css` and the same values as hex 
 | `foreground` | `#09090b` | `#fafafa` |
 | `card`, `popover` | `#ffffff` | `#18181b` (oklch 0.21) |
 | `muted`, `secondary`, `accent` | `#f4f4f5` | `#18181b` / `#27272a` |
-| `muted-foreground` | `#6b6b75` | `#9f9fa9` |
+| `muted-foreground` | `#64646d` | `#9f9fa9` |
 | `border`, `input` | `#e4e4e7` | `#27272a` |
 | `primary`, `ring` | `#615fff` (oklch 0.585 0.233 277) | same |
 | `destructive` | `#e7000b` | `#ff6467` |
+| `primary-foreground` | `#ffffff` | same |
+| `primary-text`, `destructive-text`: what `text-primary` and `text-destructive` use, 4.5 to 1 on their own tint | `#3e3cec`, `#bd0009` | `#9594ff`, `#ff7a7d` |
 | `scrim` | `#000000` (backdrop behind a bottom sheet, as `bg-scrim/40`) | same |
 
 **State colours.** One token per meaning. The base colour is for dots and tinted surfaces

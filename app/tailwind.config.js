@@ -34,6 +34,8 @@ module.exports = {
         onb: { stage: '#07070c', glow: '#8b89ff' },
         label: Object.fromEntries(['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink'].map((c) => [c, token(`label-${c}`)])),
       },
+      // As text these two need more contrast than as a surface.
+      textColor: { primary: { DEFAULT: token('primary-text') }, destructive: { DEFAULT: token('destructive-text') } },
       // The app's in-between sizes (Tailwind has xs 12, sm 14, base 16): meta lines, chips and badges 11;
       // column and section headers 12.5 (desktop); dense titles and text with a mouse 13; text on touch
       // screens 15. Size only, like text-[Npx]: line heights stay with the element. tailwind-merge knows

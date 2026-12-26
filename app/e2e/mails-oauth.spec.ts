@@ -80,7 +80,8 @@ test('desktop: switching Mails on asks for consent to the network hosts, the Goo
   await expect(dialog).not.toContainText('Hermes-Plugin')
   await page.getByTestId('plugin-confirm-cancel').click()
   // The capability list on the page names them too.
-  await expect(page.getByTestId('plugin-capabilities')).toContainText('net:gmail.googleapis.com')
+  await expect(page.getByTestId('plugin-capabilities')).toContainText('über das Internet mit gmail.googleapis.com')
+  await expect(page.getByTestId('plugin-capabilities')).not.toContainText(/hermes/i)
 })
 
 async function context(browser: Browser, baseURL: string | undefined, scheme: (typeof SCHEMES)[number], form: keyof typeof FORMS) {

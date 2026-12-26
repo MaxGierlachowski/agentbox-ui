@@ -77,12 +77,12 @@ const options = (dark: boolean): useMarkdownHookOptions => {
   return {
     colorScheme: dark ? 'dark' : 'light',
     renderer: new HermesRenderer(c),
-    theme: { colors: { text: c.foreground, link: c.primary, code: c.muted, border: c.border } },
+    theme: { colors: { text: c.foreground, link: c['primary-text'], code: c.muted, border: c.border } },
     styles: {
       text: { ...BODY, color: c.foreground },
       paragraph: { marginVertical: isWebDesktop ? 6 : 3, paddingVertical: 0 },
       strong: { fontWeight: '600' },
-      link: { color: c.primary, fontStyle: 'normal', textDecorationLine: 'underline', textDecorationColor: `${c.primary}66` } as TextStyle,
+      link: { color: c['primary-text'], fontStyle: 'normal', textDecorationLine: 'underline', textDecorationColor: `${c.primary}66` } as TextStyle,
       codespan: { fontFamily: MONO, fontStyle: 'normal', fontSize: BODY.fontSize * 0.88, backgroundColor: c.muted, color: c.foreground },
       h1: { fontSize: isWebDesktop ? 22 : 20, lineHeight: isWebDesktop ? 30 : 26, fontWeight: '700', color: c.foreground, marginTop: 10, marginBottom: 6 },
       h2: { fontSize: isWebDesktop ? 18 : 18, lineHeight: isWebDesktop ? 26 : 24, fontWeight: '700', color: c.foreground, marginTop: 10, marginBottom: 4 },

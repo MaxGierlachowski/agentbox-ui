@@ -7,7 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { Chip } from '@/components/setup/kit'
 import { boxPost, tryBox, useBox } from '@/lib/box-api'
+import { loadSetup } from '@/lib/box-setup'
+import { MORE_ROLES, ROLES } from '@/lib/setup-roles'
 import { confirm } from '@/lib/confirm'
 import { toast } from '@/lib/store'
 import { t } from '@/lib/i18n'
@@ -100,7 +103,9 @@ function Rules() {
   )
 }
 
-type You = { name?: string; about: string; language: string; timezone: string }
+type You = { name?: string; roles: string[]; about: string; language: string; timezone: string }
+
+const WORK = [...ROLES, ...MORE_ROLES].map(({ id, label }) => ({ id: id as string, label: `${label}@@role` })).concat({ id: 'custom', label: 'Etwas anderes' })
 
 const deviceZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 function zones(current: string) {
@@ -117,10 +122,18 @@ function AboutYou() {
   const you = { ...box.data, ...draft }
   const save = async (patch: Partial<You>) => {
     const saved = await tryBox(boxPost<You>('onboarding/save', patch))
-    if (!saved) return
+    // A click on a role that did not get through is taken back; typed text stays to try again.
+    if (!saved) { setDraft(({ roles: _, ...typed }) => typed); return }
     box.setData(saved)
     setDraft({})
     toast(t('Gespeichert'), 'success')
+    // The cards and the suggestions follow the answers.
+    loadSetup()
+  }
+  const toggle = (id: string) => {
+    const roles = you.roles.includes(id) ? you.roles.filter((r) => r !== id) : [...you.roles, id]
+    setDraft({ ...draft, roles })
+    save({ roles })
   }
   const commit = (key: 'name' | 'about') => { if (draft[key] !== undefined && draft[key].trim() !== box.data![key]) save({ [key]: draft[key].trim() }) }
   return (
@@ -131,6 +144,12 @@ function AboutYou() {
           <Input value={you.name} onChangeText={(name) => setDraft({ ...draft, name })} onBlur={() => commit('name')} onSubmitEditing={() => commit('name')} maxLength={80} placeholder={t('Wie soll {name} dich nennen?', { name: bot })} className="web:md:w-60" testID="you-name" />
         </SettingRow>
       )}
+      <View className="gap-2 px-4 py-3">
+        <Text className="text-sm font-medium">{t('Wofür du {name} nutzt', { name: bot })}</Text>
+        <View className="flex-row flex-wrap gap-2" role="group" accessibilityLabel={t('Wofür du {name} nutzt', { name: bot })} testID="you-roles">
+          {WORK.map(({ id, label }) => <Chip key={id} multi on={you.roles.includes(id)} label={t(label)} onPress={() => toggle(id)} testID={`you-role-${id}`} />)}
+        </View>
+      </View>
       <View className="gap-2 px-4 py-3">
         <Text className="text-sm font-medium">{t('Was du machst')}</Text>
         <Input multiline value={you.about} onChangeText={(about) => setDraft({ ...draft, about })} onBlur={() => commit('about')} placeholder={t('z. B. „Ich leite eine kleine Webagentur und betreue zwölf Kunden.“')} className="min-h-20 py-2" style={{ textAlignVertical: 'top' }} accessibilityLabel={t('Was du machst')} testID="you-about" />

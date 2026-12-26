@@ -9,7 +9,6 @@ async function violations(page: Page) {
   const { violations } = await page.evaluate(() => (window as unknown as { axe: { run: (root: Document, options: object) => Promise<AxeResults> } }).axe.run(document, {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
     rules: Object.fromEntries([
-      'color-contrast', // The brand purple on white is 4.4 to 1, just under the 4.5 for small text.
       'nested-interactive', // Rows open a chat and hold its actions (archive, snooze).
       'label-content-name-mismatch', // Some buttons say more than they show.
       'aria-progressbar-name', // A spinner stands where the content or the icon of a named button comes.
@@ -18,10 +17,12 @@ async function violations(page: Page) {
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 200)).join('\n')}`)
 }
 
-for (const [name, path] of [['board', '/demo'], ['chat tab', '/demo?tab=chat'], ['settings', `/demo?backend=${APP.version}&settings=about`], ['ace settings', '/demo?settings=bot']]) {
-  test(`${name}: nothing hidden from screen readers`, async ({ page }) => {
+for (const [name, path] of [['board', '/demo'], ['chat tab', '/demo?tab=chat'], ['settings', `/demo?backend=${APP.version}&settings=about`], ['ace settings', '/demo?settings=bot'], ['setup', `/demo?backend=${APP.version}&setup=chat&intro=seen`]]) for (const colorScheme of ['light', 'dark'] as const) {
+  test(`${name}, ${colorScheme}: nothing hidden from screen readers, enough contrast`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme })
     await page.goto(path)
-    await expect(page.getByTestId('tab-board')).toBeVisible()
+    await expect(page.getByTestId(name === 'setup' ? 'step-later' : 'tab-board').first()).toBeVisible()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de')
     expect(await violations(page)).toEqual([])
   })
 }

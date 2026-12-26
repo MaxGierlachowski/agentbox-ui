@@ -107,7 +107,7 @@ const BoardColumn = memo(function BoardColumn({ col, list, width, selected, open
         contentContainerClassName="gap-2 px-2 pb-2"
         renderItem={({ item, index }) => <Card s={item} selected={index === selected} open={item.id === openId} />}
         ListHeaderComponent={setup.length ? <SetupCards ids={setup} /> : undefined}
-        ListEmptyComponent={setup.length ? undefined : <EmptyBox textClassName="text-muted-foreground/70">{t('Keine Karten')}</EmptyBox>}
+        ListEmptyComponent={setup.length ? undefined : <EmptyBox textClassName="text-muted-foreground">{t('Keine Karten')}</EmptyBox>}
         ListFooterComponent={LoadMoreFooter}
         onScroll={onColumnScroll}
         scrollEventThrottle={100}

@@ -92,9 +92,10 @@ export function Pick({ on, onPress, title, note, disabled, testID }: { on: boole
 }
 
 /** A choice of one, as a pill. */
-export function Chip({ on, onPress, label, testID }: { on: boolean; onPress: () => void; label: string; testID?: string }) {
+/** One answer of several; `multi` where more than one can be right. */
+export function Chip({ on, onPress, label, multi, testID }: { on: boolean; onPress: () => void; label: string; multi?: boolean; testID?: string }) {
   return (
-    <Pressable testID={testID} accessibilityRole="radio" accessibilityState={{ checked: on }} aria-checked={on} onPress={() => { haptic('select'); onPress() }}
+    <Pressable testID={testID} accessibilityRole={multi ? 'checkbox' : 'radio'} accessibilityState={{ checked: on }} aria-checked={on} onPress={() => { haptic('select'); onPress() }}
       className={cn('min-h-11 justify-center rounded-full border px-4 web:transition-colors', on ? 'border-primary bg-primary/15' : 'border-border bg-background web:hover:bg-muted')}>
       <Text className="text-sm font-medium">{label}</Text>
     </Pressable>

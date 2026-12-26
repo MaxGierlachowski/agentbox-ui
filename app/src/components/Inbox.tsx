@@ -540,7 +540,7 @@ function InboxRoot() {
       refreshControl={refresh}
       ListHeaderComponent={split ? <View className="pb-1">{historyTitle}</View> : <View className="gap-6 pb-1">{needsYou}{historyTitle}</View>}
       renderItem={({ item: r }) => r.kind === 'day'
-        ? <Text className="mb-1.5 mt-3 px-1 text-meta font-medium uppercase tracking-wide text-muted-foreground/80">{r.label}</Text>
+        ? <Text className="mb-1.5 mt-3 px-1 text-meta font-medium uppercase tracking-wide text-muted-foreground">{r.label}</Text>
         : r.kind === 'item' ? <HistoryRow item={r.item} first={r.first} last={r.last} flash={flash === r.item.id} />
           : r.kind === 'group' ? <GroupRow group={r.group} open={r.open} first={r.first} last={r.last} onToggle={toggleGroup} />
             : r.kind === 'entry' ? <EntryRow item={r.item} open={r.open} last={r.last} flash={flash === r.item.id} onToggle={toggleEntry} />

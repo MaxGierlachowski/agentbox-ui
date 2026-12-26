@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Onboarding, SetupArea, SetupId } from '../src/lib/box-api.ts'
 import { modelName } from '../src/lib/models.ts'
-import { chatPosition, chatSteps, firstTasks, roleIn, ROLES } from '../src/lib/setup-roles.ts'
+import { chatPosition, chatSteps, firstTasks, roleIn, roleOf, ROLES, withMainRole } from '../src/lib/setup-roles.ts'
 
 const onboarding = (patch: Partial<Onboarding> = {}): Onboarding => ({
   completed: [], later: [], dismissed: [], name: '', roles: [], about: '', language: '', timezone: '',
@@ -22,6 +22,15 @@ test('only software is asked for code, everybody else for apps', () => {
   assert.equal(chatSteps(onboarding({ roles: ['developer'] }))[2], 'repos')
   for (const r of ROLES.filter((x) => x.id !== 'developer')) assert.equal(chatSteps(onboarding({ roles: [r.id] }))[2], 'accounts')
   assert.equal(chatSteps(onboarding({ roles: ['custom'] }))[2], 'accounts')
+})
+
+test('several kinds of work: the first one counts most, another answer loses none of the others', () => {
+  assert.equal(roleOf(onboarding({ roles: ['data', 'support', 'developer'] })), 'support')
+  assert.equal(roleOf(onboarding({ roles: ['custom', 'support'] })), undefined)
+  assert.deepEqual(withMainRole([], 'finance'), ['finance'])
+  assert.deepEqual(withMainRole(['developer', 'finance'], 'developer'), ['developer', 'finance'])
+  assert.deepEqual(withMainRole(['developer', 'finance'], 'finance'), ['finance', 'developer'])
+  assert.deepEqual(withMainRole(['developer', 'data', 'finance'], 'support'), ['support', 'data', 'finance'])
 })
 
 test('the chat goes on at the first step that is not behind', () => {
