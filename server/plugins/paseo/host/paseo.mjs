@@ -41,7 +41,7 @@ const onPath = (bin) => (process.env.PATH || '').split(path.delimiter).some((d) 
  */
 export const backgroundCount = (a) => a?.backgroundTasks?.count ?? a?.backgroundWork?.runningCount ?? a?.backgroundWork?.count ?? 0;
 
-const same = (a, b) => a && b && a.status === b.status && a.title === b.title && a.archivedAt === b.archivedAt
+const same = (a, b) => a && b && a.workspaceId === b.workspaceId && a.status === b.status && a.title === b.title && a.archivedAt === b.archivedAt
   && a.requiresAttention === b.requiresAttention && a.attentionReason === b.attentionReason
   && (a.pendingPermissions || []).length === (b.pendingPermissions || []).length && !!a.lastError === !!b.lastError
   && backgroundCount(a) === backgroundCount(b);

@@ -75,7 +75,7 @@ export class AgentSources extends EventEmitter {
     return this.list().map((s) => {
       let st = {};
       try { st = s.status?.() || {}; } catch { st = {}; }
-      return { id: s.id, label: s.label, connected: !!st.connected, canRespond: !!st.canRespond, via: st.via || null };
+      return { id: s.id, label: s.label, connected: !!st.connected, canRespond: !!st.canRespond, via: st.via || null, ...(s.workspaces ? { workspaces: true } : {}) };
     });
   }
 

@@ -31,6 +31,7 @@ export function fromSummary(s) {
     lastError: s.lastError ?? null,
     labels: { ...(s.labels || {}), ...(s.account && !s.labels?.account ? { account: s.account } : {}) },
     model: s.model ?? null,
+    workspaceId: s.workspaceId ?? null,
     cwd: s.cwd ?? null,
     updatedAt: s.updatedAt ?? null,
     createdAt: s.createdAt ?? null,

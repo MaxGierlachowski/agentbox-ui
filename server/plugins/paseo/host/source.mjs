@@ -206,7 +206,7 @@ export class PaseoSource {
     this.linksDirty = false;
     const knownIds = new Set();
     for (const refs of this.sessionAgents.values()) for (const ref of refs.keys()) if (FULL_ID.test(ref)) knownIds.add(ref);
-    this.links = extraLinks({ agents: this.paseo.agents, direct: (id) => this.directLinks(id), manual: this.api.board.attached(), isSession: this.api.knownSession, rootOf: this.api.rootOf, knownIds });
+    this.links = extraLinks({ agents: this.paseo.agents, direct: (id) => this.directLinks(id), workspaces: this.api.board.workspaces?.(), manual: this.api.board.attached(), isSession: this.api.knownSession, rootOf: this.api.rootOf, knownIds });
     this.agentRoots.clear();
     for (const [sid, m] of this.links.bySession) for (const aid of m.keys()) {
       if (!this.agentRoots.has(aid)) this.agentRoots.set(aid, new Set());
@@ -281,7 +281,8 @@ export class PaseoSource {
     const { paseo, api } = this;
     // New agents and changed labels can add or move links: rebuild, and update the cards before and after.
     const before = new Set(this.agentRoots.get(id) || []);
-    const sig = JSON.stringify(paseo.agents.get(id)?.labels || null);
+    const agent = paseo.agents.get(id);
+    const sig = JSON.stringify([agent?.labels, agent?.workspaceId]);
     if (this.labelSig.get(id) !== sig) { this.labelSig.set(id, sig); this.linksDirty = true; }
     api.cards.changed(new Set([...before, ...this.sessionsOfAgent(id)]));
     this.observeAgent(id);
@@ -293,6 +294,21 @@ export class PaseoSource {
   owns(agentId) { return FULL_ID.test(String(agentId || '')); }
   attach(_sessionId, agentId) { this.paseo.ensure(agentId); this.linksDirty = true; }
   linksChanged() { this.linksDirty = true; }
+  async workspaces() {
+    const { client, daemonOk } = this.paseo;
+    if (!daemonOk) throw new Error('Workspace listing requires a connection to the Paseo daemon');
+    const choices = [];
+    let cursor;
+    do {
+      const { entries, pageInfo } = await client.workspaces.list({ page: { limit: 200, cursor } });
+      for (const { id, name, projectDisplayName } of entries) {
+        choices.push({ id, title: name, project: projectDisplayName });
+      }
+      cursor = pageInfo.nextCursor;
+    } while (cursor);
+    return choices;
+  }
+
   attachable() {
     return [...this.paseo.agents.keys()].map((id) => this.paseo.view(id)).filter((a) => a.known && !a.archived)
       .sort((a, b) => Number(isBusyState(b.state)) - Number(isBusyState(a.state)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))

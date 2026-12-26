@@ -28,6 +28,7 @@ import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { SearchPanel } from '@/components/SearchPanel'
 import { Composer } from '@/components/Composer'
+import { WorkspacePicker } from '@/components/WorkspacePicker'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { DEFAULT_MODEL, decodeChoice } from '@/lib/models'
 import { ThreadPane } from '@/components/thread/ThreadPane'
@@ -134,6 +135,7 @@ function NewChatDialog() {
     <View {...anim('dialog')} className={cn(DIALOG, 'w-[576px] max-w-full')} style={shadow('lg')}>
       <DialogHeader title={t('Neuer Chat')} subtitle={t('Ace startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')} onClose={() => setOverlay(null)} />
       <View className={cn('px-4 pt-3', !D && 'pb-3')}>
+        <WorkspacePicker />
         <Input value={title} onChangeText={setTitle} placeholder={t('Titel (optional)')} className="min-h-9" />
       </View>
       <Composer

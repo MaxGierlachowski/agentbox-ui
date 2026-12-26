@@ -32,7 +32,7 @@ export type AgentMatch = 'id' | 'goal' | 'order' | 'prompt' | 'time' | null
 // How an agent of a source is tied to the chat besides its transcript (server/src/agent-links.mjs): a label naming the
 // session, the successor of a linked agent (labels.predecessor), or attached by hand. Absent = transcript.
 /** How an agent is tied to a chat; `transcript` (the chat's own calls) only in the agents list, not on the chips. */
-export type AgentVia = 'transcript' | 'label' | 'successor' | 'manual'
+export type AgentVia = 'transcript' | 'label' | 'successor' | 'manual' | 'workspace'
 /** An agent of a chat on its card: Hermes' own children (provider 'hermes') and the agents of plugin sources (ADR 0033). */
 export type AgentChip = { id: string; title: string | null; state: AgentState; status: string; rel: 'created' | 'steers' | 'watches'; account: string | null; kind: string | null; archived: boolean; pendingCount: number; createdAt?: string | null; updatedAt?: string | null; provider?: AgentProvider; providerLabel?: string; match?: AgentMatch; via?: AgentVia; successorOf?: string | null; predecessorTitle?: string | null; backgroundTasks?: number }
 export type AgentInfo = AgentChip & {
@@ -58,7 +58,7 @@ export type AgentInfo = AgentChip & {
   command?: string | null
 }
 /** An agent source a plugin registered (ADR 0033), as GET /api/sessions/:id/agents and the inbox report it. */
-export type AgentSourceInfo = { id: string; label: string; connected: boolean; canRespond: boolean; via?: string | null }
+export type AgentSourceInfo = { id: string; label: string; connected: boolean; canRespond: boolean; workspaces?: boolean; via?: string | null }
 /** GET /api/sessions/:id/agents */
 export type SessionAgents = { agents: AgentInfo[]; sources: AgentSourceInfo[] }
 export type AgentItem = {

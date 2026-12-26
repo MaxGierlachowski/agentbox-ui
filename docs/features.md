@@ -146,7 +146,7 @@ For cards that are done with: off the board, the chat stays in Hermes ([ADR 0028
 
 ## Linking agents to chats
 
-A card counts every Paseo agent that belongs to its chat's work: while one runs, the card stays in Doing; while one waits for a permission, the card waits. An agent belongs to a chat in five ways, all at once:
+A card counts every Paseo agent that belongs to its chat's work: while one runs, the card stays in Doing; while one waits for a permission, the card waits. An agent belongs to a chat in seven ways, all at once:
 
 1. **Transcript (automatic):** the chat itself created, steered or watched the agent: `paseo_*` tool calls through paseo-mcp, or the `paseo` CLI and scripts in the terminal tool.
 2. **Labels (set by whoever starts the agent):** an agent label whose value is a Hermes session id links the agent to that chat as *started* (it keeps the card in Doing). Any of these keys works:
@@ -162,6 +162,8 @@ A card counts every Paseo agent that belongs to its chat's work: while one runs,
 4. **Agents of agents:** an agent with `parent_agent=<agent id>` (full id or a unique prefix) or Paseo's own `paseo.parent-agent-id` belongs to every chat its parent belongs to (label, transcript, successor, by hand, its own parent), with the parent's relation. [paseo-mcp](https://github.com/MaxGierlachowski/paseo-mcp) 0.7 sets `parent_agent` (and copies the parent's `origin_ref` / `hermes_*` labels) on every agent an agent starts through it. A parent that is archived still passes its links on.
 5. **One-shot chats of other profiles:** an agent with `hermes_parent_session_id=<session id>` belongs to that chat. [hermes-paseo-bridge](https://github.com/MaxGierlachowski/hermes-paseo-bridge) 0.3 sets it on agents started by a one-shot chat of another profile (`hermes -p <name> chat -q …`) that this chat ran through the `terminal` tool. The bridge also sends the agent's end to this chat once the one-shot chat is over. The one-shot chat itself is an agent chip on the card already. Cards are only built for the main profile's chats: [ADR 0020](decisions/0020-other-profiles-on-the-board.md).
 6. **By hand:** the agent list of a card has *Attach agent…* (running and idle agents of the daemon) and, on every Paseo agent, *Detach* (the unlink icon). Both are stored in `<data-dir>/board.json` (`attached`, `detached`) like manual column moves. A detached agent stays off that card whatever its labels or the transcript say, until it is attached again. Nothing is sent to Paseo or the agent.
+
+7. **Workspace:** with the Paseo plugin enabled and its daemon connected, choose **New chat → From Paseo workspace…** or use the [Paseo Command Center plugin](../paseo-plugin/OVERVIEW.md). The workspace name becomes the title. The draft follows current and future agents by workspace ID, even when two workspaces share a folder. It stays in New when idle, moves to Doing while agents run and waits for permissions. Creation sends no prompt. Starting the draft passes the workspace ID and current agent IDs to the chat and keeps the link. In MCP mode the agent summaries must include `workspaceId`.
 
 **Doing until nothing is pending:** a card is in **Waiting** only once Hermes' last turn ended **and** nothing of the chat's work is still on its way. Pending means: a linked agent (or an agent of that agent) runs or works in the background; one of Hermes' own children runs (subagent, terminal run, background process); or a follow-up turn is on its way:
 

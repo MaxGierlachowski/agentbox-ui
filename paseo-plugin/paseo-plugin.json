@@ -1,0 +1,6 @@
+{
+  "id": "agentbox-card",
+  "name": "Agentbox card",
+  "media": [],
+  "requirements": { "paseo": ">=0.22.3" }
+}

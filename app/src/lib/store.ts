@@ -847,6 +847,14 @@ const e2eTest = __DEV__ && process.env.EXPO_PUBLIC_E2E_TEST === '1'
 /** What kind of message it was for analytics: counts and flags only, never its text, title, model or files. */
 const messageKind = (msg: OutgoingMessage) => ({ voice: !!msg.audio, images: msg.images.length, files: msg.files?.length ?? 0, demo: state.demo })
 
+export async function createWorkspaceCard(provider: string, workspaceId: string) {
+  const { session } = await api<{ session: Session }>('/api/agent-workspaces', {
+    method: 'POST', json: { provider, workspaceId, project: state.project },
+  })
+  upsert(session)
+  return session
+}
+
 export async function createChat(msg: OutgoingMessage) {
   const body = { project: state.project, ...msg }
   const { session } = await api<{ session: Session }>('/api/sessions', { method: 'POST', json: e2eTest ? { ...body, test: true } : body, timeoutMs: 120_000 })
