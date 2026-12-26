@@ -16,6 +16,23 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.31.0', date: '2026-12-26',
+    added: [
+      ['Ace richtet deine Agentbox mit dir im Chat ein. Jeder Schritt kann warten.', 'Ace sets up your Agentbox with you in a chat. Every step can wait.'],
+      ['Offene Schritte liegen als Karten in „Neu“, jede mit eigener Seite.', 'Open steps are cards in New, each with its own page.'],
+      ['Während du auf Ace wartest, siehst du seine Sphäre aus der Einführung.', 'While you wait for Ace, you see his sphere from the introduction.'],
+    ],
+    settings: [
+      ['Die Einstellungen sind in Gruppen geordnet und beginnen mit einer Übersicht.', 'The settings are sorted into groups and start with an overview.'],
+      ['Einstellungen → Accounts: zwischen mehreren Agentboxen wechseln.', 'Settings → Accounts: switch between several Agentboxes.'],
+      ['KI, Code, Apps, Fähigkeiten, Browser, Regeln, Daten und Geräte deiner Box stellst du jetzt direkt hier ein.', 'AI, code, apps, skills, browser, rules, data and devices of your box are now set right here.'],
+    ],
+    fixed: [
+      ['Texte und Links sind hell und dunkel besser lesbar.', 'Text and links are easier to read in light and dark.'],
+      ['Beim Abmelden bleibt nichts von deiner Box im Browser zurück.', 'Signing out leaves nothing of your box in the browser.'],
+    ],
+  },
+  {
     version: '0.30.0', date: '2026-12-25',
     added: [
       ['Auf dem iPad: Die Breite des Chats neben dem Board lässt sich mit dem Finger ziehen.', 'On an iPad: drag the edge of the chat next to the board to change its width.'],
