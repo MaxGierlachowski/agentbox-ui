@@ -8,26 +8,29 @@ import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ArrowUp, SkipForward } from 'lucide-react-native'
+import { ArrowUp, ShieldCheck, SkipForward } from 'lucide-react-native'
 import { AceSphere } from '@/components/ace/AceSphere'
 import { AceWaiting } from '@/components/ace/AceWaiting'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { AceSays, Announce, BehindIcon, DoneRow, Mine, Say, type Behind } from '@/components/setup/ChatParts'
 import { Problem, RISE } from '@/components/setup/kit'
+import { partOf } from '@/components/setup/parts'
 import { autonomyName, autonomyOf, StepAutonomy, type Autonomy } from '@/components/setup/StepAutonomy'
 import { placeOf, saveYou } from '@/components/setup/StepYou'
 import { useGuide, type Reply } from '@/components/setup/use-guide'
+import { isBase, useSuggestion } from '@/components/setup/use-suggestion'
 import { SETUP_WIDGETS } from '@/components/setup/widgets'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
-import { boxPost, errorText, useBox, type SetupId, type ToolkitState } from '@/lib/box-api'
+import { boxPost, errorText, useBox, type SetupId, type ToolkitState, type Workflow } from '@/lib/box-api'
+import { loadBoxName } from '@/lib/box-cloud'
 import { loadSetup, saveSetup, useSetup, type Setup } from '@/lib/box-setup'
 import { haptic } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
 import { showNewChat } from '@/lib/nav'
 import { finishOnboarding } from '@/lib/onboarding'
-import { firstRepo, stepLine, stepName, stepResult, type ChatStep } from '@/lib/setup-lines'
+import { firstRepo, some, stepLine, stepName, stepResult, type ChatStep } from '@/lib/setup-lines'
 import { chatSteps, firstTasks, passed, roleIn, roleOf, type FirstTask } from '@/lib/setup-roles'
 import { setSharedDraft } from '@/lib/share'
 import { setTab, toast, useStore } from '@/lib/store'
@@ -44,12 +47,13 @@ export default function SetupScreen() {
   const auth = useStore((s) => s.auth)
   const setup = useSetup()
   const [checked, setChecked] = useState(false)
+  const [box, setBox] = useState<string | null>(null)
   useEffect(() => {
     if (auth === 'unpaired' || auth === 'refused') { router.replace('/pair'); return }
     if (auth !== 'ok') return
     let gone = false
     ;(async () => {
-      const found = await loadSetup()
+      const [found, name] = await Promise.all([loadSetup(), loadBoxName()])
       if (gone) return
       // Not a box, or one from before this chat.
       if (!found?.onboarding) { router.replace('/'); return }
@@ -58,13 +62,13 @@ export default function SetupScreen() {
       if (!found.onboarding.introSeen || !found.onboarding.language) await saveSetup({ introSeen: true, ...placeOf(found.onboarding) }).catch(() => {})
       // Fills in what a template of Agentbox Cloud brought along.
       if (!found.onboarding.finishedAt) { await boxPost('guide/start').catch(() => {}); await loadSetup() }
-      if (!gone) setChecked(true)
+      if (!gone) { setBox(name); setChecked(true) }
     })()
     return () => { gone = true }
   }, [auth])
   return (
     <View className="flex-1 bg-background" testID="setup">
-      {checked && setup?.onboarding ? <Chat setup={setup} /> : <AceWaiting label={t('Ace kommt gleich …')} />}
+      {checked && setup?.onboarding ? <Chat setup={setup} box={box} /> : <AceWaiting label={t('Ace kommt gleich …')} />}
     </View>
   )
 }
@@ -72,7 +76,7 @@ export default function SetupScreen() {
 /** Something the owner wrote: answered by Ace on the box (`sent`), or right here (`ace`). */
 type Extra = { key: number; step: number; user: string; ace?: string; sent?: string }
 
-function Chat({ setup }: { setup: Setup }) {
+function Chat({ setup, box }: { setup: Setup; box: string | null }) {
   const insets = useSafeAreaInsets()
   const { colorScheme } = useColorScheme()
   const [asked] = useState(autonomyOf(useLocalSearchParams<{ autonomy?: string }>().autonomy))
@@ -158,12 +162,12 @@ function Chat({ setup }: { setup: Setup }) {
       <ScrollView ref={scroll} className="flex-1" contentContainerClassName="mx-auto w-full max-w-content gap-6 px-4 pb-10 pt-8" onContentSizeChange={down} keyboardShouldPersistTaps="handled">
         {steps.slice(0, at + 1).map((id, i) => (
           <View key={id} className="gap-6">
-            <Step id={id} live={i === at} first={i === 0} greeted={steps[i - 1] === 'autonomy'} setup={setup} onSaid={setSaid} onNext={next} onLater={later}
+            <Step id={id} live={i === at} first={i === 0} greeted={steps[i - 1] === 'autonomy'} setup={setup} box={box} onSaid={setSaid} onNext={next} onLater={later}
               autonomy={id === 'autonomy' ? { asked: asked!, now: autonomy, end: endAutonomy } : undefined} />
             {extras.filter((x) => x.step === i).map((x) => <Talk key={x.key} extra={x} guide={guide} onAnswer={send} />)}
           </View>
         ))}
-        {!current && <Finish steps={steps} setup={setup} autonomy={autonomy} hasAi={hasAi} leaving={leaving} onSaid={setSaid} onBoard={toBoard} />}
+        {!current && <Finish steps={steps} setup={setup} box={box} autonomy={autonomy} hasAi={hasAi} leaving={leaving} onSaid={setSaid} onBoard={toBoard} />}
         {!current && extras.filter((x) => x.step >= steps.length).map((x) => <Talk key={x.key} extra={x} guide={guide} onAnswer={send} />)}
       </ScrollView>
       <View className="mx-auto w-full max-w-content px-4 pb-4 pt-2">
@@ -176,10 +180,10 @@ function Chat({ setup }: { setup: Setup }) {
   )
 }
 
-type StepInfo = { id: ChatStep; setup: Setup; live: boolean; first: boolean; greeted: boolean; onSaid: (text: string) => void; onNext: () => void; onLater: () => void; autonomy?: { asked: Autonomy; now: Autonomy | 'later' | null; end: (level: Autonomy | 'later') => void } }
+type StepInfo = { id: ChatStep; setup: Setup; box: string | null; live: boolean; first: boolean; greeted: boolean; onSaid: (text: string) => void; onNext: () => void; onLater: () => void; autonomy?: { asked: Autonomy; now: Autonomy | 'later' | null; end: (level: Autonomy | 'later') => void } }
 
-function Step({ id, setup, live, first, greeted, onSaid, onNext, onLater, autonomy }: StepInfo) {
-  const [text] = useState(() => stepLine(id, setup, greeted))
+function Step({ id, setup, box: name, live, first, greeted, onSaid, onNext, onLater, autonomy }: StepInfo) {
+  const [text] = useState(() => stepLine(id, setup, { greeted, box: name }))
   const [phase, setPhase] = useState<'think' | 'talk' | 'ask'>(live ? 'think' : 'ask')
   const [again, setAgain] = useState(false)
   const box = useRef<ComponentRef<typeof View>>(null)
@@ -213,7 +217,7 @@ function Step({ id, setup, live, first, greeted, onSaid, onNext, onLater, autono
 }
 
 const autonomyState = (level: Autonomy | 'later' | null): Behind => (level && level !== 'later'
-  ? { ok: true, text: t('Was Ace allein darf: {level}', { level: autonomyName(level) }) }
+  ? { ok: true, text: t('Was Ace allein darf: {level}', { level: autonomyName(level) }), short: autonomyName(level) }
   : { ok: false, text: t('Du kannst das in den Einstellungen ändern') })
 
 function StepBehind({ id, setup, autonomy, onChange }: { id: ChatStep; setup: Setup; autonomy: Autonomy | 'later' | null; onChange: () => void }) {
@@ -224,13 +228,21 @@ function StepBehind({ id, setup, autonomy, onChange }: { id: ChatStep; setup: Se
 function useBehind(id: ChatStep, setup: Setup, autonomy: Autonomy | 'later' | null): Behind {
   const [polls, setPolls] = useState(id === 'toolkit')
   const { data } = useBox<ToolkitState>(id === 'toolkit' ? 'toolkit/get' : null, undefined, polls ? 2000 : undefined)
+  const catalog = useSuggestion(id === 'toolkit').data?.items
+  const { data: routines, reload } = useBox<Workflow[]>(id === 'routines' ? 'workflows/list' : null)
+  useEffect(() => { reload() }, [setup])
   const run = data?.run
   useEffect(() => { if (data && !run) { setPolls(false); loadSetup() } }, [!!data, !!run])
   if (id === 'autonomy') return autonomyState(autonomy)
   if (run) return { ok: false, busy: true, text: t('Fähigkeiten werden eingerichtet, {done} von {total}', { done: run.done, total: run.total }) }
   const failed = data?.issues.filter((i) => i.state === 'failed') ?? []
   if (failed.length) return { ok: false, text: t('{names} ließ sich nicht einrichten', { names: failed.map((i) => i.name).join(', ') }) }
-  return stepResult(id, setup.areas.find((a) => a.id === id), setup)
+  const result = stepResult(id, setup.areas.find((a) => a.id === id), setup)
+  if (!result.ok) return result
+  // What the owner picked, not what every box has.
+  const skills = catalog?.filter((i) => !isBase(i) && data?.selection.skills.includes(i.id) && data.installed.skills.includes(i.id)).map((i) => i.name)
+  const started = routines?.filter((w) => w.active).map((w) => t('{name} um {time}', { name: w.name, time: w.time }))
+  return { ...result, text: some(skills ?? started ?? []) || result.text }
 }
 
 function Talk({ extra, guide, onAnswer }: { extra: Extra; guide: ReturnType<typeof useGuide>; onAnswer: (text: string) => void }) {
@@ -276,17 +288,18 @@ function SummaryRow({ id, setup, autonomy, first }: { id: ChatStep; setup: Setup
   const state = useBehind(id, setup, autonomy)
   return (
     <View className={cn('flex-row items-center gap-3 px-4 py-3', !first && 'border-t border-border')} testID={`summary-${id}`}>
-      <View className="min-w-0 flex-1"><Text className={cn('text-sm font-medium', !state.ok && 'text-muted-foreground')}>{stepName(id)}</Text><Text className="text-xs text-muted-foreground" numberOfLines={2}>{state.text}</Text></View>
+      <Icon as={id === 'autonomy' ? ShieldCheck : partOf(id).icon} size={18} tone={state.ok ? 'foreground' : 'muted-foreground'} />
+      <View className="min-w-0 flex-1"><Text className={cn('text-sm font-medium', !state.ok && 'text-muted-foreground')}>{stepName(id)}</Text><Text className="text-xs text-muted-foreground" numberOfLines={2}>{state.short ?? state.text}</Text></View>
       <BehindIcon {...state} />
     </View>
   )
 }
 
-function Finish({ steps, setup, autonomy, hasAi, leaving, onSaid, onBoard }: { steps: ChatStep[]; setup: Setup; autonomy: Autonomy | 'later' | null; hasAi: boolean; leaving: boolean; onSaid: (text: string) => void; onBoard: (task?: string) => void }) {
+function Finish({ steps, setup, box, autonomy, hasAi, leaving, onSaid, onBoard }: { steps: ChatStep[]; setup: Setup; box: string | null; autonomy: Autonomy | 'later' | null; hasAi: boolean; leaving: boolean; onSaid: (text: string) => void; onBoard: (task?: string) => void }) {
   const o = setup.onboarding!
   const [text] = useState(() => {
     const open = steps.some((id) => id !== 'autonomy' && !stepResult(id as SetupId, setup.areas.find((a) => a.id === id), setup).ok)
-    return [o.name ? t('Das war’s, {name}.', { name: o.name }) : t('Das war’s.'), t('Deine Agentbox ist eingerichtet.'), ...(open ? [t('Was noch offen ist, wartet als Karte auf deinem Board, ganz vorne unter „Neu“.')] : [])].join(' ')
+    return [o.name ? t('Das war’s, {name}.', { name: o.name }) : t('Das war’s.'), box ? t('**{box}** ist eingerichtet.', { box }) : t('Deine Agentbox ist eingerichtet.'), ...(open ? [t('Was noch offen ist, wartet als Karte auf deinem Board, ganz vorne unter „Neu“.')] : [])].join(' ')
   })
   const [said, setSaid] = useState(false)
   useEffect(() => onSaid(text), [])

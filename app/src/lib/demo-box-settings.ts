@@ -35,7 +35,7 @@ export class DemoBoxSettings {
         { slug: 'website-care', name: L('Website care', 'Website Pflege'), role: 'custom', purpose: L('Checks your customers\' websites for errors.', 'Prüft die Websites deiner Kunden auf Fehler.'), skills: [], mcps: [], crons: [], soul: '' },
       ] })
       case 'profiles/create': this.agents.push(String(input.slug)); this.createAgent(String(input.slug), String(input.purpose)); return json({ slug: input.slug })
-      case 'system/info': return json({ version: '0.1.0-rc.6', hostname: 'demo-box', platform: 'linux', arch: 'x64', startedAt: ago(3000), listen: 'local', lanUrl: null, certFingerprint: null })
+      case 'system/info': return json({ version: '0.1.0-rc.6', hostname: 'studio', platform: 'linux', arch: 'x64', startedAt: ago(3000), listen: 'local', lanUrl: null, certFingerprint: null })
       case 'system/doctor': return json({ checks: [
         ...Object.entries({ config: 'agentbox', caddy: 'Edge proxy', iroh: 'iroh gateway', hermes: 'Ace', 'hermes-ui': 'Agentbox app', paseo: 'Coding agents', kasmvnc: 'Browser stream', chrome: 'Chrome' }).map(([id, label]) => ({ id: `service.${id}`, level: 'ok', message: ok(label) })),
         { id: 'network.exposure', level: 'ok', message: 'Only sshd face the network (TCP)' },
