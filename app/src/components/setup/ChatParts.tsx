@@ -54,7 +54,8 @@ export const Mine = ({ text }: { text: string }) => (
   <View className={cn('max-w-[85%] self-end rounded-2xl rounded-br-md bg-secondary px-4 py-2.5', RISE)}><Text className="text-touch" selectable>{text}</Text></View>
 )
 
-export type Behind = { ok: boolean; busy?: boolean; text: string }
+/** `short`: the same where the step's name stands above it. */
+export type Behind = { ok: boolean; busy?: boolean; text: string; short?: string }
 export const BehindIcon = ({ ok, busy }: Behind) => (busy ? <Spinner /> : <Icon as={ok ? Check : Clock} size={16} tone={ok ? 'success' : 'muted-foreground'} />)
 
 export function DoneRow({ id, name, state, onChange }: { id: string; name: string; state: Behind; onChange?: () => void }) {
