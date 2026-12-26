@@ -1,0 +1,280 @@
+// The demo's box setup (/demo?backend=…): what agentbox answers for the chat with Ace and its widgets, kept in memory.
+// ?setup=chat is a new box, ?setup=1 one with a few open parts, without it everything is set up.
+import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, Ssh, Workflow } from './box-api'
+import { lang } from './i18n'
+import type { Role } from './setup-roles'
+
+const L = (en: string, de: string) => (lang === 'de' ? de : en)
+const NOBODY = { name: '', roles: [] as string[], about: '', language: '', timezone: '' }
+const MARA = () => ({ name: 'Mara', roles: ['developer'], about: L('I run a small web agency.', 'Ich leite eine kleine Webagentur.'), language: L('English', 'German'), timezone: 'Europe/Vienna' })
+const MODELS = ['claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5']
+const CODE_ROLES = ['developer', 'custom']
+
+const hit = (id: string, name: string, summary = '', needsAuth = false): CatalogHit => ({ id, kind: id.split('.')[0] as CatalogHit['kind'], name, summary, needsAuth, reason: null, installed: false })
+const app = (id: string, name: string) => hit(`mcp.${id}`, name, '', true)
+const GOOGLE = [app('gmail', 'Gmail'), app('google-calendar', 'Google Calendar')]
+const BASE = () => [{ ...hit('skill.web-research', L('Web research', 'Recherche im Web')), reason: 'Part of every box' }]
+
+/** What the catalog suggests per kind of work: its services, skills and routines. */
+const WORK: Record<Role, () => { items: CatalogHit[]; routines: [name: string, prompt: string, repeat: Workflow['repeat'], time: string, day?: number][] }> = {
+  developer: () => ({
+    items: [
+      hit('skill.code-review', 'Code Review', L('Reads every change like a careful colleague.', 'Liest jede Änderung wie eine sorgfältige Kollegin.')),
+      hit('skill.test-first', L('Tests first', 'Tests zuerst'), L('Writes a test before it changes something.', 'Schreibt einen Test, bevor etwas geändert wird.')),
+      hit('skill.release-notes', 'Release Notes', L('Turns merged changes into notes people understand.', 'Macht aus Änderungen verständliche Neuigkeiten.')),
+      app('linear', 'Linear'),
+    ],
+    routines: [
+      [L('Open pull requests', 'Offene Pull Requests'), L('Shows what waits for your review.', 'Zeigt, was auf deine Prüfung wartet.'), 'weekdays', '08:30'],
+      [L('Outdated packages', 'Veraltete Pakete'), L('Looks for updates and security notes in your projects.', 'Sucht Updates und Sicherheitshinweise in deinen Projekten.'), 'weekly', '09:00'],
+    ],
+  }),
+  finance: () => ({
+    items: [
+      hit('skill.spreadsheets', L('Spreadsheets', 'Tabellen'), L('Builds and checks tables with formulas.', 'Baut und prüft Tabellen mit Formeln.')),
+      hit('skill.invoices', L('Invoices', 'Rechnungen'), L('Reads invoices and finds what looks odd.', 'Liest Rechnungen und findet Auffälliges.')),
+      ...GOOGLE, app('stripe', 'Stripe'),
+    ],
+    routines: [[L('Invoices that are due', 'Fällige Rechnungen'), L('Lists what has to be paid this week.', 'Listet, was diese Woche zu zahlen ist.'), 'weekly', '08:00']],
+  }),
+  'founder-ops': () => ({
+    items: [
+      hit('skill.competitors', L('Competitor research', 'Wettbewerber'), L('Compares offers and prices with sources.', 'Vergleicht Angebote und Preise mit Quellen.')),
+      hit('skill.meeting-prep', L('Meeting preparation', 'Termine vorbereiten'), L('Collects what you need to know before a meeting.', 'Sammelt, was du vor einem Termin wissen musst.')),
+      ...GOOGLE, app('notion', 'Notion'), app('slack', 'Slack'),
+    ],
+    routines: [
+      [L('Morning overview', 'Morgenüberblick'), L('Mails, meetings and what is new, on one page.', 'Mails, Termine und Neues auf einer Seite.'), 'weekdays', '07:30'],
+      [L('Week in review', 'Wochenrückblick'), L('What got done and what is open.', 'Was fertig wurde und was offen ist.'), 'weekly', '16:00', 5],
+    ],
+  }),
+  support: () => ({
+    items: [
+      hit('skill.friendly-replies', L('Friendly replies', 'Freundliche Antworten'), L('Writes clear and short answers.', 'Schreibt klare und kurze Antworten.')),
+      hit('skill.help-articles', L('Help articles', 'Hilfeartikel'), L('Turns a repeated question into an article.', 'Macht aus einer häufigen Frage einen Artikel.')),
+      ...GOOGLE, app('slack', 'Slack'), app('intercom', 'Intercom'),
+    ],
+    routines: [[L('Unanswered questions', 'Unbeantwortete Fragen'), L('Collects who still waits for an answer.', 'Sammelt, wer noch auf eine Antwort wartet.'), 'daily', '09:00']],
+  }),
+  'designer-marketer': () => ({
+    items: [
+      hit('skill.content-plan', L('Content plan', 'Redaktionsplan'), L('Plans posts with topic, text and picture.', 'Plant Beiträge mit Thema, Text und Bild.')),
+      hit('skill.brand-voice', L('Brand voice', 'Markenstimme'), L('Keeps every text sounding like you.', 'Lässt jeden Text nach dir klingen.')),
+      ...GOOGLE, app('notion', 'Notion'), app('canva', 'Canva'),
+    ],
+    routines: [[L('Ideas for posts', 'Ideen für Beiträge'), L('Three ideas from what is new in your field.', 'Drei Ideen aus den Neuigkeiten deiner Branche.'), 'weekly', '09:00']],
+  }),
+  personal: () => ({
+    items: [
+      hit('skill.trip-planning', L('Trip planning', 'Reisen planen'), L('Plans trips with times, places and costs.', 'Plant Reisen mit Zeiten, Orten und Kosten.')),
+      hit('skill.recipes', L('Recipes', 'Rezepte'), L('Plans meals and writes the shopping list.', 'Plant Mahlzeiten und schreibt die Einkaufsliste.')),
+      ...GOOGLE, app('todoist', 'Todoist'),
+    ],
+    routines: [[L('What is on today', 'Was heute ansteht'), L('Meetings, weather and your list for the day.', 'Termine, Wetter und deine Liste für den Tag.'), 'daily', '07:30']],
+  }),
+}
+const workOf = (roles: string[]) => roles.flatMap((r) => (r in WORK ? [WORK[r as Role]()] : []))
+
+const REPOS = () => [
+  { fullName: 'mara/webshop', description: L('Shop with checkout', 'Shop mit Kasse'), pushedAt: '2026-12-20T10:00:00Z', private: true },
+  { fullName: 'mara/website', description: L('Our own website', 'Unsere eigene Website'), pushedAt: '2026-12-11T10:00:00Z', private: false },
+  { fullName: 'mara/notes', description: null, pushedAt: '2026-10-02T10:00:00Z', private: true },
+]
+const none = (): Selection => ({ skills: [], mcps: [], clis: [] })
+const LISTS = { skill: 'skills', mcp: 'mcps', cli: 'clis' } as const
+const listOf = (id: string) => LISTS[id.split('.')[0] as keyof typeof LISTS]
+
+type Flow = LoginFlow & { doneAt?: number; finish: () => void }
+type Reply = { status: number; body: unknown }
+
+export class DemoBox {
+  private onboarding: Onboarding
+  private ai: AiStatus
+  private readyAt = 0
+  private flows = new Map<string, Flow>()
+  private clis: Cli[]
+  private ssh: Ssh = { publicKey: null, registered: { 'github.com': false, 'gitlab.com': false, 'bitbucket.org': false } }
+  private cloned: { fullName: string; host: string }[] = []
+  private runs = new Map<string, number>()
+  private installed = none()
+  private connected: string[] = []
+  private install: { id: string; ids: string[]; startedAt: number } | null = null
+  private routines = new Map<string, Workflow>()
+  private devices: BoxDevice[] = []
+  private pairedAt = 0
+  private guide: GuideItem[] = []
+  private answerAt = 0
+  private count = 0
+
+  constructor(setup?: string) {
+    const fresh = setup === 'chat'
+    const all = setup === undefined
+    this.onboarding = {
+      ...(fresh ? NOBODY : MARA()), later: [], dismissed: [], selection: none(), introSeen: !fresh, finishedAt: fresh ? null : '2026-12-01T09:00:00Z',
+      completed: fresh ? [] : ['ai', 'role', 'toolkit', 'soul', ...(all ? ['repos', 'accounts', 'browser'] as BoxStep[] : [])],
+    }
+    this.ai = {
+      accounts: [], apiKeys: (['anthropic', 'openai', 'openrouter'] as const).map((provider) => ({ provider, set: false, last4: null })),
+      hermes: { source: 'none', provider: null, model: null, ready: false, message: null }, models: { anthropic: MODELS }, planForAce: 'shared',
+    }
+    this.clis = (['gh', 'glab'] as const).map((id) => ({ id, installed: true, authed: false, user: null, host: id === 'gh' ? 'github.com' : 'gitlab.com', flow: null }))
+    if (fresh) return
+    this.claude()
+    this.installed = { ...none(), skills: ['skill.code-review', 'skill.web-research'] }
+    const [name, prompt, repeat, time] = WORK.developer().routines[0]
+    this.routines.set(name, { name, prompt, repeat, time, active: true })
+    if (!all) return
+    this.signedIn('gh')
+    this.cloned = [{ fullName: 'mara/webshop', host: 'github.com' }]
+    this.connected = ['mcp.linear']
+    this.devices = [{ id: 'd1', name: 'iPhone' }]
+  }
+
+  private claude() {
+    this.ai.accounts = [{ slug: 'claude', label: 'Claude', status: 'ready', email: 'mara@example.com', message: null, isDefault: true }]
+    this.ai.hermes = { source: 'claude-account', provider: 'anthropic', model: MODELS[0], ready: true, message: null }
+  }
+  private signedIn(id: Cli['id']) {
+    const cli = this.clis.find((c) => c.id === id)!
+    Object.assign(cli, { authed: true, user: 'mara', flow: null })
+    this.ssh = { publicKey: 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoDemoDemo agentbox', registered: { ...this.ssh.registered, [cli.host]: true } }
+  }
+  private flow(url: string, patch: Partial<Flow>, finish: () => void): LoginFlow {
+    const flowId = `flow-${++this.count}`
+    this.flows.set(flowId, { flowId, url, code: null, needsPaste: false, state: 'waiting', message: null, user: null, finish, ...patch })
+    return this.readFlow(flowId)!
+  }
+  private readFlow(id: string): LoginFlow | null {
+    const f = this.flows.get(id)
+    if (!f) return null
+    if (f.state === 'waiting' && f.doneAt && Date.now() > f.doneAt) { f.state = 'done'; f.finish() }
+    const { doneAt: _, finish: __, ...flow } = f
+    return flow
+  }
+  /** Installs what is due: one item every 0.7 s. */
+  private toolkit() {
+    if (this.install) {
+      const { id, ids, startedAt } = this.install
+      const done = Math.min(ids.length, Math.floor((Date.now() - startedAt) / 700))
+      for (const x of ids.slice(0, done)) this.installed[listOf(x)] = [...new Set([...this.installed[listOf(x)], x])]
+      if (done === ids.length) this.install = null
+      else return { selection: this.onboarding.selection, installed: this.installed, connected: this.connected, issues: [], run: { id, done, total: ids.length, current: null } }
+    }
+    return { selection: this.onboarding.selection, installed: this.installed, connected: this.connected, issues: [], run: null }
+  }
+  private areas(): SetupArea[] {
+    const o = this.onboarding
+    const items = workOf(Object.keys(WORK)).flatMap((w) => w.items)
+    const nameOf = (id: string) => items.find((i) => i.id === id)?.name ?? BASE().find((i) => i.id === id)?.name ?? id
+    const { installed } = this.toolkit()
+    this.pair()
+    const signedIn = this.clis.filter((c) => c.authed).map((c) => `${c.id === 'gh' ? 'GitHub' : 'GitLab'} @${c.user}`)
+    if (this.ssh.registered['bitbucket.org']) signedIn.push('Bitbucket')
+    const names: Record<SetupId, string[]> = {
+      ai: this.ai.hermes.model ? [this.ai.hermes.model] : [], you: o.name ? [o.name] : [], repos: [...signedIn, ...this.cloned.map((r) => r.fullName)],
+      accounts: this.connected.map(nameOf), toolkit: installed.skills.map(nameOf), soul: [], routines: [...this.routines.keys()], browser: [], devices: this.devices.map((d) => d.name),
+    }
+    const saved = (step: BoxStep) => o.completed.includes(step)
+    const done: Record<SetupId, boolean> = {
+      ai: this.ai.hermes.ready, you: saved('role'), repos: !!names.repos.length, accounts: !!names.accounts.length, toolkit: !!installed.skills.length || saved('toolkit'),
+      soul: saved('soul'), routines: !!this.routines.size, browser: saved('browser'), devices: !!this.devices.length,
+    }
+    return (Object.keys(done) as SetupId[]).map((id) => ({
+      id, done: done[id], names: names[id], later: !done[id] && o.later.includes(id),
+      card: !done[id] && !o.dismissed.includes(id) && (id !== 'repos' || !o.roles.length || o.roles.some((r) => CODE_ROLES.includes(r))),
+    }))
+  }
+  private pair() {
+    if (this.pairedAt && Date.now() > this.pairedAt) { this.pairedAt = 0; this.devices.push({ id: `d${++this.count}`, name: 'iPhone' }) }
+  }
+  private talk() {
+    if (this.answerAt && Date.now() > this.answerAt) {
+      this.answerAt = 0
+      this.guide.push({ id: `g${++this.count}`, kind: 'assistant', text: L('In the demo I only know a few answers. With your own Agentbox I answer right here.', 'In der Demo kenne ich nur wenige Antworten. Mit deiner eigenen Agentbox antworte ich dir genau hier.') })
+    }
+    return { items: [...this.guide], busy: !!this.answerAt, restarting: false }
+  }
+
+  /** `params`: the query, whose `data` holds a read's input. */
+  handle(path: string, body: Record<string, unknown> | null, params: URLSearchParams): Reply | null {
+    const input = ((body?.json ?? JSON.parse(params.get('data') ?? '{}').json) || {}) as Record<string, unknown>
+    const json = (answer: unknown): Reply => ({ status: 200, body: { json: answer } })
+    const bad = (message: string): Reply => ({ status: 400, body: { json: { code: 'BAD_REQUEST', message } } })
+    const ok = () => json({ ok: true })
+    const o = this.onboarding
+    switch (path.replace('/api/box/', '')) {
+      case 'setup': return json(this.areas())
+      case 'setup/dismiss': o.dismissed = [...o.dismissed, input.id as SetupId]; return ok()
+      case 'onboarding/get': return json(o)
+      case 'onboarding/save': {
+        const { completed = [], later = [], ...rest } = input as Partial<Onboarding>
+        this.onboarding = { ...o, ...rest, completed: [...new Set([...o.completed, ...completed])], later: [...new Set([...o.later, ...later])] }
+        return json(this.onboarding)
+      }
+      case 'onboarding/complete': o.finishedAt = new Date().toISOString(); return json({ redirect: '/hermes/' })
+      case 'guide/start': case 'guide/get': return json(this.talk())
+      case 'guide/send': this.guide.push({ id: `g${++this.count}`, kind: 'user', text: String(input.text) }); this.answerAt = Date.now() + 1200; return json(this.talk())
+      case 'ai': return json({ connected: this.ai.hermes.source !== 'none', ready: this.ai.hermes.ready && Date.now() > this.readyAt })
+      case 'ai/status': return json(this.ai)
+      case 'ai/probe': return json({ ok: true, message: null })
+      case 'ai/accountLoginStart': return json(this.flow('https://auth.example.com/claude', { needsPaste: true }, () => { this.claude(); this.readyAt = Date.now() + 1500 }))
+      case 'ai/accountLoginFinish': {
+        const f = this.flows.get(String(input.flowId))
+        if (!f) return { status: 404, body: { json: { code: 'NOT_FOUND', message: 'Unknown flow' } } }
+        if (/wrong|falsch/.test(String(input.code))) Object.assign(f, { state: 'error', message: 'Invalid code' })
+        else f.doneAt = 1
+        return json(this.readFlow(f.flowId))
+      }
+      case 'ai/setApiKey': {
+        const key = String(input.key)
+        if (key.includes('invalid')) return bad(L('The provider refused this key.', 'Der Anbieter hat diesen Schlüssel abgelehnt.'))
+        const provider = input.provider as AiStatus['apiKeys'][number]['provider']
+        this.ai.apiKeys = this.ai.apiKeys.map((k) => (k.provider === provider ? { provider, set: true, last4: key.slice(-4) } : k))
+        this.ai.hermes = { source: 'api-key', provider, model: MODELS[0], ready: true, message: null }
+        return json(this.ai)
+      }
+      case 'ai/setHermesModel': this.ai.hermes.model = String(input.model); return json(this.ai)
+      case 'flows/get': { const f = this.readFlow(String(input.flowId)); return f ? json(f) : { status: 404, body: { json: { code: 'NOT_FOUND', message: 'Unknown flow' } } } }
+      case 'flows/cancel': { const f = this.flows.get(String(input.flowId)); if (f) f.state = 'cancelled'; for (const c of this.clis) if (c.flow?.flowId === input.flowId) c.flow = null; return ok() }
+      case 'clis/status': return json(this.clis)
+      case 'clis/authStart': {
+        const cli = this.clis.find((c) => c.id === input.cli)!
+        cli.flow = this.flow(`https://auth.example.com/${cli.id}`, { code: 'DEMO-1234', doneAt: Date.now() + 3000 }, () => this.signedIn(cli.id))
+        return json(cli.flow)
+      }
+      case 'ssh/status': return json(this.ssh)
+      case 'ssh/generate': this.ssh = { ...this.ssh, publicKey: this.ssh.publicKey ?? 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDemoDemoDemo agentbox' }; return json(this.ssh)
+      case 'ssh/register': case 'ssh/check': this.ssh = { ...this.ssh, registered: { ...this.ssh.registered, [String(input.host)]: true } }; return json(this.ssh)
+      case 'repos/list': return json(REPOS().map((r) => ({ ...r, sshUrl: `git@${input.host}:${r.fullName}.git`, cloned: this.cloned.some((c) => c.fullName === r.fullName && c.host === input.host) })))
+      case 'repos/local': return json(this.cloned)
+      case 'repos/clone': {
+        for (const url of input.repos as string[]) { const [, host, fullName] = url.match(/@([^:]+):(.+)\.git$/)!; this.cloned.push({ host, fullName }) }
+        const id = `clone-${++this.count}`
+        this.runs.set(id, Date.now() + 2000)
+        return json({ id, status: 'running' } satisfies Run)
+      }
+      // The list and the log of the box's work are the settings' (demo-box-settings.ts).
+      case 'runs/get': { const until = this.runs.get(String(input.id)); return until ? json({ id: input.id, status: Date.now() < until ? 'running' : 'succeeded' }) : null }
+      case 'catalog/suggest': {
+        const items = [...BASE(), ...workOf(input.roles as string[]).flatMap((w) => w.items)]
+        const of = (kind: string) => items.filter((i) => i.kind === kind && !i.needsAuth).map((i) => i.id)
+        return json({ selection: { skills: of('skill'), mcps: of('mcp'), clis: of('cli') }, items })
+      }
+      case 'toolkit/get': return json(this.toolkit())
+      case 'toolkit/apply': {
+        for (const id of (input.remove as string[] | undefined) ?? []) this.installed[listOf(id)] = this.installed[listOf(id)].filter((x) => x !== id)
+        this.install = { id: `install-${++this.count}`, ids: (input.add as string[] | undefined) ?? [], startedAt: Date.now() }
+        return json({ id: this.install.id, status: 'running' } satisfies Run)
+      }
+      case 'toolkit/connect': { const id = String(input.id); return json(this.flow('https://auth.example.com/app', { doneAt: Date.now() + 3000 }, () => { this.connected.push(id) })) }
+      case 'browser/status': return json({ running: true, locked: false, path: '/browser/' })
+      case 'browser/open': case 'browser/setLock': return ok()
+      case 'workflows/list': return json(workOf(o.roles).flatMap((w) => w.routines).map(([name, prompt, repeat, time, day]) => this.routines.get(name) ?? { name, prompt, repeat, time, day, active: false }))
+      case 'workflows/start': this.routines.set(String(input.name), { ...(input as Omit<Workflow, 'active'>), active: true }); return ok()
+      case 'workflows/stop': this.routines.delete(String(input.name)); return ok()
+      case 'devices/list': this.pair(); return json(this.devices)
+      case 'devices/pairStart': this.pairedAt = Date.now() + 6000; return json({ code: 'DEMO1234', expiresAt: new Date(Date.now() + 600_000).toISOString(), pwaLink: 'https://app.example.com/#iroh=demo&pair=DEMO1234&base=/hermes' })
+    }
+    return null
+  }
+}

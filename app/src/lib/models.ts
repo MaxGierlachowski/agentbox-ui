@@ -42,3 +42,9 @@ export function pickerRows(options: ModelOptions, { withDefault = true }: { with
 
 /** Options worth a picker: at least one provider with models (else the dialog stays as it was). */
 export const usableOptions = (options: ModelOptions | null | undefined): ModelOptions | null => (options?.providers?.length ? options : null)
+
+/** "claude-opus-5-20260101" → "Claude Opus 5"; other names stay as the provider writes them. */
+export function modelName(id: string) {
+  const m = id.match(/^(?:anthropic\/)?claude-([a-z]+)-(\d+)(?:[-.](\d{1,2}))?(?:-\d{8})?$/)
+  return m ? `Claude ${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? `.${m[3]}` : ''}` : id
+}

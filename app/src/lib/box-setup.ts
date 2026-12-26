@@ -1,27 +1,35 @@
-// What is still open in the box's setup (agentbox: /api/box/setup). Each open part that fits the owner's work waits
-// as a card in the board's first column (components/setup/SetupCards.tsx) until it is done or put away.
+// The box's setup (agentbox: /api/box/setup and /api/box/onboarding), the same on every device: which parts are done,
+// left for later or still open. Each open part that fits the owner's work waits as a card in the board's first
+// column (components/setup/SetupCards.tsx) until it is done or put away. The chat with Ace (app/setup.tsx) and every
+// place that finishes a part call loadSetup(), so it is gone everywhere at once.
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_PROJECT } from '@shared/types'
-import { api, currentTarget } from '@/lib/connection'
+import { boxGet, boxPost, type Onboarding, type SetupArea, type SetupId } from '@/lib/box-api'
+import { currentTarget } from '@/lib/connection'
 import { useStore } from '@/lib/store'
 
-export type SetupId = 'ai' | 'repos' | 'accounts' | 'toolkit' | 'soul' | 'browser' | 'devices'
-type Area = { id: SetupId; card: boolean }
+export type { SetupId }
+/** A newer box may name parts this app has no card or step for: they are left out. */
+export const SETUP_IDS: SetupId[] = ['ai', 'you', 'repos', 'accounts', 'toolkit', 'soul', 'routines', 'browser', 'devices']
 
-let cards: SetupId[] = []
+/** `onboarding` is null on a box from before the setup in the app. */
+export type Setup = { areas: SetupArea[]; onboarding: Onboarding | null }
+
+const NONE: SetupId[] = []
+let setup: Setup | null = null
+let cards = NONE
 let open: SetupId | null = null
 const listeners = new Set<() => void>()
 const changed = () => listeners.forEach((l) => l())
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l) } }
-const NONE: SetupId[] = []
-// A newer box names parts this app has no card for yet (components/setup/SetupCards.tsx).
-const WITH_CARD: SetupId[] = ['ai', 'repos', 'accounts', 'toolkit', 'soul', 'browser', 'devices']
 
+/** The state of the whole setup; null until it is loaded. */
+export const useSetup = () => useSyncExternalStore(subscribe, () => setup)
 /** The open parts as cards: on the default project's board, not among filtered cards. */
 export function useSetupCards() {
   const list = useSyncExternalStore(subscribe, () => cards)
   const shown = useStore((s) => s.project === DEFAULT_PROJECT && !s.labelFilter.length)
-  return shown ? list.filter((id) => WITH_CARD.includes(id)) : NONE
+  return shown ? list : NONE
 }
 /** The same parts for Settings, whatever the board shows. */
 export const useOpenSetups = () => useSyncExternalStore(subscribe, () => cards)
@@ -29,23 +37,37 @@ export const useOpenSetups = () => useSyncExternalStore(subscribe, () => cards)
 export const useOpenSetup = () => useSyncExternalStore(subscribe, () => open)
 export const showSetup = (id: SetupId | null) => { open = id; changed() }
 
-// Apps built before this break on parts they do not know, so the box names its newer ones only when asked for all.
-const ALL = encodeURIComponent('{"json":{"all":true}}')
-
-export async function loadSetup() {
+/** Null when the box has no such setup, or cannot be reached. */
+export async function loadSetup(): Promise<Setup | null> {
   // A box before this feature answers 404.
-  const areas = await api<{ json: Area[] }>(`/api/box/setup?data=${ALL}`).then((r) => r.json, () => null)
-  if (areas) { cards = areas.filter((a) => a.card).map((a) => a.id); changed() }
+  const [areas, onboarding] = await Promise.all([
+    // Apps built before this break on parts they do not know, so the box names its newer ones only when asked for all.
+    boxGet<SetupArea[]>('setup', { all: true }).catch(() => null),
+    boxGet<Onboarding>('onboarding/get').catch(() => null),
+  ])
+  if (!areas) return null
+  setup = { areas: areas.filter((a) => SETUP_IDS.includes(a.id)), onboarding }
+  cards = setup.areas.filter((a) => a.card).map((a) => a.id)
+  changed()
+  return setup
 }
 export function clearSetup() {
+  setup = null
   cards = NONE
   open = null
   changed()
 }
+/** Saves answers or progress. `completed` and `later` are added to what the box knows. */
+export async function saveSetup(patch: Partial<Onboarding>) {
+  await boxPost<Onboarding>('onboarding/save', patch)
+  await loadSetup()
+}
+/** "I don't need this": its card is gone on every device; the settings still have it. */
 export async function dismissSetup(id: SetupId) {
-  await api('/api/box/setup/dismiss', { method: 'POST', json: { json: { id } } })
+  await boxPost('setup/dismiss', { id })
   cards = cards.filter((c) => c !== id)
   showSetup(null)
+  loadSetup()
 }
 
 /** Only a page served by the box shares its address with the box's setup. */
