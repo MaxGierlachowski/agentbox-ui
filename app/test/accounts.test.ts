@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { accountAddress, accountId, accountOf, upsertAccount, withAccount } from '../src/lib/accounts.ts'
+import { isDefaultName, accountAddress, accountId, accountOf, upsertAccount, withAccount } from '../src/lib/accounts.ts'
 import { parseTarget } from '../src/lib/notify-target.ts'
 
 const A = 'a'.repeat(64)
@@ -33,4 +33,9 @@ test('a notification carries its account, and its route stays the same', () => {
   assert.equal(accountOf(url), accountId({ endpointId: A }))
   assert.deepEqual(parseTarget(url), parseTarget('#/board/chat-1'))
   assert.equal(accountOf('#/board/chat-1'), null)
+})
+
+test('a name nobody picked gives way to the name of the box', () => {
+  for (const name of [undefined, '', 'Agentbox', 'Agentbox 2']) assert.equal(isDefaultName(name), true, name)
+  for (const name of ['Arbeit', 'Agentbox Büro']) assert.equal(isDefaultName(name), false, name)
 })

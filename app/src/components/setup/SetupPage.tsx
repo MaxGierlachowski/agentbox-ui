@@ -2,7 +2,6 @@
 import { useEffect, useState } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { ArrowRight, Check, ChevronDown, Clock, ShieldCheck, Sparkles } from 'lucide-react-native'
-import { SECTION_OF } from '@/components/settings/Overview'
 import { ScreenHeader } from '@/components/settings/parts'
 import { sectionLabel } from '@/components/settings/sections'
 import { Button } from '@/components/ui/button'
@@ -12,12 +11,16 @@ import { Text } from '@/components/ui/text'
 import { errorText } from '@/lib/box-api'
 import { dismissSetup, loadSetup, saveSetup, showSetup, type Setup, type SetupId } from '@/lib/box-setup'
 import { t } from '@/lib/i18n'
+import type { BuiltinSettingsSection } from '@/lib/nav'
 import { stepResult } from '@/lib/setup-lines'
 import { toast } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { RISE } from './kit'
 import { partOf } from './parts'
 import { SETUP_WIDGETS } from './widgets'
+
+/** Where in Settings each part is found later. */
+const SECTION_OF: Record<SetupId, BuiltinSettingsSection> = { ai: 'ai', you: 'bot', repos: 'code', accounts: 'apps', toolkit: 'skills', soul: 'bot', routines: 'automations', browser: 'browser', devices: 'devices' }
 
 export function SetupPage({ id, setup, onClose }: { id: SetupId; setup: Setup; onClose: () => void }) {
   const part = partOf(id)
@@ -40,7 +43,7 @@ export function SetupPage({ id, setup, onClose }: { id: SetupId; setup: Setup; o
     setBusy(true)
     try {
       await dismissSetup(id)
-      toast(t('Die Karte ist weg. In den Einstellungen findest du es weiter unter {section}.', { section: sectionLabel(SECTION_OF[id]!) }))
+      toast(t('Die Karte ist weg. In den Einstellungen findest du es weiter unter {section}.', { section: sectionLabel(SECTION_OF[id]) }))
       onClose()
     } catch (e) { toast(errorText(e), 'error'); setBusy(false) }
   }

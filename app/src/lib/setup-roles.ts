@@ -15,7 +15,14 @@ export const ROLES: { id: Role; label: string; words: RegExp }[] = [
   { id: 'personal', label: 'Privates', words: /privat|personal|zuhause|zu hause|\bhome\b|famil|haushalt|household|studi|student|reise|travel/i },
 ]
 export const roleIn = (text: string) => ROLES.find((r) => r.words.test(text))?.id
-export const roleOf = (o: Onboarding | null) => ROLES.find((r) => o?.roles.includes(r.id))?.id
+/** Kinds of work the box knows too: from templates and older setups, to pick in the settings. */
+export const MORE_ROLES = [{ id: 'manager', label: 'Teamleitung' }, { id: 'data', label: 'Daten und Analysen' }, { id: 'devops', label: 'Server und Betrieb' }]
+
+/** The box keeps several; what Ace is used for most is the first one the setup knows, `custom` for own words. */
+export const mainRole = (roles: string[] = []) => roles.find((id): id is Role | 'custom' => id === 'custom' || ROLES.some((r) => r.id === id))
+export const roleOf = (o: Onboarding | null) => { const main = mainRole(o?.roles); return main === 'custom' ? undefined : main }
+/** Another answer to "most" takes the place of the one before it; all others stay. */
+export const withMainRole = (roles: string[], role: Role | 'custom') => [role, ...roles.filter((id) => id !== role && (roles.includes(role) || id !== mainRole(roles)))]
 
 /** Someone who writes software is asked for their code, everybody else for their apps. */
 export const chatSteps = (o: Onboarding | null): SetupId[] => ['ai', 'you', roleOf(o) === 'developer' ? 'repos' : 'accounts', 'toolkit', 'routines', 'devices']

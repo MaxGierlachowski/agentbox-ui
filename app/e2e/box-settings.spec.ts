@@ -11,7 +11,7 @@ async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
   const box = {
     rules: ['Keep answers short.'],
     markdown: '# Who you are\nYou are Ace.\n',
-    you: { name: '', about: '', language: 'German', timezone: 'Europe/Berlin' } as Record<string, unknown>,
+    you: { name: '', roles: ['finance', 'data'], about: '', language: 'German', timezone: 'Europe/Berlin' } as Record<string, unknown>,
     password: 'old password here',
     devices: [{ id: 'laptop', name: 'Laptop', createdAt: '2026-12-01T10:00:00.000Z', lastSeenAt: null }, { id: 'phone', name: 'iPhone', createdAt: '2026-12-02T10:00:00.000Z', lastSeenAt: '2026-12-20T10:00:00.000Z' }],
     checks: [{ id: 'service.chrome', level: 'fail', message: 'Chrome: inactive' }, { id: 'network.exposure', level: 'ok', message: 'Only sshd face the network (TCP)' }],
@@ -70,14 +70,15 @@ async function openSection(page: Page, section: string) {
   return page.getByTestId(`settings-section-${section}`)
 }
 
-test('parts of the setup this app has no card for do not break the board; Settings lead to the ones it knows', async ({ page }) => {
+test('parts of the setup this app has no card for do not break the board; Settings show the ones it knows, and the name of the box', async ({ page }) => {
   await selfHosted(page)
   await page.goto('/')
   await expect(page.getByTestId('setup-cards').getByRole('button')).toHaveCount(2)
   await openSection(page, 'overview')
+  await expect(page.getByTestId('settings-box')).toContainText('home')
   await expect(page.getByTestId('open-step-repos')).toBeVisible()
   await page.getByTestId('open-step-you').click()
-  await expect(page.getByTestId('work-you')).toBeVisible()
+  await expect(page.getByTestId('setup-page-you')).toBeVisible()
 })
 
 test('K5: rules, instructions and what Ace knows about the owner stay after a reload', async ({ page }) => {
@@ -104,18 +105,25 @@ test('K5: rules, instructions and what Ace knows about the owner stay after a re
 
   await page.getByTestId('you-name').fill('Mara')
   await page.getByTestId('you-name').blur()
+  const role = (id: string) => page.getByTestId(`you-role-${id}`)
+  for (const id of ['finance', 'data']) await expect(role(id)).toBeChecked()
+  await role('developer').click()
+  await role('finance').click()
+  await expect.poll(() => box.you.roles).toEqual(['data', 'developer'])
   await page.getByTestId('you-about').fill('Webagentur')
   await page.getByTestId('you-about').blur()
   await page.getByTestId('you-language').click()
   await page.getByRole('menuitem', { name: 'Italienisch' }).click()
   await page.getByTestId('you-timezone').click()
   await page.getByRole('menuitem', { name: 'Asia/Tokyo' }).click()
-  await expect.poll(() => box.you).toEqual({ name: 'Mara', about: 'Webagentur', language: 'Italian', timezone: 'Asia/Tokyo' })
+  await expect.poll(() => box.you).toEqual({ name: 'Mara', roles: ['data', 'developer'], about: 'Webagentur', language: 'Italian', timezone: 'Asia/Tokyo' })
 
   await openSection(page, 'bot')
   await expect(rules).toHaveCount(2)
   await expect(rules.nth(0)).toHaveValue('Antworte in ganzen Sätzen')
   await expect(page.getByTestId('you-name')).toHaveValue('Mara')
+  for (const id of ['data', 'developer']) await expect(role(id)).toBeChecked()
+  await expect(role('finance')).not.toBeChecked()
   await expect(page.getByTestId('you-about')).toHaveValue('Webagentur')
   await expect(page.getByTestId('you-language')).toContainText('Italienisch')
   await expect(page.getByTestId('you-timezone')).toContainText('Asia/Tokyo')
@@ -123,6 +131,15 @@ test('K5: rules, instructions and what Ace knows about the owner stay after a re
   await expect(page.getByTestId('work-instructions-text')).toHaveValue('# My own text')
   await page.getByTestId('work-instructions-reset').click()
   await expect(page.getByTestId('work-instructions-text')).toHaveValue('# Fresh\n')
+})
+
+test('answering what Ace is used for most in the setup keeps the other kinds of work', async ({ page }) => {
+  const box = await selfHosted(page)
+  await page.goto('/step/you')
+  await expect(page.getByTestId('role-finance')).toBeChecked()
+  await page.getByTestId('role-support').click()
+  await page.getByTestId('step-action').click()
+  await expect.poll(() => box.you.roles).toEqual(['support', 'data'])
 })
 
 test('K7: the owner of a self-hosted box changes the password; a wrong one says so', async ({ page }) => {

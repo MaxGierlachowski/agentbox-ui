@@ -54,6 +54,7 @@ export const SETTINGS: Record<string, string> = {
   'Dein Name': 'Your name',
   'Wie soll {name} dich nennen?': 'What should {name} call you?',
   'Was du machst': 'What you do',
+  'Wofür du {name} nutzt': 'What you use {name} for',
   'z. B. „Ich leite eine kleine Webagentur und betreue zwölf Kunden.“': 'e.g. “I run a small web agency and look after twelve customers.”',
   'Sprache': 'Language',
   'In dieser Sprache antwortet {name}': '{name} answers in this language',
