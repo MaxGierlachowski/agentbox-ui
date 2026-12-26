@@ -343,7 +343,7 @@ export function SystemBotSection() {
         })}
       </SettingsGroup>
 
-      <SettingsGroup title={t('Deine Regeln')} description={t('Kommen zu den Grundregeln dazu: deine eigenen und die, die {name} aus deinem Feedback ableitet. „Stumm“-Regeln entstehen aus „Nein“ oder „brauchst du mir nicht melden“: ähnliche Ereignisse bleiben dann still. Bearbeite oder lösche, was nicht stimmt.', { name: bot.name })} testID="bot-rules">
+      <SettingsGroup title={t('Regeln für Meldungen')} description={t('Kommen zu den Grundregeln dazu: deine eigenen und die, die {name} aus deinem Feedback ableitet. „Stumm“-Regeln entstehen aus „Nein“ oder „brauchst du mir nicht melden“: ähnliche Ereignisse bleiben dann still. Bearbeite oder lösche, was nicht stimmt.', { name: bot.name })} testID="bot-rules">
         {rules.map((r) => (
           <SettingRow key={r.id} testID={`bot-rule-row-${r.id}`} label={<TextField label={t('Regel')} value={r.text} onSave={(text) => editRule(r.id, text)} className="flex-1" testID={`bot-rule-${r.id}`} />} description={[r.match ? t('stumm') : '', ruleOrigin(r, bot.name), relTime(r.at / 1000)].filter(Boolean).join(' · ')}>
             {r.by === 'bot' && <Badge variant="info" size="sm"><Text>{t('gelernt')}</Text></Badge>}

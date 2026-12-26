@@ -1,20 +1,18 @@
 // Settings → Ace: his questions to hidden helpers in the log (ADR 0043) and the picker of his default project.
-import { useRef, useState, type ComponentRef } from 'react'
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
-import { Check, ChevronDown, ChevronRight, FolderKanban } from 'lucide-react-native'
+import { useState } from 'react'
+import { Pressable, View } from 'react-native'
+import { ChevronRight, FolderKanban } from 'lucide-react-native'
 import { DEFAULT_PROJECT, type BotAction, type BotConsult } from '@shared/types'
 import { Text } from '@/components/ui/text'
-import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
-import { BottomSheet, SheetItem, SheetTitle } from '@/components/ui/bottom-sheet'
 import { Markdown } from '@/components/Markdown'
 import { actionText } from '@/components/chat/BotPost'
 import { useStore } from '@/lib/store'
-import { openMenu } from '@/lib/menu'
 import { lang, relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
+import { OptionPicker } from './OptionPicker'
 
 const STATUS: Record<BotConsult['status'], { text: string; tone: 'muted' | 'info' | 'success' | 'warning' | 'danger' }> = {
   starting: { text: 'Läuft', tone: 'info' },
@@ -95,31 +93,7 @@ export function ConsultRow({ c, name, outcomeText }: { c: BotConsult; name: stri
 /** The project of what Ace creates without naming one; `missing`: the chosen one is archived or deleted. */
 export function BotProjectPicker({ value, missing, onChange }: { value: string; missing: boolean; onChange: (id: string) => void }) {
   const places = useStore((s) => s.places)
-  const ref = useRef<ComponentRef<typeof View>>(null)
-  const [sheet, setSheet] = useState(false)
-  const { height } = useWindowDimensions()
   if (!places) return null
-  const list = places.projects.map((p) => ({ ...p, name: p.id === DEFAULT_PROJECT ? t('Standard') : p.name }))
-  const current = missing ? null : list.find((p) => p.id === value)
-  const pick = (id: string) => { setSheet(false); if (id !== value) onChange(id) }
-  const open = () => {
-    if (!D) { setSheet(true); return }
-    ref.current?.measureInWindow((x, y, w, h) => openMenu(list.map((p) => ({ id: p.id, text: p.name, checked: p.id === current?.id, ...(p.folder ? { hint: p.folder } : {}) })), { x: x + w, y: y + h + 4, align: 'right', width: 280 }, pick))
-  }
-  return (
-    <View ref={ref} collapsable={false}>
-      <Button variant="outline" size="sm" onPress={open} accessibilityRole="combobox" aria-expanded={sheet} accessibilityLabel={t('Projekt')} className="max-w-60 justify-between" testID="bot-project">
-        <Text className="shrink" numberOfLines={1}>{current?.name || t('Bitte wählen')}</Text>
-        <Icon as={ChevronDown} size={14} tone="muted-foreground" />
-      </Button>
-      {!D && (
-        <BottomSheet open={sheet} onClose={() => setSheet(false)} testID="bot-project-sheet">
-          <SheetTitle>{t('Projekt')}</SheetTitle>
-          <ScrollView style={{ maxHeight: height * 0.6 }} accessibilityRole="menu">
-            {list.map((p) => <SheetItem key={p.id} icon={p.id === current?.id ? Check : FolderKanban} label={p.name} hint={p.folder || undefined} selected={p.id === current?.id} onPress={() => pick(p.id)} testID={`bot-project-${p.id}`} />)}
-          </ScrollView>
-        </BottomSheet>
-      )}
-    </View>
-  )
+  const options = places.projects.map((p) => ({ id: p.id, name: p.id === DEFAULT_PROJECT ? t('Standard') : p.name, hint: p.folder || undefined }))
+  return <OptionPicker label={t('Projekt')} options={options} value={missing ? undefined : value} onChange={onChange} icon={FolderKanban} testID="bot-project" />
 }

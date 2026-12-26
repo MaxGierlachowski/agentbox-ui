@@ -17,6 +17,7 @@ import { DemoBot, demoAskedAgain, demoHelperRequest, demoLapsed } from './demo-b
 import { DemoAgents } from './demo-agents'
 import { DemoPlaces } from './demo-places'
 import { DemoDevices } from './demo-devices'
+import { DemoBoxSettings } from './demo-box-settings'
 import { pageOf } from './thread-window'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -278,7 +279,7 @@ function demoUsage(days: number): UsageView {
 // ---------- the stand-in backend ----------
 type Json = Record<string, unknown>
 const reply = (status: number, body: unknown) => {
-  const text = JSON.stringify(body)
+  const text = typeof body === 'string' ? body : JSON.stringify(body)
   return { status, ok: status >= 200 && status < 300, text: async () => text, cancel() {} }
 }
 
@@ -661,6 +662,7 @@ export class DemoBackend implements Backend {
   private backend?: string
   private boxUpdatedAt = 0
   private boxAuto = false
+  private boxSettings = new DemoBoxSettings((name, description) => { this.agents.handle('POST', '/api/hermes/profiles', { name, description }, () => {}) })
   private automations: Automation[] = [
     { id: 'r1', name: L('Morning overview', 'Morgenüberblick'), active: true, schedule: '0 8 * * 1-5', prompt: null, lastStatus: 'ok', lastError: null, nextRunAt: '2099-01-05T08:00:00+01:00' },
     { id: 'r2', name: L('Is the website up?', 'Website erreichbar?'), active: true, schedule: '*/15 * * * *', prompt: null, lastStatus: 'error', lastError: 'timeout', nextRunAt: '2099-01-01T12:15:00+01:00' },
@@ -743,6 +745,8 @@ export class DemoBackend implements Backend {
     if (p === '/api/box/setup' && this.setup) return reply(200, { json: this.setup.map((id) => ({ id, card: true })) })
     if (p === '/api/box/setup/dismiss' && this.setup) { const { id } = (body as { json: { id: string } }).json; this.setup = this.setup.filter((x) => x !== id); return reply(200, { json: { ok: true } }) }
     if (p === '/api/box/cloud' && this.backend) return reply(200, { json: DEMO_CLOUD })
+    const boxReply = this.backend && this.boxSettings.handle(p, body)
+    if (boxReply) return reply(boxReply.status, boxReply.body)
     if (p === '/api/box/ai') return reply(200, { json: { connected: true } })
     if (p === '/api/box/ideas') return reply(200, { json: { ideas: DEMO_IDEAS() } })
     if (p === '/api/box/update/start' && this.backend) { this.boxUpdatedAt = Date.now() + 3000; return reply(200, { json: { ok: true } }) }

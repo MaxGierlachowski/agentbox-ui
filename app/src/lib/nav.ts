@@ -20,7 +20,7 @@ export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?:
 /** Settings' sections; components/settings/sections.tsx groups them. Agentbox Cloud links to them by id. */
 export const SETTINGS_SECTIONS = [
   'overview', 'bot', 'memory', 'automations', 'agents', 'usage', 'ai', 'code', 'apps', 'skills', 'browser',
-  'general', 'accounts', 'board', 'projects', 'notifications', 'devices', 'connection', 'plugins', 'about',
+  'general', 'accounts', 'board', 'projects', 'notifications', 'devices', 'connection', 'plugins', 'data', 'health', 'about',
 ] as const
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]
 /** A section a running plugin adds (ADR 0041): `ext:<plugin>:<section>`. */

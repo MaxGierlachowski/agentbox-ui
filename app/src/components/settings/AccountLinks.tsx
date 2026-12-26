@@ -14,7 +14,7 @@ type Page = 'dashboard' | 'access' | 'billing' | 'account'
 type AccountPage = { page: Page; url: string; label: string; note: string; icon: LucideIcon }
 
 // Apple and Google do not let a phone app lead to a page where one buys something outside of it.
-const IN_APP = Platform.OS !== 'web'
+export const IN_APP = Platform.OS !== 'web'
 
 export function useAccountPages(): AccountPage[] {
   const links = useCloudLinks()
@@ -82,7 +82,7 @@ export function AccountHint({ section }: { section: string }) {
     connection: { text: t('Neustart, Stopp, Backups und Löschen der Box findest du in deinem Agentbox Konto.'), to: ['dashboard', 'billing'] },
     ai: { text: t('Das ist dein Konto bei Claude. Dein Konto bei Agentbox ist ein anderes.'), to: ['account'] },
   }
-  const hint = hints[section === 'about' ? 'connection' : section]
+  const hint = hints[section === 'about' || section === 'health' || section === 'data' ? 'connection' : section]
   const links = pages.filter((p) => hint?.to.includes(p.page))
   if (!links.length) return null
   return (

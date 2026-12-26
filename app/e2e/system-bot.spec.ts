@@ -122,7 +122,7 @@ test('0.12.0: Settings → Ace shows the built-in rules locked, the user rules o
   await expect(builtin).toContainText('Der Nutzer ist root')
   await expect(builtin).toContainText('Posten nur, wenn du handeln oder entscheiden musst')
   await expect(builtin.locator('input')).toHaveCount(0)
-  await expect(section.getByTestId('bot-rules')).toContainText('Deine Regeln')
+  await expect(section.getByTestId('bot-rules')).toContainText('Regeln für Meldungen')
   const actions = section.getByTestId('bot-actions')
   await expect(actions).toContainText('Cron-Job „Nightly report“: pausiert')
   await expect(actions).toContainText('vorher {"enabled":true,"state":"scheduled"} → jetzt {"enabled":false,"state":"paused"}')

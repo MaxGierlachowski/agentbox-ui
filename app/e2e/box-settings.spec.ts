@@ -1,0 +1,230 @@
+// The settings that live on the box (components/settings: AboutWork, SignInGroup, DataSection, HealthSection,
+// AgentIdeas): against a self-hosted box answered by the test, which keeps what the app saves over a reload, and in the demo.
+import { expect, test, type Page } from '@playwright/test'
+import APP from '../version.json' with { type: 'json' }
+
+declare const Buffer: { from(s: string): never }
+declare const process: { env: Record<string, string | undefined> }
+
+/** The app as a self-hosted box serves it; `box` is what the box keeps. */
+async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
+  const box = {
+    rules: ['Keep answers short.'],
+    markdown: '# Who you are\nYou are Ace.\n',
+    you: { name: '', about: '', language: 'German', timezone: 'Europe/Berlin' } as Record<string, unknown>,
+    password: 'old password here',
+    restored: '',
+    checks: [{ id: 'service.chrome', level: 'fail', message: 'Chrome: inactive' }, { id: 'network.exposure', level: 'ok', message: 'Only sshd face the network (TCP)' }],
+    ...over,
+  }
+  await page.addInitScript(() => localStorage.setItem('hk_onboarded', '1'))
+  await page.route((url) => !url.pathname.includes('.') && !url.pathname.startsWith('/api/'), async (route) => {
+    if (route.request().resourceType() !== 'document') return route.fallback()
+    const res = await route.fetch()
+    const config = `<meta name="agentbox-ui-config" content='{"base":"","auth":"proxy"}'>`
+    return route.fulfill({ response: res, body: (await res.text()).replace('</head>', `${config}</head>`) })
+  })
+  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
+    const { pathname } = new URL(route.request().url())
+    const input = () => (route.request().postDataJSON() as { json: Record<string, unknown> }).json
+    const json = (answer: unknown) => route.fulfill({ json: { json: answer } })
+    switch (pathname.replace('/api/', '')) {
+      case 'events': return route.fulfill({ headers: { 'content-type': 'text/event-stream' }, body: `event: hello\ndata: {"bootId":"b","build":null,"heartbeatMs":15000,"version":"${APP.version}","install":"agentbox"}\n\nevent: gateway\ndata: {"connected":true}\n\n` })
+      case 'sessions': return route.fulfill({ json: { sessions: [], nextCursor: null, gateway: true } })
+      case 'quick': return route.fulfill({ json: { items: [], nextCursor: null, profile: null, gateway: true } })
+      case 'inbox': return route.fulfill({ json: { open: [], items: [], unread: 0 } })
+      case 'plugins': return route.fulfill({ json: { plugins: [], viewVersion: 1, enabled: false } })
+      case 'box/cloud': case 'box/soul/templateUrl': return json(null)
+      case 'box/soul/rules': return json({ rules: box.rules })
+      case 'box/soul/saveRules': box.rules = input().rules as string[]; return json({ rules: box.rules })
+      case 'box/soul/get': return json({ markdown: box.markdown, generated: true })
+      case 'box/soul/save': box.markdown = input().markdown as string; return json({ markdown: box.markdown, generated: false })
+      case 'box/soul/regenerate': box.markdown = '# Fresh\n'; return json({ markdown: box.markdown, generated: true })
+      case 'box/onboarding/get': return json(box.you)
+      case 'box/onboarding/save': box.you = { ...box.you, ...input() }; return json(box.you)
+      case 'box/auth/me': return json({ hasPassword: true })
+      case 'box/auth/changePassword':
+        if (input().current !== box.password) return route.fulfill({ status: 400, json: { json: { code: 'BAD_REQUEST', message: 'The current password is wrong' } } })
+        box.password = input().next as string
+        return json({ ok: true })
+      case 'box/data/restore': box.restored = route.request().postData() ?? ''; return route.fulfill({ json: { failed: ['writer'] } })
+      case 'box/system/info': return json({ version: '0.1.0-rc.15', hostname: 'home', startedAt: '2026-12-01T10:00:00.000Z', lanUrl: 'https://192.168.1.50:8443', certFingerprint: 'AA:BB:CC' })
+      case 'box/system/doctor': return json({ checks: box.checks })
+      case 'box/runs/list': return json([])
+    }
+    return route.fulfill({ status: 404, json: { error: 'not found' } })
+  })
+  return box
+}
+
+async function openSection(page: Page, section: string) {
+  await page.goto('/')
+  await page.getByTestId('header-settings').click()
+  await page.getByTestId(`settings-nav-${section}`).click()
+  return page.getByTestId(`settings-section-${section}`)
+}
+
+test('K5: rules, instructions and what Ace knows about the owner stay after a reload', async ({ page }) => {
+  page.on('dialog', (d) => d.accept())
+  const box = await selfHosted(page)
+  await openSection(page, 'bot')
+  const rules = page.getByTestId('work-rule')
+  await expect(rules).toHaveCount(1)
+  await page.getByTestId('work-rule-new').fill('Immer per Du')
+  await page.getByTestId('work-rule-add').click()
+  await expect(rules).toHaveCount(2)
+  await page.getByTestId('work-rule-ideas').getByRole('button').first().click()
+  await expect(rules).toHaveCount(3)
+  await rules.nth(0).fill('Antworte in ganzen Sätzen')
+  await rules.nth(0).blur()
+  await expect.poll(() => box.rules).toEqual(['Antworte in ganzen Sätzen', 'Immer per Du', 'Antworte kurz und komm zum Punkt.'])
+  await page.getByTestId('work-rule-delete').nth(2).click()
+  await expect(rules).toHaveCount(2)
+
+  await page.getByTestId('work-instructions-open').click()
+  await page.getByTestId('work-instructions-text').fill('# My own text')
+  await page.getByTestId('work-instructions-save').click()
+  await expect.poll(() => box.markdown).toBe('# My own text')
+
+  await page.getByTestId('you-name').fill('Mara')
+  await page.getByTestId('you-name').blur()
+  await page.getByTestId('you-about').fill('Webagentur')
+  await page.getByTestId('you-about').blur()
+  await page.getByTestId('you-language').click()
+  await page.getByRole('menuitem', { name: 'Italienisch' }).click()
+  await page.getByTestId('you-timezone').click()
+  await page.getByRole('menuitem', { name: 'Asia/Tokyo' }).click()
+  await expect.poll(() => box.you).toEqual({ name: 'Mara', about: 'Webagentur', language: 'Italian', timezone: 'Asia/Tokyo' })
+
+  await openSection(page, 'bot')
+  await expect(rules).toHaveCount(2)
+  await expect(rules.nth(0)).toHaveValue('Antworte in ganzen Sätzen')
+  await expect(page.getByTestId('you-name')).toHaveValue('Mara')
+  await expect(page.getByTestId('you-about')).toHaveValue('Webagentur')
+  await expect(page.getByTestId('you-language')).toContainText('Italienisch')
+  await expect(page.getByTestId('you-timezone')).toContainText('Asia/Tokyo')
+  await page.getByTestId('work-instructions-open').click()
+  await expect(page.getByTestId('work-instructions-text')).toHaveValue('# My own text')
+  await page.getByTestId('work-instructions-reset').click()
+  await expect(page.getByTestId('work-instructions-text')).toHaveValue('# Fresh\n')
+})
+
+test('K7: the owner of a self-hosted box changes the password; a wrong one says so', async ({ page }) => {
+  const box = await selfHosted(page)
+  await openSection(page, 'about')
+  await page.getByTestId('password-open').click()
+  await page.getByTestId('password-current').fill('nope')
+  await page.getByTestId('password-next').fill('too short')
+  await expect(page.getByTestId('password-save')).toBeDisabled()
+  await page.getByTestId('password-next').fill('three little birds')
+  await page.getByTestId('password-save').click()
+  await expect(page.getByTestId('password-error')).toHaveText('The current password is wrong')
+  await page.getByTestId('password-current').fill('old password here')
+  await page.getByTestId('password-save').click()
+  await expect(page.getByTestId('sign-in')).toContainText('Dein Passwort ist geändert.')
+  expect(box.password).toBe('three little birds')
+})
+
+test('K9: data goes out as a file and comes back; without Agentbox Cloud there is no template', async ({ page }) => {
+  page.on('dialog', (d) => d.accept())
+  const box = await selfHosted(page)
+  await openSection(page, 'data')
+  const download = page.waitForEvent('download')
+  await page.getByTestId('data-download').click()
+  expect((await download).url()).toMatch(/\/api\/box\/data\/download$/)
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByTestId('data-restore-start').click()
+  await (await chooser).setFiles({ name: 'agentbox-home.tar.gz', mimeType: 'application/gzip', buffer: Buffer.from('archive') })
+  await expect(page.getByTestId('data-restore')).toContainText('nur diese Assistenten nicht: writer')
+  expect(box.restored).toBe('archive')
+  await expect(page.getByTestId('data-template')).toHaveCount(0)
+})
+
+test('K10: health names a problem in plain words, details on a tap, and checks again', async ({ page }) => {
+  const box = await selfHosted(page)
+  await openSection(page, 'health')
+  await expect(page.getByTestId('health-summary')).toContainText('Etwas braucht Aufmerksamkeit.')
+  const browser = page.getByTestId('health-service.chrome')
+  await expect(browser).toContainText('Browser der Box')
+  await expect(browser).not.toContainText('inactive')
+  await browser.getByRole('button').click()
+  await expect(browser).toContainText('Chrome: inactive')
+  await page.getByTestId('health-fingerprint').getByRole('button').click()
+  await expect(page.getByTestId('health-box')).toContainText('AA:BB:CC')
+  box.checks[0] = { id: 'service.chrome', level: 'ok', message: 'Chrome: healthy' }
+  await page.getByTestId('health-again').click()
+  await expect(page.getByTestId('health-summary')).toContainText('Alles läuft.')
+})
+
+test('a self-hosted box never mentions the Agentbox account', async ({ page }) => {
+  await selfHosted(page)
+  for (const section of ['overview', 'ai', 'bot', 'agents', 'usage', 'devices', 'connection', 'data', 'health', 'about']) {
+    await openSection(page, section)
+    await expect(page.getByTestId(`settings-section-${section}`)).toBeVisible()
+    await expect(page.getByTestId('settings-shell')).not.toContainText('Agentbox Konto')
+  }
+})
+
+test('a box from before these settings shows none of them and no error', async ({ page }) => {
+  await selfHosted(page)
+  await page.route('**/api/box/**', (r) => r.fulfill({ status: 404, json: { json: { message: 'Not found' } } }))
+  await openSection(page, 'bot')
+  for (const id of ['work-rules', 'work-you']) await expect(page.getByTestId(id)).toHaveCount(0)
+  await openSection(page, 'about')
+  await expect(page.getByTestId('sign-in')).toHaveCount(0)
+  await openSection(page, 'health')
+  await expect(page.getByTestId('health-old')).toBeVisible()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('K6: suggested assistants become profiles', async ({ page }) => {
+  await page.goto(`/demo?backend=${APP.version}&settings=agents`)
+  await page.getByTestId('agent-ideas-start').click()
+  await page.getByTestId('agent-idea-proposals').getByTestId('agent-idea-create').click()
+  await expect(page.getByTestId('agent-row-proposals')).toBeVisible()
+  await expect(page.getByTestId('agent-idea-proposals')).toHaveCount(0)
+  await page.getByTestId('settings-nav-usage').click()
+  await page.getByTestId('settings-nav-agents').click()
+  await expect(page.getByTestId('agent-row-proposals')).toBeVisible()
+  await page.getByTestId('agent-ideas-start').click()
+  await expect(page.getByTestId('agent-idea-website-care')).toBeVisible()
+  await expect(page.getByTestId('agent-idea-proposals')).toHaveCount(0)
+})
+
+test('K7, K8: on Agentbox Cloud one signs in through the account and can save the box as a template', async ({ page, context }) => {
+  await context.route('https://app.example.com/**', (r) => r.fulfill({ body: 'template' }))
+  await page.goto(`/demo?backend=${APP.version}&settings=about`)
+  await expect(page.getByTestId('sign-in')).toContainText('Du meldest dich mit deinem Agentbox Konto an.')
+  await expect(page.getByTestId('password-open')).toHaveCount(0)
+  await page.getByTestId('settings-nav-data').click()
+  const opened = context.waitForEvent('page')
+  await page.getByTestId('data-template-open').click()
+  expect((await opened).url()).toContain('/templates/new')
+})
+
+test('K11: recent activity shows its output, a running one can be cancelled', async ({ page }) => {
+  await page.goto(`/demo?backend=${APP.version}&settings=health`)
+  const done = page.getByTestId('run-run-2')
+  await done.getByRole('button').click()
+  await expect(done).toContainText('Alle 4 Werkzeuge sind installiert.')
+  const running = page.getByTestId('run-run-3')
+  await running.getByRole('button').click()
+  await running.getByTestId('run-cancel').click()
+  await expect(running).toContainText('Abgebrochen')
+})
+
+for (const [form, viewport] of Object.entries({ desktop: { width: 1440, height: 900 }, tablet: { width: 820, height: 1180 }, phone: { width: 390, height: 844 } })) {
+  test(`${form}: the box settings fit the screen`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    for (const colorScheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme })
+      for (const section of ['overview', 'bot', 'agents', 'data', 'health', 'about']) {
+        await page.goto(`/demo?backend=${APP.version}&setup=1&settings=${section}`)
+        await expect(page.getByTestId(section === 'overview' && form !== 'desktop' ? 'settings-sections' : `settings-section-${section}`)).toBeVisible()
+        await page.waitForTimeout(500)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+        if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/${section}-${form}-${colorScheme}.png`, fullPage: true })
+      }
+    }
+  })
+}

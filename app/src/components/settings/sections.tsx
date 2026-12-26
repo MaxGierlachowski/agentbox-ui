@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, BookOpen, Bot, BotMessageSquare, Box, Brain, ChartNoAxesColumn, FolderGit2, FolderKanban, Globe, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Plug, Repeat, Sparkles, UsersRound, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, BookOpen, Bot, BotMessageSquare, Box, Brain, ChartNoAxesColumn, FolderGit2, FolderKanban, Globe, HardDriveDownload, HeartPulse, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Plug, Repeat, Sparkles, UsersRound, type LucideIcon } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -43,6 +43,10 @@ import { AutomationsSection } from './AutomationsSection'
 import { MemorySection } from './MemorySection'
 import { UsageSection } from './UsageSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
+import { AboutWork } from './AboutWork'
+import { DataSection } from './DataSection'
+import { HealthSection } from './HealthSection'
+import { SignInGroup } from './SignInGroup'
 import { AccountHint } from './AccountLinks'
 import { Overview } from './Overview'
 import { AiSection } from './work/AiSection'
@@ -79,6 +83,8 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   // Settings → Devices (ADR 0048): the paired devices, pairing, renaming, removing.
   devices: { label: 'Geräte', description: 'Gekoppelte Geräte, neues Gerät koppeln', icon: MonitorSmartphone },
   connection: { label: 'Verbindung', description: 'Backend und Verbindungsweg dieses Geräts', icon: Network },
+  data: { label: 'Deine Daten', description: 'Herunterladen, zurückspielen, umziehen', icon: HardDriveDownload },
+  health: { label: 'Zustand', description: 'Ob alles läuft und was zuletzt passiert ist', icon: HeartPulse },
   plugins: { label: 'Plugins', description: 'Erweiterungen, die auf dem Backend laufen', icon: Blocks },
   about: { label: 'Über', description: 'Version, Neuerungen, Support und Tastenkürzel', icon: Info },
 }
@@ -110,7 +116,7 @@ export function useSettingsSections(): SectionGroup[] {
     { title: bot, sections: ['bot', 'memory', 'automations', 'agents', 'usage'] },
     { title: t('Womit {name} arbeitet', { name: bot }), sections: [...(onBox ? ['ai', 'code', 'apps', 'skills', 'browser'] as const : []), ...ext] },
     { title: t('Diese App'), sections: ['general', 'accounts', 'board', 'projects', 'notifications', 'devices'] },
-    { title: t('Diese Box'), sections: ['connection', 'plugins', 'about'] },
+    { title: t('Diese Box'), sections: ['connection', 'plugins', ...(onBox ? ['data', 'health'] as const : []), 'about'] },
   ]
   return groups.filter((g) => g.sections.length)
 }
@@ -351,6 +357,7 @@ function AboutSection() {
         {analyticsAvailable && <AnalyticsRow />}
       </SettingsGroup>
       <BoxUpdateGroup />
+      <SignInGroup />
       <ChangelogGroup />
       {D && (
         <SettingsGroup title={t('Tastenkürzel')}>
@@ -391,7 +398,7 @@ export function SectionContent({ section }: { section: SettingsSection }) {
       {section === 'accounts' && <AccountsSection />}
       {section === 'board' && <BoardSection />}
       {section === 'projects' && <ProjectsSection />}
-      {section === 'bot' && <SystemBotSection />}
+      {section === 'bot' && <><AboutWork /><SystemBotSection /></>}
       {section === 'automations' && <AutomationsSection />}
       {section === 'memory' && <MemorySection />}
       {section === 'agents' && <AgentsSection />}
@@ -399,6 +406,8 @@ export function SectionContent({ section }: { section: SettingsSection }) {
       {section === 'notifications' && <NotificationsSection />}
       {section === 'devices' && <DevicesSection />}
       {section === 'connection' && <ConnectionSection />}
+      {section === 'data' && <DataSection />}
+      {section === 'health' && <HealthSection />}
       {section === 'plugins' && <PluginsSection />}
       {section === 'about' && <AboutSection />}
       {isPluginSection(section) && <PluginSection key={section} {...pluginSectionOf(section)} />}
