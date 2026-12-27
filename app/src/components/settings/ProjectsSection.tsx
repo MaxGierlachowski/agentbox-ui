@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Notice } from '@/components/ui/notice'
-import { Segmented } from '@/components/ui/segmented'
+import { ProjectPick } from '@/components/places/ProjectPick'
 import { SettingRow, SettingsGroup } from './parts'
 import { archiveProject, createLabel, createProject, deleteLabel, renameProject, setPrefs, toast, updateLabel, useStore } from '@/lib/store'
 import { LABEL_COLOR_NAME, LABEL_DOT, useProjectLabels } from '@/lib/places'
@@ -164,8 +164,8 @@ export function ProjectsSection() {
 
       <SettingsGroup title={t('Labels')} description={t('Ein Label pro Karte, um innerhalb eines Projekts zu trennen. Mit einem Bot liest dein Assistent die Karte zuerst und gibt sie dann mit mehr Kontext an diesen Bot (Profil mit eigener Soul und eigenen Skills) ab.')} testID="labels-group">
         {places.projects.length > 1 && (
-          <SettingRow label={t('Projekt')} stack>
-            <Segmented fit value={current.id} options={places.projects.map((p) => ({ id: p.id, label: p.id === DEFAULT_PROJECT ? t('Standard') : p.name, testID: `labels-project-${p.name}` }))} onChange={(id) => setPrefs({ project: id })} />
+          <SettingRow label={t('Projekt')} stack="always">
+            <ProjectPick projects={places.projects} value={current} onChange={(id) => setPrefs({ project: id })} />
           </SettingRow>
         )}
         {labels.map((l) => <LabelRow key={l.id} label={l} profiles={places.profiles} />)}

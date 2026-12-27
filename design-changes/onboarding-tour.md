@@ -1,4 +1,20 @@
-# Design changes: the tab tour after the onboarding
+# Design changes: the tour after the onboarding
+
+## Since 2026-12-27: eight steps that end in the first task
+Source: Doop canvas "Agentbox UI" (ALAjzhpB8M), page feature/skills-search-tour: brief `Q7YcsMD4ns`, tour `BUZYN7RE01` (desktop)
+and `fKXHk2u2yI` (phone), new chat `FPoopozlGX` and `cBIDduBOn_`. This part wins where the older notes below differ.
+
+- **Steps:** Board, projects, setup cards, Chat, Inbox, Skills & MCPs, Settings (with the plugins' text), first task.
+  A step whose element is not on screen is left out and the count follows. On a phone the board goes to New first, where the setup cards are.
+- **Skip:** "Überspringen" on step 1, an X from step 2, Esc, Android back. All stay on the board.
+- **Last button:** "Ideen zeigen" on a box, "Aufgabe starten" elsewhere, "Fertig" while no AI is connected. It opens the new chat.
+- **Setup cards** stay in the default project. The line above them counts the open ones, never a percentage.
+- **New chat** (`components/chat/ChatPlace.tsx`, `Ideas.tsx`, `lib/first-tasks.ts`): project and assistant on top. An idea sets its
+  project. Another assistant than Ace is a label with that bot (ADR 0038), made on sending if the project has none.
+- **Different from the frames:** after sending, the chat opens as before instead of an extra "Ace has started" page. The board goes
+  along to the project and a toast says where the card is. Ideas for a repo name it, they are not based on its contents.
+
+# The first version (five steps, 0.16.2)
 
 Source: Doop canvas "Agentbox UI · Design System" (ALAjzhpB8M).
 - Desktop (page main, 1440 × 900): **Onboarding · Tour 1–5** `XUW0VgNfwJ` Board, `ZZelcFYL75` Chat, `Oyc5jdQYzv` Inbox,

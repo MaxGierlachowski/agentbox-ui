@@ -2,14 +2,16 @@
 import { expect, test } from '@playwright/test'
 import APP from '../version.json' with { type: 'json' }
 
-test('a new chat offers ideas and a tap fills in the message', async ({ page }) => {
+test('a new chat offers ideas and a tap fills in the message, another tap replaces it', async ({ page }) => {
   await page.goto(`/demo?backend=${APP.version}`)
   await page.getByRole('button', { name: 'Neuer Chat' }).first().click()
-  const idea = page.getByTestId('ideas').getByRole('button').first()
-  const text = await idea.innerText()
-  await idea.click()
-  await expect(page.getByPlaceholder('Worum geht es?')).toHaveValue(text)
-  await expect(idea).toBeDisabled()
+  const ideas = page.getByTestId('ideas').getByRole('button')
+  for (const i of [0, 1]) {
+    const text = (await ideas.nth(i).innerText()).split('\n')[0]
+    await ideas.nth(i).click()
+    await expect(page.getByPlaceholder('Worum geht es?')).toHaveValue(text)
+    await expect(ideas.nth(i)).toHaveAttribute('aria-pressed', 'true')
+  }
 })
 
 test('without agentbox there are no ideas', async ({ page }) => {

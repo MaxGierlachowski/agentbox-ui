@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
-import { View } from 'react-native'
+import { ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { X } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { ChatPlace, useChatPlace } from '@/components/chat/ChatPlace'
+import { Ideas } from '@/components/chat/Ideas'
 import { Composer, fileUpload, type Picked } from '@/components/Composer'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { LabelPicker } from '@/components/places/Places'
-import { createChat, toast } from '@/lib/store'
+import { toast } from '@/lib/store'
 import { DEFAULT_MODEL, decodeChoice } from '@/lib/models'
 import { showThread } from '@/lib/nav'
 import { takeSharedDraft } from '@/lib/share'
@@ -22,7 +24,8 @@ export default function NewChat() {
   const [initial, setInitial] = useState<{ text?: string; images?: Picked[] } | undefined>()
   // The screen unmounts when it closes: a choice made without sending is gone the next time (default again).
   const [model, setModel] = useState(DEFAULT_MODEL)
-  const [label, setLabel] = useState<string | null>(null)
+  const [text, setText] = useState('')
+  const place = useChatPlace()
   const models = useModelOptions()
   useEffect(() => {
     const d = takeSharedDraft()
@@ -42,19 +45,22 @@ export default function NewChat() {
         <Button variant="ghost" size="icon" onPress={() => router.back()} accessibilityLabel={t('Schließen')}><Icon as={X} /></Button>
         <Text className="flex-1 text-[17px] font-semibold">{t('Neuer Chat')}</Text>
       </View>
-      <View className="flex-1 justify-end gap-3 p-4">
-        <Text className="text-sm text-muted-foreground">{t('Ace startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')}</Text>
-        <LabelPicker value={label} onChange={setLabel} />
-        {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
-      </View>
+      <ScrollView className="flex-1" contentContainerClassName="grow justify-between gap-4 p-4" keyboardShouldPersistTaps="handled">
+        <ChatPlace place={place} wide={false} />
+        <View className="gap-3">
+          <Ideas text={text} onPick={(idea) => { setInitial({ text: idea.text }); place.pickIdea(idea.project) }} />
+          <LabelPicker project={place.project} value={place.label} onChange={place.pickLabel} />
+          {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
+        </View>
+      </ScrollView>
       <View>
         <Composer
           autoFocus={!initial}
-          ideas
+          onText={setText}
           initial={initial}
           placeholder={t('Worum geht es?')}
           onSend={async (msg) => {
-            const s = await createChat({ ...msg, ...decodeChoice(model), ...(label ? { label } : {}) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
+            const s = await place.start({ ...msg, ...decodeChoice(model) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
             if (!s) return false
             showThread(s.id, { replace: true })
           }}

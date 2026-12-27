@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Ellipsis, Plus, Search, Settings, WifiOff } from 'lucide-react-native'
 import { COLUMNS, type Session } from '@shared/types'
 import { BrandTile } from '@/components/BrandTile'
+import { ConnectionDot } from '@/components/ConnectionDot'
 import { Text } from '@/components/ui/text'
 import { AceWaiting } from '@/components/ace/AceWaiting'
 import { Button } from '@/components/ui/button'
@@ -50,8 +51,6 @@ import { LabelFilterBar, ProjectSwitcher } from '@/components/places/Places'
 
 function Header() {
   const demo = useStore((s) => s.demo)
-  const live = useStore((s) => s.live)
-  const gateway = useStore((s) => s.gateway)
   const tab = useStore((s) => s.tab)
   const tabs = useTabs()
   const insets = useSafeAreaInsets()
@@ -73,7 +72,7 @@ function Header() {
             {/* With projects (ADR 0038) the board's title is its project, and a tap switches it. */}
             {places ? <ProjectSwitcher wide={false} /> : <Text className="shrink-0 text-title font-semibold tracking-tight" numberOfLines={1}>Agentbox</Text>}
           </>}
-        <View className={cn('h-2 w-2 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} accessibilityRole="image" accessibilityLabel={live ? 'live' : 'offline'} />
+        <ConnectionDot className="h-2 w-2" />
         {demo && (
           <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} accessibilityRole="button" accessibilityLabel={t('Demo beenden')} hitSlop={8} className="ml-1 shrink flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1">
             <Text className="text-xs font-semibold text-primary">{t('Demo')}</Text>
@@ -317,7 +316,7 @@ export default function Home() {
         <AceWaiting label={t('Verbinde mit deiner Agentbox …')} />
       ) : <Offline />}
       {content && tab === 'board' && (
-        <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 }, shadow('lg')]} onPress={showNewChat}>
+        <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
           <Icon as={Plus} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text>
         </Button>
       )}
