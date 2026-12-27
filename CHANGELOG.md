@@ -5,10 +5,31 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.33.0 – 2026-12-27
 
-**App only.**
+**Backend changed.** The search for apps and skills, skills per repository, Google and the private connections need Agentbox
+0.1.0-rc.17 or newer; on an older box the pages stay as they were.
 
+- **Apps and skills.** One search in the setup, in Settings and in Skills & MCPs (`components/library/Finder.tsx`). What
+  Agentbox checked comes first, entries of the community show their source and need a yes. An app counts as connected only
+  after it answered. Own servers, keys and pasted JSON work too.
+- **Skills per repository** in a table (`SkillTable`), nothing is written into the repositories.
+- **Google.** Gmail, Calendar and Drive connect with one sign in where the box offers it. Before anything changes there, the
+  app shows what exactly and asks (`components/WriteRequests.tsx`).
+- **Suggestions.** In the first two weeks Ace suggests apps and skills that would save work, twice a week at most. He never
+  installs anything; Settings → Ace switches it off ([ADR 0050](docs/decisions/0050-ace-suggests-in-the-first-two-weeks.md)).
+- **Introduction and setup** stay dark until the board, nothing waits: the next question comes right after signing in and
+  repositories arrive one by one. Routines have a time and weekdays to pick. The chat ends with a summary and one button.
+- **Tour.** Eight steps, now also projects, setup cards and settings. The last one opens a new chat with ideas.
+- **New chat.** Project and assistant are shown on top and can be changed.
+- **Ace.** Rules are a short sentence with a longer instruction behind it, the rule about the night is his quiet hours, and a
+  new profile starts with the recommended data sources.
+- **Usage.** List prices of the day from models.dev or OpenRouter with source and date (`AGENTBOX_UI_PRICES=off` switches the
+  request off). The box's own runs are left out.
+- **Coding agents.** Skills & MCPs lists the connections of the claude.ai account, a switch turns them off. A question
+  reaches the phone only when Ace does not answer it, one about a private connection at once.
+- **Header and settings.** One header on every page, the open part of the settings is in the address, a short break of the
+  connection changes nothing, and long lists of projects have a search.
 - **Android: updates show their progress.** After you accept an update from Google Play, a banner above the bottom bar shows
   the download and then *Install*. It asks first while there is unsent text or an unsaved edit. It replaces the sheet that
   offered the restart ([docs/app-updates.md](docs/app-updates.md)).
