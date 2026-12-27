@@ -3,7 +3,7 @@
 // thread and the transcript open in the split pane next to the board, search and "new chat" as
 // overlays, so the board stays in view.
 import { useEffect, useSyncExternalStore } from 'react'
-import { Dimensions } from 'react-native'
+import { Dimensions, Platform } from 'react-native'
 import { router } from 'expo-router'
 import { focusInboxItem, getState, isItemChat, isQuick, itemChatTarget, openThread, setTab, subscribe, switchAccount } from './store'
 import { accountOf } from './accounts'
@@ -47,6 +47,30 @@ export function useNav<T>(select: (n: Nav) => T): T {
 
 /** Wide layout right now (read at call time, so it also holds before the home screen rendered). */
 export const isWide = () => layoutFor(Dimensions.get('window').width) === 'desktop'
+
+// On the web the address of the home screen names what is open in Settings (/#settings/<section>), so a reload stays
+// there and the browser's back works (lib/settings-address.ts).
+export const settingsHash = (s: SettingsNav | null) => (s ? `settings/${s.section}${s.plugin ? `/${encodeURIComponent(s.plugin)}` : ''}` : '')
+export function parseSettingsHash(hash: unknown): SettingsNav | null {
+  const [area, section, plugin] = String(hash ?? '').split('/')
+  if (area !== 'settings' || !isSettingsSection(section)) return null
+  return { section, ...(plugin ? { plugin: decodeURIComponent(plugin) } : {}) }
+}
+export const setSettingsNav = (settings: SettingsNav | null) => set({ settings })
+
+// Pages that stand above the home screen in the wide layout (components/PageHeader).
+let pages = 0
+export function usePageAboveHome() {
+  useEffect(() => { pages++; return () => { pages-- } }, [])
+}
+/** Wide layout: back to the home screen, from wherever, also when a page was opened by its address. */
+export function toHome() {
+  const hash = Platform.OS === 'web' ? settingsHash(nav.settings) : ''
+  const home = hash ? (`/#${hash}` as const) : '/'
+  if (router.canGoBack()) router.dismissTo(home)
+  else if (pages) router.replace(home)
+}
+
 export const setPane = (pane: Pane) => set({ pane })
 export const setOverlay = (overlay: Nav['overlay']) => set({ overlay })
 
@@ -77,7 +101,7 @@ export function showThread(id: string, opts: { replace?: boolean; highlight?: nu
   openThread(id, { highlight: opts.highlight })
   if (isWide()) {
     set({ pane: { kind: 'thread' }, overlay: null, settings: null })
-    if (router.canGoBack()) router.dismissTo('/')
+    toHome()
     return
   }
   if (opts.replace) router.replace(threadHref(id))
@@ -113,7 +137,7 @@ export function showArtifactSource(sessionId: string, msgId: number) {
 export function showSettings(section?: SettingsSection, plugin?: string) {
   if (isWide()) {
     set({ settings: { section: section || 'overview', ...(plugin ? { plugin } : {}) }, overlay: null })
-    if (router.canGoBack()) router.dismissTo('/')
+    toHome()
     return
   }
   if (plugin) router.push({ pathname: '/settings/plugins/[id]', params: { id: plugin } })
@@ -174,7 +198,7 @@ export function closeThread() {
 export function showPluginItem(plugin: string, item: string) {
   if (isWide()) {
     set({ pane: { kind: 'plugin', plugin, item }, overlay: null, settings: null })
-    if (router.canGoBack()) router.dismissTo('/')
+    toHome()
     return
   }
   router.push({ pathname: '/plugin/[id]/[item]', params: { id: plugin, item } })
