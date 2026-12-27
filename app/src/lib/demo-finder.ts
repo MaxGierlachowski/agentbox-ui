@@ -6,10 +6,10 @@ import { lang } from './i18n'
 import type { OwnServer } from './mcp-paste'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
-type Extra = Partial<Pick<FoundDetail, 'trust' | 'publisher' | 'installs' | 'blocked' | 'accept' | 'version' | 'runs' | 'keys' | 'signIn' | 'text' | 'files'>>
+type Extra = Partial<Pick<FoundDetail, 'trust' | 'publisher' | 'installs' | 'blocked' | 'accept' | 'version' | 'runs' | 'keys' | 'signIn' | 'text' | 'files' | 'viaCloud'>>
 type Entry = { id: string; name: string; summary: string } & Extra
 const key = (name: string): Key => ({ name, about: null, secret: true, required: true, helpUrl: 'https://example.com/keys' })
-const google = [key('GOOGLE_CLIENT_ID'), key('GOOGLE_CLIENT_SECRET')]
+const google = { publisher: 'google.com', viaCloud: true }
 const app = (id: string, name: string, en: string, de: string, extra: Extra = {}): Entry => ({ id: `mcp.${id}`, name, summary: L(en, de), publisher: `${id.replace(/-.*/, '')}.com`, runs: `https://mcp.${id}.com/mcp`, signIn: true, ...extra })
 const COMMUNITY = { trust: 'community' as const, version: '1.4.0' }
 
@@ -17,8 +17,9 @@ const ENTRIES = (): Entry[] => [
   app('github', 'GitHub', 'Read and write issues, pull requests and code', 'Issues, Pull Requests und Code lesen und schreiben'),
   app('notion', 'Notion', 'Find and write pages and notes', 'Seiten und Notizen finden und schreiben'),
   app('linear', 'Linear', 'Turns issues into work and keeps them current', 'Aufgaben finden, anlegen und aktuell halten'),
-  app('gmail', 'Gmail', 'Find mails and write drafts', 'Mails finden und Entwürfe schreiben', { publisher: 'google.com', keys: google }),
-  app('google-calendar', 'Google Calendar', 'Read and plan meetings', 'Termine lesen und planen', { publisher: 'google.com', keys: google }),
+  app('gmail', 'Gmail', 'Find mails and write drafts', 'Mails finden und Entwürfe schreiben', google),
+  app('google-calendar', 'Google Calendar', 'Read and plan meetings', 'Termine lesen und planen', google),
+  app('google-drive', 'Google Drive', 'Find and read files', 'Dateien finden und lesen', google),
   app('slack', 'Slack', 'Read channels and answer', 'Kanäle lesen und antworten', { keys: [key('SLACK_CLIENT_ID'), key('SLACK_CLIENT_SECRET')] }),
   app('sentry', 'Sentry', 'Find the errors of your software', 'Fehler deiner Software finden'),
   app('stripe', 'Stripe', 'Look up payments and invoices', 'Zahlungen und Rechnungen nachschlagen'),
@@ -76,7 +77,7 @@ export class DemoFinder {
         const isSkill = hit.kind === 'skill'
         return { json: {
           ...hit, accept: hit.trust === 'community' ? `accept-${id}` : null, version: entry.version ?? null, installedVersion: hit.installed ? entry.version ?? null : null, targets: this.usedBy(id),
-          runs: entry.runs ?? null, keys: entry.keys ?? [], signIn: !!entry.signIn, text: isSkill ? `# ${hit.name}\n\n${hit.summary}\n\n${L('1. Read what changed.\n2. Say it in one sentence.', '1. Lies, was sich geändert hat.\n2. Sag es in einem Satz.')}` : null, files: isSkill ? ['SKILL.md'] : [],
+          runs: entry.runs ?? null, keys: entry.keys ?? [], signIn: !!entry.signIn, viaCloud: !!entry.viaCloud, text: isSkill ? `# ${hit.name}\n\n${hit.summary}\n\n${L('1. Read what changed.\n2. Say it in one sentence.', '1. Lies, was sich geändert hat.\n2. Sag es in einem Satz.')}` : null, files: isSkill ? ['SKILL.md'] : [],
         } satisfies FoundDetail }
       }
       case 'catalog/repoSkills': return { json: this.entries().filter((e) => e.id.startsWith('skill.s-')).map((e) => this.found(e)) }

@@ -25,6 +25,7 @@ import { NewVersionHint } from '@/components/NewVersionHint'
 import { BackendVersionHint } from '@/components/BackendVersionHint'
 import { Toast } from '@/components/Toast'
 import { MenuHost } from '@/components/MenuHost'
+import { WriteRequestHost } from '@/components/WriteRequests'
 import { SnoozeHost } from '@/components/snooze/Snooze'
 import { SetupHost } from '@/components/setup/SetupCards'
 import { ItemActionsHost } from '@/components/archive/Archive'
@@ -128,6 +129,7 @@ export default function RootLayout() {
               <MenuHost />
               <ItemActionsHost />
               <SetupHost />
+              <WriteRequestHost />
               <Toast />
               <NewVersionHint />
               <BackendVersionHint />

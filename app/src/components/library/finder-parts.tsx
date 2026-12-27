@@ -14,7 +14,8 @@ import { lang, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 
-const brandOf = (id: string) => { const name = id.replace(/^(mcp|skill|cli)\./, ''); return BRANDS[name] ? name : undefined }
+// "mcp.google-calendar" → "googlecalendar"
+const brandOf = (id: string) => { const name = id.replace(/^(mcp|skill|cli)\./, '').replace(/^postgres$/, 'postgresql').replace(/-/g, ''); return BRANDS[name] ? name : undefined }
 export const EntryMark = ({ id, icon }: { id: string; icon: LucideIcon }) => <Mark brand={brandOf(id)} icon={icon} size={D ? 32 : 36} />
 
 export function Group({ title, right, children, testID }: { title?: string; right?: ReactNode; children: ReactNode; testID?: string }) {

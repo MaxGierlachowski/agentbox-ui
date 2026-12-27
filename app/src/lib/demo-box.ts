@@ -2,6 +2,7 @@
 // ?setup=chat is a new box, ?setup=key one where Ace needs an API key, ?setup=1 one with a few open parts, without it everything is set up.
 import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, KeyHost, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, SkillTarget, SkillsTable, Ssh, Workflow } from './box-api'
 import { DemoFinder } from './demo-finder'
+import type { WriteRequest } from './write-requests'
 import { lang } from './i18n'
 import type { Role } from './setup-roles'
 
@@ -108,6 +109,11 @@ const listOf = (id: string) => LISTS[id.split('.')[0] as keyof typeof LISTS]
 type Flow = LoginFlow & { doneAt?: number; finish: () => void }
 type Reply = { status: number; body: unknown }
 
+/** /demo?setup=writes: an agent waits for a yes. */
+const WRITES = (): WriteRequest[] => [
+  { id: 'write-1', connector: 'mcp.google-calendar', name: 'Google Calendar', target: 'ace', tool: 'create_event', askedAt: new Date().toISOString(), args: { summary: L('Launch review', 'Besprechung zum Start'), start: '2026-12-29T10:00', attendees: ['jonas@example.com', 'lea@example.com'] } },
+]
+
 export class DemoBox {
   private onboarding: Onboarding
   private ai: AiStatus
@@ -130,6 +136,7 @@ export class DemoBox {
   private guide: GuideItem[] = []
   private answerAt = 0
   private count = 0
+  private writes: WriteRequest[] = []
   private finder = new DemoFinder({
     installed: () => this.toolkit().installed, connected: () => this.connected, items: () => this.catalog(),
     install: (ids) => this.startInstall(ids), signOut: (id) => { this.connected = this.connected.filter((x) => x !== id) },
@@ -137,7 +144,8 @@ export class DemoBox {
 
   constructor(setup?: string) {
     const fresh = setup === 'chat' || setup === 'key'
-    const all = setup === undefined
+    const all = setup === undefined || setup === 'writes'
+    if (setup === 'writes') this.writes = WRITES()
     this.onboarding = {
       ...(fresh ? NOBODY : MARA()), later: [], dismissed: [], selection: none(), introSeen: !fresh, finishedAt: fresh ? null : '2026-12-01T09:00:00Z',
       suggestedSites: ['https://www.linkedin.com/'],
@@ -396,6 +404,8 @@ export class DemoBox {
         return json({ ...this.startInstall(add), status: 'running' } satisfies Run)
       }
       case 'toolkit/connect': { const id = String(input.id); return json(this.flow('https://auth.example.com/app', { doneAt: Date.now() + 3000 }, () => { this.connected.push(id) })) }
+      case 'writes/list': return json(this.writes)
+      case 'writes/answer': this.writes = this.writes.filter((w) => w.id !== input.id); return ok()
       case 'browser/setLock': this.locked = !!input.locked; return json({ running: true, locked: this.locked, path: '/browser/' })
       case 'browser/status': return json({ running: true, locked: this.locked, path: '/browser/' })
       case 'browser/open': return ok()

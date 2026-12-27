@@ -3,11 +3,14 @@
 import { useEffect, useRef, useState } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { errorText, boxGet, boxPost, type LoginFlow } from '@/lib/box-api'
+import { boxText } from '@/lib/box-text'
 import { ApiError } from '@/lib/connection'
 import { openExternal } from '@/lib/desktop'
 import { openLater, type LaterTab } from '@/lib/open-later'
-import { t } from '@/lib/i18n'
+import { lang, t } from '@/lib/i18n'
 
+/** What Google refused, where the owner can do something about it. */
+const HELPFUL = /^(Google needs every permission|The administrator of this Google)/
 const running = (f: LoginFlow | null) => f?.state === 'starting' || f?.state === 'waiting'
 
 export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone: (flow: LoginFlow) => void) {
@@ -35,7 +38,7 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
     if (f.url && tab.current) { tab.current.go(f.url); tab.current = null }
     if (f.state === 'done') { end(null); done.current(f) }
     else if (f.state === 'cancelled') end(null)
-    else if (f.state === 'error') end(/expired|timed? ?out/i.test(f.message ?? '') ? t('Die Zeit für die Anmeldung ist abgelaufen. Fang einfach neu an.') : f.needsPaste ? t('Der Code hat nicht funktioniert. Er gilt nur einmal und nur kurz. Hol dir einen neuen.') : t('Die Anmeldung wurde nicht abgeschlossen. Versuch es noch einmal.'))
+    else if (f.state === 'error') end(HELPFUL.test(f.message ?? '') ? boxText(f.message!, lang) : /expired|timed? ?out/i.test(f.message ?? '') ? t('Die Zeit für die Anmeldung ist abgelaufen. Fang einfach neu an.') : f.needsPaste ? t('Der Code hat nicht funktioniert. Er gilt nur einmal und nur kurz. Hol dir einen neuen.') : t('Die Anmeldung wurde nicht abgeschlossen. Versuch es noch einmal.'))
     else setFlow(f)
   }
   const followRef = useRef(follow)

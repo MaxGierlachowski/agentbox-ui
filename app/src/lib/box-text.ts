@@ -41,6 +41,11 @@ const GERMAN: Record<string, string> = {
   '{name} needs {other} first.': '{name} braucht zuerst {other}.',
   'The service did not offer a sign in.': 'Der Dienst bietet keine Anmeldung an.',
   'The service has no safe sign in page.': 'Der Dienst hat keine sichere Seite zum Anmelden.',
+  'Google needs every permission on the list. Start again and tick all of them.': 'Google braucht jede Berechtigung auf der Liste. Fang noch einmal an und setz alle Häkchen.',
+  'The administrator of this Google account does not allow Agentbox.': 'Die Verwaltung dieses Google Kontos lässt Agentbox nicht zu.',
+  'This question is over.': 'Diese Frage ist schon vorbei.',
+  'Google cannot be reached right now. Try again later.': 'Google ist gerade nicht erreichbar. Versuch es später noch einmal.',
+  'Google did not answer as expected. Try again.': 'Google hat nicht wie erwartet geantwortet. Versuch es noch einmal.',
   // Code
   'Bitbucket does not know this key yet. Add it there, then check again.': 'Bitbucket kennt den Schlüssel noch nicht. Füge ihn dort ein und prüfe noch einmal.',
   '{name} did not accept this token': '{name} hat dieses Token nicht angenommen.',
