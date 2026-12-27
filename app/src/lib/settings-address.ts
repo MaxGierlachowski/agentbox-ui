@@ -13,6 +13,8 @@ function pushHash(hash: string) {
 
 /** The address last followed; kept while the home screen is gone (another account opens), or it would open again. */
 let seen = ''
+/** The address last written here: it reaches the route a moment later, when something else may be open already. */
+let written: string | null = null
 
 export function useSettingsAddress() {
   const focused = useIsFocused()
@@ -24,9 +26,10 @@ export function useSettingsAddress() {
     const first = !started.current
     started.current = true
     // A screen that starts without an address did not get there by the browser's back: what is open stays open.
-    const moved = seen !== address && !(first && !address)
+    const moved = seen !== address && address !== written && !(first && !address)
     seen = address
     if (address === open) return
+    written = moved ? null : open
     if (moved) setSettingsNav(parseSettingsHash(address))
     // A screen that just started: the browser may still show the address of the one before it, so the router writes.
     else if (first) router.setParams({ '#': open || undefined })

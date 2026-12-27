@@ -82,3 +82,19 @@ test('every part of Settings survives a reload', async ({ page }) => {
     await expect(section(page, id)).toBeVisible()
   }
 })
+
+test('Esc right after opening a page of Settings closes it, however late the address follows', async ({ page }) => {
+  await page.goto('/demo?enable=example&settings=plugins')
+  const open = page.getByTestId('plugin-gear-example')
+  await expect(open).toBeVisible()
+  for (const wait of [0, 5, 10, 20, 40]) {
+    await open.evaluate(async (e, ms) => {
+      (e as unknown as { click(): void }).click()
+      await new Promise((r) => setTimeout(r, ms))
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    }, wait)
+    await page.waitForTimeout(300)
+    await expect(page.getByTestId('plugins-section'), `${wait} ms`).toBeVisible()
+    await expect(page).toHaveURL(/#settings\/plugins$/)
+  }
+})
