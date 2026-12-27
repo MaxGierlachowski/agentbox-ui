@@ -141,7 +141,8 @@ function Entry({ entry, connection, onChange, onInstalled, onRemoved, onWebsite 
       {!!connection?.tools.length && <Tools tools={connection.tools} />}
       {isSkill && !!entry.text && (
         <Group title={t('Was Ace liest')} testID="entry-text">
-          <ScrollView nestedScrollEnabled className="rounded-lg border border-border bg-background px-3 py-1" style={{ maxHeight: 280 }}><Markdown text={entry.text.replace(/^---\n[\s\S]*?\n---\n?/, '')} /></ScrollView>
+          <ScrollView nestedScrollEnabled className="rounded-lg border border-border bg-background" contentContainerClassName="px-3 pb-3 pt-1" style={{ maxHeight: 280 }}><Markdown text={entry.text.replace(/^---\n[\s\S]*?\n---\n?/, '')} /></ScrollView>
+          {entry.files.length > 1 && <Text className="text-xs text-muted-foreground">{t('Dazu gehören {n} weitere Dateien. Welche, steht unter Details.', { n: entry.files.length - 1 })}</Text>}
         </Group>
       )}
       {!entry.blocked && !(website && !installed) && <UsedBy value={targets} onChange={choose} disabled={!!busy} />}

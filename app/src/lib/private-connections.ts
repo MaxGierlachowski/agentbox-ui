@@ -20,9 +20,9 @@ export async function allowPrivateConnections(enabled: boolean) {
 /** Undefined off a box, on a box from before this, and until it is loaded. */
 export function usePrivateConnections() {
   const [waiting, setWaiting] = useState(false)
-  const { data, reload } = useBox<PrivateConnections>('ai/connections', undefined, waiting ? 5000 : undefined)
+  const { data, error, old, reload } = useBox<PrivateConnections>('ai/connections', undefined, waiting ? 5000 : undefined)
   const change = useSyncExternalStore(subscribe, () => changes)
   useEffect(() => { if (change) reload() }, [change])
   useEffect(() => setWaiting(!!data?.accounts.some((a) => !a.connections)), [data])
-  return { data, waiting }
+  return { data, waiting, missing: !data && !!(old || error) }
 }

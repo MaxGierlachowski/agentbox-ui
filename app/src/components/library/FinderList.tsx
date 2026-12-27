@@ -43,7 +43,7 @@ export function FinderList({ kind, connections, changes, go, fallback }: { kind:
   return (
     <View className="gap-4">
       {!!connections.data?.length && !q && (
-        <Group title={t('Verbunden@@finder')} testID="finder-connected">
+        <Group title={t('Deine Apps')} testID="finder-connected">
           {connections.data.map((c) => <ConnectionRow key={c.id} connection={c} open={() => open(c)} reload={connections.reload} />)}
         </Group>
       )}
