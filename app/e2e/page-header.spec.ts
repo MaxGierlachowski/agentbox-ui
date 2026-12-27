@@ -13,16 +13,13 @@ test.use({ viewport: { width: 1440, height: 900 } })
 test('the page of a setup step has the header of the board', async ({ page }) => {
   await page.goto(setup)
   await expect(page.getByTestId('setup-card-repos')).toBeVisible()
-  const boxes = async () => {
-    const ids = ['tab-board', 'tab-inbox', 'header-settings']
-    return Promise.all(ids.map((id) => page.getByTestId(id).filter({ visible: true }).boundingBox()))
-  }
+  const boxes = (of = '') => Promise.all(['tab-board', 'tab-inbox', 'header-settings'].map((id) => page.getByTestId(of + id).boundingBox()))
   const board = await boxes()
   await page.getByTestId('setup-card-repos').click()
   await expect(page.getByTestId('setup-page-repos')).toBeVisible()
   await expect(page.getByTestId('settings-back')).toHaveCount(0)
-  expect(await boxes()).toEqual(board)
-  await expect(page.getByTestId('tab-board').filter({ visible: true })).toHaveAttribute('aria-selected', 'false')
+  expect(await boxes('page-')).toEqual(board)
+  await expect(page.getByTestId('page-tab-board')).toHaveAttribute('aria-selected', 'false')
   // Nothing of the page lies in the header's strip.
   expect((await page.getByTestId('page-back').boundingBox())!.y).toBeGreaterThan(header.height)
 })
@@ -34,11 +31,11 @@ test('the header leads from a page to the tabs, Settings, search and a new chat'
     await expect(page.getByTestId('setup-page-repos')).toBeVisible()
   }
   await open()
-  await page.getByTestId('tab-inbox').click()
+  await page.getByTestId('page-tab-inbox').click()
   await expect(page.getByTestId('tab-inbox')).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByTestId('setup-page-repos')).toHaveCount(0)
   await open()
-  await page.getByTestId('header-settings').click()
+  await page.getByTestId('page-header-settings').click()
   await expect(page.getByTestId('settings-nav-overview')).toBeVisible()
   await open()
   await page.getByRole('button', { name: 'Neuer Chat' }).click()

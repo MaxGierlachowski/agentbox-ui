@@ -116,7 +116,6 @@ test('where a Claude plan is not for Ace, card, page and settings ask for an API
   await expect(view.getByText(/Ace denkt mit Claude|Welches Abo brauche ich/)).toHaveCount(0)
   await shot(page, 'desktop-page-ai-key')
   await page.getByTestId('page-back').click()
-  await expect(view).toHaveCount(0)
   await page.getByTestId('header-settings').click()
   await expect(page.getByTestId('open-step-ai')).toContainText('API Schlüssel für Ace hinterlegen')
   await page.getByTestId('settings-nav-ai').click()

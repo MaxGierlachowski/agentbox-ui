@@ -31,7 +31,7 @@ const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, b
   // Plugin tabs always carry their name as tooltip; another tab only while it shows just its icon (Artifacts, narrow).
   const tip = plugin || iconOnly
   return (
-    <Pressable ref={page ? undefined : tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => { showTab(id); if (page) toHome() }} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn(D ? 'h-7' : 'h-10', 'flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }} aria-selected={selected}>
+    <Pressable ref={page ? undefined : tourTarget(`tab-${id}`)} testID={`${page ? 'page-' : ''}tab-${id}`} onPress={() => { showTab(id); if (page) toHome() }} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn(D ? 'h-7' : 'h-10', 'flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }} aria-selected={selected}>
       <Icon as={icon} size={14} tone={selected ? 'foreground' : 'muted-foreground'} />
       {!iconOnly && <Text className={cn('text-dense font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
       {badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}
@@ -39,7 +39,8 @@ const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, b
   )
 })
 
-/** `page`: on a page above the home screen (a setup step, support); its buttons lead back there first. */
+/** `page`: on a page above the home screen (a setup step, support); its buttons lead back there first. Test ids of its
+ *  own, because both headers exist for a moment while a page closes. */
 export function AppHeader({ page }: { page?: boolean }) {
   const currentTab = useStore((s) => s.tab)
   const demo = useStore((s) => s.demo)
@@ -79,7 +80,7 @@ export function AppHeader({ page }: { page?: boolean }) {
         {D && <Kbd>⌘K</Kbd>}
       </Pressable>
       <View {...drag} className="flex-1 self-stretch" />
-      <Button variant="ghost" size="icon-sm" className={cn(settings && 'bg-muted')} onPress={() => (settings ? closeSettings() : showSettings())} accessibilityLabel={t('Einstellungen')} accessibilityState={{ selected: settings }} testID="header-settings" ref={page ? undefined : tourTarget('header-settings')} {...({ dataSet: { tip: `${t('Einstellungen')}  ⌘,` } } as object)}><Icon as={Settings} size={16} tone={settings ? 'foreground' : 'muted-foreground'} /></Button>
+      <Button variant="ghost" size="icon-sm" className={cn(settings && 'bg-muted')} onPress={() => (settings ? closeSettings() : showSettings())} accessibilityLabel={t('Einstellungen')} accessibilityState={{ selected: settings }} testID={page ? 'page-header-settings' : 'header-settings'} ref={page ? undefined : tourTarget('header-settings')} {...({ dataSet: { tip: `${t('Einstellungen')}  ⌘,` } } as object)}><Icon as={Settings} size={16} tone={settings ? 'foreground' : 'muted-foreground'} /></Button>
       <Button size={D ? 'default' : 'sm'} className="ml-1" onPress={home(showNewChat)} accessibilityHint="⌘N" ref={page ? undefined : tourTarget('new-chat')}><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>
     </View>
   )
