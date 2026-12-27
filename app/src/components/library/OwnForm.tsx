@@ -13,7 +13,7 @@ import { errorText } from '@/lib/box-api'
 import { addServer, check, NotInstalled, type Target } from '@/lib/finder'
 import { t } from '@/lib/i18n'
 import { parsePasted, splitCommand, withoutSecrets, type OwnServer, type Pasted } from '@/lib/mcp-paste'
-import { Agree, UsedBy } from './finder-fields'
+import { Agree, UsedBy, useEverybody } from './finder-fields'
 import { Folded } from './finder-parts'
 import { Field } from './parts'
 import { CodeInput } from './SkillEditor'
@@ -34,6 +34,9 @@ export function OwnForm({ onAdded }: { onAdded: (id: string, name: string) => vo
   const [agreed, setAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<{ text: string; details?: string } | null>(null)
+
+  const { everybody, loaded } = useEverybody()
+  if (!loaded) return <Loading />
 
   const found = tab === 'paste' ? parsePasted(pasted) : []
   const [program, ...args] = splitCommand(command)
@@ -85,7 +88,7 @@ export function OwnForm({ onAdded }: { onAdded: (id: string, name: string) => vo
             ? <Field label={t('Adresse')} hint={t('Steht in der Anleitung des Dienstes und endet oft auf /mcp.')}><Input value={url} onChangeText={change(setUrl)} placeholder="https://" autoCapitalize="none" autoCorrect={false} accessibilityLabel={t('Adresse')} testID="own-url" /></Field>
             : <Field label={t('Befehl')} hint={t('Das Programm läuft auf deiner Agentbox, zum Beispiel uvx mcp-server-time.')}><Input value={command} onChangeText={change(setCommand)} autoCapitalize="none" autoCorrect={false} accessibilityLabel={t('Befehl')} testID="own-command" /></Field>}
           <Keys tab={tab} rows={keys} onChange={setKeys} />
-          <UsedBy value={targets} onChange={setTargets} disabled={busy} />
+          <UsedBy everybody={everybody} value={targets} onChange={setTargets} disabled={busy} />
           {typed && <Agree entry={{ kind: 'mcp', runs: tab === 'address' ? withoutSecrets(typed).server.transport === 'http' ? url.trim().split('?')[0] : null : program, publisher: null }} agreed={agreed} onChange={setAgreed} />}
           {!!problem && <Notice tone="danger" icon={CircleAlert} title={problem.text} testID="own-problem">{!!problem.details && <Folded title={t('Details')}><Text selectable className="text-xs">{problem.details}</Text></Folded>}</Notice>}
           {busy ? <Loading text={t('{name} wird eingerichtet und gefragt …', { name })} /> : <Button className="self-start" disabled={!ready} onPress={add} testID="own-add"><Text>{t('Prüfen und verbinden')}</Text></Button>}

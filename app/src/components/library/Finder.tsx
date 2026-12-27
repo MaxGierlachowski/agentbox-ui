@@ -7,6 +7,7 @@ import { ArrowLeft } from 'lucide-react-native'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
+import { Loading } from '@/components/setup/kit'
 import { useBox } from '@/lib/box-api'
 import { loadSetup } from '@/lib/box-setup'
 import type { Connection, FinderKind } from '@/lib/finder'
@@ -98,6 +99,8 @@ function FinderBody({ kind, views, onInstalled, onChanged, fallback }: Omit<Prop
   }
   const page = () => {
     if (view.at === 'entry') {
+      // How the app is doing comes in with it, or it would push the buttons down later.
+      if (kind === 'mcps' && !connections.data && !connections.error && !connections.old) return <Loading />
       return (
         <FinderEntry
           key={view.id} id={view.id} kind={kind} connection={connections.data?.find((c) => c.id === view.id)}
