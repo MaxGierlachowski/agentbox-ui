@@ -81,7 +81,7 @@ export function AppHeader({ page }: { page?: boolean }) {
       </Pressable>
       <View {...drag} className="flex-1 self-stretch" />
       <Button variant="ghost" size="icon-sm" className={cn(settings && 'bg-muted')} onPress={() => (settings ? closeSettings() : showSettings())} accessibilityLabel={t('Einstellungen')} accessibilityState={{ selected: settings }} testID={page ? 'page-header-settings' : 'header-settings'} ref={page ? undefined : tourTarget('header-settings')} {...({ dataSet: { tip: `${t('Einstellungen')}  ⌘,` } } as object)}><Icon as={Settings} size={16} tone={settings ? 'foreground' : 'muted-foreground'} /></Button>
-      <Button size={D ? 'default' : 'sm'} className="ml-1" onPress={home(showNewChat)} accessibilityHint="⌘N"><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>
+      <Button size={D ? 'default' : 'sm'} className="ml-1" onPress={home(showNewChat)} accessibilityHint="⌘N" ref={page ? undefined : tourTarget('new-chat')}><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>
     </View>
   )
 }

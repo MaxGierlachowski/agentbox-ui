@@ -13,11 +13,12 @@ import { LABEL_DOT, LABEL_TINT, shortPath, useProjectLabels } from '@/lib/places
 import { openMenu, type MenuItem } from '@/lib/menu'
 import { showSettings } from '@/lib/nav'
 import { haptic } from '@/lib/haptics'
+import { tourTarget } from '@/lib/tour'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 
-const projectName = (name: string, id: string) => (id === DEFAULT_PROJECT ? t('Standard') : name)
+export const projectName = (name: string, id: string) => (id === DEFAULT_PROJECT ? t('Standard') : name)
 
 /** A label as a small chip: colour dot and name; with a bot, its icon. */
 export const LabelChip = memo(function LabelChip({ label, className }: { label: Label; className?: string }) {
@@ -37,8 +38,8 @@ export function CardLabel({ id }: { id?: string }) {
 }
 
 /** A row of chips to pick one label (or none): the new-chat screen and dialog. Nothing while the project has none. */
-export function LabelPicker({ value, onChange }: { value: string | null; onChange: (id: string | null) => void }) {
-  const labels = useProjectLabels()
+export function LabelPicker({ project, value, onChange }: { project: string; value: string | null; onChange: (id: string | null) => void }) {
+  const labels = useProjectLabels(project)
   if (!labels.length) return null
   const chip = (id: string | null, text: string, l?: Label) => {
     const on = value === id
@@ -146,7 +147,8 @@ export function LabelFilterBar({ className, inset = true }: { className?: string
 export function ProjectSwitcher({ wide }: { wide: boolean }) {
   const places = useStore((s) => s.places)
   const project = useStore((s) => s.project)
-  const ref = useRef<ComponentRef<typeof View>>(null)
+  const ref = useRef<ComponentRef<typeof Pressable>>(null)
+  const target = (v: ComponentRef<typeof Pressable> | null) => { ref.current = v; tourTarget('project-switcher')(v) }
   const [sheet, setSheet] = useState(false)
   const { height } = useWindowDimensions()
   if (!places) return null
@@ -163,8 +165,9 @@ export function ProjectSwitcher({ wide }: { wide: boolean }) {
     ref.current?.measureInWindow((x, y, _w, h) => openMenu(items, { x, y: y + h + 4, width: 280 }, (id) => (id === 'manage' ? showSettings('projects') : pick(id))))
   }
   return (
-    <View ref={ref} collapsable={false} className="min-w-0 shrink">
+    <View className="min-w-0 shrink">
       <Pressable
+        ref={target}
         onPress={open}
         accessibilityRole="button"
         accessibilityLabel={t('Projekt: {name}', { name: projectName(current?.name || '', current?.id || DEFAULT_PROJECT) })}
