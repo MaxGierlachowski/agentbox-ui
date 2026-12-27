@@ -192,6 +192,8 @@ export function loadConfig(argv = []) {
         CODEX_HOME: get('CODEX_HOME', 'codex-home', ''),
       },
     },
+    // List prices for Settings → Usage, loaded once a day from models.dev or OpenRouter (src/prices.mjs).
+    prices: get('AGENTBOX_UI_PRICES', 'prices', 'on') !== 'off',
     // Plugins (ADR 0015): bundled in server/plugins/<id>/, switched on and configured in Settings → Plugins.
     // off = no plugin is loaded and /api/plugins answers with an empty list. dev = also list dev plugins (example).
     plugins: {

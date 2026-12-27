@@ -25,6 +25,7 @@ import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
+import { useSettled } from './Settled'
 
 /** Why a tool is (not) granted, as the backend classifies it (server/src/system-bot-sources.mjs). */
 const REASON: Record<string, string> = {
@@ -251,6 +252,7 @@ export function BotDataSources({ name }: { name: string }) {
   // The server whose tool list is open, and whether it is the confirmation (checkboxes) or just the list.
   const [open, setOpen] = useState<{ name: string; edit: boolean } | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
+  useSettled(!!view || !!error)
   useEffect(() => { loadBotSources().then(setView).catch((e) => setError(String(e?.message || e))) }, [])
   const run = (n: string, p: Promise<BotSourcesView>, close = false) => {
     setBusy(n); setError('')

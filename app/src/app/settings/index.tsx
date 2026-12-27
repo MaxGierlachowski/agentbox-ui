@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
-import { router, useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ChevronRight } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
@@ -12,7 +12,7 @@ import { useBotName } from '@/components/settings/SystemBotSection'
 import { AccountLinks } from '@/components/settings/AccountLinks'
 import { BoxHead, OpenSteps } from '@/components/settings/Overview'
 import { ScreenHeader } from '@/components/settings/parts'
-import { closeSettings, layoutFor, sectionFromUrl, showSettings } from '@/lib/nav'
+import { closeSettings, layoutFor, sectionFromUrl, showSettings, usePageAboveHome } from '@/lib/nav'
 import { useStore } from '@/lib/store'
 import { t } from '@/lib/i18n'
 
@@ -27,14 +27,13 @@ export default function SettingsScreen() {
   const named = sectionFromUrl(section)
   const sec = named === 'overview' && !wide ? undefined : named // the list is the overview here
   const insets = useSafeAreaInsets()
+  usePageAboveHome()
   const plugins = useStore((s) => s.plugins.length)
   const groups = useSettingsSections()
   const bot = useBotName() // the bot's section shows its name (default "Ace")
   useEffect(() => {
     if (!wide) return
     showSettings(sec)
-    if (router.canGoBack()) router.dismissTo('/')
-    else router.replace('/')
   }, [wide])
   if (wide) return <View className="flex-1 bg-background" />
 

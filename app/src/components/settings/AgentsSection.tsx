@@ -20,7 +20,7 @@ import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/ui/notice'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { ModelPicker, useLiveModels } from '@/components/ModelPicker'
-import { agentModelOptions, loadAgentProfiles, setAgentModel, undoProfileChange } from '@/lib/store'
+import { agentModelOptions, loadAgentProfiles, setAgentModel, undoProfileChange, useStore } from '@/lib/store'
 import { openMenu } from '@/lib/menu'
 import { showSettings } from '@/lib/nav'
 import { encodeChoice, modelName, withLiveModels } from '@/lib/models'
@@ -28,6 +28,7 @@ import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
+import { Placeholder } from './Settled'
 import { botName } from './SystemBotSection'
 import { AgentIdeas } from './AgentIdeas'
 import { Backups, DeleteConfirm, DescribeForm, NewProfile, RenameForm, SoulDiff, SoulEditor } from './AgentProfileForms'
@@ -111,6 +112,14 @@ function RowMenu({ profile, onAction }: { profile: AgentProfile; onAction: (a: R
   )
 }
 
+/** What a person calls a profile. On a box the main one is Ace himself and his own one is his work in the background. */
+function wording(profile: AgentProfile, onBox: boolean) {
+  const name = botName()
+  if (onBox && profile.kind === 'main') return { name, description: t('Dein Assistent in allen Chats') }
+  if (onBox && profile.kind === 'ace') return { name: t('{name} im Hintergrund', { name }), description: t('Achtet auf Board, Agents und Inbox und meldet sich, wenn du etwas wissen oder entscheiden solltest') }
+  return { name: profile.title || profile.name, description: profile.description }
+}
+
 function AgentRow({ profile, options, onChanged, onWrite }: { profile: AgentProfile; options: Options | undefined; onChanged: (v: AgentModelChange) => void; onWrite: (r: ProfileWrite) => void }) {
   const [panel, setPanel] = useState<Panel>(null)
   const [custom, setCustom] = useState(false)
@@ -118,6 +127,8 @@ function AgentRow({ profile, options, onChanged, onWrite }: { profile: AgentProf
   const [error, setError] = useState('')
   const [change, setChange] = useState<AgentModelChange | null>(null)
   const kind = KIND[profile.kind]
+  const onBox = useStore((s) => s.backend?.install === 'agentbox')
+  const said = wording(profile, onBox)
 
   const write = (choice: { model: string | null; provider?: string | null }, undo = false) => {
     setBusy(true); setError('')
@@ -134,7 +145,6 @@ function AgentRow({ profile, options, onChanged, onWrite }: { profile: AgentProf
   const undo = () => change && write(change.before.model ? change.before : { model: null }, true)
 
   const meta = [
-    profile.title && profile.title !== profile.name ? profile.title : '',
     profile.lastActive ? t('zuletzt aktiv {when}', { when: relTime(profile.lastActive) }) : profile.kind === 'main' ? '' : t('noch keine Sitzung'),
   ].filter(Boolean).join(' · ')
   const action = (a: RowAction) => (a === 'ace' ? showSettings('bot') : setPanel((p) => (p === a ? null : a)))
@@ -142,15 +152,15 @@ function AgentRow({ profile, options, onChanged, onWrite }: { profile: AgentProf
   const label = (
     <View className="flex-row items-center gap-2">
       <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-2">
-        <Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')} numberOfLines={1}>{profile.name}</Text>
-        <Badge variant={kind.variant} size="sm"><Text>{kind.label()}</Text></Badge>
+        <Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')} numberOfLines={1}>{said.name}</Text>
+        {!(onBox && profile.kind === 'ace') && <Badge variant={kind.variant} size="sm"><Text>{kind.label()}</Text></Badge>}
       </View>
       {!D && <RowMenu profile={profile} onAction={action} />}
     </View>
   )
   const description = (
     <View className="gap-0.5">
-      {!!profile.description && <Text className="text-xs text-muted-foreground" numberOfLines={2}>{profile.description}</Text>}
+      {!!said.description && <Text className="text-xs text-muted-foreground" numberOfLines={2}>{said.description}</Text>}
       {!!meta && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{meta}</Text>}
       {profile.kind === 'ace' && <Text className="text-xs text-muted-foreground">{t('Dasselbe Modell wie unter {name}', { name: botName() })}</Text>}
     </View>
@@ -158,7 +168,7 @@ function AgentRow({ profile, options, onChanged, onWrite }: { profile: AgentProf
   const current: Model = profile.model
   const value = current ? encodeChoice({ provider: current.provider || '', model: current.model }) : ''
   const fallback = current ? modelName(current.model) : t('kein Modell gesetzt')
-  const a11y = t('Modell von {name}', { name: profile.name })
+  const a11y = t('Modell von {name}', { name: said.name })
 
   return (
     <View testID={`agent-row-${profile.name}`}>
@@ -176,7 +186,7 @@ function AgentRow({ profile, options, onChanged, onWrite }: { profile: AgentProf
         {D && <RowMenu profile={profile} onAction={action} />}
         </View>
       </SettingRow>
-      {options?.state === 'none' && !custom && <Text className="px-4 pb-2 text-xs text-muted-foreground">{t('Keine Modellliste für dieses Profil ({error}); eine Modell-ID geht trotzdem.', { error: options.error })}</Text>}
+      {options?.state === 'none' && !custom && <Text className="px-4 pb-2 text-xs text-muted-foreground">{t('Keine Modellliste für dieses Profil; eine Modell-ID geht trotzdem.')}</Text>}
       {custom && <CustomModel profile={profile} onSave={(model, provider) => write({ model, provider })} onCancel={() => setCustom(false)} />}
       {!!change && (
         <View className="flex-row items-center gap-3 px-4 pb-3" testID={`agent-change-${profile.name}`}>
@@ -221,7 +231,7 @@ export function AgentsSection() {
     return () => { active = false }
   }, [])
   if (error) return <Text className="text-sm text-muted-foreground">{t('Profile nicht geladen: {error}', { error })}</Text>
-  if (!view) return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
+  if (!view) return <Placeholder heights={[320, 80, 120]} />
   const onChanged = (r: AgentModelChange) => setView({ served: r.served, ace: r.ace, profiles: r.profiles })
   const show = (v: AgentProfilesView) => {
     setView({ served: v.served, ace: v.ace, profiles: v.profiles })

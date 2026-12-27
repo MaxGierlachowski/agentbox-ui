@@ -261,6 +261,9 @@ export type Attachment = { kind: 'image'; url: string } | { kind: 'audio'; url: 
 // gone once it is in the transcript; lost / failed → send again. id null = queued from another client.
 export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | 'queued' | 'started' | 'lost' | 'failed' | 'unknown'; mode?: string; error?: string }
 
+/** One agent a notice in a chat is about (server/src/user-markers.mjs). */
+export type AgentNotice = { title: string; state: 'finished' | 'error' | 'limit' | 'canceled' | 'permission' | 'closed' | 'update'; detail?: string }
+
 export type ThreadMessage = {
   id?: number
   // Row key when one transcript row yields several items (a delegate_task call starting several subagents).
@@ -276,7 +279,7 @@ export type ThreadMessage = {
   /** Local files this message mentions that may be opened (file chips in the text, tool output). */
   files?: FileInfo[]
   /** source 'system-bot': a message of the system bot (title = its name), with what it did in that turn. */
-  event?: { source: string; route?: string; title: string; actions?: BotAction[] }
+  event?: { source: string; route?: string; title: string; actions?: BotAction[]; agents?: AgentNotice[] }
   meta?: { kind: 'reply' | 'origin' | 'label' | 'author'; text: string }[]
   steer?: boolean
   threadContext?: string
@@ -635,9 +638,10 @@ export type PushSettings = {
 
 // ---------- Settings → Usage (server/src/usage.mjs) ----------
 /** `included`: tokens a subscription covers; `unpriced`: tokens of models without a known price. */
-export type UsageSum = { costUsd: number; tokens: number; included: number; unpriced: number }
+/** `worthUsd`: what the tokens a subscription covers would cost at list price (missing on older backends). */
+export type UsageSum = { costUsd: number; worthUsd?: number; tokens: number; included: number; unpriced: number }
 /** What it was used for; `agent`: another profile than the main one, by `name`. */
 export type UsageGroup = UsageSum & { kind: 'chat' | 'routine' | 'agent'; name?: string }
 /** Since `since` (ms) in this calendar month; `limit`: the owner gets a notice at this amount in dollars. */
 export type SpendMonth = { usd: number; since: number; limit: number | null }
-export type UsageView = { /** Missing on a backend before 0.26.0. */ month?: SpendMonth; days: number; ace: string | null; total: UsageSum; groups: UsageGroup[]; top: (UsageGroup & { id: string; title: string | null })[] }
+export type UsageView = { /** Missing on a backend before 0.26.0. */ month?: SpendMonth; /** Where the list prices come from and when they were loaded (ms). */ prices?: { at: number; source: string } | null; days: number; ace: string | null; total: UsageSum; groups: UsageGroup[]; top: (UsageGroup & { id: string; title: string | null })[] }

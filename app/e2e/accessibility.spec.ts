@@ -6,6 +6,8 @@ import APP from '../version.json' with { type: 'json' }
 
 async function violations(page: Page) {
   await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') })
+  // Text that is still fading in has less contrast than it will have a moment later.
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished)))
   const { violations } = await page.evaluate(() => (window as unknown as { axe: { run: (root: Document, options: object) => Promise<AxeResults> } }).axe.run(document, {
     runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'],
     rules: Object.fromEntries([
@@ -60,7 +62,7 @@ test('pages of the setup steps: nothing hidden from screen readers', async ({ pa
     await page.getByTestId(`setup-card-${id}`).click()
     await expect(page.getByTestId(`setup-page-${id}`).getByTestId('step-later')).toBeVisible()
     expect(await violations(page), id).toEqual([])
-    await page.getByTestId('settings-back').click()
+    await page.getByTestId('page-back').click()
   }
 })
 

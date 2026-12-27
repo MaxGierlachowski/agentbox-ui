@@ -2,66 +2,10 @@
 // AgentIdeas): against a self-hosted box answered by the test, which keeps what the app saves over a reload, and in the demo.
 import { expect, test, type Page } from '@playwright/test'
 import APP from '../version.json' with { type: 'json' }
+import { selfHosted } from './self-hosted'
 
 declare const Buffer: { from(s: string): never }
 declare const process: { env: Record<string, string | undefined> }
-
-/** The app as a self-hosted box serves it; `box` is what the box keeps. */
-async function selfHosted(page: Page, over: Record<string, unknown> = {}) {
-  const box = {
-    rules: ['Keep answers short.'],
-    markdown: '# Who you are\nYou are Ace.\n',
-    you: { name: '', roles: ['finance', 'data'], about: '', language: 'German', timezone: 'Europe/Berlin' } as Record<string, unknown>,
-    password: 'old password here',
-    devices: [{ id: 'laptop', name: 'Laptop', createdAt: '2026-12-01T10:00:00.000Z', lastSeenAt: null }, { id: 'phone', name: 'iPhone', createdAt: '2026-12-02T10:00:00.000Z', lastSeenAt: '2026-12-20T10:00:00.000Z' }],
-    checks: [{ id: 'service.chrome', level: 'fail', message: 'Chrome: inactive' }, { id: 'network.exposure', level: 'ok', message: 'Only sshd face the network (TCP)' }],
-    ...over,
-  }
-  await page.addInitScript(() => localStorage.setItem('hk_onboarded', '1'))
-  await page.route((url) => !url.pathname.includes('.') && !url.pathname.startsWith('/api/'), async (route) => {
-    if (route.request().resourceType() !== 'document') return route.fallback()
-    const res = await route.fetch()
-    const config = `<meta name="agentbox-ui-config" content='{"base":"","auth":"proxy"}'>`
-    return route.fulfill({ response: res, body: (await res.text()).replace('</head>', `${config}</head>`) })
-  })
-  await page.route((url) => url.pathname.startsWith('/api/'), async (route) => {
-    const { pathname, searchParams } = new URL(route.request().url())
-    const input = () => (route.request().postDataJSON() as { json: Record<string, unknown> }).json
-    const json = (answer: unknown) => route.fulfill({ json: { json: answer } })
-    switch (pathname.replace('/api/', '')) {
-      case 'events': return route.fulfill({ headers: { 'content-type': 'text/event-stream' }, body: `event: hello\ndata: {"bootId":"b","build":null,"heartbeatMs":15000,"version":"${APP.version}","install":"agentbox"}\n\nevent: gateway\ndata: {"connected":true}\n\n` })
-      case 'sessions': return route.fulfill({ json: { sessions: [], nextCursor: null, gateway: true } })
-      case 'quick': return route.fulfill({ json: { items: [], nextCursor: null, profile: null, gateway: true } })
-      case 'inbox': return route.fulfill({ json: { open: [], items: [], unread: 0 } })
-      case 'plugins': return route.fulfill({ json: { plugins: [], viewVersion: 1, enabled: false } })
-      case 'box/cloud': case 'box/soul/templateUrl': return json(null)
-      case 'box/setup': return json((searchParams.get('data') === '{"json":{"all":true}}' ? ['you', 'repos', 'a-part-of-tomorrow'] : ['repos']).map((id) => ({ id, card: true, done: false })))
-      case 'box/soul/rules': return json({ rules: box.rules })
-      case 'box/soul/saveRules': box.rules = input().rules as string[]; return json({ rules: box.rules })
-      case 'box/soul/get': return json({ markdown: box.markdown, generated: true })
-      case 'box/soul/save': box.markdown = input().markdown as string; return json({ markdown: box.markdown, generated: false })
-      case 'box/soul/regenerate': box.markdown = '# Fresh\n'; return json({ markdown: box.markdown, generated: true })
-      case 'box/onboarding/get': return json(box.you)
-      case 'box/onboarding/save': box.you = { ...box.you, ...input() }; return json(box.you)
-      case 'remote': return route.fulfill({ json: { remote: { auth: 'proxy', mode: 'off', pairingUrl: '/devices/?pair=1' }, devices: [] } })
-      case 'box/devices/list': return json(box.devices)
-      case 'box/devices/pairStart': return json({ code: 'ABCD2345', expiresAt: new Date(Date.now() + 600_000).toISOString(), pwaLink: 'https://app.example.com/#pair=ABCD2345', connectCommand: 'agentbox connect 8f3c --code ABCD2345' })
-      case 'box/devices/rename': box.devices = box.devices.map((d) => (d.id === input().id ? { ...d, name: input().name as string } : d)); return json({ ok: true })
-      case 'box/devices/revoke': box.devices = box.devices.filter((d) => d.id !== input().id); return json({ ok: true })
-      case 'box/auth/me': return json({ hasPassword: true })
-      case 'box/auth/changePassword':
-        if (input().current !== box.password) return route.fulfill({ status: 400, json: { json: { code: 'BAD_REQUEST', message: 'The current password is wrong' } } })
-        box.password = input().next as string
-        return json({ ok: true })
-      case 'box/data/restore': return route.fulfill({ json: { failed: ['writer'] } })
-      case 'box/system/info': return json({ version: '0.1.0-rc.15', hostname: 'home', startedAt: '2026-12-01T10:00:00.000Z', lanUrl: 'https://192.168.1.50:8443', certFingerprint: 'AA:BB:CC' })
-      case 'box/system/doctor': return json({ checks: box.checks })
-      case 'box/runs/list': return JSON.parse(searchParams.get('data') ?? '{}').json?.limit ? json([{ id: 'r1', title: 'Install 4 tools', status: 'succeeded', startedAt: '2026-12-01T10:00:00.000Z' }]) : route.fulfill({ status: 400, json: { json: { message: 'Input validation failed' } } })
-    }
-    return route.fulfill({ status: 404, json: { error: 'not found' } })
-  })
-  return box
-}
 
 async function openSection(page: Page, section: string) {
   await page.goto('/')
@@ -81,6 +25,22 @@ test('parts of the setup this app has no card for do not break the board; Settin
   await expect(page.getByTestId('setup-page-you')).toBeVisible()
 })
 
+test('Ace\'s page: a new profile shows as his own without a reload', async ({ page }) => {
+  await selfHosted(page)
+  let mode = 'pending'
+  const events = { column: true, turn: true, agent: true, inbox: true, idle: true }
+  const consult = { perDay: 10, parallel: 2, timeoutMinutes: 10, cooldownHours: 24, answerChars: 6000 }
+  await page.route((url) => url.pathname === '/api/settings', (route) => route.fulfill({ json: {
+    settings: { models: { chat: null, systemBot: null }, systemBot: { enabled: true, name: 'Ace', autonomy: 'normal', events, idleHours: 24, debounceSeconds: 45, budgetPerDay: 10, pauseMinutes: 10, dedupeDays: 7, minConfidence: 70, quietHours: null, project: 'default', consult } },
+    systemBot: { enabled: true, name: 'Ace', running: false, queued: 0, postsToday: 0, log: [], actions: [], rules: [], memory: null, profile: { name: 'default-ace', mode, error: null } },
+  } }))
+  await openSection(page, 'bot')
+  await expect(page.getByText('Wird angelegt')).toBeVisible()
+  mode = 'profile'
+  await expect(page.getByText('Eigenes Profil')).toBeVisible()
+  await expect(page.getByText('Wird angelegt')).toHaveCount(0)
+})
+
 test('K5: rules, instructions and what Ace knows about the owner stay after a reload', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
   const box = await selfHosted(page)
@@ -94,7 +54,7 @@ test('K5: rules, instructions and what Ace knows about the owner stay after a re
   await expect(rules).toHaveCount(3)
   await rules.nth(0).fill('Antworte in ganzen Sätzen')
   await rules.nth(0).blur()
-  await expect.poll(() => box.rules).toEqual(['Antworte in ganzen Sätzen', 'Immer per Du', 'Antworte kurz und komm zum Punkt.'])
+  await expect.poll(() => box.rules).toEqual(['Antworte in ganzen Sätzen', 'Immer per Du', expect.stringMatching(/^\*\*Mach Kleinigkeiten, ohne zu fragen\.\*\* Klein ist/)])
   await page.getByTestId('work-rule-delete').nth(2).click()
   await expect(rules).toHaveCount(2)
 

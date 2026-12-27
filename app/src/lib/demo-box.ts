@@ -2,6 +2,7 @@
 // ?setup=chat is a new box, ?setup=key one where Ace needs an API key, ?setup=1 one with a few open parts, without it everything is set up.
 import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, KeyHost, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, SkillTarget, SkillsTable, Ssh, Workflow } from './box-api'
 import { lang } from './i18n'
+import type { PrivateConnection, PrivateConnections } from './private-connections'
 import type { Role } from './setup-roles'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -111,6 +112,7 @@ export class DemoBox {
   private onboarding: Onboarding
   private ai: AiStatus
   private readyAt = 0
+  private privateConnections = true
   private flows = new Map<string, Flow>()
   private clis: Cli[]
   private ssh: Ssh = { publicKey: null, registered: { 'github.com': false, 'gitlab.com': false, 'bitbucket.org': false } }
@@ -172,6 +174,12 @@ export class DemoBox {
     this.flows.set(flowId, { flowId, url, code: null, needsPaste: false, state: 'waiting', message: null, user: null, finish, ...patch })
     return this.readFlow(flowId)!
   }
+  /** What the coding agents bring along from each Claude account. */
+  private connections(): PrivateConnections {
+    const found: PrivateConnection[] = [{ name: 'Gmail', state: 'connected' }, { name: 'Notion', state: 'connected' }, { name: 'Linear', state: 'needs-login' }]
+    return { enabled: this.privateConnections, accounts: this.ai.accounts.map(({ slug }) => ({ slug, connections: this.privateConnections ? found : [] })) }
+  }
+
   private readFlow(id: string): LoginFlow | null {
     const f = this.flows.get(id)
     if (!f) return null
@@ -268,6 +276,8 @@ export class DemoBox {
       case 'guide/send': this.guide.push({ id: `g${++this.count}`, kind: 'user', text: String(input.text) }); this.answerAt = Date.now() + 1200; return json(this.talk())
       case 'ai': return json({ connected: this.ai.hermes.source !== 'none', ready: this.ai.hermes.ready && Date.now() > this.readyAt })
       case 'ai/status': return json(this.ai)
+      case 'ai/setConnections': this.privateConnections = input.enabled === true; return json(this.connections())
+      case 'ai/connections': return json(this.connections())
       case 'ai/probe': return json({ ok: true, message: null })
       case 'ai/accountLoginStart': return json(this.flow('https://auth.example.com/claude', { needsPaste: true }, () => {
         if (this.ai.accounts.length) this.ai.accounts = [...this.ai.accounts, { slug: `account-${++this.count}`, label: String(input.label), status: 'ready', email: 'work@example.com', message: null, isDefault: false }]

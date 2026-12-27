@@ -1,6 +1,7 @@
 // The box behind the app (agentbox: docs/plan/v1-interfaces.md, "Box API for agentbox-ui"): what the setup with Ace
 // and the settings of the box read and change below /api/box/. The types are the parts of agentbox's contract used here.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { parseRule } from './ace-rules'
 import { boxText } from './box-text'
 import { api, ApiError, isNetworkError, Unauthorized } from './connection'
 import { lang, t } from './i18n'
@@ -107,7 +108,16 @@ export function useBox<T>(route: string | null, input?: object, pollMs?: number)
     return () => clearInterval(timer)
   }, [reload, pollMs])
   const setData = (data: T) => setState({ data })
-  return { ...state, reload, setData }
+  return { ...state, /** Not a box: nothing is asked. */ off: !key, reload, setData }
+}
+
+/** Boxes before 0.1.0-rc.16 take 300 characters a rule: those get the short sentences alone. */
+export async function saveRules(rules: string[]) {
+  const post = (list: string[]) => boxPost<{ rules: string[] }>('soul/saveRules', { rules: list })
+  try { return await post(rules) } catch (e) {
+    if (!(e instanceof ApiError && e.status === 400) || rules.every((rule) => rule.length <= 300)) throw e
+    return post(rules.map((rule) => (rule.length > 300 ? parseRule(rule).title : rule)))
+  }
 }
 
 /** Runs a change; a failure shows as a toast. */

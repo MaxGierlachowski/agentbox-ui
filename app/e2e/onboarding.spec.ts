@@ -35,9 +35,10 @@ for (const form of ['desktop', 'phone'] as const) {
       await page.getByTestId('onb-next').click()
     }
     // The tab tour runs on the board first: forward, back, forward to the end; then the first task opens.
-    for (let n = 1; n <= 5; n++) {
+    const total = 6 // this demo has neither projects nor setup cards
+    for (let n = 1; n <= total; n++) {
       await expect(page.getByTestId(`tour-step-${n}`)).toBeVisible({ timeout: 10_000 })
-      await expect(page.getByText(`Tour · ${n} von 5`, { exact: true })).toBeVisible()
+      await expect(page.getByText(`Tour · ${n} von ${total}`, { exact: true })).toBeVisible()
       if (shots) await page.screenshot({ path: `${shots}/onboarding/${form}-tour-${n}.png` })
       if (n === 2) {
         await page.getByTestId('tour-back').click()
@@ -45,7 +46,7 @@ for (const form of ['desktop', 'phone'] as const) {
         await page.getByTestId('tour-next').click()
         await expect(page.getByTestId('tour-step-2')).toBeVisible()
       }
-      await expect(page.getByTestId('tour-next')).toHaveText(n === 5 ? 'Fertig' : 'Weiter')
+      await expect(page.getByTestId('tour-next')).toHaveText(n === total ? 'Aufgabe starten' : 'Weiter')
       await page.getByTestId('tour-next').click()
     }
     await expect(page.getByTestId('tour')).toHaveCount(0)
@@ -72,14 +73,16 @@ for (const form of ['desktop', 'phone'] as const) {
     const ctx = await browser.newContext({ ...FORMS[form], locale: 'de-DE', baseURL, colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' })
     const page = await ctx.newPage()
     await page.goto('/demo?tour=1')
-    const tabs = ['tab-board', 'tab-chat', 'tab-inbox', 'tab-library', form === 'phone' ? 'tab-more' : 'tab-plugin:']
+    const tabs = ['tab-board', 'tab-chat', 'tab-inbox', 'tab-library', 'header-settings']
     for (const [i, id] of tabs.entries()) {
       await expect(page.getByTestId(`tour-step-${i + 1}`)).toBeVisible({ timeout: 20_000 })
-      // The coach mark's arrow side faces the tab: under a header tab, above a bottom tab.
-      const tab = (await page.locator(`[data-testid^="${id}"]`).first().boundingBox())!
-      const mark = (await page.getByTestId(`tour-step-${i + 1}`).boundingBox())!
-      if (form === 'phone') expect(mark.y + mark.height).toBeLessThan(tab.y)
-      else expect(mark.y).toBeGreaterThan(tab.y + tab.height)
+      // The coach mark's arrow side faces its target: under the header, above a bottom tab. It settles there once measured.
+      await expect(async () => {
+        const tab = (await page.locator(`[data-testid^="${id}"]`).first().boundingBox())!
+        const mark = (await page.getByTestId(`tour-step-${i + 1}`).boundingBox())!
+        if (tab.y > 400) expect(mark.y + mark.height).toBeLessThan(tab.y)
+        else expect(mark.y).toBeGreaterThan(tab.y + tab.height)
+      }).toPass({ timeout: 5_000 })
       if (i < tabs.length - 1) await page.getByTestId('tour-next').click()
     }
     // A tap on the dimmed board neither closes the tour nor reaches the tab under it.
@@ -95,10 +98,10 @@ for (const form of ['desktop', 'phone'] as const) {
   })
 }
 
-test('without plugins the fifth step points at Settings; Esc skips', async ({ browser, baseURL }) => {
+test('the fifth step points at Settings; Esc skips', async ({ browser, baseURL }) => {
   const ctx = await browser.newContext({ ...FORMS.desktop, locale: 'de-DE', baseURL, colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' })
   const page = await ctx.newPage()
-  await page.goto('/demo?tour=1&plugins=off')
+  await page.goto('/demo?tour=1')
   await expect(page.getByTestId('tour-step-1')).toBeVisible({ timeout: 20_000 })
   for (let i = 0; i < 4; i++) await page.getByTestId('tour-next').click()
   await expect(page.getByTestId('tour-step-5')).toBeVisible()

@@ -16,6 +16,8 @@
 // kept); the last change can be undone (the fields it changed, as they were). No Node imports here: the demo
 // mode runs this same section in the browser against an in-memory daemon (demo.mjs).
 
+import { accountLabel } from './account-label.mjs';
+
 const PROVIDER = /^[a-z][a-z0-9-]{0,63}$/;
 const MODEL = /^[A-Za-z0-9][\w.:/@+-]{0,199}$/;
 const SWITCHES = ['idleRuntimeCleanup', 'resumeOnStartup', 'autoArchiveAfterMerge'];
@@ -58,14 +60,16 @@ export function createConfigSection({ client, backup = () => null, log = { info(
       const p = conf[id] || {};
       const models = (Array.isArray(e.models) ? e.models : []).filter((m) => m && typeof m.id === 'string');
       return {
-        id, label: String(p.label || e.label || id), extends: typeof p.extends === 'string' ? p.extends : null,
+        id, label: accountLabel(String(p.label || e.label || id)), extends: typeof p.extends === 'string' ? p.extends : null,
         enabled: p.enabled !== false && e.enabled !== false, status: String(e.status || 'unknown'),
         models, defaultId: models.find((m) => m.isDefault)?.id || null,
         additional: plainModels(p.additionalModels), optionKeys: p.options && typeof p.options === 'object' ? Object.keys(p.options) : [],
       };
     });
     const rank = (r) => (r.id === 'claude' ? 0 : r.extends === 'claude' ? 1 : r.enabled ? 2 : 3);
-    return rows.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
+    // One Paseo knows but that is not installed here would look switched on. One the config names stays.
+    const installed = rows.filter((r) => r.status !== 'unavailable' || r.id in conf);
+    return installed.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
   }
 
   async function view(lang) {
@@ -76,12 +80,12 @@ export function createConfigSection({ client, backup = () => null, log = { info(
     const groups = [];
     groups.push({
       id: 'providers', title: t('Providers', 'Provider'),
-      description: t('On or off in Paseo. Accounts that extend Claude are providers of their own.', 'In Paseo an oder aus. Konten, die Claude erweitern, sind eigene Provider.'),
+      description: t('On or off in Paseo. Only installed ones are listed. Accounts that extend Claude are providers of their own.', 'In Paseo an oder aus. Hier stehen die installierten. Konten, die Claude erweitern, sind eigene Provider.'),
       rows: list.map((p) => ({
         id: `enabled:${p.id}`, label: p.label,
         description: [p.id, p.extends ? t(`extends ${p.extends}`, `erweitert ${p.extends}`) : '', p.status === 'ready' ? '' : p.status === 'unavailable' ? t('not available', 'nicht verfügbar') : p.status].filter(Boolean).join(' · '),
         ...(p.status === 'ready' ? { badge: { text: t('ready', 'bereit'), tone: 'success' } } : {}),
-        control: { kind: 'switch', value: p.enabled, action: 'enabled' }, input: { provider: p.id },
+        control: { kind: 'switch', value: p.enabled && p.status !== 'unavailable', action: 'enabled' }, input: { provider: p.id },
       })),
     });
     const withModels = list.filter((p) => p.enabled && (p.models.length || p.additional.length || p.id === 'claude' || p.extends === 'claude'));

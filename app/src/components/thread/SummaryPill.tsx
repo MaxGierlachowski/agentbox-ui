@@ -45,7 +45,7 @@ export function SummaryPill({ state, onPress }: { state: ReturnType<typeof summa
         onPress={onPress}
         disabled={busy}
         accessibilityRole="button"
-        accessibilityLabel={t('Summary')}
+        accessibilityLabel={t('Zusammenfassen')}
         accessibilityState={{ disabled: busy, busy: state === 'sending' }}
         className={cn('h-8 flex-row items-center gap-1.5 rounded-full border border-border bg-card/95 px-3 web:backdrop-blur web:transition-colors', !busy && 'active:bg-accent web:hover:bg-muted')}
         style={shadow('sm', colorScheme === 'dark')}
@@ -53,7 +53,7 @@ export function SummaryPill({ state, onPress }: { state: ReturnType<typeof summa
       >
         {state === 'sending' ? <ActivityIndicator size="small" /> : <Icon as={state === 'sent' ? Check : ListChecks} size={14} tone={state === 'sent' ? 'primary' : 'muted-foreground'} />}
         <Text className="text-dense font-medium">
-          {state === 'sending' ? t('Zusammenfassung wird angefordert …') : state === 'sent' ? t('Zusammenfassung angefordert') : t('Summary')}
+          {state === 'sending' ? t('Zusammenfassung wird angefordert …') : state === 'sent' ? t('Zusammenfassung angefordert') : t('Zusammenfassen')}
         </Text>
       </Pressable>
     </View>

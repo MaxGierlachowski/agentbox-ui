@@ -1,21 +1,24 @@
-// The tab tour after the onboarding (components/Tour.tsx, design-changes/onboarding-tour.md): five coach marks on
-// the real tabs. Pending until it is finished or skipped, so an app closed during the tour shows it again.
+// The tour after the onboarding (components/Tour.tsx, design-changes/onboarding-tour.md): coach marks on the real
+// app. Pending until it is finished or skipped, so an app closed during the tour shows it again.
 import { useSyncExternalStore, type ComponentRef } from 'react'
-import type { View } from 'react-native'
+import { Dimensions, type View } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 
 const KEY = 'hk_tour'
 let step: number | null = null
+/** The first task: only the button of the last step opens it. */
+let first: (() => void) | undefined
+/** What waits for the end of the tour, finished or skipped. */
 let after: (() => void) | undefined
 const listeners = new Set<() => void>()
 const set = (s: number | null) => { step = s; listeners.forEach((l) => l()) }
 
-/** The step shown (0-based), null while no tour runs. */
+/** The step shown (its place in the tour's list), null while no tour runs. */
 export const useTourStep = () => useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => step)
 
-/** Starts the tour; `then` runs once it ends (the onboarding's first task). */
-export function startTour(then?: () => void) {
-  after = then
+/** Starts the tour. Its last button opens the new chat with ideas, or runs `firstTask`; skipping stays on the board. */
+export function startTour(firstTask?: () => void) {
+  first = firstTask
   planTour()
   set(0)
 }
@@ -32,16 +35,16 @@ export async function afterTour(then: () => void) {
   else then()
 }
 export const goTour = (s: number) => set(s)
-/** Finished or skipped: seen, and what was waiting for it runs. */
-export function endTour() {
+/** Finished or skipped: seen, and what was waiting for it runs. `begin`: the first task was asked for. */
+export function endTour(begin?: () => void) {
   AsyncStorage.removeItem(KEY).catch(() => {})
   set(null)
-  const then = after
-  after = undefined
+  const then = after ?? (begin && (first ?? begin))
+  after = first = undefined
   then?.()
 }
 
-// The elements the tour points at, by their testID: the tabs register themselves with `ref={tourTarget(id)}`.
+// The elements the tour points at, by their testID: they register themselves with `ref={tourTarget(id)}`.
 export type Node = ComponentRef<typeof View>
 const targets = new Map<string, Node>()
 const refs = new Map<string, (v: Node | null) => void>()
@@ -52,14 +55,12 @@ export function tourTarget(id: string) {
 }
 export type Rect = { x: number; y: number; width: number; height: number }
 const measure = (v: Node) => new Promise<Rect>((res) => v.measureInWindow((x, y, width, height) => res({ x, y, width, height })))
-/** The first of `ids` that is on screen, in window coordinates. */
-export async function measureTarget(ids: string[]): Promise<(Rect & { id: string }) | null> {
-  for (const id of ids) {
-    const v = targets.get(id)
-    if (!v) continue
-    const r = await measure(v)
-    if (r.width > 0 && r.height > 0) return { ...r, id }
-  }
-  return null
+/** Where an element is, in window coordinates; null while it is not on screen. */
+export async function measureTarget(id: string): Promise<Rect | null> {
+  const v = targets.get(id)
+  if (!v) return null
+  const r = await measure(v)
+  const { width, height } = Dimensions.get('window')
+  return r.width > 0 && r.height > 0 && r.x >= 0 && r.x < width && r.y >= 0 && r.y < height ? r : null
 }
 export const measureView = measure

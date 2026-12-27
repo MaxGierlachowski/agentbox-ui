@@ -313,7 +313,7 @@ export function createPluginCore({ plugins, deps }) {
       enabled: e.enabled, capabilities: [...p.manifest.capabilities], granted: p.manifest.capabilities.filter((c) => e.granted.includes(c) && hasCap(p, c)),
       // net:setting:<key> → the host it names now (null: not set): the consent dialog shows these, not the key.
       ...(dynCaps(p).length ? { hosts: Object.fromEntries(dynCaps(p).map((c) => [c, dynHost(p, c)])) } : {}),
-      state: p.state, message: p.message,
+      state: p.state, message: p.message, ...(p.tech ? { tech: p.tech } : {}),
       tabs: p.manifest.tabs.map((t) => ({ id: t.id === p.id ? `plugin:${p.id}` : `plugin:${p.id}.${t.id}`, tab: t.id, label: t.label, icon })),
       settings: (p.manifest.settings || []).map((s) => ({ ...s })),
       values,
@@ -364,6 +364,7 @@ export function createPluginCore({ plugins, deps }) {
       return (p.hostHandle.checks() || []).slice(0, 40).map((c) => ({
         id: String(c.id), label: String(c.label).slice(0, 200), state: ['ok', 'warn', 'error', 'off', 'pending'].includes(c.state) ? c.state : 'warn',
         detail: c.detail ? String(c.detail).slice(0, 1000) : null,
+        ...(c.tech ? { tech: String(c.tech).slice(0, 1000) } : {}),
         action: c.action?.id ? { id: String(c.action.id), label: String(c.action.label || c.action.id).slice(0, 60) } : null,
       }));
     } catch (err) { return [{ id: 'checks', label: 'Status', state: 'error', detail: String(err?.message || err), action: null }]; }
@@ -388,8 +389,9 @@ export function createPluginCore({ plugins, deps }) {
 
   const broadcastList = () => deps.broadcast('plugins', {});
   const emit = (p, type, ids) => deps.broadcast('plugin', { plugin: p.id, type, ...(ids?.length ? { ids: ids.map(String).slice(0, 200) } : {}) });
-  function setState(p, state, message = null) {
-    if (p.state === state && p.message === message) return;
+  function setState(p, state, message = null, tech = null) {
+    if (p.state === state && p.message === message && p.tech === tech) return;
+    p.tech = tech;
     p.state = state;
     p.message = message;
     emit(p, 'status');
@@ -552,9 +554,10 @@ export function createPluginCore({ plugins, deps }) {
       granted: (cap) => hasCap(p, cap),
       // The checks changed (a step finished, a profile appeared): clients refetch the catalog.
       changed: () => broadcastList(),
-      status: (state, message = null) => {
-        if (!['ok', 'setup', 'error'].includes(state)) throw new Error(`unknown status ${state}`);
-        if (p.running) setState(p, state, message ? String(message).slice(0, 500) : null);
+      // `tech`: what the message leaves out for people, shown under "Details".
+      status: (state, message = null, tech = null) => {
+        if (!['starting', 'ok', 'setup', 'error'].includes(state)) throw new Error(`unknown status ${state}`);
+        if (p.running) setState(p, state, message ? String(message).slice(0, 500) : null, tech ? String(tech).slice(0, 500) : null);
       },
       log: Object.freeze({ info: (m) => log('info', p.id, String(m)), warn: (m) => log('warn', p.id, String(m)), error: (m) => log('error', p.id, String(m)) }),
     });
@@ -570,6 +573,7 @@ export function createPluginCore({ plugins, deps }) {
     p.ctx = makeCtx(p);
     p.running = true;
     p.state = 'starting';
+    p.message = null;
     try {
       // The host part of a bundled plugin first (ADR 0033): it registers what the plugin adds to the host.
       if (p.hostPart) {
@@ -577,7 +581,8 @@ export function createPluginCore({ plugins, deps }) {
         p.hostHandle = await withTimeout(p.hostPart.start(deps.hostApi(p.id, hostCtx(p))), hookMs, `${p.id}.host.start`, timers);
       }
       if (p.def.start) await withTimeout(p.def.start(p.ctx), hookMs, `${p.id}.start`, timers);
-      if (p.state === 'starting') setState(p, 'ok');
+      // Still starting with a message: the host part says when it is connected.
+      if (p.state === 'starting' && !p.message) setState(p, 'ok');
     } catch (err) {
       log('error', p.id, `start failed: ${err?.message || err}`);
       await stop(p);
