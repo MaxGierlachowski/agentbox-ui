@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
 import { useColorScheme } from 'nativewind'
 import Svg, { Path } from 'react-native-svg'
-import { Check, CircleAlert, type LucideIcon } from 'lucide-react-native'
+import { Check, Circle, CircleAlert, type LucideIcon } from 'lucide-react-native'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/ui/notice'
@@ -23,6 +23,8 @@ export type StepProps = {
   onLater?: () => void
   /** The main button where it is not "Continue", e.g. "Save" in the settings. */
   action?: string
+  /** In the talk with Ace: what takes the box a while goes on behind the owner's back. */
+  inChat?: boolean
 }
 
 export const RISE = 'web:animate-in web:fade-in-0 web:slide-in-from-bottom-2 web:duration-300 motion-reduce:web:animate-none'
@@ -55,13 +57,13 @@ export const Loading = ({ text }: { text?: string }) => (
   <View className="min-h-16 flex-row items-center gap-3" role="status"><Spinner />{!!text && <Text className="flex-1 text-sm text-muted-foreground">{text}</Text>}</View>
 )
 
-/** What happens on the box, line by line: a check for what it confirmed, a spinner for what it does now. */
-export function Progress({ lines }: { lines: { text: string; done: boolean }[] }) {
+/** What happens on the box, line by line: a check for what it confirmed, a spinner for what it does now (`state` where it can also wait or fail). */
+export function Progress({ lines }: { lines: { text: string; done: boolean; state?: 'waiting' | 'running' | 'done' | 'failed' }[] }) {
   return (
     <View className="gap-2.5 py-1" accessibilityLiveRegion="polite" testID="step-progress">
       {lines.map((l) => (
         <View key={l.text} className={cn('flex-row items-center gap-2.5', RISE)}>
-          <View className="w-5 items-center">{l.done ? <Icon as={Check} size={16} tone="success" /> : <Spinner />}</View>
+          <View className="w-5 items-center">{l.done ? <Icon as={Check} size={16} tone="success" /> : l.state === 'waiting' ? <Icon as={Circle} size={14} tone="muted-foreground" /> : l.state === 'failed' ? <Icon as={CircleAlert} size={16} tone="destructive" /> : <Spinner />}</View>
           <Text className={cn('flex-1 text-sm', l.done && 'text-muted-foreground')}>{l.text}</Text>
         </View>
       ))}

@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { build, OUT } from '../scripts/onboarding-scene.mjs'
+import { build, OUT, picture, PICTURE } from '../scripts/onboarding-scene.mjs'
 import { EN } from '../../shared/i18n-en.ts'
 import { SCENE_EN } from '../../shared/ace/scene-en.ts'
 import { sceneText } from '../../shared/ace/scene-text.ts'
@@ -10,6 +10,7 @@ import { SPHERE_COLORS, spherePaths } from '../../shared/ace/sphere.ts'
 
 test('scene-doc.ts is up to date with shared/ace (npm run onboarding:scene)', () => {
   assert.equal(fs.readFileSync(OUT, 'utf8'), build())
+  assert.equal(fs.readFileSync(PICTURE, 'utf8'), picture())
 })
 
 test('scene-en.ts has the words of the app in English', () => {

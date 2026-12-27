@@ -59,6 +59,12 @@ settings on the backend the step is left out (five progress segments) and the pa
   the button.
 - `init.build` shows a notice above the steps while the Agentbox is still being built (Agentbox Cloud).
 
+## Changed on 2026-12-27 (feedback from the test video)
+- `how` says what a card is and has one short sentence per column of the board (New, Doing, Waiting, Done); the
+  cards on the stage name the same columns.
+- The introduction and the talk with Ace are dark on every device, also before the app has loaded; the owner's own
+  setting counts from the board on. The sphere stands there from the first moment.
+
 ## Deviations from the frame
 - Progress segments fill as in the frame (over the scene's length); while a step holds, its segment stays where
   the hold point is and completes during the transition.

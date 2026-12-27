@@ -22,9 +22,11 @@ const APPS: Record<Role, () => string> = {
 
 /** What Ace knows about the box: the name the owner gave it, and whether he needs an API key of his own instead of the Claude plan. */
 export type BoxFacts = { name: string | null; needsKey: boolean }
+/** `aiSoon`: Ace gives his first answer any moment. `chosen`: the introduction asked already what he may do alone. */
+type Now = BoxFacts & { aiSoon?: boolean; chosen?: boolean }
 
 /** **bold** is shown bold. `greeted`: the step before already said hello. */
-export function stepLine(id: ChatStep, setup: Setup, box: BoxFacts, greeted = false): string {
+export function stepLine(id: ChatStep, setup: Setup, box: Now, greeted = false): string {
   const o = setup.onboarding
   const name = o?.name
   const role = roleOf(o)
@@ -34,11 +36,11 @@ export function stepLine(id: ChatStep, setup: Setup, box: BoxFacts, greeted = fa
       t('Hallo, ich bin Ace.'), box.name ? t('Das hier ist **{box}**, deine eigene Agentbox.', { box: box.name }) : t('Das hier ist deine eigene Agentbox.'),
       t('Ich wohne darin und arbeite für dich, auch wenn deine Geräte aus sind.'),
     ].join(' ') + '\n\n' + (box.needsKey ? t('Zum Denken brauche ich einen API Schlüssel. Füge ihn unten ein, dann kann ich loslegen.') : t('Zum Denken brauche ich Claude. Melde dich mit deinem Claude Konto an, dann kann ich loslegen.'))
-    case 'you': return `${areaOf(setup, 'ai')?.done ? t('Danke, jetzt kann ich denken.') : t('Alles klar, das wartet auf deinem Board. Wir können trotzdem weitermachen.')} ${t('Erzähl mir kurz von dir, dann zeige ich dir nur, was zu dir passt.')}`
-    case 'autonomy': return `${nice} ${t('Wie viel darf ich allein entscheiden? Löschen, Bezahlen und alles, was nach außen geht, frage ich immer.')}`
+    case 'you': return `${box.aiSoon ? t('Danke. Ich melde mich gleich an, wir können schon weitermachen.') : areaOf(setup, 'ai')?.done ? t('Danke, jetzt kann ich denken.') : t('Alles klar, das wartet auf deinem Board. Wir können trotzdem weitermachen.')} ${t('Erzähl mir kurz von dir, dann zeige ich dir nur, was zu dir passt.')}`
+    case 'autonomy': return `${nice} ${box.chosen ? t('Was ich allein darf, hast du schon entschieden. Löschen, Bezahlen und alles, was nach außen geht, frage ich immer.') : t('Wie viel darf ich allein entscheiden? Löschen, Bezahlen und alles, was nach außen geht, frage ich immer.')}`
     case 'repos': return `${nice} ${t('Wo ist dein Code? Ich hole deine Projekte hierher und kümmere mich um die Schlüssel.')}`
     case 'accounts': return `${nice} ${role ? APPS[role]() : t('Welche Dienste nutzt du jeden Tag? Verbinde, was du magst, der Rest kann warten.')}`
-    case 'toolkit': return `${firstRepo(setup) ? t('**{repo}** ist da.', { repo: firstRepo(setup)! }) + ' ' : ''}${t('Diese Fähigkeiten passen zu deiner Arbeit. Ich nehme von selbst die richtige, wenn ich sie brauche.')}`
+    case 'toolkit': return `${firstRepo(setup) ? t('**{repo}** ist da.', { repo: firstRepo(setup)! }) + ' ' : ''}${t('Diese Skills passen zu deiner Arbeit. Sie werden von selbst benutzt, wenn sie gebraucht werden.')}`
     case 'routines': return t('Manches kann ich erledigen, ohne dass du fragst. Das Ergebnis liegt in deiner Inbox, wenn du deinen Tag beginnst.')
     case 'devices': return t('Das ist der letzte Schritt. Nimm mich mit: Die App auf deinem Handy zeigt dasselbe Board, und ich kann dich fragen, wenn ich etwas brauche.')
     default: return ''
@@ -47,7 +49,7 @@ export function stepLine(id: ChatStep, setup: Setup, box: BoxFacts, greeted = fa
 
 const SHORT: Partial<Record<ChatStep, () => string>> = {
   ai: () => t('KI'), you: () => t('Über dich'), autonomy: () => t('Was Ace allein darf'), repos: () => t('Code'), accounts: () => t('Apps'),
-  toolkit: () => t('Fähigkeiten'), routines: () => t('Routinen'), devices: () => t('Handy'),
+  toolkit: () => t('Skills'), routines: () => t('Routinen'), devices: () => t('Handy'),
 }
 export const stepName = (id: ChatStep) => SHORT[id]?.() ?? ''
 
@@ -70,5 +72,5 @@ export function stepResult(id: SetupId, area: SetupArea | undefined, setup: Setu
   if (id === 'accounts' && areaOf(setup, 'browser')?.done && o?.completed.includes('accounts')) return { ok: true, text: t('Im Browser deiner Agentbox angemeldet') }
   if (id === 'routines' && o?.dismissed.includes(id)) return { ok: true, text: t('Im Moment keine Routinen') }
   if (id === 'repos' && o?.completed.includes('repos')) return { ok: false, text: t('Noch kein Code verbunden') }
-  return { ok: false, text: t('Auf deinem Board: {step}', { step: stepName(id) }), short: t('Wartet auf deinem Board') }
+  return { ok: false, text: t('Auf deinem Board: {step}', { step: stepName(id) }), short: t('Später, wartet als Karte') }
 }
