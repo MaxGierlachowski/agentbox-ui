@@ -231,8 +231,9 @@ const envSecret = (id, key) => envValue(process.env, envKey(id, key));
  * @param {Partial<typeof INSTALL_LIMITS>} [o.limits]
  * @param {() => number} [o.now]
  * @param {(id: string, ctx: object) => object} [o.hostApi]  the host's extension points for bundled plugins' host parts (ADR 0033)
+ * @param {string[]} [o.autoEnable]  bundled plugins that are on from the start (a box: Paseo)
  */
-export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway, createDraft, findChat = () => null, itemChat = null, log: logFn, fetch: fetchImpl = globalThis.fetch, limits: limitsIn, now = Date.now, hostApi = null }) {
+export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway, createDraft, findChat = () => null, itemChat = null, log: logFn, fetch: fetchImpl = globalThis.fetch, limits: limitsIn, now = Date.now, hostApi = null, autoEnable = [] }) {
   const log = logFn || ((level, id, msg) => (level === 'error' ? console.error : level === 'warn' ? console.warn : console.log)(`plugin ${id}: ${msg}`));
   const off = {
     async http(req, res, { path: p, send }) {
@@ -318,6 +319,7 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
     plugins: loaded,
     deps: {
       dev: !!cfg.plugins.dev,
+      autoEnable,
       // http to localhost for a URL setting's host (net:setting:<key>), for a provider running on this machine (ADR 0029).
       httpLocalhost: !!cfg.plugins.httpLocalhost,
       // Chats plugins opened, for their lifecycle events (hermes.chat.events, ADR 0030).

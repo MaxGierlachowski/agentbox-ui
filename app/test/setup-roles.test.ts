@@ -53,5 +53,5 @@ test('Claude models by their name, others as they are', () => {
   assert.equal(modelName('claude-opus-5'), 'Claude Opus 5')
   assert.equal(modelName('claude-haiku-4-5-20251001'), 'Claude Haiku 4.5')
   assert.equal(modelName('anthropic/claude-sonnet-5.6'), 'Claude Sonnet 5.6')
-  assert.equal(modelName('gpt-5.5'), 'gpt-5.5')
+  assert.equal(modelName('gpt-5.5'), 'GPT 5.5')
 })

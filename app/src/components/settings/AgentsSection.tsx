@@ -19,11 +19,11 @@ import { Spinner } from '@/components/ui/spinner'
 import { Icon } from '@/components/ui/icon'
 import { Notice } from '@/components/ui/notice'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
-import { ModelPicker } from '@/components/ModelPicker'
+import { ModelPicker, useLiveModels } from '@/components/ModelPicker'
 import { agentModelOptions, loadAgentProfiles, setAgentModel, undoProfileChange } from '@/lib/store'
 import { openMenu } from '@/lib/menu'
 import { showSettings } from '@/lib/nav'
-import { encodeChoice } from '@/lib/models'
+import { encodeChoice, modelName, withLiveModels } from '@/lib/models'
 import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -41,7 +41,7 @@ const KIND: Record<AgentProfile['kind'], { label: () => string; variant: BadgeVa
 }
 
 type Model = AgentProfile['model']
-const modelText = (m: { model: string | null; provider?: string | null } | null) => (m?.model ? `${m.model}${m.provider ? ` (${m.provider})` : ''}` : t('keins'))
+const modelText = (m: { model: string | null } | null) => (m?.model ? modelName(m.model) : t('keins'))
 /** A picker value → the pair to write (null for the extra entries). */
 function decode(value: string): { model: string; provider: string | null } | null {
   try {
@@ -157,7 +157,7 @@ function AgentRow({ profile, options, onChanged, onWrite }: { profile: AgentProf
   )
   const current: Model = profile.model
   const value = current ? encodeChoice({ provider: current.provider || '', model: current.model }) : ''
-  const fallback = current?.model || t('kein Modell gesetzt')
+  const fallback = current ? modelName(current.model) : t('kein Modell gesetzt')
   const a11y = t('Modell von {name}', { name: profile.name })
 
   return (
@@ -165,7 +165,7 @@ function AgentRow({ profile, options, onChanged, onWrite }: { profile: AgentProf
       <SettingRow label={label} description={description} stack>
         <View className="flex-row items-center gap-1">
         {busy || options?.state === 'loading' || !options ? (
-          <View className={cn('flex-row items-center gap-2', D ? 'h-8' : 'h-10')}><Spinner /><Text className="text-xs text-muted-foreground" numberOfLines={1}>{current?.model || ''}</Text></View>
+          <View className={cn('flex-row items-center gap-2', D ? 'h-8' : 'h-10')}><Spinner /><Text className="text-xs text-muted-foreground" numberOfLines={1}>{modelName(current?.model || '')}</Text></View>
         ) : options.state === 'ok' ? (
           <ModelPicker wide={D} options={options.options} value={value} onChange={pick} withDefault={false} extra={[{ value: CUSTOM, text: t('Eigene Modell-ID …') }]} fallbackLabel={fallback} testID={`agent-model-${profile.name}`} label={a11y} />
         ) : (
@@ -202,6 +202,8 @@ export function AgentsSection() {
   const [undoing, setUndoing] = useState(false)
   const [undoError, setUndoError] = useState('')
   const [version, setVersion] = useState(0)
+  const live = useLiveModels()
+  const withLive = (o: Options | undefined): Options | undefined => (o?.state === 'ok' ? { state: 'ok', options: withLiveModels(o.options, live) } : o)
   useEffect(() => {
     let active = true
     loadAgentProfiles().then((v) => {
@@ -244,7 +246,7 @@ export function AgentsSection() {
     setUndoing(true); setUndoError('')
     undoProfileChange(last.undo).then((r) => onWrite(r, true)).catch((e) => setUndoError(String(e?.message || e))).finally(() => setUndoing(false))
   }
-  const served = options[view.served]
+  const served = withLive(options[view.served])
   const taken = view.profiles.map((p) => p.name)
   return (
     <View className="gap-6">
@@ -260,7 +262,7 @@ export function AgentsSection() {
         </Notice>
       )}
       <SettingsGroup title={t('Profile')} description={t('Jedes Profil hat sein eigenes Standardmodell. Die Liste ist die, die Agentbox für dieses Profil anbietet.')} testID="agents-list">
-        {view.profiles.map((p) => <AgentRow key={p.name} profile={p} options={options[p.name]} onChanged={onChanged} onWrite={onWrite} />)}
+        {view.profiles.map((p) => <AgentRow key={p.name} profile={p} options={withLive(options[p.name])} onChanged={onChanged} onWrite={onWrite} />)}
       </SettingsGroup>
       <NewProfile options={served?.state === 'ok' ? served.options : null} taken={taken} onDone={onWrite} />
       <AgentIdeas onCreated={() => loadAgentProfiles().then(show, (e) => setError(String(e?.message || e)))} />

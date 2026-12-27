@@ -7,7 +7,7 @@ import type { Role } from './setup-roles'
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
 const NOBODY = { name: '', roles: [] as string[], about: '', language: '', timezone: '' }
 const MARA = () => ({ name: 'Mara', roles: ['developer'], about: L('I run a small web agency.', 'Ich leite eine kleine Webagentur.'), language: L('English', 'German'), timezone: 'Europe/Vienna' })
-const MODELS = ['claude-opus-5', 'claude-sonnet-5', 'claude-haiku-4-5']
+const MODELS = ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5', 'claude-opus-5-5']
 const CODE_ROLES = ['developer', 'custom']
 
 const hit = (id: string, name: string, summary = '', needsAuth = false): CatalogHit => ({ id, kind: id.split('.')[0] as CatalogHit['kind'], name, summary, needsAuth, reason: null, installed: false })

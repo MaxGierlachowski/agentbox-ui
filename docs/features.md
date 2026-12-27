@@ -572,6 +572,8 @@ Paseo support is a bundled plugin, **off by default** (new installs and updates 
 connection, no Paseo package loaded, no chips, inbox filter, push switch, library targets or wording, and
 `/api/paseo/*` answers 404. Hermes' own subagents and terminal runs are shown either way.
 
+- **On a box** (`AGENTBOX_UI_AUTH=proxy`) it is on from the start with all its rights, also after an update of an
+  older box. An owner who switched it off keeps it off.
 - **Switch it on:** Settings → Plugins → Paseo → on; the dialog says what it may do (`host.agents`,
   `host.limits`, `host.library`, `host.hermes`) and what it changes in Hermes. Or by API:
   `PUT /api/plugins/paseo` with `{ "enabled": true, "consent": ["host.agents", "host.limits", "host.library", "host.hermes"] }`.
