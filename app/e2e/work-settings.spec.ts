@@ -27,6 +27,29 @@ test.describe('K1, AI account', () => {
     await expect(page.getByTestId('ai-accounts')).toContainText(name)
   }
 
+  test('private connections: on, listed with their origin in Skills & MCPs, and gone when switched off', async ({ page }) => {
+    await open(page, 'ai')
+    const allow = page.getByTestId('private-connections-switch')
+    await expect(allow).toBeChecked()
+    await expect(page.getByTestId('ai-private-connections')).toContainText('Gilt für Agents, die danach starten.')
+    await shot(page, 'settings-private-connections')
+    const list = async () => { await page.getByTestId('tab-library').click(); await page.getByTestId('segment-mcps').click(); return page.getByTestId('private-connection') }
+    const rows = await list()
+    await expect(rows).toHaveCount(3)
+    await expect(rows.first()).toContainText('Gmail')
+    await expect(rows.first()).toContainText('aus deinem claude.ai Konto')
+    await expect(rows.last()).toContainText('Anmeldung in claude.ai nötig')
+    await page.getByTestId('library-search').fill('notion')
+    await expect(rows).toHaveCount(1)
+    await page.getByTestId('library-search').fill('')
+    await page.getByTestId('header-settings').click()
+    await page.getByTestId('settings-nav-ai').click()
+    await allow.click()
+    await expect(allow).not.toBeChecked()
+    await list()
+    await expect(rows).toHaveCount(0)
+  })
+
   test('add a second account, make it the default, disconnect it', async ({ page }) => {
     const said = dialogs(page)
     await open(page, 'ai')

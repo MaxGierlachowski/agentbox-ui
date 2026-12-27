@@ -33,6 +33,7 @@ import { SkillEditor } from './SkillEditor'
 import { McpForm } from './McpForm'
 import { SyncDialog } from './SyncDialog'
 import { ImportDialog } from './ImportDialog'
+import { PrivateConnections } from './PrivateConnections'
 
 type Row = SkillRow | McpRow
 
@@ -237,6 +238,7 @@ function LibraryRoot() {
       <ScrollView className="flex-1" contentContainerClassName="flex-grow gap-4" contentContainerStyle={{ paddingHorizontal: page.pad, paddingTop: 16, paddingBottom: wide ? 40 : 112 }} keyboardShouldPersistTaps="handled">
         {errors.length > 0 && <Notice tone="warning" icon={AlertTriangle} title={errors.map((tg) => `${tg.label}: ${tg.error}`).join(' · ')} />}
         {body}
+        {segment === 'mcps' && <PrivateConnections query={q} />}
       </ScrollView>
       {!wide && (
         <Button size="lg" className="absolute bottom-4 right-4 rounded-full" style={shadow('lg')} onPress={() => setAddSheet(true)} testID="library-add" accessibilityLabel={t('Hinzufügen')}>

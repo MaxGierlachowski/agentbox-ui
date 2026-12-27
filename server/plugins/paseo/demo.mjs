@@ -3,6 +3,7 @@
 // demo.ts stays generic: it merges `agents(...)` into the chats, threads, inbox and Skills & MCPs while the
 // plugin runs, and takes it out again when it is switched off. Fictional data only.
 
+import { plainCheck } from './check-text.mjs';
 import { createConfigSection } from './config-section.mjs';
 
 /**
@@ -26,7 +27,7 @@ function agents({ L, T }) {
     /** The agent source as GET /api/inbox, GET /api/push and the agents list report it. */
     source: { id: 'paseo', label: 'Paseo', connected: true, canRespond: true, via: 'demo' },
     /** The plugin's status line in Settings → Plugins. */
-    status: L('Connected (demo daemon)', 'Verbunden (Demo-Daemon)'),
+    status: L('Connected', 'Verbunden'),
     /** Per chat: its chips, and what the card says about them (agentNote, limit). Chats that do not exist are skipped. */
     sessions: {
       'demo-site': { agents: [fix, lh] },
@@ -88,14 +89,15 @@ function agents({ L, T }) {
 
 /** The building blocks on the plugin's settings page (PluginInfo.checks); the demo's "Set up" flips one to ok. */
 function checks({ L }) {
-  const ok = (id, label, detail = null) => ({ id, label, state: 'ok', detail, action: null });
+  const words = { lang: L('en', 'de') };
+  const ok = (id, name, detail, profile) => plainCheck({ id, name, state: 'ok', detail }, { ...words, profile });
   return [
-    ok('daemon', L('Paseo daemon reachable', 'Paseo-Daemon erreichbar'), 'ws://127.0.0.1:6767/ws'),
-    ok('mcp', L('paseo-mcp (Paseo plugin)', 'paseo-mcp (Paseo-Plugin)'), L('loaded, version 0.6.0', 'geladen, Version 0.6.0')),
-    ok('accounts', 'paseo-multi-account', L('3 accounts (Bot-01, Bot-02, Bot-03)', '3 Accounts (Bot-01, Bot-02, Bot-03)')),
-    ok('profile:default:mcp', L('Profile default: MCP entry', 'Profil default: MCP-Eintrag')),
-    ok('profile:default:bridge', L('Profile default: hermes-paseo-bridge', 'Profil default: hermes-paseo-bridge')),
-    { id: 'profile:work:skill', label: L('Profile work: skill', 'Profil work: Skill'), state: 'warn', detail: L('Not installed yet', 'Noch nicht installiert'), action: { id: 'setup', label: L('Set up', 'Einrichten') } },
+    ok('daemon', 'daemon', 'connected (ws://127.0.0.1:6767/ws)'),
+    ok('mcp', 'paseo-mcp', 'paseo-mcp (Paseo plugin): loaded · 0.6.0'),
+    ok('accounts', 'paseo-multi-account', 'paseo-multi-account: loaded · 3 accounts'),
+    ok('profile:default:mcp', 'mcp', 'mcp_servers.paseo: set up by Agentbox', 'default'),
+    ok('profile:default:bridge', 'bridge', 'hermes-paseo-bridge: set up by Agentbox', 'default'),
+    plainCheck({ id: 'profile:work:skill', name: 'skill', state: 'warn', detail: 'skill paseo-orchestration: not installed yet', action: { id: 'setup' } }, { ...words, profile: 'work' }),
   ];
 }
 

@@ -37,12 +37,18 @@ export function capabilityLabel(c: PluginCapability, oauth?: { provider: string;
     'hermes.chat.events': 'mitbekommen, wie es in den eigenen Chats weitergeht (gestartet, Spalte, Antwort fertig)',
     'hermes.chat.embedded': 'einen eigenen Chat mit Ace je Eintrag führen, der nur in dessen Detail steht (nicht auf dem Board), und seine Antworten lesen; Ace arbeitet darin mit denselben Freigaben wie in jedem Chat',
     'hermes.llm': 'Text von Ace schreiben lassen (ohne Werkzeuge, mit Aces Modell)',
-    'host.agents': 'Agents eines lokalen Agent-Runners an den Chats zeigen, ihre Freigaben aus der Inbox beantworten und dafür Programme auf diesem Rechner starten (nur gebündelte Plugins)',
-    'host.limits': 'Usage-Limits seiner Agents erkennen und die Arbeit danach fortsetzen',
-    'host.library': 'weitere Ziele (Konten seiner Agents) in Skills & MCPs eintragen',
-    'host.hermes': 'Profile einrichten: MCP-Server, Agent-Erweiterung und Skill eintragen; beim Ausschalten werden nur die eigenen Einträge wieder entfernt (nur gebündelte Plugins)',
+    'host.agents': 'deine Coding Agents an den Chats zeigen, ihre Fragen beantworten lassen und dafür Programme auf diesem Rechner starten',
+    'host.limits': 'erkennen, wenn ein Konto sein Limit erreicht hat, und die Arbeit danach fortsetzen',
+    'host.library': 'die Konten deiner Coding Agents in Skills & MCPs zeigen',
+    'host.hermes': 'Ace und deine Profile so einrichten, dass sie Coding Agents beauftragen können; beim Ausschalten wird genau das wieder entfernt',
   } as Record<string, string>)[c] || c)
 }
+
+/** Bundled plugins in plain words; the manifest's own text is for "Details". */
+const PLAIN: Record<string, string> = {
+  paseo: 'Zeigt deine Coding Agents neben den Chats, sagt dir, wenn sie fertig sind, und lässt dich ihre Fragen beantworten.',
+}
+export const pluginDescription = (p: PluginInfo) => (PLAIN[p.id] ? t(PLAIN[p.id]) : p.description)
 
 const enc = encodeURIComponent
 const query = () => `v=${VIEW_VERSION}&lang=${lang}`

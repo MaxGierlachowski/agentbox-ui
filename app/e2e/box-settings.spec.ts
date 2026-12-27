@@ -25,6 +25,22 @@ test('parts of the setup this app has no card for do not break the board; Settin
   await expect(page.getByTestId('setup-page-you')).toBeVisible()
 })
 
+test('Ace\'s page: a new profile shows as his own without a reload', async ({ page }) => {
+  await selfHosted(page)
+  let mode = 'pending'
+  const events = { column: true, turn: true, agent: true, inbox: true, idle: true }
+  const consult = { perDay: 10, parallel: 2, timeoutMinutes: 10, cooldownHours: 24, answerChars: 6000 }
+  await page.route((url) => url.pathname === '/api/settings', (route) => route.fulfill({ json: {
+    settings: { models: { chat: null, systemBot: null }, systemBot: { enabled: true, name: 'Ace', autonomy: 'normal', events, idleHours: 24, debounceSeconds: 45, budgetPerDay: 10, pauseMinutes: 10, dedupeDays: 7, minConfidence: 70, quietHours: null, project: 'default', consult } },
+    systemBot: { enabled: true, name: 'Ace', running: false, queued: 0, postsToday: 0, log: [], actions: [], rules: [], memory: null, profile: { name: 'default-ace', mode, error: null } },
+  } }))
+  await openSection(page, 'bot')
+  await expect(page.getByText('Wird angelegt')).toBeVisible()
+  mode = 'profile'
+  await expect(page.getByText('Eigenes Profil')).toBeVisible()
+  await expect(page.getByText('Wird angelegt')).toHaveCount(0)
+})
+
 test('K5: rules, instructions and what Ace knows about the owner stay after a reload', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
   const box = await selfHosted(page)
@@ -38,7 +54,7 @@ test('K5: rules, instructions and what Ace knows about the owner stay after a re
   await expect(rules).toHaveCount(3)
   await rules.nth(0).fill('Antworte in ganzen Sätzen')
   await rules.nth(0).blur()
-  await expect.poll(() => box.rules).toEqual(['Antworte in ganzen Sätzen', 'Immer per Du', 'Antworte kurz und komm zum Punkt.'])
+  await expect.poll(() => box.rules).toEqual(['Antworte in ganzen Sätzen', 'Immer per Du', expect.stringMatching(/^\*\*Mach Kleinigkeiten, ohne zu fragen\.\*\* Klein ist/)])
   await page.getByTestId('work-rule-delete').nth(2).click()
   await expect(rules).toHaveCount(2)
 

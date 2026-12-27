@@ -18,6 +18,14 @@ test('the owner sets the monthly amount for a notice', async ({ page }) => {
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/usage-limit.png` })
 })
 
+test('what a plan covers says so with its worth, and the figures say where the prices are from', async ({ page }) => {
+  await page.goto('/demo?settings=usage')
+  const usage = page.getByTestId('settings-section-usage')
+  await expect(usage).toContainText('Im Abo enthalten')
+  await expect(usage).toContainText('wäre etwa $6.20')
+  await expect(usage).toContainText(/Nach den Listenpreisen von models\.dev, Stand \d+\. \S+ 20\d\d/)
+})
+
 test('opened by a link, it waits for the backend', async ({ page }, info) => {
   const usage = { days: 30, ace: null, total: { tokens: 0, costUsd: 0, included: 0 }, groups: [], top: [] }
   const server = {

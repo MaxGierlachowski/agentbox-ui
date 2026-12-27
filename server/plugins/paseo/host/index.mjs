@@ -13,6 +13,8 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { accountLabel } from '../account-label.mjs';
+import { connectionText, pick, plainCheck } from '../check-text.mjs';
 
 export default {
   /** @param {object} api  the host's extension points and this plugin's own ctx (server.mjs hostApi) */
@@ -40,7 +42,12 @@ export default {
     if (api.granted('host.library')) {
       disposers.push(api.library.register({
         // Paseo's agent providers (its config.json): one Claude target per provider with its own CLAUDE_CONFIG_DIR.
-        providers: () => { try { return JSON.parse(fs.readFileSync(path.join(conf.paseoHome, 'config.json'), 'utf8'))?.agents?.providers || {}; } catch { return {}; } },
+        providers: () => {
+          try {
+            const { providers = {} } = JSON.parse(fs.readFileSync(path.join(conf.paseoHome, 'config.json'), 'utf8')).agents;
+            return Object.fromEntries(Object.entries(providers).map(([id, p]) => [id, p?.label ? { ...p, label: accountLabel(String(p.label)) } : p]));
+          } catch { return {}; }
+        },
       }));
     }
 
@@ -62,20 +69,23 @@ export default {
     const checks = () => {
       const out = [];
       const st = source.status();
-      out.push({ id: 'daemon', label: 'Paseo daemon', state: st.connected ? 'ok' : 'error', detail: st.connected ? `connected (${st.via})` : `not reachable (${source.paseo.lastError || conf.url})`, action: null });
+      const words = { lang: api.lang(), starting: st.starting };
+      out.push(plainCheck({ id: 'daemon', name: 'daemon', state: st.connected ? 'ok' : 'error', detail: st.connected ? `connected (${st.via})` : source.why() }, words));
       // The daemon's own home may not be ours to read (it can run under another OS user): proof of function
       // (this connection, the account-pool CLI) stands in for the file read in that case (paseoHomeOwnership).
       const ownership = paseoHomeOwnership(conf.paseoHome);
       const pp = ownership.sameUser ? paseoPlugins(conf.paseoHome) : null;
       const cli = findPaseoCli();
       for (const [key, p] of Object.entries(PASEO_PLUGINS)) {
-        out.push(pluginCheckRow(key, p, { ownership, pp, mcpMode: source.paseo.mode, mcpConnected: st.connected, accountsPool: source.accounts.pool(), accountsPending: source.accounts.pending, cli }));
+        const row = pluginCheckRow(key, p, { ownership, pp, mcpMode: source.paseo.mode, mcpConnected: st.connected, accountsPool: source.accounts.pool(), accountsPending: source.accounts.pending, cli });
+        out.push(plainCheck({ ...row, name: key, detail: `${row.label}: ${row.detail}` }, words));
       }
       if (setup) {
         for (const [home, s] of setup.status) {
-          for (const [k, label] of [['mcp', `mcp_servers.${MCP_NAME}`], ['bridge', BRIDGE], ['skill', `skill ${SKILL}`]]) {
+          for (const [k, part] of [['mcp', `mcp_servers.${MCP_NAME}`], ['bridge', BRIDGE], ['skill', `skill ${SKILL}`]]) {
             const c = s[k] || { state: 'pending', detail: '' };
-            out.push({ id: `${k}:${home}`, label: `Profile ${s.profile}: ${label}`, state: c.state, detail: c.detail || null, action: k === 'bridge' && c.state === 'error' && api.hermesBin ? { id: 'retry', label: 'Set up' } : null });
+            const action = k === 'bridge' && c.state === 'error' && api.hermesBin ? { id: 'retry' } : null;
+            out.push(plainCheck({ id: `${k}:${home}`, name: k, state: c.state, detail: `${part}: ${c.detail || c.state}`, action }, { ...words, profile: s.profile }));
           }
         }
       }
@@ -94,7 +104,10 @@ export default {
         const { createPaseoClient } = await import('@getpaseo/client');
         const quiet = { trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {}, child() { return quiet; } };
         const c = createPaseoClient({ url: conf.url, clientId: 'hermes-ui-settings', connectTimeoutMs: 8000, logger: quiet });
-        try { await c.connect(); } catch (err) { throw Object.assign(new Error(`Paseo daemon not reachable (${conf.url}): ${err.message}`), { status: 503 }); }
+        try { await c.connect(); } catch (err) {
+          api.log.warn(`paseo settings: ${conf.url}: ${err.message}`);
+          throw Object.assign(new Error(connectionText(api.lang(), 'error')), { status: 503 });
+        }
         own = c;
         return c;
       };
@@ -123,11 +136,12 @@ export default {
           const cli = findPaseoCli();
           if (!cli) throw new Error('Paseo\'s CLI was not found (paseo on PATH or /Applications/Paseo.app)');
           const r = await installPaseoPlugin(cli, PASEO_PLUGINS[check].repo, { paseoHome: conf.paseoHome });
-          return { message: `${PASEO_PLUGINS[check].label} installed${r ? `: ${r}` : ''}` };
+          if (r) api.log.info(`${PASEO_PLUGINS[check].label} installed: ${r}`);
+          return { message: pick(api.lang(), ['Set up', 'Eingerichtet']) };
         }
         if (check.startsWith('bridge:') && action === 'retry' && setup) {
           await setup.retryBridge(check.slice('bridge:'.length));
-          return { message: `${BRIDGE} set up` };
+          return { message: pick(api.lang(), ['Set up', 'Eingerichtet']) };
         }
         throw Object.assign(new Error('nothing to do'), { status: 409 });
       },
