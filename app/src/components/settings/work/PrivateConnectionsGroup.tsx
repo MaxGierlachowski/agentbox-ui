@@ -6,9 +6,10 @@ import { allowPrivateConnections, usePrivateConnections } from '@/lib/private-co
 import { SettingRow, SettingsGroup } from '../parts'
 
 export function PrivateConnectionsGroup() {
-  const { data } = usePrivateConnections()
+  const { data, error, old } = usePrivateConnections()
   const [busy, setBusy] = useState(false)
-  if (!data) return null
+  // There from the start: arriving late it would push the rows below away from under a finger.
+  if (!data && (old || error)) return null
   const change = async (enabled: boolean) => {
     setBusy(true)
     await allowPrivateConnections(enabled)
@@ -17,7 +18,7 @@ export function PrivateConnectionsGroup() {
   return (
     <SettingsGroup title={t('Private Verbindungen')} description={t('Was du in deinem claude.ai Konto verbunden hast, zum Beispiel Gmail oder Notion, können auch deine Coding Agents benutzen. Sie fragen dich vorher.')} testID="ai-private-connections">
       <SettingRow label={t('Für Coding Agents erlauben')} description={t('Gilt für Agents, die danach starten.')}>
-        <Switch value={data.enabled} disabled={busy} onValueChange={change} accessibilityLabel={t('Für Coding Agents erlauben')} testID="private-connections-switch" />
+        <Switch value={!!data?.enabled} disabled={busy || !data} onValueChange={change} accessibilityLabel={t('Für Coding Agents erlauben')} testID="private-connections-switch" />
       </SettingRow>
     </SettingsGroup>
   )
