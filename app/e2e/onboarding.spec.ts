@@ -76,11 +76,13 @@ for (const form of ['desktop', 'phone'] as const) {
     const tabs = ['tab-board', 'tab-chat', 'tab-inbox', 'tab-library', 'header-settings']
     for (const [i, id] of tabs.entries()) {
       await expect(page.getByTestId(`tour-step-${i + 1}`)).toBeVisible({ timeout: 20_000 })
-      // The coach mark's arrow side faces the tab: under the header, above a bottom tab.
-      const tab = (await page.locator(`[data-testid^="${id}"]`).first().boundingBox())!
-      const mark = (await page.getByTestId(`tour-step-${i + 1}`).boundingBox())!
-      if (tab.y > 400) expect(mark.y + mark.height).toBeLessThan(tab.y)
-      else expect(mark.y).toBeGreaterThan(tab.y + tab.height)
+      // The coach mark's arrow side faces its target: under the header, above a bottom tab. It settles there once measured.
+      await expect(async () => {
+        const tab = (await page.locator(`[data-testid^="${id}"]`).first().boundingBox())!
+        const mark = (await page.getByTestId(`tour-step-${i + 1}`).boundingBox())!
+        if (tab.y > 400) expect(mark.y + mark.height).toBeLessThan(tab.y)
+        else expect(mark.y).toBeGreaterThan(tab.y + tab.height)
+      }).toPass({ timeout: 5_000 })
       if (i < tabs.length - 1) await page.getByTestId('tour-next').click()
     }
     // A tap on the dimmed board neither closes the tour nor reaches the tab under it.
