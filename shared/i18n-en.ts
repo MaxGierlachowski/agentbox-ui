@@ -1010,8 +1010,10 @@ export const EN: Record<string, string> = {
   'Update fehlgeschlagen': 'Update failed',
   // Update prompts of the phone app (app/src/components/AppUpdatePrompt.tsx, docs/app-updates.md)
   'Update verfügbar': 'Update available',
-  'Update geladen': 'Update downloaded',
-  'Die neue Version ist bereit. Die App startet dafür kurz neu.': 'The new version is ready. The app restarts briefly to install it.',
+  'Update bereit': 'Update ready',
+  'Update wird installiert …': 'Installing the update …',
+  'Jetzt installieren?': 'Install now?',
+  'Die App startet neu. Ungesendeter Text und ungespeicherte Änderungen gehen dabei verloren.': 'The app restarts. Unsent text and unsaved changes are lost.',
   'In TestFlight gibt es eine neue Version: {version} (Build {build}).': 'There is a new version in TestFlight: {version} (build {build}).',
   'Bei Google Play gibt es eine neue Version.': 'There is a new version on Google Play.',
   'Im App Store gibt es eine neue Version: {version}.': 'There is a new version in the App Store: {version}.',

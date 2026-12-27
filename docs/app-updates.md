@@ -6,7 +6,7 @@ The web app, the desktop app ([desktop-app-updates.md](desktop-app-updates.md)) 
 
 | Installed from | Newest version from | What the user sees |
 |---|---|---|
-| Google Play (internal testing or production) | Play In-App Updates, flexible | Google's dialog; after the download our sheet offers the restart |
+| Google Play (internal testing or production) | Play In-App Updates, flexible | Google's dialog, then the banner: the download, then *Installieren* |
 | TestFlight | `updates.json` (below), higher version or build number | our sheet; *Aktualisieren* opens TestFlight |
 | App Store | Apple's lookup for the user's storefront, higher version | our sheet; *Aktualisieren* opens the App Store. Not published = empty answer = nothing |
 | anything else (APK from GitHub, `adb`, Xcode, ad hoc, simulator) | – | nothing, and nothing is contacted |
@@ -18,6 +18,9 @@ The web app, the desktop app ([desktop-app-updates.md](desktop-app-updates.md)) 
 - Asks only in a quiet moment: not over the pairing, onboarding, tour, camera or a picker, an open sheet or keyboard,
   unsent text, attachments, recordings or plugin edits, nor while the backend hint or the usage-data question is open.
   An unsent draft in any chat holds it back, because updating ends the app and drafts live only in memory.
+- The banner stands above the bottom bar of the home screen until the update is installed, also after a restart of the app.
+  *Installieren* asks first while there is unsent text or an unsaved edit. iOS reports no progress of TestFlight and App
+  Store downloads, so it has no banner.
 - Offline, without Google Play, or with a broken answer it stays silent and tries again on the next return.
 
 ## Parts
@@ -26,7 +29,8 @@ The web app, the desktop app ([desktop-app-updates.md](desktop-app-updates.md)) 
   their tests, and the native module. Android: the installing package and `com.google.android.play:app-update` 2.1.0.
   iOS: embedded provisioning profile, receipt file name (`sandboxReceipt` = TestFlight), storefront. It avoids
   `AppTransaction`, which can ask for the Apple Account's password.
-- `app/src/lib/app-update.ts` (settings), `components/AppUpdatePrompt.tsx` (the sheet and the quiet moment).
+- `app/src/lib/app-update.ts` (settings), `components/AppUpdatePrompt.tsx` (the sheet and the quiet moment),
+  `components/UpdateBanner.tsx` (download and installation).
 
 ## TestFlight file
 
