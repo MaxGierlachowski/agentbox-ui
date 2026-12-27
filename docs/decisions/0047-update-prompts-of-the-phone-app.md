@@ -37,3 +37,10 @@ The rules, the native module and the script that writes the file moved to
 [`@mxgi/app-kit`](https://github.com/MaxGierlachowski/app-kit), which the maintainer's other apps use too, together with the
 queue of the usage data and the Chatwoot client. It is public, MIT and installed from its GitHub release, so a fork needs no
 account. Texts, sheets, storage keys and what is tracked stay here. The file is now `updates.json`.
+
+## Addendum 2026-12-27: a banner instead of the restart sheet
+
+After a yes to Google's dialog, a banner above the bottom bar shows the download and then *Installieren*, until the update is
+installed. The sheet that offered the restart is gone: "Later" there hid a finished download for a day. *Installieren* asks
+first while something is unsent, because the banner, unlike the sheet, does not wait for a quiet moment. iOS has no banner:
+TestFlight and the App Store tell the app nothing about their downloads.

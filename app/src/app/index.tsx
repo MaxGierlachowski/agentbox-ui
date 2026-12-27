@@ -22,6 +22,7 @@ import { ColumnTabs } from '@/components/board/ColumnTabs'
 import { EmptyBoard, useBoardEmpty } from '@/components/board/EmptyBoard'
 import { Inbox } from '@/components/Inbox'
 import { Library } from '@/components/library/Library'
+import { UpdateBanner, useUpdateBannerSpace } from '@/components/UpdateBanner'
 import { NoAiBanner } from '@/components/NoAiBanner'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { badgeCount, bootstrap, exitDemo, loadSessions, prefetchThread, setPrefs, setTab, useStore, type Tab } from '@/lib/store'
@@ -278,12 +279,20 @@ export default function Home() {
   const seen = useSeenTabs(tab)
   const hydrated = useStore((s) => s.hydrated)
   const insets = useSafeAreaInsets()
+  const updateBanner = useUpdateBannerSpace()
   const layout = layoutFor(useWindowDimensions().width)
   if (auth === 'unknown') return <View className="flex-1 bg-background" />
   if (auth === 'unpaired') return <Redirect href={(demoArgHref() ?? '/pair') as Href} />
   // With a cached board the app shows it at once, also while connecting or offline.
   const content = auth === 'ok' || (hydrated && (auth === 'connecting' || auth === 'offline'))
-  if (layout === 'desktop' && content) return <DesktopHome key={account} />
+  if (layout === 'desktop' && content) {
+    return (
+      <View className="flex-1 bg-background">
+        <View className="min-h-0 flex-1"><DesktopHome key={account} /></View>
+        <UpdateBanner bottom={insets.bottom} />
+      </View>
+    )
+  }
   // Desktop without data yet: the connection state alone, centred (no phone header or tab bar).
   if (layout === 'desktop') {
     return (
@@ -316,10 +325,11 @@ export default function Home() {
         <AceWaiting label={t('Verbinde mit deiner Agentbox …')} />
       ) : <Offline />}
       {content && tab === 'board' && (
-        <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
+        <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 + updateBanner }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
           <Icon as={Plus} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text>
         </Button>
       )}
+      <UpdateBanner />
       <BottomBar />
       {content && <Tour />}
     </View>

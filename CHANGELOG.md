@@ -5,6 +5,14 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**App only.**
+
+- **Android: updates show their progress.** After you accept an update from Google Play, a banner above the bottom bar shows
+  the download and then *Install*. It asks first while there is unsent text or an unsaved edit. It replaces the sheet that
+  offered the restart ([docs/app-updates.md](docs/app-updates.md)).
+
 ## 0.32.0 – 2026-12-27
 
 **Backend changed.** Works with every Agentbox; the live model list and the Paseo plugin on a box need Agentbox 0.1.0-rc.15 or newer.
