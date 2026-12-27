@@ -24,6 +24,7 @@ import { closeSettings, isWide, showNewChat } from '@/lib/nav'
 import { planTour, startTour } from '@/lib/tour'
 import { isDesktop, isMac } from '@/lib/desktop'
 import { haptic } from '@/lib/haptics'
+import { useDark } from '@/lib/use-dark'
 import { t } from '@/lib/i18n'
 import { track } from '@/lib/analytics'
 
@@ -34,6 +35,7 @@ const FIRST_TASK = 'Plan unser Wochenende in Lissabon'
 const TRAFFIC_LIGHTS = isDesktop && isMac ? 88 : 0
 
 export default function Onboarding() {
+  useDark()
   const insets = useSafeAreaInsets()
   const params = useLocalSearchParams<{ setup?: string; next?: string }>()
   const toChat = params.next === 'setup'
@@ -45,6 +47,8 @@ export default function Onboarding() {
   const [reduced, setReduced] = useState<boolean>()
   const [at, setAt] = useState(0)
   const level = useRef<SceneLevel>('normal')
+  /** What the owner answered about Ace, for the talk with him. */
+  const answer = useRef<SceneLevel | 'off'>(undefined)
   const busy = useRef(false)
   const control = useRef<SceneControl>(null)
   useEffect(() => {
@@ -68,7 +72,7 @@ export default function Onboarding() {
   const backToSetup = async (skipped: boolean) => {
     track('onboarding_completed', { skipped, step: steps[at] })
     await finishOnboarding()
-    if (toChat) { router.replace('/setup?intro=seen'); return }
+    if (toChat) { router.replace(`/setup?intro=seen${answer.current ? `&autonomy=${answer.current}` : ''}`); return }
     if (!skipped) await planTour()
     window.location.assign('/onboarding/')
   }
@@ -96,10 +100,10 @@ export default function Onboarding() {
   const onEvent = (e: SceneEvent) => {
     if (e.type === 'pick') { level.current = e.level; haptic('select'); return }
     if (e.type === 'skip') { if (setup) backToSetup(true); else finish(); return }
-    if (e.type === 'without') { track('onboarding_ace', { enabled: false }); next(() => saveBotSettings({ systemBot: { enabled: false } })); return }
+    if (e.type === 'without') { track('onboarding_ace', { enabled: false }); answer.current = 'off'; next(() => saveBotSettings({ systemBot: { enabled: false } })); return }
     if (e.step === 'ready') { finish(FIRST_TASK); return }
     next(async () => {
-      if (e.step === 'ace') { track('onboarding_ace', { enabled: true, autonomy: level.current }); await saveBotSettings({ systemBot: { enabled: true, autonomy: level.current } }) }
+      if (e.step === 'ace') { answer.current = level.current; track('onboarding_ace', { enabled: true, autonomy: level.current }); await saveBotSettings({ systemBot: { enabled: true, autonomy: level.current } }) }
       if (e.step === 'notifications') {
         const p = automationPush()
         await saveAutomationPush({ automations: p.automations !== false, agents: p.agents !== false, systemBot: p.systemBot !== false })
@@ -111,7 +115,7 @@ export default function Onboarding() {
   return (
     <View className="flex-1 bg-onb-stage" testID={`onboarding-${steps[at]}`}>
       <StatusBar style="light" />
-      {init ? <SceneHost init={init} onEvent={onEvent} control={control} /> : <AceWaiting label={t('Lädt …')} tone="dark" />}
+      {init ? <SceneHost init={init} onEvent={onEvent} control={control} /> : <AceWaiting label={t('Lädt …')} tone="dark" now />}
     </View>
   )
 }

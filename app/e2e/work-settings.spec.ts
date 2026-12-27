@@ -255,7 +255,9 @@ test.describe('K3, services and skills', () => {
     await recipes.getByTestId('tool-remove').click()
     await expect(recipes).toHaveCount(0)
     await page.getByTestId('work-open-toolkit').click()
-    await page.getByRole('checkbox', { name: 'Tests zuerst' }).click()
+    // Suggested, so ticked already, and the box has it once that is saved.
+    await expect(page.getByTestId('skill-Ace-test-first')).toBeChecked()
+    await expect(page.getByTestId('skill-webshop-test-first')).toBeChecked()
     await page.getByTestId('step-action').click()
     await expect(page.getByTestId('tools-installed').getByTestId('tool-skill.test-first')).toBeVisible({ timeout: 15_000 })
   })

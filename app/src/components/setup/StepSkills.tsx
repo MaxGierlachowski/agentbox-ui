@@ -1,16 +1,46 @@
-// What Ace should be good at: the skills that fit the owner's work are ticked already. The box installs them; the owner
-// may wait and watch, or go on while it does.
+// Which skills Ace and the coding agents get: a table with one column per repository (SkillTable.tsx). What every box has
+// comes along. The box installs them while the owner goes on.
 import { useEffect, useRef, useState } from 'react'
-import { View } from 'react-native'
+import { useWindowDimensions, View } from 'react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
-import { boxPost, errorText, useBox, type ToolkitState } from '@/lib/box-api'
+import { boxPost, errorText, useBox, type Selection, type ToolkitState } from '@/lib/box-api'
 import { loadSetup, saveSetup, useSetup } from '@/lib/box-setup'
 import { t } from '@/lib/i18n'
 import { Foot, Loading, Pick, Problem, Progress, toggle, type StepProps } from './kit'
-import { isBase, useSuggestion } from './use-suggestion'
+import { SkillTable, TABLE_FROM, tableWidth } from './SkillTable'
+import { isBase, useSuggestion, type Suggestion } from './use-suggestion'
 
-export function StepSkills({ onDone, onLater, action }: StepProps) {
+/** The talk's own column, and the sphere in front of a message. */
+const TALK = 720 - 32, AVATAR = 40
+
+export function StepSkills(props: StepProps) {
+  const { onDone, onLater, action, inChat } = props
+  const { width } = useWindowDimensions()
+  const suggested = useSuggestion().data
+  const known = useBox<ToolkitState>('toolkit/get').data
+  const [columns, setColumns] = useState(0)
+  const before = async () => {
+    if (!suggested || !known) return
+    const base = baseOf(suggested)
+    const merge = (list: keyof Selection, kind: string) => [...new Set([...known.selection[list], ...base.filter((id) => id.startsWith(`${kind}.`))])]
+    await saveSetup({ selection: { skills: merge('skills', 'skill'), mcps: merge('mcps', 'mcp'), clis: merge('clis', 'cli') } })
+    const add = base.filter((id) => !Object.values(known.installed).flat().includes(id))
+    if (add.length) await boxPost('toolkit/apply', { add })
+  }
+  const saved = async () => { await saveSetup({ completed: ['toolkit'] }).catch(() => {}); onDone() }
+  const content = <SkillTable onSaved={saved} onLater={onLater} action={action} before={before} onColumns={setColumns} fallback={<SkillList {...props} />} />
+  if (!inChat) return content
+  // The table may be wider than the talk, and stands in the middle of the window then.
+  const talk = Math.min(TALK, width - 32) - AVATAR
+  const wide = width < TABLE_FROM || columns < 2 ? talk : Math.min(960, width - 48, Math.max(talk, tableWidth(columns) + 34))
+  return <View className="rounded-2xl border border-border bg-card p-4" style={wide > talk ? { width: wide, marginLeft: (talk - AVATAR - wide) / 2 } : undefined}>{content}</View>
+}
+/** What every box gets, without the things that need a sign in. */
+const baseOf = ({ items, selection }: Suggestion) => items.filter((i) => isBase(i) && !i.needsAuth && [...selection.skills, ...selection.mcps, ...selection.clis].includes(i.id)).map((i) => i.id)
+
+/** One list for the whole box, where it does not know the table. The owner may wait and watch, or go on. */
+function SkillList({ onDone, onLater, action }: StepProps) {
   const saved = useSetup()?.onboarding
   const suggested = useSuggestion()
   const [adding, setAdding] = useState<string[] | null>(null)
@@ -56,7 +86,7 @@ export function StepSkills({ onDone, onLater, action }: StepProps) {
   }
   const save = async () => {
     // What every box gets comes along where it is missing.
-    const base = items.filter((i) => isBase(i) && !i.needsAuth && [...selection.skills, ...selection.mcps, ...selection.clis].includes(i.id)).map((i) => i.id)
+    const base = baseOf(suggested.data!)
     const wanted = [...new Set([...base, ...ids])]
     const kind = (k: string) => wanted.filter((id) => id.startsWith(`${k}.`))
     const old = data.selection

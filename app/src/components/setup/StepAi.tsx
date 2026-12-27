@@ -1,5 +1,5 @@
 // Connect the AI: the owner's Claude plan (one sign in for Ace and the coding agents) or an API key. It counts as done
-// once Ace has really answered; until then his sphere waits.
+// once Ace has really answered (lib/ai-check.ts); in the chat the next question does not wait for that.
 import { useEffect, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { ChevronRight, ExternalLink, KeyRound, Sparkles } from 'lucide-react-native'
@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
-import { errorText, boxGet, boxPost, useBox, type AiStatus, type KeyProvider, type LoginFlow } from '@/lib/box-api'
+import { checkAi, useAiCheck } from '@/lib/ai-check'
+import { errorText, boxPost, useBox, type AiStatus, type KeyProvider, type LoginFlow } from '@/lib/box-api'
 import { boxText } from '@/lib/box-text'
 import { saveSetup } from '@/lib/box-setup'
 import { openExternal } from '@/lib/desktop'
@@ -26,44 +27,34 @@ const KEY_PAGES = [
   { name: 'OpenAI', url: 'https://platform.openai.com/api-keys' },
   { name: 'OpenRouter', url: 'https://openrouter.ai/settings/keys' },
 ]
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 type SignIn = ReturnType<typeof useSignIn>
 
-export function StepAi({ onDone, onLater, action }: StepProps) {
+export function StepAi({ onDone, onLater, action, inChat }: StepProps) {
   const { data: ai, error, reload } = useBox<AiStatus>('ai/status')
-  const [checking, setChecking] = useState(false)
-  const [problem, setProblem] = useState<string | null>(null)
+  const { busy: checking, problem: unanswered } = useAiCheck()
+  const [problem, setProblem] = useState(unanswered)
   const [withKey, setWithKey] = useState(false)
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
-  /** Asks Ace something small, then waits until he is up. */
+  /** Asks Ace something small. In the chat the owner goes on at once, elsewhere the step ends with his answer. */
   const check = async () => {
     setProblem(null)
     setWithKey(false)
-    setChecking(true)
-    try {
-      const probe = await boxPost<{ ok: boolean; message: string | null }>('ai/probe')
-      if (!probe.ok) throw new Error(probe.message ?? '')
-      for (let i = 0; i < 40 && alive.current; i++) {
-        if ((await boxGet<{ ready: boolean }>('ai').catch(() => null))?.ready) break
-        await sleep(1500)
-      }
-      if (!alive.current) return
-      await saveSetup({ completed: ['ai'] })
-      onDone()
-    } catch (e) {
-      if (!alive.current) return
-      setProblem(e instanceof Error && e.constructor === Error && e.message ? boxText(e.message, lang) : errorText(e))
-      await reload()
-    }
-    if (alive.current) setChecking(false)
+    const answered = checkAi()
+    if (inChat) { onDone(); return }
+    const failed = await answered
+    if (!alive.current) return
+    if (!failed) { onDone(); return }
+    setProblem(failed)
+    reload()
   }
   const shared = ai?.planForAce === 'shared'
   const signIn = useSignIn('claude', () => boxPost<LoginFlow>('ai/accountLoginStart', { label: 'Claude' }), () => { if (shared || !ai) check(); else reload() })
   // Connected, but never answered yet (a reload in the middle): ask again.
   const source = ai?.hermes.source
   const untested = !!ai && source !== 'none' && !ai.hermes.ready && !ai.hermes.message
+  useEffect(() => { if (!checking) reload() }, [checking])
   useEffect(() => { if (untested && !checking && !problem) check() }, [untested])
 
   if (checking) return <View className="min-h-40" testID="ai-checking"><AceWaiting size={72} label={t('Ace meldet sich gleich …')} /></View>
