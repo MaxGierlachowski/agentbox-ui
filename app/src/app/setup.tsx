@@ -33,7 +33,7 @@ import { finishOnboarding } from '@/lib/onboarding'
 import { firstRepo, some, stepLine, stepName, stepResult, type BoxFacts, type ChatStep } from '@/lib/setup-lines'
 import { chatSteps, firstTasks, passed, roleIn, roleOf, type FirstTask } from '@/lib/setup-roles'
 import { setSharedDraft } from '@/lib/share'
-import { setTab, toast, useStore } from '@/lib/store'
+import { loadPlaces, setTab, toast, useStore } from '@/lib/store'
 import { THEME } from '@/lib/theme'
 import { startTour } from '@/lib/tour'
 import { cn } from '@/lib/utils'
@@ -116,7 +116,7 @@ function Chat({ setup, box }: { setup: Setup; box: BoxFacts }) {
   /** To the board: the box makes cards of what is open, the tour shows around, then the first task is ready to send. */
   const toBoard = async (task?: string) => {
     setLeaving(true)
-    try { await boxPost('onboarding/complete'); await loadSetup() } catch (e) { toast(errorText(e), 'error'); setLeaving(false); return }
+    try { await boxPost('onboarding/complete'); await Promise.all([loadSetup(), loadPlaces()]) } catch (e) { toast(errorText(e), 'error'); setLeaving(false); return }
     setTab('board')
     router.replace('/')
     startTour(task ? () => { setSharedDraft({ text: task, imageUri: null }); showNewChat() } : undefined)

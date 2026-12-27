@@ -18,8 +18,8 @@ export class DemoPlaces {
       supported: true,
       projects: [
         { id: DEFAULT_PROJECT, name: 'Default', color: null, folder: null },
-        { id: 'demo-p-bunny', name: 'Bunny Zip', color: null, folder: '~/projects/bunny-zip' },
-        { id: 'demo-p-carrot', name: 'Carrot Tracker', color: null, folder: '~/projects/carrot-tracker' },
+        { id: 'demo-p-bunny', name: 'Bunny Zip', color: null, folder: '/home/dev/work/github.com/acme-studio/bunny-zip' },
+        { id: 'demo-p-carrot', name: 'Carrot Tracker', color: null, folder: '/home/dev/work/github.com/acme-studio/carrot-tracker' },
       ],
       labels: [label('demo-l-frontend', 'Frontend', 'blue', 'frontend'), label('demo-l-backend', 'Backend', 'green', null)],
       profiles: ['frontend', 'backend', 'research'],
