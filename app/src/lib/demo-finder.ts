@@ -50,8 +50,9 @@ export class DemoFinder {
   }
   private found({ id, name, summary, ...e }: Entry): Found {
     const { skills, mcps } = this.box.installed()
-    return { id, kind: id.startsWith('skill.') ? 'skill' : 'mcp', name, summary, needsAuth: !!e.signIn || !!e.keys?.length, installed: [...skills, ...mcps].includes(id), trust: e.trust ?? 'verified', publisher: e.publisher ?? null, installs: e.installs ?? null, blocked: e.blocked ?? null }
+    return { id, kind: id.startsWith('skill.') ? 'skill' : 'mcp', name, summary, reason: null, needsAuth: !!e.signIn || !!e.keys?.length, installed: [...skills, ...mcps].includes(id), trust: e.trust ?? 'verified', publisher: e.publisher ?? null, installs: e.installs ?? null, blocked: e.blocked ?? null }
   }
+  installedSkills() { return this.entries().map((e) => this.found(e)).filter((f) => f.kind === 'skill' && f.installed) }
   private usedBy = (id: string) => this.targets[id] ?? EVERYBODY().map((x) => x.id)
   private connection(e: Entry): Connection {
     const { id, name, summary, trust, publisher } = this.found(e)

@@ -1,7 +1,7 @@
 // Finding, connecting and installing apps and skills on the box (agentbox: docs/plan/v1-interfaces.md, `catalog/find`,
 // `catalog/look` and `toolkit/*`): the types used here and the calls behind components/library/Finder.tsx.
 import { useEffect, useState } from 'react'
-import { boxGet, boxPost, errorText, type Run, type ToolkitState } from './box-api'
+import { boxGet, boxPost, errorText, type Found, type Run, type ToolkitState } from './box-api'
 import { boxText } from './box-text'
 import { ApiError } from './connection'
 import { lang, t } from './i18n'
@@ -9,12 +9,9 @@ import type { OwnServer } from './mcp-paste'
 
 export type FinderKind = 'mcps' | 'skills'
 /** `verified`: picked and tried by Agentbox; `community`: from a public directory; `own`: entered by the owner. */
-export type Trust = 'verified' | 'community' | 'own'
+export type { Found }
+export type Trust = Found['trust']
 export type Target = 'ace' | 'agents' | `profile:${string}`
-export type Found = {
-  id: string; kind: 'skill' | 'mcp' | 'cli'; name: string; summary: string; needsAuth: boolean; installed: boolean
-  trust: Trust; publisher: string | null; installs: number | null; blocked: string | null
-}
 export type Key = { name: string; about: string | null; secret: boolean; required: boolean; helpUrl: string | null }
 export type FoundDetail = Found & {
   /** Stands for exactly this version; the box installs a community entry only with it. */

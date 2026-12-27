@@ -43,10 +43,21 @@ export type GitHost = 'github.com' | 'gitlab.com'
 export type KeyHost = GitHost | 'bitbucket.org'
 export type Ssh = { publicKey: string | null; registered: Record<KeyHost, boolean>; /** After a check: false when the host did not answer. Older boxes leave it out. */ reachable?: boolean }
 export type RemoteRepo = { fullName: string; sshUrl: string; description: string | null; pushedAt: string | null; private: boolean; cloned: boolean }
-export type Workflow = { name: string; prompt: string; repeat: 'daily' | 'weekdays' | 'weekly' | 'monthly'; time: string; active: boolean; /** The weekday of a weekly one, 0 is Sunday; left out: Monday. */ day?: number; /** The apps it needs that nobody signed in to. */ missing?: string[] }
+export type Workflow = { name: string; prompt: string; repeat: 'daily' | 'weekdays' | 'weekly' | 'monthly'; time: string; active: boolean; /** The weekday of a weekly one, 0 is Sunday; left out: Monday. */ day?: number; /** All of them. Boxes that know only one leave it out of their list. */ days?: number[]; /** The apps it needs that nobody signed in to. */ missing?: string[] }
 export type BoxDevice = { id: string; name: string; createdAt: string; lastSeenAt: string | null }
 export type Pairing = { code: string; expiresAt: string; pwaLink: string; /** For another computer with agentbox. */ connectCommand: string }
-export type Run = { id: string; status: 'running' | 'succeeded' | 'failed' | 'cancelled' }
+/** `steps`: the things it does one after the other, e.g. repositories, as far as it began them. Older boxes leave it out. */
+export type Run = { id: string; status: 'running' | 'succeeded' | 'failed' | 'cancelled'; steps?: { name: string; state: 'running' | 'done' | 'failed' }[] }
+/** A skill or connector as the search shows it. `community`: anybody may have made it. */
+export type Found = CatalogHit & { trust: 'verified' | 'community' | 'own'; publisher: string | null; installs: number | null; blocked: string | null }
+/** Who can have skills: Ace, or the coding agents in one repository on the box. */
+export type SkillTarget = {
+  id: string; name: string; kind: 'web' | 'app' | 'api' | 'infra' | 'data' | 'library' | 'docs' | 'other' | null; tech: string[]
+  /** The box still looks at what is in it. */
+  reading: boolean
+  suggested: string[]; selected: string[]; saved: boolean
+}
+export type SkillsTable = { skills: Found[]; targets: SkillTarget[] }
 export type GuideItem =
   | { id: string; kind: 'user' | 'assistant' | 'error' | 'note'; text: string }
   | { id: string; kind: 'question'; text: string; options: string[]; answer: string | null }

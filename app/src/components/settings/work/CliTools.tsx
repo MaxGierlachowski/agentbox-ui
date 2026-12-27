@@ -16,7 +16,7 @@ const LIMIT = 50
 
 export function CliTools() {
   const [following, setFollowing] = useState(false)
-  const { data: toolkit, error, reload } = useBox<ToolkitState>('toolkit/get', undefined, following ? 1500 : undefined)
+  const { data: toolkit, error, old, reload } = useBox<ToolkitState>('toolkit/get', undefined, following ? 1500 : undefined)
   const [text, setText] = useState('')
   const q = text.trim()
   const [hits, setHits] = useState<CatalogHit[]>()
@@ -34,6 +34,7 @@ export function CliTools() {
     }, q ? 250 : 0)
     return () => { gone = true; clearTimeout(timer) }
   }, [q])
+  if (old) return null
   if (!toolkit) return <Waiting error={error} reload={reload} />
   const { clis } = toolkit.installed
   const failed = toolkit.issues.filter((i) => i.id.startsWith('cli.') && !clis.includes(i.id))

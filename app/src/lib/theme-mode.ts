@@ -2,4 +2,14 @@
 import { colorScheme } from 'nativewind'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
-export const applyTheme = (mode: ThemeMode) => colorScheme.set(mode)
+let mode: ThemeMode = 'system'
+let dark = 0
+const show = () => colorScheme.set(dark ? 'dark' : mode)
+
+export function applyTheme(next: ThemeMode) { mode = next; show() }
+/** Dark whatever the owner's setting is, until the returned function runs. */
+export function keepDark() {
+  dark++
+  show()
+  return () => { dark--; show() }
+}

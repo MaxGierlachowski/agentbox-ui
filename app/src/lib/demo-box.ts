@@ -1,6 +1,6 @@
 // The demo's box setup (/demo?backend=…): what agentbox answers for the chat with Ace and its widgets, kept in memory.
 // ?setup=chat is a new box, ?setup=key one where Ace needs an API key, ?setup=1 one with a few open parts, without it everything is set up.
-import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, KeyHost, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, Ssh, Workflow } from './box-api'
+import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, KeyHost, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, SkillTarget, SkillsTable, Ssh, Workflow } from './box-api'
 import { DemoFinder } from './demo-finder'
 import { lang } from './i18n'
 import type { Role } from './setup-roles'
@@ -81,10 +81,28 @@ const REPOS = () => [
   { fullName: 'mara/webshop', description: L('Shop with checkout', 'Shop mit Kasse'), pushedAt: '2026-12-20T10:00:00Z', private: true },
   { fullName: 'mara/website', description: L('Our own website', 'Unsere eigene Website'), pushedAt: '2026-12-11T10:00:00Z', private: false },
   { fullName: 'mara/notes', description: null, pushedAt: '2026-10-02T10:00:00Z', private: true },
+  { fullName: 'mara/api', description: L('Orders and customers', 'Bestellungen und Kunden'), pushedAt: '2026-09-20T10:00:00Z', private: true },
+  { fullName: 'mara/server', description: null, pushedAt: '2026-09-02T10:00:00Z', private: true },
+  { fullName: 'mara/reports', description: L('Numbers of the month', 'Zahlen des Monats'), pushedAt: '2026-08-12T10:00:00Z', private: true },
+]
+/** What the box finds in a repository, and the skills it suggests for that. */
+const FOUND: Record<string, Pick<SkillTarget, 'kind' | 'tech' | 'suggested'>> = {
+  webshop: { kind: 'web', tech: ['Next.js', 'Stripe'], suggested: ['skill.code-review', 'skill.test-first', 'skill.frontend'] },
+  website: { kind: 'web', tech: ['Astro'], suggested: ['skill.frontend', 'skill.accessibility'] },
+  notes: { kind: 'docs', tech: ['Markdown'], suggested: ['skill.release-notes'] },
+  api: { kind: 'api', tech: ['Go', 'Docker'], suggested: ['skill.code-review', 'skill.test-first'] },
+  server: { kind: 'infra', tech: ['Docker', 'Terraform'], suggested: ['skill.docker'] },
+  reports: { kind: 'data', tech: ['Python'], suggested: ['skill.spreadsheets', 'skill.test-first'] },
+}
+const REPO_SKILLS = () => [
+  hit('skill.frontend', 'Frontend Design', L('Builds pages that look finished.', 'Baut Seiten, die fertig aussehen.')),
+  hit('skill.accessibility', L('Accessibility', 'Barrierefreiheit'), L('Checks pages for keyboard and screen reader.', 'Prüft Seiten für Tastatur und Screenreader.')),
+  hit('skill.docker', 'Docker', L('Builds and checks container images.', 'Baut und prüft Container Images.')),
 ]
 const phone = (id: string): BoxDevice => ({ id, name: 'iPhone', createdAt: new Date().toISOString(), lastSeenAt: new Date().toISOString() })
 const none = (): Selection => ({ skills: [], mcps: [], clis: [] })
 const LISTS = { skill: 'skills', mcp: 'mcps', cli: 'clis' } as const
+const CLONE_MS = 1500
 const listOf = (id: string) => LISTS[id.split('.')[0] as keyof typeof LISTS]
 
 type Flow = LoginFlow & { doneAt?: number; finish: () => void }
@@ -100,7 +118,9 @@ export class DemoBox {
   private cloned: { path: string; fullName: string; host: string }[] = []
   private identity = { name: 'Mara', email: 'mara@example.com' }
   private locked = false
-  private runs = new Map<string, number>()
+  /** Repositories and skills arrive one after the other, each after `each` ms. */
+  private runs = new Map<string, { names: string[]; startedAt: number; each: number }>()
+  private skillsOf = new Map<string, string[]>()
   private installed = none()
   private connected: string[] = []
   private install: { id: string; ids: string[]; startedAt: number } | null = null
@@ -132,7 +152,7 @@ export class DemoBox {
     this.claude()
     this.installed = { ...none(), skills: ['skill.code-review', 'skill.web-research'] }
     const [name, prompt, repeat, time] = WORK.developer().routines[0]
-    this.routines.set(name, { name, prompt, repeat, time, active: true })
+    this.routines.set(name, { name, prompt, repeat, time, days: [], active: true })
     if (!all) return
     this.signedIn('gh')
     this.cloned = [this.clone('github.com', 'mara/webshop')]
@@ -166,7 +186,7 @@ export class DemoBox {
   }
   private startInstall(ids: string[]) {
     this.install = { id: `install-${++this.count}`, ids, startedAt: Date.now() }
-    this.runs.set(this.install.id, Date.now() + ids.length * 700)
+    this.runs.set(this.install.id, { names: ids, startedAt: Date.now(), each: 700 })
     return { id: this.install.id }
   }
   /** Installs what is due: one item every 0.7 s. */
@@ -205,6 +225,26 @@ export class DemoBox {
   private catalog() {
     const items = [...BASE(), ...workOf(Object.keys(WORK)).flatMap((w) => w.items), POSTGRES]
     return items.filter((item, i) => items.findIndex((x) => x.id === item.id) === i)
+  }
+  private skillTable(): SkillsTable {
+    const work = workOf(this.onboarding.roles).flatMap((w) => w.items).filter((i) => i.kind === 'skill')
+    const known = [...BASE(), ...work, ...(this.cloned.length ? REPO_SKILLS() : []), ...workOf(Object.keys(WORK)).flatMap((w) => w.items).filter((i) => i.kind === 'skill' && this.cloned.length)]
+    const skills = known.filter((s, i) => known.findIndex((x) => x.id === s.id) === i)
+    const runs = [...this.runs.values()]
+    const arriving = (name: string) => runs.some((r) => { const i = r.names.indexOf(name); return i >= 0 && Date.now() < r.startedAt + (i + 1.5) * r.each })
+    const target = (id: string, name: string, found?: Pick<SkillTarget, 'kind' | 'tech' | 'suggested'>, reading = false): SkillTarget => ({
+      id, name, reading, kind: null, tech: [], suggested: [], ...(reading ? {} : found), selected: this.skillsOf.get(id) ?? this.installed.skills, saved: this.skillsOf.has(id),
+    })
+    return {
+      skills: [
+        ...skills.map((s) => ({ ...s, installed: this.installed.skills.includes(s.id), trust: s.id === 'skill.docker' ? 'community' as const : 'verified' as const, publisher: null, installs: null, blocked: null })),
+        ...this.finder.installedSkills().filter((s) => !skills.some((x) => x.id === s.id)),
+      ],
+      targets: [
+        target('ace', 'Ace', { kind: null, tech: [], suggested: [...BASE(), ...work].map((s) => s.id) }),
+        ...this.cloned.map((r) => target(r.path, r.fullName, FOUND[r.fullName.split('/').pop()!], arriving(r.fullName))),
+      ],
+    }
   }
   private pair() {
     if (this.pairedAt && Date.now() > this.pairedAt) { this.pairedAt = 0; this.devices.push(phone(`d${++this.count}`)) }
@@ -311,13 +351,26 @@ export class DemoBox {
         return json({ done, confirm: done ? null : 'yes', changedFiles: 2, unpushedCommits: 1, stashes: 0, ignored: ['.env'], worktrees: [], agents: ['Checkout'] })
       }
       case 'repos/clone': {
-        for (const url of input.repos as string[]) { const [, host, fullName] = url.match(/@([^:]+):(.+)\.git$/)!; this.cloned.push(this.clone(host, fullName)) }
+        const repos = (input.repos as string[]).map((url) => { const [, host, fullName] = url.match(/@([^:]+):(.+)\.git$/)!; return this.clone(host, fullName) })
+        this.cloned.push(...repos.filter((x) => !this.cloned.some((y) => y.path === x.path)))
         const id = `clone-${++this.count}`
-        this.runs.set(id, Date.now() + 2000)
+        this.runs.set(id, { names: repos.map((x) => x.fullName), startedAt: Date.now(), each: CLONE_MS })
         return json({ id, status: 'running' } satisfies Run)
       }
       // The list and the log of the box's work are the settings' (demo-box-settings.ts).
-      case 'runs/get': { const until = this.runs.get(String(input.id)); return until ? json({ id: input.id, status: Date.now() < until ? 'running' : 'succeeded' }) : null }
+      case 'runs/get': {
+        const run = this.runs.get(String(input.id))
+        if (!run) return null
+        const done = Math.floor((Date.now() - run.startedAt) / run.each)
+        const steps = run.names.slice(0, done + 1).map((name, i) => ({ name, state: i < done ? 'done' as const : 'running' as const }))
+        return json({ id: String(input.id), status: done < run.names.length ? 'running' : 'succeeded', steps } satisfies Run)
+      }
+      case 'skills/table': return json(this.skillTable())
+      case 'skills/saveTable': {
+        for (const [id, skills] of Object.entries(input.targets as Record<string, string[]>)) this.skillsOf.set(id, skills)
+        this.installed.skills = [...new Set([...this.installed.skills, ...[...this.skillsOf.values()].flat()])]
+        return json({ run: null })
+      }
       case 'catalog/suggest': {
         const items = [...BASE(), ...workOf(input.roles as string[]).flatMap((w) => w.items)]
         const of = (kind: string) => items.filter((i) => i.kind === kind && !i.needsAuth).map((i) => i.id)
@@ -346,8 +399,8 @@ export class DemoBox {
       case 'browser/setLock': this.locked = !!input.locked; return json({ running: true, locked: this.locked, path: '/browser/' })
       case 'browser/status': return json({ running: true, locked: this.locked, path: '/browser/' })
       case 'browser/open': return ok()
-      case 'workflows/list': return json(workOf(o.roles).flatMap((w) => w.routines).map(([name, prompt, repeat, time, day]) => this.routines.get(name) ?? { name, prompt, repeat, time, day, active: false }))
-      case 'workflows/start': this.routines.set(String(input.name), { ...(input as Omit<Workflow, 'active'>), active: true }); return ok()
+      case 'workflows/list': return json(workOf(o.roles).flatMap((w) => w.routines).map(([name, prompt, repeat, time, day]) => this.routines.get(name) ?? { name, prompt, repeat, time, day, days: repeat === 'weekly' ? [day ?? 1] : [], active: false }))
+      case 'workflows/start': this.routines.set(String(input.name), { days: [], ...(input as Omit<Workflow, 'active'>), active: true }); return ok()
       case 'workflows/stop': this.routines.delete(String(input.name)); return ok()
       case 'devices/list': this.pair(); return json(this.devices)
       case 'devices/pairStart': this.pairedAt = Date.now() + 6000; return json({ code: 'DEMO1234', expiresAt: new Date(Date.now() + 600_000).toISOString(), pwaLink: 'https://app.example.com/#iroh=demo&pair=DEMO1234&base=/hermes', connectCommand: 'agentbox connect demo --code DEMO1234' })

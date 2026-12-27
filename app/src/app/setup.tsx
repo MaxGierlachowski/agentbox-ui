@@ -1,10 +1,11 @@
 // The setup as a talk with Ace (Doop: chat C1 to C10): one question at a time, each with a widget (components/setup).
 // Everything can wait: what is left out becomes a card on the board. The order is fixed and needs no AI; free text goes
-// to Ace once he has one. The box keeps the place, so a reload and another device go on at the same step.
+// to Ace once he has one. The box keeps the place, so a reload and another device go on at the same step. Nothing here
+// waits for the box: Ace's first answer, repositories and skills arrive while the owner goes on.
 //   ?intro=seen       the introduction ran already (Agentbox Cloud plays it while the box is built)
-//   ?autonomy=normal  what the owner chose there, asked once more here before it counts
+//   ?autonomy=normal  what the owner chose there (`off`: without Ace); whoever chose nothing is asked here
 import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react'
-import { Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
+import { Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -15,27 +16,30 @@ import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { AceSays, Announce, BehindIcon, DoneRow, Mine, Say, type Behind } from '@/components/setup/ChatParts'
 import { Problem, RISE } from '@/components/setup/kit'
 import { partOf } from '@/components/setup/parts'
-import { autonomyName, autonomyOf, StepAutonomy, type Autonomy } from '@/components/setup/StepAutonomy'
+import { autonomyName, chosenOf, saveAutonomy, StepAutonomy, type Chosen } from '@/components/setup/StepAutonomy'
 import { placeOf, saveYou } from '@/components/setup/StepYou'
 import { useGuide, type Reply } from '@/components/setup/use-guide'
 import { isBase, useSuggestion } from '@/components/setup/use-suggestion'
 import { SETUP_WIDGETS } from '@/components/setup/widgets'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { Spinner } from '@/components/ui/spinner'
 import { Text } from '@/components/ui/text'
-import { boxGet, boxPost, errorText, useBox, type SetupId, type ToolkitState, type Workflow } from '@/lib/box-api'
+import { aiCheck, useAiCheck } from '@/lib/ai-check'
+import { boxPost, errorText, useBox, type SetupId, type SkillsTable, type ToolkitState, type Workflow } from '@/lib/box-api'
 import { loadBoxName } from '@/lib/box-cloud'
+import { arrived, useClone } from '@/lib/clone-run'
 import { loadSetup, saveSetup, useSetup, type Setup } from '@/lib/box-setup'
 import { haptic } from '@/lib/haptics'
-import { t } from '@/lib/i18n'
-import { showNewChat } from '@/lib/nav'
+import { lang, t } from '@/lib/i18n'
 import { finishOnboarding } from '@/lib/onboarding'
-import { firstRepo, some, stepLine, stepName, stepResult, type BoxFacts, type ChatStep } from '@/lib/setup-lines'
-import { chatSteps, firstTasks, passed, roleIn, roleOf, type FirstTask } from '@/lib/setup-roles'
-import { setSharedDraft } from '@/lib/share'
-import { setTab, toast, useStore } from '@/lib/store'
+import { some, stepLine, stepName, stepResult, type BoxFacts, type ChatStep } from '@/lib/setup-lines'
+import { chatSteps, passed, roleIn } from '@/lib/setup-roles'
+import { planText } from '@/lib/schedule'
+import { loadBotSettings, loadPlaces, setTab, toast, useStore } from '@/lib/store'
 import { THEME } from '@/lib/theme'
 import { startTour } from '@/lib/tour'
+import { useDark } from '@/lib/use-dark'
 import { cn } from '@/lib/utils'
 
 const LATER = /^(später|nicht jetzt|überspringen|weiter|nein,? danke|later|skip|not now|next|no,? thanks?)\b/i
@@ -43,11 +47,14 @@ const YES = /^(ja|ok|okay|klar|gerne|mach das|yes|sure|sounds good|do it)\b[.! ]
 const CHOICES: Record<string, () => string> = { once: () => t('Einmal erlauben'), session: () => t('Für diese Session'), always: () => t('Immer erlauben'), deny: () => t('Ablehnen') }
 
 export default function SetupScreen() {
-  const { intro } = useLocalSearchParams<{ intro?: string }>()
+  useDark()
+  const { intro, autonomy } = useLocalSearchParams<{ intro?: string; autonomy?: string }>()
   const auth = useStore((s) => s.auth)
   const setup = useSetup()
   const [checked, setChecked] = useState(false)
   const [box, setBox] = useState<BoxFacts>({ name: null, needsKey: false })
+  // Undefined: not chosen yet; null: this box has no such settings.
+  const [chosen, setChosen] = useState<Chosen | null>()
   useEffect(() => {
     if (auth === 'unpaired' || auth === 'refused') { router.replace('/pair'); return }
     if (auth !== 'ok') return
@@ -62,28 +69,39 @@ export default function SetupScreen() {
       if (!found.onboarding.introSeen || !found.onboarding.language) await saveSetup({ introSeen: true, ...placeOf(found.onboarding) }).catch(() => {})
       // Fills in what a template of Agentbox Cloud brought along.
       if (!found.onboarding.finishedAt) { await boxPost('guide/start').catch(() => {}); await loadSetup() }
-      if (!gone) { setBox({ name, needsKey: found.aceNeedsKey }); setChecked(true) }
+      const level = await autonomyFrom(chosenOf(autonomy))
+      if (!gone) { setChosen(level); setBox({ name, needsKey: found.aceNeedsKey }); setChecked(true) }
     })()
     return () => { gone = true }
   }, [auth])
   return (
     <View className="flex-1 bg-background" testID="setup">
-      {checked && setup?.onboarding ? <Chat setup={setup} box={box} /> : <AceWaiting label={t('Ace kommt gleich …')} />}
+      {checked && setup?.onboarding ? <Chat setup={setup} box={box} chosen={chosen} /> : <AceWaiting label={t('Ace kommt gleich …')} now />}
     </View>
   )
+}
+
+/** What Ace may do alone: the answer from the introduction, which counts at once, else what the box has saved. */
+async function autonomyFrom(answer?: Chosen): Promise<Chosen | undefined | null> {
+  const bot = await loadBotSettings().then((v) => v.settings.systemBot, () => null)
+  if (!bot) return null
+  if (!answer) return bot.enabled ? bot.autonomy : undefined
+  try { await saveAutonomy(answer) } catch { return undefined }
+  // The address must not save it again after a change here. Without Ace it stays: the box cannot tell that from a new one.
+  if (answer !== 'off') router.setParams({ autonomy: undefined })
+  return answer
 }
 
 /** Something the owner wrote: answered by Ace on the box (`sent`), or right here (`ace`). */
 type Extra = { key: number; step: number; user: string; ace?: string; sent?: string }
 
-function Chat({ setup, box }: { setup: Setup; box: BoxFacts }) {
+function Chat({ setup, box, chosen }: { setup: Setup; box: BoxFacts; chosen: Chosen | undefined | null }) {
   const insets = useSafeAreaInsets()
   const { colorScheme } = useColorScheme()
-  const [asked] = useState(autonomyOf(useLocalSearchParams<{ autonomy?: string }>().autonomy))
-  const [autonomy, setAutonomy] = useState<Autonomy | 'later' | null>(null)
+  const [autonomy, setAutonomy] = useState<Level>(chosen ?? null)
   const o = setup.onboarding!
-  const steps: ChatStep[] = chatSteps(o)
-  if (asked) steps.splice(2, 0, 'autonomy')
+  const stepsOf = (from: Setup): ChatStep[] => chatSteps(from.onboarding).flatMap((id) => (id === 'you' && chosen !== null ? [id, 'autonomy'] : [id]))
+  const steps = stepsOf(setup)
   const behind = (id: ChatStep, s = setup) => (id === 'autonomy' ? !!autonomy : passed(id, s.areas, s.onboarding))
   const [at, setAt] = useState(() => { const i = steps.findIndex((id) => !behind(id)); return i < 0 ? steps.length : i })
   const [extras, setExtras] = useState<Extra[]>([])
@@ -99,8 +117,7 @@ function Chat({ setup, box }: { setup: Setup; box: BoxFacts }) {
   /** On to the next step that is not behind yet. */
   const next = async () => {
     const now = (await loadSetup()) ?? setup
-    const list: ChatStep[] = chatSteps(now.onboarding)
-    if (asked) list.splice(2, 0, 'autonomy')
+    const list = stepsOf(now)
     const i = list.findIndex((id, n) => n > at && !behind(id, now))
     setAt(i < 0 ? list.length : i)
   }
@@ -111,21 +128,20 @@ function Chat({ setup, box }: { setup: Setup; box: BoxFacts }) {
     next()
   }
   /** The address must not ask again after a reload. */
-  const endAutonomy = (level: Autonomy | 'later') => { setAutonomy(level); router.setParams({ autonomy: undefined }) }
+  const endAutonomy = (level: Level) => { setAutonomy(level); router.setParams({ autonomy: undefined }) }
 
-  /** To the board: the box makes cards of what is open, the tour shows around, then the first task is ready to send. */
-  const toBoard = async (task?: string) => {
+  /** To the board: the box makes cards of what is open, the tour shows around. */
+  const toBoard = async () => {
     setLeaving(true)
-    try { await boxPost('onboarding/complete'); await loadSetup() } catch (e) { toast(errorText(e), 'error'); setLeaving(false); return }
+    try { await boxPost('onboarding/complete'); await Promise.all([loadSetup(), loadPlaces()]) } catch (e) { toast(errorText(e), 'error'); setLeaving(false); return }
     setTab('board')
     router.replace('/')
-    startTour(task ? () => { setSharedDraft({ text: task, imageUri: null }); showNewChat() } : undefined)
+    startTour()
   }
 
   const send = async (user = text.trim()) => {
     if (!user) return
     if (user === text.trim()) setText('')
-    if (!current && hasAi) { toBoard(user); return }
     const key = Date.now()
     const answer = (patch: Partial<Extra>) => { setExtras((all) => all.map((x) => (x.key === key ? { ...x, ...patch } : x))); if (patch.ace) setSaid(patch.ace) }
     setExtras((all) => [...all, { key, step: at, user }])
@@ -138,7 +154,7 @@ function Chat({ setup, box }: { setup: Setup; box: BoxFacts }) {
         await saveYou({ name: name && /^\p{Lu}/u.test(name) ? name : undefined, role, about: user }, o)
         answer({ ace: t('Verstanden.') })
         next()
-      } else if (!hasAi) answer({ ace: current === 'ai' && box.needsKey ? t('Antworten kann ich erst, wenn eine KI verbunden ist. Füge oben einen API Schlüssel ein.') : current === 'ai' ? t('Antworten kann ich erst, wenn eine KI verbunden ist. Melde dich oben mit Claude an, oder nimm einen API Schlüssel.') : t('Antworten kann ich erst, wenn eine KI verbunden ist. Das holst du oben mit „Jetzt machen“ nach. Die Schritte hier gehen auch ohne.') })
+      } else if (!hasAi && (aiCheck() ? await aiCheck() : true)) answer({ ace: current === 'ai' && box.needsKey ? t('Antworten kann ich erst, wenn eine KI verbunden ist. Füge oben einen API Schlüssel ein.') : current === 'ai' ? t('Antworten kann ich erst, wenn eine KI verbunden ist. Melde dich oben mit Claude an, oder nimm einen API Schlüssel.') : t('Antworten kann ich erst, wenn eine KI verbunden ist. Das holst du oben mit „Jetzt machen“ nach. Die Schritte hier gehen auch ohne.') })
       else answer({ sent: await guide.send(user) })
     } catch (e) {
       answer({ ace: errorText(e) })
@@ -159,27 +175,27 @@ function Chat({ setup, box }: { setup: Setup; box: BoxFacts }) {
             {steps.map((id, i) => <View key={id} className={cn('h-1.5 rounded-full web:transition-all', i < at ? 'w-1.5 bg-success' : i === at ? 'w-5 bg-primary' : 'w-1.5 bg-muted-foreground/40')} />)}
           </View>
           <View className="flex-1" />
-          <Button size="sm" variant="ghost" disabled={leaving} onPress={() => toBoard()} testID="chat-skip"><Text className="text-muted-foreground">{current ? t('Zum Board springen') : t('Zum Board')}</Text><Icon as={SkipForward} size={15} tone="muted-foreground" /></Button>
+          {!!current && <Button size="sm" variant="ghost" disabled={leaving} onPress={toBoard} testID="chat-skip"><Text className="text-muted-foreground">{t('Zum Board springen')}</Text><Icon as={SkipForward} size={15} tone="muted-foreground" /></Button>}
         </View>
       </View>
       <Announce text={heard || said} />
+      {!current ? <Finish steps={steps} setup={setup} box={box.name} autonomy={autonomy} leaving={leaving} onSaid={setSaid} onBoard={toBoard} /> : <>
       <ScrollView ref={scroll} className="flex-1" contentContainerClassName="mx-auto w-full max-w-content gap-6 px-4 pb-10 pt-8" onContentSizeChange={down} keyboardShouldPersistTaps="handled">
         {steps.slice(0, at + 1).map((id, i) => (
           <View key={id} className="gap-6">
             <Step id={id} live={i === at} first={i === 0} greeted={steps[i - 1] === 'autonomy'} setup={setup} box={box} onSaid={setSaid} onNext={next} onLater={later}
-              autonomy={id === 'autonomy' ? { asked: asked!, now: autonomy, end: endAutonomy } : undefined} />
+              autonomy={id === 'autonomy' ? { now: autonomy, end: endAutonomy } : undefined} />
             {extras.filter((x) => x.step === i).map((x) => <Talk key={x.key} extra={x} guide={guide} onAnswer={send} />)}
           </View>
         ))}
-        {!current && <Finish steps={steps} setup={setup} box={box.name} autonomy={autonomy} hasAi={hasAi} leaving={leaving} onSaid={setSaid} onBoard={toBoard} />}
-        {!current && extras.filter((x) => x.step >= steps.length).map((x) => <Talk key={x.key} extra={x} guide={guide} onAnswer={send} />)}
       </ScrollView>
       <View className="mx-auto w-full max-w-content px-4 pb-4 pt-2">
         <View className="min-h-[50px] flex-row items-center gap-2 rounded-[25px] border border-input bg-card pl-5 pr-1.5" {...({ dataSet: { hkBox: '' } } as object)}>
-          <TextInput ref={input} value={text} onChangeText={setText} onSubmitEditing={() => send()} submitBehavior="submit" blurOnSubmit={false} placeholder={current ? t('Schreib Ace …') : t('Was soll Ace tun?')} accessibilityLabel={t('Nachricht an Ace')} className="flex-1 py-3 text-base text-foreground web:font-sans" placeholderTextColor={THEME[colorScheme === 'dark' ? 'dark' : 'light']['muted-foreground']} testID="chat-input" />
+          <TextInput ref={input} value={text} onChangeText={setText} onSubmitEditing={() => send()} submitBehavior="submit" blurOnSubmit={false} placeholder={t('Schreib Ace …')} accessibilityLabel={t('Nachricht an Ace')} className="flex-1 py-3 text-base text-foreground web:font-sans" placeholderTextColor={THEME[colorScheme === 'dark' ? 'dark' : 'light']['muted-foreground']} testID="chat-input" />
           <Pressable accessibilityRole="button" accessibilityLabel={t('Senden')} disabled={!text.trim()} onPress={() => { haptic('select'); send(); if (Platform.OS === 'web') input.current?.focus() }} className={cn('h-10 w-10 items-center justify-center rounded-full bg-primary', !text.trim() && 'opacity-40')} testID="chat-send"><Icon as={ArrowUp} size={19} tone="primary-foreground" /></Pressable>
         </View>
       </View>
+      </>}
     </KeyboardAvoider>
   )
 }
@@ -194,10 +210,11 @@ function useFocusOn(box: RefObject<ComponentRef<typeof View> | null>, open: bool
   }, [open])
 }
 
-type StepInfo = { id: ChatStep; setup: Setup; box: BoxFacts; live: boolean; first: boolean; greeted: boolean; onSaid: (text: string) => void; onNext: () => void; onLater: () => void; autonomy?: { asked: Autonomy; now: Autonomy | 'later' | null; end: (level: Autonomy | 'later') => void } }
+type Level = Chosen | 'later' | null
+type StepInfo = { id: ChatStep; setup: Setup; box: BoxFacts; live: boolean; first: boolean; greeted: boolean; onSaid: (text: string) => void; onNext: () => void; onLater: () => void; autonomy?: { now: Level; end: (level: Level) => void } }
 
 function Step({ id, setup, box: facts, live, first, greeted, onSaid, onNext, onLater, autonomy }: StepInfo) {
-  const [text] = useState(() => stepLine(id, setup, facts, greeted))
+  const [text] = useState(() => stepLine(id, setup, { ...facts, aiSoon: !!aiCheck(), chosen: !!autonomy?.now }, greeted))
   const [phase, setPhase] = useState<'think' | 'talk' | 'ask'>(live ? 'think' : 'ask')
   const [again, setAgain] = useState(false)
   const box = useRef<ComponentRef<typeof View>>(null)
@@ -214,9 +231,10 @@ function Step({ id, setup, box: facts, live, first, greeted, onSaid, onNext, onL
     <AceSays waiting={phase === 'think'}>
       {phase !== 'think' && <Say text={text} live={phase === 'talk'} onDone={() => setPhase('ask')} />}
       {open && (
-        <View ref={box} tabIndex={-1} role="group" accessibilityLabel={stepName(id)} className={cn('rounded-2xl border border-border bg-card p-4', RISE)} testID={`chat-step-${id}`}>
-          {Widget ? <Widget onDone={done} onLater={again ? () => setAgain(false) : onLater} />
-            : autonomy && <StepAutonomy level={autonomy.now && autonomy.now !== 'later' ? autonomy.now : autonomy.asked} onDone={(level) => { autonomy.end(level); done() }} onLater={again ? () => setAgain(false) : onLater} />}
+        // The skills draw their own card, it can be wider than the talk.
+        <View ref={box} tabIndex={-1} role="group" accessibilityLabel={stepName(id)} className={cn(id !== 'toolkit' && 'rounded-2xl border border-border bg-card p-4', RISE)} testID={`chat-step-${id}`}>
+          {Widget ? <Widget inChat onDone={done} onLater={again ? () => setAgain(false) : onLater} />
+            : autonomy && <StepAutonomy level={levelOf(autonomy.now) ?? 'normal'} onDone={(level) => { autonomy.end(level); done() }} onLater={again ? () => setAgain(false) : onLater} />}
         </View>
       )}
       {phase === 'ask' && !open && <StepBehind id={id} setup={setup} autonomy={autonomy?.now ?? null} onChange={() => setAgain(true)} />}
@@ -224,32 +242,44 @@ function Step({ id, setup, box: facts, live, first, greeted, onSaid, onNext, onL
   )
 }
 
-const autonomyState = (level: Autonomy | 'later' | null): Behind => (level && level !== 'later'
-  ? { ok: true, text: t('Was Ace allein darf: {level}', { level: autonomyName(level) }), short: autonomyName(level) }
-  : { ok: false, text: t('Du kannst das in den Einstellungen ändern') })
+const levelOf = (level: Level) => (level === 'off' || level === 'later' ? null : level)
+function autonomyState(chosen: Level): Behind {
+  const level = levelOf(chosen)
+  if (level) return { ok: true, text: t('Was Ace allein darf: {level}', { level: autonomyName(level) }), short: autonomyName(level) }
+  return chosen === 'off' ? { ok: true, text: t('Ace macht nichts von selbst'), short: t('Nichts') } : { ok: false, text: t('Du kannst das in den Einstellungen ändern') }
+}
 
-function StepBehind({ id, setup, autonomy, onChange }: { id: ChatStep; setup: Setup; autonomy: Autonomy | 'later' | null; onChange: () => void }) {
+function StepBehind({ id, setup, autonomy, onChange }: { id: ChatStep; setup: Setup; autonomy: Level; onChange: () => void }) {
   const state = useBehind(id, setup, autonomy)
   return <DoneRow id={id} name={stepName(id)} state={state} onChange={onChange} />
 }
-/** Skills may still be on their way: that is neither done nor waiting. */
-function useBehind(id: ChatStep, setup: Setup, autonomy: Autonomy | 'later' | null): Behind {
+/** What is still on its way (Ace's first answer, repositories, skills) is neither done nor waiting. */
+function useBehind(id: ChatStep, setup: Setup, autonomy: Level): Behind {
   const [polls, setPolls] = useState(id === 'toolkit')
   const { data } = useBox<ToolkitState>(id === 'toolkit' ? 'toolkit/get' : null, undefined, polls ? 2000 : undefined)
   const catalog = useSuggestion(id === 'toolkit').data?.items
+  const { data: table, reload: reloadTable } = useBox<SkillsTable>(id === 'toolkit' ? 'skills/table' : null)
+  const ai = useAiCheck()
+  const clone = useClone()
   const { data: routines, reload } = useBox<Workflow[]>(id === 'routines' ? 'workflows/list' : null)
-  useEffect(() => { reload() }, [setup])
+  useEffect(() => { reload(); reloadTable() }, [setup])
   const run = data?.run
   useEffect(() => { if (data && !run) { setPolls(false); loadSetup() } }, [!!data, !!run])
   if (id === 'autonomy') return autonomyState(autonomy)
+  if (id === 'ai' && ai.busy) return { ok: false, busy: true, text: t('Ace meldet sich gleich …') }
+  if (id === 'ai' && ai.problem && !setup.onboarding?.completed.includes('ai')) return { ok: false, text: ai.problem }
+  if (id === 'repos' && clone?.running) return { ok: false, busy: true, text: t('Projekte kommen an, {done} von {total} fertig', { done: arrived(clone), total: clone.repos.length }) }
+  const missing = id === 'repos' ? clone?.repos.filter((r) => r.state === 'failed') : undefined
+  if (missing?.length) return { ok: false, text: t('{names} ist nicht angekommen', { names: some(missing.map((r) => r.name)) }) }
   if (run) return { ok: false, busy: true, text: t('Fähigkeiten werden eingerichtet, {done} von {total}', { done: run.done, total: run.total }) }
   const failed = data?.issues.filter((i) => i.state === 'failed') ?? []
   if (failed.length) return { ok: false, text: t('{names} ließ sich nicht einrichten', { names: failed.map((i) => i.name).join(', ') }) }
   const result = stepResult(id, setup.areas.find((a) => a.id === id), setup)
   if (!result.ok) return result
   // What the owner picked, not what every box has.
-  const skills = catalog?.filter((i) => !isBase(i) && data?.selection.skills.includes(i.id) && data.installed.skills.includes(i.id)).map((i) => i.name)
-  const started = routines?.filter((w) => w.active).map((w) => t('{name} um {time}', { name: w.name, time: w.time }))
+  const picked = table ? table.targets.flatMap((x) => (x.saved ? x.selected : [])) : data?.selection.skills.filter((x) => data.installed.skills.includes(x))
+  const skills = (table?.skills ?? catalog)?.filter((i) => !isBase(i) && picked?.includes(i.id)).map((i) => i.name)
+  const started = routines?.filter((w) => w.active).map((w) => `${w.name}, ${planText(w, t, lang)}`)
   return { ...result, text: some(skills ?? started ?? []) || result.text }
 }
 
@@ -292,7 +322,7 @@ function Answer({ reply, onAnswer, onApprove, onRetry }: { reply: Reply; onAnswe
   return <Say text={reply.text} live />
 }
 
-function SummaryRow({ id, setup, autonomy, first }: { id: ChatStep; setup: Setup; autonomy: Autonomy | 'later' | null; first: boolean }) {
+function SummaryRow({ id, setup, autonomy, first }: { id: ChatStep; setup: Setup; autonomy: Level; first: boolean }) {
   const state = useBehind(id, setup, autonomy)
   return (
     <View className={cn('flex-row items-center gap-3 px-4 py-3', !first && 'border-t border-border')} testID={`summary-${id}`}>
@@ -303,37 +333,33 @@ function SummaryRow({ id, setup, autonomy, first }: { id: ChatStep; setup: Setup
   )
 }
 
-function Finish({ steps, setup, box, autonomy, hasAi, leaving, onSaid, onBoard }: { steps: ChatStep[]; setup: Setup; box: string | null; autonomy: Autonomy | 'later' | null; hasAi: boolean; leaving: boolean; onSaid: (text: string) => void; onBoard: (task?: string) => void }) {
+/** The last page: what is set up, and the one way on. On a phone the button stays at the bottom, only the list scrolls. */
+function Finish({ steps, setup, box, autonomy, leaving, onSaid, onBoard }: { steps: ChatStep[]; setup: Setup; box: string | null; autonomy: Level; leaving: boolean; onSaid: (text: string) => void; onBoard: () => void }) {
   const o = setup.onboarding!
+  const insets = useSafeAreaInsets()
+  const phone = useWindowDimensions().width < 768
   const [text] = useState(() => {
-    const open = steps.some((id) => id !== 'autonomy' && !stepResult(id as SetupId, setup.areas.find((a) => a.id === id), setup).ok)
-    return [o.name ? t('Das war’s, {name}.', { name: o.name }) : t('Das war’s.'), box ? t('**{box}** ist eingerichtet.', { box }) : t('Deine Agentbox ist eingerichtet.'), ...(open ? [t('Was noch offen ist, wartet als Karte auf deinem Board, ganz vorne unter „Neu“.')] : [])].join(' ')
+    const onItsWay = (id: SetupId) => (id === 'ai' && !!aiCheck()) || (id === 'toolkit' && o.completed.includes(id))
+    const open = steps.some((id) => id !== 'autonomy' && !onItsWay(id) && !stepResult(id, setup.areas.find((a) => a.id === id), setup).ok)
+    return [o.name ? t('Das war’s, {name}.', { name: o.name }) : t('Das war’s.'), box ? t('**{box}** ist eingerichtet.', { box }) : t('Deine Agentbox ist eingerichtet.'), ...(open ? [t('Was noch offen ist, wartet als Karte auf deinem Board, ganz vorne unter „New“.')] : [])].join(' ')
   })
   const [said, setSaid] = useState(false)
   const summary = useRef<ComponentRef<typeof View>>(null)
   useFocusOn(summary, said)
   useEffect(() => onSaid(text), [])
-  const tasks: FirstTask[] = firstTasks(roleOf(o), firstRepo(setup), t)
   return (
-    <AceSays>
-      <Say text={text} live onDone={() => setSaid(true)} />
+    <View className={cn('mx-auto w-full max-w-content flex-1 gap-6 px-4 pt-8', !phone && 'justify-center')} style={{ paddingBottom: insets.bottom + 24 }} testID="chat-end">
+      <AceSays><Say text={text} live onDone={() => setSaid(true)} /></AceSays>
       {said && (
         <>
-          <View ref={summary} tabIndex={-1} role="group" accessibilityLabel={t('Zusammenfassung')} className={cn('overflow-hidden rounded-2xl border border-border bg-card', RISE)} testID="chat-summary">
-            {steps.map((id, i) => <SummaryRow key={id} id={id} setup={setup} autonomy={autonomy} first={i === 0} />)}
-          </View>
-          <Text className="text-touch leading-relaxed">{hasAi ? t('Womit soll ich anfangen? Such dir etwas aus, oder schreib unten etwas Eigenes.') : t('Loslegen kann ich, sobald eine KI verbunden ist. Dein Board kannst du dir schon ansehen.')}</Text>
-          <View className={cn('gap-2.5', RISE)}>
-            {hasAi && tasks.map((task, i) => (
-              <Pressable key={task.title} accessibilityRole="button" disabled={leaving} onPress={() => onBoard(task.prompt)} className="min-h-16 flex-row items-center gap-3 rounded-xl border border-primary/50 bg-primary/10 px-4 py-3 active:bg-primary/20" testID={`first-task-${i}`}>
-                <View className="min-w-0 flex-1 gap-0.5"><Text className="text-touch font-medium">{task.title}</Text><Text className="text-xs text-muted-foreground">{task.prompt}</Text></View>
-                <Text className="text-sm font-medium text-primary">{t('Starten@@setup')}</Text>
-              </Pressable>
-            ))}
-            <Button variant={hasAi ? 'ghost' : 'default'} className="self-start" disabled={leaving} onPress={() => onBoard()} testID="chat-board"><Text className={hasAi ? 'text-muted-foreground' : undefined}>{hasAi ? t('Zeig mir nur das Board') : t('Zum Board')}</Text></Button>
-          </View>
+          <ScrollView style={{ flexGrow: phone ? 1 : 0, flexShrink: 1 }}>
+            <View ref={summary} tabIndex={-1} role="group" accessibilityLabel={t('Zusammenfassung')} className={cn('overflow-hidden rounded-2xl border border-border bg-card', RISE)} testID="chat-summary">
+              {steps.map((id, i) => <SummaryRow key={id} id={id} setup={setup} autonomy={autonomy} first={i === 0} />)}
+            </View>
+          </ScrollView>
+          <Button className="h-[52px]" disabled={leaving} onPress={onBoard} testID="chat-board">{leaving && <Spinner tone="primary-foreground" />}<Text className="text-base">{t('Zu deiner Agentbox')}</Text></Button>
         </>
       )}
-    </AceSays>
+    </View>
   )
 }
