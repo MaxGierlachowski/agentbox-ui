@@ -12,6 +12,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { ModelPicker } from '@/components/ModelPicker'
 import { agentProfileBackups, agentProfileContents, createAgentProfile, deleteAgentProfile, describeAgentProfile, loadAgentSoul, renameAgentProfile, restoreAgentProfile, saveAgentSoul } from '@/lib/store'
 import { lineDiff } from '@/lib/line-diff'
+import { hideMarks, restoreMarks } from '@/lib/soul-marks'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -110,9 +111,9 @@ export function SoulEditor({ profile, locked, onDone, onCancel }: { profile: Age
   const [loadError, setLoadError] = useState('')
   const { busy, error, run } = useWrite(onDone)
   useEffect(() => {
-    loadAgentSoul(profile.name).then((s) => { setBase(s.text); setText(s.text) }).catch((e) => setLoadError(errText(e)))
+    loadAgentSoul(profile.name).then((s) => { setBase(s.text); setText(hideMarks(s.text)) }).catch((e) => setLoadError(errText(e)))
   }, [profile.name])
-  const changed = base != null && text !== base
+  const changed = base != null && text !== hideMarks(base)
   return (
     <Panel testID={`agent-soul-${profile.name}`}>
       {base == null && !loadError ? <Spinner /> : null}
@@ -126,7 +127,7 @@ export function SoulEditor({ profile, locked, onDone, onCancel }: { profile: Age
       <ErrorText text={loadError || error} testID="agent-soul-error" />
       {locked
         ? <Button size="sm" variant="ghost" onPress={onCancel} className="self-start"><Text>{t('Schließen')}</Text></Button>
-        : <Actions busy={busy} onSave={() => run(() => saveAgentSoul(profile.name, text, base))} onCancel={onCancel} save={t('Speichern')} disabled={!changed} testID="agent-soul-save" />}
+        : <Actions busy={busy} onSave={() => run(() => saveAgentSoul(profile.name, restoreMarks(base!, text), base))} onCancel={onCancel} save={t('Speichern')} disabled={!changed} testID="agent-soul-save" />}
     </Panel>
   )
 }

@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { ChevronRight, Eye, Lock, PauseCircle, Plus, Trash2, Undo2, X } from 'lucide-react-native'
-import type { BotBuiltinRule, BotEventKind, BotLogEntry, BotRule, BotSkill, HermesSettings, ModelOptions, SettingsView, SystemBotStatus } from '@shared/types'
+import type { BotBuiltinRule, BotEventKind, BotLogEntry, BotRule, BotSkill, HermesSettings, ModelOptions, SystemBotStatus } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -18,7 +18,9 @@ import { Badge } from '@/components/ui/badge'
 import { Notice } from '@/components/ui/notice'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { actionText } from '@/components/chat/BotPost'
-import { dismissBotMigrationNote, dropPendingBotPost, loadBotSettings, readBotSkill, removeBotMemory, removeBotRule, removeBotSkill, saveBotRules, saveBotSettings, showPendingBotPost, toggleBotSkill, undoBotAction, useStore } from '@/lib/store'
+import { dismissBotMigrationNote, dropPendingBotPost, loadBotSettings, readBotSkill, removeBotMemory, removeBotRule, removeBotSkill, saveBotRules, showPendingBotPost, toggleBotSkill, undoBotAction, useStore } from '@/lib/store'
+import { QUIET } from '@/lib/ace-rules'
+import { saveBot, setBotStatus, useBotSettings } from '@/lib/bot-settings'
 import { BotDataSources } from './BotDataSources'
 import { BotProjectPicker, ConsultRow } from './BotConsults'
 import { confirm } from '@/lib/confirm'
@@ -29,6 +31,7 @@ import { cn } from '@/lib/utils'
 import { showSettings } from '@/lib/nav'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
+import { useSettled } from './Settled'
 
 // The name the section list shows; the last one loaded (the backend keeps it, default "Ace").
 let shownName = 'Ace'
@@ -145,26 +148,23 @@ function SkillRow({ skill, onToggle, onRemove }: { skill: BotSkill; onToggle: (v
 }
 
 export function SystemBotSection() {
-  const [view, setView] = useState<SettingsView | null>(null)
-  const [error, setError] = useState('')
+  const { view, error } = useBotSettings()
   const [rule, setRule] = useState('')
   const models = useModelOptions()
   const places = useStore((s) => s.places)
-  useEffect(() => {
-    loadBotSettings().then((v) => { setView(v); setShownName(v.settings.systemBot.name) }).catch((e) => setError(String(e?.message || e)))
-  }, [])
+  const name = view?.settings.systemBot.name
+  useEffect(() => { if (name) setShownName(name) }, [name])
+  useSettled(!!view || !!error)
   if (error) return <Text className="text-sm text-muted-foreground">{t('Einstellungen nicht geladen: {error}', { error })}</Text>
-  if (!view) return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
+  if (!view) return null
   const bot = view.settings.systemBot
   const status = view.systemBot
-  const save = (patch: Parameters<typeof saveBotSettings>[0]) =>
-    saveBotSettings(patch).then((v) => { setView(v); setShownName(v.settings.systemBot.name) }).catch((e) => setError(String(e?.message || e)))
-  const setBot = (p: Partial<Bot>) => save({ systemBot: p })
+  const setBot = (p: Partial<Bot>) => saveBot({ systemBot: p })
   // Only what changed (the backend merges): two quick edits must not undo each other.
-  const setConsult = (p: Partial<Bot['consult']>) => save({ systemBot: { consult: p } })
-  const withStatus = (p: Promise<SystemBotStatus>) => p.then((s) => setView((v) => (v ? { ...v, systemBot: s } : v))).catch((e) => setError(String(e?.message || e)))
+  const setConsult = (p: Partial<Bot['consult']>) => saveBot({ systemBot: { consult: p } })
+  const withStatus = setBotStatus
   const modelValue = (m: HermesSettings['models']['chat']) => (m ? encodeChoice(m) : DEFAULT_MODEL)
-  const pick = (k: 'chat' | 'systemBot') => (v: string) => save({ models: { [k]: decodeChoice(v) ?? null } })
+  const pick = (k: 'chat' | 'systemBot') => (v: string) => saveBot({ models: { [k]: decodeChoice(v) ?? null } })
   const rules = status.rules
   const addRule = () => { if (!rule.trim()) return; withStatus(saveBotRules([...rules.map((r) => ({ id: r.id, text: r.text })), rule.trim()])); setRule('') }
   const editRule = (id: string, text: string) => withStatus(saveBotRules(rules.map((r) => ({ id: r.id, text: r.id === id ? text : r.text }))))
@@ -226,7 +226,7 @@ export function SystemBotSection() {
         )}
       </SettingsGroup>
 
-      <BotDataSources name={bot.name} />
+      <BotDataSources key={status.profile.mode} name={bot.name} />
 
       <SettingsGroup title={t('Worauf {name} achtet', { name: bot.name })}>
         {EVENTS.map((e) => (
@@ -256,7 +256,7 @@ export function SystemBotSection() {
           <NumberField value={bot.minConfidence} onSave={(minConfidence) => setBot({ minConfidence })} suffix="%" testID="bot-confidence" />
         </SettingRow>
         <SettingRow label={t('Ruhezeiten')} description={t('Posts ja, aber ohne Push')}>
-          <Switch value={!!bot.quietHours} onValueChange={(v) => setBot({ quietHours: v ? { from: '22:00', to: '07:00' } : null })} testID="bot-quiet" />
+          <Switch value={!!bot.quietHours} onValueChange={(v) => setBot({ quietHours: v ? QUIET : null })} testID="bot-quiet" />
         </SettingRow>
         {!!bot.quietHours && (
           <SettingRow label={t('Von – bis')}>

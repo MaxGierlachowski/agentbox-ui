@@ -7,6 +7,7 @@ import { AceModelGroup } from './AceModelGroup'
 import { ApiKeysGroup } from './ApiKeysGroup'
 import { ClaudeAccountsGroup } from './ClaudeAccountsGroup'
 import { OnBoxPage } from './OnBoxPage'
+import { PrivateConnectionsGroup } from './PrivateConnectionsGroup'
 import { Note, SetupWidget, Waiting } from './SetupWidget'
 
 export function AiSection() {
@@ -24,6 +25,7 @@ export function AiSection() {
   return (
     <>
       <ClaudeAccountsGroup ai={ai} onChange={changed} />
+      {ai.accounts.length > 0 && <PrivateConnectionsGroup />}
       <AceModelGroup ai={ai} onChange={changed} />
       <ApiKeysGroup ai={ai} onChange={changed} />
       <Note>{safe}</Note>

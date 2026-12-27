@@ -137,7 +137,6 @@ export const WORK: Record<string, string> = {
   'Mach Kleinigkeiten, ohne zu fragen.': 'Do small things without asking.',
   'Frag, bevor etwas nach außen geht.': 'Ask before anything goes out.',
   'Frag immer, wenn es Geld kostet.': 'Always ask when it costs money.',
-  'Schreib mir nichts zwischen 22:00 und 07:00 Uhr.': 'Send me no messages between 22:00 and 07:00.',
   'Eigene Regel, ein Satz': 'Your own rule, one sentence',
   'Claude Konto verbinden': 'Connect your Claude account',
   'Ace denkt mit Claude. Ohne Konto kann er dir alles zeigen, aber nicht antworten und nicht arbeiten.': 'Ace thinks with Claude. Without an account he can show you everything, but he cannot answer or work.',
