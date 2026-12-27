@@ -16,7 +16,6 @@ import { fileIcon } from './files/FileChip'
 import { BottomSheet } from './ui/bottom-sheet'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
-import { Ideas } from '@/components/chat/Ideas'
 import { THEME } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
@@ -57,7 +56,7 @@ let recognizerFailed = false
  * Hermes works and the field is empty. Sits above the keyboard (the screen uses KeyboardAvoider);
  * touch targets are 48 dp.
  */
-export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, ideas }: {
+export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText }: {
   onSend: (msg: OutgoingMessage) => Promise<unknown>
   running?: boolean
   onStop?: () => void
@@ -66,8 +65,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   autoFocus?: boolean
   /** Keeps unsent text under this key (the chat id). */
   draftKey?: string
-  /** Offers tasks to start with, to tap while the field is empty. */
-  ideas?: boolean
+  /** What the field says, for what is offered around it. */
+  onText?: (text: string) => void
 }) {
   // Unsent text per chat survives closing and reopening it, and a reload for a new UI build (lib/unsent).
   const [text, setTextState] = useState(initial?.text || (draftKey ? draftText(draftKey) : '') || '')
@@ -95,6 +94,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const { colorScheme } = useColorScheme()
   const c = THEME[colorScheme === 'dark' ? 'dark' : 'light']
   useEffect(() => { if (initial?.text) setText(initial.text); if (initial?.images?.length) setImages(initial.images) }, [initial])
+  useEffect(() => onText?.(text), [text])
   // What a reload would lose: a new UI build does not reload by itself while this holds anything else
   // than keyed text, and asks first (lib/unsent).
   const [unsentId] = useState(composerId)
@@ -326,7 +326,6 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           </View>
         </View>
         <Text className="px-1 text-meta text-muted-foreground">{t('↵ senden · ⇧↵ neue Zeile · Dateien und Bilder per Einfügen oder Drag & Drop')}</Text>
-        {ideas && <Ideas disabled={!!text} onPick={setText} />}
       </View>
     )
   }
@@ -336,7 +335,6 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
       <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={(p) => setImages((x) => [...x, p].slice(0, 6))} onDenied={() => setBlocked('camera')} />
       {attachChoice}
-      {ideas && <Ideas disabled={!!text} onPick={setText} />}
       {thumbs}
       {voiceRow}
       <View {...({ dataSet: { hkBox: '' } } as object)} className="flex-row items-end rounded-[25px] border border-input bg-card">

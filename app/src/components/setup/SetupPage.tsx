@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Platform, Pressable, ScrollView, View } from 'react-native'
 import { ArrowRight, Check, ChevronDown, Clock, ShieldCheck, Sparkles } from 'lucide-react-native'
-import { ScreenHeader } from '@/components/settings/parts'
+import { BackLink, PageHeader } from '@/components/PageHeader'
 import { sectionLabel } from '@/components/settings/sections'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -50,9 +50,10 @@ export function SetupPage({ id, setup, onClose }: { id: SetupId; setup: Setup; o
   }
   return (
     <View className="flex-1 bg-background" testID={`setup-page-${id}`}>
-      <ScreenHeader title={part.short} onBack={onClose} />
+      <PageHeader title={part.short} onBack={onClose} />
       <ScrollView className="flex-1" contentContainerClassName="mx-auto w-full max-w-content gap-7 px-5 pb-16 pt-8" keyboardShouldPersistTaps="handled">
         <View className="gap-3">
+          <BackLink onBack={onClose} />
           <View className="h-14 w-14 items-center justify-center rounded-2xl border border-primary/30 bg-primary/15"><Icon as={part.icon} size={26} tone="primary" /></View>
           <Text role="heading" aria-level={1} className="text-[28px] font-bold leading-tight tracking-tight">{part.title}</Text>
           <Text className="text-base leading-relaxed text-muted-foreground">{part.why}</Text>

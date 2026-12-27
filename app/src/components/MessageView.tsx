@@ -2,7 +2,7 @@ import { memo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { showAgents } from '@/lib/nav'
 import { AlertTriangle, Archive, Bell, Bot, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
-import type { AgentChip, Attachment, ThreadMessage } from '@shared/types'
+import type { AgentChip, AgentNotice, Attachment, ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
@@ -47,6 +47,20 @@ function ToolChip({ m }: { m: ThreadMessage }) {
 const EVENT_ICON: Record<string, LucideIcon> = { webhook: Webhook, cron: Clock, scheduled: Clock, process: Zap, delegation: Zap, limit: Hourglass, paseo: Bot }
 const EVENT_LABEL: Record<string, string> = { webhook: 'Webhook', cron: 'Cron', scheduled: 'Geplanter Lauf', process: 'Hintergrundprozess', delegation: 'Subagent', compaction: 'Kontext verdichtet', limit: 'Limit vorbei', paseo: 'Paseo-Agent' }
 
+/** What happened to an agent, in the app's language (server/src/user-markers.mjs agentNotice). */
+function agentLine(a: AgentNotice) {
+  const title = a.title || t('Ein Agent')
+  switch (a.state) {
+    case 'finished': return t('„{title}“ ist fertig', { title })
+    case 'error': return t('„{title}“ hat mit einem Fehler angehalten', { title })
+    case 'limit': return t('„{title}“ hat ein Limit erreicht', { title })
+    case 'canceled': return t('„{title}“ wurde abgebrochen', { title })
+    case 'permission': return a.detail ? t('„{title}“ wartet auf eine Freigabe: {detail}', { title, detail: a.detail }) : t('„{title}“ wartet auf eine Freigabe', { title })
+    case 'closed': return t('„{title}“ wurde geschlossen', { title })
+    default: return t('„{title}“ hat sich gemeldet', { title })
+  }
+}
+
 function EventCard({ m }: { m: ThreadMessage }) {
   const [open, setOpen] = useState(false)
   const ev = m.event!
@@ -56,9 +70,9 @@ function EventCard({ m }: { m: ThreadMessage }) {
         <Icon as={EVENT_ICON[ev.source] || Bell} size={14} tone="muted-foreground" style={{ marginTop: 2 }} />
         <View className="flex-1">
           <Text className="text-meta text-muted-foreground" numberOfLines={1}>{t(EVENT_LABEL[ev.source] || 'Event')}{ev.route ? ` · ${ev.route}` : ''}{m.ts ? `  ·  ${clock(m.ts)}` : ''}</Text>
-          <Text className="mt-0.5 text-sm font-medium text-foreground/90" numberOfLines={2}>{ev.title}</Text>
+          <Text className="mt-0.5 text-sm font-medium text-foreground/90" numberOfLines={ev.agents ? ev.agents.length * 2 : 2}>{ev.agents ? ev.agents.map(agentLine).join('\n') : ev.title}</Text>
         </View>
-        <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
+        {!!m.text && <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />}
       </Pressable>
       {open && !!m.text && <View className="border-t border-border px-3 py-2"><Markdown text={m.text} /></View>}
     </View>

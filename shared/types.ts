@@ -271,6 +271,9 @@ export type Attachment = { kind: 'image'; url: string } | { kind: 'audio'; url: 
 // gone once it is in the transcript; lost / failed → send again. id null = queued from another client.
 export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | 'queued' | 'started' | 'lost' | 'failed' | 'unknown'; mode?: string; error?: string }
 
+/** One agent a notice in a chat is about (server/src/user-markers.mjs). */
+export type AgentNotice = { title: string; state: 'finished' | 'error' | 'limit' | 'canceled' | 'permission' | 'closed' | 'update'; detail?: string }
+
 export type ThreadMessage = {
   id?: number
   // Row key when one transcript row yields several items (a delegate_task call starting several subagents).
@@ -286,7 +289,7 @@ export type ThreadMessage = {
   /** Local files this message mentions that may be opened (file chips in the text, tool output). */
   files?: FileInfo[]
   /** source 'system-bot': a message of the system bot (title = its name), with what it did in that turn. */
-  event?: { source: string; route?: string; title: string; actions?: BotAction[] }
+  event?: { source: string; route?: string; title: string; actions?: BotAction[]; agents?: AgentNotice[] }
   meta?: { kind: 'reply' | 'origin' | 'label' | 'author'; text: string }[]
   steer?: boolean
   threadContext?: string

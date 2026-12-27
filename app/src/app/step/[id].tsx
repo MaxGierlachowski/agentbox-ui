@@ -1,6 +1,8 @@
 import { useEffect } from 'react'
+import { View } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { AceWaiting } from '@/components/ace/AceWaiting'
+import { PageHeader } from '@/components/PageHeader'
 import { SetupPage } from '@/components/setup/SetupPage'
 import { loadSetup, SETUP_IDS, useSetup, type SetupId } from '@/lib/box-setup'
 import { t } from '@/lib/i18n'
@@ -21,5 +23,6 @@ export default function StepScreen() {
     // Not a box, or one from before these pages.
     else if (auth === 'ok') loadSetup().then((found) => { if (!known || !found?.onboarding) router.replace('/') })
   }, [auth, known])
-  return known && setup?.onboarding ? <SetupPage key={id} id={id} setup={setup} onClose={close} /> : <AceWaiting label={t('Einen Moment …')} />
+  if (known && setup?.onboarding) return <SetupPage key={id} id={id} setup={setup} onClose={close} />
+  return <View className="flex-1 bg-background"><PageHeader title="" onBack={close} /><AceWaiting label={t('Einen Moment …')} /></View>
 }

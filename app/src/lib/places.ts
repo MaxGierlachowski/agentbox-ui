@@ -26,9 +26,10 @@ export const LABEL_COLOR_NAME: Record<LabelColor, string> = {
   gray: 'Grau', red: 'Rot', orange: 'Orange', amber: 'Gelb', green: 'Grün', teal: 'Türkis', blue: 'Blau', violet: 'Violett', pink: 'Pink',
 }
 
-/** The labels of the board's project, oldest first; stable while places and project stay. */
-export function useProjectLabels() {
+/** The labels of a project (the board's, unless one is named), oldest first; stable while places and project stay. */
+export function useProjectLabels(of?: string) {
   const places = useStore((s) => s.places)
-  const project = useStore((s) => s.project)
+  const board = useStore((s) => s.project)
+  const project = of ?? board
   return useMemo(() => (places?.labels || []).filter((l) => l.project === project), [places, project])
 }
