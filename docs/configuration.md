@@ -54,6 +54,7 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `AGENTBOX_UI_CLAUDE_DIR` | `--claude-dir` | `~/.claude` | The default Claude Code config dir (user MCPs then in `<dir>/.claude.json` instead of `~/.claude.json`). |
 | `CODEX_HOME` | `--codex-home` | `~/.codex` | Codex home (a library target when it exists). |
 | `AGENTBOX_UI_HERMES_BIN` | `--hermes-bin` | `hermes` | The Hermes CLI, for *Test connection* of Hermes servers and the skills registry. `off` = never call it. |
+| `AGENTBOX_UI_PRICES` | `--prices` | `on` | List prices of models for Settings → Usage, loaded once a day from models.dev, else from OpenRouter; the last ones stay in `data/prices.json`. The request carries nothing about this backend. `off` = no request, the figures are Hermes' own estimates. |
 | `AGENTBOX_UI_PLUGINS` | `--plugins` | `on` | `off` = no plugin is loaded and `/api/plugins` answers with an empty list ([plugins.md](plugins.md)). Which plugins are on and their settings live in `data/plugins/config.json`, set in Settings → Plugins. |
 | `AGENTBOX_UI_PLUGINS_DEV` | `--plugins-dev` | `off` | `on` = also list developer plugins (the example plugin). |
 | `AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST` | `--plugins-http-localhost` | `off` | `on` = a plugin may reach a server entered in its settings over plain http, but only on `localhost`, `127.0.0.1` or `[::1]` (a local test instance, e.g. Plane in Docker). Everything else stays https-only ([ADR 0029](decisions/0029-network-host-from-a-setting.md)). |

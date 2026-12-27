@@ -157,6 +157,8 @@ export type PluginInfo = {
   state: PluginState
   /** Why: an error, the setup a plugin still needs, the capabilities waiting for consent. */
   message: string | null
+  /** What the message leaves out for people: under "Details". */
+  tech?: string
   tabs: { id: TabId; tab: string; label: string; icon: string }[]
   settings: SettingDef[]
   /** Current values; secret keys appear as { configured: boolean }, never with their value. */
@@ -222,6 +224,8 @@ export type PluginCheck = {
   label: string
   state: 'ok' | 'warn' | 'error' | 'off' | 'pending'
   detail?: string | null
+  /** What was found, for people who know the parts: under "Details". */
+  tech?: string
   action?: { id: string; label: string } | null
 }
 

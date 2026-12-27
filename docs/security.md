@@ -168,7 +168,8 @@ carries the job, route or notify group and the entry's one-line title (a report 
 message), never the full report. Each device can switch these pushes off.
 
 Plugins (below) may push only with the `push` capability, under the device switch *Plugins*. Their
-push should carry no content ("3 new mails"); the bundled Mails plugin sends counts only.
+push should carry no content ("3 new mails"); the bundled Mails plugin sends counts only. The push for an agent's open
+permission does say what the agent wants to do (tool and command, at most 160 characters).
 
 ## Files and media
 
