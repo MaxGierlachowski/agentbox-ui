@@ -1,5 +1,5 @@
 // How much Ace may decide alone. Agentbox Cloud asks this in the introduction, before the box is there: the answer
-// comes along in the address and is only saved once the owner confirms it here.
+// comes along in the address and is only saved once the owner confirms it here. That also switches Ace on: a new box has him off.
 import { useState } from 'react'
 import { View } from 'react-native'
 import type { HermesSettings } from '@shared/types'
@@ -26,7 +26,7 @@ export function StepAutonomy({ level, onDone, onLater }: { level: Autonomy; onDo
   const save = async () => {
     setBusy(true)
     setProblem(null)
-    try { await saveBotSettings({ systemBot: { autonomy: picked } }); onDone(picked) } catch (e) { setProblem(errorText(e)); setBusy(false) }
+    try { await saveBotSettings({ systemBot: { enabled: true, autonomy: picked } }); onDone(picked) } catch (e) { setProblem(errorText(e)); setBusy(false) }
   }
   return (
     <View className="gap-3">
