@@ -72,7 +72,7 @@ jobs:
       - run: npx expo prebuild --platform ios
 
       - name: Compile check, or sign and upload to TestFlight
-        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.2.0
+        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.3.0
         with:
           mode: ${{ env.UPLOAD == 'true' && 'upload' || github.event_name == 'workflow_dispatch' && 'sign' || 'check' }}
           build-number: ${{ github.run_number }}

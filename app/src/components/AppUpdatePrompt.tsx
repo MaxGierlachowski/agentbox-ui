@@ -1,5 +1,5 @@
-// "Update available" of the native phone / tablet app (docs/app-updates.md). Google Play: Google's own dialog, then a
-// sheet that offers the restart. TestFlight and the App Store: this sheet, "Update" opens the app's page there.
+// "Update available" of the native phone / tablet app (docs/app-updates.md). Google Play: Google's own dialog, then the
+// banner (UpdateBanner.tsx). TestFlight and the App Store: this sheet, "Update" opens the app's page there.
 // It looks on start and on every return, and asks only in a quiet moment: never over the pairing, the onboarding and
 // its tour, the camera, a picker, an open sheet or keyboard, unsent input or another question of the app.
 import { TextInput, View } from 'react-native'
@@ -39,15 +39,14 @@ export function AppUpdatePrompt() {
   const { asking, accept, dismiss } = useUpdatePrompt(updater, { enabled: inUse, calm: free, isCalm: quietNow })
 
   if (!asking) return null
-  const restart = asking.kind === 'restart'
   return (
     <BottomSheet open onClose={dismiss} testID="app-update">
       <View className="gap-3 px-1 pb-2 pt-1">
-        <Text className="text-lg font-semibold">{restart ? t('Update geladen') : t('Update verfügbar')}</Text>
+        <Text className="text-lg font-semibold">{t('Update verfügbar')}</Text>
         <Text className="text-touch leading-6 text-muted-foreground">{message(asking)}</Text>
         <View className="flex-row gap-3">
           <Button variant="outline" className="flex-1" onPress={dismiss} testID="app-update-later"><Text>{t('Später')}</Text></Button>
-          <Button className="flex-1" onPress={() => void accept()} testID="app-update-accept"><Text>{restart ? t('Neu starten') : t('Aktualisieren')}</Text></Button>
+          <Button className="flex-1" onPress={() => void accept()} testID="app-update-accept"><Text>{t('Aktualisieren')}</Text></Button>
         </View>
       </View>
     </BottomSheet>
@@ -55,7 +54,6 @@ export function AppUpdatePrompt() {
 }
 
 function message(o: UpdateOffer) {
-  if (o.kind === 'restart') return t('Die neue Version ist bereit. Die App startet dafür kurz neu.')
   if (o.source === 'testflight') return t('In TestFlight gibt es eine neue Version: {version} (Build {build}).', { version: o.version, build: o.build })
   if (o.source === 'play') return t('Bei Google Play gibt es eine neue Version.')
   return t('Im App Store gibt es eine neue Version: {version}.', { version: o.version })

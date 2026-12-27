@@ -30,6 +30,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   reaches the phone only when Ace does not answer it, one about a private connection at once.
 - **Header and settings.** One header on every page, the open part of the settings is in the address, a short break of the
   connection changes nothing, and long lists of projects have a search.
+- **Android: updates show their progress.** After you accept an update from Google Play, a banner above the bottom bar shows
+  the download and then *Install*. It asks first while there is unsent text or an unsaved edit. It replaces the sheet that
+  offered the restart ([docs/app-updates.md](docs/app-updates.md)).
 
 ## 0.32.0 – 2026-12-27
 

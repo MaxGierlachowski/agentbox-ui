@@ -26,7 +26,7 @@ jobs:
       - id: app
         run: echo "version=$(jq -r .version app/version.json)" >> "$GITHUB_OUTPUT"
 
-      - uses: MaxGierlachowski/app-kit/actions/store-listing@v0.2.0
+      - uses: MaxGierlachowski/app-kit/actions/store-listing@v0.3.0
         with:
           platforms: ${{ inputs.platforms }}
           only: ${{ inputs.only }}

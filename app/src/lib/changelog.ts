@@ -23,6 +23,7 @@ export const RELEASES: Release[] = [
       ['Ace schlägt dir in den ersten zwei Wochen Apps und Fähigkeiten vor, die Arbeit sparen.', 'In the first two weeks Ace suggests apps and skills that save you work.'],
       ['Die Tour zeigt auch Projekte, Karten und Einstellungen und endet in deinem ersten Task.', 'The tour also shows projects, cards and settings, and ends in your first task.'],
       ['Im neuen Chat stehen Projekt und Assistent oben und lassen sich ändern.', 'A new chat shows its project and assistant at the top, and you can change them.'],
+      ['Android: Beim Aktualisieren der App siehst du den Fortschritt und installierst mit einem Tipp.', 'Android: updating the app shows its progress, and one tap installs it.'],
     ],
     settings: [
       ['Für jedes Repository legst du fest, welche Fähigkeiten deine Coding Agents dort haben.', 'Choose the skills of your coding agents for each repository.'],
