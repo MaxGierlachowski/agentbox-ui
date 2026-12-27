@@ -96,16 +96,24 @@ function FinderBody({ kind, views, onInstalled, onChanged, fallback }: Omit<Prop
     loadSetup()
     onChanged?.()
   }
-  if (view.at === 'entry') {
-    return (
-      <FinderEntry
-        key={view.id} id={view.id} kind={kind} connection={connections.data?.find((c) => c.id === view.id)}
-        onChange={changed} onInstalled={onInstalled} onRemoved={back ?? home} onWebsite={(url) => go({ at: 'website', url })}
-      />
-    )
+  const page = () => {
+    if (view.at === 'entry') {
+      return (
+        <FinderEntry
+          key={view.id} id={view.id} kind={kind} connection={connections.data?.find((c) => c.id === view.id)}
+          onChange={changed} onInstalled={onInstalled} onRemoved={back ?? home} onWebsite={(url) => go({ at: 'website', url })}
+        />
+      )
+    }
+    if (view.at === 'own') return <OwnForm onAdded={async (id, name) => { await changed(); go({ at: 'entry', id, name }) }} />
+    if (view.at === 'website') return <WebsiteForm url={view.url} onDone={home} />
+    if (view.at === 'repo') return <RepoSkills go={go} />
   }
-  if (view.at === 'own') return <OwnForm onAdded={async (id, name) => { await changed(); go({ at: 'entry', id, name }) }} />
-  if (view.at === 'website') return <WebsiteForm url={view.url} onDone={home} />
-  if (view.at === 'repo') return <RepoSkills go={go} />
-  return <FinderList kind={kind} connections={connections} changes={changes} go={go} fallback={fallback} />
+  // The list stays behind the other views: coming back shows it at once, with what was searched for, and nothing below it jumps.
+  return (
+    <>
+      {page()}
+      <View className={view.at === 'list' ? undefined : 'hidden'}><FinderList kind={kind} connections={connections} changes={changes} go={go} fallback={fallback} /></View>
+    </>
+  )
 }
