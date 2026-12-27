@@ -2,7 +2,7 @@
 // keys, see ../i18n-en.ts).
 export const FINDER: Record<string, string> = {
   // The list
-  'Verbunden@@finder': 'Connected',
+  'Deine Apps': 'Your apps',
   'Apps und Dienste suchen': 'Search apps and services',
   'Fähigkeiten suchen': 'Search skills',
   'Fähigkeiten finden': 'Find skills',
