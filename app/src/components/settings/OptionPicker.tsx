@@ -20,7 +20,7 @@ export function OptionPicker({ label, options, value, onChange, icon, testID }: 
   const pick = (id: string) => { setSheet(false); if (id !== value) onChange(id) }
   const open = () => {
     if (!D) { setSheet(true); return }
-    ref.current?.measureInWindow((x, y, w, h) => openMenu(options.map(({ id, name, hint }) => ({ id, text: name, checked: id === value, ...(hint ? { hint } : {}) })), { x: x + w, y: y + h + 4, align: 'right', width: 280 }, pick))
+    ref.current?.measureInWindow((x, y, w, h) => openMenu(options.map(({ id, name, hint }) => ({ id, text: name, checked: id === value, ...(hint ? { detail: hint } : {}) })), { x: x + w, y: y + h + 4, align: 'right', width: 280 }, pick))
   }
   return (
     <View ref={ref} collapsable={false}>

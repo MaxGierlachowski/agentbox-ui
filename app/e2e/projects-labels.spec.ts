@@ -48,6 +48,18 @@ test('desktop: the switcher swaps the board; the label filter narrows it', async
   await expect(page.getByTestId('label-filter-Frontend')).toHaveCount(0)
 })
 
+test('desktop: the menu shows every name in full, its folder on a line below', async ({ page }) => {
+  await open(page)
+  await switcher(page).click()
+  const item = page.getByRole('menuitem', { name: /^Bunny Zip/ })
+  const name = item.getByText('Bunny Zip', { exact: true })
+  const folder = item.getByText('…/acme-studio/bunny-zip')
+  await expect(folder).toBeVisible()
+  expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth && el.clientWidth > 0)).toBe(true)
+  expect((await folder.boundingBox())!.y).toBeGreaterThan((await name.boundingBox())!.y + 10)
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/projects-menu.png` })
+})
+
 test('desktop: a new chat lands in the board\'s project with its label; the thread header changes the label', async ({ page }) => {
   await open(page)
   await pickProject(page, 'Bunny Zip')

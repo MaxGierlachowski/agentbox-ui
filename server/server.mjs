@@ -536,7 +536,18 @@ function placesView() {
     handoff: handoffState,
   };
 }
-const broadcastPlaces = () => broadcast('places', placesView());
+// What the clients know of the projects. The box adds its cloned repositories as projects past this server, so a
+// change is also looked for (list() only reads again when the file changed).
+let sentProjects = JSON.stringify(projects.list());
+function broadcastPlaces() {
+  sentProjects = JSON.stringify(projects.list());
+  broadcast('places', placesView());
+}
+setInterval(() => {
+  if (JSON.stringify(projects.list()) === sentProjects) return;
+  broadcastPlaces();
+  broadcast('reload', { board: true }); // chats in a new project's folder belong to it from now on
+}, 1500).unref();
 // Labels changed: tell the clients, and bring the delegation backend's profile list up to date (one run at a time).
 let handoffRun = Promise.resolve();
 function labelsChanged() {

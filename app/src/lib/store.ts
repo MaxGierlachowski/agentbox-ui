@@ -1314,6 +1314,8 @@ export function connectEvents() {
         break
       }
       case 'reload':
+        // Projects came or went: cards changed their board.
+        if (d.board) { loadSessions(false, false, true); return }
         if (d.final && state.streaming?.id === d.id) set({ streaming: null })
         if (d.id !== state.openId) return
         clearTimeout(reloadTimer)
@@ -1329,7 +1331,7 @@ export function connectEvents() {
   })
 }
 
-// Board, inbox, Chat tab, plugins and the open thread from scratch, quietly (the header shows the
+// Board, inbox, Chat tab, plugins, projects and the open thread from scratch, quietly (the header shows the
 // connection state). Coalesced: a trigger during a run queues exactly one more run.
 let resyncing: Promise<void> | null = null
 let resyncAgain = false
@@ -1342,7 +1344,7 @@ export function resync(): Promise<void> {
       resyncAgain = false
       const id = state.openId
       for (const p of state.plugins) bumpPlugin(p.id)
-      await Promise.all([loadSessions(false, false, true), loadInbox(true), loadQuick(true), loadPlugins(), id ? refreshThread(id, true) : null, state.showBoardArchived ? loadBoardArchive(true) : null])
+      await Promise.all([loadSessions(false, false, true), loadInbox(true), loadQuick(true), loadPlugins(), loadPlaces(), id ? refreshThread(id, true) : null, state.showBoardArchived ? loadBoardArchive(true) : null])
     } while (resyncAgain && state.auth === 'ok')
   })().finally(() => { resyncing = null })
   return resyncing
