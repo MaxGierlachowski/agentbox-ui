@@ -200,3 +200,12 @@ test('memory: entries split like Hermes\' MemoryStore; one removed by id, a stal
   assert.equal(removeMemoryEntry(home, e[0].id), false);
   assert.deepEqual(memoryEntries(tmp()), []);
 });
+
+test('ensureBotConfig: the coding agents\' bridge stays with the served profile', () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bot-bridge-'));
+  const enabled = () => YAML.parse(fs.readFileSync(path.join(home, 'config.yaml'), 'utf8')).plugins.enabled;
+  fs.writeFileSync(path.join(home, 'config.yaml'), 'plugins:\n  enabled: [other, hermes-paseo-bridge]\n');
+  ensureBotConfig(home);
+  assert.deepEqual(enabled(), ['other']);
+  assert.deepEqual(ensureBotConfig(home), []);
+});

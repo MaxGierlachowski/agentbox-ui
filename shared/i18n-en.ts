@@ -1550,6 +1550,7 @@ export const EN: Record<string, string> = {
   'Dasselbe Modell wie unter {name}': 'The same model as in {name}',
   'kein Modell gesetzt': 'no model set',
   'Eigene Modell-ID …': 'Custom model ID …',
+  'Ältere Modelle …': 'Older models …',
   'Keine Modellliste für dieses Profil ({error}); eine Modell-ID geht trotzdem.': 'No model list for this profile ({error}); a model ID still works.',
   'Gesetzt: {now} · vorher {was}': 'Set: {now} · before {was}',
   'keine Provider': 'no providers',

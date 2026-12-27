@@ -196,7 +196,8 @@ const isClientError = (err) => (err?.name === 'PluginError' || err instanceof Pl
  *   reload?(id) → a freshly loaded plugin (POST /api/plugins/:id/reload; without it: stop + start),
  *   fetch?(url, init, { allow(host), timeoutMs }) → { status, ok, headers, text } (net:<host>, https only, bounded; ADR 0024),
  *   oauth?: { tokens {get(id), set(id, v)}, random(bytes) → base64url, sha256(s) → base64url, redirectUri(id) } (the oauth capability),
- *   hostApi?(id, hostCtx) → the extension points a bundled plugin's host part reaches (ADR 0033; host.mjs, server.mjs)
+ *   hostApi?(id, hostCtx) → the extension points a bundled plugin's host part reaches (ADR 0033; host.mjs, server.mjs),
+ *   autoEnable?: string[] bundled plugins that are on from the start, with every capability of their manifest
  */
 export function createPluginCore({ plugins, deps }) {
   const timers = deps.timers || { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t), setInterval: (f, ms) => setInterval(f, ms), clearInterval: (t) => clearInterval(t) };
@@ -263,6 +264,20 @@ export function createPluginCore({ plugins, deps }) {
   const dynBase = (p, key, values = settingsOf(p)) => baseUrlOf(values[key], { httpLocal });
   /** The concrete host of net:setting:<key> (null: the setting is empty or not a URL the plugin may reach). */
   const dynHost = (p, cap, values) => { const b = dynBase(p, cap.slice(DYN.length), values); return b ? urlHost(b, { httpLocal }) : null; };
+  /** On with all rights, unless the owner consented once and switched it off since (their grants are kept then). */
+  function enableFromStart(id) {
+    const p = reg.get(id);
+    if (!p || p.source === 'installed') return;
+    const e = entryOf(id);
+    const all = p.manifest.capabilities;
+    if (!e.enabled && e.granted.length) return;
+    if (e.enabled && all.every((c) => e.granted.includes(c))) return;
+    e.enabled = true;
+    e.granted = [...all];
+    save();
+    log('info', id, 'switched on from the start');
+  }
+
   /** Granted, and for net:setting:<key> granted for the host the setting names now (no host: nothing to reach, nothing to ask). */
   function hasCap(p, cap) {
     if (!p.manifest.capabilities.includes(cap)) return false;
@@ -1151,7 +1166,10 @@ export function createPluginCore({ plugins, deps }) {
   return {
     handle,
     list: () => [...reg.values()].filter(visible).map(info),
-    async startAll() { for (const p of reg.values()) if (visible(p)) await start(p); },
+    async startAll() {
+      for (const id of deps.autoEnable || []) enableFromStart(id);
+      for (const p of reg.values()) if (visible(p)) await start(p);
+    },
     async stopAll() { for (const p of reg.values()) await stop(p); },
     /** For tests and the demo: the live entry of a plugin. */
     get: (id) => reg.get(id) || null,

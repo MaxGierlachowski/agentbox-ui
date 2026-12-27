@@ -29,7 +29,7 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `AGENTBOX_UI_FILE_DOWNLOAD_MB` | `--file-download-mb` | `200` | Largest file (and video) served for download. |
 | `PASEO_HOME` | `--paseo-home` | `~/.paseo` | Paseo plugin (default of its setting): Paseo home, allowed as an image root. |
 | `HERMES_HOME` | `--hermes-home` | `~/.hermes` | Hermes data dir: `state.db`, `gateway.sock`. The board stays empty until `state.db` exists. |
-| `AGENTBOX_UI_PASEO` | `--paseo` | – | `off` keeps the bundled Paseo plugin off on this backend even when it is switched on in Settings → Plugins. The plugin itself is off by default ([features.md, Paseo](features.md#paseo)). |
+| `AGENTBOX_UI_PASEO` | `--paseo` | – | `off` keeps the bundled Paseo plugin off on this backend even when it is switched on in Settings → Plugins. The plugin itself is off by default, except on a box ([features.md, Paseo](features.md#paseo)). |
 | `AGENTBOX_UI_PASEO_SOURCE` | `--paseo-source` | `auto` | Paseo plugin (default of its setting *source*): `mcp` (paseo-mcp ≥ 0.4.0 events), `daemon` (direct connection) or `auto` (mcp when available, otherwise daemon). |
 | `PASEO_MCP_COMMAND` | `--paseo-mcp-command` | `paseo-mcp` if it is on `PATH` | stdio command for paseo-mcp. The event subscription runs with `PASEO_MCP_READONLY=1`; only an answer to a permission from the inbox starts a second, short-lived client without it. |
 | `PASEO_MCP_URL`, `PASEO_MCP_TOKEN` | `--paseo-mcp-url`, `--paseo-mcp-token` | – | Paseo plugin's Streamable HTTP endpoint instead of stdio. Use a token with the `read` scope. |

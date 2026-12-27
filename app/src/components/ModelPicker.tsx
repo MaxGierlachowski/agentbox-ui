@@ -5,7 +5,7 @@
 // app); phone: full width, the list in a bottom sheet. Rate-limited models are listed but not pickable.
 // Settings → Agents (ADR 0040) uses it without the "Standard" row, with extra entries after the models
 // ("Eigene Modell-ID …") and a label for a value the list does not show (a model set by id).
-import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Check, ChevronDown } from 'lucide-react-native'
 import type { ModelOptions } from '@shared/types'
@@ -16,7 +16,8 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { openMenu, type MenuItem } from '@/lib/menu'
 import { modelOptions, useStore } from '@/lib/store'
-import { pickerRows, usableOptions, type PickerRow } from '@/lib/models'
+import { modelName, pickerRows, usableOptions, withLiveModels, type PickerRow } from '@/lib/models'
+import { useBox, type AiStatus } from '@/lib/box-api'
 import { hm, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
@@ -34,18 +35,25 @@ export function useModelOptions() {
       .catch(() => { /* gateway offline or older backend: no picker, chats use the gateway default */ })
     return () => { active = false }
   }, [])
-  return usableOptions(options)
+  const live = useLiveModels()
+  return useMemo(() => usableOptions(options && withLiveModels(options, live)), [options, live])
 }
 
+/** On a box: the models each provider offers right now, the list of Settings → AI account. */
+export const useLiveModels = () => useBox<AiStatus>('ai/status').data?.models
+
 const limitText = (until: string | null) => (until ? t('limitiert bis {time}', { time: hm(Date.parse(until) / 1000) }) : t('limitiert'))
-const defaultText = (current: string | null) => (current ? t('Standard ({model})', { model: current }) : t('Standard'))
+const defaultText = (current: string | null) => (current ? t('Standard ({model})', { model: modelName(current) }) : t('Standard'))
 
 function label(rows: PickerRow[], value: string, fallback?: string) {
   const row = rows.find((r) => r.kind === 'model' && r.value === value)
-  if (row?.kind === 'model') return row.model
-  if (fallback) return fallback
+  if (row?.kind === 'model') return modelName(row.model)
+  if (fallback) return modelName(fallback)
   return defaultText(rows[0]?.kind === 'default' ? rows[0].current : null)
 }
+
+// The entry that unfolds the models a newer version has replaced.
+const OLDER = '\u0000older'
 
 export type PickerExtra = { value: string; text: string }
 
@@ -63,17 +71,22 @@ export function ModelPicker({ options, value, onChange, wide, withDefault = true
   const rows = pickerRows(options, { withDefault })
   const trigger = useRef<ComponentRef<typeof Pressable>>(null)
   const [sheet, setSheet] = useState(false)
+  const [unfolded, setUnfolded] = useState(false)
   const { height } = useWindowDimensions()
+  const folded = (r: PickerRow) => r.kind === 'model' && !!r.older && r.value !== value
+  const hasOlder = rows.some(folded)
+  const sheetRows = unfolded ? rows : rows.filter((r) => !folded(r))
 
-  const open = () => {
-    if (!wide) { setSheet(true); return }
-    const items: MenuItem[] = rows.flatMap((r, i): MenuItem[] => {
+  const open = (all = false) => {
+    if (!wide) { setUnfolded(false); setSheet(true); return }
+    const items: MenuItem[] = (all ? rows : rows.filter((r) => !folded(r))).flatMap((r, i): MenuItem[] => {
       if (r.kind === 'default') return [{ id: r.value, text: defaultText(r.current), checked: value === r.value }, '-']
       if (r.kind === 'provider') return [{ id: `provider:${i}`, text: r.name, header: true }]
-      return [{ id: r.value, text: r.model, checked: value === r.value, enabled: !r.limited, ...(r.limited ? { hint: limitText(r.until) } : {}) }]
+      return [{ id: r.value, text: modelName(r.model), checked: value === r.value, enabled: !r.limited, ...(r.limited ? { hint: limitText(r.until) } : {}) }]
     })
+    if (hasOlder && !all) items.push('-', { id: OLDER, text: t('Ältere Modelle …') })
     if (extra.length) items.push(...(items.length ? ['-' as const] : []), ...extra.map((e) => ({ id: e.value, text: e.text })))
-    trigger.current?.measureInWindow((x, y, w, h) => openMenu(items, { x, y: y + h + 4, width: Math.max(w, 300) }, onChange))
+    trigger.current?.measureInWindow((x, y, w, h) => openMenu(items, { x, y: y + h + 4, width: Math.max(w, 300) }, (id) => (id === OLDER ? open(true) : onChange(id))))
   }
 
   return (
@@ -82,7 +95,7 @@ export function ModelPicker({ options, value, onChange, wide, withDefault = true
         ref={trigger}
         variant="outline"
         size="sm"
-        onPress={open}
+        onPress={() => open()}
         accessibilityRole="combobox"
         aria-expanded={sheet}
         accessibilityLabel={a11y || t('Modell')}
@@ -97,7 +110,7 @@ export function ModelPicker({ options, value, onChange, wide, withDefault = true
         <BottomSheet open={sheet} onClose={() => setSheet(false)}>
           <SectionLabel className="mb-1 px-1">{t('Modell wählen')}</SectionLabel>
           <ScrollView style={{ maxHeight: height * 0.6 }} accessibilityRole="menu">
-            {rows.map((r, i) => r.kind === 'provider' ? (
+            {sheetRows.map((r, i) => r.kind === 'provider' ? (
               <Text key={`p${i}`} className="px-2 pb-1 pt-3 text-xs font-medium text-muted-foreground">{r.name}</Text>
             ) : (
               <Pressable
@@ -109,12 +122,17 @@ export function ModelPicker({ options, value, onChange, wide, withDefault = true
                 className={cn('min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent', r.kind === 'model' && r.limited && 'opacity-50')}
               >
                 <View className="flex-1">
-                  <Text className="text-touch" numberOfLines={1}>{r.kind === 'default' ? defaultText(r.current) : r.model}</Text>
+                  <Text className="text-touch" numberOfLines={1}>{r.kind === 'default' ? defaultText(r.current) : modelName(r.model)}</Text>
                   {r.kind === 'model' && r.limited && <Text className="text-xs text-muted-foreground">{limitText(r.until)}</Text>}
                 </View>
                 {value === r.value && <Icon as={Check} size={18} tone="primary" />}
               </Pressable>
             ))}
+            {hasOlder && !unfolded && (
+              <Pressable onPress={() => setUnfolded(true)} accessibilityRole="menuitem" className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent" testID="model-older">
+                <Text className="flex-1 text-touch text-muted-foreground">{t('Ältere Modelle …')}</Text>
+              </Pressable>
+            )}
             {extra.map((e) => (
               <Pressable
                 key={e.value}

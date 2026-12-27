@@ -91,8 +91,8 @@ export function createConfigSection({ client, backup = () => null, log = { info(
       id: 'default-model', title: t('Default model', 'Standardmodell'),
       description: t('What a new Paseo agent of that provider starts with. The list is the provider\'s catalog in Paseo; a custom model ID is added as an additional model.', 'Womit ein neuer Paseo-Agent dieses Providers startet. Die Liste ist der Katalog des Providers in Paseo; eine eigene Modell-ID kommt als zusätzliches Modell dazu.'),
       rows: withModels.map((p) => {
-        const options = p.models.map((m) => ({ value: m.id, label: m.label && m.label !== m.id ? `${m.label} (${m.id})` : m.id }));
-        for (const a of p.additional) if (!options.some((o) => o.value === a.id)) options.push({ value: a.id, label: a.label && a.label !== a.id ? `${a.label} (${a.id})` : a.id, hint: t('custom', 'eigene') });
+        const options = p.models.map((m) => ({ value: m.id, label: m.label || m.id }));
+        for (const a of p.additional) if (!options.some((o) => o.value === a.id)) options.push({ value: a.id, label: a.label || a.id, hint: t('custom', 'eigene') });
         const flagged = p.additional.find((a) => a.isDefault)?.id || null;
         return {
           id: `default:${p.id}`, label: p.label,
