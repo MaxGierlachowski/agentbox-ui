@@ -21,7 +21,7 @@ const MANIFEST = {
   ],
 };
 
-function harness({ config, httpLocalhost = false, def, manifest = MANIFEST, second = null } = {}) {
+function harness({ config, httpLocalhost = false, autoEnable, def, manifest = MANIFEST, second = null } = {}) {
   const calls = [];
   const secrets = { tracker: { token: 'tok-1', other: 'keep' } };
   const events = [];
@@ -44,7 +44,7 @@ function harness({ config, httpLocalhost = false, def, manifest = MANIFEST, seco
       broadcast: (e, d) => events.push([e, d]), inbox: () => null, push: () => null, audit: () => {},
       hermes: { connected: () => true, chat: async () => ({ sessionId: `draft:${++n}` }), call: async () => ({}) },
       hash: (s) => crypto.createHash('sha256').update(s).digest('hex'), token: () => crypto.randomBytes(8).toString('hex'),
-      log: () => {}, httpLocalhost,
+      log: () => {}, httpLocalhost, autoEnable,
       chats: { load: () => stored.chats, save: (c) => { stored.chats = JSON.parse(JSON.stringify(c)); } },
       fetch: async (url, init, opts) => { calls.push({ url, headers: init.headers, opts }); return { status: 200, ok: true, headers: {}, text: '{}' }; },
     },
@@ -248,5 +248,29 @@ describe('hermes.chat.events: chatChanged for the plugin\'s own chats', () => {
     // Not all capabilities granted: the plugin waits for consent and hears nothing.
     assert.equal((await h.core.handle('GET', '/api/plugins/tracker')).body.state, 'consent');
     assert.equal(await h.core.chatStarted('draft:1', 'sess-1'), false);
+  });
+});
+
+describe('plugins that are on from the start (a box: Paseo)', () => {
+  const plain = { ...MANIFEST, capabilities: ['storage', 'hermes.chat'], settings: [] };
+  const after = async (entry) => {
+    const h = harness({ autoEnable: ['tracker'], manifest: plain, config: { plugins: entry ? { tracker: { settings: {}, hosts: {}, ...entry } } : {} } });
+    await h.core.startAll();
+    const { enabled, granted, state } = h.core.info('tracker');
+    return { enabled, granted, state };
+  };
+  const running = { enabled: true, granted: plain.capabilities, state: 'ok' };
+
+  test('never decided about: on with all rights', async () => {
+    assert.deepEqual(await after(null), running);
+    assert.deepEqual(await after({ enabled: false, granted: [] }), running);
+  });
+
+  test('on, but a right is missing after an update: granted', async () => {
+    assert.deepEqual(await after({ enabled: true, granted: ['storage'] }), running);
+  });
+
+  test('switched off by the owner: stays off', async () => {
+    assert.equal((await after({ enabled: false, granted: plain.capabilities })).enabled, false);
   });
 });

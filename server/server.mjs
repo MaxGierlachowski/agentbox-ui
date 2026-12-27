@@ -1598,6 +1598,8 @@ agentSources.on('change', ({ sessions }) => {
 
 plugins = await createPluginHost({
   cfg, broadcast, inbox, notify, gateway, hostApi,
+  // A box comes with its coding agents connected (docs/features.md, Paseo).
+  autoEnable: install === 'agentbox' ? ['paseo'] : [],
   createDraft: ({ title, text }) => createDraft({ title: title || '', text }).id,
   findChat: (id) => chatOf(id),
   // Items' own chats (ADR 0046): a hidden session in this backend's profile (Hermes' hidden flag keeps it out of the

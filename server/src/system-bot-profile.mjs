@@ -54,6 +54,9 @@ export const BOT_DISABLED_TOOLSETS = [
   'discord', 'discord_admin', 'feishu_doc', 'feishu_drive',
 ];
 
+/** Belongs to the served profile alone: in the clone it would listen on the same port. */
+const BRIDGE = 'hermes-paseo-bridge';
+
 /** The version whose migration resetFromClone records; a profile without it is migrated on start. */
 export const MIGRATION = '0.11.1';
 export const BACKUP_DIR = `backup-${MIGRATION}`;
@@ -113,6 +116,11 @@ export function ensureBotConfig(home) {
     if (doc.get('agent', true) != null && !YAML.isMap(doc.get('agent', true))) doc.set('agent', doc.createNode({}));
     doc.setIn(['agent', 'disabled_toolsets'], doc.createNode([...list, ...missing]));
     changed.push(`agent.disabled_toolsets (+${missing.join(', ')})`);
+  }
+  const plugins = doc.getIn(['plugins', 'enabled'])?.toJSON?.();
+  if (Array.isArray(plugins) && plugins.includes(BRIDGE)) {
+    doc.setIn(['plugins', 'enabled'], doc.createNode(plugins.filter((p) => p !== BRIDGE)));
+    changed.push(`plugins.enabled (-${BRIDGE})`);
   }
   if (changed.length) writeAtomic(file, doc.toString({ lineWidth: 0 }));
   return changed;
