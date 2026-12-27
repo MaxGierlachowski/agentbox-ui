@@ -18,6 +18,8 @@ export type FoundDetail = Found & {
   accept: string | null
   version: string | null; installedVersion: string | null; targets: Target[]
   runs: string | null; keys: Key[]; signIn: boolean; text: string | null; files: string[]
+  /** Signing in goes through Agentbox's own app at the service, in any browser of the owner. Older boxes leave it out. */
+  viaCloud?: boolean
 }
 export type Connection = {
   id: string; name: string; summary: string; trust: Trust; state: 'connected' | 'login' | 'key' | 'error' | 'checking'; message: string | null

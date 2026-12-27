@@ -47,8 +47,8 @@ function Entry({ entry, connection, onChange, onInstalled, onRemoved, onWebsite 
   const signsIn = entry.signIn || state === 'login'
   const needsKeys = keys.length > 0 && (!installed || state === 'key')
   // A service that only knows an app the owner registered sends its answer to the box itself, not to this address.
-  const inOwnBrowser = (demo || servedByBox()) && !(entry.signIn && keys.length > 0)
-  const website = installed ? undefined : WEBSITE[id]
+  const inOwnBrowser = entry.viaCloud || ((demo || servedByBox()) && !(entry.signIn && keys.length > 0))
+  const website = installed || entry.viaCloud ? undefined : WEBSITE[id]
   const ready = !busy && (!asksYes || agreed) && (!needsKeys || keys.every((k) => !k.required || values[k.name]?.trim()))
 
   const fail = (e: unknown) => {
@@ -73,7 +73,7 @@ function Entry({ entry, connection, onChange, onInstalled, onRemoved, onWebsite 
   const signIn = useSignIn(id, async () => {
     try { await prepare() } catch (e) { fail(e); throw e }
     await onChange()
-    return boxPost<LoginFlow>('toolkit/connect', { id, ...(inOwnBrowser && { origin: location.origin }) })
+    return boxPost<LoginFlow>('toolkit/connect', { id, ...(inOwnBrowser && !entry.viaCloud && { origin: location.origin }) })
   }, ask)
 
   const go = async () => {
@@ -151,6 +151,7 @@ function Entry({ entry, connection, onChange, onInstalled, onRemoved, onWebsite 
         <Button className="self-start" onPress={() => onWebsite(website)} testID="entry-website"><Text>{t('Im Browser anmelden')}</Text></Button>
         {!entry.blocked && <Folded title={t('Mit einer eigenen App verbinden')} testID="entry-own-app"><View className="gap-4">{form}<UsedBy value={targets} onChange={choose} />{main}</View></Folded>}
       </> : !entry.blocked && canAct && form}
+      {entry.viaCloud && state !== 'connected' && <Text className="text-sm text-muted-foreground" testID="entry-shared">{t('Danach kann jeder, der Zugang zu dieser Agentbox hat, {name} über Ace benutzen. Bevor Ace dort etwas ändert, fragt er dich.', { name })}</Text>}
 
       {!!problem && <Notice tone="danger" icon={CircleAlert} title={problem.text} testID="entry-problem">{!!problem.details && <Folded title={t('Details')}><Text selectable className="text-xs">{problem.details}</Text></Folded>}</Notice>}
       {!problem && !!signIn.problem && <Problem text={signIn.problem} />}
@@ -168,6 +169,7 @@ function Entry({ entry, connection, onChange, onInstalled, onRemoved, onWebsite 
       {!waiting && !signIn.flow && (
         <View className="flex-row flex-wrap items-center gap-2">
           {!website && !entry.blocked && canAct && main}
+          {entry.viaCloud && !installed && <Button variant="outline" onPress={() => onWebsite(WEBSITE[id])} testID="entry-website"><Text>{t('Im Browser anmelden')}</Text></Button>}
           {installed && state === 'connected' && connection?.signIn && <Button variant="outline" onPress={signOut} testID="entry-sign-out"><Text>{t('Abmelden')}</Text></Button>}
           {(installed || !!connection) && <Button variant="ghost" onPress={remove} testID="entry-remove"><Text className="text-destructive">{t('Entfernen')}</Text></Button>}
         </View>

@@ -223,7 +223,7 @@ const SkillName = ({ skill, lines }: { skill: Found; lines: number }) => (
   <>
     <View className="flex-row items-center gap-1.5">
       <Text className="shrink text-sm font-medium" numberOfLines={1}>{skill.name}</Text>
-      {skill.trust === 'community' && <View className="flex-row items-center gap-1" accessibilityLabel={t('Nicht von Agentbox geprüft')}><Icon as={ShieldAlert} size={12} tone="warning" /><Text className="text-meta text-warning">{t('Nicht geprüft')}</Text></View>}
+      {skill.trust === 'community' && <View className="flex-row items-center gap-1" accessibilityLabel={t('Nicht von Agentbox geprüft')}><Icon as={ShieldAlert} size={12} tone="warning" /><Text className="text-meta text-warning-foreground">{t('Nicht geprüft')}</Text></View>}
     </View>
     <Text className="text-xs text-muted-foreground" numberOfLines={lines}>{skill.summary}</Text>
   </>
