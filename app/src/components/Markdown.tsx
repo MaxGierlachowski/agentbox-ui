@@ -16,6 +16,9 @@ const BODY = isWebDesktop ? { fontSize: 14, lineHeight: 24, ...SANS } : { fontSi
 // (SANS: Geist on web and desktop, like Text's web:font-sans.)
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace' })
 
+/** A table's columns are at least this wide; more than fit scroll sideways. */
+const CELL_WIDTH = 128
+
 type Colors = (typeof THEME)['light'] | (typeof THEME)['dark']
 
 // Code blocks with highlighting, inline code as a quiet chip, links that open outside, tables like the web.
@@ -49,22 +52,20 @@ class HermesRenderer extends Renderer {
   }
   table(header: ReactNode[][], rows: ReactNode[][][]): ReactNode {
     const c = this.c
+    // Everything of a cell in one text: code and bold words stay in its lines instead of becoming blocks of their own.
     const cell = (content: ReactNode[], i: number, head: boolean) => (
-      <View key={i} style={{ flex: 1, minWidth: 96, paddingVertical: 6, paddingHorizontal: 8 }}>
-        {head ? <Text style={{ ...BODY, fontWeight: '600', color: c.foreground }}>{content}</Text> : content}
-      </View>
-    )
-    const table = (
-      <View style={{ minWidth: '100%' }}>
-        <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: c.border }}>{header.map((h, i) => cell(h, i, true))}</View>
-        {rows.map((r, j) => (
-          <View key={j} style={{ flexDirection: 'row', borderBottomWidth: j < rows.length - 1 ? 1 : 0, borderColor: c.border }}>{r.map((x, i) => cell(x, i, false))}</View>
-        ))}
+      <View key={i} style={{ flex: 1, minWidth: CELL_WIDTH, paddingVertical: 6, paddingHorizontal: 8 }}>
+        <Text selectable style={{ ...BODY, ...(head && { fontWeight: '600' }), color: c.foreground }}>{content}</Text>
       </View>
     )
     return (
-      <ScrollView key={this.key()} horizontal showsHorizontalScrollIndicator={false} style={{ marginVertical: 8 }} contentContainerStyle={{ flexGrow: 1 }}>
-        {table}
+      <ScrollView key={this.key()} horizontal style={{ marginVertical: 8 }} contentContainerStyle={{ minWidth: '100%' }}>
+        <View style={{ flex: 1, minWidth: header.length * CELL_WIDTH }}>
+          <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderColor: c.border }}>{header.map((h, i) => cell(h, i, true))}</View>
+          {rows.map((r, j) => (
+            <View key={j} style={{ flexDirection: 'row', borderBottomWidth: j < rows.length - 1 ? 1 : 0, borderColor: c.border }}>{r.map((x, i) => cell(x, i, false))}</View>
+          ))}
+        </View>
       </ScrollView>
     )
   }
@@ -81,8 +82,8 @@ const options = (dark: boolean): useMarkdownHookOptions => {
     styles: {
       text: { ...BODY, color: c.foreground },
       paragraph: { marginVertical: isWebDesktop ? 6 : 3, paddingVertical: 0 },
-      strong: { fontWeight: '600' },
-      link: { color: c['primary-text'], fontStyle: 'normal', textDecorationLine: 'underline', textDecorationColor: `${c.primary}66` } as TextStyle,
+      strong: { fontWeight: '600', fontSize: undefined, lineHeight: undefined },
+      link: { color: c['primary-text'], fontSize: undefined, lineHeight: undefined, fontStyle: 'normal', textDecorationLine: 'underline', textDecorationColor: `${c.primary}66` } as TextStyle,
       codespan: { fontFamily: MONO, fontStyle: 'normal', fontSize: BODY.fontSize * 0.88, backgroundColor: c.muted, color: c.foreground },
       h1: { fontSize: isWebDesktop ? 22 : 20, lineHeight: isWebDesktop ? 30 : 26, fontWeight: '700', color: c.foreground, marginTop: 10, marginBottom: 6 },
       h2: { fontSize: isWebDesktop ? 18 : 18, lineHeight: isWebDesktop ? 26 : 24, fontWeight: '700', color: c.foreground, marginTop: 10, marginBottom: 4 },

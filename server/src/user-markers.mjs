@@ -78,6 +78,25 @@ function parseMeta(raw) {
   try { return typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { return {}; }
 }
 
+// What a line of the bridge says about its agent (paseo_bridge/messages.py).
+const AGENT_STATES = [
+  [/^finished its turn/, 'finished'], [/^stopped with an error/, 'error'], [/^hit a limit/, 'limit'], [/^was canceled/, 'canceled'],
+  [/^is waiting for a permission/, 'permission'], [/^was closed/, 'closed'],
+];
+
+/** The bridge's notice for people: who and what as data (the app words it in its language), and what the agents wrote. No ids. */
+function agentNotice(t, displayText) {
+  const agents = [...t.matchAll(/^- Agent (?:"(.+)" \([^\s)]+\)|\S+?):? (.+)$/gm)].map(([, title, what]) => ({
+    title: title || '',
+    state: AGENT_STATES.find(([re]) => re.test(what))?.[1] || 'update',
+    ...(what.startsWith('is waiting for a permission: ') ? { detail: oneLine(what.slice(29).replace(/\.$/, ''), 120) } : {}),
+    line: `Agent${title ? ` "${title}"` : ''} ${what}`,
+  }));
+  const said = [...t.matchAll(/(?:^ {4}\| ?.*\n?)+/gm)].map(([block]) => block.replace(/^ {4}\| ?/gm, '').trim()).filter(Boolean);
+  const title = oneLine(agents[0]?.line || displayText || t, 240);
+  return { text: said.join('\n\n'), event: { source: 'paseo', title, ...(agents.length ? { agents: agents.map(({ line, ...a }) => a) } : {}) } };
+}
+
 /**
  * @param {string} content       messages.content
  * @param {{ kind?: string|null, meta?: string|object|null }} [o]  display_kind / display_metadata
@@ -101,12 +120,8 @@ export function parseUserMessage(content, { kind = null, meta = null } = {}) {
   const noticeSource = prefixSource === 'paseo' ? 'paseo' : NOTICE_KINDS[kind] || prefixSource;
   if (noticeSource) {
     const m = parseMeta(meta);
-    // The Paseo notice's useful text is the per-agent "- …" line after the header, not the header's
-    // own bracket text (that is just the fixed "[Paseo agent update]" label). Its status ("finished its
-    // turn.", "stopped with an error.") ends the line, so it gets a wider cap than other titles.
-    const title = noticeSource === 'paseo'
-      ? oneLine(m.display_text || t.match(/^- (.+)$/m)?.[1] || t, 240)
-      : oneLine(m.display_text || (t.match(/^\[([^\]\n]+)\]?/)?.[1] || t).replace(/^IMPORTANT:\s*/, ''), 120);
+    if (noticeSource === 'paseo') return { ...out, type: 'event', ...agentNotice(t, m.display_text) };
+    const title = oneLine(m.display_text || (t.match(/^\[([^\]\n]+)\]?/)?.[1] || t).replace(/^IMPORTANT:\s*/, ''), 120);
     return { ...out, type: 'event', text: t.trim(), event: { source: noticeSource, title } };
   }
 

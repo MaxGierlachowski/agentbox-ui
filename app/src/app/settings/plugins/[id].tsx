@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
 import { ScrollView, View, useWindowDimensions } from 'react-native'
-import { router, useLocalSearchParams } from 'expo-router'
+import { useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PluginSettingsPage } from '@/components/settings/PluginSettingsPage'
 import { ScreenHeader } from '@/components/settings/parts'
-import { closeSettings, layoutFor, showSettings } from '@/lib/nav'
+import { closeSettings, layoutFor, showSettings, usePageAboveHome } from '@/lib/nav'
 import { useStore } from '@/lib/store'
 import { t } from '@/lib/i18n'
 
@@ -15,11 +15,10 @@ export default function PluginSettingsScreen() {
   const name = useStore((s) => s.plugins.find((p) => p.id === id)?.name)
   const wide = layoutFor(useWindowDimensions().width) === 'desktop'
   const insets = useSafeAreaInsets()
+  usePageAboveHome()
   useEffect(() => {
     if (!wide) return
     showSettings('plugins', id)
-    if (router.canGoBack()) router.dismissTo('/')
-    else router.replace('/')
   }, [wide])
   if (wide) return <View className="flex-1 bg-background" />
   return (

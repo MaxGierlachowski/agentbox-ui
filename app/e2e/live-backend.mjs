@@ -18,7 +18,7 @@ const session = (id, title) => ({
 /**
  * @param {{ bootId: string, build: string | null, heartbeatMs: number, title: string, streams: number, sessionLoads: number, seen?: string[], route?: (p: string, q: URLSearchParams, json: (body: unknown) => void) => boolean, sessions?: object[], install?: string }} server
  * @param {string} testDir the e2e folder; the export is ../dist-web
- * @returns {Promise<{ origin: string, openStreams: () => number, endStreams: () => void, close: () => Promise<void> }>}
+ * @returns {Promise<{ origin: string, openStreams: () => number, endStreams: () => void, send: (event: string, data: unknown) => void, close: () => Promise<void> }>}
  */
 export async function startBackend(server, testDir) {
   const DIST = path.resolve(testDir, '..', 'dist-web')
@@ -64,6 +64,7 @@ export async function startBackend(server, testDir) {
     origin: `http://127.0.0.1:${backend.address().port}`,
     openStreams: () => open.size,
     endStreams,
+    send: (event, data) => { for (const res of open) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`) },
     close: () => { endStreams(); backend.closeAllConnections(); return new Promise((r) => backend.close(() => r())) },
   }
 }
