@@ -16,6 +16,25 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.33.0', date: '2026-12-27',
+    added: [
+      ['Apps und Fähigkeiten findest du mit einer Suche und verbindest sie mit einer Anmeldung.', 'Find apps and skills in one search, and connect them with a sign in.'],
+      ['Gmail, Kalender und Drive lassen sich zusammen verbinden, wenn deine Agentbox es anbietet. Bevor sich dort etwas ändert, fragt dich die App.', 'Gmail, Calendar and Drive connect together if your Agentbox offers it. Before anything changes there, the app asks you.'],
+      ['Ace schlägt dir in den ersten zwei Wochen Apps und Fähigkeiten vor, die Arbeit sparen.', 'In the first two weeks Ace suggests apps and skills that save you work.'],
+      ['Die Tour zeigt auch Projekte, Karten und Einstellungen und endet in deinem ersten Task.', 'The tour also shows projects, cards and settings, and ends in your first task.'],
+      ['Im neuen Chat stehen Projekt und Assistent oben und lassen sich ändern.', 'A new chat shows its project and assistant at the top, and you can change them.'],
+    ],
+    settings: [
+      ['Für jedes Repository legst du fest, welche Fähigkeiten deine Coding Agents dort haben.', 'Choose the skills of your coding agents for each repository.'],
+      ['Einstellungen → Ace: Regeln mit ausführlicher Anweisung, Ruhezeiten und Vorschläge.', 'Settings → Ace: rules with a longer instruction, quiet hours and suggestions.'],
+      ['Du siehst die privaten Verbindungen deines claude.ai Kontos und kannst sie für Coding Agents abschalten.', 'See the private connections of your claude.ai account and switch them off for coding agents.'],
+    ],
+    fixed: [
+      ['Der Verbrauch rechnet mit aktuellen Listenpreisen und nennt Quelle und Datum.', 'Usage works with current list prices and names their source and date.'],
+      ['Nach dem Neuladen bleibst du in den Einstellungen an derselben Stelle.', 'After a reload you stay at the same place in the settings.'],
+    ],
+  },
+  {
     version: '0.32.0', date: '2026-12-27',
     added: [
       ['Neue Modelle wie Claude Opus 5.6 stehen in jeder Modellliste, mit Namen. Ältere sind eingeklappt.', 'New models such as Claude Opus 5.6 are in every model list, with their names. Older ones are folded away.'],
