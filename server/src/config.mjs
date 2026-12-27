@@ -194,6 +194,8 @@ export function loadConfig(argv = []) {
     },
     // List prices for Settings → Usage, loaded once a day from models.dev or OpenRouter (src/prices.mjs).
     prices: get('AGENTBOX_UI_PRICES', 'prices', 'on') !== 'off',
+    // Ace's suggestions of the first two weeks (src/ace-suggestions.mjs): how long a day is, in seconds. Shorter only to try them.
+    suggestDayS: Math.max(5, Number(get('AGENTBOX_UI_SUGGEST_DAY', 'suggest-day', 86400)) || 86400),
     // Plugins (ADR 0015): bundled in server/plugins/<id>/, switched on and configured in Settings → Plugins.
     // off = no plugin is loaded and /api/plugins answers with an empty list. dev = also list dev plugins (example).
     plugins: {

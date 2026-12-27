@@ -201,6 +201,8 @@ export type BotPost = {
   withdrawn?: { at: number; reason: string }
   /** A script's question: a reply opens a normal chat with Hermes (there is no conversation with the bot). */
   opensChat?: boolean
+  /** An app or a skill he suggests to set up (ADR 0050); `intro`: the first post, which says that he looks. */
+  suggestion?: BotSuggestion
   /** "Later" asks again after this many minutes. */
   laterMinutes?: number
   /** 0.12.1: held back by the daily budget since then (ms), shown now. */
@@ -210,6 +212,14 @@ export type BotPost = {
   state: 'undone' | 'yes' | 'no' | 'later' | 'withdrawn' | null
   /** A one-tap 👍/👎 on the post (chat or Heute view), independent of `state` (never exclusive with yes/no/later/act). */
   reaction?: 'up' | 'down' | null
+}
+/** `seen`: the tasks that made him think of it. */
+export type BotSuggestion = { kind: 'intro' } | { kind: 'mcp' | 'skill'; id: string; name: string; summary: string; seen: { id: string; title: string }[] }
+/** Settings → Ace: until when he looks (null: not started), the last look, and what he suggested. Times in ms. */
+export type BotSuggestions = {
+  until: number | null
+  lastLook: { at: number; outcome: 'suggested' | 'none' | 'few' | 'open' | 'enough' | 'error'; tasks: number } | null
+  made: { id: string; name: string; at: number; state: 'yes' | 'no' | 'later' | null }[]
 }
 /** `hermes kanban stats --json` (by_status counts), surfaced read-only in the Heute view. Null: CLI off or failed. */
 export type KanbanStats = { running: number; blocked: number; todo: number; triage: number; done: number } | null
@@ -393,6 +403,8 @@ export type HermesSettings = {
     /** Percent: below it the bot's actions are undone and become a suggestion. */
     minConfidence: number
     quietHours: { from: string; to: string } | null
+    /** ADR 0050: suggests apps and skills in the first two weeks; missing on a backend before it. */
+    suggest?: boolean
     /** ADR 0043: the project of everything he creates without naming one ('default': the Default project). */
     project: string
     /** ADR 0043: limits of his questions to hidden helpers; perDay 0 = off. */
@@ -491,6 +503,8 @@ export type SystemBotStatus = {
   inheritedSkills?: number
   /** The one-time 0.11.1 migration (his memory and skills apart from yours), until the note is dismissed. */
   migration?: { version: string; at: string; memoryRemoved: number; skillsMoved: number; backup: string | null } | null
+  /** ADR 0050; only on a box. */
+  suggestions?: BotSuggestions
   /** Its questions to hidden helpers, newest first (ADR 0043). */
   consults?: BotConsult[]
   /** Its default project (settings) was archived or deleted: creating without a project is refused. */
