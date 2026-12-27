@@ -35,11 +35,11 @@ export function SettingsGroup({ title, description, children, testID, footer }: 
   )
 }
 
-/** Label and description on the left, the control on the right; `stack` puts a wide control under the text on a phone. */
-export function SettingRow({ label, description, children, stack, testID, className }: { label: ReactNode; description?: ReactNode; children?: ReactNode; stack?: boolean; testID?: string; className?: string }) {
-  const under = stack && !D
+/** Label and description on the left, the control on the right; `stack` puts a wide control under the text on a phone, `stack="always"` everywhere. */
+export function SettingRow({ label, description, children, stack, testID, className }: { label: ReactNode; description?: ReactNode; children?: ReactNode; stack?: boolean | 'always'; testID?: string; className?: string }) {
+  const under = stack === 'always' || (stack && !D)
   return (
-    <View className={cn(under ? 'gap-3' : 'flex-row items-center gap-4', D ? 'min-h-12 px-4 py-2.5' : 'min-h-14 px-4 py-3', className)} testID={testID}>
+    <View className={cn(under ? (D ? 'gap-2' : 'gap-3') : 'flex-row items-center gap-4', D ? 'min-h-12 px-4 py-2.5' : 'min-h-14 px-4 py-3', className)} testID={testID}>
       <View className={cn('min-w-0 gap-0.5', !under && 'flex-1')}>
         {typeof label === 'string' ? <Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')}>{label}</Text> : label}
         {typeof description === 'string' ? <Text className="text-xs text-muted-foreground">{description}</Text> : description}

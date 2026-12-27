@@ -6,6 +6,7 @@ import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Plus, Search, Settings, X } from 'lucide-react-native'
 import { BrandTile } from '@/components/BrandTile'
+import { ConnectionDot } from '@/components/ConnectionDot'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -40,8 +41,6 @@ const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, b
 
 /** `page`: on a page above the home screen (a setup step, support); its buttons lead back there first. */
 export function AppHeader({ page }: { page?: boolean }) {
-  const live = useStore((s) => s.live)
-  const gateway = useStore((s) => s.gateway)
   const currentTab = useStore((s) => s.tab)
   const demo = useStore((s) => s.demo)
   const badge = useStore((s) => badgeCount(s))
@@ -64,7 +63,7 @@ export function AppHeader({ page }: { page?: boolean }) {
       <View {...drag} className="mr-1 flex-row items-center gap-2">
         <BrandTile size={24} />
         <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox</Text>
-        <View className={cn('h-1.5 w-1.5 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} {...({ dataSet: { tip: live && gateway ? t('Live mit Agentbox verbunden') : live ? t('Gateway nicht verbunden (nur Lesen)') : t('Nicht verbunden') } } as object)} accessibilityRole="image" accessibilityLabel={live ? 'live' : 'offline'} />
+        <ConnectionDot className="h-1.5 w-1.5" />
         {demo && (
           <Pressable accessibilityRole="button" onPress={async () => { await exitDemo(); router.replace('/pair') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
             <Text className="text-xs font-medium text-primary">Demo</Text><Icon as={X} size={12} tone="primary" />
