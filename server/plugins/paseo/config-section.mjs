@@ -16,6 +16,8 @@
 // kept); the last change can be undone (the fields it changed, as they were). No Node imports here: the demo
 // mode runs this same section in the browser against an in-memory daemon (demo.mjs).
 
+import { accountLabel } from './account-label.mjs';
+
 const PROVIDER = /^[a-z][a-z0-9-]{0,63}$/;
 const MODEL = /^[A-Za-z0-9][\w.:/@+-]{0,199}$/;
 const SWITCHES = ['idleRuntimeCleanup', 'resumeOnStartup', 'autoArchiveAfterMerge'];
@@ -58,7 +60,7 @@ export function createConfigSection({ client, backup = () => null, log = { info(
       const p = conf[id] || {};
       const models = (Array.isArray(e.models) ? e.models : []).filter((m) => m && typeof m.id === 'string');
       return {
-        id, label: String(p.label || e.label || id), extends: typeof p.extends === 'string' ? p.extends : null,
+        id, label: accountLabel(String(p.label || e.label || id)), extends: typeof p.extends === 'string' ? p.extends : null,
         enabled: p.enabled !== false && e.enabled !== false, status: String(e.status || 'unknown'),
         models, defaultId: models.find((m) => m.isDefault)?.id || null,
         additional: plainModels(p.additionalModels), optionKeys: p.options && typeof p.options === 'object' ? Object.keys(p.options) : [],

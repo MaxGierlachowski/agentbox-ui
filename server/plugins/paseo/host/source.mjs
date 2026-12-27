@@ -18,6 +18,7 @@ import { PASEO_ACTIONS, callsOf, paseoItem, paseoTool } from './calls.mjs';
 import { linkRel, mergeLink, outputIds, paseoTerminal, REL_RANK } from './cli.mjs';
 import { extraLinks, mergeCardLinks } from './links.mjs';
 import { isBusyState, sortAgents } from '../../../src/agent-column.mjs';
+import { connectionText } from '../check-text.mjs';
 import { isLimitText, limitSentence } from '../../../src/agent-limit.mjs';
 
 const UUID = /\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b/;
@@ -32,16 +33,21 @@ export const REFS = {
 
 const TEXT = {
   en: {
-    permission: 'Paseo agent needs a permission', done: 'Paseo agent finished', error: 'Paseo agent failed', limit: 'Paseo agent hit a usage limit',
+    permission: 'Paseo agent needs a permission', private: 'May I use {connection} from your Claude account? ({tool})', done: 'Paseo agent finished', error: 'Paseo agent failed', limit: 'Paseo agent hit a usage limit',
     gone: 'This request is no longer open.', noRespond: 'Answering Paseo permissions is off (needs paseo-mcp; setting "Answer permissions from the inbox").',
   },
   de: {
-    permission: 'Paseo-Agent braucht eine Freigabe', done: 'Paseo-Agent fertig', error: 'Paseo-Agent mit Fehler', limit: 'Paseo-Agent hat ein Limit erreicht',
+    permission: 'Paseo-Agent braucht eine Freigabe', private: 'Darf ich {connection} aus deinem Claude Konto benutzen? ({tool})', done: 'Paseo-Agent fertig', error: 'Paseo-Agent mit Fehler', limit: 'Paseo-Agent hat ein Limit erreicht',
     gone: 'Diese Anfrage ist nicht mehr offen.', noRespond: 'Paseo-Freigaben zu beantworten ist aus (braucht paseo-mcp; Einstellung „Answer permissions from the inbox“).',
   },
 };
 
 const truncate = (s, n) => (s && s.length > n ? `${s.slice(0, n - 1)}…` : s || '');
+const START_MS = 60_000;
+/** How long Ace has to answer an agent's question before the owner is told. */
+const ACE_ANSWERS_MS = 60_000;
+/** A tool of a private claude.ai connection: only the owner may allow it, Ace cannot. */
+const PRIVATE_TOOL = /^mcp__claude_ai_(.+?)__(.+)$/;
 const AGENT_CONTINUE = 'Your usage limit is over. Continue where you left off.';
 
 export class PaseoSource {
@@ -73,6 +79,7 @@ export class PaseoSource {
     this.wakeSig = '';
     this.wakeReadAt = 0;
     this.wakeWatchers = new Map();
+    this.downSince = Date.now(); // since when there is no connection, null while there is one
     this.limits = {
       limitTextOf: (a) => this.limitTextOf(a),
       pool: () => this.accounts.pool(),
@@ -103,6 +110,7 @@ export class PaseoSource {
     this.refreshWake();
     this.watchWake();
     this.every(2000, () => { this.freshWake(true); this.watchWake(); });
+    this.every(5000, () => { if (!paseo.connected) this.report(); });
     this.scan();
     this.report();
     paseo.connect().catch((err) => api.log.warn(`paseo connect: ${err.message}`)).finally(() => this.report());
@@ -118,16 +126,33 @@ export class PaseoSource {
     return this.paseo.close();
   }
 
+  after(ms, fn) { const t = setTimeout(() => { this.timers.delete(t); fn(); }, ms); t.unref?.(); this.timers.add(t); }
   every(ms, fn) { const t = setInterval(fn, ms); t.unref?.(); this.timers.add(t); }
 
-  /** The plugin's status line in Settings: connected and how, or why not. */
-  report() {
-    const { paseo } = this;
-    if (paseo.connected) this.api.status('ok', `Connected (${paseo.sourceLabel})${paseo.mode === 'mcp' && !paseo.daemonOk ? ` · daemon not reachable${paseo.lastError ? ` (${paseo.lastError})` : ''}: transcripts through paseo-mcp` : ''}`);
-    else this.api.status('error', `Not connected to Paseo (${[paseo.lastError, paseo.lastMcpError && `paseo-mcp: ${paseo.lastMcpError}`].filter(Boolean).join('; ') || `daemon ${this.conf.url}`}); retrying`);
+  /** Not connected for less than a minute: Paseo is starting (or restarting), nothing is wrong yet. */
+  get starting() { return !this.paseo.connected && Date.now() - this.downSince < START_MS; }
+
+  /** Why there is no connection, for "Details". */
+  why() {
+    const { lastError, lastMcpError } = this.paseo;
+    return [lastError, lastMcpError && `paseo-mcp: ${lastMcpError}`].filter(Boolean).join('; ') || `daemon ${this.conf.url}`;
   }
 
-  status() { return { connected: this.paseo.connected, canRespond: this.paseo.canRespond, via: this.paseo.sourceLabel, mode: this.paseo.mode }; }
+  /** The plugin's status line in Settings. */
+  report() {
+    const { paseo, api } = this;
+    if (paseo.connected) {
+      this.downSince = null;
+      const transcripts = paseo.mode === 'mcp' && !paseo.daemonOk ? ` · daemon not reachable${paseo.lastError ? ` (${paseo.lastError})` : ''}: transcripts through paseo-mcp` : '';
+      api.status('ok', connectionText(api.lang(), 'ok'), `${paseo.sourceLabel}${transcripts}`);
+      return;
+    }
+    this.downSince ??= Date.now();
+    const state = this.starting ? 'pending' : 'error';
+    api.status(this.starting ? 'starting' : 'error', connectionText(api.lang(), state), this.why());
+  }
+
+  status() { return { connected: this.paseo.connected, starting: this.starting, canRespond: this.paseo.canRespond, via: this.paseo.sourceLabel, mode: this.paseo.mode }; }
 
   // ---------- links from the transcript ----------
   linkAgent(sessionId, ref, rel, at, opts) {
@@ -362,6 +387,13 @@ export class PaseoSource {
     return out;
   }
 
+  /** What an agent asks, for a notification. */
+  question(p) {
+    const [, connection, tool] = PRIVATE_TOOL.exec(p.name || '') || [];
+    if (connection) return this.text('private').replace('{connection}', connection.replaceAll('_', ' ')).replace('{tool}', tool);
+    return truncate([p.title || p.name, p.description || p.command].filter(Boolean).join(': '), 160) || this.text('permission');
+  }
+
   /** Paseo agents: permission requested/resolved, turn finished, failed or hit a usage limit. */
   observeAgent(id) {
     const { paseo, api } = this;
@@ -390,7 +422,13 @@ export class PaseoSource {
       if (!p.id || prev?.perms.has(p.id)) continue;
       changed = true;
       const item = api.inbox.add({ ...base, id: `perm:${p.id}`, kind: 'permission', text: truncate([p.title || p.name, p.description, p.command].filter(Boolean).join(' · '), 400) });
-      if (item) api.notify({ category: 'approval', title, body: this.text('permission'), tag: `perm:${p.id}`, url, ttl: 3600 });
+      if (!item) continue;
+      const tell = () => {
+        const open = (paseo.view(id).pendingPermissions || []).find((x) => x.id === p.id);
+        if (open) api.notify({ category: 'approval', title, body: this.question(open), tag: `perm:${p.id}`, url, ttl: 3600 });
+      };
+      if (PRIVATE_TOOL.test(p.name || '')) tell();
+      else this.after(ACE_ANSWERS_MS, tell);
     }
     for (const rid of prev?.perms || []) {
       if (perms.has(rid)) continue;

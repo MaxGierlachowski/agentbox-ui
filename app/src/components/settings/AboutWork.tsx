@@ -1,35 +1,65 @@
 // Settings → Ace on a box: how he should work (rules and the whole instructions behind them) and who he works for.
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Clock, Languages, Plus, Trash2 } from 'lucide-react-native'
+import { ChevronRight, Clock, Languages, Plus, Trash2 } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
+import { Switch } from '@/components/ui/switch'
 import { Spinner } from '@/components/ui/spinner'
 import { Chip } from '@/components/setup/kit'
-import { boxPost, tryBox, useBox } from '@/lib/box-api'
+import { RULE_IDEAS, QUIET, parseRule, ruleLine, type Rule } from '@/lib/ace-rules'
+import { saveBot, useBotSettings } from '@/lib/bot-settings'
+import { boxPost, saveRules, tryBox, useBox } from '@/lib/box-api'
 import { loadSetup } from '@/lib/box-setup'
 import { MORE_ROLES, ROLES } from '@/lib/setup-roles'
 import { confirm } from '@/lib/confirm'
+import { hideMarks, restoreMarks } from '@/lib/soul-marks'
 import { toast } from '@/lib/store'
 import { t } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
+import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
+import { useSettled } from './Settled'
 import { OptionPicker } from './OptionPicker'
 import { useBotName } from './SystemBotSection'
 
-// What the box offers; a rule is saved as one sentence in English or in the owner's words.
-const IDEAS = ['Antworte kurz und komm zum Punkt.', 'Erkläre Technisches in einfachen Worten.', 'Zeig mir einen kurzen Plan, bevor du etwas Größeres anfängst.', 'Frag mich, bevor du etwas änderst, verschickst, veröffentlichst oder löschst.']
 const MAX_RULES = 30
 // The box keeps a language by its English name.
 const LANGUAGES: Record<string, string> = { English: 'Englisch', German: 'Deutsch', French: 'Französisch', Spanish: 'Spanisch', Italian: 'Italienisch', Dutch: 'Niederländisch', Polish: 'Polnisch', Portuguese: 'Portugiesisch', Japanese: 'Japanisch', Chinese: 'Chinesisch' }
 
-function RuleRow({ text, onSave }: { text: string; onSave: (next: string) => void }) {
-  const [value, setValue] = useState(text)
-  const commit = () => { const next = value.trim(); if (next && next !== text) onSave(next); else setValue(text) }
+/** The short sentence; the instruction Ace reads along unfolds below it. */
+function RuleRow({ line, onSave }: { line: string; onSave: (next: string) => void }) {
+  const saved = parseRule(line)
+  const [rule, setRule] = useState(saved)
+  const [open, setOpen] = useState(false)
+  const commit = () => { const next = rule.title.trim() ? ruleLine(rule) : line; if (next !== line) onSave(next); else setRule(saved) }
+  const edit = (patch: Partial<Rule>) => setRule({ ...rule, ...patch })
   return (
-    <SettingRow label={<Input value={value} onChangeText={setValue} onBlur={commit} onSubmitEditing={commit} maxLength={300} accessibilityLabel={t('Regel')} testID="work-rule" />}>
-      <Button variant="ghost" size="icon" onPress={() => onSave('')} accessibilityLabel={t('Regel löschen')} testID="work-rule-delete"><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
+    <View>
+      <SettingRow label={<Input multiline={!D} numberOfLines={D ? 1 : 2} className={cn(!D && 'py-2')} value={rule.title} onChangeText={(title) => edit({ title })} onBlur={commit} onSubmitEditing={commit} maxLength={200} accessibilityLabel={t('Regel')} testID="work-rule" />}>
+        <Button variant="ghost" size="icon" onPress={() => setOpen(!open)} aria-expanded={open} accessibilityLabel={t('Genaue Anweisung')} testID="work-rule-more"><Icon as={ChevronRight} size={16} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} /></Button>
+        <Button variant="ghost" size="icon" onPress={() => onSave('')} accessibilityLabel={t('Regel löschen')} testID="work-rule-delete"><Icon as={Trash2} size={16} tone="muted-foreground" /></Button>
+      </SettingRow>
+      {open && (
+        <View className="gap-1.5 px-4 pb-3">
+          <Text className="text-xs text-muted-foreground">{t('Genaue Anweisung')}</Text>
+          <Input multiline value={rule.detail} onChangeText={(detail) => edit({ detail })} onBlur={commit} maxLength={700} placeholder={t('Beispiele und Ausnahmen, damit nichts missverstanden wird')} className="min-h-28 py-2" style={{ textAlignVertical: 'top' }} accessibilityLabel={t('Genaue Anweisung')} testID="work-rule-detail" />
+        </View>
+      )}
+    </View>
+  )
+}
+
+/** Not a sentence for Ace but his real quiet hours, the same ones as under "Grenzen". */
+function QuietRule() {
+  const quiet = useBotSettings().view?.settings.systemBot.quietHours
+  const name = useBotName()
+  if (quiet === undefined) return null
+  return (
+    <SettingRow label={t('Keine Meldungen von {name} zwischen {from} und {to} Uhr', { name, ...(quiet ?? QUIET) })} description={t('Er arbeitet weiter, meldet sich aber erst danach. Die Zeiten änderst du weiter unten bei den Grenzen.')}>
+      <Switch value={!!quiet} onValueChange={(on) => saveBot({ systemBot: { quietHours: on ? QUIET : null } })} testID="work-rule-quiet" />
     </SettingRow>
   )
 }
@@ -42,7 +72,8 @@ function Instructions({ onChanged }: { onChanged: () => void }) {
   const [text, setText] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   if (!soul.data) return <Text className="p-4 text-xs text-muted-foreground">{soul.error || t('Lädt …')}</Text>
-  const value = text ?? soul.data.markdown
+  const shown = hideMarks(soul.data.markdown)
+  const value = text ?? shown
   const write = async (change: Promise<Soul>) => {
     setBusy(true)
     const saved = await tryBox(change)
@@ -60,7 +91,7 @@ function Instructions({ onChanged }: { onChanged: () => void }) {
     <View className="gap-3 p-4" testID="work-instructions">
       <Input multiline value={value} onChangeText={setText} className="h-80 py-2 font-mono text-xs" style={{ textAlignVertical: 'top' }} accessibilityLabel={t('Alle Anweisungen')} testID="work-instructions-text" />
       <View className="flex-row flex-wrap gap-2">
-        <Button size="sm" onPress={() => write(boxPost('soul/save', { markdown: value }))} disabled={busy || value === soul.data.markdown} testID="work-instructions-save">{busy && <Spinner />}<Text>{t('Speichern')}</Text></Button>
+        <Button size="sm" onPress={() => write(boxPost('soul/save', { markdown: restoreMarks(soul.data!.markdown, value) }))} disabled={busy || value === shown} testID="work-instructions-save">{busy && <Spinner />}<Text>{t('Speichern')}</Text></Button>
         <Button size="sm" variant="ghost" onPress={reset} disabled={busy} testID="work-instructions-reset"><Text>{t('Zurücksetzen')}</Text></Button>
       </View>
     </View>
@@ -72,19 +103,22 @@ function Rules() {
   const name = useBotName()
   const [text, setText] = useState('')
   const [all, setAll] = useState(false)
+  useSettled(box.off || !!box.data || !!box.error || !!box.old)
   if (!box.data) return null
   const { rules } = box.data
   const save = async (next: string[]) => {
-    const saved = await tryBox(boxPost<{ rules: string[] }>('soul/saveRules', { rules: next.filter(Boolean) }))
+    const saved = await tryBox(saveRules(next.filter(Boolean)))
     if (saved) box.setData(saved)
     return !!saved
   }
   const add = async () => { if (text.trim() && await save([...new Set([...rules, text.trim()])])) setText('') }
-  const ideas = IDEAS.map((idea) => t(idea)).filter((idea) => !rules.includes(idea))
+  const titles = rules.map((rule) => parseRule(rule).title)
+  const ideas = RULE_IDEAS.map((idea) => ({ title: t(idea.title), detail: t(idea.detail) })).filter((idea) => !titles.includes(idea.title))
   const full = rules.length >= MAX_RULES
   return (
-    <SettingsGroup title={t('Deine Regeln für {name}', { name })} description={t('Gilt für alles, was {name} tut. Ein Satz pro Regel.', { name })} testID="work-rules">
-      {rules.map((rule, i) => <RuleRow key={rule} text={rule} onSave={(next) => save(rules.map((r, j) => (j === i ? next : r)))} />)}
+    <SettingsGroup title={t('Deine Regeln für {name}', { name })} description={t('Gilt für alles, was {name} tut. Ein Satz pro Regel, dahinter auf Wunsch eine genaue Anweisung.', { name })} testID="work-rules">
+      {rules.map((rule, i) => <RuleRow key={rule} line={rule} onSave={(next) => save(rules.map((r, j) => (j === i ? next : r)))} />)}
+      <QuietRule />
       {!full && (
         <SettingRow label={<Input value={text} onChangeText={setText} onSubmitEditing={add} maxLength={300} placeholder={t('z. B. „Schreib Mails immer per Du“')} accessibilityLabel={t('Neue Regel')} testID="work-rule-new" />}>
           <Button variant="outline" size="sm" onPress={add} disabled={!text.trim()} testID="work-rule-add"><Icon as={Plus} size={14} /><Text>{t('Hinzufügen')}</Text></Button>
@@ -92,7 +126,7 @@ function Rules() {
       )}
       {!full && ideas.length > 0 && (
         <View className="flex-row flex-wrap gap-2 px-4 py-3" testID="work-rule-ideas">
-          {ideas.map((idea) => <Button key={idea} variant="outline" size="sm" className="h-auto min-h-8 max-w-full shrink py-1" onPress={() => save([...rules, idea])}><Icon as={Plus} size={14} /><Text className="shrink">{idea}</Text></Button>)}
+          {ideas.map((idea) => <Button key={idea.title} variant="outline" size="sm" className="h-auto min-h-8 max-w-full shrink py-1" onPress={() => save([...rules, ruleLine(idea)])}><Icon as={Plus} size={14} /><Text className="shrink">{idea.title}</Text></Button>)}
         </View>
       )}
       <SettingRow label={t('Alle Anweisungen')} description={t('Der ganze Text, nach dem {name} arbeitet. Für alle, die es genau wissen wollen.', { name })}>
@@ -118,6 +152,7 @@ function AboutYou() {
   const box = useBox<You>('onboarding/get')
   const bot = useBotName()
   const [draft, setDraft] = useState<Partial<You>>({})
+  useSettled(box.off || !!box.data || !!box.error || !!box.old)
   if (!box.data) return null
   const you = { ...box.data, ...draft }
   const save = async (patch: Partial<You>) => {

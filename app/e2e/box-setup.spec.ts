@@ -129,7 +129,14 @@ test('rules: three are ticked, an own one counts too', async ({ page }) => {
   await page.getByTestId('tour-skip').click()
   await card(page, 'soul').click()
   await expect(page.getByTestId('rule-2')).toBeChecked()
-  await expect(page.getByTestId('rule-3')).not.toBeChecked()
+  // The fourth is the one this box has already; there is no sentence about the night any more.
+  await expect(page.getByTestId('rule-3')).toContainText('Antworte kurz')
+  await expect(page.getByTestId('rule-4')).toHaveCount(0)
+  await page.getByTestId('rule-more-1').click()
+  await expect(page.getByTestId('rule-detail-1')).toContainText('Ausnahme')
+  // Quiet hours are Ace's real setting, not a sentence.
+  await expect(page.getByTestId('rule-quiet')).toBeChecked()
+  await page.getByTestId('rule-quiet').click()
   await page.getByTestId('rule-0').click()
   await page.getByTestId('rule-new').fill('Sag immer Du')
   await page.getByTestId('step-action').click()
@@ -140,7 +147,9 @@ test('rules: three are ticked, an own one counts too', async ({ page }) => {
   await expect(page.getByTestId('work-rules')).toBeVisible()
   const rules = await page.getByTestId('work-rule').evaluateAll((all) => all.map((x) => (x as HTMLInputElement).value))
   expect(rules).toContain('Sag immer Du')
+  expect(rules).toContain('Frag, bevor etwas nach außen geht.')
   expect(rules).not.toContain('Mach Kleinigkeiten, ohne zu fragen.')
+  await expect(page.getByTestId('work-rule-quiet')).not.toBeChecked()
 })
 
 test('a step done in the settings takes its card from the board', async ({ page }) => {

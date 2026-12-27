@@ -258,16 +258,17 @@ function demoModels(): ModelOptions {
 let demoLimit: number | null = 25
 /** GET /api/usage of the demo: a month of chats, routines and Ace's own runs. */
 function demoUsage(days: number): UsageView {
-  const sum = (costUsd: number, tokens: number) => ({ costUsd: (costUsd * days) / 30, tokens: Math.round((tokens * days) / 30), included: 0, unpriced: 0 })
+  const sum = (costUsd: number, tokens: number, worthUsd = 0) => ({ costUsd: (costUsd * days) / 30, worthUsd: (worthUsd * days) / 30, tokens: Math.round((tokens * days) / 30), included: worthUsd ? tokens : 0, unpriced: 0 })
   return {
     days,
     ace: 'default-ace',
+    prices: { at: Date.now() - 5 * 3600e3, source: 'models.dev' },
     month: { usd: 14.6, since: new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(), limit: demoLimit },
-    total: sum(18.42, 9_840_000),
+    total: sum(18.42, 9_840_000, 6.2),
     groups: [
       { kind: 'chat', ...sum(11.9, 6_100_000) },
       { kind: 'routine', ...sum(5.12, 3_020_000) },
-      { kind: 'agent', name: 'default-ace', ...sum(1.4, 720_000) },
+      { kind: 'agent', name: 'default-ace', ...sum(0, 720_000, 6.2) },
     ],
     top: [
       { id: 'demo-site', title: L('Fix the landing page build and deploy it', 'Landingpage-Build reparieren und deployen'), kind: 'chat', ...sum(4.31, 2_210_000) },

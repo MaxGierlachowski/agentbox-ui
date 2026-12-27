@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { EmptyBox } from '@/components/ui/empty'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { STATE_COLOR, STATE_LABEL, useConsent } from '@/components/plugins/PluginSettings'
-import { pluginIcon, reloadPlugin, removePlugin, updatePlugin } from '@/lib/plugins'
+import { pluginDescription, pluginIcon, reloadPlugin, removePlugin, updatePlugin } from '@/lib/plugins'
 import { openMenu } from '@/lib/menu'
 import { confirm } from '@/lib/confirm'
 import { showPluginSettings } from '@/lib/nav'
@@ -66,7 +66,7 @@ function PluginRow({ p, onAction, onToggle }: { p: PluginInfo; onAction: (a: Act
       openMenu([...items.slice(0, 3), ...(items.length > 3 ? ['-' as const, items[3]] : [])], { x: x + w, y: y + h + 4, align: 'right' }, (id) => onAction(id as Action))
     })
   }
-  const note = p.message && p.state !== 'ok' ? p.message : p.description
+  const note = p.state === 'consent' ? t('Braucht noch deine Zustimmung.') : p.message && p.state !== 'ok' ? p.message : pluginDescription(p)
   return (
     <View className={cn('flex-row items-center gap-3 px-4', D ? 'py-3' : 'py-3.5')} testID={`plugin-row-${p.id}`}>
       <Pressable onPress={() => onAction('settings')} className="min-w-0 flex-1 flex-row items-start gap-3" accessibilityRole="button" accessibilityLabel={`${p.name} ${t('Einstellungen')}`} {...({ dataSet: { tip: 'off' } } as object)}>

@@ -64,6 +64,7 @@ test('the rows: kind, description, model and last session of every profile', asy
   assert.equal(by.fresh.model, null);
   assert.equal(profileHome(root, 'support'), path.join(root, 'profiles', 'support'));
   assert.equal(soulLine('# Title\n\n> quote line\n'), 'quote line');
+  assert.equal(soulLine('<!-- agentbox:soul -->\n# Who you are\nYou are Ace.\n'), 'You are Ace.');
   assert.equal(modelOf({ model: { model: 'x' } }).model, 'x');
 });
 

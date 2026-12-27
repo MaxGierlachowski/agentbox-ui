@@ -17,7 +17,8 @@ import { Switch } from '@/components/ui/switch'
 import { Segmented } from '@/components/ui/segmented'
 import { Notice } from '@/components/ui/notice'
 import { useConsent } from '@/components/plugins/PluginSettings'
-import { capabilityLabel, pluginIcon, reloadPlugin, runPluginCheck, updatePlugin, whenHolds } from '@/lib/plugins'
+import { TechnicalDetails } from '@/components/plugins/TechnicalDetails'
+import { capabilityLabel, pluginDescription, pluginIcon, reloadPlugin, runPluginCheck, updatePlugin, whenHolds } from '@/lib/plugins'
 import { closeSettings } from '@/lib/nav'
 import { toast, useStore } from '@/lib/store'
 import { haptic } from '@/lib/haptics'
@@ -176,6 +177,26 @@ export function PluginSettingsPage({ id }: { id: string }) {
     if (next) { setValues(next.values); setSecrets({}); toast(t('Gespeichert'), 'success') }
   }
   const missing = p.capabilities.filter((c) => !p.granted.includes(c))
+  const form = (
+    <View className="gap-3" testID="plugin-settings-form">
+      <SettingsGroup title={t('Einstellungen')}>
+        {p.settings.filter((d) => whenHolds(d.when, values)).map((d) => (
+          <Field
+            key={d.key}
+            def={d}
+            value={values[d.key]}
+            onChange={(v) => setValues((x) => ({ ...x, [d.key]: v }))}
+            secret={secrets[d.key]}
+            onSecret={(v) => setSecrets((x) => ({ ...x, [d.key]: v }))}
+            configured={!!(p.values[d.key] as { configured?: boolean } | undefined)?.configured}
+          />
+        ))}
+      </SettingsGroup>
+      <View className="flex-row justify-end">
+        <Button disabled={!dirty || saving} onPress={save} testID="plugin-settings-save"><Text>{saving ? t('Speichert …') : t('Speichern')}</Text></Button>
+      </View>
+    </View>
+  )
 
   return (
     <View className="gap-6" testID="plugin-settings-page">
@@ -192,7 +213,7 @@ export function PluginSettingsPage({ id }: { id: string }) {
         </View>
         <Switch value={p.enabled} onValueChange={(on) => { if (!on) updatePlugin(p.id, { enabled: false }); else ask(p) }} accessibilityLabel={p.enabled ? t('ausschalten') : t('einschalten')} testID="plugin-settings-toggle" />
       </View>
-      {!!p.description && <Text className="text-sm text-muted-foreground">{p.description}</Text>}
+      {!!p.description && <Text className="text-sm text-muted-foreground">{pluginDescription(p)}</Text>}
       {/* A running plugin's own word on its connection (e.g. the account a token belongs to): checked right after saving. */}
       {!!p.message && p.state === 'ok' && p.enabled && (
         <View className="flex-row items-center gap-2" testID="plugin-state-ok">
@@ -201,7 +222,7 @@ export function PluginSettingsPage({ id }: { id: string }) {
         </View>
       )}
       {!!p.message && p.state !== 'ok' && (
-        <Notice tone={p.state === 'error' ? 'danger' : 'warning'} icon={TriangleAlert} title={p.message} testID="plugin-state-message">
+        <Notice tone={p.state === 'error' ? 'danger' : p.state === 'starting' ? 'info' : 'warning'} icon={p.state === 'starting' ? CircleDashed : TriangleAlert} title={p.state === 'consent' ? t('Braucht noch deine Zustimmung.') : p.message} testID="plugin-state-message">
           {p.state === 'error' && <Pressable accessibilityRole="button" onPress={() => setLogs(true)}><Text className="text-xs text-muted-foreground underline">{t('Logs anzeigen')}</Text></Pressable>}
         </Notice>
       )}
@@ -227,25 +248,15 @@ export function PluginSettingsPage({ id }: { id: string }) {
         <Button className="self-start" onPress={() => updatePlugin(p.id, { consent: p.capabilities, ...(p.hosts ? { consentHosts: p.hosts } : {}) })}><Text>{t('Zustimmen')}</Text></Button>
       )}
 
-      {p.settings.length > 0 && (
-        <View className="gap-3" testID="plugin-settings-form">
-          <SettingsGroup title={t('Einstellungen')}>
-            {p.settings.filter((d) => whenHolds(d.when, values)).map((d) => (
-              <Field
-                key={d.key}
-                def={d}
-                value={values[d.key]}
-                onChange={(v) => setValues((x) => ({ ...x, [d.key]: v }))}
-                secret={secrets[d.key]}
-                onSecret={(v) => setSecrets((x) => ({ ...x, [d.key]: v }))}
-                configured={!!(p.values[d.key] as { configured?: boolean } | undefined)?.configured}
-              />
-            ))}
-          </SettingsGroup>
-          <View className="flex-row justify-end">
-            <Button disabled={!dirty || saving} onPress={save} testID="plugin-settings-save"><Text>{saving ? t('Speichert …') : t('Speichern')}</Text></Button>
+      {/* A plugin with building blocks sets itself up: its own settings are for people who know the parts. */}
+      {p.settings.length > 0 && !p.checks && form}
+      {!!p.checks && (
+        <TechnicalDetails testID="plugin-details">
+          <View className="gap-6">
+            <Text selectable className="text-xs text-muted-foreground">{[p.description, p.tech, ...p.checks.map((c) => c.tech && `${c.label}: ${c.tech}`)].filter(Boolean).join('\n')}</Text>
+            {form}
           </View>
-        </View>
+        </TechnicalDetails>
       )}
 
       {!!p.oauth && whenHolds(p.oauth.when, values) && <OAuthConnection p={p} unsaved={dirty} />}
