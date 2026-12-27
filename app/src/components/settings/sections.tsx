@@ -44,6 +44,7 @@ import { MemorySection } from './MemorySection'
 import { UsageSection } from './UsageSection'
 import { BoxUpdateGroup } from './BoxUpdateGroup'
 import { AboutWork } from './AboutWork'
+import { Settled } from './Settled'
 import { DataSection } from './DataSection'
 import { HealthSection } from './HealthSection'
 import { SignInGroup } from './SignInGroup'
@@ -398,7 +399,7 @@ export function SectionContent({ section }: { section: SettingsSection }) {
       {section === 'accounts' && <AccountsSection />}
       {section === 'board' && <BoardSection />}
       {section === 'projects' && <ProjectsSection />}
-      {section === 'bot' && <><AboutWork /><SystemBotSection /></>}
+      {section === 'bot' && <Settled><AboutWork /><SystemBotSection /></Settled>}
       {section === 'automations' && <AutomationsSection />}
       {section === 'memory' && <MemorySection />}
       {section === 'agents' && <AgentsSection />}

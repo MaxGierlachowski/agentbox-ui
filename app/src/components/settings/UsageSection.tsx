@@ -11,6 +11,7 @@ import { lang, t } from '@/lib/i18n'
 import { cost, tokens } from '@/lib/usage'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
+import { Placeholder } from './Settled'
 import { botName } from './SystemBotSection'
 
 function kindLabel(g: Pick<UsageGroup, 'kind' | 'name'>, ace: string | null) {
@@ -22,12 +23,26 @@ function kindLabel(g: Pick<UsageGroup, 'kind' | 'name'>, ace: string | null) {
 /** The cost, or why there is none: a subscription covers it, or the model has no known price. */
 function amount(sum: UsageSum) {
   if (sum.costUsd > 0) return cost(sum.costUsd)
-  return sum.included > 0 ? t('im Abo enthalten') : t('Preis unbekannt')
+  return sum.included > 0 ? t('Im Abo enthalten') : t('Preis unbekannt')
+}
+
+/** What the part a subscription covers would have cost. */
+function worth({ costUsd, worthUsd }: UsageSum) {
+  if (!worthUsd) return ''
+  return costUsd > 0 ? t('dazu im Abo, wäre etwa {amount}', { amount: cost(worthUsd) }) : t('wäre etwa {amount}', { amount: cost(worthUsd) })
+}
+
+/** Where the figures come from. */
+function origin(prices: UsageView['prices']) {
+  if (!prices) return t('Geschätzt nach Listenpreisen. Coding Agents laufen über ihre eigenen Konten und sind nicht dabei.')
+  const date = new Date(prices.at).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' })
+  return t('Nach den Listenpreisen von {source}, Stand {date}. Coding Agents laufen über ihre eigenen Konten und sind nicht dabei.', { source: prices.source, date })
 }
 
 const Amount = ({ sum }: { sum: UsageSum }) => (
   <View className="items-end">
     <Text className="text-dense font-medium tabular-nums">{amount(sum)}</Text>
+    {!!worth(sum) && <Text className="text-xs tabular-nums text-muted-foreground">{worth(sum)}</Text>}
     <Text className="text-xs tabular-nums text-muted-foreground">{t('{n} Token', { n: tokens(sum.tokens) })}</Text>
   </View>
 )
@@ -47,7 +62,7 @@ export function UsageSection() {
     <>
       <View className={D ? 'self-start' : undefined}><Segmented value={days} onChange={setDays} options={[{ id: '7', label: t('7 Tage') }, { id: '30', label: t('30 Tage') }]} /></View>
       {!!error && <Text className="text-sm text-muted-foreground">{t('Verbrauch nicht geladen: {error}', { error })}</Text>}
-      {!error && !view && <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>}
+      {!error && !view && <Placeholder heights={[240, 200]} />}
       {!error && !!view?.month && (view.total.costUsd > 0 || view.month.limit !== null) && <Month initial={view.month} />}
       {!error && !!view && <Usage view={view} />}
     </>
@@ -87,7 +102,7 @@ function Usage({ view }: { view: UsageView }) {
   return (
     <>
       <SettingsGroup testID="usage-total">
-        <SettingRow label={t('Gesamt')} description={t('Geschätzt nach Listenpreisen. Coding Agents laufen über ihre eigenen Konten und sind nicht dabei.')}><Amount sum={view.total} /></SettingRow>
+        <SettingRow label={t('Gesamt')} description={origin(view.prices)}><Amount sum={view.total} /></SettingRow>
         {view.groups.map((g) => <SettingRow key={`${g.kind}:${g.name || ''}`} label={kindLabel(g, view.ace)}><Amount sum={g} /></SettingRow>)}
       </SettingsGroup>
       <SettingsGroup title={t('Am meisten verbraucht')} description={t('War ein Chat im Zeitraum aktiv, zählt alles seit seinem Start.')} testID="usage-top">

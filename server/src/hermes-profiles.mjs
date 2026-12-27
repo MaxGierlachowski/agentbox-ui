@@ -32,7 +32,7 @@ export function modelOf(config) {
 
 /** The first line of SOUL.md that says something (no heading, no blank), cut to one short line. */
 export function soulLine(text) {
-  for (const raw of String(text || '').split('\n')) {
+  for (const raw of String(text || '').replace(/<!--[\s\S]*?-->/g, '').split('\n')) {
     const line = raw.replace(/^[#>*\-\s]+/, '').trim();
     if (line && !raw.trim().startsWith('#')) return line.length > 160 ? `${line.slice(0, 157)}…` : line;
   }

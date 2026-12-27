@@ -77,7 +77,9 @@ test('switched on at runtime: source, older paths, settings checks and the Herme
   assert.equal(info.enabled, true);
   const ids = info.checks.map((c) => c.id);
   for (const id of ['daemon', 'paseo-mcp', 'paseo-multi-account']) assert.ok(ids.includes(id), ids.join(','));
-  assert.equal(info.checks.find((c) => c.id === 'daemon').state, 'error');
+  const daemon = info.checks.find((c) => c.id === 'daemon');
+  assert.deepEqual([daemon.state, daemon.detail], ['pending', 'Connecting …'], 'in the first minute nothing is wrong yet');
+  assert.ok(info.checks.every((c) => c.state !== 'error'));
 
   const agents = (await req('GET', '/api/sessions/s1/agents')).json;
   assert.deepEqual(agents.sources.map((s) => [s.id, s.label, s.connected]), [['paseo', 'Paseo', false]]);
@@ -91,8 +93,8 @@ test('switched on at runtime: source, older paths, settings checks and the Herme
   assert.ok(await until(() => loads().some((l) => l.includes('@getpaseo/client'))));
   assert.ok(loads().some((l) => l.includes('/plugins/paseo/host/source.mjs')));
   const status = (await req('GET', '/api/plugins')).json.plugins.find((x) => x.id === 'paseo');
-  assert.equal(status.state, 'error');
-  assert.match(status.message, /Not connected to Paseo/);
+  assert.deepEqual([status.state, status.message], ['starting', 'Connecting …']);
+  assert.ok(status.tech, 'the reason is there for "Details"');
 
   // Hermes setup in every profile (the bridge needs the hermes CLI, which is off in tests: reported).
   for (const home of [path.join(srv.home, 'hermes'), path.join(srv.home, 'hermes', 'profiles', 'bot')]) {
@@ -101,8 +103,8 @@ test('switched on at runtime: source, older paths, settings checks and the Herme
     assert.ok(fs.existsSync(path.join(home, 'skills', 'paseo-orchestration', 'SKILL.md')));
   }
   const bridge = status.checks.find((c) => c.id.startsWith('bridge:'));
-  assert.equal(bridge.state, 'error');
-  assert.match(bridge.detail, /agent CLI/);
+  assert.equal(bridge.state, 'pending');
+  assert.match(bridge.tech, /agent CLI/);
 
   // Off again, no restart: no source, 404, and its own Hermes entries removed.
   const off = await req('PUT', '/api/plugins/paseo', { enabled: false });
