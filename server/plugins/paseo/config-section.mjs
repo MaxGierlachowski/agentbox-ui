@@ -65,7 +65,9 @@ export function createConfigSection({ client, backup = () => null, log = { info(
       };
     });
     const rank = (r) => (r.id === 'claude' ? 0 : r.extends === 'claude' ? 1 : r.enabled ? 2 : 3);
-    return rows.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
+    // One Paseo knows but that is not installed here would look switched on. One the config names stays.
+    const installed = rows.filter((r) => r.status !== 'unavailable' || r.id in conf);
+    return installed.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
   }
 
   async function view(lang) {
@@ -76,12 +78,12 @@ export function createConfigSection({ client, backup = () => null, log = { info(
     const groups = [];
     groups.push({
       id: 'providers', title: t('Providers', 'Provider'),
-      description: t('On or off in Paseo. Accounts that extend Claude are providers of their own.', 'In Paseo an oder aus. Konten, die Claude erweitern, sind eigene Provider.'),
+      description: t('On or off in Paseo. Only installed ones are listed. Accounts that extend Claude are providers of their own.', 'In Paseo an oder aus. Hier stehen die installierten. Konten, die Claude erweitern, sind eigene Provider.'),
       rows: list.map((p) => ({
         id: `enabled:${p.id}`, label: p.label,
         description: [p.id, p.extends ? t(`extends ${p.extends}`, `erweitert ${p.extends}`) : '', p.status === 'ready' ? '' : p.status === 'unavailable' ? t('not available', 'nicht verfügbar') : p.status].filter(Boolean).join(' · '),
         ...(p.status === 'ready' ? { badge: { text: t('ready', 'bereit'), tone: 'success' } } : {}),
-        control: { kind: 'switch', value: p.enabled, action: 'enabled' }, input: { provider: p.id },
+        control: { kind: 'switch', value: p.enabled && p.status !== 'unavailable', action: 'enabled' }, input: { provider: p.id },
       })),
     });
     const withModels = list.filter((p) => p.enabled && (p.models.length || p.additional.length || p.id === 'claude' || p.extends === 'claude'));
@@ -89,8 +91,8 @@ export function createConfigSection({ client, backup = () => null, log = { info(
       id: 'default-model', title: t('Default model', 'Standardmodell'),
       description: t('What a new Paseo agent of that provider starts with. The list is the provider\'s catalog in Paseo; a custom model ID is added as an additional model.', 'Womit ein neuer Paseo-Agent dieses Providers startet. Die Liste ist der Katalog des Providers in Paseo; eine eigene Modell-ID kommt als zusätzliches Modell dazu.'),
       rows: withModels.map((p) => {
-        const options = p.models.map((m) => ({ value: m.id, label: m.label && m.label !== m.id ? `${m.label} (${m.id})` : m.id }));
-        for (const a of p.additional) if (!options.some((o) => o.value === a.id)) options.push({ value: a.id, label: a.label && a.label !== a.id ? `${a.label} (${a.id})` : a.id, hint: t('custom', 'eigene') });
+        const options = p.models.map((m) => ({ value: m.id, label: m.label || m.id }));
+        for (const a of p.additional) if (!options.some((o) => o.value === a.id)) options.push({ value: a.id, label: a.label || a.id, hint: t('custom', 'eigene') });
         const flagged = p.additional.find((a) => a.isDefault)?.id || null;
         return {
           id: `default:${p.id}`, label: p.label,

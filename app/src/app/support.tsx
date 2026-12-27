@@ -10,7 +10,7 @@ import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
-import { ScreenHeader } from '@/components/settings/parts'
+import { BackLink, PageHeader } from '@/components/PageHeader'
 import { dayLabel, hm, t } from '@/lib/i18n'
 import { toast } from '@/lib/store'
 import { loadSupport, markSupportRead, sendSupport, setSupportOpen, SUPPORT_PRIVACY_URL, supportEnabled } from '@/lib/support'
@@ -75,9 +75,10 @@ export default function SupportScreen() {
 
   return (
     <View className="flex-1 bg-background" testID="support-screen">
-      <ScreenHeader title={t('Support')} onBack={goBack} />
+      <PageHeader title={t('Support')} onBack={goBack} />
       <KeyboardAvoider className="flex-1" restInset={insets.bottom}>
         <ScrollView ref={scroll} className="flex-1" contentContainerClassName="mx-auto w-full max-w-content gap-3 p-4" keyboardShouldPersistTaps="handled" onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}>
+          <BackLink onBack={goBack} />
           <Bubble fromTeam text={t('Hallo! Wobei können wir helfen? Hier antwortet ein Mensch, meist innerhalb eines Tages.')} />
           {messages.map((m) => <Bubble key={m.id} {...m} />)}
         </ScrollView>

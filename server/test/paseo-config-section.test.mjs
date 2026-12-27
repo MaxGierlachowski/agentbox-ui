@@ -113,3 +113,13 @@ test('switches and checks: providers on/off, agent switches, refusals', async ()
   await section.action('undo', {});
   assert.equal(d.config.resumeOnStartup, false);
 });
+
+test('a provider that is not installed is not in the list, unless the config names it', async () => {
+  const client = { config: { get: async () => ({ config: { providers: { claude: {}, 'claude-work': { extends: 'claude' } } } }) }, providers: { snapshot: async () => ({ entries: [
+    { provider: 'claude', status: 'ready', enabled: true, models: [] }, { provider: 'claude-work', status: 'unavailable', enabled: true },
+    { provider: 'gemini', status: 'unavailable', enabled: true }, { provider: 'opencode', status: 'unavailable', enabled: true },
+  ] }) } };
+  const { groups } = await createConfigSection({ client: async () => client }).view('en');
+  const rows = groups.find((g) => g.id === 'providers').rows;
+  assert.deepEqual(rows.map((r) => [r.input.provider, r.control.value]), [['claude', true], ['claude-work', false]]);
+});

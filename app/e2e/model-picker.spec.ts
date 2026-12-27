@@ -8,7 +8,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test'
 const FIXED = new Date('2026-12-01T10:00:00+01:00')
 const shown = (page: Page, text: string) => page.getByText(text, { exact: true }).filter({ visible: true })
 const picker = (page: Page) => page.getByRole('combobox', { name: 'Modell' })
-const DEFAULT = 'Standard (claude-opus-5-5)'
+const DEFAULT = 'Standard (Claude Opus 5.5)'
 
 async function openNewChat(page: Page, query = '') {
   await page.clock.setFixedTime(FIXED)
@@ -35,11 +35,11 @@ test('a picked model pins the new chat: the draft card shows it', async ({ page 
   await expect(page.getByRole('menuitem')).toHaveCount(6)
   await expect(shown(page, 'Anthropic')).toBeVisible()
   await expect(shown(page, 'OpenRouter')).toBeVisible()
-  await page.getByRole('menuitem', { name: 'claude-sonnet-5-5' }).click()
-  await expect(picker(page)).toHaveText('claude-sonnet-5-5')
+  await page.getByRole('menuitem', { name: 'Claude Sonnet 5.5' }).click()
+  await expect(picker(page)).toHaveText('Claude Sonnet 5.5')
   await sendDraft(page, 'Bitte mit Sonnet')
   const model = page.getByTestId('draft-model')
-  await expect(model).toHaveText('claude-sonnet-5-5')
+  await expect(model).toHaveText('Claude Sonnet 5.5')
   await expect(model).toBeVisible()
 })
 
@@ -60,7 +60,7 @@ test('no picker when the backend cannot list models', async ({ page }) => {
 test('a rate-limited model is marked with its time and cannot be picked', async ({ page }) => {
   await openNewChat(page)
   await picker(page).click()
-  const limited = page.getByRole('menuitem', { name: /openai\/gpt-5/ })
+  const limited = page.getByRole('menuitem', { name: /GPT 5/ })
   await expect(limited).toContainText(/limitiert bis \d\d:\d\d/)
   await expect(limited).toHaveAttribute('aria-disabled', 'true')
   await limited.click({ force: true })
@@ -70,8 +70,8 @@ test('a rate-limited model is marked with its time and cannot be picked', async 
 test('closing the dialog without sending resets the model choice', async ({ page }) => {
   await openNewChat(page)
   await picker(page).click()
-  await page.getByRole('menuitem', { name: 'claude-haiku-5-5' }).click()
-  await expect(picker(page)).toHaveText('claude-haiku-5-5')
+  await page.getByRole('menuitem', { name: 'Claude Haiku 5.5' }).click()
+  await expect(picker(page)).toHaveText('Claude Haiku 5.5')
   await page.keyboard.press('Escape')
   await expect(page.getByPlaceholder('Worum geht es?')).toHaveCount(0)
   await page.getByRole('button', { name: 'Neuer Chat' }).click()
@@ -91,7 +91,7 @@ test('phone: full width, the list in a sheet; back resets the choice', async ({ 
   expect(box!.width).toBeGreaterThan(390 - 2 * 16 - 2)
   await picker(page).click()
   await expect(shown(page, 'Modell wählen')).toBeVisible()
-  const limited = page.getByRole('menuitem', { name: /openai\/gpt-5/ })
+  const limited = page.getByRole('menuitem', { name: /GPT 5/ })
   await expect(limited).toContainText(/limitiert bis \d\d:\d\d/)
   await expect(limited).toHaveAttribute('aria-disabled', 'true')
   await page.getByRole('menuitem', { name: 'google/gemini-2.5-pro' }).click()
@@ -109,7 +109,7 @@ test('screenshots of the open picker', async ({ browser, page }, info) => {
   const dir = process.env.SHOTS_DIR
   await openNewChat(page)
   await picker(page).click()
-  await expect(page.getByRole('menuitem', { name: 'claude-sonnet-5-5' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: 'Claude Sonnet 5.5' })).toBeVisible()
   await page.waitForTimeout(400)
   await page.screenshot({ path: `${dir}/port20-${info.project.name}-desktop.png` })
   const { ctx, page: p } = await phone(browser, info.project.use.baseURL)

@@ -60,7 +60,7 @@ test('pages of the setup steps: nothing hidden from screen readers', async ({ pa
     await page.getByTestId(`setup-card-${id}`).click()
     await expect(page.getByTestId(`setup-page-${id}`).getByTestId('step-later')).toBeVisible()
     expect(await violations(page), id).toEqual([])
-    await page.getByTestId('settings-back').click()
+    await page.getByTestId('page-back').click()
   }
 })
 

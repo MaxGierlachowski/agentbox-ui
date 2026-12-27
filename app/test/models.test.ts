@@ -1,7 +1,7 @@
 // node --test (Node strips the types): the rows of the "new chat" model picker and the value it sends.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_MODEL, decodeChoice, encodeChoice, pickerRows, usableOptions } from '../src/lib/models.ts'
+import { DEFAULT_MODEL, decodeChoice, encodeChoice, modelName, olderModels, pickerRows, usableOptions, withLiveModels } from '../src/lib/models.ts'
 
 const OPTIONS = {
   current: { model: 'claude-opus-5-5', provider: 'anthropic' },
@@ -50,4 +50,26 @@ test('Settings → Agents: no default row, the models only', () => {
   assert.equal(rows.filter((r) => r.kind === 'default').length, 0)
   assert.equal(rows[0].kind, 'provider')
   assert.equal(rows.filter((r) => r.kind === 'model').length, 5)
+})
+
+test('on a box the live list comes first; a model both lists know keeps the id of the gateway', () => {
+  const live = { anthropic: ['claude-opus-5-6', 'claude-sonnet-5-5-20260301'], openai: ['gpt-6.2'] }
+  const merged = withLiveModels(OPTIONS, live)
+  assert.deepEqual(merged.providers[0].models, ['claude-opus-5-6', 'claude-sonnet-5-5', 'claude-opus-5-5'])
+  assert.deepEqual(merged.providers[1], OPTIONS.providers[1])
+  assert.equal(withLiveModels(OPTIONS, undefined), OPTIONS)
+})
+
+test('models a newer version replaces are marked, per family', () => {
+  const ids = ['claude-opus-5-6', 'claude-opus-5-10', 'claude-haiku-5-5', 'claude-3-5-haiku-20241022', 'gpt-6.2-sol', 'gpt-5.2-sol', 'gpt-6.2', 'x/y']
+  assert.deepEqual([...olderModels(ids)], ['claude-opus-5-6', 'claude-3-5-haiku-20241022', 'gpt-5.2-sol'])
+  const rows = pickerRows({ current: null, providers: [{ slug: 'anthropic', name: 'Anthropic', models: ['claude-opus-5-6', 'claude-opus-5-5'] }] })
+  assert.deepEqual(rows.map((r) => r.kind === 'model' && !!r.older), [false, false, true])
+})
+
+test('names instead of ids', () => {
+  assert.equal(modelName('claude-3-5-haiku-20241022'), 'Claude Haiku 3.5')
+  assert.equal(modelName('gpt-6.2-sol'), 'GPT 6.2 Sol')
+  assert.equal(modelName('~anthropic/claude-sonnet-latest'), 'Claude Sonnet')
+  assert.equal(modelName('google/gemini-2.5-pro'), 'google/gemini-2.5-pro')
 })

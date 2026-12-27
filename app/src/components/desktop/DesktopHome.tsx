@@ -4,18 +4,12 @@
 // Skills & MCPs (⌘L) and plugin tabs (ADR 0015) sit next to Board and Inbox; a plugin item opens in the same pane as a chat.
 // The Chat tab (⌘J, ADR 0022) opens its threads in the same pane; a Chat-tab thread shows only there, a board chat never there.
 // The pane opens side by side, as a pop-over or full screen (ADR 0045, lib/detail-mode.ts): only its container's style changes.
-import { memo, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
-import { router } from 'expo-router'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { Plus, Search, Settings, X } from 'lucide-react-native'
+import { Settings } from 'lucide-react-native'
 import { COLUMNS } from '@shared/types'
-import { BrandTile } from '@/components/BrandTile'
 import { Text } from '@/components/ui/text'
-import { Button } from '@/components/ui/button'
-import { Icon } from '@/components/ui/icon'
-import { Kbd } from '@/components/ui/kbd'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { TabArea, TabPage } from '@/components/ui/page'
@@ -36,91 +30,29 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ChatPlace, useChatPlace } from '@/components/chat/ChatPlace'
 import { Ideas } from '@/components/chat/Ideas'
 import { QuickChat } from '@/components/chat/QuickChat'
+import { AppHeader } from './AppHeader'
 import { BoardBar, BoardColumns, cardMenu } from './BoardColumns'
 import { LabelPicker } from '@/components/places/Places'
-import { badgeCount, exitDemo, isQuick, sessionOf, setPrefs, toast, useStore, type Tab as TabId } from '@/lib/store'
-import { useTabs, type TabDef } from '@/lib/tabs'
+import { isQuick, sessionOf, setPrefs, toast, useStore, type Tab as TabId } from '@/lib/store'
+import { useTabs } from '@/lib/tabs'
 import { PluginTab } from '@/components/plugins/PluginTab'
 import { PluginDetail } from '@/components/plugins/PluginDetail'
 import { groupSessions } from '@/lib/board'
 import { useBoardFilter } from '@/lib/places'
 import { closePluginItem, closeSettings, closeThread, hasLayer, openAccount, setOverlay, setPane, showNewChat, showSearch, showSettings, showTab, showThread, useNav } from '@/lib/nav'
+import { useSettingsAddress } from '@/lib/settings-address'
 import { SettingsShell } from '@/components/settings/SettingsShell'
 import { isWebDesktop as D, useKeydown, useSplitResize } from '@/lib/web-input'
-import { isDesktop, isMac, onShellAction } from '@/lib/desktop'
+import { onShellAction } from '@/lib/desktop'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { shadow } from '@/lib/shadow'
-import { tourTarget } from '@/lib/tour'
 import { Tour } from '@/components/Tour'
 import { takeSharedDraft } from '@/lib/share'
 import { useDetailMode } from '@/lib/detail-mode'
 
-// The macOS window has no title bar (Tauri titleBarStyle "Overlay"): the header is the drag region
-// and leaves room for the traffic lights.
-const TRAFFIC_LIGHTS = isDesktop && isMac ? 88 : 0
-const drag = isDesktop ? ({ dataSet: { tauriDragRegion: '' } } as object) : {}
 // Enter animations (CSS in PlatformShell.web.tsx).
 const anim = (kind: 'overlay' | 'dialog' | 'menu') => ({ dataSet: { hkAnim: kind } }) as object
-
-/** One tab of the header. A component of its own: defined inside Header it was a new type on every render (all tabs remounted). */
-const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, badge, iconOnly }: TabDef & { selected: boolean; badge: number; iconOnly: boolean }) {
-  // Plugin tabs always carry their name as tooltip; another tab only while it shows just its icon (Artifacts, narrow).
-  const tip = plugin || iconOnly
-  return (
-    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => showTab(id)} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn(D ? 'h-7' : 'h-10', 'flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }} aria-selected={selected}>
-      <Icon as={icon} size={14} tone={selected ? 'foreground' : 'muted-foreground'} />
-      {!iconOnly && <Text className={cn('text-dense font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
-      {badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}
-    </Pressable>
-  )
-})
-
-function Header() {
-  const live = useStore((s) => s.live)
-  const gateway = useStore((s) => s.gateway)
-  const currentTab = useStore((s) => s.tab)
-  const demo = useStore((s) => s.demo)
-  const badge = useStore((s) => badgeCount(s))
-  const tabs = useTabs()
-  const settings = useNav((n) => !!n.settings)
-  // While Settings are open no tab is selected; a tab goes back to it.
-  const tab = settings ? null : currentTab
-  // Narrow windows (1024): with two or more plugins their tabs show only the icon (the name is the tooltip and the
-  // accessible label), so another plugin does not push "New chat" out of the window.
-  const { width } = useWindowDimensions()
-  // Artifacts (ADR 0044) shows only its icon below 1180 as well; the search field gives way down to 96 px.
-  const narrow = width < 1180
-  const pluginsIconOnly = narrow && tabs.filter((x) => x.plugin).length > 1
-  // iPad: the status bar sits on top of the window, so the header starts below it (0 on web and desktop).
-  const top = useSafeAreaInsets().top
-  return (
-    // 48 px like the web UI's header; 52 px in the desktop app, where the traffic lights sit in it; 56 px on touch screens.
-    <View {...drag} className="flex-row items-center gap-2 border-b border-border bg-background pr-3" style={{ paddingLeft: TRAFFIC_LIGHTS || 16, paddingTop: top, height: (isDesktop ? 52 : D ? 48 : 56) + top }}>
-      <View {...drag} className="mr-1 flex-row items-center gap-2">
-        <BrandTile size={24} />
-        <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox</Text>
-        <View className={cn('h-1.5 w-1.5 rounded-full', live && gateway ? 'bg-success' : live ? 'bg-warning' : 'bg-neutral')} {...({ dataSet: { tip: live && gateway ? t('Live mit Agentbox verbunden') : live ? t('Gateway nicht verbunden (nur Lesen)') : t('Nicht verbunden') } } as object)} accessibilityRole="image" accessibilityLabel={live ? 'live' : 'offline'} />
-        {demo && (
-          <Pressable accessibilityRole="button" onPress={async () => { await exitDemo(); router.replace('/pair') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
-            <Text className="text-xs font-medium text-primary">Demo</Text><Icon as={X} size={12} tone="primary" />
-          </Pressable>
-        )}
-      </View>
-      <View className="flex-row items-center gap-0.5 rounded-lg bg-muted p-0.5" accessibilityRole="tablist">
-        {tabs.map((x) => <HeaderTab key={x.id} {...x} selected={tab === x.id} badge={x.id === 'inbox' ? badge : 0} iconOnly={x.plugin ? pluginsIconOnly : !!x.more && narrow} />)}
-      </View>
-      <Pressable accessibilityRole="button" onPress={showSearch} className={cn('ml-2 w-64 min-w-24 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted', D ? 'h-8' : 'h-10')} accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
-        <Icon as={Search} size={14} tone="muted-foreground" />
-        <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{t('Suchen oder Befehl …')}</Text>
-        {D && <Kbd>⌘K</Kbd>}
-      </Pressable>
-      <View {...drag} className="flex-1 self-stretch" />
-      <Button variant="ghost" size="icon-sm" className={cn(settings && 'bg-muted')} onPress={() => (settings ? closeSettings() : showSettings())} accessibilityLabel={t('Einstellungen')} accessibilityState={{ selected: settings }} testID="header-settings" ref={tourTarget('header-settings')} {...({ dataSet: { tip: `${t('Einstellungen')}  ⌘,` } } as object)}><Icon as={Settings} size={16} tone={settings ? 'foreground' : 'muted-foreground'} /></Button>
-      <Button size={D ? 'default' : 'sm'} className="ml-1" onPress={showNewChat} accessibilityHint="⌘N" ref={tourTarget('new-chat')}><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>
-    </View>
-  )
-}
 
 function NewChatDialog() {
   const [title, setTitle] = useState('')
@@ -213,6 +145,7 @@ function SplitHandle({ onResize, onEnd }: { onResize: (dx: number) => void; onEn
 }
 
 export function DesktopHome() {
+  useSettingsAddress()
   const sessions = useStore((s) => s.sessions)
   const tab = useStore((s) => s.tab)
   const openId = useStore((s) => s.openId)
@@ -306,7 +239,7 @@ export function DesktopHome() {
 
   return (
     <View className="flex-1 bg-background">
-      <Header />
+      <AppHeader />
       <SyncBar />
       <OfflineBanner />
       <NoAiBanner />

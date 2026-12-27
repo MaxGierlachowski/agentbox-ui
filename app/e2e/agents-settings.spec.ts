@@ -16,7 +16,7 @@ async function openAgents(page: Page) {
   await page.getByTestId('header-settings').click()
   await page.getByTestId('settings-nav-agents').click()
   await expect(page.getByTestId('settings-section-agents')).toBeVisible()
-  await expect(picker(page, 'default')).toHaveText('claude-opus-5-6')
+  await expect(picker(page, 'default')).toHaveText('Claude Opus 5.6')
 }
 
 test('one row per profile: kind, description, model', async ({ page }) => {
@@ -37,11 +37,11 @@ test('a pick from the profile\'s own list is written, read back and undone', asy
   // Four Anthropic and two OpenRouter models, no "Standard", then the custom entry.
   await expect(page.getByRole('menuitem', { name: /^Standard/ })).toHaveCount(0)
   await expect(page.getByRole('menuitem', { name: 'Eigene Modell-ID …' })).toBeVisible()
-  await page.getByRole('menuitem', { name: 'claude-opus-5-6' }).click()
-  await expect(picker(page, 'support')).toHaveText('claude-opus-5-6')
-  await expect(page.getByTestId('agent-change-support')).toContainText('vorher claude-sonnet-5-5 (anthropic)')
+  await page.getByRole('menuitem', { name: 'Claude Opus 5.6' }).click()
+  await expect(picker(page, 'support')).toHaveText('Claude Opus 5.6')
+  await expect(page.getByTestId('agent-change-support')).toContainText('vorher Claude Sonnet 5.5')
   await page.getByTestId('agent-undo-support').click()
-  await expect(picker(page, 'support')).toHaveText('claude-sonnet-5-5')
+  await expect(picker(page, 'support')).toHaveText('Claude Sonnet 5.5')
   await expect(page.getByTestId('agent-change-support')).toHaveCount(0)
 })
 
@@ -59,17 +59,17 @@ test('a custom model id the list does not show', async ({ page }) => {
   await page.getByTestId('agent-custom-model').fill('claude-haiku-5-5')
   await page.getByTestId('agent-custom-provider').fill('anthropic')
   await page.getByTestId('agent-custom-model').press('Enter')
-  await expect(picker(page, 'scratch')).toHaveText('claude-haiku-5-5')
+  await expect(picker(page, 'scratch')).toHaveText('Claude Haiku 5.5')
 })
 
 test('Ace\'s row is the same value as Settings → Ace', async ({ page }) => {
   await openAgents(page)
   await picker(page, 'default-ace').click()
-  await page.getByRole('menuitem', { name: 'claude-opus-5-6' }).click()
-  await expect(picker(page, 'default-ace')).toHaveText('claude-opus-5-6')
+  await page.getByRole('menuitem', { name: 'Claude Opus 5.6' }).click()
+  await expect(picker(page, 'default-ace')).toHaveText('Claude Opus 5.6')
   await page.getByTestId('settings-nav-bot').click()
   await expect(page.getByTestId('settings-section-bot')).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Modell' }).first()).toHaveText('claude-opus-5-6')
+  await expect(page.getByRole('combobox', { name: 'Modell' }).first()).toHaveText('Claude Opus 5.6')
 })
 
 async function phone(browser: Browser, baseURL: string | undefined, colorScheme: 'light' | 'dark' = 'light') {
@@ -82,7 +82,7 @@ async function phoneAgents(page: Page) {
   await page.goto('/demo?bot=1')
   await page.getByTestId('header-settings').tap()
   await page.getByTestId('settings-nav-agents').tap()
-  await expect(picker(page, 'default')).toHaveText('claude-opus-5-6')
+  await expect(picker(page, 'default')).toHaveText('Claude Opus 5.6')
 }
 
 test('phone: the same section, the picker in a bottom sheet', async ({ browser }, info) => {
@@ -92,8 +92,8 @@ test('phone: the same section, the picker in a bottom sheet', async ({ browser }
   expect(box!.width).toBeGreaterThan(390 - 2 * 16 - 40)
   await picker(page, 'support').tap()
   await expect(page.getByText('Modell wählen', { exact: true })).toBeVisible()
-  await page.getByRole('menuitem', { name: 'claude-haiku-5-5' }).tap()
-  await expect(picker(page, 'support')).toHaveText('claude-haiku-5-5')
+  await page.getByRole('menuitem', { name: 'Claude Haiku 5.5' }).tap()
+  await expect(picker(page, 'support')).toHaveText('Claude Haiku 5.5')
   await ctx.close()
 })
 
@@ -114,7 +114,7 @@ test('screenshots: desktop and phone, light and dark, next to the board', async 
     await page.screenshot({ path: `${dir}/board-desktop-${scheme}-${p}.png` })
     await page.getByTestId('header-settings').click()
     await page.getByTestId('settings-nav-agents').click()
-    await expect(picker(page, 'default')).toHaveText('claude-opus-5-6')
+    await expect(picker(page, 'default')).toHaveText('Claude Opus 5.6')
     await page.mouse.move(0, 0)
     await page.waitForTimeout(400)
     await page.screenshot({ path: `${dir}/agents-desktop-${scheme}-${p}.png` })
@@ -131,7 +131,7 @@ test('screenshots: desktop and phone, light and dark, next to the board', async 
     await ph.page.screenshot({ path: `${dir}/board-phone-${scheme}-${p}.png` })
     await ph.page.getByTestId('header-settings').tap()
     await ph.page.getByTestId('settings-nav-agents').tap()
-    await expect(picker(ph.page, 'default')).toHaveText('claude-opus-5-6')
+    await expect(picker(ph.page, 'default')).toHaveText('Claude Opus 5.6')
     await ph.page.waitForTimeout(400)
     await ph.page.screenshot({ path: `${dir}/agents-phone-${scheme}-${p}.png` })
     await picker(ph.page, 'support').tap()

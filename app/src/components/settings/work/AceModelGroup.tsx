@@ -1,7 +1,8 @@
 // Settings → AI account: whose AI Ace uses and which model. A change counts once Ace has answered with it.
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Check, CircleAlert, KeyRound, Sparkles } from 'lucide-react-native'
+import { Check, CircleAlert, KeyRound } from 'lucide-react-native'
+import { ModelPicker } from '@/components/ModelPicker'
 import { PasteCode } from '@/components/setup/StepAi'
 import { useSignIn } from '@/components/setup/use-sign-in'
 import { Button } from '@/components/ui/button'
@@ -10,8 +11,9 @@ import { Spinner } from '@/components/ui/spinner'
 import { Text } from '@/components/ui/text'
 import { boxPost, errorText, type AiStatus, type LoginFlow } from '@/lib/box-api'
 import { t } from '@/lib/i18n'
-import { modelName } from '@/lib/models'
+import { decodeChoice, encodeChoice } from '@/lib/models'
 import { showSettings } from '@/lib/nav'
+import { isWebDesktop as D } from '@/lib/web-input'
 import { OptionPicker } from '../OptionPicker'
 import { SettingRow, SettingsGroup } from '../parts'
 import { useBotName } from '../SystemBotSection'
@@ -44,6 +46,10 @@ export function AceModelGroup({ ai, onChange }: { ai: AiStatus; onChange: (ai?: 
   }
   const signIn = useSignIn('claude-ace', () => boxPost<LoginFlow>('ai/hermesLoginStart', {}), () => { onChange(); check() })
 
+  const pickModel = (value: string) => {
+    const next = decodeChoice(value)?.model
+    if (next && next !== model && provider && source !== 'none') use({ source, provider, model: next })
+  }
   const first = (id: string) => ai.defaultModels?.[id] ?? ai.models[id]?.[0]
   const pickAccess = (id: string) => {
     // Where the plan is not shared with the coding agents, Ace signs in himself.
@@ -65,7 +71,7 @@ export function AceModelGroup({ ai, onChange }: { ai: AiStatus; onChange: (ai?: 
       {!!signIn.problem && !signIn.flow && <Text className="p-4 text-sm text-destructive" accessibilityRole="alert">{signIn.problem}</Text>}
       {source !== 'none' && !!provider && (
         <SettingRow label={t('Modell')}>
-          <OptionPicker label={t('Modell')} options={[...new Set([...(model ? [model] : []), ...models])].map((id) => ({ id, name: modelName(id) }))} value={model ?? undefined} onChange={(next) => use({ source, provider, model: next })} icon={Sparkles} testID="ace-model" />
+          <ModelPicker wide={D} options={{ current: null, providers: [{ slug: provider, name: provider, models }] }} value={encodeChoice({ provider, model: model ?? '' })} onChange={pickModel} withDefault={false} fallbackLabel={model ?? t('Bitte wählen')} testID="ace-model" />
         </SettingRow>
       )}
       {source === 'none' && <Text className="p-4 text-sm text-muted-foreground">{options.length ? t('Wähle einen Zugang, damit {name} antworten kann.', { name: bot }) : t('Dafür braucht {name} einen API Schlüssel.', { name: bot })}</Text>}
