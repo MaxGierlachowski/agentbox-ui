@@ -6,10 +6,10 @@ import { allowPrivateConnections, usePrivateConnections } from '@/lib/private-co
 import { SettingRow, SettingsGroup } from '../parts'
 
 export function PrivateConnectionsGroup() {
-  const { data, error, old } = usePrivateConnections()
+  const { data, missing } = usePrivateConnections()
   const [busy, setBusy] = useState(false)
   // There from the start: arriving late it would push the rows below away from under a finger.
-  if (!data && (old || error)) return null
+  if (missing) return null
   const change = async (enabled: boolean) => {
     setBusy(true)
     await allowPrivateConnections(enabled)
