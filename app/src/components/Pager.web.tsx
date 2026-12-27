@@ -17,6 +17,8 @@ export const Pager = forwardRef<PagerHandle, Props>(function Pager({ initialPage
   const laidOut = useRef(false)
   const go = (i: number, animated: boolean) => {
     goal.current = i
+    // No scroll event follows when the scroller is already there.
+    if (!animated) { position.setValue(i); offset.setValue(0) }
     if (laidOut.current) scroller.current?.scrollTo({ x: i * width.current, animated })
   }
   const settle = useRef<ReturnType<typeof setTimeout>>(undefined)

@@ -317,7 +317,7 @@ export default function Home() {
         <AceWaiting label={t('Verbinde mit deiner Agentbox …')} />
       ) : <Offline />}
       {content && tab === 'board' && (
-        <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 }, shadow('lg')]} onPress={showNewChat}>
+        <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
           <Icon as={Plus} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text>
         </Button>
       )}

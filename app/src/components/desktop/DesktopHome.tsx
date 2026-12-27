@@ -33,10 +33,12 @@ import { DEFAULT_MODEL, decodeChoice } from '@/lib/models'
 import { ThreadPane } from '@/components/thread/ThreadPane'
 import { AgentPane } from '@/components/agents/AgentPane'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ChatPlace, useChatPlace } from '@/components/chat/ChatPlace'
+import { Ideas } from '@/components/chat/Ideas'
 import { QuickChat } from '@/components/chat/QuickChat'
 import { BoardBar, BoardColumns, cardMenu } from './BoardColumns'
 import { LabelPicker } from '@/components/places/Places'
-import { badgeCount, createChat, exitDemo, isQuick, sessionOf, setPrefs, toast, useStore, type Tab as TabId } from '@/lib/store'
+import { badgeCount, exitDemo, isQuick, sessionOf, setPrefs, toast, useStore, type Tab as TabId } from '@/lib/store'
 import { useTabs, type TabDef } from '@/lib/tabs'
 import { PluginTab } from '@/components/plugins/PluginTab'
 import { PluginDetail } from '@/components/plugins/PluginDetail'
@@ -115,7 +117,7 @@ function Header() {
       </Pressable>
       <View {...drag} className="flex-1 self-stretch" />
       <Button variant="ghost" size="icon-sm" className={cn(settings && 'bg-muted')} onPress={() => (settings ? closeSettings() : showSettings())} accessibilityLabel={t('Einstellungen')} accessibilityState={{ selected: settings }} testID="header-settings" ref={tourTarget('header-settings')} {...({ dataSet: { tip: `${t('Einstellungen')}  ⌘,` } } as object)}><Icon as={Settings} size={16} tone={settings ? 'foreground' : 'muted-foreground'} /></Button>
-      <Button size={D ? 'default' : 'sm'} className="ml-1" onPress={showNewChat} accessibilityHint="⌘N"><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>
+      <Button size={D ? 'default' : 'sm'} className="ml-1" onPress={showNewChat} accessibilityHint="⌘N" ref={tourTarget('new-chat')}><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>
     </View>
   )
 }
@@ -124,31 +126,36 @@ function NewChatDialog() {
   const [title, setTitle] = useState('')
   const [draft, setDraft] = useState(false)
   // ?compose=<text> (web) hands its text over like "Share → Agentbox" on the phone (lib/share.ts).
-  const [initial] = useState(() => { const d = takeSharedDraft(); return d?.text ? { text: d.text } : undefined })
+  const [initial, setInitial] = useState(() => { const d = takeSharedDraft(); return d?.text ? { text: d.text } : undefined })
   // The dialog unmounts when it closes: a choice made without sending is gone the next time (default again).
   const [model, setModel] = useState(DEFAULT_MODEL)
-  const [label, setLabel] = useState<string | null>(null)
+  const [text, setText] = useState('')
+  const place = useChatPlace()
   const models = useModelOptions()
   return (
     // The web UI's dialog: popover surface, hairline ring, 16 px padding, title 16 px medium.
     <View {...anim('dialog')} className={cn(DIALOG, 'w-[576px] max-w-full')} style={shadow('lg')}>
-      <DialogHeader title={t('Neuer Chat')} subtitle={t('Ace startet eine neue Session. Text, Bilder, Dateien oder eine Sprachnachricht.')} onClose={() => setOverlay(null)} />
-      <View className={cn('px-4 pt-3', !D && 'pb-3')}>
+      <DialogHeader title={t('Neuer Chat')} onClose={() => setOverlay(null)} />
+      <View className={cn('gap-3 px-4 pt-3', !D && 'pb-3')}>
+        <ChatPlace place={place} wide />
         <Input value={title} onChangeText={setTitle} placeholder={t('Titel (optional)')} className="min-h-9" />
       </View>
       <Composer
         autoFocus
         initial={initial}
         draftKey="new-chat"
-        ideas
+        onText={setText}
         placeholder={t('Worum geht es?')}
         onSend={async (msg) => {
-          const s = await createChat({ ...msg, title: title.trim() || undefined, draft, ...decodeChoice(model), ...(label ? { label } : {}) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
+          const s = await place.start({ ...msg, title: title.trim() || undefined, draft, ...decodeChoice(model) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
           if (!s) return false
           showThread(s.id)
         }}
       />
-      <View className="px-4 pt-1"><LabelPicker value={label} onChange={setLabel} /></View>
+      <View className="gap-3 px-4 pb-2 pt-1">
+        <Ideas text={text} onPick={(idea) => { setInitial({ text: idea.text }); place.pickIdea(idea.project) }} />
+        <LabelPicker project={place.project} value={place.label} onChange={place.pickLabel} />
+      </View>
       <View className="flex-row flex-wrap items-center gap-4 px-4 pb-4 pt-1">
         {models && <ModelPicker wide options={models} value={model} onChange={setModel} />}
         <View className="flex-row items-center gap-2">
