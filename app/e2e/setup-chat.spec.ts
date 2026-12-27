@@ -214,6 +214,13 @@ test('the autonomy from the address is asked once more before it is saved', asyn
   await expect(done(page, 'autonomy')).toContainText('Vorsichtig')
   await expect(step(page, 'accounts')).toBeVisible()
   expect(new URL(page.url()).searchParams.has('autonomy')).toBe(false)
+  // Confirming it also switches Ace on (a new box has him off).
+  await page.getByTestId('chat-skip').click()
+  await page.getByTestId('tour-skip').click()
+  await page.getByTestId('header-settings').click()
+  await page.getByTestId('settings-nav-bot').click()
+  await expect(page.getByTestId('bot-enabled')).toBeChecked()
+  await expect(page.getByTestId('bot-autonomy-cautious')).toHaveClass(/\bbg-muted\b/)
 
   await page.goto(`${CHAT}&autonomy=everything`)
   await expect(page.getByTestId('chat-dots')).toHaveAttribute('aria-valuemax', '6')
