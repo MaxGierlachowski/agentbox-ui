@@ -16,6 +16,18 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.32.0', date: '2026-12-27',
+    added: [
+      ['Neue Modelle wie Claude Opus 5.6 stehen in jeder Modellliste, mit Namen. Ältere sind eingeklappt.', 'New models such as Claude Opus 5.6 are in every model list, with their names. Older ones are folded away.'],
+      ['Auf deiner Agentbox sind die Coding Agents von Anfang an eingeschaltet.', 'On your Agentbox the coding agents are switched on from the start.'],
+    ],
+    fixed: [
+      ['Neue Projekte erscheinen sofort, ohne Neuladen.', 'New projects show up at once, without a reload.'],
+      ['Im Projektmenü ist jeder Name lesbar, der Ordner steht klein darunter.', 'Every name in the project menu is readable, with the folder in small type below it.'],
+      ['Ace ist nach der Einrichtung eingeschaltet, wenn du seine Selbstständigkeit bestätigst.', 'Ace is switched on after the setup once you confirm how independently he works.'],
+    ],
+  },
+  {
     version: '0.31.0', date: '2026-12-26',
     added: [
       ['Ace richtet deine Agentbox mit dir im Chat ein. Jeder Schritt kann warten.', 'Ace sets up your Agentbox with you in a chat. Every step can wait.'],
