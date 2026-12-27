@@ -2,11 +2,15 @@
 // event), the view's search and filters, which item or dialog is open, and the actions. Every action
 // answers with an undo id; the toast offers "Undo" for it.
 import { useSyncExternalStore } from 'react'
+import { router } from 'expo-router'
 import type { ActionResult, LibraryInventory, LibraryTarget, McpInput, McpRow, McpTestResult, SkillDetail, SkillRow, SyncPlan } from '@shared/library'
 import { api, ApiError } from './connection'
 import { toast, toastAction } from './store'
 import { onLibraryEvent } from './library-events'
+import type { FinderView } from '@/components/library/Finder'
+import type { FinderKind } from './finder'
 import { t } from './i18n'
+import { isWide, showTab } from './nav'
 
 export type Segment = 'skills' | 'mcps'
 export type Item = { kind: 'skill' | 'mcp'; name: string }
@@ -15,6 +19,8 @@ export type Dialog =
   | { kind: 'edit-skill'; name: string; target: string }
   | { kind: 'import-skill' }
   | { kind: 'add-mcp' }
+  /** On a box: its search for apps and skills. */
+  | { kind: 'find'; what: FinderKind; start?: FinderView }
   | { kind: 'edit-mcp'; name: string; target: string }
   | { kind: 'sync'; item: Item; source?: string; targets?: string[] }
 
@@ -45,6 +51,14 @@ export function useLibrary<T>(select: (s: State) => T): T {
 export const setLibrary = (patch: Partial<Pick<State, 'segment' | 'q' | 'target' | 'drift' | 'enabled' | 'open' | 'dialog'>>) => set(patch)
 /** The demo or a re-pairing: what the last backend showed must go. */
 export const resetLibrary = () => { inflight = null; set({ inv: null, loading: false, error: null, open: null, dialog: null }) }
+
+/** Opens the editor for a new skill in Skills & MCPs, from wherever. */
+export function writeSkill() {
+  showTab('library')
+  if (!isWide() && router.canGoBack()) router.dismissTo('/')
+  // The editor offers every target, so it needs to know them.
+  loadLibrary().then(() => set({ segment: 'skills', dialog: { kind: 'new-skill' } }))
+}
 
 let inflight: Promise<void> | null = null
 /** quiet: the live refresh after a `library` event (no spinner). */

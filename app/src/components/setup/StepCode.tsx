@@ -1,5 +1,5 @@
 // Where the owner's code is: sign in once at GitHub or GitLab, the box makes its key and adds it there by itself, then
-// the projects to bring are picked. Bitbucket has no such sign in: the owner adds the key there by hand.
+// the projects to bring are picked. They arrive one after the other (lib/clone-run.ts), nobody has to wait for them. Bitbucket has no such sign in: the owner adds the key there by hand.
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { Check, ExternalLink, GitBranch } from 'lucide-react-native'
@@ -7,15 +7,15 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
-import { errorText, boxPost, useBox, type Cli, type GitHost, type LoginFlow, type RemoteRepo, type Run, type Ssh } from '@/lib/box-api'
+import { errorText, boxPost, useBox, type Cli, type GitHost, type LoginFlow, type RemoteRepo, type Ssh } from '@/lib/box-api'
 import { loadSetup, saveSetup } from '@/lib/box-setup'
 import { copyText } from '@/lib/clipboard'
+import { arrived, forgetClone, repoName, startClone, useClone, type Clone } from '@/lib/clone-run'
 import { openExternal } from '@/lib/desktop'
 import { t } from '@/lib/i18n'
-import { loadPlaces } from '@/lib/store'
+import { toast } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Foot, Later, Loading, Mark, Pick, Problem, Progress, RISE, ROW, Title, toggle, type StepProps } from './kit'
-import { useRun } from './use-run'
 import { useSignIn } from './use-sign-in'
 
 const PROVIDERS = [
@@ -30,13 +30,18 @@ const SHOWN = 6
 export function StepCode({ onDone, onLater, action }: StepProps) {
   const clis = useBox<Cli[]>('clis/status')
   const ssh = useBox<Ssh>('ssh/status')
+  const clone = useClone()
+  // Brought and gone on from before: the step starts over.
+  const [past] = useState(clone && !clone.running && arrived(clone) === clone.repos.length ? clone : null)
   const [open, setOpen] = useState<Provider | null>(null)
+  const [problem, setProblem] = useState<string | null>(null)
   if (!clis.data || !ssh.data) return clis.error || ssh.error ? <Problem text={(clis.error || ssh.error)!} action={t('Nochmal versuchen')} onPress={() => { clis.reload(); ssh.reload() }} /> : <Loading />
   const cliOf = (p: Provider) => clis.data!.find((c) => c.id === p.cli)
   const connected = (p: Provider) => (p.cli ? !!cliOf(p)?.authed : ssh.data!.registered['bitbucket.org'])
-  const finish = async () => { await saveSetup({ completed: ['repos'] }); onDone() }
+  const finish = async () => { try { await saveSetup({ completed: ['repos'] }); onDone() } catch (e) { setProblem(errorText(e)) } }
   const refresh = async () => { await Promise.all([clis.reload(), ssh.reload()]); loadSetup() }
 
+  if (clone && clone !== past) return <Arriving clone={clone} problem={problem} onDone={finish} />
   if (open && connected(open)) return <Projects key={open.id} provider={open} user={cliOf(open)?.user ?? null} ssh={ssh.data} onSsh={ssh.setData} onBack={() => setOpen(null)} onDone={finish} action={action} />
   if (open?.cli) return <SignIn key={open.id} provider={open} cli={cliOf(open)} onDone={refresh} onReload={clis.reload} onBack={() => setOpen(null)} />
   if (open) return <Bitbucket ssh={ssh.data} onSsh={(s) => { ssh.setData(s); loadSetup() }} onBack={() => setOpen(null)} />
@@ -54,6 +59,29 @@ export function StepCode({ onDone, onLater, action }: StepProps) {
         )
       })}
       {any ? <Foot action={action ?? t('Weiter@@setup')} onPress={finish} onLater={onLater} /> : onLater && <View className="self-start"><Later onPress={onLater} /></View>}
+    </View>
+  )
+}
+
+/** The projects on their way, each with its own state. */
+function Arriving({ clone, problem, onDone }: { clone: Clone; problem: string | null; onDone: () => Promise<void> }) {
+  const { repos, running } = clone
+  const [busy, setBusy] = useState(false)
+  const failed = repos.filter((r) => r.state === 'failed')
+  const finish = async () => { setBusy(true); await onDone(); setBusy(false) }
+  // Whoever waited for them goes on by themselves.
+  useEffect(() => { if (!running && !failed.length) finish().then(forgetClone) }, [running])
+  const again = () => startClone(failed.map((r) => r.url)).catch((e) => toast(errorText(e), 'error'))
+  return (
+    <View className="gap-3" testID="git-arriving">
+      <Text className="text-sm font-medium">{t('{done} von {total} fertig', { done: arrived(clone), total: repos.length })}</Text>
+      <Progress lines={repos.map((r) => ({ text: r.name, done: r.state === 'done', state: r.state }))} />
+      {!running && !!failed.length && <Problem text={t('{names} ist nicht angekommen. Versuch es noch einmal, oder mach ohne weiter.', { names: failed.map((r) => r.name).join(', ') })} action={t('Nochmal versuchen')} onPress={again} />}
+      {!!problem && <Problem text={problem} />}
+      <View className="flex-row flex-wrap items-center gap-2">
+        <Foot action={t('Weiter@@setup')} busy={busy} onPress={finish} hint={running ? t('Der Rest kommt von selbst nach.') : undefined} />
+        {!running && !!failed.length && <Button variant="ghost" onPress={forgetClone}><Text className="text-muted-foreground">{t('Andere Projekte wählen')}</Text></Button>}
+      </View>
     </View>
   )
 }
@@ -144,7 +172,6 @@ function Projects({ provider, user, ssh, onSsh, onBack, onDone, action }: { prov
   const [picked, setPicked] = useState<string[]>([])
   const [added, setAdded] = useState<string[]>([])
   const [filter, setFilter] = useState('')
-  const [run, setRun] = useState<{ id: string; urls: string[] } | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const hasKey = ssh.registered[provider.host]
@@ -154,23 +181,13 @@ function Projects({ provider, user, ssh, onSsh, onBack, onDone, action }: { prov
     try { await boxPost('ssh/generate'); onSsh(await boxPost<Ssh>('ssh/register', { host })) } catch (e) { setProblem(errorText(e)) }
   }
   useEffect(() => { if (host && !hasKey) addKey() }, [])
-  const finish = async () => { setBusy(true); try { await onDone() } catch (e) { setProblem(errorText(e)); setBusy(false) } }
-  useRun(run?.id ?? null, async (r) => {
-    // They are projects of the board now, also when only some of them arrived.
-    await Promise.all([repos.reload(), local.reload(), loadPlaces()])
-    setRun(null)
-    if (r.status === 'succeeded') { finish(); return }
-    setBusy(false)
-    setProblem(t('Nicht alle Projekte sind angekommen. Versuch es noch einmal, oder mach ohne sie weiter.'))
-  })
+  const finish = async () => { setBusy(true); await onDone(); setBusy(false) }
   const bring = async () => {
     if (!picked.length) { finish(); return }
     setBusy(true)
     setProblem(null)
-    try { setRun({ id: (await boxPost<Run>('repos/clone', { repos: picked })).id, urls: picked }) } catch (e) { setProblem(errorText(e)); setBusy(false) }
+    try { await startClone(picked) } catch (e) { setProblem(errorText(e)); setBusy(false) }
   }
-  const short = (url: string) => url.replace(/^.*[:/]([^/]+\/[^/]+?)(\.git)?$/, '$1')
-  if (run) return <Progress lines={run.urls.map((u) => ({ text: t('{name} kommt auf deine Agentbox', { name: short(u) }), done: false }))} />
 
   const here = (local.data ?? []).filter((r) => r.host === provider.host).map((r) => r.fullName)
   const all = [...(repos.data ?? [])].sort((a, b) => (b.pushedAt ?? '').localeCompare(a.pushedAt ?? ''))
@@ -195,7 +212,7 @@ function Projects({ provider, user, ssh, onSsh, onBack, onDone, action }: { prov
         <>
           <View className="flex-row gap-2"><Input className="min-w-0 flex-1" value={filter} onChangeText={setFilter} onSubmitEditing={add} autoCapitalize="none" autoCorrect={false} placeholder="git@bitbucket.org:team/app.git" accessibilityLabel={t('Adresse des Projekts')} testID="git-address" /><Button variant="outline" disabled={!bitbucketUrl(filter)} onPress={add} testID="git-add"><Text>{t('Hinzufügen')}</Text></Button></View>
           {here.map((name) => <Pick key={name} on disabled onPress={() => {}} title={name} note={t('Schon auf deiner Agentbox')} />)}
-          {added.filter((u) => !here.includes(short(u))).map((u) => <Pick key={u} on={picked.includes(u)} onPress={() => setPicked(toggle(picked, u))} title={short(u)} />)}
+          {added.filter((u) => !here.includes(repoName(u))).map((u) => <Pick key={u} on={picked.includes(u)} onPress={() => setPicked(toggle(picked, u))} title={repoName(u)} />)}
         </>
       )}
       {!!problem && <Problem text={problem} action={hasKey ? undefined : t('Schlüssel nochmal hinterlegen')} onPress={addKey} />}

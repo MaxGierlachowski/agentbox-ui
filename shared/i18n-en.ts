@@ -1,11 +1,13 @@
 // English translations of the UI strings. The German source strings are the keys (used by web and mobile).
 
+import { FINDER } from './i18n/finder.ts'
 import { SETTINGS } from './i18n/settings.ts'
 import { SETUP } from './i18n/setup.ts'
 import { SUGGESTIONS } from './i18n/suggestions.ts'
 import { WORK } from './i18n/work.ts'
 
 export const EN: Record<string, string> = {
+  ...FINDER,
   ...SETTINGS,
   ...SETUP,
   ...WORK,
@@ -260,7 +262,6 @@ export const EN: Record<string, string> = {
   'Verbindung vergessen': 'Forget connection',
   'Verbindungsstatus': 'Connection status',
   'Verschieben fehlgeschlagen: {err}': 'Move failed: {err}',
-  'Was soll Ace tun?': 'What should Ace do?',
   'Wartet auf Freigabe: {what} – Ace oder du entscheidest': 'Waiting for permission: {what} – Ace or you decide',
   'Ziel: {goal}': 'Goal: {goal}',
   'Account {a}': 'Account {a}',
@@ -1445,7 +1446,11 @@ export const EN: Record<string, string> = {
   "Nur wenn es|wirklich zählt.": "Only when it|really matters.",
   "Start|klar.": "All|set.",
   "Agentbox erledigt Aufgaben für dich und meldet sich, wenn es dich braucht.": "Agentbox gets things done for you and checks in when it needs you.",
-  "Daraus wird eine Karte. Dein Assistent kümmert sich.": "It becomes a card. Your assistant takes care of it.",
+  "Jede Aufgabe ist eine Karte auf deinem Board. Die Spalte zeigt, wie weit sie ist.": "Every task is a card on your board. Its column shows how far it is.",
+  "Noch nicht angefangen.": "Not started yet.",
+  "Dein Assistent arbeitet daran.": "Your assistant is working on it.",
+  "Er braucht eine Antwort von dir.": "It needs an answer from you.",
+  "Das Ergebnis liegt in der Karte.": "The result is in the card.",
   "Labels sortieren deine Karten. Reisen, Haushalt, Familie.": "Labels sort your cards. Travel, household, family.",
   "Fertig, Frage oder Freigabe. Sonst bleibt es still.": "Done, a question or an approval. Otherwise it stays quiet.",
   "Freitag, 2 Personen": "Friday, 2 people",

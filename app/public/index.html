@@ -20,6 +20,8 @@
     <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
     <meta name="color-scheme" content="light dark" />
+    <!-- The introduction and the talk with Ace are dark on every device, from the first moment on (app/src/lib/theme-mode.web.ts). -->
+    <script>if (/\/(setup|onboarding)\/?$/.test(location.pathname)) document.documentElement.classList.add('dark')</script>
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Agentbox" />
@@ -32,6 +34,9 @@
       #root { display: flex; height: 100%; flex: 1; }
       /* The logo until the first render, only when loading takes a moment. React replaces it. */
       #start { margin: auto; width: 56px; height: 56px; opacity: 0; animation: start 1.6s ease-in-out .4s infinite alternate; }
+      /* On the way to Ace it is his sphere (npm run onboarding:scene draws it), at once. */
+      html.dark { background: #09090b; color-scheme: dark; }
+      html.dark #start { object-position: -999px; background: url(ace.svg) center / contain; width: 120px; height: 120px; opacity: 1; animation: none; }
       @keyframes start { 25%, 50% { opacity: 1; } to { opacity: .45; } }
     </style>
   </head>

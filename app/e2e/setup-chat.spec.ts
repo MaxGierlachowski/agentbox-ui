@@ -21,10 +21,12 @@ async function signIn(page: Page) {
 
 test.beforeEach(({ context }) => context.route('https://auth.example.com/**', (r) => r.fulfill({ body: 'sign in' })))
 
-const ROLES = { developer: 'webshop', finance: 'Rechnungen', 'founder-ops': 'Wettbewerber', support: 'Antwort', 'designer-marketer': 'Beiträge', personal: 'Abendessen' }
+const choose = async (page: Page, picker: string, name: string) => { await page.getByTestId(picker).click(); await page.getByRole('menuitem', { name, exact: true }).click() }
+
+const ROLES = ['developer', 'finance', 'founder-ops', 'support', 'designer-marketer', 'personal']
 for (const [form, viewport] of Object.entries(FORMS)) {
-  for (const [role, task] of Object.entries(ROLES)) {
-    test(`${form}: ${role} from the first question to the first task`, async ({ page }) => {
+  for (const role of ROLES) {
+    test(`${form}: ${role} from the first question to the board`, async ({ page }) => {
       test.setTimeout(90_000)
       await page.setViewportSize(viewport)
       await page.goto(CHAT)
@@ -36,6 +38,9 @@ for (const [form, viewport] of Object.entries(FORMS)) {
       await page.getByTestId(`role-${role}`).click()
       await shot(page, `${form}-${role}-2-you`)
       await go(page, 'you')
+      await page.getByTestId('autonomy-normal').click()
+      await shot(page, `${form}-${role}-2-autonomy`)
+      await go(page, 'autonomy')
 
       if (role === 'developer') {
         await page.getByTestId('git-github').click()
@@ -47,19 +52,23 @@ for (const [form, viewport] of Object.entries(FORMS)) {
         await go(page, 'repos')
         await expect(done(page, 'repos')).toContainText('mara/webshop', { timeout: 15_000 })
       } else {
-        await page.getByTestId('app-open-google').click()
+        await page.getByTestId('found-mcp.gmail').getByRole('button').first().click()
+        await page.getByTestId('entry-website').click()
+        await page.getByTestId('website-open').click()
         await shot(page, `${form}-${role}-3-apps`)
-        await page.getByTestId('app-signed-in-google').click()
+        await page.getByTestId('website-done').click()
         await go(page, 'accounts')
         await expect(done(page, 'accounts')).toContainText('Im Browser deiner Agentbox angemeldet')
       }
 
-      await expect(step(page, 'toolkit').getByRole('checkbox').first()).toBeChecked()
-      const skill = await step(page, 'toolkit').getByRole('checkbox').first().innerText().then((x) => x.split('\n')[0])
+      if (role === 'developer') await expect(page.getByTestId('skills-reading')).toHaveCount(0, { timeout: 15_000 })
+      await expect(step(page, 'toolkit').getByRole('checkbox', { checked: true }).first()).toBeVisible()
+      const skill = { developer: 'Code Review', finance: 'Tabellen', 'founder-ops': 'Wettbewerber', support: 'Freundliche Antworten', 'designer-marketer': 'Redaktionsplan', personal: 'Reisen planen' }[role]!
       await shot(page, `${form}-${role}-5-skills`)
       await go(page, 'toolkit')
       await expect(step(page, 'routines')).toBeVisible({ timeout: 15_000 })
-      await page.getByTestId('routine-time-0').fill('7:15')
+      await choose(page, 'routine-0-hour', '07')
+      await choose(page, 'routine-0-minute', '15')
       await shot(page, `${form}-${role}-6-routines`)
       await go(page, 'routines')
 
@@ -71,12 +80,13 @@ for (const [form, viewport] of Object.entries(FORMS)) {
 
       await expect(page.getByTestId('chat-summary')).toBeVisible()
       await expect(page.getByText(/auf deinem Board/i)).toHaveCount(0)
+      await expect(page.getByTestId('chat-input')).toHaveCount(0)
+      await expect(page.getByTestId('setup').getByRole('button')).toHaveCount(1)
       await expect(page.getByTestId('chat-announce')).toContainText('studio ist eingerichtet.')
       await expect(page.getByTestId('summary-toolkit')).toContainText(skill)
       await expect(page.getByTestId('summary-routines')).toContainText('um 07:15')
-      await expect(page.getByTestId('first-task-0')).toContainText(task)
       await shot(page, `${form}-${role}-8-end`)
-      await page.getByTestId('first-task-0').click()
+      await page.getByTestId('chat-board').click()
       await expect(page.getByTestId('setup')).toHaveCount(0)
       await expect(page.getByText('Überspringen').first()).toBeVisible() // the tab tour
     })
@@ -109,6 +119,7 @@ test('without an AI every other step works, and Ace says what is missing', async
   await page.getByTestId('chat-input').fill('Ich bin Mara und mache die Buchhaltung')
   await page.getByTestId('chat-input').press('Enter')
   await expect(done(page, 'you')).toContainText('Mara, Finanzen')
+  await later(page, 'autonomy')
   await expect(step(page, 'accounts')).toBeVisible()
   await page.getByTestId('chat-input').fill('später')
   await page.getByTestId('chat-input').press('Enter')
@@ -119,8 +130,7 @@ test('without an AI every other step works, and Ace says what is missing', async
   await later(page, 'devices')
   await expect(page.getByTestId('chat-summary')).toBeFocused()
   await expect(page.getByTestId('summary-routines')).toContainText('Im Moment keine Routinen')
-  await expect(page.getByTestId('summary-ai')).toHaveText('KIWartet auf deinem Board')
-  await expect(page.getByTestId('first-task-0')).toHaveCount(0)
+  await expect(page.getByTestId('summary-ai')).toHaveText('KISpäter, wartet als Karte')
   await page.getByTestId('chat-board').click()
   await expect(page.getByTestId('setup-cards').getByRole('button')).toHaveCount(5) // ai, accounts, soul, browser, devices
 })
@@ -184,6 +194,7 @@ test('what was left for later or done can be changed in the chat', async ({ page
   await page.getByTestId('role-developer').click()
   await go(page, 'you')
   await expect(done(page, 'you')).toContainText('Software')
+  await later(page, 'autonomy')
   await expect(step(page, 'repos')).toBeVisible()
 })
 
@@ -192,6 +203,7 @@ test('Bitbucket: the owner adds the key and checks it', async ({ page }) => {
   await later(page, 'ai')
   await page.getByTestId('role-developer').click()
   await go(page, 'you')
+  await later(page, 'autonomy')
   await page.getByTestId('git-bitbucket').click()
   await expect(page.getByTestId('git-key')).toContainText('ssh-ed25519')
   await page.getByTestId('git-check').click()
@@ -201,29 +213,160 @@ test('Bitbucket: the owner adds the key and checks it', async ({ page }) => {
   await expect(done(page, 'repos')).toContainText('Bitbucket, team/app', { timeout: 15_000 })
 })
 
-test('the autonomy from the address is asked once more before it is saved', async ({ page }) => {
-  const calls = () => page.evaluate(() => (globalThis as unknown as { __hkDemo?: { requests: string[] } }).__hkDemo?.requests.filter((r) => r === 'PUT /api/settings').length)
+const asDeveloper = async (page: Page, address = `${CHAT}&autonomy=normal`) => {
+  await page.goto(address)
+  await later(page, 'ai')
+  await page.getByTestId('role-developer').click()
+  await go(page, 'you')
+  await page.getByTestId('git-github').click()
+  await expect(page.getByText('Eigener Schlüssel dieser Agentbox bei GitHub hinterlegt')).toBeVisible({ timeout: 15_000 })
+}
+
+test('what the introduction asked about Ace counts at once and is not asked again', async ({ page }) => {
   await page.goto(`${CHAT}&autonomy=full`)
   await later(page, 'ai')
   await page.getByTestId('role-personal').click()
   await go(page, 'you')
+  await expect(step(page, 'accounts')).toBeVisible()
+  await expect(done(page, 'autonomy')).toContainText('Was Ace allein darf: Voll')
+  await expect(step(page, 'autonomy')).toHaveCount(0)
+  expect(new URL(page.url()).searchParams.has('autonomy')).toBe(false)
+  await page.getByTestId('chat-change-autonomy').click()
   await expect(page.getByTestId('autonomy-full')).toHaveAttribute('aria-selected', 'true')
-  expect(await calls() ?? 0).toBe(0)
+  await expect(page.getByTestId('autonomy-means')).toContainText('Startet Aufgaben')
   await page.getByTestId('autonomy-cautious').click()
+  // The frame ends with its last button.
+  const [frame, last] = await Promise.all([page.getByTestId('autonomy-full').locator('..').boundingBox(), page.getByTestId('autonomy-full').boundingBox()])
+  expect(Math.abs(frame!.x + frame!.width - last!.x - last!.width)).toBeLessThanOrEqual(1)
   await go(page, 'autonomy')
   await expect(done(page, 'autonomy')).toContainText('Vorsichtig')
-  await expect(step(page, 'accounts')).toBeVisible()
-  expect(new URL(page.url()).searchParams.has('autonomy')).toBe(false)
-  // Confirming it also switches Ace on (a new box has him off).
+  // Ace is on from then (a new box has him off).
   await page.getByTestId('chat-skip').click()
   await page.getByTestId('tour-skip').click()
   await page.getByTestId('header-settings').click()
   await page.getByTestId('settings-nav-bot').click()
   await expect(page.getByTestId('bot-enabled')).toBeChecked()
   await expect(page.getByTestId('bot-autonomy-cautious')).toHaveClass(/\bbg-muted\b/)
+})
 
+test('without an answer, or with one nobody knows, the chat asks', async ({ page }) => {
   await page.goto(`${CHAT}&autonomy=everything`)
-  await expect(page.getByTestId('chat-dots')).toHaveAttribute('aria-valuemax', '6')
+  await expect(page.getByTestId('chat-dots')).toHaveAttribute('aria-valuemax', '7')
+  await later(page, 'ai')
+  await page.getByTestId('role-personal').click()
+  await go(page, 'you')
+  await expect(step(page, 'autonomy')).toBeVisible()
+})
+
+test('the next question comes at once, Ace gives his first answer meanwhile', async ({ page }) => {
+  await page.goto(CHAT)
+  const popup = page.waitForEvent('popup')
+  await page.getByTestId('ai-plan').click()
+  await (await popup).close()
+  await page.getByTestId('ai-code-input').fill('good-code')
+  await page.getByTestId('ai-code-send').click()
+  await expect(done(page, 'ai')).toContainText('Ace meldet sich gleich', { timeout: 5_000 })
+  await expect(step(page, 'you')).toBeVisible({ timeout: 5_000 })
+  await expect(done(page, 'ai')).toContainText('Ace denkt mit', { timeout: 15_000 })
+})
+
+test('six repositories arrive one by one, and each gets its own skills', async ({ page }) => {
+  test.setTimeout(60_000)
+  await asDeveloper(page)
+  const names = ['webshop', 'website', 'notes', 'api', 'server', 'reports']
+  for (const name of names) await page.getByTestId(`repo-${name}`).click()
+  await go(page, 'repos')
+  const arriving = page.getByTestId('git-arriving')
+  await expect(arriving).toContainText(/[1-5] von 6 fertig/, { timeout: 10_000 })
+  await shot(page, 'arriving')
+  await go(page, 'repos') // nobody has to wait
+  await expect(done(page, 'repos')).toContainText(/von 6 fertig/)
+  await expect(page.getByTestId('skills-reading')).toBeVisible()
+  await shot(page, 'skills-reading')
+  await expect(page.getByTestId('skills-reading')).toHaveCount(0, { timeout: 25_000 })
+  await expect(done(page, 'repos')).toContainText('mara/webshop')
+
+  const cell = (repo: string, skill: string) => page.getByTestId(`skill-${repo}-${skill}`)
+  await expect(cell('webshop', 'frontend')).toBeChecked()
+  await expect(cell('server', 'frontend')).not.toBeChecked()
+  await cell('server', 'frontend').click()
+  const all = page.getByTestId('skill-all-code-review')
+  await expect(all).toHaveAttribute('aria-checked', 'mixed')
+  await all.click()
+  await expect(cell('notes', 'code-review')).toBeChecked()
+  await cell('notes', 'code-review').click()
+  await shot(page, 'skills-table')
+  await go(page, 'toolkit')
+  await expect(step(page, 'routines')).toBeVisible()
+  await expect(done(page, 'toolkit')).toContainText('Code Review')
+  // What was saved comes back.
+  await page.getByTestId('chat-change-toolkit').click()
+  await expect(cell('server', 'frontend')).toBeChecked()
+  await expect(cell('notes', 'code-review')).not.toBeChecked()
+  await expect(cell('api', 'code-review')).toBeChecked()
+})
+
+test('on a phone one repository comes after the other', async ({ page }) => {
+  await page.setViewportSize(FORMS.phone)
+  await asDeveloper(page)
+  for (const name of ['webshop', 'server']) await page.getByTestId(`repo-${name}`).click()
+  await go(page, 'repos')
+  await expect(page.getByTestId('skill-tab-server')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByTestId('skills-reading')).toHaveCount(0, { timeout: 15_000 })
+  await page.getByTestId('skills-next').click()
+  await expect(page.getByTestId('skill-tab-webshop')).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('skill-frontend')).toBeChecked()
+  await shot(page, 'phone-skills')
+  await page.getByTestId('skills-next').click()
+  await expect(page.getByTestId('skill-docker')).toContainText('Nicht geprüft')
+  await expect(page.getByTestId('skill-frontend')).not.toBeChecked()
+  await page.getByTestId('skill-all-frontend').click()
+  await expect(page.getByTestId('skill-frontend')).toBeChecked()
+  await go(page, 'toolkit')
+  await expect(step(page, 'routines')).toBeVisible()
+})
+
+test('days and time of a routine are picked, not typed', async ({ page }) => {
+  await page.goto(`${CHAT}&autonomy=off`)
+  await later(page, 'ai')
+  await page.getByTestId('role-founder-ops').click()
+  await go(page, 'you')
+  await expect(done(page, 'autonomy')).toContainText('Ace macht nichts von selbst')
+  await later(page, 'accounts')
+  await later(page, 'toolkit')
+  // Mondays and Wednesdays at 8:30
+  await choose(page, 'routine-0-repeat', 'Bestimmte Tage')
+  await expect(page.getByTestId('routine-0-day-1')).toBeChecked()
+  await page.getByTestId('routine-0-day-3').click()
+  await choose(page, 'routine-0-hour', '08')
+  // Sundays at 9:00
+  await page.getByTestId('routine-switch-1').click()
+  await page.getByTestId('routine-1-day-0').click()
+  await page.getByTestId('routine-1-day-5').click()
+  await choose(page, 'routine-1-hour', '09')
+  await shot(page, 'routines')
+  await go(page, 'routines')
+  await expect(done(page, 'routines')).toContainText('Morgenüberblick, Mo, Mi um 08:30')
+  await expect(done(page, 'routines')).toContainText('Wochenrückblick, So um 09:00')
+  await page.getByTestId('chat-change-routines').click()
+  await page.getByTestId('routine-1-day-0').click()
+  await expect(step(page, 'routines').getByTestId('step-action')).toBeDisabled()
+})
+
+test('dark from the first moment to the board, whatever the device prefers', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  const dark = () => page.evaluate(() => document.documentElement.classList.contains('dark'))
+  // Before the app has loaded: the page itself.
+  await page.route('**/*.js', (route) => route.abort())
+  await page.goto('/setup')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgb(9, 9, 11)')
+  await page.unroute('**/*.js')
+  await page.goto(CHAT)
+  await expect(step(page, 'ai')).toBeVisible()
+  expect(await dark()).toBe(true)
+  await page.getByTestId('chat-skip').click()
+  await expect(page.getByTestId('board-columns')).toBeVisible()
+  expect(await dark()).toBe(false)
 })
 
 test('the keyboard and a screen reader follow to the next step', async ({ page }) => {

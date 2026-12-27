@@ -28,6 +28,7 @@ import { MenuHost } from '@/components/MenuHost'
 import { SnoozeHost } from '@/components/snooze/Snooze'
 import { SetupHost } from '@/components/setup/SetupCards'
 import { ItemActionsHost } from '@/components/archive/Archive'
+import { SuggestionSetupHost } from '@/components/chat/SuggestionPost'
 import { ErrorView } from '@/components/ErrorBoundary'
 import { AnalyticsConsent } from '@/components/AnalyticsConsent'
 import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
@@ -127,6 +128,7 @@ export default function RootLayout() {
               {/* Here, not on the home screen: the tablet's tabs and its settings screens open menus too. */}
               <MenuHost />
               <ItemActionsHost />
+              <SuggestionSetupHost />
               <SetupHost />
               <Toast />
               <NewVersionHint />

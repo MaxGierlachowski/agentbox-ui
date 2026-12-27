@@ -1,6 +1,7 @@
 // Ace's suggestions of the first two weeks (ADR 0050) against the demo backend (/demo?bot=suggest). With SHOTS_DIR set
 // the last test writes $SHOTS_DIR/<scheme>-<form>-<view>.png (desktop and phone, light and dark).
 import { expect, test, type Page } from '@playwright/test'
+import APP from '../version.json' with { type: 'json' }
 
 const FIXED = new Date('2026-12-14T10:20:00+01:00')
 const INTRO = 'sysbot:demo-intro'
@@ -19,9 +20,30 @@ test('a suggestion: what, why and three answers; no rating', async ({ page }) =>
   await expect(offer).toContainText('Aufgefallen bei')
   await expect(page.getByTestId(`bot-up-${OFFER}`)).toHaveCount(0)
   for (const label of ['Einrichten', 'Später', 'Nein']) await expect(offer.getByRole('button', { name: label, exact: true })).toBeVisible()
-  await offer.getByTestId('suggestion-setup').click()
-  await expect(page).not.toHaveURL(/thread/)
 })
+
+for (const [form, viewport] of Object.entries({ desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } })) {
+  test(`${form}: "Einrichten" opens exactly that app; the post is answered once it is connected`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    // With the real clock, the demo's install runs by it; its sign in page leads nowhere and is closed again.
+    page.context().on('page', (tab) => { tab.close().catch(() => {}) })
+    await page.goto(`/demo?bot=suggest&tab=chat&backend=${APP.version}`)
+    await row(page, OFFER).getByTestId('suggestion-setup').click()
+    const finder = page.getByTestId('finder-mcps')
+    await expect(finder).toContainText('Fehler deiner Software finden')
+    await finder.getByText('Fehler deiner Software finden').click()
+    // Closed without setting it up: the suggestion stays open, and no click in the dialog opened the post's thread.
+    await page.getByTestId('panel-close').click()
+    await expect(page.getByTestId('bot-note')).toHaveCount(0)
+    await row(page, OFFER).getByTestId('suggestion-setup').click()
+    await finder.getByTestId('entry-action').click()
+    await expect(finder.getByTestId('entry-connected')).toBeVisible({ timeout: 15_000 })
+    if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/light-${form}-setup.png` })
+    await page.getByTestId('panel-close').click()
+    await expect(row(page, OFFER).getByTestId('suggestion-setup')).toHaveCount(0)
+    await expect(page.getByTestId('bot-note')).toHaveCount(0)
+  })
+}
 
 test('later and no', async ({ page }) => {
   await open(page)

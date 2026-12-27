@@ -7,10 +7,15 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import ts from 'typescript'
+import { spherePaths } from '../../shared/ace/sphere.ts'
 
 const require = createRequire(import.meta.url)
 const ace = path.resolve(import.meta.dirname, '..', '..', 'shared', 'ace')
 export const OUT = path.resolve(import.meta.dirname, '..', 'src', 'components', 'onboarding', 'scene-doc.ts')
+
+/** Ace's sphere as a picture, for the web page before the app has loaded (public/index.html). */
+export const PICTURE = path.resolve(import.meta.dirname, '..', 'public', 'ace.svg')
+export const picture = () => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">${spherePaths(120, 'dark').map((p) => `<path fill="${p.color}" fill-opacity="${p.opacity}" d="${p.d}"/>`).join('')}</svg>\n`
 
 /** One file as a plain script: no types, no imports, no exports. */
 function script(name) {
@@ -27,5 +32,6 @@ export function build() {
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   fs.writeFileSync(OUT, build())
+  fs.writeFileSync(PICTURE, picture())
   console.log(`onboarding scene → ${path.relative(process.cwd(), OUT)}`)
 }
