@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { agentIcon } from '@/lib/agents'
+import { modelName } from '@/lib/models'
 import { LimitBadge } from './LimitIndicator'
 import { SnoozeBadge } from './snooze/Snooze'
 import { ArchivedBadge } from './archive/Archive'
@@ -70,9 +71,9 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
       <ArchivedBadge s={s} />
       {/* A draft pinned to a model (new-chat picker): the model it will start with, on its own line (cards are narrow). */}
       {s.draft && !!s.model && (
-        <View className="flex-row items-center gap-1" accessibilityLabel={`${t('Modell')}: ${s.model}`}>
+        <View className="flex-row items-center gap-1" accessibilityLabel={`${t('Modell')}: ${modelName(s.model)}`}>
           <Icon as={Cpu} size={ICON} tone="muted-foreground" />
-          <Text className={cn(META, 'shrink')} numberOfLines={1} testID="draft-model">{s.model}</Text>
+          <Text className={cn(META, 'shrink')} numberOfLines={1} testID="draft-model">{modelName(s.model)}</Text>
         </View>
       )}
       <View className="flex-row items-center gap-2">

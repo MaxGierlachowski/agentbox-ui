@@ -15,7 +15,7 @@ async function openAgents(page: Page) {
   await page.goto('/demo?bot=1')
   await page.getByTestId('header-settings').click()
   await page.getByTestId('settings-nav-agents').click()
-  await expect(page.getByTestId('agent-model-default').locator('visible=true')).toHaveText('claude-opus-5-6')
+  await expect(page.getByTestId('agent-model-default').locator('visible=true')).toHaveText('Claude Opus 5.6')
 }
 async function menu(page: Page, name: string, item: string) {
   await more(page, name).click()
@@ -66,11 +66,11 @@ test('create a profile with a model, rename it, change its description, undo the
   await page.getByTestId('agents-new-name').fill('writer')
   await page.getByTestId('agents-new-description').fill('Schreibt Blogposts')
   await page.getByTestId('agents-new-model').locator('visible=true').click()
-  await page.getByRole('menuitem', { name: 'claude-sonnet-5-5' }).click()
+  await page.getByRole('menuitem', { name: 'Claude Sonnet 5.5' }).click()
   await page.getByTestId('agents-new-create').click()
   await expect(change(page)).toContainText('Profil writer angelegt')
   await expect(row(page, 'writer')).toContainText('Schreibt Blogposts')
-  await expect(page.getByTestId('agent-model-writer').locator('visible=true')).toHaveText('claude-sonnet-5-5')
+  await expect(page.getByTestId('agent-model-writer').locator('visible=true')).toHaveText('Claude Sonnet 5.5')
 
   await menu(page, 'writer', 'Umbenennen')
   await page.getByTestId('agent-rename-input').fill('author')
@@ -120,7 +120,7 @@ async function phoneAgents(page: Page) {
   await page.goto('/demo?bot=1')
   await page.getByTestId('header-settings').tap()
   await page.getByTestId('settings-nav-agents').tap()
-  await expect(page.getByTestId('agent-model-default').locator('visible=true')).toHaveText('claude-opus-5-6')
+  await expect(page.getByTestId('agent-model-default').locator('visible=true')).toHaveText('Claude Opus 5.6')
 }
 
 test('phone: the row actions in a bottom sheet, the SOUL editor inline', async ({ browser }, info) => {
