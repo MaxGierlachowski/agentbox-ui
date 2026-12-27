@@ -36,9 +36,9 @@ import { SkillEditor } from './SkillEditor'
 import { McpForm } from './McpForm'
 import { SyncDialog } from './SyncDialog'
 import { ImportDialog } from './ImportDialog'
-import { PrivateConnections } from './PrivateConnections'
 import { FinderDialog } from './Finder'
 import { STATE, StateMark } from './finder-parts'
+import { PrivateConnections } from './PrivateConnections'
 
 type Row = SkillRow | McpRow
 
