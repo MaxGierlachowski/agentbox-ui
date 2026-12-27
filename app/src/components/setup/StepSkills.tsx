@@ -2,8 +2,9 @@
 // comes along. The box installs them while the owner goes on.
 import { useEffect, useRef, useState } from 'react'
 import { useWindowDimensions, View } from 'react-native'
-import { Text } from '@/components/ui/text'
+import { FinderDialog } from '@/components/library/Finder'
 import { Button } from '@/components/ui/button'
+import { Text } from '@/components/ui/text'
 import { boxPost, errorText, useBox, type Selection, type ToolkitState } from '@/lib/box-api'
 import { loadSetup, saveSetup, useSetup } from '@/lib/box-setup'
 import { t } from '@/lib/i18n'
@@ -20,6 +21,8 @@ export function StepSkills(props: StepProps) {
   const suggested = useSuggestion().data
   const known = useBox<ToolkitState>('toolkit/get').data
   const [columns, setColumns] = useState(0)
+  const [finding, setFinding] = useState(false)
+  const [changes, setChanges] = useState(0)
   const before = async () => {
     if (!suggested || !known) return
     const base = baseOf(suggested)
@@ -29,7 +32,12 @@ export function StepSkills(props: StepProps) {
     if (add.length) await boxPost('toolkit/apply', { add })
   }
   const saved = async () => { await saveSetup({ completed: ['toolkit'] }).catch(() => {}); onDone() }
-  const content = <SkillTable onSaved={saved} onLater={onLater} action={action} before={before} onColumns={setColumns} fallback={<SkillList {...props} />} />
+  const content = (
+    <>
+      <SkillTable onSaved={saved} onLater={onLater} onFindMore={() => setFinding(true)} changes={changes} action={action} before={before} onColumns={setColumns} fallback={<SkillList {...props} />} />
+      {finding && <FinderDialog kind="skills" onChanged={() => setChanges((n) => n + 1)} onClose={() => setFinding(false)} />}
+    </>
+  )
   if (!inChat) return content
   // The table may be wider than the talk, and stands in the middle of the window then.
   const talk = Math.min(TALK, width - 32) - AVATAR

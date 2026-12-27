@@ -1,6 +1,8 @@
 // The demo's box setup (/demo?backend=…): what agentbox answers for the chat with Ace and its widgets, kept in memory.
 // ?setup=chat is a new box, ?setup=key one where Ace needs an API key, ?setup=1 one with a few open parts, without it everything is set up.
 import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, KeyHost, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, SkillTarget, SkillsTable, Ssh, Workflow } from './box-api'
+import { DemoFinder } from './demo-finder'
+import type { WriteRequest } from './write-requests'
 import { lang } from './i18n'
 import type { PrivateConnection, PrivateConnections } from './private-connections'
 import type { Role } from './setup-roles'
@@ -108,6 +110,11 @@ const listOf = (id: string) => LISTS[id.split('.')[0] as keyof typeof LISTS]
 type Flow = LoginFlow & { doneAt?: number; finish: () => void }
 type Reply = { status: number; body: unknown }
 
+/** /demo?setup=writes: an agent waits for a yes. */
+const WRITES = (): WriteRequest[] => [
+  { id: 'write-1', connector: 'mcp.google-calendar', name: 'Google Calendar', target: 'ace', tool: 'create_event', askedAt: new Date().toISOString(), args: { summary: L('Launch review', 'Besprechung zum Start'), start: '2026-12-29T10:00', attendees: ['jonas@example.com', 'lea@example.com'] } },
+]
+
 export class DemoBox {
   private onboarding: Onboarding
   private ai: AiStatus
@@ -119,8 +126,8 @@ export class DemoBox {
   private cloned: { path: string; fullName: string; host: string }[] = []
   private identity = { name: 'Mara', email: 'mara@example.com' }
   private locked = false
-  /** Repositories arrive one after the other. */
-  private runs = new Map<string, { names: string[]; startedAt: number }>()
+  /** Repositories and skills arrive one after the other, each after `each` ms. */
+  private runs = new Map<string, { names: string[]; startedAt: number; each: number }>()
   private skillsOf = new Map<string, string[]>()
   private installed = none()
   private connected: string[] = []
@@ -131,10 +138,16 @@ export class DemoBox {
   private guide: GuideItem[] = []
   private answerAt = 0
   private count = 0
+  private writes: WriteRequest[] = []
+  private finder = new DemoFinder({
+    installed: () => this.toolkit().installed, connected: () => this.connected, items: () => this.catalog(),
+    install: (ids) => this.startInstall(ids), signOut: (id) => { this.connected = this.connected.filter((x) => x !== id) },
+  })
 
   constructor(setup?: string) {
     const fresh = setup === 'chat' || setup === 'key'
-    const all = setup === undefined
+    const all = setup === undefined || setup === 'writes'
+    if (setup === 'writes') this.writes = WRITES()
     this.onboarding = {
       ...(fresh ? NOBODY : MARA()), later: [], dismissed: [], selection: none(), introSeen: !fresh, finishedAt: fresh ? null : '2026-12-01T09:00:00Z',
       suggestedSites: ['https://www.linkedin.com/'],
@@ -187,6 +200,11 @@ export class DemoBox {
     const { doneAt: _, finish: __, ...flow } = f
     return flow
   }
+  private startInstall(ids: string[]) {
+    this.install = { id: `install-${++this.count}`, ids, startedAt: Date.now() }
+    this.runs.set(this.install.id, { names: ids, startedAt: Date.now(), each: 700 })
+    return { id: this.install.id }
+  }
   /** Installs what is due: one item every 0.7 s. */
   private toolkit() {
     if (this.install) {
@@ -229,12 +247,15 @@ export class DemoBox {
     const known = [...BASE(), ...work, ...(this.cloned.length ? REPO_SKILLS() : []), ...workOf(Object.keys(WORK)).flatMap((w) => w.items).filter((i) => i.kind === 'skill' && this.cloned.length)]
     const skills = known.filter((s, i) => known.findIndex((x) => x.id === s.id) === i)
     const runs = [...this.runs.values()]
-    const arriving = (name: string) => runs.some((r) => { const i = r.names.indexOf(name); return i >= 0 && Date.now() < r.startedAt + (i + 1.5) * CLONE_MS })
+    const arriving = (name: string) => runs.some((r) => { const i = r.names.indexOf(name); return i >= 0 && Date.now() < r.startedAt + (i + 1.5) * r.each })
     const target = (id: string, name: string, found?: Pick<SkillTarget, 'kind' | 'tech' | 'suggested'>, reading = false): SkillTarget => ({
       id, name, reading, kind: null, tech: [], suggested: [], ...(reading ? {} : found), selected: this.skillsOf.get(id) ?? this.installed.skills, saved: this.skillsOf.has(id),
     })
     return {
-      skills: skills.map((s) => ({ ...s, installed: this.installed.skills.includes(s.id), trust: s.id === 'skill.docker' ? 'community' : 'verified', publisher: null, installs: null, blocked: null })),
+      skills: [
+        ...skills.map((s) => ({ ...s, installed: this.installed.skills.includes(s.id), trust: s.id === 'skill.docker' ? 'community' as const : 'verified' as const, publisher: null, installs: null, blocked: null })),
+        ...this.finder.installedSkills().filter((s) => !skills.some((x) => x.id === s.id)),
+      ],
       targets: [
         target('ace', 'Ace', { kind: null, tech: [], suggested: [...BASE(), ...work].map((s) => s.id) }),
         ...this.cloned.map((r) => target(r.path, r.fullName, FOUND[r.fullName.split('/').pop()!], arriving(r.fullName))),
@@ -262,6 +283,8 @@ export class DemoBox {
     const bad = (message: string): Reply => ({ status: 400, body: { json: { code: 'BAD_REQUEST', message } } })
     const ok = () => json({ ok: true })
     const o = this.onboarding
+    const found = this.finder.handle(path.replace('/api/box/', ''), input)
+    if (found) return typeof found === 'string' ? bad(found) : json(found.json)
     switch (path.replace('/api/box/', '')) {
       case 'setup': return json(this.areas())
       case 'setup/dismiss': o.dismissed = [...o.dismissed, input.id as SetupId]; return ok()
@@ -349,14 +372,14 @@ export class DemoBox {
         const repos = (input.repos as string[]).map((url) => { const [, host, fullName] = url.match(/@([^:]+):(.+)\.git$/)!; return this.clone(host, fullName) })
         this.cloned.push(...repos.filter((x) => !this.cloned.some((y) => y.path === x.path)))
         const id = `clone-${++this.count}`
-        this.runs.set(id, { names: repos.map((x) => x.fullName), startedAt: Date.now() })
+        this.runs.set(id, { names: repos.map((x) => x.fullName), startedAt: Date.now(), each: CLONE_MS })
         return json({ id, status: 'running' } satisfies Run)
       }
       // The list and the log of the box's work are the settings' (demo-box-settings.ts).
       case 'runs/get': {
         const run = this.runs.get(String(input.id))
         if (!run) return null
-        const done = Math.floor((Date.now() - run.startedAt) / CLONE_MS)
+        const done = Math.floor((Date.now() - run.startedAt) / run.each)
         const steps = run.names.slice(0, done + 1).map((name, i) => ({ name, state: i < done ? 'done' as const : 'running' as const }))
         return json({ id: String(input.id), status: done < run.names.length ? 'running' : 'succeeded', steps } satisfies Run)
       }
@@ -382,12 +405,17 @@ export class DemoBox {
       }
       case 'toolkit/get': return json(this.toolkit())
       case 'toolkit/apply': {
+        const add = (input.add as string[] | undefined) ?? []
+        const refused = this.finder.refuses(add, input.accept as Record<string, string>)
+        if (refused) return bad(refused)
+        this.finder.choose(input.targets as Parameters<DemoFinder['choose']>[0])
         for (const id of (input.remove as string[] | undefined) ?? []) this.installed[listOf(id)] = this.installed[listOf(id)].filter((x) => x !== id)
         this.connected = this.connected.filter((id) => !((input.remove as string[] | undefined) ?? []).includes(id))
-        this.install = { id: `install-${++this.count}`, ids: (input.add as string[] | undefined) ?? [], startedAt: Date.now() }
-        return json({ id: this.install.id, status: 'running' } satisfies Run)
+        return json({ ...this.startInstall(add), status: 'running' } satisfies Run)
       }
       case 'toolkit/connect': { const id = String(input.id); return json(this.flow('https://auth.example.com/app', { doneAt: Date.now() + 3000 }, () => { this.connected.push(id) })) }
+      case 'writes/list': return json(this.writes)
+      case 'writes/answer': this.writes = this.writes.filter((w) => w.id !== input.id); return ok()
       case 'browser/setLock': this.locked = !!input.locked; return json({ running: true, locked: this.locked, path: '/browser/' })
       case 'browser/status': return json({ running: true, locked: this.locked, path: '/browser/' })
       case 'browser/open': return ok()

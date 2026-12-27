@@ -1,4 +1,22 @@
+import { useState } from 'react'
+import { Finder } from '@/components/library/Finder'
+import { partOf } from '@/components/setup/parts'
+import { SkillTable } from '@/components/setup/SkillTable'
+import { Card } from '@/components/ui/card'
 import { t } from '@/lib/i18n'
-import { ToolsPage } from './ToolsPage'
+import { toast } from '@/lib/store'
+import { CliTools } from './CliTools'
+import { OnBoxPage } from './OnBoxPage'
+import { Note } from './SetupWidget'
 
-export const SkillsSection = () => <ToolsPage part="toolkit" kinds={['skill', 'cli']} label={t('Empfohlene Fähigkeiten auswählen')} title={t('Fähigkeiten und Werkzeuge')} search={t('Fähigkeit oder Werkzeug suchen')} />
+export function SkillsSection() {
+  const [changes, setChanges] = useState(0)
+  return (
+    <>
+      <SkillTable action={t('Speichern')} changes={changes} onSaved={() => toast(t('Gespeichert'), 'success')} />
+      <Card className="p-4"><Finder kind="skills" onChanged={() => setChanges((n) => n + 1)} fallback={<OnBoxPage part="toolkit" />} /></Card>
+      <Note>{partOf('toolkit').safe}</Note>
+      <CliTools />
+    </>
+  )
+}

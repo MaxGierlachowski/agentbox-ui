@@ -210,56 +210,25 @@ test.describe('K2, code', () => {
 })
 
 test.describe('K3, services and skills', () => {
-  test('a service with a sign in: find, connect, remove', async ({ page }) => {
+  test('apps and skills are the search of the setup (finder.spec.ts), programs have a list of their own', async ({ page }) => {
     dialogs(page)
     await open(page, 'apps')
-    await expect(page.getByTestId('tool-mcp.linear')).toContainText('Verbunden')
-    await page.getByTestId('tools-search').fill('notion')
-    const notion = page.getByTestId('tool-mcp.notion')
-    await notion.getByTestId('tool-add').click()
-    await notion.getByTestId('app-connect-notion').click()
-    await expect(page.getByTestId('tools-installed').getByTestId('tool-mcp.notion')).toContainText('Verbunden', { timeout: 15_000 })
+    await expect(page.getByTestId('finder-mcps').getByTestId('connection-mcp.linear')).toContainText('Verbunden')
     await shot(page, 'settings-apps')
-    await notion.getByTestId('tool-remove').click()
-    await expect(page.getByTestId('tools-installed').getByTestId('tool-mcp.notion')).toHaveCount(0)
-  })
-
-  test('a service with a key asks for it before it installs', async ({ page }) => {
-    await open(page, 'apps')
-    await page.getByTestId('tools-search').fill('postgres')
-    await page.getByTestId('tool-add').click()
-    await expect(page.getByTestId('tool-save')).toBeDisabled()
-    await page.getByTestId('tool-value-DATABASE_URI').fill('postgres://localhost/shop')
-    await page.getByTestId('tool-save').click()
-    await expect(page.getByTestId('tools-installed').getByTestId('tool-mcp.postgres')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('tool-mcp.postgres').getByTestId('tool-key')).toHaveText('Schlüssel ändern')
-  })
-
-  test('the suggested apps are the widget of the setup', async ({ page }) => {
-    await open(page, 'apps')
-    await page.getByTestId('work-open-accounts').click()
-    await expect(page.getByTestId('work-widget-accounts').getByTestId('app-linear')).toBeVisible()
-    await page.getByTestId('work-close-accounts').click()
-    await expect(page.getByTestId('work-open-accounts')).toBeVisible()
-  })
-
-  test('skills: find, add, remove, and pick the suggested ones', async ({ page }) => {
-    dialogs(page)
-    await open(page, 'skills')
-    await expect(page.getByTestId('tool-skill.code-review')).toContainText('Code Review')
-    await page.getByTestId('tools-search').fill('rezept')
-    await page.getByTestId('tool-skill.recipes').getByTestId('tool-add').click()
-    const recipes = page.getByTestId('tools-installed').getByTestId('tool-skill.recipes')
-    await expect(recipes).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('tools-catalog')).toContainText('Nichts Neues zu „rezept“ gefunden.')
-    await recipes.getByTestId('tool-remove').click()
-    await expect(recipes).toHaveCount(0)
-    await page.getByTestId('work-open-toolkit').click()
-    // Suggested, so ticked already, and the box has it once that is saved.
-    await expect(page.getByTestId('skill-Ace-test-first')).toBeChecked()
-    await expect(page.getByTestId('skill-webshop-test-first')).toBeChecked()
+    await page.getByTestId('settings-nav-skills').click()
+    await expect(page.getByTestId('finder-installed')).toContainText('Code Review')
+    await expect(page.getByTestId('cli-tools')).toBeVisible()
+    // Each repository gets its own, and a skill found below is in the table at once; what is ticked stays.
+    await page.getByTestId('skill-webshop-accessibility').click()
+    await page.getByTestId('finder-search').fill('release-story')
+    await page.getByTestId('found-skill.s-release-story').click()
+    await page.getByTestId('entry-agree').click()
+    await page.getByTestId('entry-action').click()
+    await expect(page.getByTestId('skill-webshop-s-release-story')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByTestId('skill-webshop-accessibility')).toBeChecked()
+    await shot(page, 'settings-skills')
     await page.getByTestId('step-action').click()
-    await expect(page.getByTestId('tools-installed').getByTestId('tool-skill.test-first')).toBeVisible({ timeout: 15_000 })
+    await expect(page.getByText('Gespeichert')).toBeVisible()
   })
 })
 

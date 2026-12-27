@@ -62,7 +62,7 @@ const PARTS: Record<SetupId, () => Part> = {
     safe: t('Du meldest dich beim Dienst selbst an. Trennen kannst du ihn jederzeit in den Einstellungen.'),
     faq: [
       [t('Verschickt Ace Mails für mich?'), t('Er schreibt Entwürfe. Wann er fragen muss, legst du in deinen Regeln für Ace fest.')],
-      [t('Meine App ist nicht dabei'), t('Dann melde dich im Browser deiner Agentbox bei ihr an. Ace kann sie dort benutzen.')],
+      [t('Meine App ist nicht dabei'), t('Tipp ihren Namen oben in die Suche: Dort findest du Tausende. Gibt es keine Verbindung, melde dich im Browser deiner Agentbox bei ihr an.')],
     ],
   }),
   toolkit: () => ({

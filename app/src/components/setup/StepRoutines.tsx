@@ -103,6 +103,7 @@ export function StepRoutines({ onDone, onLater, action }: StepProps) {
           <View key={w.name} className={cn('gap-2 rounded-xl border px-3 py-3', active ? 'border-primary/60 bg-primary/10' : 'border-border bg-background')} testID={`routine-${i}`}>
             <View className="flex-row items-center gap-3"><Title title={w.name} note={w.prompt} /><Switch value={active} onValueChange={(v) => setOn({ ...on, [w.name]: v })} accessibilityLabel={w.name} testID={`routine-switch-${i}`} /></View>
             {active && <When name={w.name} plan={now(w)} several={!!w.days} onChange={(plan) => setPlans({ ...plans, [w.name]: plan })} testID={`routine-${i}`} />}
+            {active && !!w.missing?.length && <Text className="text-xs text-warning-foreground" testID={`routine-missing-${i}`}>{t('Anmeldung fehlt: {apps}. Verbinde sie unter Apps und Dienste, sonst findet Ace dort nichts.', { apps: w.missing.join(', ') })}</Text>}
           </View>
         )
       })}

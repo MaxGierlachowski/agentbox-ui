@@ -39,6 +39,8 @@ type Props = {
   onLater?: () => void
   /** Opens the search for more skills. */
   onFindMore?: () => void
+  /** Counts up when a skill came or went elsewhere; what is ticked stays. */
+  changes?: number
   action?: string
   /** What has to be saved first. */
   before?: () => Promise<void>
@@ -48,7 +50,7 @@ type Props = {
   fallback?: ReactNode
 }
 
-export function SkillTable({ onSaved, onLater, onFindMore, action, before, onColumns, fallback = null }: Props) {
+export function SkillTable({ onSaved, onLater, onFindMore, changes = 0, action, before, onColumns, fallback = null }: Props) {
   const [reading, setReading] = useState(false)
   const { data, error, old, reload } = useBox<SkillsTable>('skills/table', undefined, reading ? 2000 : undefined)
   const [edits, setEdits] = useState<Record<string, string[]>>({})
@@ -59,7 +61,7 @@ export function SkillTable({ onSaved, onLater, onFindMore, action, before, onCol
   const wide = useWindowDimensions().width >= TABLE_FROM
   const cloning = !!useClone()?.running
   const waits = cloning || !!data?.targets.some((x) => x.reading)
-  useEffect(() => { setReading(waits); reload() }, [waits])
+  useEffect(() => { setReading(waits); reload() }, [waits, changes])
   const columns = data?.targets.length ?? 0
   useEffect(() => onColumns?.(columns), [columns])
   if (old) return fallback
@@ -71,7 +73,8 @@ export function SkillTable({ onSaved, onLater, onFindMore, action, before, onCol
   const visible = data.skills.filter((s) => !isBase(s))
   const count = (x: SkillTarget) => chosen(x).filter((id) => visible.some((s) => s.id === id)).length
   const fits = (id: string) => targets.filter((x) => x.suggested.includes(id) || chosen(x).includes(id)).length
-  const first = visible.filter((s) => fits(s.id))
+  // What the owner looked for and installed is in sight too.
+  const first = visible.filter((s) => fits(s.id) || (s.installed && s.trust !== 'verified'))
   const rest = visible.filter((s) => !first.includes(s))
   const skills = [...first, ...(all ? rest : rest.slice(0, Math.max(0, SHOWN - first.length)))]
   const changed = targets.some((x) => [...chosen(x)].sort().join() !== [...x.suggested].sort().join())
@@ -220,7 +223,7 @@ const SkillName = ({ skill, lines }: { skill: Found; lines: number }) => (
   <>
     <View className="flex-row items-center gap-1.5">
       <Text className="shrink text-sm font-medium" numberOfLines={1}>{skill.name}</Text>
-      {skill.trust === 'community' && <View className="flex-row items-center gap-1" accessibilityLabel={t('Nicht von Agentbox geprüft')}><Icon as={ShieldAlert} size={12} tone="warning" /><Text className="text-meta text-warning">{t('Nicht geprüft')}</Text></View>}
+      {skill.trust === 'community' && <View className="flex-row items-center gap-1" accessibilityLabel={t('Nicht von Agentbox geprüft')}><Icon as={ShieldAlert} size={12} tone="warning" /><Text className="text-meta text-warning-foreground">{t('Nicht geprüft')}</Text></View>}
     </View>
     <Text className="text-xs text-muted-foreground" numberOfLines={lines}>{skill.summary}</Text>
   </>

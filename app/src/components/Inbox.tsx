@@ -18,6 +18,8 @@ import { EmptyBox } from '@/components/ui/empty'
 import { MEASURE, TabBar, usePage, type Page } from '@/components/ui/page'
 import { Markdown } from './Markdown'
 import { PendingPrompt } from './PendingPrompt'
+import { WriteCard } from './WriteRequests'
+import { useWriteRequests } from '@/lib/write-requests'
 import { Heute } from './Heute'
 import { askAgain, focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setInboxView, setTab, sourceLabel, useStore } from '@/lib/store'
 import { openExternal } from '@/lib/desktop'
@@ -445,6 +447,8 @@ function InboxRoot() {
     return () => clearTimeout(timer)
   }, [flash])
 
+  const allWrites = useWriteRequests()
+  const writes = source === 'all' && (kind === 'all' || kind === 'requests') ? allWrites : []
   const open = inbox.open.filter((o) => matchesSource(o.source, source) && (kind === 'all' || kind === 'requests'))
   const rows = useMemo(() => {
     const items = inbox.items.filter((it) => matchesSource(it.source, source) && matchesKind(it, kind)
@@ -515,9 +519,9 @@ function InboxRoot() {
   const refresh = <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadInbox(); setRefreshing(false) }} />
   const needsYou = (
     <View testID="inbox-open">
-      <SectionTitle label={t('Braucht dich')} count={open.length} dot={open.length ? 'bg-warning' : 'bg-neutral'} />
-      {open.length ? (
-        <View className="gap-3">{open.map((o) => <OpenCard key={o.key} item={o} />)}</View>
+      <SectionTitle label={t('Braucht dich')} count={open.length + writes.length} dot={open.length + writes.length ? 'bg-warning' : 'bg-neutral'} />
+      {open.length + writes.length ? (
+        <View className="gap-3">{writes.map((w) => <View key={w.id} className="rounded-xl border border-border/70 bg-card p-3"><WriteCard request={w} /></View>)}{open.map((o) => <OpenCard key={o.key} item={o} />)}</View>
       ) : (
         <EmptyBox>{t('Nichts offen – keine Freigaben oder Rückfragen.')}</EmptyBox>
       )}

@@ -19,6 +19,7 @@ import { toast } from '@/lib/store'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
+import { Fact, Folded } from './finder-parts'
 import { Chip, Panel, Section, StatusPill, itemTone, useWide } from './parts'
 
 const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
@@ -49,7 +50,7 @@ export function Detail() {
       }
       subtitle={
         <Text className={cn('text-xs text-muted-foreground', wide ? 'pl-4' : 'pl-[18px]')} numberOfLines={1}>
-          {row.kind === 'skill' ? [t('Skill'), row.category].filter(Boolean).join(' · ') : `${t('MCP-Server')} · ${row.transport === 'stdio' ? 'stdio' : row.transport.toUpperCase()}`}
+          {row.kind === 'skill' ? [t('Skill'), row.category].filter(Boolean).join(' · ') : `${t('MCP-Server')} · ${row.transport === 'stdio' ? t('Programm') : t('Online@@finder')}`}
         </Text>
       }
     >
@@ -61,6 +62,9 @@ export function Detail() {
       )}
       {row.outOfSync && !locked && <DriftNotice row={row} targets={targets} />}
       <Targets row={row} targets={targets} />
+      <Folded title={t('Wo es liegt')} testID="library-paths">
+        <View className="gap-1.5">{targets.filter((tg) => row.copies[tg.id]).map((tg) => <Fact key={tg.id} label={tg.label} value={row.kind === 'skill' ? tg.skillsDir : tg.mcpFile} />)}</View>
+      </Folded>
       {row.kind === 'skill' ? <SkillFiles row={row} targets={targets} /> : <McpConfig row={row} targets={targets} />}
       {!locked && <Danger row={row} targets={targets} />}
     </Panel>
@@ -103,7 +107,6 @@ function Targets({ row, targets }: { row: SkillRow | McpRow; targets: LibraryTar
                   {!tg.enabled && <Text className="text-meta text-muted-foreground">{t('Provider aus')}</Text>}
                   {row.resolved.includes(tg.id) && <View className="h-1.5 w-1.5 rounded-full bg-primary/70" {...({ dataSet: { tip: t('Wird synchron gehalten') } } as object)} />}
                 </View>
-                <Text className="font-mono text-meta text-muted-foreground" numberOfLines={1}>{row.kind === 'skill' ? tg.skillsDir : tg.mcpFile}</Text>
               </View>
               <StatusPill status={s} />
               {locked ? (
@@ -229,14 +232,14 @@ function McpConfig({ row, targets }: { row: McpRow; targets: LibraryTarget[] }) 
           {present.map((tg) => <Chip key={tg.id} on={tg.id === target} label={`${tg.label}${row.status[tg.id] === 'different' ? ' ≠' : ''}`} onPress={() => setTarget(tg.id)} />)}
         </View>
       )}
-      <Card className="gap-3 p-3" testID="mcp-config">
+      <Folded title={t('Details')} testID="mcp-details"><Card className="gap-3 p-3" testID="mcp-config">
         <Text selectable className="font-mono text-xs leading-5">{v.transport === 'stdio' ? [v.command, ...v.args].join(' ') : v.url}</Text>
         <KeyRows rows={v.env} label={t('Umgebung')} />
         <KeyRows rows={v.headers} label={t('Header')} />
         {(v.tools.include || v.tools.exclude) && (
           <Text className="text-xs text-muted-foreground">{v.tools.include ? t('Nur diese Tools: {list}', { list: v.tools.include.join(', ') }) : t('Ohne: {list}', { list: (v.tools.exclude ?? []).join(', ') })}</Text>
         )}
-      </Card>
+      </Card></Folded>
       <Text className="text-xs text-muted-foreground">{t('Änderungen gelten für neue Chats und neu gestartete Agents.')}</Text>
       <View className="gap-2">
         <View className="flex-row items-center gap-2">
@@ -295,7 +298,6 @@ function Danger({ row, targets }: { row: SkillRow | McpRow; targets: LibraryTarg
               <Pressable key={tg.id} onPress={() => setPick(pick.includes(tg.id) ? pick.filter((x) => x !== tg.id) : [...pick, tg.id])} className="flex-row items-center gap-2" accessibilityRole="checkbox" accessibilityState={{ checked: pick.includes(tg.id) }} aria-checked={pick.includes(tg.id)}>
                 <View className={cn('h-4 w-4 items-center justify-center rounded-sm border', pick.includes(tg.id) ? 'border-destructive bg-destructive' : 'border-input dark:bg-input/30')}>{pick.includes(tg.id) && <Icon as={Check} size={12} strokeWidth={3} tone="primary-foreground" />}</View>
                 <Text className={D ? 'text-dense' : 'text-sm'}>{tg.label}</Text>
-                <Text className="shrink font-mono text-meta text-muted-foreground" numberOfLines={1}>{row.kind === 'skill' ? tg.skillsDir : tg.mcpFile}</Text>
               </Pressable>
             ))}
           </View>

@@ -44,7 +44,7 @@ export type GitHost = 'github.com' | 'gitlab.com'
 export type KeyHost = GitHost | 'bitbucket.org'
 export type Ssh = { publicKey: string | null; registered: Record<KeyHost, boolean>; /** After a check: false when the host did not answer. Older boxes leave it out. */ reachable?: boolean }
 export type RemoteRepo = { fullName: string; sshUrl: string; description: string | null; pushedAt: string | null; private: boolean; cloned: boolean }
-export type Workflow = { name: string; prompt: string; repeat: 'daily' | 'weekdays' | 'weekly' | 'monthly'; time: string; active: boolean; /** The weekday of a weekly one, 0 is Sunday; left out: Monday. */ day?: number; /** All of them. Boxes that know only one leave it out of their list. */ days?: number[] }
+export type Workflow = { name: string; prompt: string; repeat: 'daily' | 'weekdays' | 'weekly' | 'monthly'; time: string; active: boolean; /** The weekday of a weekly one, 0 is Sunday; left out: Monday. */ day?: number; /** All of them. Boxes that know only one leave it out of their list. */ days?: number[]; /** The apps it needs that nobody signed in to. */ missing?: string[] }
 export type BoxDevice = { id: string; name: string; createdAt: string; lastSeenAt: string | null }
 export type Pairing = { code: string; expiresAt: string; pwaLink: string; /** For another computer with agentbox. */ connectCommand: string }
 /** `steps`: the things it does one after the other, e.g. repositories, as far as it began them. Older boxes leave it out. */

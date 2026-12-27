@@ -37,9 +37,9 @@ const stack: object[] = []
 /**
  * A detail sheet or a dialog. Wide: a side sheet on the right (`side`, the thread pane's header) or the
  * web UI's dialog, over the app's backdrop; phone: a full-screen screen with a back button (the plugin
- * detail's header). Esc and the backdrop close it.
+ * detail's header). Esc and the backdrop close it; with `onBack`, Esc and the phone's back button go back a view.
  */
-export function Panel({ open, onClose, side, title, subtitle, children, footer, testID, width = 560 }: { open: boolean; onClose: () => void; side?: boolean; title: ReactNode; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode; testID?: string; width?: number }) {
+export function Panel({ open, onClose, onBack = onClose, side, title, subtitle, children, footer, testID, width = 560 }: { open: boolean; onClose: () => void; onBack?: () => void; side?: boolean; title: ReactNode; subtitle?: ReactNode; children: ReactNode; footer?: ReactNode; testID?: string; width?: number }) {
   const wide = useWide()
   const insets = useSafeAreaInsets()
   const me = useRef({}).current
@@ -49,12 +49,12 @@ export function Panel({ open, onClose, side, title, subtitle, children, footer, 
     stack.push(me)
     return () => { stack.splice(stack.indexOf(me), 1) }
   }, [open])
-  useKeydown((e) => { if (open && e.key === 'Escape' && stack.at(-1) === me) { e.preventDefault(); onClose() } })
+  useKeydown((e) => { if (open && e.key === 'Escape' && stack.at(-1) === me) { e.preventDefault(); onBack() } })
   if (!open) return null
   const sub = typeof subtitle === 'string' ? <Text className={cn('text-muted-foreground', wide && !side ? 'text-sm' : 'text-xs')}>{subtitle}</Text> : subtitle
   const head = !wide ? (
     <View className="flex-row items-center gap-1 border-b border-border px-1 pb-1" style={{ paddingTop: insets.top + 2 }}>
-      <Button variant="ghost" size="icon" onPress={onClose} accessibilityLabel={t('Zurück')} testID="panel-close"><Icon as={ArrowLeft} /></Button>
+      <Button variant="ghost" size="icon" onPress={onBack} accessibilityLabel={t('Zurück')} testID="panel-close"><Icon as={ArrowLeft} /></Button>
       <View className="min-w-0 flex-1 pr-3">
         {typeof title === 'string' ? <Text className="text-base font-semibold" numberOfLines={1}>{title}</Text> : title}
         {sub}
@@ -79,7 +79,7 @@ export function Panel({ open, onClose, side, title, subtitle, children, footer, 
   )
   if (!wide) {
     return (
-      <Modal visible animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
+      <Modal visible animationType="slide" onRequestClose={onBack} presentationStyle="fullScreen">
         <View className="flex-1 bg-background" testID={testID}>{body}</View>
       </Modal>
     )
