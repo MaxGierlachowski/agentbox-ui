@@ -2,12 +2,14 @@
 
 import { SETTINGS } from './i18n/settings.ts'
 import { SETUP } from './i18n/setup.ts'
+import { SUGGESTIONS } from './i18n/suggestions.ts'
 import { WORK } from './i18n/work.ts'
 
 export const EN: Record<string, string> = {
   ...SETTINGS,
   ...SETUP,
   ...WORK,
+  ...SUGGESTIONS,
   // Settings → Accounts (components/settings/AccountsSection.tsx)
   'Zwischen deinen Agentboxen wechseln': 'Switch between your Agentboxes',
   'Accounts': 'Accounts',

@@ -55,6 +55,7 @@ supersedes it and says so.
 | [0047](0047-update-prompts-of-the-phone-app.md) | The phone app asks to update, by where it was installed from (Google Play, TestFlight, App Store) | Accepted |
 | [0048](0048-device-management-from-paired-devices.md) | Device management in the app: every paired device may pair, rename and remove devices (`AGENTBOX_UI_PAIRING=host` keeps pairing on the host); sliding device expiry | Accepted |
 | [0049](0049-several-accounts-on-one-device.md) | Several accounts on one device: a list of backends, one open at a time, a cache space each | Accepted |
+| [0050](0050-ace-suggests-in-the-first-two-weeks.md) | Ace looks at the work for two weeks and suggests apps and skills; he only offers | Accepted |
 
 ## Adding a record
 
