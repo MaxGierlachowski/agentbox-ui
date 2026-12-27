@@ -55,6 +55,7 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `CODEX_HOME` | `--codex-home` | `~/.codex` | Codex home (a library target when it exists). |
 | `AGENTBOX_UI_HERMES_BIN` | `--hermes-bin` | `hermes` | The Hermes CLI, for *Test connection* of Hermes servers and the skills registry. `off` = never call it. |
 | `AGENTBOX_UI_PRICES` | `--prices` | `on` | List prices of models for Settings → Usage, loaded once a day from models.dev, else from OpenRouter; the last ones stay in `data/prices.json`. The request carries nothing about this backend. `off` = no request, the figures are Hermes' own estimates. |
+| `AGENTBOX_UI_SUGGEST_DAY` | `--suggest-day` | `86400` | How long a day is for Ace's suggestions of the first two weeks, in seconds (at least 5). Shorter only to try them ([ADR 0050](decisions/0050-ace-suggests-in-the-first-two-weeks.md)) |
 | `AGENTBOX_UI_PLUGINS` | `--plugins` | `on` | `off` = no plugin is loaded and `/api/plugins` answers with an empty list ([plugins.md](plugins.md)). Which plugins are on and their settings live in `data/plugins/config.json`, set in Settings → Plugins. |
 | `AGENTBOX_UI_PLUGINS_DEV` | `--plugins-dev` | `off` | `on` = also list developer plugins (the example plugin). |
 | `AGENTBOX_UI_PLUGINS_HTTP_LOCALHOST` | `--plugins-http-localhost` | `off` | `on` = a plugin may reach a server entered in its settings over plain http, but only on `localhost`, `127.0.0.1` or `[::1]` (a local test instance, e.g. Plane in Docker). Everything else stays https-only ([ADR 0029](decisions/0029-network-host-from-a-setting.md)). |
@@ -144,6 +145,7 @@ Runtime settings, not environment variables: **Settings → Ace** in the app, st
 | `systemBot.dedupeDays` | `7` | the same message is not posted again within this |
 | `systemBot.minConfidence` | `70` | below it (percent) his actions are undone and he asks |
 | `systemBot.quietHours` | `22:00`–`07:00` | posts without push; `null` = none |
+| `systemBot.suggest` | `true` | on a box: looks for two weeks what would help and suggests it, then goes off by itself ([ADR 0050](decisions/0050-ace-suggests-in-the-first-two-weeks.md)) |
 | `systemBot.project` | `null` | project (id) of what Ace creates without naming one; `null` = Default ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)) |
 | `systemBot.consult.perDay` | `10` | questions to other agents per day; `0` switches them off |
 | `systemBot.consult.parallel` | `2` | questions open at the same time |

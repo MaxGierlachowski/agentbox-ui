@@ -310,6 +310,14 @@ Known limits: the classification trusts a server's `readOnlyHint` and tool names
 as reading gets it run; while another process reloads that profile's plugins the hook is missing for a moment (the
 loaded tool sets stay reduced); an external memory provider of the profile may store the exchange.
 
+## Ace's suggestions
+
+| Risk | Control |
+| --- | --- |
+| Text in a task makes Ace advertise something harmful | The AI answers in a session without tools and can only pick an entry Agentbox has verified; answers with links, without two tasks as evidence or about anything else are dropped |
+| Something is installed without the owner | The backend can only read the box (fixed list in `src/box-read.mjs`); installing is the owner's tap in the normal dialog |
+| Somebody does not want to be watched | The first post comes a day before the first look and turns it off; so does Settings → Ace |
+
 ## What is stored where
 
 | Location | Contents | Protection |

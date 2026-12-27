@@ -66,6 +66,8 @@ import { Archives, parseArchiveCursor } from './src/archive.mjs';
 import { LiveStream, buildReader } from './src/live.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
 import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
+import { AceSuggestions } from './src/ace-suggestions.mjs';
+import { boxReader } from './src/box-read.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
 import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
@@ -197,6 +199,7 @@ const BOT_TOKEN_PATH = path.join(cfg.dataDir, BOT_TOKEN_FILE);
 const BOT_TOKEN = ensureMcpToken(BOT_TOKEN_PATH);
 // The system bot itself (created further down, once the board helpers it needs exist).
 let systemBot = null;
+let suggestions = null; // what it suggests in the first two weeks (ADR 0050), on a box only
 // Its questions to hidden helpers (ADR 0043), created with it.
 let consults = null;
 // Its posts in the Chat tab: feed entries of their own (quick-chat.json), no Hermes session until a reply.
@@ -1329,6 +1332,7 @@ function botView(q) {
     ...(b.details ? { details: b.details } : {}),
     ...(b.chatContext != null ? { opensChat: true } : {}),
     ...(b.done ? { done: b.done } : {}),
+    ...(b.suggestion ? { suggestion: b.suggestion } : {}),
     ...(b.withdrawn ? { withdrawn: b.withdrawn } : {}),
     laterMinutes: LATER_MINUTES,
     actions,
@@ -1833,13 +1837,13 @@ async function botRun({ prompt, title, model, provider }) {
 }
 
 /**
- * The model judge of a rule Ace wants to keep (0.12.1): one hidden session in his profile WITHOUT tools
- * (`toolsets: []`), the check prompt, the reply text (null on timeout or error).
+ * One question to the model, e.g. the judge of a rule Ace wants to keep (0.12.1): a hidden session in his profile
+ * WITHOUT tools (`toolsets: []`), the reply text (null on timeout or error).
  */
-async function botJudge(prompt) {
+async function botJudge(prompt, what = 'rule check') {
   if (!gateway.connected) return null;
   const profile = await ensureBotProfile();
-  const { id } = await gateway.createSession({ title: `${settings.systemBot.name} · rule check`, hidden: true, toolsets: [], ...(profile ? { profile } : {}) });
+  const { id } = await gateway.createSession({ title: `${settings.systemBot.name} · ${what}`, hidden: true, toolsets: [], ...(profile ? { profile } : {}) });
   systemBot.addSession(id);
   const reply = botReply(id);
   try { await gateway.submit(id, { text: prompt }); } catch (err) { botWaiters.get(id)?.resolve(null); throw err; }
@@ -2136,7 +2140,7 @@ async function botUndo(a) {
 }
 
 /** A post in the Chat tab: a feed entry of its own (no session until the user replies), and a push. */
-function botPost({ name, involve, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason, heldAt = null, chatContext = null }) {
+function botPost({ name, involve, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason, heldAt = null, chatContext = null, suggestion = null }) {
   const id = `${BOT_POST}${crypto.randomUUID()}`;
   // A run after an approval ran out: the post itself says what was not executed, and the inbox entry is read then.
   const lapsed = runId ? consults?.list.find((c) => c.runs.includes(runId) && c.requests.some((r) => r.state === 'expired')) : null;
@@ -2146,7 +2150,7 @@ function botPost({ name, involve, message, details, cardId, cardTitle, proposal,
   }
   // The full text, never cut (0.12.0); the feed shows it collapsed with "Mehr anzeigen".
   // heldAt: a proposal the daily budget held back since then (0.12.1), shown now.
-  quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), ...(heldAt ? { heldAt } : {}), ...(chatContext != null ? { chatContext } : {}), actions, runId, reason, state: null } });
+  quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), ...(heldAt ? { heldAt } : {}), ...(chatContext != null ? { chatContext } : {}), ...(suggestion ? { suggestion } : {}), actions, runId, reason, state: null } });
   broadcast('quick', botPostItem(id));
   if (push) notify({ category: 'systemBot', source: 'hermes', urgent: involve === 'ask', title: name, body: truncate(message, 160), tag: `sysbot:${id}`, url: `#/chat/${encodeURIComponent(id)}`, ttl: 86400 });
   console.log(`system-bot: ${name} ${involve}: "${truncate(message, 100)}"${push ? '' : ' (quiet)'}`);
@@ -2257,6 +2261,25 @@ systemBot = new SystemBot(cfg.dataDir, {
   // A conversation changed: its feed entry, and the open thread refetches.
   changed: (postId) => { if (quick.has(postId)) { broadcast('quick', botPostItem(postId)); broadcast('reload', { id: postId, final: !systemBot?.convo(postId)?.running }); } },
 });
+if (install === 'agentbox') {
+  const day = cfg.suggestDayS * 1000;
+  suggestions = new AceSuggestions(cfg.dataDir, {
+    day,
+    settings: () => settings.systemBot,
+    switchOff: () => settings.update({ systemBot: { suggest: false } }),
+    read: boxReader(),
+    tasks: (since) => store.listSessions({ limit: 200, sinceTs: since / 1000, systemSources: [...SYSTEM_SOURCES], excludeIds: systemBot.ownIds() })
+      .filter((row) => row.first_prompt && !itemChatOf(row.id))
+      .map((row) => ({ id: row.id, title: sessionTitle(row.id) || '', text: cleanPrompt(row.first_prompt), project: projects.get(projects.forPath(row.cwd))?.name || null })),
+    ask: (prompt) => botJudge(prompt, 'daily look'),
+    post: ({ message, suggestion, push }) => botPost({ name: settings.systemBot.name, involve: 'propose', message, suggestion, push, actions: [], cardId: null, cardTitle: null, proposal: null, runId: null, reason: null }),
+    isOpen: (id) => quick.has(id) && !archives.get(id),
+    done: (id) => { if (quick.has(id)) closeSuggestion(id, 'yes'); },
+  });
+  const look = () => suggestions.tick();
+  setInterval(look, Math.min(10 * 60e3, day / 5)).unref();
+  setTimeout(look, Math.min(60e3, day / 5)).unref();
+}
 consults = new Consults(systemBot, consultIo);
 consults.restore();
 let consultsStarted = false;
@@ -2279,6 +2302,7 @@ function systemBotSettingsChanged(now, before) {
   // A higher budget lets held-back posts out now (0.12.1).
   if (now.systemBot.budgetPerDay !== before.systemBot.budgetPerDay) systemBot?.flushPending().catch((err) => console.warn(`system-bot: held posts: ${err.message}`));
   if (now.systemBot.enabled && !before.systemBot.enabled) ensureBotProfile().catch(() => {});
+  if (now.systemBot.suggest && !before.systemBot.suggest) suggestions?.restart();
 }
 gateway.on('status', (up) => { if (up && settings.systemBot.enabled) ensureBotProfile().catch(() => {}); });
 
@@ -2473,6 +2497,7 @@ async function botPostChoice(id, choice, actor, arg = null) {
   const q = quick.get(id);
   if (!q || q.author !== BOT_ACTOR) return { status: 404, error: 'not a post of the system bot' };
   const b = q.bot || {};
+  if (b.suggestion) return answerSuggestion(id, choice);
   let state = b.state || null;
   let done = b.done || null;
   let reaction = choice;
@@ -2546,6 +2571,28 @@ async function botPostChoice(id, choice, actor, arg = null) {
   return { status: 200, item };
 }
 
+/** The owner's answer to a suggestion (ADR 0050). Nothing is installed here: 'yes' says that the app has done it. */
+async function answerSuggestion(id, choice) {
+  const { state } = quick.get(id).bot;
+  if (state && state !== 'later') return { status: 409, error: 'already answered' };
+  try { await suggestions?.answer(id, choice); } catch (err) { return { status: err.status || 502, error: err.message }; }
+  return { status: 200, item: closeSuggestion(id, choice) };
+}
+
+function closeSuggestion(id, state) {
+  quick.update(id, { bot: { ...quick.get(id).bot, state } });
+  if (state === 'later') {
+    archives.unarchive(id);
+    snoozes.snooze(id, (Date.now() + suggestions.laterMs) / 1000, { msgId: 0 });
+  } else {
+    snoozes.clear(id);
+    archives.archive(id, { msgId: 0 });
+  }
+  const item = botPostItem(id);
+  broadcast('quick', item);
+  return item;
+}
+
 /**
  * A question from a script (POST /api/system-bot/posts): { message, details?, context?, urgent? } becomes one post of the
  * bot that asks the user. `context` is not shown; it goes to the chat the user's reply opens.
@@ -2608,6 +2655,7 @@ function botPostContext(id) {
     message: q.text, involve: b.involve || 'report', writtenAt: new Date(q.createdAt * 1000).toISOString(),
     ...(b.cardId ? { card: { id: b.cardId, title: b.cardTitle || sessionTitle(b.cardId) || null } } : {}),
     proposal: b.proposal || null, answer: b.state || null,
+    ...(b.suggestion ? { suggestion: { ...b.suggestion, note: 'You suggested this app or skill. Answer questions about it, but never set it up yourself: only the button on your post does.' } } : {}),
     actions: (b.actions || []).map((a) => systemBot.action(a)).filter(Boolean).map((a) => ({ kind: a.kind, column: a.column, title: a.title, undone: !!a.undone })),
     ...(entry ? { events: entry.types, yourReason: entry.reason, confidence: entry.confidence } : b.reason ? { yourReason: b.reason } : {}),
   };
@@ -2676,6 +2724,7 @@ function botStatusView() {
     ...systemBot.status(),
     consults: consults.view(),
     projectMissing: !!botProjects().missing,
+    ...(suggestions ? { suggestions: suggestions.status() } : {}),
     profile: { name: botProfile.name, mode: !settings.systemBot.enabled ? 'off' : botProfile.mode === 'off' ? 'pending' : botProfile.mode, error: botProfile.error },
     memory: entries.length ? entries.map((e) => e.text).join('\n§\n').slice(0, 8000) : null,
     memoryEntries: entries,

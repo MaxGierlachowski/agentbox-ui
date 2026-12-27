@@ -1,7 +1,7 @@
 // The system bot (Ace, ADR 0032) in demo mode: Settings → Ace with its log, actions and rules, and with
 // /demo?bot=1 two posts in the Chat tab (a report with undo, a question with a proposal). Only DemoBackend
 // uses this; the real bot runs in the backend (server/src/system-bot.mjs).
-import type { BotActionEntry, BotBuiltinRule, BotConsult, BotPendingPost, BotRejectedRule, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, HermesSettings, InboxItem, OpenItem, PendingPrompt, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
+import type { BotActionEntry, BotBuiltinRule, BotConsult, BotPendingPost, BotRejectedRule, BotDataSource, BotLogEntry, BotMemoryEntry, BotPost, BotRule, BotSkill, BotSourceTool, BotSuggestion, BotSuggestions, HermesSettings, InboxItem, OpenItem, PendingPrompt, QuickChat, Session, SystemBotStatus, ThreadMessage } from '@shared/types'
 import { lang } from './i18n'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -87,7 +87,7 @@ export class DemoBot {
   private paused: SystemBotStatus['paused'] = null
 
   /** on: the bot switched on, with its posts and history (/demo?bot=1). `move`: the board change of its report. */
-  constructor(on: boolean, private board: Board, { paused = false, held = false, helper = false }: { paused?: boolean; held?: boolean; helper?: boolean } = {}) {
+  constructor(on: boolean, private board: Board, { paused = false, held = false, helper = false, suggest = false }: { paused?: boolean; held?: boolean; helper?: boolean; suggest?: boolean } = {}) {
     this.settings = {
       models: { chat: null, systemBot: null },
       systemBot: {
@@ -207,6 +207,7 @@ export class DemoBot {
     for (const x of this.sources) this.retier(x)
     this.probe = { mail: [tool('search_threads', true, 'annotated read-only'), tool('get_thread', true, 'annotated read-only'), tool('create_draft', false, 'name suggests a write'), tool('send_message', false, 'name suggests a write')] }
     board.update('demo-weekly', { column: 'done', override: true })
+    if (suggest) this.addSuggestion(T)
     if (paused) {
       const refusal = { code: 'permission_denied' }
       this.paused = { ...refusal, at: ms(T - 120), until: ms(T + 780), count: 3, backoff: 900e3 }
@@ -216,6 +217,31 @@ export class DemoBot {
         ...this.log,
       ]
     }
+  }
+
+  /** /demo?bot=suggest: the first two weeks (ADR 0050), his introduction and one suggestion. */
+  private suggestions?: BotSuggestions
+  private addSuggestion(T: number) {
+    const post = (id: string, createdAt: number, text: string, suggestion: BotSuggestion) => this.posts.set(id, { id, createdAt, text, bot: { name: 'Ace', involve: 'propose', proposal: null, actions: [], state: null, suggestion } })
+    this.settings.systemBot.suggest = true
+    this.suggestions = {
+      until: (T + 11 * 86400) * 1000, lastLook: { at: (T - 3600) * 1000, outcome: 'suggested', tasks: 14 },
+      made: [{ id: 'mcp.sentry', name: 'Sentry', at: (T - 3600) * 1000, state: null }],
+    }
+    post('sysbot:demo-intro', T - 7200, L('For the next two weeks I look once a day at what you work on with me: your tasks, projects, rules and routines. If an app or a skill would save you work, I suggest it here, twice a week at most. I never set anything up myself, and only your own AI reads along.', 'In den nächsten zwei Wochen schaue ich einmal am Tag, woran du mit mir arbeitest: deine Aufgaben, Projekte, Regeln und Routinen. Würde dir eine App oder eine Fähigkeit Arbeit sparen, schlage ich sie hier vor, höchstens zweimal pro Woche. Ich richte nie selbst etwas ein, und mitlesen kann nur deine eigene KI.'), { kind: 'intro' })
+    post('sysbot:demo-suggest', T - 60, L('You asked me twice this week to look for errors in your logs. With Sentry I would see them by myself, with the place where they happen.', 'Du hast mich diese Woche zweimal nach Fehlern in deinen Protokollen suchen lassen. Mit Sentry sehe ich sie von selbst, mit der Stelle, an der sie passieren.'), {
+      kind: 'mcp', id: 'mcp.sentry', name: 'Sentry', summary: L('Errors of your apps, with cause and place', 'Fehler deiner Apps, mit Ursache und Stelle'),
+      seen: ['demo-logs', 'demo-weekly'].map((id) => ({ id, title: this.board.title(id) || '' })),
+    })
+  }
+  private answerSuggestion(post: Post, choice: string): Reply {
+    const { suggestion } = post.bot
+    post.bot.state = choice as BotPost['state']
+    if (suggestion!.kind !== 'intro') this.suggestions!.made[0].state = choice as 'yes' | 'no' | 'later'
+    else if (choice === 'no') this.settings.systemBot.suggest = false
+    if (choice === 'later') post.snoozedUntil = now() + 3 * 86400
+    else { post.archivedAt = now(); delete post.snoozedUntil }
+    return { status: 200, body: { item: this.item(post.id) } }
   }
 
   /** The user answered the helper's request: the question goes on and is answered. */
@@ -307,6 +333,7 @@ export class DemoBot {
       paused: this.paused,
       consults: this.consults,
       projectMissing: this.projectMissing,
+      suggestions: this.suggestions,
       migration: this.migrationNote ? { version: '0.11.1', at: new Date().toISOString(), memoryRemoved: 16, skillsMoved: 65, backup: 'backup-0.11.1' } : null,
     }
   }
@@ -416,6 +443,7 @@ export class DemoBot {
       const post = this.posts.get(decodeURIComponent(m[1]))
       if (!post) return { status: 404, body: { error: 'not found' } }
       const choice = m[2]
+      if (post.bot.suggestion) return this.answerSuggestion(post, choice)
       if (choice === 'undo') { for (const id of post.bot.actions) { const a = this.actions.find((x) => x.id === id); if (a && !a.undone) this.undo(a) } post.bot.state = 'undone' }
       else if (choice === 'yes') { if (post.bot.cardId && post.bot.proposal?.action === 'move') this.board.update(post.bot.cardId, { column: post.bot.proposal.column, override: true }); post.bot.state = 'yes' }
       else if (choice === 'act') {

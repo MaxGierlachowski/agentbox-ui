@@ -25,6 +25,7 @@ import { archiveQuick, loadMoreQuick, sendQuick, unsnooze, useStore } from '@/li
 import { SnoozeBadge, SnoozedFilter, snoozeFrom } from '@/components/snooze/Snooze'
 import { ArchivedFilter, openItemActions } from '@/components/archive/Archive'
 import { BotAvatar, BotMessage, BotPostBody } from './BotPost'
+import { SuggestionPost } from './SuggestionPost'
 import { justSwiped, SwipeRate } from './SwipeRate'
 import { haptic } from '@/lib/haptics'
 import { showThread } from '@/lib/nav'
@@ -139,13 +140,13 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
         {/* A post of the bot is never cut silently: collapsed, with "Mehr anzeigen" (0.12.0). */}
         {!!item.message.text && (item.bot ? <BotMessage item={item} /> : <Text selectable={D} className={D ? 'text-sm leading-5' : 'text-touch leading-6'} numberOfLines={12}>{item.message.text}</Text>)}
         {item.message.attachments.length > 0 && <Attachments atts={item.message.attachments} onImage={onImage} />}
-        {!!item.bot && <BotPostBody item={item} />}
+        {!!item.bot && (item.bot.suggestion ? <SuggestionPost item={item} /> : <BotPostBody item={item} />)}
         <ThreadLine item={item} />
       </View>
     </Pressable>
   )
-  // A post of the system bot: a swipe rates it (👍 right, 👎 left).
-  return item.bot && !local ? <SwipeRate id={item.id}>{body}</SwipeRate> : body
+  // A post of the system bot: a swipe rates it (👍 right, 👎 left). A suggestion has its own answers.
+  return item.bot && !item.bot.suggestion && !local ? <SwipeRate id={item.id}>{body}</SwipeRate> : body
 })
 
 function DayDivider({ ts }: { ts: number }) {

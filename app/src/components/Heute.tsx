@@ -44,7 +44,7 @@ function SectionLabel({ label, count }: { label: string; count: number }) {
 /** The system bot's posts reported today, one row per routine (its card, or the post itself without one). */
 function routinesToday(items: Record<string, QuickChat>) {
   const todayLabel = dayLabel(Math.floor(Date.now() / 1000))
-  const posts = Object.values(items).filter((q): q is QuickChat & { bot: NonNullable<QuickChat['bot']> } => !!q.bot && !q.archivedAt && dayLabel(q.createdAt) === todayLabel)
+  const posts = Object.values(items).filter((q): q is QuickChat & { bot: NonNullable<QuickChat['bot']> } => !!q.bot && !q.bot.suggestion && !q.archivedAt && dayLabel(q.createdAt) === todayLabel)
   const byRoutine = new Map<string, QuickChat & { bot: NonNullable<QuickChat['bot']> }>()
   for (const p of posts.sort((a, b) => b.createdAt - a.createdAt)) {
     const key = p.bot.cardId || p.id

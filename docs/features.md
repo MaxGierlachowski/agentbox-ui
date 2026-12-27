@@ -511,6 +511,14 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   one. When that project was archived or deleted, he creates nothing without naming one until you choose again.
 - **Name:** one setting (default "Ace"); the Chat tab, Settings and push use it.
 
+### Suggestions in the first two weeks
+
+On a box Ace looks once a day at the tasks, projects, rules and routines and suggests an app or a skill that would save work:
+one post with what it is, the tasks that made him think of it and *Set up*, *Later* and *No*, twice a week at most. *Set up*
+opens the normal install dialog; he never installs anything. His first post says that he looks. Settings → Ace shows the last
+look and what he suggested, and switches it off. After two weeks it ends by itself
+([ADR 0050](decisions/0050-ace-suggests-in-the-first-two-weeks.md)). Try it with `/demo?bot=suggest`.
+
 ## Usage
 
 **Settings → Usage** shows what the assistant used in the last 7 or 30 days: the total, the split into chats, automations

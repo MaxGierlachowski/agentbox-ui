@@ -517,7 +517,7 @@ export class DemoBackend implements Backend {
   private places: DemoPlaces | null = null
 
   private box: DemoBox
-  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
+  constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botSuggest?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
     this.devices = new DemoDevices((event, data) => this.emit(event, data), opts.variants?.devices)
     this.data = build()
     this.backend = opts.backend
@@ -531,7 +531,7 @@ export class DemoBackend implements Backend {
     if (opts.board) addBoard(this.data, opts.board)
     if (opts.perf) addPerf(this.data)
     // The system bot (Ace, ADR 0032): Settings → Ace always; switched on with posts in the feed with /demo?bot=1.
-    this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null, emit: (event, data) => this.emit(event, data), later: (ms, fn) => this.later(ms, fn) }, { paused: !!opts.botPaused, held: !!opts.botHeld, helper: !!opts.botHelper })
+    this.bot = new DemoBot(!!opts.bot, { update: (id, patch) => { const cur = this.data.sessions.get(id); if (cur) this.update(id, patch, false) }, title: (id) => this.data.sessions.get(id)?.title ?? null, emit: (event, data) => this.emit(event, data), later: (ms, fn) => this.later(ms, fn) }, { paused: !!opts.botPaused, held: !!opts.botHeld, helper: !!opts.botHelper, suggest: !!opts.botSuggest })
     if (opts.botHelper) { this.data.open.unshift(demoHelperRequest(now())); this.data.items.unshift(demoLapsed(now())) }
     this.plugins = createDemoPlugins({
       on: opts.plugins !== false,

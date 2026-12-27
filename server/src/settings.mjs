@@ -31,6 +31,7 @@ export const DEFAULTS = {
     dedupeDays: 7, // the same fingerprint within this time: no second post
     minConfidence: 70, // below (percent): actions are undone and become a suggestion
     quietHours: { from: '22:00', to: '07:00' }, // no push in this window (null = none); the post still lands
+    suggest: true, // looks for two weeks what would help the owner, then goes off by itself (ADR 0050)
     project: 'default', // the project of everything he creates without naming one (ADR 0043)
     // Questions to hidden helpers (ADR 0043): per day (0 = off), open at the same time, run time without waiting
     // for approvals, how long the same question to the same profile is refused, how much of an answer is kept.
@@ -77,6 +78,7 @@ export function normalize(input = {}, base = DEFAULTS) {
       dedupeDays: int(s.dedupeDays, b.dedupeDays ?? d.dedupeDays, 0, 365),
       minConfidence: int(s.minConfidence, b.minConfidence ?? d.minConfidence, 0, 100),
       quietHours: quiet,
+      suggest: typeof s.suggest === 'boolean' ? s.suggest : b.suggest,
       project: str(s.project, 100) || b.project || d.project,
       consult: {
         perDay: int(ask.perDay, askBase.perDay, 0, 100),

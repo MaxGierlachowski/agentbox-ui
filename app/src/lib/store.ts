@@ -433,7 +433,7 @@ export async function signInHere(token: string) {
 }
 
 /** Demo mode: the app with sample data and no backend, e.g. for a first look or an app review. */
-export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
+export async function startDemo(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botSuggest?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
   // The sample data is no part of the start bundle: nobody with a backend needs it.
   const { DemoBackend } = await import('./demo')
   leave()
@@ -1405,7 +1405,11 @@ export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 
   try {
     const { item } = await api<{ item: QuickChat | null }>(`/api/system-bot/posts/${encodeURIComponent(id)}/${choice}${actionId ? `/${encodeURIComponent(actionId)}` : ''}`, { method: 'POST' })
     if (item) putQuick(item)
-    if (choice === 'later') toast(t('Kommt in 3 Stunden wieder'))
+    const suggestion = item?.bot?.suggestion
+    if (suggestion) {
+      if (choice === 'later') toast(t('Kommt in drei Tagen wieder'))
+      else if (choice === 'no') toast(suggestion.kind === 'intro' ? t('Vorschläge ausgeschaltet') : t('Abgelehnt, {name} schlägt das nicht noch einmal vor', { name: item.bot!.name }))
+    } else if (choice === 'later') toast(t('Kommt in 3 Stunden wieder'))
     // Answered and nothing else open: the backend archived the post, the toast brings it back.
     else if (item?.archivedAt && choice !== 'restore') {
       const text = choice === 'no' ? t('Verworfen; ähnliches meldet er nicht mehr') : t('Erledigt und archiviert')

@@ -10,7 +10,7 @@ import { Markdown } from './Markdown'
 import { MediaAudio, MediaImage } from './Media'
 import { FileCard } from './files/FileChip'
 import { AGENT_STATE, agentStateLabel } from './status'
-import { retryOutbox, undoBotAction } from '@/lib/store'
+import { retryOutbox, undoBotAction, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
@@ -18,6 +18,7 @@ import { isWebDesktop as D } from '@/lib/web-input'
 import { shadow } from '@/lib/shadow'
 import { agentIcon, agentKindLabel } from '@/lib/agents'
 import { BotAvatar, actionText } from './chat/BotPost'
+import { SuggestionPost } from './chat/SuggestionPost'
 import { Button } from '@/components/ui/button'
 import { outboxLabel } from '@/lib/outbox-label'
 import { toolLabel } from '@/lib/tool-label'
@@ -79,7 +80,9 @@ function EventCard({ m }: { m: ThreadMessage }) {
 }
 
 /** The system bot's message at the top of a thread it started (ADR 0032): its tile, its name, the full text. */
-function BotNote({ m }: { m: ThreadMessage }) {
+function BotNote({ m, sessionId }: { m: ThreadMessage; sessionId: string }) {
+  // His first message, when it suggests something: with the same answers as in the Chat tab.
+  const post = useStore((s) => (m.key === 'system-bot' ? s.quick.items[sessionId] : undefined))
   const name = m.event!.title || 'Ace'
   const actions = m.event!.actions || []
   return (
@@ -88,6 +91,7 @@ function BotNote({ m }: { m: ThreadMessage }) {
       <View className="min-w-0 flex-1 gap-0.5">
         <Text className="text-meta text-muted-foreground" numberOfLines={1}>{name} · {t('System-Bot')}{m.ts ? `  ·  ${clock(m.ts)}` : ''}</Text>
         {!!m.text && <Markdown text={m.text} />}
+        {!!post?.bot?.suggestion && <View className="mt-2"><SuggestionPost item={post} /></View>}
         {/* What it did in this turn of the conversation (ADR 0034), each undoable like in its posts. */}
         {actions.length > 0 && (
           <View className="mt-1 gap-1" testID="bot-note-actions">
@@ -199,7 +203,7 @@ function ContextNote({ text }: { text: string }) {
 export const MessageView = memo(function MessageView({ m, sessionId, chips, onImage }: { m: ThreadMessage; sessionId: string; chips: AgentChip[]; onImage: (uri: string, source: string) => void }) {
   if (m.role === 'tool') return <ToolChip m={m} />
   if (m.role === 'agent' && m.agent) return <AgentInline m={m} chips={chips} sessionId={sessionId} />
-  if (m.role === 'event' && m.event?.source === 'system-bot') return <BotNote m={m} />
+  if (m.role === 'event' && m.event?.source === 'system-bot') return <BotNote m={m} sessionId={sessionId} />
   if (m.role === 'event' && m.event) return <EventCard m={m} />
   const atts = m.attachments || []
   if (m.role === 'user') {

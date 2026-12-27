@@ -21,6 +21,7 @@ import { actionText } from '@/components/chat/BotPost'
 import { dismissBotMigrationNote, dropPendingBotPost, loadBotSettings, readBotSkill, removeBotMemory, removeBotRule, removeBotSkill, saveBotRules, showPendingBotPost, toggleBotSkill, undoBotAction, useStore } from '@/lib/store'
 import { QUIET } from '@/lib/ace-rules'
 import { saveBot, setBotStatus, useBotSettings } from '@/lib/bot-settings'
+import { AceSuggestionsGroup } from './AceSuggestionsGroup'
 import { BotDataSources } from './BotDataSources'
 import { BotProjectPicker, ConsultRow } from './BotConsults'
 import { confirm } from '@/lib/confirm'
@@ -238,6 +239,8 @@ export function SystemBotSection() {
           <NumberField value={bot.idleHours} onSave={(idleHours) => setBot({ idleHours })} suffix={t('Std.')} testID="bot-idle-hours" />
         </SettingRow>
       </SettingsGroup>
+
+      <AceSuggestionsGroup bot={bot} suggestions={status.suggestions} />
 
       <SettingsGroup title={t('Grenzen')} description={t('Damit er nicht nervt: Ereignisse werden gebündelt, pro Karte gibt es eine Pause, Gleiches wird nicht wiederholt. Fragen kommen immer durch.')}>
         <SettingRow label={t('Vorschläge pro Tag')} description={t('Zählt nur Vorschläge und Releases. Fragen, Freigaben und Fehler kommen immer durch. Was darüber liegt, hält er zurück und zeigt es, sobald das Budget es erlaubt.')}>
