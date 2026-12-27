@@ -303,11 +303,12 @@ export function setDataSource({ botHome, servedHome, name, level, tools = [], kn
   const doc = readDoc(file);
   const state = readState(botHome);
   const grants = { ...grantsOf(state) };
+  const decided = [...new Set([...(state.decided || []), name])];
   if (level === 'off') {
     if (doc.getIn(['mcp_servers', name]) !== undefined) doc.setIn(['mcp_servers', name, 'enabled'], false);
     delete grants[name];
     writeDoc(file, doc);
-    writeState(botHome, { ...state, grants });
+    writeState(botHome, { ...state, grants, decided });
     shareLogins(botHome, servedHome);
     return { name, level: 'off', tools: [] };
   }
@@ -333,7 +334,7 @@ export function setDataSource({ botHome, servedHome, name, level, tools = [], kn
   doc.setIn(['mcp_servers', name], doc.createNode({ ...rest, tools: { include: final }, trust }));
   grants[name] = { tools: final, at: new Date(now).toISOString(), trust };
   writeDoc(file, doc);
-  writeState(botHome, { ...state, grants });
+  writeState(botHome, { ...state, grants, decided });
   shareLogins(botHome, servedHome);
   return { name, level: 'read', tools: final, trust };
 }
@@ -406,6 +407,23 @@ export function recommended({ botHome, servedHome, probed = {}, apply = false, n
     if (apply) setDataSource({ botHome, servedHome, name: s.name, level: 'read', tools: read, known: probed[s.name] || null, now });
   }
   return { servers: out, read: out.reduce((n, x) => n + x.read, 0), total: out.reduce((n, x) => n + x.total, 0) };
+}
+
+/**
+ * A profile made by this version starts with the recommended sources (state `startWith`): each server is granted once,
+ * as soon as its tools are known, which can be after the profile was created. A server the user has decided about
+ * (state `decided`, written by every grant and every "off") is never touched again. Returns the names granted now.
+ */
+export function grantRecommendedOnce({ botHome, servedHome, probed = {}, now = Date.now() }) {
+  const state = readState(botHome);
+  if (!state.startWithRecommended) return [];
+  const names = recommended({ botHome, servedHome, probed }).servers.map((s) => s.name).filter((n) => !(state.decided || []).includes(n));
+  const sources = listDataSources({ servedHome, botHome, probed });
+  return names.filter((name) => {
+    const tools = sources.find((s) => s.name === name).tools.filter((t) => t.read).map((t) => t.name);
+    // A server whose own tool filter leaves none of them stays off; the others go on.
+    try { setDataSource({ botHome, servedHome, name, level: 'read', tools, known: probed[name] || null, now }); return true; } catch { return false; }
+  });
 }
 
 /**

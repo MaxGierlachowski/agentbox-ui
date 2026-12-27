@@ -45,6 +45,7 @@ import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, 
 import { HermesAdmin } from './src/hermes-admin.mjs';
 import { changeMemory, readMemory } from './src/memory.mjs';
 import { SpendMeter } from './src/spend.mjs';
+import { Prices } from './src/prices.mjs';
 import { readUsage } from './src/usage.mjs';
 import { listProfiles, profileContents, profileHome, profileHomes, PROFILE_NAME } from './src/hermes-profiles.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
@@ -69,7 +70,7 @@ import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from '.
 import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
 import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureAceBasics, listBotSkills, memoryEntries, migrateFromMat, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
-import { STATE_FILE as BOT_STATE_FILE, grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, setTrust as setSourceTrust, writeState as writeBotState } from './src/system-bot-sources.mjs';
+import { STATE_FILE as BOT_STATE_FILE, grantRecommendedOnce, grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, setTrust as setSourceTrust, writeState as writeBotState } from './src/system-bot-sources.mjs';
 import { listToolsForGrant } from './src/library/probe.mjs';
 import { fileURLToPath } from 'node:url';
 import QRCode from 'qrcode';
@@ -1752,10 +1753,22 @@ async function ensureBotServed() {
   } catch (err) { console.warn(`system-bot: could not check whether the gateway serves ${botProfile.name}: ${err.message}`); }
 }
 
+/** Grants a new profile its recommended data sources; tools of a server may become known only later. */
+function startWithRecommended() {
+  try {
+    const names = grantRecommendedOnce({ botHome: botProfile.home, servedHome: HERMES_HOME, probed: botProbed });
+    if (!names.length) return;
+    console.log(`system-bot: recommended data sources granted to the new profile: ${names.join(', ')}`);
+    mcpReloadDue = true;
+    reloadMcp();
+  } catch (err) { console.warn(`system-bot: recommended data sources: ${err.message}`); }
+}
+
 async function ensureBotProfile() {
   if (fs.existsSync(botProfile.home)) {
     if (botProfile.mode !== 'profile') { Object.assign(botProfile, { mode: 'profile', error: null }); ensureMcp(); }
     prepareBotProfile();
+    startWithRecommended();
     await ensureBotServed();
     return botProfile.name;
   }
@@ -1777,6 +1790,8 @@ async function ensureBotProfile() {
       console.log(`system-bot: created profile ${botProfile.name}`);
       systemBot?.resume('profile');
       prepareBotProfile({ fresh: true });
+      writeBotState(botProfile.home, { ...readBotState(botProfile.home), startWithRecommended: true });
+      startWithRecommended();
       // The model the user picked for Ace before the profile existed goes into it.
       if (settings.models.systemBot) try { writeBotModel(botProfile.home, settings.models.systemBot, HERMES_HOME); } catch (err) { console.warn(`system-bot: model: ${err.message}`); }
       ensureMcp();
@@ -2198,6 +2213,11 @@ const spend = new SpendMeter(cfg.dataDir, {
   },
 });
 setInterval(() => spend.look(), 10 * 60e3).unref();
+const prices = new Prices(cfg.dataDir);
+if (cfg.prices) {
+  prices.refresh();
+  setInterval(() => prices.refresh(), 3600e3).unref();
+}
 setTimeout(idleSweep, 60e3).unref();
 
 systemBot = new SystemBot(cfg.dataDir, {
@@ -3350,7 +3370,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/usage' && req.method === 'GET') {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });
       const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30));
-      return send(res, 200, { ...readUsage(profileHomes(hermesRoot(HERMES_HOME)), { main: PROFILE, days }), ace: botProfile.name, month: spend.look() });
+      return send(res, 200, { ...readUsage(profileHomes(hermesRoot(HERMES_HOME)), { main: PROFILE, days, prices }), ace: botProfile.name, month: spend.look() });
     }
     if (p === '/api/usage' && req.method === 'PUT') {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });
@@ -3401,6 +3421,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/system-bot' && req.method === 'GET') return send(res, 200, botStatusView());
       // ---- Datenquellen: the served profile's MCP servers, off or read-only in Ace's profile (ADR 0035) ----
       if (p === '/api/system-bot/sources' && req.method === 'GET') {
+        if (fs.existsSync(botProfile.home)) startWithRecommended();
         return send(res, 200, { profile: botProfile.name, own: fs.existsSync(botProfile.home), sources: listDataSources({ servedHome: HERMES_HOME, botHome: botProfile.home, probed: botProbed }) });
       }
       if ((m = p.match(/^\/api\/system-bot\/sources\/([^/]+)\/tools$/)) && req.method === 'POST') {

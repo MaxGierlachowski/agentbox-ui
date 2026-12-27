@@ -14,7 +14,7 @@ import { normalize } from '../src/settings.mjs';
 import { botSoul } from '../src/system-bot-access.mjs';
 import { botAllowed } from '../src/system-bot-access.mjs';
 import { ensureAceBasics, ensureBotSoul, ACE_BASICS, setBotSkillEnabled, archiveBotSkill } from '../src/system-bot-profile.mjs';
-import { effectiveTool, readTools, setDataSource, setOverrides, recommended, legacyTier, reduceBotMcp, readState, listDataSources } from '../src/system-bot-sources.mjs';
+import { effectiveTool, readTools, setDataSource, setOverrides, recommended, grantRecommendedOnce, legacyTier, reduceBotMcp, readState, writeState, listDataSources } from '../src/system-bot-sources.mjs';
 import { HermesAdmin, lockedKey } from '../src/hermes-admin.mjs';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'ace-0120-'));
@@ -407,4 +407,20 @@ test('replay harness: the dry-run prompt has no tools; the first 8 generic cases
   }
   // A relayed list without actions is not what case 4 wants.
   assert.equal(evaluate(cases[3], JSON.stringify({ involve: 'ask', message: '7 overdue tasks, please prioritize.' })).pass, false);
+});
+
+test('data sources: a new profile starts with the recommended ones, each once; the user\'s "off" stays', () => {
+  const { served, bot } = homes();
+  assert.deepEqual(grantRecommendedOnce({ botHome: bot, servedHome: served }), [], 'an older profile is left alone');
+  writeState(bot, { startWithRecommended: true });
+  assert.deepEqual(grantRecommendedOnce({ botHome: bot, servedHome: served }), ['db', 'docs']);
+  assert.deepEqual(readState(bot).grants.docs.tools, ['search_docs'], 'read tools only');
+  setDataSource({ botHome: bot, servedHome: served, name: 'docs', level: 'off' });
+  assert.deepEqual(grantRecommendedOnce({ botHome: bot, servedHome: served }), []);
+  // A server whose tools become known later joins then.
+  const config = YAML.parse(fs.readFileSync(path.join(served, 'config.yaml'), 'utf8'));
+  config.mcp_servers.wiki = { url: 'https://wiki.invalid/mcp' };
+  fs.writeFileSync(path.join(served, 'config.yaml'), YAML.stringify(config));
+  assert.deepEqual(grantRecommendedOnce({ botHome: bot, servedHome: served }), []);
+  assert.deepEqual(grantRecommendedOnce({ botHome: bot, servedHome: served, probed: { wiki: { tools: [{ name: 'get_page' }] } } }), ['wiki']);
 });

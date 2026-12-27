@@ -353,6 +353,9 @@ connectors. Decision and details: [ADR 0016](decisions/0016-library-skills-and-m
   config dir of every Paseo provider that extends `claude` (multi-account setups; disabled providers
   appear as optional targets), and Codex when `~/.codex` exists. More: `AGENTBOX_UI_LIBRARY_TARGETS`
   ([configuration.md](configuration.md#library-skills--mcps)).
+- **Private connections:** on a box, the MCP segment also lists what the coding agents bring along from the owner's
+  claude.ai account (`ai/connections` of the box), each with its state and *from your claude.ai account*. Only listed;
+  the switch is in Settings → AI account and counts for agents that start afterwards.
 - **One card per skill or server** with the targets it is on (amber = a different version, struck
   through = off), a status dot when its copies disagree, and a switch for all of them. Segmented
   control *Skills | MCP servers*, search, filters by target, *out of sync* and on / off. Grid on wide
@@ -515,10 +518,15 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
 reads `*_tokens`, `actual_cost_usd` / `estimated_cost_usd` and `cost_status` of the sessions in every profile's `state.db`
 (`server/src/usage.mjs`); agents' tools get 403. A sub-session (a delegated task, the part after a
 compression) counts to the chat it belongs to. Hermes keeps one sum per session, so a chat that was active in the time
-counts as a whole. Tokens covered by a subscription read *in your plan*. Coding agents are not included.
+counts as a whole. Coding agents are not included, and neither are the box's own test runs (source `tool`).
+
+A session costs what the provider billed, else its tokens at **list price** (`server/src/prices.mjs`), else Hermes'
+estimate. The prices come once a day from models.dev, or from OpenRouter when that fails; offline the last ones stay
+(`<data-dir>/prices.json`), and the page names their source and date. `AGENTBOX_UI_PRICES=off` asks nobody. Tokens covered
+by a subscription read *Included in your plan, would be about $X* and never count as cost (`worthUsd`).
 
 **This month** adds up how much those sums grew since the first of the month (`server/src/spend.mjs`, looked at every ten
-minutes, kept in `<data-dir>/spend.json`), so an old chat counts only with what it cost since. With an amount under *Tell
+minutes, kept in `<data-dir>/spend.json`, with Hermes' own estimates), so an old chat counts only with what it cost since. With an amount under *Tell
 me at* (`PUT /api/usage {"limit": 25}`, `null` for none) one inbox entry and one push a month say that it is reached.
 Nothing is stopped.
 
@@ -595,6 +603,12 @@ connection, no Paseo package loaded, no chips, inbox filter, push switch, librar
   is written once before the first change. What it set up is recorded in `<data-dir>/plugins/paseo/managed.json`;
   switched off (or a profile deselected) it removes exactly that. Entries you made yourself are adopted as
   "yours", never changed or removed, only reported.
+- **Plain words first:** in the first minute without a connection the plugin is *Connecting …*, not an error. The checks
+  read like "Ace: hear back from coding agents"; what was found, the manifest's text and the settings are under
+  *Technical details* (`tech` of a check and of the plugin's status).
+- **An agent's question** is in the inbox at once. A push follows only when it is still open after a minute (Ace
+  usually answers it), with what the agent wants to do. A tool of a private claude.ai connection pushes at once: only the
+  owner can allow it.
 - **Status:** the settings page lists each building block — Paseo daemon, the Paseo plugins paseo-mcp and
   paseo-multi-account (with the number of accounts), and per profile the MCP entry, the bridge and the skill —
   green, or with the reason and a *Set up* button where Agentbox can do it (`paseo plugin install
