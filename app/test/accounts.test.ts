@@ -39,3 +39,11 @@ test('a name nobody picked gives way to the name of the box', () => {
   for (const name of [undefined, '', 'Agentbox', 'Agentbox 2']) assert.equal(isDefaultName(name), true, name)
   for (const name of ['Arbeit', 'Agentbox Büro']) assert.equal(isDefaultName(name), false, name)
 })
+
+test('a long web address, cut to the length of a name, still counts as not picked', (t) => {
+  const hostname = 'eager-robin.box.agentbox.staging.example.com'
+  Object.defineProperty(globalThis, 'location', { value: { hostname }, configurable: true })
+  t.after(() => Reflect.deleteProperty(globalThis, 'location'))
+  const [account] = upsertAccount([], { kind: 'origin' }, hostname)
+  assert.equal(isDefaultName(account.name), true)
+})

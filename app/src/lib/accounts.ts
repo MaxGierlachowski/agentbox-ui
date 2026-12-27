@@ -24,7 +24,7 @@ function freeName(accounts: Account[]) {
 }
 
 /** Whether nobody has picked this name: it only says "Agentbox", or a web address. */
-export const isDefaultName = (name = '') => !name || /^Agentbox( \d+)?$/.test(name) || name === globalThis.location?.hostname
+export const isDefaultName = (name = '') => !name || /^Agentbox( \d+)?$/.test(name) || name === cleanName(globalThis.location?.hostname ?? '')
 
 /** Adds an account, or updates how a known one is reached (it keeps its name unless a new one is given). */
 export function upsertAccount(accounts: Account[], target: Target, name = ''): Account[] {
