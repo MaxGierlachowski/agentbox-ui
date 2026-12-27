@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-27
-- See also: [0032](0032-system-bot.md) (the system bot), [0037](0037-post-policy.md) (when it posts)
+- See also: [0032](0032-system-bot.md) (the system bot), [0037](0037-ace-as-an-assistant-built-in-policy.md) (when it posts)
 
 ## Context
 
