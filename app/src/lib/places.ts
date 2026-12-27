@@ -4,6 +4,8 @@ import type { LabelColor } from '@shared/types'
 import type { BoardFilter } from './board'
 import { useStore } from './store'
 
+export { shortPath } from './short-path'
+
 /** The board's project and label filter, stable while neither changes (a dependency of the board's memo). */
 export function useBoardFilter(): BoardFilter {
   const project = useStore((s) => s.project)

@@ -12,6 +12,7 @@ import { shadow } from '@/lib/shadow'
 
 const W = 240
 const ROW = D ? 28 : 44
+const DETAIL_ROW = D ? 44 : 56
 
 export function MenuHost() {
   const menu = useMenu()
@@ -21,9 +22,9 @@ export function MenuHost() {
   if (!menu) return null
   const w = menu.at.width ?? W
   const x = Math.min(menu.at.align === 'right' ? menu.at.x - w : menu.at.x, width - w - 8)
-  const rows = menu.items.length
+  const rows = menu.items.reduce((sum, it) => sum + (it !== '-' && it.detail ? DETAIL_ROW : ROW) + 2, 0)
   // Below the button while it fits; a long list (e.g. the models of several providers) scrolls.
-  const top = Math.max(8, Math.min(menu.at.y, height - rows * (ROW + 2) - 16))
+  const top = Math.max(8, Math.min(menu.at.y, height - rows - 16))
   return (
     <Pressable className="absolute inset-0 z-50" onPress={closeMenu} accessibilityRole="none">
       {/* The web UI's popover menu: hairline ring, soft shadow, 28 px rows (44 on touch screens). */}
@@ -38,11 +39,14 @@ export function MenuHost() {
               onPress={() => { closeMenu(); menu.onPick(it.id) }}
               accessibilityRole="menuitem"
               accessibilityState={{ disabled: it.enabled === false, checked: it.checked }}
-              className={cn(D ? 'h-7' : 'h-11', 'flex-row items-center gap-2 rounded-md px-1.5 web:hover:bg-accent', it.enabled === false && 'opacity-50')}
+              className={cn(it.detail ? (D ? 'min-h-11 py-1' : 'min-h-14 py-1.5') : D ? 'h-7' : 'h-11', 'flex-row items-center gap-2 rounded-md px-1.5 web:hover:bg-accent', it.enabled === false && 'opacity-50')}
             >
               <View className="w-4">{it.checked && <Icon as={Check} size={14} />}</View>
-              <Text className={cn('flex-1 text-sm', it.destructive && 'text-destructive')} numberOfLines={1}>{it.text}</Text>
-              {!!it.hint && <Text className="shrink-0 text-xs text-muted-foreground" numberOfLines={1}>{it.hint}</Text>}
+              <View className="min-w-0 flex-1">
+                <Text className={cn('text-sm', it.destructive && 'text-destructive')} numberOfLines={it.detail ? 2 : 1}>{it.text}</Text>
+                {!!it.detail && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{it.detail}</Text>}
+              </View>
+              {!!it.hint && <Text className="max-w-[60%] shrink-0 text-xs text-muted-foreground" numberOfLines={1}>{it.hint}</Text>}
             </Pressable>
           ))}
         </ScrollView>

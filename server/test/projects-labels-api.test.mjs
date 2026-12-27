@@ -116,3 +116,18 @@ test('a project, a bot label, a chat in its folder with the handoff note once; a
   assert.equal((await api(`/api/projects/${project.id}`, 'DELETE')).status, 200);
   assert.ok((await ids('default')).includes(id), 'an archived project hands its chats back to default');
 });
+
+test('a project the box added past this server reaches open clients on its own', async () => {
+  const ac = new AbortController();
+  const res = await fetch(`${srv.base}/api/events`, { headers: auth, signal: ac.signal });
+  let text = '';
+  (async () => { try { for await (const part of res.body) text += Buffer.from(part).toString('utf8'); } catch { /* closed */ } })();
+  const db = new DatabaseSync(path.join(srv.home, 'hermes', 'projects.db'));
+  db.prepare("INSERT INTO projects VALUES ('cloned', 'cloned', 'acme-site', NULL, '/home/dev/work/acme-site', 0, 99)").run();
+  db.prepare("INSERT INTO project_folders VALUES ('cloned', '/home/dev/work/acme-site', 1, 99)").run();
+  db.close();
+  const end = Date.now() + 8000;
+  while (Date.now() < end && !/event: places\ndata: .*"name":"acme-site"/.test(text)) await new Promise((r) => setTimeout(r, 50));
+  ac.abort();
+  assert.match(text, /event: places\ndata: .*"name":"acme-site"/);
+});

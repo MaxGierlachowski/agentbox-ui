@@ -12,6 +12,7 @@ import { loadSetup, saveSetup } from '@/lib/box-setup'
 import { copyText } from '@/lib/clipboard'
 import { openExternal } from '@/lib/desktop'
 import { t } from '@/lib/i18n'
+import { loadPlaces } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Foot, Later, Loading, Mark, Pick, Problem, Progress, RISE, ROW, Title, toggle, type StepProps } from './kit'
 import { useRun } from './use-run'
@@ -155,7 +156,8 @@ function Projects({ provider, user, ssh, onSsh, onBack, onDone, action }: { prov
   useEffect(() => { if (host && !hasKey) addKey() }, [])
   const finish = async () => { setBusy(true); try { await onDone() } catch (e) { setProblem(errorText(e)); setBusy(false) } }
   useRun(run?.id ?? null, async (r) => {
-    await Promise.all([repos.reload(), local.reload()])
+    // They are projects of the board now, also when only some of them arrived.
+    await Promise.all([repos.reload(), local.reload(), loadPlaces()])
     setRun(null)
     if (r.status === 'succeeded') { finish(); return }
     setBusy(false)
