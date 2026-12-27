@@ -97,6 +97,7 @@ export const FINDER: Record<string, string> = {
   'Es muss öffentlich sein. Ich zeige dir, welche Fähigkeiten darin liegen.': 'It has to be public. I show you which skills are in it.',
   'Das Repository wird gelesen …': 'Reading the repository …',
   'Darin liegt keine Fähigkeit.': 'There is no skill in it.',
+  'Dazu gehören {n} weitere Dateien. Welche, steht unter Details.': '{n} more files belong to it. Details names them.',
   // Google: whose access it is, and a yes before every change
   'Danach kann jeder, der Zugang zu dieser Agentbox hat, {name} über Ace benutzen. Bevor Ace dort etwas ändert, fragt er dich.': 'After that, everybody with access to this Agentbox can use {name} through Ace. Before Ace changes anything there, he asks you.',
   'Darf das passieren?': 'May this happen?',
