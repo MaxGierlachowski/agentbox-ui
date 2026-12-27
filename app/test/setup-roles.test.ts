@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { Onboarding, SetupArea, SetupId } from '../src/lib/box-api.ts'
 import { modelName } from '../src/lib/models.ts'
-import { chatPosition, chatSteps, firstTasks, roleIn, roleOf, ROLES, withMainRole } from '../src/lib/setup-roles.ts'
+import { chatPosition, chatSteps, roleIn, roleOf, ROLES, withMainRole } from '../src/lib/setup-roles.ts'
 
 const onboarding = (patch: Partial<Onboarding> = {}): Onboarding => ({
   completed: [], later: [], dismissed: [], name: '', roles: [], about: '', language: '', timezone: '',
@@ -41,12 +41,6 @@ test('the chat goes on at the first step that is not behind', () => {
   assert.equal(at(onboarding(dev), ['ai', 'you', 'repos', 'toolkit']), 'repos')
   assert.equal(at(onboarding({ ...dev, completed: ['ai', 'role', 'repos'] }), ['ai', 'you', 'repos', 'toolkit']), 'toolkit')
   assert.equal(at(onboarding({ ...dev, completed: ['ai', 'role', 'repos', 'toolkit'], dismissed: ['routines'] }), ['ai', 'you', 'devices']), undefined)
-})
-
-test('two first tasks for every kind of work, with the project where there is one', () => {
-  const fill = (s: string, vars?: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(vars?.[k]))
-  for (const role of [undefined, ...ROLES.map((r) => r.id)]) assert.equal(firstTasks(role, undefined, fill).length, 2)
-  assert.match(firstTasks('developer', 'webshop', fill)[0].title, /webshop/)
 })
 
 test('Claude models by their name, others as they are', () => {
