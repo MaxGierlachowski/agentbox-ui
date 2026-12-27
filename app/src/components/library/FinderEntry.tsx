@@ -18,7 +18,7 @@ import { check, install, NotInstalled, toolLabel, uninstall, WEBSITE, type Conne
 import { t } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
 import { EntryMark, Fact, Folded, Group, Installs, StateMark, TrustMark } from './finder-parts'
-import { Agree, KeyFields, UsedBy, filled } from './finder-fields'
+import { Agree, KeyFields, UsedBy, filled, useEverybody } from './finder-fields'
 
 const TOOLS_SHOWN = 8
 
@@ -26,11 +26,12 @@ export function FinderEntry({ id, kind, connection, onChange, onInstalled, onRem
   id: string; kind: FinderKind; connection?: Connection; onChange: () => Promise<void>; onInstalled?: (id: string) => void; onRemoved: () => void; onWebsite: (url: string) => void
 }) {
   const { data, error, reload } = useBox<FoundDetail>('catalog/look', { id })
-  if (!data) return error ? <Problem text={error} action={t('Nochmal versuchen')} onPress={reload} /> : <Loading text={kind === 'skills' ? t('Die Fähigkeit wird geholt, damit du sie lesen kannst …') : undefined} />
-  return <Entry entry={data} connection={connection} onInstalled={onInstalled} onChange={async () => { await Promise.all([reload(), onChange()]) }} onRemoved={async () => { await onChange(); onRemoved() }} onWebsite={onWebsite} />
+  const { everybody, loaded } = useEverybody()
+  if (!data || !loaded) return error ? <Problem text={error} action={t('Nochmal versuchen')} onPress={reload} /> : <Loading text={kind === 'skills' ? t('Die Fähigkeit wird geholt, damit du sie lesen kannst …') : undefined} />
+  return <Entry entry={data} everybody={everybody} connection={connection} onInstalled={onInstalled} onChange={async () => { await Promise.all([reload(), onChange()]) }} onRemoved={async () => { await onChange(); onRemoved() }} onWebsite={onWebsite} />
 }
 
-function Entry({ entry, connection, onChange, onInstalled, onRemoved, onWebsite }: { entry: FoundDetail; connection?: Connection; onChange: () => Promise<void>; onInstalled?: (id: string) => void; onRemoved: () => void; onWebsite: (url: string) => void }) {
+function Entry({ entry, everybody, connection, onChange, onInstalled, onRemoved, onWebsite }: { entry: FoundDetail; everybody: ReturnType<typeof useEverybody>['everybody']; connection?: Connection; onChange: () => Promise<void>; onInstalled?: (id: string) => void; onRemoved: () => void; onWebsite: (url: string) => void }) {
   const { id, name, keys, installed } = entry
   const isSkill = entry.kind === 'skill'
   const demo = useStore((s) => s.demo)
@@ -145,12 +146,12 @@ function Entry({ entry, connection, onChange, onInstalled, onRemoved, onWebsite 
           {entry.files.length > 1 && <Text className="text-xs text-muted-foreground">{t('Dazu gehören {n} weitere Dateien. Welche, steht unter Details.', { n: entry.files.length - 1 })}</Text>}
         </Group>
       )}
-      {!entry.blocked && !(website && !installed) && <UsedBy value={targets} onChange={choose} disabled={!!busy} />}
+      {!entry.blocked && !(website && !installed) && <UsedBy everybody={everybody} value={targets} onChange={choose} disabled={!!busy} />}
 
       {website ? <>
         <Text className="text-sm text-muted-foreground">{t('Am einfachsten meldest du dich im Browser deiner Agentbox bei {name} an. Ace benutzt es dann dort.', { name })}</Text>
         <Button className="self-start" onPress={() => onWebsite(website)} testID="entry-website"><Text>{t('Im Browser anmelden')}</Text></Button>
-        {!entry.blocked && <Folded title={t('Mit einer eigenen App verbinden')} testID="entry-own-app"><View className="gap-4">{form}<UsedBy value={targets} onChange={choose} />{main}</View></Folded>}
+        {!entry.blocked && <Folded title={t('Mit einer eigenen App verbinden')} testID="entry-own-app"><View className="gap-4">{form}<UsedBy everybody={everybody} value={targets} onChange={choose} />{main}</View></Folded>}
       </> : !entry.blocked && canAct && form}
       {entry.viaCloud && state !== 'connected' && <Text className="text-sm text-muted-foreground" testID="entry-shared">{t('Danach kann jeder, der Zugang zu dieser Agentbox hat, {name} über Ace benutzen. Bevor Ace dort etwas ändert, fragt er dich.', { name })}</Text>}
 

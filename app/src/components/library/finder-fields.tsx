@@ -20,15 +20,22 @@ export function Tick({ on, onChange, label, disabled, testID }: { on: boolean; o
   )
 }
 
+type Someone = { id: Target; name: string }
+/** Everybody who can use something. Wait for `loaded` before showing the form: the choice arriving late would push the
+ *  buttons below it away from under a finger, and the press would be lost. */
+export function useEverybody() {
+  const { data, error, old } = useBox<Someone[]>('toolkit/targets')
+  return { everybody: data, loaded: !!data || !!error || !!old }
+}
+
 /** Ace, the other assistants and the coding agents: everybody at first, and each of them can be left out. */
-export function UsedBy({ value, onChange, disabled }: { value?: Target[]; onChange: (targets: Target[]) => void; disabled?: boolean }) {
-  const { data } = useBox<{ id: Target; name: string }[]>('toolkit/targets')
-  if (!data) return null
-  const chosen = value ?? data.map((x) => x.id)
+export function UsedBy({ everybody, value, onChange, disabled }: { everybody?: Someone[]; value?: Target[]; onChange: (targets: Target[]) => void; disabled?: boolean }) {
+  if (!everybody) return null
+  const chosen = value ?? everybody.map((x) => x.id)
   return (
     <Group title={t('Wer es benutzen darf')} testID="used-by">
       <View className="flex-row flex-wrap gap-x-5">
-        {data.map((x) => <Tick key={x.id} label={targetName(x)} on={chosen.includes(x.id)} disabled={disabled} testID={`used-by-${x.id}`} onChange={(on) => onChange(on ? [...chosen, x.id] : chosen.filter((y) => y !== x.id))} />)}
+        {everybody.map((x) => <Tick key={x.id} label={targetName(x)} on={chosen.includes(x.id)} disabled={disabled} testID={`used-by-${x.id}`} onChange={(on) => onChange(on ? [...chosen, x.id] : chosen.filter((y) => y !== x.id))} />)}
       </View>
     </Group>
   )

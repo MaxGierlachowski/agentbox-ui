@@ -3,6 +3,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import path from 'node:path'
 import APP from '../version.json' with { type: 'json' }
+import { selfHosted } from './self-hosted'
 
 test.use({ locale: 'de-DE', timezoneId: 'Europe/Berlin' })
 const BOX = `/demo?backend=${APP.version}`
@@ -181,4 +182,24 @@ test('a change at Google waits for a yes: it comes up by itself, and later it is
   await shot(page, 'write-inbox')
   await open.getByTestId('write-allow').click()
   await expect(open.getByTestId('write-request')).toHaveCount(0)
+})
+
+test('an entry appears in one piece: what the box answers late moves no button away under the pointer', async ({ page }) => {
+  await selfHosted(page)
+  const skill = { id: 'skill.notes', kind: 'skill', name: 'notes', summary: 'Writes notes', needsAuth: false, reason: null, installed: false, trust: 'verified', publisher: null, installs: null, blocked: null }
+  const answer = (route: string, json: unknown, until?: Promise<void>) => page.route((url) => url.pathname === `/api/box/${route}`, async (r) => { await until; await r.fulfill({ json: { json } }) })
+  let release = () => {}
+  await answer('catalog/find', { hits: [skill], offline: false })
+  await answer('catalog/look', { ...skill, accept: null, version: '1', installedVersion: null, targets: ['ace'], runs: null, keys: [], signIn: false, text: 'Read what changed.', files: [] })
+  await answer('toolkit/targets', [{ id: 'ace', name: 'Ace' }, { id: 'agents', name: 'Coding agents' }], new Promise((done) => { release = done }))
+  const looked = page.waitForResponse((r) => r.url().includes('/api/box/catalog/look'))
+  await page.goto('/#settings/skills')
+  const finder = page.getByTestId('finder-skills')
+  await finder.getByTestId('found-skill.notes').getByRole('button').first().click()
+  await looked
+  await expect(finder.getByRole('status')).toBeVisible()
+  await expect(finder.getByTestId('entry-action')).toHaveCount(0)
+  release()
+  await expect(finder.getByTestId('entry-action')).toBeVisible()
+  await expect(finder.getByTestId('used-by')).toBeVisible()
 })
