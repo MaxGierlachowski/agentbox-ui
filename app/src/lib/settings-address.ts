@@ -23,7 +23,8 @@ export function useSettingsAddress() {
     if (Platform.OS !== 'web' || !focused) return
     const first = !started.current
     started.current = true
-    const moved = seen !== address
+    // A screen that starts without an address did not get there by the browser's back: what is open stays open.
+    const moved = seen !== address && !(first && !address)
     seen = address
     if (address === open) return
     if (moved) setSettingsNav(parseSettingsHash(address))
