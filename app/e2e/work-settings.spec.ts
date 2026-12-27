@@ -77,9 +77,15 @@ test.describe('K1, AI account', () => {
 
   test('another model and another access for Ace, tested at once', async ({ page }) => {
     await open(page, 'ai')
-    await expect(page.getByTestId('ace-model')).toContainText('Claude Opus 5')
-    await pick(page, 'ace-model', 'Claude Sonnet 5')
-    await expect(page.getByTestId('ace-model')).toContainText('Claude Sonnet 5')
+    await expect(page.getByTestId('ace-model')).toContainText('Claude Opus 5.6')
+    await page.getByTestId('ace-model').click()
+    await expect(page.getByRole('menuitem', { name: 'Claude Opus 5.6' })).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Claude Opus 5.5' })).toHaveCount(0)
+    await page.getByRole('menuitem', { name: 'Ältere Modelle …' }).click()
+    await expect(page.getByRole('menuitem', { name: 'Claude Opus 5.5' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await pick(page, 'ace-model', 'Claude Sonnet 5.6')
+    await expect(page.getByTestId('ace-model')).toContainText('Claude Sonnet 5.6')
     await expect(page.getByTestId('ace-state')).toContainText('Ace hat geantwortet.')
     await page.getByTestId('key-open-openai').click()
     await page.getByTestId('key-input-openai').fill('sk-good-key-1234')
@@ -88,7 +94,7 @@ test.describe('K1, AI account', () => {
     await expect(page.getByTestId('ace-access')).toContainText('Claude Abo') // a key alone changes nothing
     await pick(page, 'ace-access', 'OpenAI Schlüssel')
     await expect(page.getByTestId('ace-access')).toContainText('OpenAI')
-    await expect(page.getByTestId('ace-model')).toContainText('gpt-5.2')
+    await expect(page.getByTestId('ace-model')).toContainText('GPT 5.2')
     await page.getByTestId('ace-test').click()
     await expect(page.getByTestId('ace-state')).toContainText('Ace hat geantwortet.')
   })
