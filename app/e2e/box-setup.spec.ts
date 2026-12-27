@@ -66,7 +66,7 @@ test('all nine parts have a page with their widget; "Later" keeps the card', asy
   await page.getByTestId('chat-skip').click()
   await page.getByTestId('tour-skip').click()
   await expect(cards(page)).toHaveCount(9)
-  for (const [id, inside] of Object.entries({ ai: 'ai-plan', you: 'you-name', repos: 'git-github', accounts: 'app-google', toolkit: 'step-action', soul: 'rule-0', routines: 'step-action', browser: 'site-Google', devices: 'phone-qr' })) {
+  for (const [id, inside] of Object.entries({ ai: 'ai-plan', you: 'you-name', repos: 'git-github', accounts: 'finder-search', toolkit: 'step-action', soul: 'rule-0', routines: 'step-action', browser: 'site-Google', devices: 'phone-qr' })) {
     await card(page, id).click()
     const view = page.getByTestId(`setup-page-${id}`)
     await expect(view.getByTestId(inside)).toBeVisible()
@@ -89,7 +89,7 @@ test('phone: no button or field of a page is cut off at the edge', async ({ page
   await page.getByTestId('chat-skip').click()
   await page.getByTestId('tour-skip').click()
   await page.getByRole('tab', { name: /^New Task/ }).click()
-  for (const [id, inside] of Object.entries({ ai: 'ai-plan', you: 'you-name', repos: 'git-bitbucket', accounts: 'app-google', toolkit: 'step-action', soul: 'rule-new', routines: 'step-action', browser: 'site-new', devices: 'phone-open' })) {
+  for (const [id, inside] of Object.entries({ ai: 'ai-plan', you: 'you-name', repos: 'git-bitbucket', accounts: 'finder-search', toolkit: 'step-action', soul: 'rule-new', routines: 'step-action', browser: 'site-new', devices: 'phone-open' })) {
     await card(page, id).click()
     await expect(page.getByTestId(`setup-page-${id}`).getByTestId(inside)).toBeVisible()
     expect(await cutOff(), id).toEqual([])

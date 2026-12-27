@@ -61,6 +61,7 @@ export function StepRoutines({ onDone, onLater, action }: StepProps) {
                 <Input value={timeOf(w)} onChangeText={(v) => setTimes({ ...times, [w.name]: v })} inputMode="numeric" maxLength={5} placeholder="08:00" accessibilityLabel={t('Uhrzeit für {name}', { name: w.name })} testID={`routine-time-${i}`} className={cn('w-20 text-center tabular-nums', !parseClock(timeOf(w)) && 'border-destructive')} />
               </View>
             )}
+            {active && !!w.missing?.length && <Text className="text-xs text-warning-foreground" testID={`routine-missing-${i}`}>{t('Anmeldung fehlt: {apps}. Verbinde sie unter Apps und Dienste, sonst findet Ace dort nichts.', { apps: w.missing.join(', ') })}</Text>}
           </View>
         )
       })}

@@ -1,4 +1,13 @@
-import { t } from '@/lib/i18n'
-import { ToolsPage } from './ToolsPage'
+import { Finder } from '@/components/library/Finder'
+import { partOf } from '@/components/setup/parts'
+import { Card } from '@/components/ui/card'
+import { CliTools } from './CliTools'
+import { Note } from './SetupWidget'
 
-export const SkillsSection = () => <ToolsPage part="toolkit" kinds={['skill', 'cli']} label={t('Empfohlene Fähigkeiten auswählen')} title={t('Fähigkeiten und Werkzeuge')} search={t('Fähigkeit oder Werkzeug suchen')} />
+export const SkillsSection = () => (
+  <>
+    <Card className="p-4"><Finder kind="skills" /></Card>
+    <Note>{partOf('toolkit').safe}</Note>
+    <CliTools />
+  </>
+)

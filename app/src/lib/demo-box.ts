@@ -1,6 +1,7 @@
 // The demo's box setup (/demo?backend=…): what agentbox answers for the chat with Ace and its widgets, kept in memory.
 // ?setup=chat is a new box, ?setup=key one where Ace needs an API key, ?setup=1 one with a few open parts, without it everything is set up.
 import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, KeyHost, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, Ssh, Workflow } from './box-api'
+import { DemoFinder } from './demo-finder'
 import { lang } from './i18n'
 import type { Role } from './setup-roles'
 
@@ -109,6 +110,10 @@ export class DemoBox {
   private guide: GuideItem[] = []
   private answerAt = 0
   private count = 0
+  private finder = new DemoFinder({
+    installed: () => this.toolkit().installed, connected: () => this.connected, items: () => this.catalog(),
+    install: (ids) => this.startInstall(ids), signOut: (id) => { this.connected = this.connected.filter((x) => x !== id) },
+  })
 
   constructor(setup?: string) {
     const fresh = setup === 'chat' || setup === 'key'
@@ -158,6 +163,11 @@ export class DemoBox {
     if (f.state === 'waiting' && f.doneAt && Date.now() > f.doneAt) { f.state = 'done'; f.finish() }
     const { doneAt: _, finish: __, ...flow } = f
     return flow
+  }
+  private startInstall(ids: string[]) {
+    this.install = { id: `install-${++this.count}`, ids, startedAt: Date.now() }
+    this.runs.set(this.install.id, Date.now() + ids.length * 700)
+    return { id: this.install.id }
   }
   /** Installs what is due: one item every 0.7 s. */
   private toolkit() {
@@ -217,6 +227,8 @@ export class DemoBox {
     const bad = (message: string): Reply => ({ status: 400, body: { json: { code: 'BAD_REQUEST', message } } })
     const ok = () => json({ ok: true })
     const o = this.onboarding
+    const found = this.finder.handle(path.replace('/api/box/', ''), input)
+    if (found) return typeof found === 'string' ? bad(found) : json(found.json)
     switch (path.replace('/api/box/', '')) {
       case 'setup': return json(this.areas())
       case 'setup/dismiss': o.dismissed = [...o.dismissed, input.id as SetupId]; return ok()
@@ -322,10 +334,13 @@ export class DemoBox {
       }
       case 'toolkit/get': return json(this.toolkit())
       case 'toolkit/apply': {
+        const add = (input.add as string[] | undefined) ?? []
+        const refused = this.finder.refuses(add, input.accept as Record<string, string>)
+        if (refused) return bad(refused)
+        this.finder.choose(input.targets as Parameters<DemoFinder['choose']>[0])
         for (const id of (input.remove as string[] | undefined) ?? []) this.installed[listOf(id)] = this.installed[listOf(id)].filter((x) => x !== id)
         this.connected = this.connected.filter((id) => !((input.remove as string[] | undefined) ?? []).includes(id))
-        this.install = { id: `install-${++this.count}`, ids: (input.add as string[] | undefined) ?? [], startedAt: Date.now() }
-        return json({ id: this.install.id, status: 'running' } satisfies Run)
+        return json({ ...this.startInstall(add), status: 'running' } satisfies Run)
       }
       case 'toolkit/connect': { const id = String(input.id); return json(this.flow('https://auth.example.com/app', { doneAt: Date.now() + 3000 }, () => { this.connected.push(id) })) }
       case 'browser/setLock': this.locked = !!input.locked; return json({ running: true, locked: this.locked, path: '/browser/' })

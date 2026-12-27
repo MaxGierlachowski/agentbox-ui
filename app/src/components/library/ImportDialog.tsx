@@ -12,6 +12,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { Spinner } from '@/components/ui/spinner'
 import { errorText, importSkill, registrySearch, useLibrary, type ImportBody } from '@/lib/library'
 import { NO_TARGETS } from '@/lib/library'
+import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { Field, Panel, TargetPicker, useWide } from './parts'
@@ -43,6 +44,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const targets = useLibrary((s) => s.inv?.targets ?? NO_TARGETS)
   const hermesCli = useLibrary((s) => s.inv?.hermesCli ?? false)
   const wide = useWide()
+  // On a box what comes from elsewhere goes through its search, which shows the source and asks first.
+  const onBox = useStore((s) => s.backend?.install === 'agentbox')
   const [source, setSource] = useState<Source>('paste')
   const [pick, setPick] = useState<string[]>(() => targets.filter((tg) => tg.enabled && tg.writable).map((tg) => tg.id))
   const [text, setText] = useState('')
@@ -82,8 +85,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const sources: { id: Source; label: string }[] = [
     { id: 'paste', label: t('Einfügen') },
     ...(Platform.OS === 'web' ? [{ id: 'upload' as const, label: t('Hochladen') }] : []),
-    { id: 'git', label: 'Git' },
-    ...(hermesCli ? [{ id: 'registry' as const, label: t('Registry') }] : []),
+    ...(onBox ? [] : [{ id: 'git' as const, label: 'Git' }]),
+    ...(hermesCli && !onBox ? [{ id: 'registry' as const, label: t('Registry') }] : []),
   ]
   return (
     <Panel
@@ -92,7 +95,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
       width={wide ? 680 : undefined}
       testID="import-dialog"
       title={t('Skill importieren')}
-      subtitle={t('Aus einem Text, einem Ordner oder ZIP, einem Git-Repository oder der Skill-Registry.')}
+      subtitle={onBox ? t('Aus einem Text, einem Ordner oder einer ZIP Datei.') : t('Aus einem Text, einem Ordner oder ZIP, einem Git-Repository oder der Skill-Registry.')}
       footer={
         <>
           {!!error && <Text className="mr-auto flex-1 text-xs text-destructive" numberOfLines={3}>{error}</Text>}

@@ -29,7 +29,7 @@ test('list, segments, search with / and the out-of-sync filter', async ({ page }
   await expect(card(page, 'brainstorming').getByTestId('drift-dot')).toBeVisible()
   await page.getByTestId('segment-mcps').click()
   await expect(cards(page)).toHaveCount(5)
-  await expect(card(page, 'github')).toContainText('server-github')
+  await expect(card(page, 'github')).toContainText('Ein Programm, das deine Agents starten')
   await page.getByTestId('segment-skills').click()
   await page.locator('body').click({ position: { x: 5, y: 600 } })
   await page.keyboard.press('/')
@@ -67,6 +67,9 @@ test('add an MCP server from pasted JSON: written to the targets, secrets masked
   await expect(page.getByText('MCP-Server hinzugefügt')).toBeVisible()
   await page.getByTestId('segment-mcps').click()
   await card(page, 'weather').click()
+  // No command or path before somebody asks for it.
+  await expect(card(page, 'weather')).not.toContainText('npx')
+  await detail(page).getByTestId('mcp-details').getByRole('button').click()
   const config = detail(page).getByTestId('mcp-config')
   await expect(config).toContainText('npx -y weather-mcp')
   await expect(config).toContainText('WEATHER_API_KEY')

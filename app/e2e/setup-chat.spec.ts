@@ -47,9 +47,11 @@ for (const [form, viewport] of Object.entries(FORMS)) {
         await go(page, 'repos')
         await expect(done(page, 'repos')).toContainText('mara/webshop', { timeout: 15_000 })
       } else {
-        await page.getByTestId('app-open-google').click()
+        await page.getByTestId('found-mcp.gmail').getByRole('button').first().click()
+        await page.getByTestId('entry-website').click()
+        await page.getByTestId('website-open').click()
         await shot(page, `${form}-${role}-3-apps`)
-        await page.getByTestId('app-signed-in-google').click()
+        await page.getByTestId('website-done').click()
         await go(page, 'accounts')
         await expect(done(page, 'accounts')).toContainText('Im Browser deiner Agentbox angemeldet')
       }
