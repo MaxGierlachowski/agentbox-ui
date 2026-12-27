@@ -5,6 +5,20 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.32.0 – 2026-12-27
+
+**Backend changed.** Works with every Agentbox; the live model list and the Paseo plugin on a box need Agentbox 0.1.0-rc.15 or newer.
+
+- **Projects.** The server notices new, renamed and archived projects within 1.5 seconds and tells every open app, so a
+  repository cloned during the setup shows up without a reload. The project switcher and Settings → Ace show the name on
+  top and the shortened folder below it.
+- **Models.** On a box every model list also offers the models of the connected AI account (`ai/status`), with names
+  instead of ids. Models that a newer version of the same family replaces are folded behind *Older models*.
+- **Paseo.** The bundled plugin is on with its rights from the first start on a box, also after an update. An owner who had
+  switched it off keeps it off; other installs are unchanged.
+- **Ace.** Confirming his autonomy in the setup also switches him on.
+- **Settings.** The name of a box is shown correctly behind a long web address.
+
 ## 0.31.0 – 2026-12-26
 
 **Backend changed.** The setup, its cards and the new box settings need Agentbox 0.1.0-rc.15 or newer; older boxes and
