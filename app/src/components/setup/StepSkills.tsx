@@ -1,7 +1,7 @@
-// Which skills Ace and the coding agents get: a table with one column per repository (SkillTable.tsx). What every box has
-// comes along. The box installs them while the owner goes on.
+// Which skills Ace and the coding agents get, for each repository: as messages in the chat (SkillTalk.tsx), as cards
+// everywhere else (SkillCards.tsx). What every box has comes along. The box installs them while the owner goes on.
 import { useEffect, useRef, useState } from 'react'
-import { useWindowDimensions, View } from 'react-native'
+import { View } from 'react-native'
 import { FinderDialog } from '@/components/library/Finder'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
@@ -9,18 +9,14 @@ import { boxPost, errorText, useBox, type Selection, type ToolkitState } from '@
 import { loadSetup, saveSetup, useSetup } from '@/lib/box-setup'
 import { t } from '@/lib/i18n'
 import { Foot, Loading, Pick, Problem, Progress, toggle, type StepProps } from './kit'
-import { SkillTable, TABLE_FROM, tableWidth } from './SkillTable'
+import { SkillCards } from './SkillCards'
+import { SkillTalk } from './SkillTalk'
 import { isBase, useSuggestion, type Suggestion } from './use-suggestion'
-
-/** The talk's own column, and the sphere in front of a message. */
-const TALK = 720 - 32, AVATAR = 40
 
 export function StepSkills(props: StepProps) {
   const { onDone, onLater, action, inChat } = props
-  const { width } = useWindowDimensions()
   const suggested = useSuggestion().data
   const known = useBox<ToolkitState>('toolkit/get').data
-  const [columns, setColumns] = useState(0)
   const [finding, setFinding] = useState(false)
   const [changes, setChanges] = useState(0)
   const before = async () => {
@@ -32,23 +28,20 @@ export function StepSkills(props: StepProps) {
     if (add.length) await boxPost('toolkit/apply', { add })
   }
   const saved = async () => { await saveSetup({ completed: ['toolkit'] }).catch(() => {}); onDone() }
-  const content = (
+  const fallback = <OneList {...props} />
+  if (inChat) return <SkillTalk onDone={onDone} onLater={onLater} before={before} fallback={fallback} />
+  return (
     <>
-      <SkillTable onSaved={saved} onLater={onLater} onFindMore={() => setFinding(true)} changes={changes} action={action} before={before} onColumns={setColumns} fallback={<SkillList {...props} />} />
+      <SkillCards onSaved={saved} onLater={onLater} onFindMore={() => setFinding(true)} changes={changes} action={action} before={before} fallback={fallback} />
       {finding && <FinderDialog kind="skills" onChanged={() => setChanges((n) => n + 1)} onClose={() => setFinding(false)} />}
     </>
   )
-  if (!inChat) return content
-  // The table may be wider than the talk, and stands in the middle of the window then.
-  const talk = Math.min(TALK, width - 32) - AVATAR
-  const wide = width < TABLE_FROM || columns < 2 ? talk : Math.min(960, width - 48, Math.max(talk, tableWidth(columns) + 34))
-  return <View className="rounded-2xl border border-border bg-card p-4" style={wide > talk ? { width: wide, marginLeft: (talk - AVATAR - wide) / 2 } : undefined}>{content}</View>
 }
 /** What every box gets, without the things that need a sign in. */
 const baseOf = ({ items, selection }: Suggestion) => items.filter((i) => isBase(i) && !i.needsAuth && [...selection.skills, ...selection.mcps, ...selection.clis].includes(i.id)).map((i) => i.id)
 
 /** One list for the whole box, where it does not know the table. The owner may wait and watch, or go on. */
-function SkillList({ onDone, onLater, action }: StepProps) {
+function OneList({ onDone, onLater, action }: StepProps) {
   const saved = useSetup()?.onboarding
   const suggested = useSuggestion()
   const [adding, setAdding] = useState<string[] | null>(null)
