@@ -16,6 +16,26 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.34.0', date: '2026-12-29',
+    added: [
+      ['Mehrere Repositories lassen sich zu einem Projekt zusammenfassen, auch später.', 'Several repositories can share one project, also later on.'],
+      ['Bei der Einrichtung stellt Ace dir für jedes Repository die passenden Fähigkeiten vor. Langes läuft im Hintergrund weiter.', 'During the setup Ace shows you the fitting skills for each repository. Long steps go on in the background.'],
+      ['Ace wählt das passende Projekt selbst und sagt dir, welches.', 'Ace picks the fitting project himself and tells you which one.'],
+      ['„Apps verbinden“ beginnt mit Vorschlägen, die zu deiner Arbeit passen.', '"Connect apps" starts with suggestions that fit your work.'],
+      ['Figma lässt sich für deine Coding Agents verbinden.', 'Figma can be connected for your coding agents.'],
+    ],
+    settings: [
+      ['Einstellungen → Projekte & Labels: Projekte zusammenlegen und wieder trennen.', 'Settings → Projects & labels: join projects and separate them again.'],
+      ['Einstellungen → Fähigkeiten: Programme wie Infisical, Vercel oder Supabase installieren und dich ohne Terminal anmelden.', 'Settings → Skills: install programs such as Infisical, Vercel or Supabase and sign in without a terminal.'],
+      ['Ace hat überall dasselbe Modell, egal wo du es änderst.', 'Ace uses the same model everywhere, wherever you change it.'],
+    ],
+    fixed: [
+      ['iPhone: Im neuen Chat bleibt das Eingabefeld über der Tastatur sichtbar.', 'iPhone: the message field of a new chat stays visible above the keyboard.'],
+      ['Beim Öffnen der Einstellungen steht „Verbindet …“ statt „Nicht verbunden“.', 'Opening the settings says "Connecting …" instead of "Not connected".'],
+      ['Eine neue Agentbox meldet keine Apps mehr als nicht synchron.', 'A new Agentbox no longer reports apps as out of sync.'],
+    ],
+  },
+  {
     version: '0.33.0', date: '2026-12-27',
     added: [
       ['Apps und Fähigkeiten findest du mit einer Suche und verbindest sie mit einer Anmeldung.', 'Find apps and skills in one search, and connect them with a sign in.'],
