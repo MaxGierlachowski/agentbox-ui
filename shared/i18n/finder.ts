@@ -98,6 +98,16 @@ export const FINDER: Record<string, string> = {
   'Das Repository wird gelesen …': 'Reading the repository …',
   'Darin liegt keine Fähigkeit.': 'There is no skill in it.',
   'Dazu gehören {n} weitere Dateien. Welche, steht unter Details.': '{n} more files belong to it. Details names them.',
+  // Suggestions, waiting, and an app for the coding agents alone
+  'Das passt zu deiner Arbeit': 'This fits your work',
+  '{repo} benutzt es schon.': '{repo} uses it already.',
+  'Sucht …@@finder': 'Searching …',
+  'Das kann bis zu einer Minute dauern.': 'This can take up to a minute.',
+  '{name} lässt nur Programme zu, die es selbst freigegeben hat. Claude Code gehört dazu, deshalb können deine Coding Agents es benutzen. Für Ace melde dich im Browser deiner Agentbox an.': '{name} only lets programs in that it has approved itself. Claude Code is one of them, so your coding agents can use it. For Ace, sign in in the browser of your Agentbox.',
+  'Für Ace im Browser anmelden': 'Sign in for Ace in the browser',
+  'Bis dahin können deine Coding Agents {name} nicht benutzen.': 'Until then your coding agents cannot use {name}.',
+  'Es fehlt noch das Claude Konto „{account}“. Jedes Konto meldet sich einzeln an.': 'The Claude account “{account}” is still missing. Every account signs in on its own.',
+  'Deine Coding Agents können {name} dann nicht mehr benutzen, bis du dich wieder anmeldest.': 'Your coding agents cannot use {name} then until you sign in again.',
   // Google: whose access it is, and a yes before every change
   'Danach kann jeder, der Zugang zu dieser Agentbox hat, {name} über Ace benutzen. Bevor Ace dort etwas ändert, fragt er dich.': 'After that, everybody with access to this Agentbox can use {name} through Ace. Before Ace changes anything there, he asks you.',
   'Darf das passieren?': 'May this happen?',

@@ -20,7 +20,11 @@ export type FoundDetail = Found & {
   runs: string | null; keys: Key[]; signIn: boolean; text: string | null; files: string[]
   /** Signing in goes through Agentbox's own app at the service, in any browser of the owner. Older boxes leave it out. */
   viaCloud?: boolean
+  /** The service only lets Claude Code in, so the coding agents can use it and Ace cannot. Older boxes leave it out. */
+  agentsOnly?: boolean
 }
+/** An app that fits the owner's work; `repo` is the repository that uses it already. */
+export type FittingApp = Found & { repo: string | null }
 export type Connection = {
   id: string; name: string; summary: string; trust: Trust; state: 'connected' | 'login' | 'key' | 'error' | 'checking'; message: string | null
   signIn: boolean; targets: Target[]; tools: string[]; runs: string; version: string | null; publisher: string | null
