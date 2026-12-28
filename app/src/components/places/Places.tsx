@@ -9,7 +9,7 @@ import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
 import { BottomSheet, SheetItem, SheetTitle } from '@/components/ui/bottom-sheet'
 import { labelOf, setCardLabel, setPrefs, toggleLabelFilter, useStore } from '@/lib/store'
-import { LABEL_DOT, LABEL_TINT, shortPath, useProjectLabels } from '@/lib/places'
+import { LABEL_DOT, LABEL_TINT, foldersText, useProjectLabels } from '@/lib/places'
 import { openMenu, type MenuItem } from '@/lib/menu'
 import { showSettings } from '@/lib/nav'
 import { haptic } from '@/lib/haptics'
@@ -158,7 +158,7 @@ export function ProjectSwitcher({ wide }: { wide: boolean }) {
     if (!wide) { setSheet(true); return }
     const items: MenuItem[] = [
       { id: 'header', text: t('Projekte'), header: true },
-      ...places.projects.map((p) => ({ id: p.id, text: projectName(p.name, p.id), checked: p.id === current?.id, ...(p.folder ? { detail: shortPath(p.folder) } : {}) })),
+      ...places.projects.map((p) => ({ id: p.id, text: projectName(p.name, p.id), checked: p.id === current?.id, detail: foldersText(p) })),
       '-',
       { id: 'manage', text: t('Projekte & Labels verwalten …') },
     ]
@@ -182,7 +182,7 @@ export function ProjectSwitcher({ wide }: { wide: boolean }) {
         <BottomSheet open={sheet} onClose={() => setSheet(false)} testID="project-sheet">
           <SheetTitle>{t('Projekte')}</SheetTitle>
           <ScrollView style={{ maxHeight: height * 0.6 }} accessibilityRole="menu">
-            {places.projects.map((p) => <SheetItem key={p.id} icon={p.id === current?.id ? Check : FolderKanban} label={projectName(p.name, p.id)} hint={p.folder ? shortPath(p.folder) : undefined} selected={p.id === current?.id} onPress={() => pick(p.id)} testID={`project-sheet-${p.name}`} />)}
+            {places.projects.map((p) => <SheetItem key={p.id} icon={p.id === current?.id ? Check : FolderKanban} label={projectName(p.name, p.id)} hint={foldersText(p)} selected={p.id === current?.id} onPress={() => pick(p.id)} testID={`project-sheet-${p.name}`} />)}
           </ScrollView>
           <View className="my-1 h-px bg-border" />
           <SheetItem icon={Settings2} label={t('Projekte & Labels verwalten')} quiet onPress={() => { setSheet(false); showSettings('projects') }} testID="project-sheet-manage" />

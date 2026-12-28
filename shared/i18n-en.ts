@@ -1394,7 +1394,7 @@ export const EN: Record<string, string> = {
   "Ein Label pro Karte, um innerhalb eines Projekts zu trennen. Mit einem Bot liest dein Assistent die Karte zuerst und gibt sie dann mit mehr Kontext an diesen Bot (Profil mit eigener Soul und eigenen Skills) ab.": "One label per card, to split work inside a project. With a bot, your assistant reads the card first and then hands it to that bot (a profile with its own soul and skills) with more context.",
   "Farbe": "Color",
   "In der Konfiguration ist delegation.backend „{backend}“ gesetzt. Für Labels mit Bot muss es agentbox-labels sein.": "The configuration has delegation.backend set to \"{backend}\". Labels with a bot need agentbox-labels.",
-  "Jedes Projekt hat sein eigenes Board und einen Ordner, in dem seine Chats laufen. Alle Projekte teilen sich deinen Assistenten mit seiner Soul und Memory.": "Every project has its own board and a folder its chats run in. All projects share your assistant, with its soul and memory.",
+  "Jedes Projekt hat sein eigenes Board und einen Ordner, in dem seine Chats laufen. Repos, die zusammengehören, können ein Projekt sein. Alle Projekte teilen sich deinen Assistenten mit seiner Soul und Memory.": "Every project has its own board and a folder its chats run in. Repos that belong together can be one project. All projects share your assistant, with its soul and memory.",
   "Kein Bot": "No bot",
   "Kein Label": "No label",
   "Label löschen": "Delete label",

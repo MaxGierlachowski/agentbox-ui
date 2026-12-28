@@ -193,7 +193,7 @@ export class Store {
     if (!ids.length) return [];
     return this.db.prepare(`
       SELECT s.id, s.title, s.source, s.archived, s.hidden, s.parent_session_id, s.profile_name, ${this.cwd} AS cwd,
-        s.started_at, substr((${FIRST_PROMPT}), 1, 300) AS first_prompt
+        s.started_at, substr((${FIRST_PROMPT}), 1, 4000) AS first_prompt
       FROM sessions s WHERE s.id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(ids));
   }
 

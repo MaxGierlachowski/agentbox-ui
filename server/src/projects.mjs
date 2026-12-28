@@ -4,7 +4,8 @@
 // project shares the profile's SOUL and memory. `default` is the implicit project for everything else.
 //
 // Reads come from $HERMES_HOME/projects.db (read-only, like state.db); writes go through the gateway
-// (projects.create / update / archive). A Hermes without projects (no projects.db, the methods unknown) has only
+// (projects.create / update / archive / add_folder / remove_folder). A project can hold several folders, usually
+// repositories that belong together (ADR 0051); its chats start in the first one. A Hermes without projects (no projects.db, the methods unknown) has only
 // `default`.
 
 import fs from 'node:fs';
@@ -129,6 +130,33 @@ export class Projects {
     this.cache.mtime = -1;
   }
 
+  /** Another project becomes part of this one: its folders are added here, the project itself is archived. */
+  async join(id, other) {
+    const from = this.get(other);
+    if (!this.get(id) || !from || id === other) throw new ProjectError('unknown project', 404);
+    for (const folder of from.folders) await this.gateway('projects.add_folder', { id, path: folder });
+    await this.archive(other);
+    return this.get(id);
+  }
+
+  /** A folder of a project becomes a project of its own again, named after the folder. */
+  async split(id, folder) {
+    const p = this.get(id);
+    if (!p) throw new ProjectError('unknown project', 404);
+    if (!p.folders.includes(folder)) throw new ProjectError('the folder is not in this project', 404);
+    if (p.folders.length < 2) throw new ProjectError('the last folder stays in its project');
+    await this.gateway('projects.remove_folder', { id, path: folder });
+    this.cache.mtime = -1;
+    return this.create({ name: this.freeName(path.basename(folder).slice(0, NAME_MAX - 4)), folder });
+  }
+
+  freeName(name) {
+    const taken = new Set(this.list().map((p) => p.name.toLowerCase()));
+    let free = name;
+    for (let n = 2; taken.has(free.toLowerCase()); n++) free = `${name} ${n}`;
+    return free;
+  }
+
   async gateway(method, params) {
     try {
       return await this.call(method, params);
@@ -137,4 +165,19 @@ export class Projects {
       throw new ProjectError(err?.message || String(err), err?.status || 502);
     }
   }
+}
+
+/**
+ * What the assistant is told in front of a chat's message when the project has several folders: which ones, and
+ * that the task decides where to work. The thread does not show it (src/user-markers.mjs).
+ */
+export function projectNote({ name, folders }, cwd) {
+  const at = normalize(cwd);
+  const list = folders.map((f) => `- ${f}${within(at, f) ? ' (this chat started here)' : ''}`).join('\n');
+  return `[Agentbox UI: project "${name.replace(/["\n]/g, ' ')}", ${folders.length} folders]
+This chat belongs to a project with several folders, usually one repository each:
+${list}
+Find out from the task which of them it is about, one or several, and work there, not only where the chat started. A coding agent gets the folder it should work in. Commit in each repository on its own.
+[/Agentbox UI context]
+`;
 }

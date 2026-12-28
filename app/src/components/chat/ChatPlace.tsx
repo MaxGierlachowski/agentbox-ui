@@ -12,7 +12,7 @@ import { Text } from '@/components/ui/text'
 import { useOpenSetups } from '@/lib/box-setup'
 import { t } from '@/lib/i18n'
 import { openMenu } from '@/lib/menu'
-import { shortPath } from '@/lib/places'
+import { foldersText } from '@/lib/places'
 import { createChat, createLabel, setPrefs, toast, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
@@ -61,7 +61,7 @@ export function ChatPlace({ place, wide }: { place: ReturnType<typeof useChatPla
   const { places, project, bot } = place
   // An older backend has one board and one assistant.
   if (!places) return null
-  const projects = places.projects.map((p) => ({ id: p.id, text: projectName(p.name, p.id), detail: p.id === DEFAULT_PROJECT ? t('Für alles ohne Repo') : p.folder ? shortPath(p.folder) : undefined }))
+  const projects = places.projects.map((p) => ({ id: p.id, text: projectName(p.name, p.id), detail: p.id === DEFAULT_PROJECT ? t('Für alles ohne Repo') : foldersText(p) }))
   // Where labels cannot hand over to a bot, only Ace takes chats.
   const bots = ['error', 'other-backend'].includes(places.handoff.status) ? [] : places.profiles
   const assistants = [{ id: '', text: 'Ace', detail: t('Der Assistent, mit dem du sprichst') }, ...bots.map((name) => ({ id: name, text: name, detail: t('Ace gibt die Aufgabe weiter') }))]

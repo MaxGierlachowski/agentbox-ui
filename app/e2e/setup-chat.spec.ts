@@ -323,6 +323,26 @@ test('six repositories arrive one by one, and each gets its own skills', async (
   await shot(page, 'skills-cards')
 })
 
+test('repositories that belong together are fetched into one project', async ({ page }) => {
+  await asDeveloper(page, `${CHAT}&autonomy=normal&places=1`)
+  await page.getByTestId('repo-webshop').click()
+  await expect(page.getByTestId('git-group')).toHaveCount(0)
+  for (const name of ['server', 'notes']) await page.getByTestId(`repo-${name}`).click()
+  await page.getByTestId('git-group').click()
+  await page.getByTestId('group-webshop').click()
+  await page.getByTestId('group-server').click()
+  await shot(page, 'groups-ticked')
+  await page.getByTestId('git-group-join').click()
+  await expect(page.getByTestId('group-webshop')).toHaveCount(0)
+  await page.getByTestId('git-group-name').fill('Mein Shop')
+  await shot(page, 'groups')
+  await expect(page.getByTestId('git-groups')).toContainText('2 Projekte holen')
+  await page.getByTestId('git-group-undo').click()
+  await expect(page.getByTestId('git-groups')).toContainText('3 Projekte holen')
+  await go(page, 'repos')
+  await expect(page.getByTestId('git-arriving')).toContainText(/von 3 fertig/, { timeout: 10_000 })
+})
+
 test('repositories that arrive later get what fits them, without anybody waiting', async ({ page }) => {
   test.setTimeout(60_000)
   await page.setViewportSize(FORMS.phone)

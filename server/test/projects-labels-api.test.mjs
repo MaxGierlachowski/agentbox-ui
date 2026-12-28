@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { startServer } from './helpers/server.mjs';
+import { parseUserMessage } from '../src/user-markers.mjs';
 import { fakeGateway } from './helpers/fake-gateway.mjs';
 
 const TOKEN = 'test-token-places';
@@ -32,6 +33,8 @@ function handlers(hermes) {
       db.close();
       return { project: { id, slug: id } };
     },
+    'projects.add_folder': (p) => { const db = projects(); db.prepare('INSERT INTO project_folders VALUES (?, ?, 0, ?)').run(p.id, p.path, ++n); db.close(); return {}; },
+    'projects.remove_folder': (p) => { const db = projects(); db.prepare('DELETE FROM project_folders WHERE project_id = ? AND path = ?').run(p.id, p.path); db.close(); return {}; },
     'projects.archive': (p) => { const db = projects(); db.prepare('UPDATE projects SET archived = 1 WHERE id = ?').run(p.id); db.close(); return {}; },
     'session.create': (p) => {
       const db = new DatabaseSync(path.join(hermes, 'state.db'));
@@ -115,6 +118,47 @@ test('a project, a bot label, a chat in its folder with the handoff note once; a
 
   assert.equal((await api(`/api/projects/${project.id}`, 'DELETE')).status, 200);
   assert.ok((await ids('default')).includes(id), 'an archived project hands its chats back to default');
+});
+
+test('two projects become one: chats, labels and folders go along, and a chat is told about every folder', async () => {
+  const make = async (name) => (await api('/api/projects', 'POST', { name })).body.project;
+  const app = await make('App');
+  const ui = await make('App UI');
+  const label = async (project, name) => (await api('/api/labels', 'POST', { project: project.id, name })).body.label;
+  const bug = await label(app, 'Bug');
+  const uiBug = await label(ui, 'bug');
+  const design = await label(ui, 'Design');
+  const chat = async (project, text, lb) => (await api('/api/sessions', 'POST', { text, images: [], audio: null, project: project.id, label: lb.id })).body.session.id;
+  const sent = gw.submitted().length;
+  const old = await chat(ui, 'Farben prüfen', uiBug);
+  const old2 = await chat(ui, 'Logo tauschen', design);
+  assert.doesNotMatch(await submitted(sent + 2), /Agentbox UI: project/, 'one folder needs no note');
+
+  assert.equal((await api(`/api/projects/${app.id}/join`, 'POST', { project: 'nope' })).status, 404);
+  assert.equal((await api(`/api/projects/${app.id}/join`, 'POST', { project: app.id })).status, 404);
+  const joined = await api(`/api/projects/${app.id}/join`, 'POST', { project: ui.id });
+  assert.equal(joined.status, 200, JSON.stringify(joined.body));
+  assert.deepEqual(joined.body.project.folders, [app.folder, ui.folder]);
+  assert.ok(!joined.body.projects.some((p) => p.id === ui.id));
+  assert.deepEqual(joined.body.labels.filter((l) => l.project === app.id).map((l) => l.id), [bug.id, design.id]);
+  const cards = (await api(`/api/sessions?project=${app.id}`)).body.sessions;
+  assert.deepEqual(Object.fromEntries(cards.map((c) => [c.id, c.label])), { [old]: bug.id, [old2]: design.id });
+
+  const fresh = await chat(app, 'Login bauen', bug);
+  const first = await submitted(sent + 3);
+  assert.match(first, /^\[Agentbox UI: project "App", 2 folders\]/);
+  assert.ok(first.includes(`- ${app.folder} (this chat started here)\n- ${ui.folder}\n`));
+  assert.match(first, /Login bauen$/);
+  assert.equal(gw.submitted()[sent + 2].title_preview, 'Login bauen');
+  assert.equal(parseUserMessage(first).text, 'Login bauen', 'the thread shows only the own words');
+  await api(`/api/sessions/${fresh}/messages`, 'POST', { text: 'Weiter', images: [], audio: null });
+  assert.equal(await submitted(sent + 4), 'Weiter', 'once is enough');
+
+  const split = await api(`/api/projects/${app.id}/split`, 'POST', { folder: ui.folder });
+  assert.equal(split.status, 200, JSON.stringify(split.body));
+  assert.equal(split.body.project.name, 'app-ui');
+  assert.deepEqual((await ids(split.body.project.id)).sort(), [old, old2].sort());
+  assert.equal((await api(`/api/projects/${app.id}/split`, 'POST', { folder: app.folder })).status, 400, 'the last folder stays');
 });
 
 test('a project the box added past this server reaches open clients on its own', async () => {
