@@ -477,6 +477,14 @@ test('projects: explicit by id and name, the setting, neither; for cards, drafts
   await check({}, ace, kitchen);
   await check({ project: 'Default' }, ace, null);
   await check({ project: 'Garden' }, ace, garden);
+  // What Ace picks by: the folder names, and the project of the card an event is about.
+  assert.match(await ace.call('project_list'), new RegExp(`${garden.id} \\| Garden \\| ${path.basename(garden.folder)}\\n`));
+  const card = await make.card({ project: 'Garden' });
+  let seen;
+  aceReplies.push(async (p) => { seen = p; return decide(); });
+  await event('About the garden', card);
+  await until(() => seen);
+  assert.match(seen, /"project": "Garden"/);
   // Other chats: the parameter works, the setting is Ace's alone.
   await check({}, board, null);
   await check({ project: 'Garden' }, board, garden);

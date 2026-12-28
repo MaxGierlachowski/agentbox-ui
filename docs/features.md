@@ -507,8 +507,9 @@ default: **Settings → Ace**. Decision and details: [ADR 0032](decisions/0032-s
   is executed, and the request stays in the inbox, unread, with **Ask again**, which leads to a new approval. *Settings → Ace → Questions to
   other agents* sets the limits (0 per day switches it off), the *Log* shows question, answer, duration and what Ace
   did with it. Try it: `/demo?bot=helper`.
-- **Project:** *Settings → Ace → Project* is where his cards, drafts, chats and questions go when he names no other
-  one. When that project was archived or deleted, he creates nothing without naming one until you choose again.
+- **Project:** Ace picks the project of his cards, drafts, chats and questions from what the task is about (its
+  repository, topic or card) and says which one he took. *Settings → Ace → Project* is where they go when none fits. When that project was archived or
+  deleted, he creates nothing without naming one until you choose again.
 - **Name:** one setting (default "Ace"); the Chat tab, Settings and push use it.
 
 ### Suggestions in the first two weeks
