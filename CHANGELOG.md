@@ -5,6 +5,12 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Ace picks the project himself.** A card, draft, chat or question he creates goes on the board of the repository or topic
+  it is about, and he says which one he took. The project in Settings → Ace is for what fits none
+  ([ADR 0043](docs/decisions/0043-ace-asks-a-hidden-helper.md)).
+
 ## 0.33.0 – 2026-12-27
 
 **Backend changed.** The search for apps and skills, skills per repository, Google and the private connections need Agentbox

@@ -9,7 +9,7 @@ import { once } from 'node:events';
 import os from 'node:os';
 import path from 'node:path';
 import { fakeHermesSchema } from './helpers/server.mjs';
-import { SystemBot, buildPrompt, parseAction } from '../src/system-bot.mjs';
+import { SystemBot, buildPrompt, parseAction, projectsText } from '../src/system-bot.mjs';
 import { APPROVAL_WAIT_MAX, ConsultError, Consults, RECOVER_GRACE, buildPolicy, canAskAgain, readSession, requestOf } from '../src/ace-consult.mjs';
 import { ensureConsultPlugin } from '../src/handoff.mjs';
 import { normalize } from '../src/settings.mjs';
@@ -418,6 +418,28 @@ test('replay cases: a missing fact is asked for, a known one is not (canned answ
   assert.equal(run(missing, { involve: 'ask', message: 'Is invoice 118 paid?', actions: [{ label: 'Paid', do: 'archive' }] }).pass, false, 'asks the user although support could tell');
   assert.equal(run(known, { involve: 'act', actions: [{ label: 'Done', do: 'move', column: 'done' }] }).pass, true);
   assert.equal(run(known, { involve: 'act', actions: [ask('support')] }).pass, false);
+});
+
+test('projects: Ace picks by the task, the default only when none fits, and says which one', () => {
+  const list = [{ id: 'default', name: 'Default' }, { id: 'p1', name: 'carrot-tracker', folders: ['carrot-tracker'] }, { id: 'p2', name: 'Website', folders: ['landing-page'] }];
+  const text = (p) => projectsText(p).join('\n');
+  const t = text({ current: 'Default', missing: null, list });
+  assert.match(t, /Pick the project of what you create .* yourself/);
+  assert.match(t, /When none fits, leave "project" out: it then goes into your default project "Default"/);
+  assert.match(t, /Always tell the user which project you picked/);
+  assert.match(t, /Available: Default \(default\), carrot-tracker \(p1\), Website \(p2, folder landing-page\)\./);
+  assert.doesNotMatch(t, /never guess/);
+  assert.match(text({ current: null, missing: 'gone', list }), /When none fits, ask the user: your default project \(Settings\) does not exist any more \(gone\)/);
+  assert.deepEqual(projectsText({ current: 'Default', missing: null, list: list.slice(0, 1) }), [], 'nothing to pick from');
+});
+
+test('replay cases: the project a created card belongs to (canned answers)', () => {
+  const { cases } = JSON.parse(fs.readFileSync(new URL('./fixtures/ace-replay.json', import.meta.url), 'utf8'));
+  const pass = (id, project) => evaluate(cases.find((c) => c.id === id), JSON.stringify({ involve: 'act', confidence: 90, reason: 'r', actions: [{ label: 'Start', do: 'create', prompt: 'Do it', project }] })).pass;
+  assert.match(replayPrompt(cases.find((c) => c.id === '20-project-from-repo')), /Available: .*carrot-tracker \(p_carrot\)/);
+  assert.deepEqual(['carrot-tracker', 'p_carrot', 'garden-app', undefined].map((p) => pass('20-project-from-repo', p)), [true, true, false, false]);
+  assert.deepEqual(['Website', undefined].map((p) => pass('21-project-from-folder', p)), [true, false]);
+  assert.deepEqual([undefined, 'Default', 'garden-app'].map((p) => pass('22-project-none-fits', p)), [true, true, false]);
 });
 
 test('settings: limits stay in their range', () => {
