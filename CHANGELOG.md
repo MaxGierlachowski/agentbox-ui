@@ -12,6 +12,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **The setup does not wait.** Skills and routines are set up behind the scenes; their step shows how far they are, and a
   failure stays there with a button to try again (`lib/step-run.ts`). The sign in with Claude counts at once, only a
   problem with Ace's first answer shows up.
+- **Ace picks the project himself.** A card, draft, chat or question he creates goes on the board of the repository or topic
+  it is about, and he says which one he took. The project in Settings → Ace is for what fits none
+  ([ADR 0043](docs/decisions/0043-ace-asks-a-hidden-helper.md)).
 
 ## 0.33.0 – 2026-12-27
 
