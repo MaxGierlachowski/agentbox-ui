@@ -22,7 +22,8 @@ const TARGETS: LibraryTarget[] = [
 const md = (name: string, description: string, body: string) => `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n\n${body}\n`
 const hash = (s: string) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(16).padStart(8, '0') }
 const skillHash = (s: Skill) => hash(JSON.stringify(Object.entries(s.files).sort(([a], [b]) => a.localeCompare(b))))
-const portable = (m: Server) => ({ transport: m.transport, command: m.command, args: m.args, env: Object.fromEntries(Object.entries(m.env).sort()), url: m.url, headers: Object.fromEntries(Object.entries(m.headers).sort()) })
+const BOX_RELAY = /^http:\/\/(127\.0\.0\.1|localhost):\d+\/mcp\/[\w.-]+$/
+const portable = (m: Server) => ({ transport: m.transport, command: m.command, args: m.args, env: Object.fromEntries(Object.entries(m.env).sort()), url: m.url, headers: Object.fromEntries(Object.entries(m.headers).sort().map(([k, v]) => [k, BOX_RELAY.test(m.url ?? '') ? '' : v])) })
 const mcpHash = (m: Server) => hash(JSON.stringify(portable(m)))
 const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x))
 const SECRET_FLAG = /token|secret|key|auth|pass/i

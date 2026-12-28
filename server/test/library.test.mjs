@@ -11,7 +11,7 @@ import YAML from 'yaml';
 import * as TOML from 'smol-toml';
 import { discoverTargets } from '../src/library/targets.mjs';
 import { Library } from '../src/library/index.mjs';
-import { fromInput, maskArgs, maskUrl, parsePasted, readServers, toClaude, toCodex, toHermes, view, writeClaudeServer, writeCodexServer, writeHermesServer, MASK } from '../src/library/mcp.mjs';
+import { fromInput, mcpHash, maskArgs, maskUrl, parsePasted, readServers, toClaude, toCodex, toHermes, view, writeClaudeServer, writeCodexServer, writeHermesServer, MASK } from '../src/library/mcp.mjs';
 import { cleanRel, inside, lineDiff, writeAtomic, restoreBackup } from '../src/library/fsutil.mjs';
 import { unzip, treeFromFiles } from '../src/library/sources.mjs';
 import { runsOn, validateSkillMd } from '../src/library/skills.mjs';
@@ -156,6 +156,14 @@ test('format translation: Hermes YAML ↔ Claude JSON ↔ Codex TOML keep the po
   assert.deepEqual(toHermes(http), { url: 'https://mcp.example.com/sse', headers: { Authorization: HEADER_SECRET }, transport: 'sse' });
   assert.deepEqual(toClaude(http), { type: 'sse', url: 'https://mcp.example.com/sse', headers: { Authorization: HEADER_SECRET } });
   assert.deepEqual(toCodex(http), { url: 'https://mcp.example.com/sse', http_headers: { Authorization: HEADER_SECRET } });
+});
+
+test('an app of the box: a different key per agent is no difference, another address or a foreign server is', () => {
+  const server = (url, key) => fromInput('context7', { transport: 'http', url, headers: [{ key: 'Authorization', value: `Bearer ${key}` }] });
+  const relay = 'http://127.0.0.1:7777/mcp/context7';
+  assert.equal(mcpHash(server(relay, 'ace')), mcpHash(server(relay, 'agents')));
+  assert.notEqual(mcpHash(server(relay, 'ace')), mcpHash(server('http://127.0.0.1:7777/mcp/deepwiki', 'ace')));
+  assert.notEqual(mcpHash(server('https://mcp.example.com/mcp', 'one')), mcpHash(server('https://mcp.example.com/mcp', 'two')));
 });
 const tmpFile = (text) => { const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-fmt-')), 'f'); fs.writeFileSync(f, text); return f; };
 

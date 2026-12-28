@@ -46,6 +46,8 @@ type Props = {
   onInstalled?: (id: string) => void
   /** Something came, went or was signed in to. */
   onChanged?: () => void
+  /** Starts with a few apps that fit the owner's work. */
+  suggest?: boolean
   /** Shown instead on a box from before this. */
   fallback?: ReactNode
 }
@@ -83,7 +85,7 @@ export function FinderDialog({ start, onClose, ...props }: Props & { onClose: ()
   return wide ? <Modal visible transparent animationType="none">{panel}</Modal> : panel
 }
 
-function FinderBody({ kind, views, onInstalled, onChanged, fallback }: Omit<Props, 'start'> & { views: Views }) {
+function FinderBody({ kind, views, onInstalled, onChanged, fallback, suggest }: Omit<Props, 'start'> & { views: Views }) {
   const { view, go, back, home } = views
   const [polls, setPolls] = useState(false)
   const connections = useBox<Connection[]>(kind === 'mcps' ? 'toolkit/connections' : null, undefined, polls ? 2000 : 30_000)
@@ -116,7 +118,7 @@ function FinderBody({ kind, views, onInstalled, onChanged, fallback }: Omit<Prop
   return (
     <>
       {page()}
-      <View className={view.at === 'list' ? undefined : 'hidden'}><FinderList kind={kind} connections={connections} changes={changes} go={go} fallback={fallback} /></View>
+      <View className={view.at === 'list' ? undefined : 'hidden'}><FinderList kind={kind} connections={connections} changes={changes} go={go} fallback={fallback} suggest={suggest} /></View>
     </>
   )
 }

@@ -5,6 +5,15 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Apps.** The step "Apps verbinden" starts with a few apps that fit the role and the repositories, the search stands below.
+  Figma can be connected for the coding agents, through Claude Code's own sign in. Both need the next Agentbox release.
+- **Skills & MCPs.** An app of the box no longer counts as "Nicht synchron" because every agent has its own key to it, and
+  agents that are switched off are not listed on a box. **Backend changed.**
+- The search says "Sucht …" instead of a number while it runs, and looking up the claude.ai connections shows that it takes
+  up to a minute.
+
 ## 0.33.0 – 2026-12-27
 
 **Backend changed.** The search for apps and skills, skills per repository, Google and the private connections need Agentbox

@@ -1,5 +1,5 @@
 // The Finder's first view: what is connected or installed, the search, what is popular, and the ways for everything else.
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { CloudOff, FilePlus2, GitBranch, Globe, Plug, PlugZap, Search, WandSparkles } from 'lucide-react-native'
 import { Loading, Problem } from '@/components/setup/kit'
@@ -10,38 +10,49 @@ import { Notice } from '@/components/ui/notice'
 import { Segmented } from '@/components/ui/segmented'
 import { Spinner } from '@/components/ui/spinner'
 import { Text } from '@/components/ui/text'
-import { check, useFound, type Connection, type FinderKind, type Found } from '@/lib/finder'
+import { check, useFound, type Connection, type FittingApp, type FinderKind, type Found } from '@/lib/finder'
 import { t } from '@/lib/i18n'
 import { writeSkill } from '@/lib/library'
-import { tryBox, type useBox } from '@/lib/box-api'
+import { tryBox, useBox } from '@/lib/box-api'
 import type { FinderView } from './Finder'
 import { EntryMark, Group, Installs, Row, StateMark, TrustMark } from './finder-parts'
 
 const FIRST = 5
 type Go = (view: FinderView) => void
 
-export function FinderList({ kind, connections, changes, go, fallback }: { kind: FinderKind; connections: ReturnType<typeof useBox<Connection[]>>; changes: number; go: Go; fallback?: ReactNode }) {
+export function FinderList({ kind, connections, changes, go, fallback, suggest }: { kind: FinderKind; connections: ReturnType<typeof useBox<Connection[]>>; changes: number; go: Go; fallback?: ReactNode; suggest?: boolean }) {
   const apps = kind === 'mcps'
   const [text, setText] = useState('')
   const [all, setAll] = useState(false)
   const found = useFound(kind, text, changes)
+  const fitting = useBox<FittingApp[]>(suggest ? 'catalog/fitting' : null)
+  const { reload } = fitting
+  useEffect(() => { if (changes) reload() }, [changes, reload])
   const q = text.trim()
   if (found.old || connections.old) {
     return fallback ?? <Notice icon={CloudOff} title={t('Deine Agentbox braucht dafür ein Update')} testID="finder-old"><Text className="text-sm">{t('Du findest es in den Einstellungen unter Über.')}</Text></Notice>
   }
   if (!found.hits && !found.error) return <Loading />
   if (apps && !connections.data) return connections.error ? <Problem text={connections.error} action={t('Nochmal versuchen')} onPress={connections.reload} /> : <Loading />
+  // A box from before the suggestions has none; the list does without them.
+  if (suggest && !fitting.data && !fitting.old && !fitting.error) return <Loading />
 
   const open = (entry: { id: string; name: string }) => go({ at: 'entry', id: entry.id, name: entry.name })
   const here = new Set(connections.data?.map((c) => c.id))
   const hits = found.hits ?? []
+  const suggested = q ? [] : (fitting.data ?? []).filter((f) => !here.has(f.id))
   const installed = apps ? [] : hits.filter((h) => h.installed)
   // A search also shows what is there already, so nobody looks for it in vain.
-  const offered = q ? hits : hits.filter((h) => !h.installed && !here.has(h.id))
+  const offered = q ? hits : hits.filter((h) => !h.installed && !here.has(h.id) && !suggested.some((s) => s.id === h.id))
   const shown = q || all ? offered : offered.slice(0, FIRST)
   const rest = offered.length - shown.length
   return (
     <View className="gap-4">
+      {!!suggested.length && (
+        <Group title={t('Das passt zu deiner Arbeit')} testID="finder-fitting">
+          {suggested.map((f) => <HitRow key={f.id} hit={f} open={() => open(f)} reason={f.repo ? t('{repo} benutzt es schon.', { repo: f.repo }) : undefined} />)}
+        </Group>
+      )}
       {!!connections.data?.length && !q && (
         <Group title={t('Deine Apps')} testID="finder-connected">
           {connections.data.map((c) => <ConnectionRow key={c.id} connection={c} open={() => open(c)} reload={connections.reload} />)}
@@ -60,7 +71,7 @@ export function FinderList({ kind, connections, changes, go, fallback }: { kind:
       )}
       {!found.error && (
         <Group
-          title={q ? (offered.length === 1 ? t('1 Treffer') : t('{n} Treffer', { n: offered.length })) : apps ? t('Beliebt') : undefined}
+          title={q && found.busy ? t('Sucht …@@finder') : q ? (offered.length === 1 ? t('1 Treffer') : t('{n} Treffer', { n: offered.length })) : apps ? t('Beliebt') : undefined}
           right={!apps && !q && <Segmented value={all ? 'all' : 'popular'} onChange={(v) => setAll(v === 'all')} options={[{ id: 'popular', label: t('Beliebt'), testID: 'finder-popular' }, { id: 'all', label: t('Alle'), testID: 'finder-all' }]} />}
           testID="finder-offered"
         >
@@ -82,11 +93,11 @@ export function FinderList({ kind, connections, changes, go, fallback }: { kind:
   )
 }
 
-export function HitRow({ hit, open }: { hit: Found; open: () => void }) {
+export function HitRow({ hit, open, reason }: { hit: Found; open: () => void; reason?: string }) {
   const skill = hit.kind === 'skill'
   return (
     <Row
-      testID={`found-${hit.id}`} onPress={open} title={hit.name} note={hit.summary}
+      testID={`found-${hit.id}`} onPress={open} title={hit.name} note={reason ? `${hit.summary.replace(/\.$/, '')}. ${reason}` : hit.summary}
       mark={<EntryMark id={hit.id} icon={skill ? WandSparkles : Plug} />}
       meta={<><TrustMark trust={hit.trust} />{hit.installs !== null && <Installs count={hit.installs} />}</>}
       button={hit.installed ? undefined : <Button size="sm" variant="outline" onPress={open} accessibilityLabel={skill ? t('{name} ansehen', { name: hit.name }) : t('{name} verbinden', { name: hit.name })}><Text>{skill || hit.blocked ? t('Ansehen') : t('Verbinden')}</Text></Button>}
