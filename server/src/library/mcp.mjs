@@ -235,8 +235,11 @@ export function writeServer(target, name, entry) {
 
 // ---------- hashes (drift) ----------
 const sorted = (o) => Object.fromEntries(Object.entries(o || {}).sort(([a], [b]) => a.localeCompare(b)));
-/** What makes two copies "the same" across formats: transport, command, args, env, cwd, url, headers (not enabled, not tool filters). */
+/** An app the box connects for its agents: each of them has its own key to it, on purpose. */
+const BOX_RELAY = /^http:\/\/(127\.0\.0\.1|localhost):\d+\/mcp\/[\w.-]+$/;
+/** What makes two copies "the same" across formats: transport, command, args, env, cwd, url, headers (not enabled, not tool filters, not the agent's own key to the box). */
 export function portable(m) {
+  if (BOX_RELAY.test(m.url || '') && Object.values(m.headers || {}).some(Boolean)) m = { ...m, headers: Object.fromEntries(Object.keys(m.headers).map((k) => [k, ''])) };
   return { transport: m.transport, command: m.command || null, args: m.args || [], env: sorted(m.env), cwd: m.cwd || null, url: m.url || null, headers: sorted(m.headers) };
 }
 export const mcpHash = (m) => sha256(JSON.stringify(portable(m)));

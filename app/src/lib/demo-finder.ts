@@ -1,12 +1,12 @@
 // The demo's directory of apps and skills (lib/finder.ts): what Agentbox offers itself, a few entries of "the community",
 // the connections that are there, and connections of one's own.
 import type { CatalogHit, Selection } from './box-api'
-import type { Connection, Found, FoundDetail, Key, Target } from './finder'
+import type { Connection, FittingApp, Found, FoundDetail, Key, Target } from './finder'
 import { lang } from './i18n'
 import type { OwnServer } from './mcp-paste'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
-type Extra = Partial<Pick<FoundDetail, 'trust' | 'publisher' | 'installs' | 'blocked' | 'accept' | 'version' | 'runs' | 'keys' | 'signIn' | 'text' | 'files' | 'viaCloud'>>
+type Extra = Partial<Pick<FoundDetail, 'trust' | 'publisher' | 'installs' | 'blocked' | 'accept' | 'version' | 'runs' | 'keys' | 'signIn' | 'text' | 'files' | 'viaCloud' | 'agentsOnly'>>
 type Entry = { id: string; name: string; summary: string } & Extra
 const key = (name: string): Key => ({ name, about: null, secret: true, required: true, helpUrl: 'https://example.com/keys' })
 const google = { publisher: 'google.com', viaCloud: true }
@@ -23,7 +23,7 @@ const ENTRIES = (): Entry[] => [
   app('slack', 'Slack', 'Read channels and answer', 'Kanäle lesen und antworten', { keys: [key('SLACK_CLIENT_ID'), key('SLACK_CLIENT_SECRET')] }),
   app('sentry', 'Sentry', 'Find the errors of your software', 'Fehler deiner Software finden'),
   app('stripe', 'Stripe', 'Look up payments and invoices', 'Zahlungen und Rechnungen nachschlagen'),
-  app('figma', 'Figma', 'Look at designs and understand them', 'Entwürfe ansehen und verstehen', { blocked: L('Figma only lets apps in that it has approved, and has not approved Agentbox yet.', 'Figma lässt nur Apps zu, die es freigegeben hat. Für Agentbox steht das noch aus.') }),
+  app('figma', 'Figma', 'Look at designs and understand them', 'Entwürfe ansehen und verstehen', { agentsOnly: true }),
   app('canva', 'Canva', 'Find and make designs', 'Designs finden und erstellen'),
   app('intercom', 'Intercom', 'Read what your customers ask', 'Anfragen deiner Kunden lesen'),
   app('todoist', 'Todoist', 'Keep your lists in order', 'Deine Listen in Ordnung halten'),
@@ -33,6 +33,8 @@ const ENTRIES = (): Entry[] => [
   { id: 'skill.s-release-story', name: 'release-story', summary: L('Tells what a release changes for people', 'Erzählt, was eine neue Version für Menschen ändert'), ...COMMUNITY, publisher: 'github.com/mara-labs/skills', installs: 48210, version: '3f9a1c2', runs: 'https://github.com/mara-labs/skills/release-story' },
   { id: 'skill.s-sql-check', name: 'sql-check', summary: L('Finds slow queries', 'Findet langsame Abfragen'), ...COMMUNITY, publisher: 'github.com/dbkit/skills', installs: 1930, version: '88b1e07', runs: 'https://github.com/dbkit/skills/sql-check' },
 ]
+/** What fits the demo's developer, first what a repository of hers uses. */
+const FITTING: [id: string, repo: string | null][] = [['mcp.sentry', 'mara/webshop'], ['mcp.linear', null], ['mcp.figma', null], ['mcp.notion', null]]
 const TOOLS: Record<string, string[]> = { 'mcp.linear': ['list_issues', 'create_issue', 'update_issue', 'list_projects', 'add_comment'], 'mcp.notion': ['search', 'read_page', 'create_page', 'update_page'] }
 const EVERYBODY = () => [{ id: 'ace' as const, name: 'Ace' }, { id: 'agents' as const, name: 'Coding agents' }]
 
@@ -54,7 +56,7 @@ export class DemoFinder {
     return { id, kind: id.startsWith('skill.') ? 'skill' : 'mcp', name, summary, reason: null, needsAuth: !!e.signIn || !!e.keys?.length, installed: [...skills, ...mcps].includes(id), trust: e.trust ?? 'verified', publisher: e.publisher ?? null, installs: e.installs ?? null, blocked: e.blocked ?? null }
   }
   installedSkills() { return this.entries().map((e) => this.found(e)).filter((f) => f.kind === 'skill' && f.installed) }
-  private usedBy = (id: string) => this.targets[id] ?? EVERYBODY().map((x) => x.id)
+  private usedBy = (id: string): Target[] => this.targets[id] ?? (this.entries().find((e) => e.id === id)?.agentsOnly ? ['agents'] : EVERYBODY().map((x) => x.id))
   private connection(e: Entry): Connection {
     const { id, name, summary, trust, publisher } = this.found(e)
     const state = e.signIn && !this.box.connected().includes(id) ? 'login' as const : 'connected' as const
@@ -77,9 +79,10 @@ export class DemoFinder {
         const isSkill = hit.kind === 'skill'
         return { json: {
           ...hit, accept: hit.trust === 'community' ? `accept-${id}` : null, version: entry.version ?? null, installedVersion: hit.installed ? entry.version ?? null : null, targets: this.usedBy(id),
-          runs: entry.runs ?? null, keys: entry.keys ?? [], signIn: !!entry.signIn, viaCloud: !!entry.viaCloud, text: isSkill ? `# ${hit.name}\n\n${hit.summary}\n\n${L('1. Read what changed.\n2. Say it in one sentence.', '1. Lies, was sich geändert hat.\n2. Sag es in einem Satz.')}` : null, files: isSkill ? ['SKILL.md'] : [],
+          runs: entry.runs ?? null, keys: entry.keys ?? [], signIn: !!entry.signIn, viaCloud: !!entry.viaCloud, agentsOnly: !!entry.agentsOnly, text: isSkill ? `# ${hit.name}\n\n${hit.summary}\n\n${L('1. Read what changed.\n2. Say it in one sentence.', '1. Lies, was sich geändert hat.\n2. Sag es in einem Satz.')}` : null, files: isSkill ? ['SKILL.md'] : [],
         } satisfies FoundDetail }
       }
+      case 'catalog/fitting': return { json: FITTING.flatMap(([app, repo]) => this.entries().filter((e) => e.id === app).map((e): FittingApp => ({ ...this.found(e), repo }))).filter((f) => !f.installed) }
       case 'catalog/repoSkills': return { json: this.entries().filter((e) => e.id.startsWith('skill.s-')).map((e) => this.found(e)) }
       case 'toolkit/connections': return { json: this.box.installed().mcps.flatMap((x) => this.entries().filter((e) => e.id === x)).map((e) => this.connection(e)) }
       case 'toolkit/check': return entry && { json: this.connection(entry) }

@@ -5,6 +5,7 @@ import { View } from 'react-native'
 import { Text } from '@/components/ui/text'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
+import { Spinner } from '@/components/ui/spinner'
 import { StatusDot } from '@/components/status'
 import { boxGet, type AiStatus } from '@/lib/box-api'
 import { t } from '@/lib/i18n'
@@ -52,7 +53,15 @@ export function PrivateConnections({ query }: { query: string }) {
             </View>
           </View>
         ))}
-        {waiting && <Text className="px-4 py-2.5 text-sm text-muted-foreground">{t('Wird bei Claude nachgesehen …')}</Text>}
+        {waiting && (
+          <View className="flex-row items-center gap-3 px-4 py-2.5" role="status" testID="private-waiting">
+            <Spinner />
+            <View className="min-w-0 flex-1">
+              <Text className="text-sm">{t('Wird bei Claude nachgesehen …')}</Text>
+              <Text className="text-xs text-muted-foreground">{t('Das kann bis zu einer Minute dauern.')}</Text>
+            </View>
+          </View>
+        )}
       </Card>
     </View>
   )

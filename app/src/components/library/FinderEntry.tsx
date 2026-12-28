@@ -32,7 +32,7 @@ export function FinderEntry({ id, kind, connection, onChange, onInstalled, onRem
 }
 
 function Entry({ entry, everybody, connection, onChange, onInstalled, onRemoved, onWebsite }: { entry: FoundDetail; everybody: ReturnType<typeof useEverybody>['everybody']; connection?: Connection; onChange: () => Promise<void>; onInstalled?: (id: string) => void; onRemoved: () => void; onWebsite: (url: string) => void }) {
-  const { id, name, keys, installed } = entry
+  const { id, name, keys, installed, agentsOnly } = entry
   const isSkill = entry.kind === 'skill'
   const demo = useStore((s) => s.demo)
   const [targets, setTargets] = useState<Target[]>(entry.targets)
@@ -48,8 +48,9 @@ function Entry({ entry, everybody, connection, onChange, onInstalled, onRemoved,
   const signsIn = entry.signIn || state === 'login'
   const needsKeys = keys.length > 0 && (!installed || state === 'key')
   // A service that only knows an app the owner registered sends its answer to the box itself, not to this address.
-  const inOwnBrowser = entry.viaCloud || ((demo || servedByBox()) && !(entry.signIn && keys.length > 0))
-  const website = installed || entry.viaCloud ? undefined : WEBSITE[id]
+  // Claude Code waits for its answer on the box as well.
+  const inOwnBrowser = entry.viaCloud || (!agentsOnly && (demo || servedByBox()) && !(entry.signIn && keys.length > 0))
+  const website = installed || entry.viaCloud || agentsOnly ? undefined : WEBSITE[id]
   const ready = !busy && (!asksYes || agreed) && (!needsKeys || keys.every((k) => !k.required || values[k.name]?.trim()))
 
   const fail = (e: unknown) => {
@@ -95,7 +96,7 @@ function Entry({ entry, everybody, connection, onChange, onInstalled, onRemoved,
     if (installed && !(await tryBox(boxPost('toolkit/setTargets', { id, targets: next })))) setTargets(targets)
   }
   const signOut = async () => {
-    if (!(await confirm(t('Von {name} abmelden?', { name }), t('Ace und deine Agents können {name} dann nicht mehr benutzen, bis du dich wieder anmeldest.', { name }), t('Abmelden')))) return
+    if (!(await confirm(t('Von {name} abmelden?', { name }), agentsOnly ? t('Deine Coding Agents können {name} dann nicht mehr benutzen, bis du dich wieder anmeldest.', { name }) : t('Ace und deine Agents können {name} dann nicht mehr benutzen, bis du dich wieder anmeldest.', { name }), t('Abmelden')))) return
     setBusy(t('Du wirst abgemeldet …'))
     await tryBox(boxPost('toolkit/signOut', { id }))
     await ask()
@@ -132,7 +133,7 @@ function Entry({ entry, everybody, connection, onChange, onInstalled, onRemoved,
 
       {!!entry.blocked && <Notice icon={ShieldAlert} title={t('Lässt sich noch nicht direkt verbinden')} testID="entry-blocked"><Text className="text-sm">{entry.blocked}</Text></Notice>}
       {!waiting && state === 'connected' && <Notice tone="success" icon={CircleCheck} title={t('{name} ist verbunden und hat geantwortet.', { name })} testID="entry-connected" />}
-      {!waiting && state === 'login' && !signIn.flow && <Notice tone="warning" icon={KeyRound} title={t('Die Anmeldung fehlt oder ist abgelaufen.')} testID="entry-login"><Text className="text-sm">{t('Bis dahin können Ace und deine Agents {name} nicht benutzen.', { name })}</Text></Notice>}
+      {!waiting && state === 'login' && !signIn.flow && <Notice tone="warning" icon={KeyRound} title={t('Die Anmeldung fehlt oder ist abgelaufen.')} testID="entry-login"><Text className="text-sm">{!agentsOnly ? t('Bis dahin können Ace und deine Agents {name} nicht benutzen.', { name }) : connection?.message ? t('Es fehlt noch das Claude Konto „{account}“. Jedes Konto meldet sich einzeln an.', { account: connection.message }) : t('Bis dahin können deine Coding Agents {name} nicht benutzen.', { name })}</Text></Notice>}
       {!waiting && state === 'error' && (
         <Notice tone="danger" icon={CircleAlert} title={t('{name} antwortet gerade nicht.', { name })} testID="entry-error">
           {!!connection?.message && <Folded title={t('Details')}><Text selectable className="text-xs">{connection.message}</Text></Folded>}
@@ -146,7 +147,8 @@ function Entry({ entry, everybody, connection, onChange, onInstalled, onRemoved,
           {entry.files.length > 1 && <Text className="text-xs text-muted-foreground">{t('Dazu gehören {n} weitere Dateien. Welche, steht unter Details.', { n: entry.files.length - 1 })}</Text>}
         </Group>
       )}
-      {!entry.blocked && !(website && !installed) && <UsedBy everybody={everybody} value={targets} onChange={choose} disabled={!!busy} />}
+      {agentsOnly && <Text className="text-sm text-muted-foreground" testID="entry-agents-only">{t('{name} lässt nur Programme zu, die es selbst freigegeben hat. Claude Code gehört dazu, deshalb können deine Coding Agents es benutzen. Für Ace melde dich im Browser deiner Agentbox an.', { name })}</Text>}
+      {!entry.blocked && !agentsOnly && !(website && !installed) && <UsedBy everybody={everybody} value={targets} onChange={choose} disabled={!!busy} />}
 
       {website ? <>
         <Text className="text-sm text-muted-foreground">{t('Am einfachsten meldest du dich im Browser deiner Agentbox bei {name} an. Ace benutzt es dann dort.', { name })}</Text>
@@ -171,7 +173,7 @@ function Entry({ entry, everybody, connection, onChange, onInstalled, onRemoved,
       {!waiting && !signIn.flow && (
         <View className="flex-row flex-wrap items-center gap-2">
           {!website && !entry.blocked && canAct && main}
-          {entry.viaCloud && !installed && <Button variant="outline" onPress={() => onWebsite(WEBSITE[id])} testID="entry-website"><Text>{t('Im Browser anmelden')}</Text></Button>}
+          {(agentsOnly || (entry.viaCloud && !installed)) && !!WEBSITE[id] && <Button variant="outline" onPress={() => onWebsite(WEBSITE[id])} testID="entry-website"><Text>{agentsOnly ? t('Für Ace im Browser anmelden') : t('Im Browser anmelden')}</Text></Button>}
           {installed && state === 'connected' && connection?.signIn && <Button variant="outline" onPress={signOut} testID="entry-sign-out"><Text>{t('Abmelden')}</Text></Button>}
           {(installed || !!connection) && <Button variant="ghost" onPress={remove} testID="entry-remove"><Text className="text-destructive">{t('Entfernen')}</Text></Button>}
         </View>

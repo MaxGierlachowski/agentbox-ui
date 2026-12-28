@@ -153,7 +153,8 @@ function LibraryRoot() {
     && (!drift || r.outOfSync)
     && (enabled === 'all' || (enabled === 'on') === isOn(r))), [all, q, target, drift, enabled])
   const driftCount = all.filter((r) => r.outOfSync).length
-  const targets = inv?.targets ?? []
+  // A box switches its agents on itself: one that is off is not in use, and nothing to look at.
+  const targets = (inv?.targets ?? []).filter((tg) => !onBox || tg.enabled)
   const filtered = !!(q || target || drift || enabled !== 'all')
   // A card grid from medium on (columns by the tab's width), the phone's list when compact.
   const grid = page.size !== 'compact'

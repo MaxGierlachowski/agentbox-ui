@@ -25,7 +25,7 @@ export function StepApps({ onDone, onLater, action }: StepProps) {
   const any = has('accounts') || has('browser')
   return (
     <View className="gap-3">
-      <Finder kind="mcps" />
+      <Finder kind="mcps" suggest />
       {!!problem && <Problem text={problem} />}
       <Foot action={action ?? t('Weiter@@setup')} disabled={!any} busy={busy} onPress={finish} onLater={onLater} hint={any ? undefined : t('Verbinde mindestens eins, oder mach es später.')} />
     </View>
