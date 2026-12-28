@@ -253,7 +253,6 @@ export const EN: Record<string, string> = {
   'Tailscale-Login nötig': 'Tailscale sign-in needed',
   'Text, Bilder oder eine Sprachnachricht an Ace.': 'Text, images or a voice message to Ace.',
   'Theme wechseln': 'Switch theme',
-  'Titel (optional)': 'Title (optional)',
   'Token (AGENTBOX_UI_TOKEN aus .env)': 'Token (AGENTBOX_UI_TOKEN from .env)',
   'URL kopiert': 'URL copied',
   'Verbinde mit deiner Agentbox …': 'Connecting to your Agentbox …',

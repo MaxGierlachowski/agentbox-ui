@@ -125,14 +125,20 @@ export function helpersText(helpers = [], autonomy = 'normal') {
   ];
 }
 
-/** Where cards and chats go that Ace creates (ADR 0043): `{ current: name|null, missing: id|null, list: [{id, name}] }`. */
+/** The projects Ace picks from for what he creates (ADR 0043): `{ current: name|null, missing: id|null, list: [{id, name, folders?}] }`. */
 export function projectsText(p) {
   if (!p?.list || (p.list.length < 2 && !p.missing)) return [];
+  const entry = ({ id, name, folders = [] }) => {
+    const other = folders.filter((f) => f !== name);
+    return `${name} (${id}${other.length ? `, folder ${other.join(', ')}` : ''})`;
+  };
   return [
+    'Projects: each one is a board of its own, usually one repository. Pick the project of what you create (card_create, chat_start, agent_ask, a "create" action) yourself and name it with "project": the one the user names, else the one whose name, folder or repository the task is about, else the project of the card it comes from.',
     p.missing
-      ? `Projects: your default project (Settings) does not exist any more (${p.missing}). Creating without "project" is refused: name one, and tell the user.`
-      : `Projects: what you create (card_create, chat_start, agent_ask, a "create" action) goes into "${p.current}" unless you name another one with "project". Name another one only when the user or the card says so; never guess from the topic.`,
-    `Available: ${p.list.map((x) => `${x.name} (${x.id})`).join(', ')}.`,
+      ? `When none fits, ask the user: your default project (Settings) does not exist any more (${p.missing}), and creating without "project" is refused. Tell the user.`
+      : `When none fits, leave "project" out: it then goes into your default project "${p.current}".`,
+    'Always tell the user which project you picked (in your answer, your message or the button\'s label). Ask only when two projects fit equally well and the wrong one would matter; in a post, give each its own action.',
+    `Available: ${p.list.map(entry).join(', ')}.`,
   ];
 }
 

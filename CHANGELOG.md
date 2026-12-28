@@ -13,6 +13,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   cards, labels and chats go along. The code step of the setup asks which repositories belong together. Ace is told about every
   folder of the project in front of a chat's first message
   ([ADR 0051](docs/decisions/0051-several-repositories-in-one-project.md)).
+- **Ace picks the project himself.** A card, draft, chat or question he creates goes on the board of the repository or topic
+  it is about, and he says which one he took. The project in Settings → Ace is for what fits none
+  ([ADR 0043](docs/decisions/0043-ace-asks-a-hidden-helper.md)).
 
 ## 0.33.0 – 2026-12-27
 

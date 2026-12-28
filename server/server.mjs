@@ -1264,7 +1264,8 @@ function toolProject(input, bot) {
 }
 /** The bot's default project and the ones there are, for his prompts and Settings. */
 function botProjects() {
-  const list = [{ id: DEFAULT_PROJECT, name: 'Default' }, ...projects.list().map(({ id, name }) => ({ id, name }))];
+  // The folders by name only (usually the repository's), so a renamed project is still recognised.
+  const list = [{ id: DEFAULT_PROJECT, name: 'Default' }, ...projects.list().map(({ id, name, folders }) => ({ id, name, folders: folders.map((f) => path.basename(f)) }))];
   const own = settings.systemBot.project;
   const current = list.find((p) => p.id === own)?.name || null;
   return { current, missing: current ? null : own, list };
@@ -2071,7 +2072,7 @@ async function botContext(key, evs) {
       const ov = board.data.overrides[cardId];
       title = card.title;
       context.card = {
-        id: cardId, title: card.title, column: card.column, autoColumn: card.autoColumn, chatTab: !!card.quick,
+        id: cardId, title: card.title, project: projects.get(card.project)?.name || 'Default', column: card.column, autoColumn: card.autoColumn, chatTab: !!card.quick,
         override: ov ? { column: ov.column, by: ov.by || 'user' } : null, running: card.running, activity: card.activity,
         firstPrompt: card.initialPrompt, updatedAt: new Date(card.updatedAt * 1000).toISOString(), openRequests: card.pending.length,
         limited: !!card.limit, archived: !!card.archivedAt, snoozedUntil: card.snoozedUntil ? new Date(card.snoozedUntil * 1000).toISOString() : null,

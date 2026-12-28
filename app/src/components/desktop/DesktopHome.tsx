@@ -10,7 +10,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Settings } from 'lucide-react-native'
 import { COLUMNS } from '@shared/types'
 import { Text } from '@/components/ui/text'
-import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { TabArea, TabPage } from '@/components/ui/page'
 import { DIALOG, DialogHeader, OVERLAY } from '@/components/ui/dialog'
@@ -55,7 +54,6 @@ import { useDetailMode } from '@/lib/detail-mode'
 const anim = (kind: 'overlay' | 'dialog' | 'menu') => ({ dataSet: { hkAnim: kind } }) as object
 
 function NewChatDialog() {
-  const [title, setTitle] = useState('')
   const [draft, setDraft] = useState(false)
   // ?compose=<text> (web) hands its text over like "Share → Agentbox" on the phone (lib/share.ts).
   const [initial, setInitial] = useState(() => { const d = takeSharedDraft(); return d?.text ? { text: d.text } : undefined })
@@ -68,9 +66,8 @@ function NewChatDialog() {
     // The web UI's dialog: popover surface, hairline ring, 16 px padding, title 16 px medium.
     <View {...anim('dialog')} className={cn(DIALOG, 'w-[576px] max-w-full')} style={shadow('lg')}>
       <DialogHeader title={t('Neuer Chat')} onClose={() => setOverlay(null)} />
-      <View className={cn('gap-3 px-4 pt-3', !D && 'pb-3')}>
+      <View className={cn('px-4 pt-3', !D && 'pb-3')}>
         <ChatPlace place={place} wide />
-        <Input value={title} onChangeText={setTitle} placeholder={t('Titel (optional)')} className="min-h-9" />
       </View>
       <Composer
         autoFocus
@@ -79,7 +76,7 @@ function NewChatDialog() {
         onText={setText}
         placeholder={t('Worum geht es?')}
         onSend={async (msg) => {
-          const s = await place.start({ ...msg, title: title.trim() || undefined, draft, ...decodeChoice(model) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
+          const s = await place.start({ ...msg, draft, ...decodeChoice(model) }).catch((e) => { toast(e instanceof Error ? e.message : String(e), 'error'); return null })
           if (!s) return false
           showThread(s.id)
         }}
