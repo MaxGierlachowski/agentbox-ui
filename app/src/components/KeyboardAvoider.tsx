@@ -6,6 +6,10 @@
 // on Android (edge-to-edge, the window is not resized, the app has to move out of the way itself) and
 // on iOS alike. This one measures itself in the window whenever the keyboard shows or its layout changes.
 //
+// iOS page sheets (presentation 'modal' or 'pageSheet') do not work with it: React Native measures up to the sheet, not
+// up to the window, so the padding is short by the gap above the sheet and the composer ends up under the keyboard.
+// Screens with a composer are cards or 'fullScreenModal' (test/modal-screens.test.ts).
+//
 // `restInset`: the bottom padding while the keyboard is closed (the home indicator / navigation bar). The
 // keyboard covers that area, so it is not added on top of the keyboard (no double gap above it).
 // `onShow`: the keyboard came up (closed → open), after the padding is applied: e.g. scroll to the newest message.
