@@ -25,6 +25,7 @@ const PASEO_DEFAULT = '';
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
 const L = (lang) => (en, de) => (lang === 'de' ? de : en);
+const statusText = (status, t) => (status === 'ready' ? '' : status === 'loading' ? t('Loading …', 'Lädt …') : t('not available', 'nicht verfügbar'));
 const plainModels = (list) => (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string').map((m) => ({ ...m }));
 
 /**
@@ -33,8 +34,9 @@ const plainModels = (list) => (Array.isArray(list) ? list : []).filter((m) => m 
  * @param {() => string|null} [o.backup]  copies the daemon's config.json before a write; its path, or null
  * @param {{ info: Function, warn: Function }} [o.log]
  * @param {() => number} [o.now]
+ * @param {boolean} [o.onBox]  an Agentbox: no technical names, and its Claude accounts stay under "AI account"
  */
-export function createConfigSection({ client, backup = () => null, log = { info() {}, warn() {} }, now = Date.now }) {
+export function createConfigSection({ client, backup = () => null, log = { info() {}, warn() {} }, now = Date.now, onBox = false }) {
   let last = null; // { summary, at, undo: patch }
 
   async function read(c) {
@@ -67,9 +69,10 @@ export function createConfigSection({ client, backup = () => null, log = { info(
       };
     });
     const rank = (r) => (r.id === 'claude' ? 0 : r.extends === 'claude' ? 1 : r.enabled ? 2 : 3);
-    // One Paseo knows but that is not installed here would look switched on. One the config names stays.
-    const installed = rows.filter((r) => r.status !== 'unavailable' || r.id in conf);
-    return installed.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
+    // Only what is ready: Paseo knows more agents than are installed here. One the config names stays, except the
+    // accounts of a box: they are switched off on purpose, "Claude" starts their agents (paseo-multi-account).
+    const shown = rows.filter((r) => (onBox && r.extends === 'claude' && !r.enabled ? false : r.status === 'ready' || r.id in conf));
+    return shown.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
   }
 
   async function view(lang) {
@@ -77,13 +80,14 @@ export function createConfigSection({ client, backup = () => null, log = { info(
     const c = await client();
     const { config, entries } = await read(c);
     const list = providers(config, entries);
+    const loading = entries.some((e) => e.status === 'loading' && e.enabled !== false);
     const groups = [];
     groups.push({
       id: 'providers', title: t('Providers', 'Provider'),
-      description: t('On or off in Paseo. Only installed ones are listed. Accounts that extend Claude are providers of their own.', 'In Paseo an oder aus. Hier stehen die installierten. Konten, die Claude erweitern, sind eigene Provider.'),
+      description: onBox ? t('The coding agents installed here.', 'Die Coding Agents, die hier installiert sind.') : t('On or off in Paseo. Only installed ones are listed. Accounts that extend Claude are providers of their own.', 'In Paseo an oder aus. Hier stehen die installierten. Konten, die Claude erweitern, sind eigene Provider.'),
       rows: list.map((p) => ({
         id: `enabled:${p.id}`, label: p.label,
-        description: [p.id, p.extends ? t(`extends ${p.extends}`, `erweitert ${p.extends}`) : '', p.status === 'ready' ? '' : p.status === 'unavailable' ? t('not available', 'nicht verfügbar') : p.status].filter(Boolean).join(' · '),
+        description: [...(onBox ? [] : [p.id, p.extends && t(`extends ${p.extends}`, `erweitert ${p.extends}`)]), statusText(p.status, t)].filter(Boolean).join(' · '),
         ...(p.status === 'ready' ? { badge: { text: t('ready', 'bereit'), tone: 'success' } } : {}),
         control: { kind: 'switch', value: p.enabled && p.status !== 'unavailable', action: 'enabled' }, input: { provider: p.id },
       })),
@@ -91,14 +95,14 @@ export function createConfigSection({ client, backup = () => null, log = { info(
     const withModels = list.filter((p) => p.enabled && (p.models.length || p.additional.length || p.id === 'claude' || p.extends === 'claude'));
     groups.push({
       id: 'default-model', title: t('Default model', 'Standardmodell'),
-      description: t('What a new Paseo agent of that provider starts with. The list is the provider\'s catalog in Paseo; a custom model ID is added as an additional model.', 'Womit ein neuer Paseo-Agent dieses Providers startet. Die Liste ist der Katalog des Providers in Paseo; eine eigene Modell-ID kommt als zusätzliches Modell dazu.'),
+      description: onBox ? t('What a new coding agent starts with.', 'Womit ein neuer Coding Agent startet.') : t('What a new Paseo agent of that provider starts with. The list is the provider\'s catalog in Paseo; a custom model ID is added as an additional model.', 'Womit ein neuer Paseo-Agent dieses Providers startet. Die Liste ist der Katalog des Providers in Paseo; eine eigene Modell-ID kommt als zusätzliches Modell dazu.'),
       rows: withModels.map((p) => {
         const options = p.models.map((m) => ({ value: m.id, label: m.label || m.id }));
         for (const a of p.additional) if (!options.some((o) => o.value === a.id)) options.push({ value: a.id, label: a.label || a.id, hint: t('custom', 'eigene') });
         const flagged = p.additional.find((a) => a.isDefault)?.id || null;
         return {
           id: `default:${p.id}`, label: p.label,
-          description: flagged ? t('Set here (additionalModels)', 'Hier gesetzt (additionalModels)') : t('Paseo\'s own default', 'Paseos eigener Standard'),
+          description: flagged ? t('Set here', 'Hier gesetzt') : t('Paseo\'s own default', 'Paseos eigener Standard'),
           control: {
             kind: 'select', value: p.defaultId || flagged, action: 'default-model', placeholder: t('Paseo default', 'Paseo-Standard'),
             options: [{ value: PASEO_DEFAULT, label: t('Paseo default (no override)', 'Paseo-Standard (nichts überschreiben)') }, ...options],
@@ -110,19 +114,19 @@ export function createConfigSection({ client, backup = () => null, log = { info(
     });
     const custom = list.flatMap((p) => p.additional.map((a) => ({
       id: `custom:${p.id}:${a.id}`, label: a.label || a.id,
-      description: `${p.label} · ${a.id}`,
+      description: onBox ? p.label : `${p.label} · ${a.id}`,
       ...(a.isDefault ? { badge: { text: t('default', 'Standard'), tone: 'info' } } : {}),
       control: { kind: 'button', label: t('Remove', 'Entfernen'), action: 'remove-model', tone: 'danger' },
       input: { provider: p.id, model: a.id },
     })));
-    if (custom.length) groups.push({ id: 'custom-models', title: t('Custom models', 'Eigene Modelle'), description: t('additionalModels in Paseo\'s config, per provider.', 'additionalModels in Paseos Konfiguration, je Provider.'), rows: custom });
+    if (custom.length) groups.push({ id: 'custom-models', title: t('Custom models', 'Eigene Modelle'), ...(onBox ? {} : { description: t('additionalModels in Paseo\'s config, per provider.', 'additionalModels in Paseos Konfiguration, je Provider.') }), rows: custom });
     groups.push({
       id: 'agents', title: t('Agents', 'Agents'),
       rows: [
         { id: 'idleRuntimeCleanup', label: t('Stop idle agent runtimes', 'Untätige Agent-Prozesse beenden'), description: 'agents.idleRuntimeCleanup' },
-        { id: 'resumeOnStartup', label: t('Resume agents when the daemon starts', 'Agents beim Start des Daemons fortsetzen'), description: 'agents.resumeOnStartup' },
+        { id: 'resumeOnStartup', label: t('Resume agents after a restart', 'Agents nach einem Neustart fortsetzen'), description: 'agents.resumeOnStartup' },
         { id: 'autoArchiveAfterMerge', label: t('Archive an agent after its merge', 'Agent nach seinem Merge archivieren'), description: 'daemon.autoArchiveAfterMerge' },
-      ].map((r) => ({ ...r, control: { kind: 'switch', value: config[r.id] === true, action: 'switch' }, input: { key: r.id } })),
+      ].map(({ description, ...r }) => ({ ...r, ...(onBox ? {} : { description }), control: { kind: 'switch', value: config[r.id] === true, action: 'switch' }, input: { key: r.id } })),
     });
     const ro = [
       { id: 'relay', label: t('Relay (remote access)', 'Relay (Fernzugriff)'), value: config.relay?.enabled ? t('on', 'an') : t('off', 'aus') },
@@ -130,17 +134,17 @@ export function createConfigSection({ client, backup = () => null, log = { info(
       { id: 'plugins', label: t('Paseo plugins', 'Paseo-Plugins'), value: config.pluginsEnabled === false ? t('off', 'aus') : Object.keys(config.plugins || {}).join(', ') || '—' },
       ...list.filter((p) => p.optionKeys.length).map((p) => ({ id: `options:${p.id}`, label: t(`${p.label}: options`, `${p.label}: Optionen`), value: p.optionKeys.join(', ') })),
     ];
-    groups.push({
+    if (!onBox) groups.push({
       id: 'read-only', title: t('Shown only', 'Nur angezeigt'),
       description: t('Access, credentials and launch options stay in Paseo (its app or `paseo daemon config`).', 'Zugang, Zugangsdaten und Startoptionen bleiben in Paseo (seine App oder `paseo daemon config`).'),
       rows: ro.map((r) => ({ id: r.id, label: r.label, control: { kind: 'text', value: r.value, mono: r.id.startsWith('options:') } })),
     });
     const notice = last ? {
-      tone: 'info', title: t(`Changed: ${last.summary}`, `Geändert: ${last.summary}`),
-      text: [t('Applied live by the daemon.', 'Vom Daemon sofort übernommen.'), last.backup ? t(`Backup: ${last.backup}`, `Sicherung: ${last.backup}`) : ''].filter(Boolean).join(' '),
+      tone: 'info', title: onBox ? t('Changed', 'Geändert') : t(`Changed: ${last.summary}`, `Geändert: ${last.summary}`),
+      text: onBox ? t('Applies right away.', 'Gilt sofort.') : [t('Applied live by the daemon.', 'Vom Daemon sofort übernommen.'), last.backup ? t(`Backup: ${last.backup}`, `Sicherung: ${last.backup}`) : ''].filter(Boolean).join(' '),
       ...(last.undo ? { button: { label: t('Undo', 'Rückgängig'), action: 'undo' } } : {}),
     } : undefined;
-    return { ...(notice ? { notice } : {}), groups };
+    return { ...(notice ? { notice } : {}), ...(loading ? { loading } : {}), groups };
   }
 
   async function action(id, input) {
@@ -198,5 +202,5 @@ export function createConfigSection({ client, backup = () => null, log = { info(
   }
 
   // label and description are the app's translation keys (German source, shared/i18n-en.ts).
-  return { id: 'paseo', label: 'Paseo', description: 'Provider, Standardmodelle und Agents des Paseo-Daemons', icon: 'bot', view, action };
+  return { id: 'paseo', label: 'Paseo', description: 'Modelle und Verhalten deiner Coding Agents', icon: 'bot', view, action };
 }

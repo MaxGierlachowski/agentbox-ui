@@ -46,7 +46,7 @@ function cleanSection(v) {
   }));
   const n = v?.notice;
   const notice = n?.title ? { tone: tone(n.tone), title: str(n.title, 160), ...(n.text ? { text: str(n.text, 600) } : {}), ...(n.button?.action && SECTION_ID.test(n.button.action) ? { button: { label: str(n.button.label, 40), action: String(n.button.action) } } : {}) } : undefined;
-  return { ...(notice ? { notice } : {}), groups };
+  return { ...(notice ? { notice } : {}), ...(v?.loading === true ? { loading: true } : {}), groups };
 }
 
 export const HOST_CAPS = ['host.agents', 'host.limits', 'host.library', 'host.hermes'];

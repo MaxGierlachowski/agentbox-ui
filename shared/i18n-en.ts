@@ -1564,7 +1564,6 @@ export const EN: Record<string, string> = {
   "Jedes Profil hat sein eigenes Standardmodell. Die Liste ist die, die Agentbox für dieses Profil anbietet.": "Each profile has its own default model. The list is the one Agentbox offers for that profile.",
   'Alle Profile und ihre Modelle: Agents': 'All profiles and their models: Agents',
   'Nicht geladen: {error}': 'Not loaded: {error}',
-  'Provider, Standardmodelle und Agents des Paseo-Daemons': 'Providers, default models and agents of the Paseo daemon',
   // Ace's questions to hidden helpers and his default project (ADR 0043).
   "Beantwortet": "Answered",
   "Ohne Antwort": "No answer",
