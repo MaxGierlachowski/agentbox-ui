@@ -46,6 +46,15 @@ const GERMAN: Record<string, string> = {
   'This question is over.': 'Diese Frage ist schon vorbei.',
   'Google cannot be reached right now. Try again later.': 'Google ist gerade nicht erreichbar. Versuch es später noch einmal.',
   'Google did not answer as expected. Try again.': 'Google hat nicht wie erwartet geantwortet. Versuch es noch einmal.',
+  // Programs
+  'Enter the name of the program at npm, for example netlify-cli.': 'Gib den Namen des Programms bei npm ein, zum Beispiel netlify-cli.',
+  'There is no program called {name} at npm.': 'Bei npm gibt es kein Programm namens {name}.',
+  'npm does not answer right now. Try again in a minute.': 'npm antwortet gerade nicht. Versuch es in einer Minute noch einmal.',
+  '{name} is not a program that can be started.': '{name} ist kein Programm, das man starten kann.',
+  'Enter how the program signs in, for example login.': 'Gib an, womit sich das Programm anmeldet, zum Beispiel login.',
+  'Leave out the key. You are asked for it in the next step.': 'Lass den Schlüssel weg. Du wirst im nächsten Schritt danach gefragt.',
+  'This question is over. Look at the next one.': 'Diese Frage ist schon vorbei.',
+  'The program is still signed in. Try again.': 'Das Programm ist noch angemeldet. Versuch es noch einmal.',
   // Code
   'Bitbucket does not know this key yet. Add it there, then check again.': 'Bitbucket kennt den Schlüssel noch nicht. Füge ihn dort ein und prüfe noch einmal.',
   '{name} did not accept this token': '{name} hat dieses Token nicht angenommen.',
