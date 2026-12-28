@@ -108,7 +108,10 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/') && env.HAS_UPLOAD_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" app/dist/* --draft --prerelease --title "Mobile app ${GITHUB_REF_NAME#app-}" --notes-file CHANGELOG.md
+        # Only this version's section: GitHub allows 125000 characters, the whole changelog is longer
+        run: |
+          awk -v v="${GITHUB_REF_NAME#app-v}" '/^## /{on = $2 == v} on' CHANGELOG.md > notes.md
+          gh release create "$GITHUB_REF_NAME" app/dist/* --draft --prerelease --title "Mobile app ${GITHUB_REF_NAME#app-}" --notes-file notes.md
       - name: Upload to Play (internal testing)
         if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && env.HAS_PLAY_KEY == 'true' && env.HAS_UPLOAD_KEY == 'true'
         uses: r0adkll/upload-google-play@v1
