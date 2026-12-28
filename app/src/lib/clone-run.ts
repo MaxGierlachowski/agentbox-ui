@@ -12,6 +12,8 @@ let clone: Clone | null = null
 const listeners = new Set<() => void>()
 const set = (next: Clone | null) => { clone = next; listeners.forEach((l) => l()) }
 export const useClone = () => useSyncExternalStore((l) => { listeners.add(l); return () => { listeners.delete(l) } }, () => clone)
+/** The names of those that are still on their way. */
+export const cloning = () => (clone?.running ? clone.repos.filter((r) => r.state === 'waiting' || r.state === 'running').map((r) => r.name) : [])
 export const forgetClone = () => set(null)
 export const arrived = (c: Clone) => c.repos.filter((r) => r.state === 'done').length
 
