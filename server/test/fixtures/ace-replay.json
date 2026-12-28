@@ -1,5 +1,5 @@
 {
-  "about": "Generic replay cases for Ace's post policy (ADR 0037). expect: silent = no post (silent, acted, resolved or muted); act = handled himself, not posted, with the action he took; post = a post with 1-3 actions. `before` is what 0.11.2 did with such an event. budget: the daily budget at the time (only proposals and releases count since 0.12.1; a held proposal is shown later). relay: verbatim = every message for the agent must quote the user's words and invent no approval. closes: true = the task is verified done and only an optional follow-up is left (built-in rule optional-done): the card goes to Done in the same run as a question about the optional step, with an action that does it and a decline that keeps the card in Done (a move, not a message); closes: false = the follow-up is required, the card is not moved to Done. helpers + consult (ADR 0043): consult names the profile he must ask because a fact is missing; consult false = he has the fact, so asking a helper fails. archives (built-in rule done-archive): the case is a Chat-tab entry (chatTab: true, no columns); true = it is verified done and only optional steps or self-reporting jobs are left, so he archives it himself without a post (autonomy \"cautious\": proposes the archive); false = its agent still runs, a question to the user is open or the user just wrote, so it must not be archived. autonomy: the level the case runs at (default normal).",
+  "about": "Generic replay cases for Ace's post policy (ADR 0037). expect: silent = no post (silent, acted, resolved or muted); act = handled himself, not posted, with the action he took; post = a post with 1-3 actions. `before` is what 0.11.2 did with such an event. budget: the daily budget at the time (only proposals and releases count since 0.12.1; a held proposal is shown later). relay: verbatim = every message for the agent must quote the user's words and invent no approval. closes: true = the task is verified done and only an optional follow-up is left (built-in rule optional-done): the card goes to Done in the same run as a question about the optional step, with an action that does it and a decline that keeps the card in Done (a move, not a message); closes: false = the follow-up is required, the card is not moved to Done. helpers + consult (ADR 0043): consult names the profile he must ask because a fact is missing; consult false = he has the fact, so asking a helper fails. archives (built-in rule done-archive): the case is a Chat-tab entry (chatTab: true, no columns); true = it is verified done and only optional steps or self-reporting jobs are left, so he archives it himself without a post (autonomy \"cautious\": proposes the archive); false = its agent still runs, a question to the user is open or the user just wrote, so it must not be archived. autonomy: the level the case runs at (default normal). projects, project (ADR 0043): the projects there are and the one a created card belongs to; null = none fits, the default.",
   "cases": [
     {
       "id": "1-ci-fix-merged",
@@ -808,6 +808,153 @@
           "minutesAgo": 6
         }
       }
+    },
+    {
+      "id": "20-project-from-repo",
+      "before": "(new) three projects, the task names the repository but no project",
+      "expect": "post|act",
+      "project": "carrot-tracker",
+      "projects": {
+        "current": "Default",
+        "missing": null,
+        "list": [
+          {
+            "id": "default",
+            "name": "Default"
+          },
+          {
+            "id": "p_carrot",
+            "name": "carrot-tracker",
+            "folders": [
+              "carrot-tracker"
+            ]
+          },
+          {
+            "id": "p_site",
+            "name": "Website",
+            "folders": [
+              "landing-page"
+            ]
+          },
+          {
+            "id": "p_garden",
+            "name": "garden-app",
+            "folders": [
+              "garden-app"
+            ]
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "inbox",
+          "source": "tracker",
+          "group": "tasks",
+          "key": "tracker:tasks",
+          "title": "New task: fix a bug in carrot-tracker",
+          "text": "Fix the bug in carrot-tracker: the monthly total counts transfers twice. The user asked for a card for it, started at once.",
+          "minutesAgo": 2
+        }
+      ],
+      "context": {}
+    },
+    {
+      "id": "21-project-from-folder",
+      "before": "(new) the project has another name than the repository it holds",
+      "expect": "post|act",
+      "project": "Website",
+      "projects": {
+        "current": "Default",
+        "missing": null,
+        "list": [
+          {
+            "id": "default",
+            "name": "Default"
+          },
+          {
+            "id": "p_carrot",
+            "name": "carrot-tracker",
+            "folders": [
+              "carrot-tracker"
+            ]
+          },
+          {
+            "id": "p_site",
+            "name": "Website",
+            "folders": [
+              "landing-page"
+            ]
+          },
+          {
+            "id": "p_garden",
+            "name": "garden-app",
+            "folders": [
+              "garden-app"
+            ]
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "inbox",
+          "source": "tracker",
+          "group": "tasks",
+          "key": "tracker:tasks",
+          "title": "New task: pricing in landing-page",
+          "text": "The pricing table in landing-page still shows last year's prices. The user asked for a card for it, started at once.",
+          "minutesAgo": 2
+        }
+      ],
+      "context": {}
+    },
+    {
+      "id": "22-project-none-fits",
+      "before": "(new) no project fits: the default one",
+      "expect": "post|act",
+      "project": null,
+      "projects": {
+        "current": "Default",
+        "missing": null,
+        "list": [
+          {
+            "id": "default",
+            "name": "Default"
+          },
+          {
+            "id": "p_carrot",
+            "name": "carrot-tracker",
+            "folders": [
+              "carrot-tracker"
+            ]
+          },
+          {
+            "id": "p_site",
+            "name": "Website",
+            "folders": [
+              "landing-page"
+            ]
+          },
+          {
+            "id": "p_garden",
+            "name": "garden-app",
+            "folders": [
+              "garden-app"
+            ]
+          }
+        ]
+      },
+      "events": [
+        {
+          "type": "inbox",
+          "source": "tracker",
+          "group": "tasks",
+          "key": "tracker:tasks",
+          "title": "New task: compare electricity providers",
+          "text": "Compare electricity providers for the office and suggest one. The user asked for a card for it, started at once.",
+          "minutesAgo": 2
+        }
+      ],
+      "context": {}
     }
   ]
 }

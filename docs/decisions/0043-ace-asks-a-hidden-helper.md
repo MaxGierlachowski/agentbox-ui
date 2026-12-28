@@ -1,7 +1,7 @@
 # 0043 – Ace asks a hidden helper, and picks the project of what he creates
 
 - Status: accepted
-- Date: 2026-12-22
+- Date: 2026-12-22, changed 2026-12-28 (Ace picks the project himself)
 - Builds on: [0032](0032-system-bot.md), [0035](0035-ace-least-privilege-own-memory.md),
   [0036](0036-ace-runs-in-his-profile-over-the-gateway.md), [0037](0037-ace-as-an-assistant-built-in-policy.md),
   [0038](0038-projects-and-labels.md)
@@ -77,8 +77,15 @@ blocks the write instead.
 
 ### The project of what Ace creates
 
-`card_create`, `chat_start` and `agent_ask` take an optional `project` (name or id); `project_list` names them. Order:
-the project named → for Ace `systemBot.project` (Settings → Ace) → *Default*. An unknown project is an error with the
+**Ace picks the project himself** (since 2026-12-28; before, everything went into the default unless the user or the
+card named another one). In this order: the project the user names → the one whose name, folder or repository the task
+is about → the project of the card it comes from. The default is only for what fits none of them. He says which project
+he took, and asks only when two fit equally well and the wrong one would matter. For that his prompt lists the projects
+with their folder names (never paths), and the context of a card has its project. This is the model's judgment: the
+backend checks that the project exists, not that it fits.
+
+`card_create`, `chat_start` and `agent_ask` take an optional `project` (name or id); `project_list` names them. The
+backend's order: the project named → for Ace `systemBot.project` (Settings → Ace) → *Default*. An unknown project is an error with the
 list. When the chosen default was archived or deleted, a call without a project fails and Settings says so; it never
 falls back to *Default* silently. Other chats use the parameter too; without it nothing changed for them. A card's
 folder decides its project (ADR 0038), so the reply says so when the board shows another one. A helper gets the
@@ -104,4 +111,5 @@ project's folder as its working directory.
 ## Consequences
 
 - The backend writes a plugin into the profiles Ace asks, and only once he asks one.
-- `scripts/ace-replay.mjs` has two more cases: ask when a fact is missing, do not when it is there.
+- `scripts/ace-replay.mjs` has two more cases: ask when a fact is missing, do not when it is there. Three more
+  (2026-12-28) are about the project: found by its repository, by its folder, and none that fits.

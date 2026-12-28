@@ -20,7 +20,7 @@ Your own chat: your session id is in the terminal environment as HERMES_SESSION_
 Ids: board_list returns them. Nothing is ever deleted: archive cards instead (card_archive), they can be restored.
 Names: the user knows the assistant as Ace and this product as Agentbox. Unless your SOUL gives you another name, introduce yourself as Ace, whatever name files, tools or commands carry.`;
 
-const PROJECT_ARG = { type: 'string', description: 'Project it belongs to: id or exact name from project_list. Leave it out for the default.' };
+const PROJECT_ARG = { type: 'string', description: 'Project (board) the task belongs to: id or exact name from project_list. Pick it yourself from what the task is about (its repository, topic or card) and tell the user which one you took. Leave it out only when none fits: it then goes into the default.' };
 
 /** Tool definitions (JSON Schema inputs). Kept in step with SCOPE in src/mcp-access.mjs. */
 export const TOOLS = [
@@ -42,7 +42,7 @@ export const TOOLS = [
   },
   {
     name: 'project_list',
-    description: 'The projects of the board (id and name): what `project` of card_create and chat_start takes.',
+    description: 'The projects of the board (id, name, folder names; usually one per repository): what `project` of card_create and chat_start takes. Look here before you create something, to pick the project it belongs to.',
     inputSchema: { type: 'object', properties: {} },
     annotations: { title: 'List projects', readOnlyHint: true },
   },
@@ -407,7 +407,7 @@ export async function runTool(name, args, api) {
     }
     case 'project_list': {
       const r = await api('GET', '/api/projects');
-      return `${r.projects.length} project(s). Fields: id | name\n${r.projects.map((p) => `${p.id} | ${p.name}${p.id === r.default ? ' (your default)' : ''}`).join('\n')}${r.default && !r.projects.some((p) => p.id === r.default) ? `\nYour default project (${r.default}) does not exist any more: name one, and tell the user to choose another in Settings.` : ''}`;
+      return `${r.projects.length} project(s). Fields: id | name | folders\n${r.projects.map((p) => `${p.id} | ${p.name}${p.id === r.default ? ' (your default)' : ''} | ${p.folders?.join(', ') || '-'}`).join('\n')}${r.default && !r.projects.some((p) => p.id === r.default) ? `\nYour default project (${r.default}) does not exist any more: name one, and tell the user to choose another in Settings.` : ''}`;
     }
     case 'thread_read': {
       const id = str(args.session_id, 'session_id');

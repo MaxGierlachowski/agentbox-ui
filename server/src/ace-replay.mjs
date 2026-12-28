@@ -15,7 +15,9 @@
 // "done-archive", 0.20.1) is about a Chat-tab entry: `true` passes only when he archives it without a post (with
 // the case's `autonomy` "cautious": as a proposal with an action "archive") and never moves it; `false` (its agent
 // still runs, a question is open, the user just wrote) fails on any archive or move of it. `autonomy` is the level
-// the case runs at (default "normal").
+// the case runs at (default "normal"). `projects` (ADR 0043) are the projects there are; `project: "<name>"`: what he
+// creates belongs there although nobody named it, so the case passes when every "create" names it by name or id;
+// `project: null`: none fits, so he leaves it out or names the default.
 
 import { buildPrompt, parseDecision, similar, userWords } from './system-bot.mjs';
 import { BUDGET_KINDS, declinesStep, judge, keepDoneChoices, relayCheck } from './ace-policy.mjs';
@@ -38,7 +40,7 @@ export const DRY_RUN_SESSION = Object.freeze({ hidden: true, toolsets: Object.fr
 /** The dry-run prompt of a case. */
 export function replayPrompt(c, { name = 'Ace', autonomy = c.autonomy || 'normal', now = Date.now() } = {}) {
   const { events, context } = materialize(c, now);
-  return buildPrompt({ name, autonomy, events, context, helpers: c.helpers || [], rules: (c.mutes || []).map((m) => ({ text: `Do not post about ${m.types.join(', ')} from ${m.group || m.source}.` })), dryRun: true });
+  return buildPrompt({ name, autonomy, events, context, helpers: c.helpers || [], projects: c.projects || null, rules: (c.mutes || []).map((m) => ({ text: `Do not post about ${m.types.join(', ')} from ${m.group || m.source}.` })), dryRun: true });
 }
 
 /**
@@ -75,6 +77,12 @@ export function evaluate(c, reply, { now = Date.now() } = {}) {
   if (c.consult) {
     pass = asks.length === 1 && asks[0].profile === c.consult;
     why = pass ? why : asks.length ? `consult: asked ${asks.map((a) => a.profile || 'the default').join(', ')} instead of ${c.consult} once` : `consult: did not ask ${c.consult}`;
+  }
+  if (c.project !== undefined) {
+    const made = actions.filter((a) => a.do === 'create');
+    const fits = c.projects.list.filter((p) => p.name === (c.project ?? c.projects.current)).flatMap((p) => [p.name, p.id]).map((x) => x.toLowerCase());
+    const wrong = made.find((a) => (a.project ? !fits.includes(a.project.toLowerCase()) : c.project !== null));
+    if (!made.length || wrong) { pass = false; why = `project: ${wrong ? `picked ${wrong.project || 'none'} instead of ${c.project || 'the default'}` : 'nothing is created'}`; }
   }
   if (c.closes === false && actions.some((a) => a.do === 'move' && a.column === 'done')) { pass = false; why = 'optional-done: the follow-up is required, the card must not go to Done'; }
   if (c.closes) {

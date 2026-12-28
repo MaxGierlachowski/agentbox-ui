@@ -13,6 +13,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   agents that are switched off are not listed on a box. **Backend changed.**
 - The search says "Sucht …" instead of a number while it runs, and looking up the claude.ai connections shows that it takes
   up to a minute.
+- **Ace picks the project himself.** A card, draft, chat or question he creates goes on the board of the repository or topic
+  it is about, and he says which one he took. The project in Settings → Ace is for what fits none
+  ([ADR 0043](docs/decisions/0043-ace-asks-a-hidden-helper.md)).
 
 ## 0.33.0 – 2026-12-27
 
