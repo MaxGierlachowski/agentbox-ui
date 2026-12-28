@@ -45,14 +45,12 @@ export default function NewChat() {
         <Button variant="ghost" size="icon" onPress={() => router.back()} accessibilityLabel={t('Schließen')}><Icon as={X} /></Button>
         <Text className="flex-1 text-[17px] font-semibold">{t('Neuer Chat')}</Text>
       </View>
-      <ScrollView className="flex-1" contentContainerClassName="grow justify-between gap-4 p-4" keyboardShouldPersistTaps="handled">
+      <ScrollView className="flex-1" contentContainerClassName="gap-3 p-4" keyboardShouldPersistTaps="handled">
         <ChatPlace place={place} wide={false} />
-        <View className="gap-3">
-          <Ideas text={text} onPick={(idea) => { setInitial({ text: idea.text }); place.pickIdea(idea.project) }} />
-          <LabelPicker project={place.project} value={place.label} onChange={place.pickLabel} />
-          {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
-        </View>
+        {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
+        <LabelPicker project={place.project} value={place.label} onChange={place.pickLabel} />
       </ScrollView>
+      <Ideas row text={text} onPick={(idea) => { setInitial({ text: idea.text }); place.pickIdea(idea.project) }} />
       <View>
         <Composer
           autoFocus={!initial}

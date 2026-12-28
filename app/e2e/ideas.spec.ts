@@ -20,3 +20,17 @@ test('without agentbox there are no ideas', async ({ page }) => {
   await expect(page.getByPlaceholder('Worum geht es?')).toBeVisible()
   await expect(page.getByTestId('ideas')).toHaveCount(0)
 })
+
+test('phone: everything of a new chat fits above the keyboard, ideas leave for an own text', async ({ page }) => {
+  // The app's height on a 390 x 844 phone with its keyboard open.
+  await page.setViewportSize({ width: 390, height: 508 })
+  await page.goto(`/demo?backend=${APP.version}&setup=1&places=1`)
+  await page.getByRole('button', { name: 'Neuer Chat' }).click()
+  const field = page.getByPlaceholder('Worum geht es?')
+  await expect(field).toBeFocused()
+  await expect(field).toBeInViewport({ ratio: 1 })
+  await expect(page.getByTestId('model-picker')).toBeInViewport({ ratio: 1 })
+  await expect(page.getByTestId('ideas').getByRole('button').first()).toBeInViewport({ ratio: 1 })
+  await field.fill('Eigene Aufgabe')
+  await expect(page.getByTestId('ideas')).toHaveCount(0)
+})
