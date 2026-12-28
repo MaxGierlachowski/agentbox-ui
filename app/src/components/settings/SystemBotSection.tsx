@@ -153,6 +153,7 @@ export function SystemBotSection() {
   const [rule, setRule] = useState('')
   const models = useModelOptions()
   const places = useStore((s) => s.places)
+  const onBox = useStore((s) => s.onBox)
   const name = view?.settings.systemBot.name
   useEffect(() => { if (name) setShownName(name) }, [name])
   useSettled(!!view || !!error)
@@ -208,7 +209,7 @@ export function SystemBotSection() {
         {models && (
           <SettingRow label={t('Modell von {name}', { name: bot.name })} description={(
             <View className="gap-0.5">
-              <Text className="text-xs text-muted-foreground">{status.profile.mode === 'profile' ? t('Steht in seinem Profil ({profile}); Standard = das Modell deines Profils', { profile: status.profile.name }) : t('Für seine Läufe; Standard = das Modell des Gateways')}</Text>
+              <Text className="text-xs text-muted-foreground">{onBox ? t('Gilt in allen Chats und im Hintergrund') : status.profile.mode === 'profile' ? t('Steht in seinem Profil ({profile}); Standard = das Modell deines Profils', { profile: status.profile.name }) : t('Für seine Läufe; Standard = das Modell des Gateways')}</Text>
               {/* Settings → Agents (ADR 0040) edits the same value, next to the other profiles' models. */}
               {status.profile.mode === 'profile' && (
                 <Pressable onPress={() => showSettings('agents')} accessibilityRole="link" testID="bot-model-agents-link">
@@ -217,10 +218,11 @@ export function SystemBotSection() {
               )}
             </View>
           )} stack>
-            <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.systemBot)} onChange={pick('systemBot')} fallbackLabel={view.settings.models.systemBot?.model} />
+            <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.systemBot)} onChange={pick('systemBot')} withDefault={!onBox} fallbackLabel={view.settings.models.systemBot?.model} />
           </SettingRow>
         )}
-        {models && (
+        {/* On a box chats take Ace's model; one set here before stays visible, so it can be taken back. */}
+        {models && (!onBox || !!view.settings.models.chat) && (
           <SettingRow label={t('Modell für neue Chats')} description={t('Neue Chats ohne eigene Wahl, auf dem Board und im Chat-Tab')} stack>
             <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.chat)} onChange={pick('chat')} fallbackLabel={view.settings.models.chat?.model} />
           </SettingRow>

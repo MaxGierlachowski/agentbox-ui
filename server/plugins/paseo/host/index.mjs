@@ -124,7 +124,7 @@ export default {
           return file;
         } catch (err) { api.log.warn(`paseo config: no backup of ${src} (${err.code || err.message})`); return null; }
       };
-      sections.push(createConfigSection({ client, backup, log: { info: (m) => api.log.info(m), warn: (m) => api.log.warn(m) } }));
+      sections.push(createConfigSection({ client, backup, onBox: api.onBox, log: { info: (m) => api.log.info(m), warn: (m) => api.log.warn(m) } }));
       disposers.push(() => { const c = own; own = null; return c?.close?.(); });
     }
 

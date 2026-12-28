@@ -7,6 +7,11 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **Settings.** The overview says *Connecting …* while the app still tries and *Not connected* only once that failed. On a
+  box the menu is complete from the start, and the address of the page no longer stands in for the name.
+- **One model for Ace.** On a box his chats and his work in the background use the same one, wherever it is changed
+  (Settings → Ace, Agents or AI account). The AI account page needs the next Agentbox release for this.
+- **Settings → Paseo** lists only agents that are ready. On a box it shows no technical names, and Claude once.
 - **Skills in the setup.** Ace sends one message for each repository with the skills he chose for it, instead of a table
   (`SkillTalk`). Settings → Skills shows the same as cards to open (`SkillCards`).
 - **The setup does not wait.** Skills and routines are set up behind the scenes; their step shows how far they are, and a

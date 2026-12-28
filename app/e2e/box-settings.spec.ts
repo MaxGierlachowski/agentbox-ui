@@ -25,6 +25,22 @@ test('parts of the setup this app has no card for do not break the board; Settin
   await expect(page.getByTestId('setup-page-you')).toBeVisible()
 })
 
+test('the overview says it is connecting, with the full menu, and "not connected" only once that failed', async ({ page }) => {
+  await page.clock.install()
+  await selfHosted(page)
+  // The box takes its time: neither its events nor its name are there yet.
+  await page.route((url) => /\/api\/(events|box\/system\/info)$/.test(url.pathname), () => {})
+  await openSection(page, 'overview')
+  const box = page.getByTestId('settings-box')
+  await expect(box).toContainText('Verbindet …')
+  await expect(box).toContainText('Agentbox')
+  await expect(box).not.toContainText('127.0.0.1')
+  await expect(page.getByTestId('settings-nav-ai')).toBeVisible()
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/overview-connecting.png` })
+  await page.clock.fastForward(20_000)
+  await expect(box).toContainText('Nicht verbunden')
+})
+
 test('Ace\'s page: a new profile shows as his own without a reload', async ({ page }) => {
   await selfHosted(page)
   let mode = 'pending'

@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Notice } from '@/components/ui/notice'
+import { Spinner } from '@/components/ui/spinner'
 import { SectionLabel } from '@/components/ui/section-label'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { openMenu, type MenuItem } from '@/lib/menu'
@@ -23,6 +24,9 @@ import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
 
 const CUSTOM = '\u0000custom'
+/** A view that is still loading is asked for again this often, this many times. */
+const RELOAD_MS = 2000
+const RELOADS = 10
 type Select = Extract<SectionControl, { kind: 'select' }>
 
 function SelectControl({ c, onPick, testID, label }: { c: Select; onPick: (value: string) => void; testID: string; label: string }) {
@@ -120,6 +124,17 @@ export function PluginSection({ plugin, section }: { plugin: string; section: st
     loadPluginSection(plugin, section).then((v) => { if (active) setView(v) }).catch((e) => { if (active) setError(String(e?.message || e)) })
     return () => { active = false }
   }, [plugin, section])
+  const reloads = useRef(0)
+  const loading = !!view?.loading && !busy && reloads.current < RELOADS
+  useEffect(() => {
+    if (!loading) return
+    let active = true
+    const timer = setTimeout(() => {
+      reloads.current++
+      loadPluginSection(plugin, section).then((v) => { if (active) setView(v) }).catch(() => {})
+    }, RELOAD_MS)
+    return () => { active = false; clearTimeout(timer) }
+  }, [plugin, section, view, loading])
   const run = (action: string, input: Record<string, unknown>) => {
     setBusy(true); setError('')
     runSectionAction(plugin, section, action, input)
@@ -138,6 +153,7 @@ export function PluginSection({ plugin, section }: { plugin: string; section: st
       )}
       {!!error && <Text className="text-sm text-destructive" testID="plugin-section-error">{error}</Text>}
       {!!message && !view.notice && <Text className="text-xs text-muted-foreground">{message}</Text>}
+      {loading && <View className="flex-row items-center gap-2" testID="plugin-section-more"><Spinner /><Text className="text-xs text-muted-foreground">{t('Lädt …')}</Text></View>}
       {view.groups.filter((g) => g.rows.length).map((g) => (
         <SettingsGroup key={g.id} title={g.title} description={g.description} testID={`plugin-section-group-${g.id}`}>
           {g.rows.map((r) => <Row key={r.id} row={r} run={run} busy={busy} />)}

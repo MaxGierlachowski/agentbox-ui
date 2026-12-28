@@ -210,6 +210,8 @@ export type SectionGroup = { id: string; title?: string; description?: string; r
 export type PluginSectionView = {
   notice?: { tone: Tone; title: string; text?: string; button?: { label: string; action: string } }
   groups: SectionGroup[]
+  /** Not everything is known yet: the app asks again shortly. */
+  loading?: boolean
 }
 /** POST …/sections/:id/actions/:action → the section afresh and what happened. */
 export type SectionActionResult = { ok: true; message?: string; view: PluginSectionView }

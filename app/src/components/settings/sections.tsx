@@ -110,7 +110,7 @@ type SectionGroup = { title: string; sections: SettingsSection[] }
  */
 export function useSettingsSections(): SectionGroup[] {
   const plugins = useStore((st) => st.plugins)
-  const onBox = useStore((st) => st.backend?.install === 'agentbox')
+  const onBox = useStore((st) => st.onBox)
   const bot = useBotName()
   const ext = plugins.filter((p) => p.enabled && p.state !== 'off').flatMap((p) => (p.sections || []).map((x) => `ext:${p.id}:${x.id}` as const))
   const groups: SectionGroup[] = [
