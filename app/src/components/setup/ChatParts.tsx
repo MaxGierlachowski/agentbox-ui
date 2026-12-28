@@ -1,7 +1,7 @@
 // The setup chat's messages: Ace with his sphere, the owner's own words, and a step that is behind as one line.
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AccessibilityInfo, Platform, View } from 'react-native'
-import { Check, Clock } from 'lucide-react-native'
+import { Check, CircleAlert, Clock } from 'lucide-react-native'
 import { AceSphere } from '@/components/ace/AceSphere'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -55,16 +55,20 @@ export const Mine = ({ text }: { text: string }) => (
 )
 
 /** `short`: the same where the step's name stands above it. */
-export type Behind = { ok: boolean; busy?: boolean; text: string; short?: string }
-export const BehindIcon = ({ ok, busy }: Behind) => (busy ? <Spinner /> : <Icon as={ok ? Check : Clock} size={16} tone={ok ? 'success' : 'muted-foreground'} />)
+export type Behind = {
+  ok: boolean; busy?: boolean; text: string; short?: string
+  /** Went wrong; `retry` does the same again, without it the step itself has to be opened. */
+  failed?: boolean; retry?: () => void
+}
+export const BehindIcon = ({ ok, busy, failed }: Behind) => (busy ? <Spinner /> : <Icon as={ok ? Check : failed ? CircleAlert : Clock} size={16} tone={ok ? 'success' : failed ? 'destructive' : 'muted-foreground'} />)
 
 export function DoneRow({ id, name, state, onChange }: { id: string; name: string; state: Behind; onChange?: () => void }) {
-  const action = state.ok || state.busy ? t('Ändern') : t('Jetzt machen')
+  const action = state.retry ? t('Nochmal versuchen') : state.failed ? t('Beheben') : state.ok || state.busy ? t('Ändern') : t('Jetzt machen')
   return (
-    <View className="min-h-12 flex-row items-center gap-2.5 rounded-xl border border-border bg-card py-1 pl-3 pr-1" testID={`chat-done-${id}`}>
+    <View className="min-h-12 flex-row items-center gap-2.5 rounded-xl border border-border bg-card py-1 pl-3 pr-1" {...(state.failed ? { role: 'alert' as const } : {})} testID={`chat-done-${id}`}>
       <BehindIcon {...state} />
-      <Text className={cn('flex-1 text-sm', !state.ok && 'text-muted-foreground')} numberOfLines={2}>{state.text}</Text>
-      {onChange && <Button size="sm" variant="ghost" onPress={onChange} accessibilityLabel={`${name}: ${action}`} testID={`chat-change-${id}`}><Text className="text-primary">{action}</Text></Button>}
+      <Text className={cn('flex-1 text-sm', !state.ok && !state.failed && 'text-muted-foreground')} numberOfLines={state.failed ? 4 : 2}>{state.text}</Text>
+      {onChange && <Button size="sm" variant="ghost" onPress={state.retry ?? onChange} accessibilityLabel={`${name}: ${action}`} testID={`chat-change-${id}`}><Text className="text-primary">{action}</Text></Button>}
     </View>
   )
 }
