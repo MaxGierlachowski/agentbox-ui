@@ -1,5 +1,5 @@
 // What Ace does without being asked: the routines that fit the owner's work, each with its own days and time. Nothing starts
-// before the owner says so.
+// before the owner says so. Starting them takes the box some seconds each, in the chat nobody waits for that.
 import { useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { CalendarDays, Clock } from 'lucide-react-native'
@@ -11,6 +11,7 @@ import { boxPost, errorText, useBox, type Workflow } from '@/lib/box-api'
 import { dismissSetup, loadSetup, useSetup } from '@/lib/box-setup'
 import { lang, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
+import { runStep } from '@/lib/step-run'
 import { daysOf, WEEK, weekday } from '@/lib/schedule'
 import { cn } from '@/lib/utils'
 import { Foot, Loading, Problem, RISE, Title, type StepProps } from './kit'
@@ -63,7 +64,7 @@ function When({ name, plan, several, onChange, testID }: { name: string; plan: P
   )
 }
 
-export function StepRoutines({ onDone, onLater, action }: StepProps) {
+export function StepRoutines({ onDone, onLater, action, inChat }: StepProps) {
   const { data: list, error, reload } = useBox<Workflow[]>('workflows/list')
   const checking = useAiCheck().busy
   const noAi = useSetup()?.areas.some((a) => a.id === 'ai' && !a.done) && !checking
@@ -79,21 +80,29 @@ export function StepRoutines({ onDone, onLater, action }: StepProps) {
   const now = (w: Workflow) => plans[w.name] ?? planOf(w)
   const wanted = list.filter(isOn)
   const valid = wanted.every((w) => now(w).repeat !== 'weekly' || now(w).days.length)
+  const start = (w: Workflow) => {
+    const { repeat, time, days } = now(w)
+    return boxPost('workflows/start', { name: w.name, prompt: w.prompt, repeat, time, ...(repeat === 'weekly' ? { day: days[0], ...(w.days ? { days } : {}) } : {}) })
+  }
   const save = async () => {
-    setBusy(true)
-    setProblem(null)
-    try {
-      for (const w of wanted) {
-        const plan = now(w)
-        if (w.active && same(plan, planOf(w))) continue
-        const { repeat, time, days } = plan
-        await boxPost('workflows/start', { name: w.name, prompt: w.prompt, repeat, time, ...(repeat === 'weekly' ? { day: days[0], ...(w.days ? { days } : {}) } : {}) })
+    const left = [
+      ...wanted.filter((w) => !w.active || !same(now(w), planOf(w))).map((w) => () => start(w)),
+      ...list.filter((w) => w.active && !wanted.includes(w)).map((w) => () => boxPost('workflows/stop', { name: w.name })),
+    ]
+    const total = left.length
+    const work = async (tell?: (done: number, total: number) => void) => {
+      while (left.length) {
+        tell?.(total - left.length, total)
+        await left[0]()
+        left.shift()
       }
-      for (const w of list) if (w.active && !wanted.includes(w)) await boxPost('workflows/stop', { name: w.name })
       if (wanted.length) await loadSetup()
       else await dismissSetup('routines')
-      onDone()
-    } catch (e) { setProblem(errorText(e)); setBusy(false); reload() }
+    }
+    if (inChat) { runStep('routines', work); onDone(); return }
+    setBusy(true)
+    setProblem(null)
+    try { await work(); onDone() } catch (e) { setProblem(errorText(e)); setBusy(false); reload() }
   }
   return (
     <View className="gap-2.5">

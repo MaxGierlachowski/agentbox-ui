@@ -34,14 +34,15 @@ export function StepAi({ onDone, onLater, action, inChat }: StepProps) {
   const { busy: checking, problem: unanswered } = useAiCheck()
   const [problem, setProblem] = useState(unanswered)
   const [withKey, setWithKey] = useState(false)
+  const source = ai?.hermes.source
   const alive = useRef(true)
   useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
 
   /** Asks Ace something small. In the chat the owner goes on at once, elsewhere the step ends with his answer. */
-  const check = async () => {
+  const check = async (key = source === 'api-key') => {
     setProblem(null)
     setWithKey(false)
-    const answered = checkAi()
+    const answered = checkAi(key)
     if (inChat) { onDone(); return }
     const failed = await answered
     if (!alive.current) return
@@ -50,9 +51,8 @@ export function StepAi({ onDone, onLater, action, inChat }: StepProps) {
     reload()
   }
   const shared = ai?.planForAce === 'shared'
-  const signIn = useSignIn('claude', () => boxPost<LoginFlow>('ai/accountLoginStart', { label: 'Claude' }), () => { if (shared || !ai) check(); else reload() })
+  const signIn = useSignIn('claude', () => boxPost<LoginFlow>('ai/accountLoginStart', { label: 'Claude' }), () => { if (shared || !ai) check(false); else reload() })
   // Connected, but never answered yet (a reload in the middle): ask again.
-  const source = ai?.hermes.source
   const untested = !!ai && source !== 'none' && !ai.hermes.ready && !ai.hermes.message
   useEffect(() => { if (!checking) reload() }, [checking])
   useEffect(() => { if (untested && !checking && !problem) check() }, [untested])
@@ -72,7 +72,7 @@ export function StepAi({ onDone, onLater, action, inChat }: StepProps) {
   if (ai.hermes.ready && !withKey) {
     return (
       <View className="gap-3" testID="ai-connected">
-        <Models ai={ai} onPicked={check} />
+        <Models ai={ai} onPicked={() => check()} />
         <Foot action={action ?? t('Weiter@@setup')} onPress={async () => { await saveSetup({ completed: ['ai'] }).catch(() => {}); onDone() }} />
         <Button size="sm" variant="ghost" className="self-start" onPress={() => setWithKey(true)}><Text className="text-muted-foreground">{t('Anderen Zugang nutzen')}</Text></Button>
       </View>
@@ -80,11 +80,11 @@ export function StepAi({ onDone, onLater, action, inChat }: StepProps) {
   }
   return (
     <View className="gap-2.5">
-      {!!failed && <Problem text={failed} action={t('Nochmal versuchen')} onPress={check} />}
+      {!!failed && <Problem text={failed} action={t('Nochmal versuchen')} onPress={() => check()} />}
       {!!signIn.problem && <Problem text={signIn.problem} />}
-      {!!failed && <Models ai={ai} onPicked={check} />}
+      {!!failed && <Models ai={ai} onPicked={() => check()} />}
       {shared && plan}
-      {withKey || !shared ? <KeyForm onSaved={check} onBack={shared || ai.hermes.ready ? () => setWithKey(false) : undefined} /> : (
+      {withKey || !shared ? <KeyForm onSaved={() => check(true)} onBack={shared || ai.hermes.ready ? () => setWithKey(false) : undefined} /> : (
         <View className="flex-row flex-wrap items-center gap-2">
           <Button variant="outline" onPress={() => setWithKey(true)} testID="ai-key"><Icon as={KeyRound} size={15} /><Text>{t('Ich habe einen API Schlüssel')}</Text></Button>
           {onLater && <Later onPress={onLater} />}

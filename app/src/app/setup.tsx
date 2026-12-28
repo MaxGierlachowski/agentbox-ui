@@ -5,7 +5,7 @@
 //   ?intro=seen       the introduction ran already (Agentbox Cloud plays it while the box is built)
 //   ?autonomy=normal  what the owner chose there (`off`: without Ace); whoever chose nothing is asked here
 import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react'
-import { Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native'
+import { Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -28,7 +28,7 @@ import { Text } from '@/components/ui/text'
 import { aiCheck, useAiCheck } from '@/lib/ai-check'
 import { boxPost, errorText, useBox, type SetupId, type SkillsTable, type ToolkitState, type Workflow } from '@/lib/box-api'
 import { loadBoxName } from '@/lib/box-cloud'
-import { arrived, useClone } from '@/lib/clone-run'
+import { arrived, cloning, useClone } from '@/lib/clone-run'
 import { loadSetup, saveSetup, useSetup, type Setup } from '@/lib/box-setup'
 import { haptic } from '@/lib/haptics'
 import { lang, t } from '@/lib/i18n'
@@ -36,6 +36,7 @@ import { finishOnboarding } from '@/lib/onboarding'
 import { some, stepLine, stepName, stepResult, type BoxFacts, type ChatStep } from '@/lib/setup-lines'
 import { chatSteps, passed, roleIn } from '@/lib/setup-roles'
 import { planText } from '@/lib/schedule'
+import { stepRun, useStepRun } from '@/lib/step-run'
 import { loadBotSettings, loadPlaces, setTab, toast, useStore } from '@/lib/store'
 import { THEME } from '@/lib/theme'
 import { startTour } from '@/lib/tour'
@@ -162,6 +163,15 @@ function Chat({ setup, box, chosen }: { setup: Setup; box: BoxFacts; chosen: Cho
     }
   }
   const down = () => scroll.current?.scrollToEnd({ animated: true })
+  // Whoever scrolled up to read is not pulled down by the next message. Only the owner scrolls up, `down` never does.
+  const follows = useRef(true)
+  const lastY = useRef(0)
+  const onScroll = ({ nativeEvent: { contentOffset: { y }, contentSize, layoutMeasurement } }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    if (contentSize.height - layoutMeasurement.height - y < 40) follows.current = true
+    else if (y < lastY.current) follows.current = false
+    lastY.current = y
+  }
+  useEffect(() => { follows.current = true; down() }, [at, extras.length])
   const latest = extras.at(-1)?.sent
   const heard = latest && !guide.waits(latest) ? guide.repliesTo(latest).map((r) => ('text' in r ? r.text : r.command)).join('\n') : ''
 
@@ -180,7 +190,7 @@ function Chat({ setup, box, chosen }: { setup: Setup; box: BoxFacts; chosen: Cho
       </View>
       <Announce text={heard || said} />
       {!current ? <Finish steps={steps} setup={setup} box={box.name} autonomy={autonomy} leaving={leaving} onSaid={setSaid} onBoard={toBoard} /> : <>
-      <ScrollView ref={scroll} className="flex-1" contentContainerClassName="mx-auto w-full max-w-content gap-6 px-4 pb-10 pt-8" onContentSizeChange={down} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} className="flex-1" contentContainerClassName="mx-auto w-full max-w-content gap-6 px-4 pb-10 pt-8" onContentSizeChange={() => { if (follows.current) down() }} onScroll={onScroll} scrollEventThrottle={32} keyboardShouldPersistTaps="handled">
         {steps.slice(0, at + 1).map((id, i) => (
           <View key={id} className="gap-6">
             <Step id={id} live={i === at} first={i === 0} greeted={steps[i - 1] === 'autonomy'} setup={setup} box={box} onSaid={setSaid} onNext={next} onLater={later}
@@ -214,7 +224,7 @@ type Level = Chosen | 'later' | null
 type StepInfo = { id: ChatStep; setup: Setup; box: BoxFacts; live: boolean; first: boolean; greeted: boolean; onSaid: (text: string) => void; onNext: () => void; onLater: () => void; autonomy?: { now: Level; end: (level: Level) => void } }
 
 function Step({ id, setup, box: facts, live, first, greeted, onSaid, onNext, onLater, autonomy }: StepInfo) {
-  const [text] = useState(() => stepLine(id, setup, { ...facts, aiSoon: !!aiCheck(), chosen: !!autonomy?.now }, greeted))
+  const [text] = useState(() => stepLine(id, setup, { ...facts, aiSoon: !!aiCheck(), chosen: !!autonomy?.now, cloning: !!cloning().length }, greeted))
   const [phase, setPhase] = useState<'think' | 'talk' | 'ask'>(live ? 'think' : 'ask')
   const [again, setAgain] = useState(false)
   const box = useRef<ComponentRef<typeof View>>(null)
@@ -227,18 +237,23 @@ function Step({ id, setup, box: facts, live, first, greeted, onSaid, onNext, onL
   useFocusOn(box, open)
   const Widget = id === 'autonomy' ? null : SETUP_WIDGETS[id]
   const done = () => { setAgain(false); if (live) onNext(); else loadSetup() }
+  // The skills come as messages of their own; to change them later there is one card like everywhere.
+  const messages = id === 'toolkit' && !again
+  const widget = open && (
+    <View ref={box} tabIndex={-1} role="group" accessibilityLabel={stepName(id)} className={cn(!messages && 'rounded-2xl border border-border bg-card p-4', RISE)} testID={`chat-step-${id}`}>
+      {Widget ? <Widget inChat={id !== 'toolkit' || messages} onDone={done} onLater={again ? () => setAgain(false) : onLater} />
+        : autonomy && <StepAutonomy level={levelOf(autonomy.now) ?? 'normal'} onDone={(level) => { autonomy.end(level); done() }} onLater={again ? () => setAgain(false) : onLater} />}
+    </View>
+  )
   return (
-    <AceSays waiting={phase === 'think'}>
-      {phase !== 'think' && <Say text={text} live={phase === 'talk'} onDone={() => setPhase('ask')} />}
-      {open && (
-        // The skills draw their own card, it can be wider than the talk.
-        <View ref={box} tabIndex={-1} role="group" accessibilityLabel={stepName(id)} className={cn(id !== 'toolkit' && 'rounded-2xl border border-border bg-card p-4', RISE)} testID={`chat-step-${id}`}>
-          {Widget ? <Widget inChat onDone={done} onLater={again ? () => setAgain(false) : onLater} />
-            : autonomy && <StepAutonomy level={levelOf(autonomy.now) ?? 'normal'} onDone={(level) => { autonomy.end(level); done() }} onLater={again ? () => setAgain(false) : onLater} />}
-        </View>
-      )}
-      {phase === 'ask' && !open && <StepBehind id={id} setup={setup} autonomy={autonomy?.now ?? null} onChange={() => setAgain(true)} />}
-    </AceSays>
+    <>
+      <AceSays waiting={phase === 'think'}>
+        {phase !== 'think' && <Say text={text} live={phase === 'talk'} onDone={() => setPhase('ask')} />}
+        {!messages && widget}
+        {phase === 'ask' && !open && <StepBehind id={id} setup={setup} autonomy={autonomy?.now ?? null} onChange={() => setAgain(true)} />}
+      </AceSays>
+      {messages && widget}
+    </>
   )
 }
 
@@ -251,23 +266,29 @@ function autonomyState(chosen: Level): Behind {
 
 function StepBehind({ id, setup, autonomy, onChange }: { id: ChatStep; setup: Setup; autonomy: Level; onChange: () => void }) {
   const state = useBehind(id, setup, autonomy)
-  return <DoneRow id={id} name={stepName(id)} state={state} onChange={onChange} />
+  // What still runs would change under the owner's hands.
+  const running = useStepRun(id as SetupId)?.busy
+  return <DoneRow id={id} name={stepName(id)} state={state} onChange={running ? undefined : onChange} />
 }
-/** What is still on its way (Ace's first answer, repositories, skills) is neither done nor waiting. */
+/** What is still on its way (repositories, skills, routines) is neither done nor waiting. A sign in counts at once, Ace's
+ * first answer is only heard of when it fails. */
 function useBehind(id: ChatStep, setup: Setup, autonomy: Level): Behind {
-  const [polls, setPolls] = useState(id === 'toolkit')
-  const { data } = useBox<ToolkitState>(id === 'toolkit' ? 'toolkit/get' : null, undefined, polls ? 2000 : undefined)
+  const [installing, setInstalling] = useState(false)
+  const { data, reload: reloadToolkit } = useBox<ToolkitState>(id === 'toolkit' ? 'toolkit/get' : null, undefined, installing ? 2000 : undefined)
   const catalog = useSuggestion(id === 'toolkit').data?.items
   const { data: table, reload: reloadTable } = useBox<SkillsTable>(id === 'toolkit' ? 'skills/table' : null)
   const ai = useAiCheck()
   const clone = useClone()
+  const work = useStepRun(id as SetupId)
   const { data: routines, reload } = useBox<Workflow[]>(id === 'routines' ? 'workflows/list' : null)
-  useEffect(() => { reload(); reloadTable() }, [setup])
+  useEffect(() => { reload(); reloadTable(); reloadToolkit() }, [setup, work?.busy])
   const run = data?.run
-  useEffect(() => { if (data && !run) { setPolls(false); loadSetup() } }, [!!data, !!run])
+  useEffect(() => { setInstalling(!!run); if (data && !run) loadSetup() }, [!!data, !!run])
   if (id === 'autonomy') return autonomyState(autonomy)
-  if (id === 'ai' && ai.busy) return { ok: false, busy: true, text: t('Ace meldet sich gleich …') }
-  if (id === 'ai' && ai.problem && !setup.onboarding?.completed.includes('ai')) return { ok: false, text: ai.problem }
+  if (id === 'ai' && ai.busy) return { ok: true, text: ai.key ? t('API Schlüssel ist verbunden') : t('Mit Claude angemeldet') }
+  if (id === 'ai' && ai.problem && !setup.onboarding?.completed.includes('ai')) return { ok: false, failed: true, text: ai.problem }
+  if (work?.problem) return { ok: false, failed: true, retry: work.retry, text: id === 'routines' ? t('Nicht alle Routinen ließen sich starten. {problem}', { problem: work.problem }) : t('Die Skills ließen sich nicht einrichten. {problem}', { problem: work.problem }) }
+  if (work?.busy) return { ok: false, busy: true, text: id === 'toolkit' ? t('Skills werden eingerichtet …') : work.total > 1 ? t('Routinen werden gestartet, {done} von {total}', { done: work.done, total: work.total }) : t('Routinen werden gestartet …') }
   if (id === 'repos' && clone?.running) return { ok: false, busy: true, text: t('Projekte kommen an, {done} von {total} fertig', { done: arrived(clone), total: clone.repos.length }) }
   const missing = id === 'repos' ? clone?.repos.filter((r) => r.state === 'failed') : undefined
   if (missing?.length) return { ok: false, text: t('{names} ist nicht angekommen', { names: some(missing.map((r) => r.name)) }) }
@@ -339,7 +360,7 @@ function Finish({ steps, setup, box, autonomy, leaving, onSaid, onBoard }: { ste
   const insets = useSafeAreaInsets()
   const phone = useWindowDimensions().width < 768
   const [text] = useState(() => {
-    const onItsWay = (id: SetupId) => (id === 'ai' && !!aiCheck()) || (id === 'toolkit' && o.completed.includes(id))
+    const onItsWay = (id: SetupId) => (id === 'ai' && !!aiCheck()) || (id === 'toolkit' && o.completed.includes(id)) || !!stepRun(id)?.busy
     const open = steps.some((id) => id !== 'autonomy' && !onItsWay(id) && !stepResult(id, setup.areas.find((a) => a.id === id), setup).ok)
     return [o.name ? t('Das war’s, {name}.', { name: o.name }) : t('Das war’s.'), box ? t('**{box}** ist eingerichtet.', { box }) : t('Deine Agentbox ist eingerichtet.'), ...(open ? [t('Was noch offen ist, wartet als Karte auf deinem Board, ganz vorne unter „New“.')] : [])].join(' ')
   })
