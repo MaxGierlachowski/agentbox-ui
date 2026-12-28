@@ -138,7 +138,6 @@ export const FINDER: Record<string, string> = {
   'Online@@finder': 'Online',
   'Wo es liegt': 'Where it is',
   'Aus einem Text, einem Ordner oder einer ZIP Datei.': 'From a text, a folder or a ZIP file.',
-  'Programme für das Terminal': 'Programs for the terminal',
   'Programm suchen': 'Search for a program',
   'Anmeldung fehlt: {apps}. Verbinde sie unter Apps und Dienste, sonst findet Ace dort nichts.': 'Sign in missing: {apps}. Connect it under Apps and services, or Ace finds nothing there.',
   'Tipp ihren Namen oben in die Suche: Dort findest du Tausende. Gibt es keine Verbindung, melde dich im Browser deiner Agentbox bei ihr an.': 'Type its name into the search above: there are thousands. If there is no connection, sign in to it in the browser of your Agentbox.',

@@ -234,6 +234,65 @@ test.describe('K3, services and skills', () => {
   })
 })
 
+test.describe('Programs', () => {
+  const panel = async (page: Page, id: string) => { await page.getByTestId(`tool-${id}`).getByTestId('tool-sign-in').click(); return page.getByTestId(`program-${id}`) }
+
+  test('the questions of a program are answered in the app, its page opens in a tab', async ({ page }) => {
+    dialogs(page)
+    await open(page, 'skills')
+    await expect(page.getByTestId('tool-cli.gh')).toContainText('mara')
+    await page.getByTestId('cli-tools').scrollIntoViewIfNeeded()
+    await shot(page, 'programs')
+    const infisical = await panel(page, 'cli.infisical')
+    await infisical.getByTestId('program-sign-in').click()
+    await expect(infisical.getByTestId('program-question')).toContainText('Select your hosting option')
+    await shot(page, 'program-question')
+    const popup = page.waitForEvent('popup')
+    await infisical.getByTestId('program-option-1').click()
+    await (await popup).close()
+    await expect(infisical.getByTestId('program-answer')).toHaveAttribute('type', 'password')
+    await shot(page, 'program-token')
+    await infisical.getByTestId('program-answer').fill('a-token')
+    await infisical.getByTestId('program-send').click()
+    await expect(infisical.getByTestId('program-state-in')).toContainText('mara@example.com')
+    await infisical.getByTestId('program-sign-out').click()
+    await expect(infisical.getByTestId('program-state-out')).toBeVisible()
+  })
+
+  test('install one, sign in with a page alone, remove it', async ({ page }) => {
+    dialogs(page)
+    await open(page, 'skills')
+    await page.getByTestId('tool-cli.vercel').getByTestId('tool-add').click()
+    const vercel = await panel(page, 'cli.vercel')
+    const popup = page.waitForEvent('popup')
+    await vercel.getByTestId('program-sign-in').click()
+    await (await popup).close()
+    await expect(vercel.getByTestId('program-code')).toHaveText('DEMO-1234')
+    await shot(page, 'program-page')
+    await expect(vercel.getByTestId('program-state-in')).toBeVisible({ timeout: 10_000 })
+    await vercel.getByTestId('tool-remove').click()
+    await expect(page.getByTestId('tool-cli.vercel').getByTestId('tool-add')).toBeVisible()
+  })
+
+  test('a program of your own needs a look and a yes', async ({ page }) => {
+    dialogs(page)
+    await open(page, 'skills')
+    await page.getByTestId('tool-own').click()
+    await page.getByTestId('own-program-text').fill('nothing-here')
+    await page.getByTestId('own-program-look').click()
+    await expect(page.getByTestId('own-program')).toContainText('nothing-here')
+    await expect(page.getByTestId('step-problem')).toBeVisible()
+    await page.getByTestId('own-program-text').fill('npm install -g surge')
+    await page.getByTestId('own-program-look').click()
+    await expect(page.getByTestId('own-program-add')).toBeDisabled()
+    await page.getByTestId('entry-agree').click()
+    await shot(page, 'program-own')
+    await page.getByTestId('own-program-add').click()
+    const surge = await panel(page, 'cli.n-surge-demo')
+    await expect(surge.getByTestId('program-command')).toHaveValue('surge login')
+  })
+})
+
 test.describe("K4, the box's browser", () => {
   test('take control, open the stream, hand it back', async ({ page }) => {
     await open(page, 'browser')
