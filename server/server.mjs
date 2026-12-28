@@ -20,7 +20,7 @@ import { t, setLang, getLang, productText } from './src/i18n.mjs';
 import { Store } from './src/store.mjs';
 import { emptyShell, sessionPage } from './src/session-page.mjs';
 import { Board } from './src/board.mjs';
-import { DEFAULT_PROJECT, Projects } from './src/projects.mjs';
+import { DEFAULT_PROJECT, Projects, projectNote } from './src/projects.mjs';
 import { Labels } from './src/labels.mjs';
 import { botProfiles, ensureConsultPlugin, ensureHandoff } from './src/handoff.mjs';
 import { Consults, requestOf } from './src/ace-consult.mjs';
@@ -183,6 +183,8 @@ const board = new Board(cfg.dataDir);
 // live in board.json. cardProject: the project a card was started in, until its session row carries the folder.
 const labels = new Labels(board);
 board.data.cardProject ||= {};
+// Card id -> the folders its assistant was told about (projects with several folders, ADR 0051).
+board.data.projectSent ||= {};
 // The built-in MCP server's own token (ADR 0031, src/mcp-access.mjs): data/mcp-token, scoped to the board tools.
 const MCP_TOKEN_PATH = path.join(cfg.dataDir, MCP_TOKEN_FILE);
 const MCP_TOKEN = ensureMcpToken(MCP_TOKEN_PATH);
@@ -531,10 +533,10 @@ function placeFields(id, cwd) {
 // every label, the Hermes profiles a label can name, and whether the handoff to them is wired (src/handoff.mjs).
 let handoffState = { status: 'off' };
 function placesView() {
-  const list = projects.list().map(({ id, name, color, folder }) => ({ id, name, color, folder }));
+  const list = projects.list().map(({ id, name, color, folder, folders }) => ({ id, name, color, folder, folders }));
   return {
     supported: fs.existsSync(path.join(HERMES_HOME, 'projects.db')) || gateway.connected,
-    projects: [{ id: DEFAULT_PROJECT, name: 'Default', color: null, folder: null }, ...list],
+    projects: [{ id: DEFAULT_PROJECT, name: 'Default', color: null, folder: null, folders: [] }, ...list],
     labels: labels.list(),
     profiles: botProfiles(hermesRoot(HERMES_HOME), [botProfile.name, profileOf(HERMES_HOME)]),
     handoff: handoffState,
@@ -567,6 +569,23 @@ async function wireHandoff() {
     const next = { status: r.status, ...(r.error ? { error: r.error } : {}), ...(r.backend ? { backend: r.backend } : {}) };
     if (JSON.stringify(next) !== JSON.stringify(handoffState)) { handoffState = next; broadcastPlaces(); }
   } catch (err) { console.warn(`labels: ${err.message}`); }
+}
+
+/** Projects were joined (ADR 0051): what this server keeps for the others now belongs to the one they are part of. */
+function movePlaces(from, to) {
+  labels.moveProject(from, to);
+  for (const [id, p] of Object.entries(board.data.cardProject)) if (p === from) board.data.cardProject[id] = to;
+  for (const d of Object.values(board.data.drafts)) if (d.project === from) d.project = to;
+  board.save();
+  if (settings.systemBot.project === from) settings.update({ systemBot: { project: to } });
+}
+
+/** The folders of a card's project when there are several, once per card and again after they changed. */
+function foldersNote(id, cwd) {
+  const p = projects.get(placeFields(id, cwd).project);
+  if (!p || p.folders.length < 2) return null;
+  const key = p.folders.join('\n');
+  return board.data.projectSent[id] === key ? null : { key, text: projectNote(p, cwd || p.folder) };
 }
 
 /** A label for a new card: it must exist and belong to the card's project. */
@@ -1131,8 +1150,10 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   delete board.data.overrides[id];
   // A card whose label names a bot: the main assistant is told once to read the task and delegate it (ADR 0038).
   const note = labels.handoffNote(id);
-  const by = author && !body.trimStart().startsWith('/') ? authorNote(author) : '';
-  const sent = `${note ? note.text : ''}${by}${body || t('seeAttachment')}`;
+  const command = body.trimStart().startsWith('/');
+  const by = author && !command ? authorNote(author) : '';
+  const place = command ? null : foldersNote(id, row?.cwd);
+  const sent = `${note?.text ?? ''}${place?.text ?? ''}${by}${body || t('seeAttachment')}`;
   // Kept until Hermes writes the message to the transcript (mid-turn messages land there late, or never).
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
   const entry = outbox.add(id, { text: sent, afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
@@ -1160,8 +1181,9 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
         // else: unsupported_control, invalid_params, a stale claim, … : fall back to the FIFO
       }
     }
-    if (!steered && !steerUnknown) admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio });
+    if (!steered && !steerUnknown) admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio, titlePreview: place ? body : '' });
     if (note) labels.markSent(id, note.key);
+    if (place) { board.data.projectSent[id] = place.key; board.save(); }
   } catch (err) {
     outbox.update(entry.id, { status: 'failed', error: err.message });
     if (!busy) Object.assign(lv, before); // no turn started
@@ -3631,6 +3653,19 @@ const server = http.createServer(async (req, res) => {
       broadcastPlaces();
       if (req.method === 'DELETE') broadcast('reload', { board: true });
       return send(res, 200, placesView());
+    }
+    // Several repositories in one project (ADR 0051): another becomes part of it, or one of its folders leaves it.
+    if ((m = p.match(/^\/api\/projects\/([^/]+)\/(join|split)$/)) && req.method === 'POST') {
+      const id = decodeURIComponent(m[1]);
+      const body = await readJson(req);
+      let project;
+      if (m[2] === 'join') {
+        project = await projects.join(id, String(body.project || ''));
+        movePlaces(body.project, id);
+      } else project = await projects.split(id, String(body.folder || ''));
+      labelsChanged();
+      broadcast('reload', { board: true });
+      return send(res, 200, { project, ...placesView() });
     }
     if (p === '/api/labels' && req.method === 'POST') {
       const body = await readJson(req);

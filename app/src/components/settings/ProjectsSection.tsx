@@ -3,8 +3,8 @@
 // (a bot the main assistant hands the card to).
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
-import { AlertTriangle, Archive, Bot, Plus, Trash2 } from 'lucide-react-native'
-import { DEFAULT_PROJECT, LABEL_COLORS, type Label, type LabelColor } from '@shared/types'
+import { AlertTriangle, Archive, Bot, FolderOutput, Plus, Trash2 } from 'lucide-react-native'
+import { DEFAULT_PROJECT, LABEL_COLORS, type Label, type LabelColor, type Project } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -12,8 +12,8 @@ import { Input } from '@/components/ui/input'
 import { Notice } from '@/components/ui/notice'
 import { ProjectPick } from '@/components/places/ProjectPick'
 import { SettingRow, SettingsGroup } from './parts'
-import { archiveProject, createLabel, createProject, deleteLabel, renameProject, setPrefs, toast, updateLabel, useStore } from '@/lib/store'
-import { LABEL_COLOR_NAME, LABEL_DOT, useProjectLabels } from '@/lib/places'
+import { archiveProject, createLabel, createProject, deleteLabel, joinProject, renameProject, setPrefs, splitProject, toast, updateLabel, useStore } from '@/lib/store'
+import { LABEL_COLOR_NAME, LABEL_DOT, shortPath, useProjectLabels } from '@/lib/places'
 import { confirm } from '@/lib/confirm'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
@@ -134,31 +134,57 @@ function NewProject() {
   )
 }
 
+const archive = async ({ id, name }: Project) => {
+  if (!(await confirm(t('Projekt archivieren?'), t('„{name}“ wird archiviert. Seine Chats erscheinen danach unter Standard.', { name }), t('Archivieren')))) return
+  archiveProject(id).catch(fail)
+}
+
+/** A project with its folders. Several repositories that belong together can share one (ADR 0051). */
+function ProjectRow({ project: p, others }: { project: Project; others: Project[] }) {
+  const [joining, setJoining] = useState(false)
+  const folders = p.folders ?? []
+  const join = async (id: string) => {
+    const other = others.find((o) => o.id === id)!
+    if (!(await confirm(t('Projekte zusammenlegen?'), t('„{other}“ wird Teil von „{name}“. Karten, Labels und Ordner ziehen mit um.', { other: other.name, name: p.name }), t('Zusammenlegen')))) return
+    if (await joinProject(p.id, id).catch(fail)) { setJoining(false); setPrefs({ project: p.id }) }
+  }
+  return (
+    <View className={cn('gap-1 px-4', D ? 'py-2.5' : 'py-3')} testID={`project-row-${p.name}`}>
+      <View className="flex-row items-center gap-2">
+        <SaveInput value={p.name} onSave={(name) => renameProject(p.id, name)} testID={`project-name-${p.name}`} className="flex-1" />
+        <Button variant="ghost" size={D ? 'icon-sm' : 'icon'} onPress={() => archive(p)} accessibilityLabel={t('Projekt archivieren')} testID={`project-archive-${p.name}`}><Icon as={Archive} size={D ? 14 : 18} tone="muted-foreground" /></Button>
+      </View>
+      {folders.length > 1
+        ? folders.map((f) => (
+            <View key={f} className="flex-row items-center gap-2">
+              <Text selectable className="min-w-0 flex-1 font-mono text-meta text-muted-foreground" numberOfLines={1}>{shortPath(f, 60)}</Text>
+              <Button variant="ghost" size={D ? 'icon-sm' : 'icon'} onPress={() => splitProject(p.id, f).catch(fail)} accessibilityLabel={t('Eigenes Projekt aus {name} machen', { name: f.split('/').pop()! })} testID={`project-split-${f.split('/').pop()}`} {...({ dataSet: { tip: t('Eigenes Projekt daraus machen') } } as object)}><Icon as={FolderOutput} size={D ? 14 : 18} tone="muted-foreground" /></Button>
+            </View>
+          ))
+        : !!p.folder && <Text selectable className="font-mono text-meta text-muted-foreground" numberOfLines={1}>{p.folder}</Text>}
+      {!!p.folders && others.length > 0 && (
+        <Button variant="ghost" size="sm" className="-ml-2 self-start" onPress={() => setJoining(!joining)} aria-expanded={joining} testID={`project-join-${p.name}`}>
+          <Icon as={Plus} size={14} tone="muted-foreground" /><Text className="text-muted-foreground">{t('Anderes Projekt dazunehmen')}</Text>
+        </Button>
+      )}
+      {joining && <ProjectPick projects={others} onChange={join} testID="join" />}
+    </View>
+  )
+}
+
 export function ProjectsSection() {
   const places = useStore((s) => s.places)
   const project = useStore((s) => s.project)
   const labels = useProjectLabels()
   if (!places) return <Text className="text-sm text-muted-foreground">{t('Dieses Backend kennt noch keine Projekte und Labels. Aktualisiere Agentbox.')}</Text>
-  const archive = async (id: string, name: string) => {
-    if (!(await confirm(t('Projekt archivieren?'), t('„{name}“ wird archiviert. Seine Chats erscheinen danach unter Standard.', { name }), t('Archivieren')))) return
-    archiveProject(id).catch(fail)
-  }
   const current = places.projects.find((p) => p.id === project) || places.projects[0]
   const handoff = places.handoff
   return (
     <>
-      <SettingsGroup title={t('Projekte')} description={t('Jedes Projekt hat sein eigenes Board und einen Ordner, in dem seine Chats laufen. Alle Projekte teilen sich deinen Assistenten mit seiner Soul und Memory.')} testID="projects-group">
+      <SettingsGroup title={t('Projekte')} description={t('Jedes Projekt hat sein eigenes Board und einen Ordner, in dem seine Chats laufen. Repos, die zusammengehören, können ein Projekt sein. Alle Projekte teilen sich deinen Assistenten mit seiner Soul und Memory.')} testID="projects-group">
         {places.projects.map((p) => p.id === DEFAULT_PROJECT
           ? <SettingRow key={p.id} label={t('Standard')} description={t('Alle Chats ohne Projekt')} testID="project-row-default" />
-          : (
-            <View key={p.id} className={cn('gap-1 px-4', D ? 'py-2.5' : 'py-3')} testID={`project-row-${p.name}`}>
-              <View className="flex-row items-center gap-2">
-                <SaveInput value={p.name} onSave={(name) => renameProject(p.id, name)} testID={`project-name-${p.name}`} className="flex-1" />
-                <Button variant="ghost" size={D ? 'icon-sm' : 'icon'} onPress={() => archive(p.id, p.name)} accessibilityLabel={t('Projekt archivieren')} testID={`project-archive-${p.name}`}><Icon as={Archive} size={D ? 14 : 18} tone="muted-foreground" /></Button>
-              </View>
-              {!!p.folder && <Text selectable className="font-mono text-meta text-muted-foreground" numberOfLines={1}>{p.folder}</Text>}
-            </View>
-          ))}
+          : <ProjectRow key={p.id} project={p} others={places.projects.filter((o) => o.id !== DEFAULT_PROJECT && o.id !== p.id)} />)}
         <NewProject />
       </SettingsGroup>
 

@@ -10,11 +10,12 @@ import { Text } from '@/components/ui/text'
 import { errorText, boxPost, useBox, type Cli, type GitHost, type LoginFlow, type RemoteRepo, type Ssh } from '@/lib/box-api'
 import { loadSetup, saveSetup } from '@/lib/box-setup'
 import { copyText } from '@/lib/clipboard'
-import { arrived, forgetClone, repoName, startClone, useClone, type Clone } from '@/lib/clone-run'
+import { arrived, forgetClone, repoName, startClone, useClone, type Clone, type RepoGroup } from '@/lib/clone-run'
 import { openExternal } from '@/lib/desktop'
 import { t } from '@/lib/i18n'
-import { toast } from '@/lib/store'
+import { toast, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { RepoGroups } from './RepoGroups'
 import { Foot, Later, Loading, Mark, Pick, Problem, Progress, RISE, ROW, Title, toggle, type StepProps } from './kit'
 import { useSignIn } from './use-sign-in'
 
@@ -71,7 +72,7 @@ function Arriving({ clone, problem, onDone }: { clone: Clone; problem: string | 
   const finish = async () => { setBusy(true); await onDone(); setBusy(false) }
   // Whoever waited for them goes on by themselves.
   useEffect(() => { if (!running && !failed.length) finish().then(forgetClone) }, [running])
-  const again = () => startClone(failed.map((r) => r.url)).catch((e) => toast(errorText(e), 'error'))
+  const again = () => startClone(failed.map((r) => r.url), clone.projects).catch((e) => toast(errorText(e), 'error'))
   return (
     <View className="gap-3" testID="git-arriving">
       <Text className="text-sm font-medium">{t('{done} von {total} fertig', { done: arrived(clone), total: repos.length })}</Text>
@@ -172,6 +173,9 @@ function Projects({ provider, user, ssh, onSsh, onBack, onDone, action }: { prov
   const [picked, setPicked] = useState<string[]>([])
   const [added, setAdded] = useState<string[]>([])
   const [filter, setFilter] = useState('')
+  const [grouping, setGrouping] = useState(false)
+  // An older backend knows one folder per project.
+  const canGroup = useStore((s) => !!s.places?.projects.some((p) => p.folders))
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const hasKey = ssh.registered[provider.host]
@@ -182,12 +186,14 @@ function Projects({ provider, user, ssh, onSsh, onBack, onDone, action }: { prov
   }
   useEffect(() => { if (host && !hasKey) addKey() }, [])
   const finish = async () => { setBusy(true); await onDone(); setBusy(false) }
-  const bring = async () => {
+  const bring = async (projects?: RepoGroup[]) => {
     if (!picked.length) { finish(); return }
     setBusy(true)
     setProblem(null)
-    try { await startClone(picked) } catch (e) { setProblem(errorText(e)); setBusy(false) }
+    try { await startClone(picked, projects) } catch (e) { setProblem(errorText(e)); setBusy(false) }
   }
+
+  if (grouping) return <RepoGroups repos={picked} busy={busy} problem={problem} onBring={bring} onBack={() => setGrouping(false)} />
 
   const here = (local.data ?? []).filter((r) => r.host === provider.host).map((r) => r.fullName)
   const all = [...(repos.data ?? [])].sort((a, b) => (b.pushedAt ?? '').localeCompare(a.pushedAt ?? ''))
@@ -217,7 +223,8 @@ function Projects({ provider, user, ssh, onSsh, onBack, onDone, action }: { prov
       )}
       {!!problem && <Problem text={problem} action={hasKey ? undefined : t('Schlüssel nochmal hinterlegen')} onPress={addKey} />}
       <View className="flex-row flex-wrap items-center gap-2">
-        <Foot action={!picked.length ? here.length || !host ? action ?? t('Weiter@@setup') : t('Ohne Projekt weiter') : picked.length === 1 ? t('Dieses Projekt holen') : t('{n} Projekte holen', { n: picked.length })} busy={busy} onPress={bring} />
+        <Foot action={!picked.length ? here.length || !host ? action ?? t('Weiter@@setup') : t('Ohne Projekt weiter') : picked.length === 1 ? t('Dieses Projekt holen') : t('{n} Projekte holen', { n: picked.length })} busy={busy} onPress={() => bring()} />
+        {canGroup && picked.length > 1 && <Button variant="outline" onPress={() => setGrouping(true)} testID="git-group"><Text>{t('Gehören welche zusammen?')}</Text></Button>}
         <Button variant="ghost" onPress={onBack} testID="git-more"><Text className="text-muted-foreground">{t('Anderer Anbieter')}</Text></Button>
       </View>
     </View>

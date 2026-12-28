@@ -98,6 +98,9 @@ Two ways to split work ([ADR 0038](decisions/0038-projects-and-labels.md)).
   folder, and its chats run in that folder. It is a Hermes Project of your main profile, so every project shares
   your assistant's SOUL and memory. *Standard* holds everything else. Make, rename and archive projects in
   Settings → Projekte & Labels; a new one gets `~/projects/<name>` unless you give a folder.
+- **Several repositories in one project** ([ADR 0051](decisions/0051-several-repositories-in-one-project.md)): *Anderes
+  Projekt dazunehmen* in Settings joins two projects with their cards and labels, the button next to a folder makes it its
+  own project again. In the setup, *Gehören welche zusammen?* does it before the repositories are fetched.
 - **Labels** (one per card, per project): pick one in *Neuer Chat*, change it in the thread header, and filter the
   board by labels (the chips under the toolbar). A label may name a **bot**, another Hermes profile with its own
   SOUL and skills. The card stays with your assistant: it reads the task first and then hands it to the bot with

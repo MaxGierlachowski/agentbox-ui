@@ -594,6 +594,10 @@ const placesCall = async (path: string, method: 'POST' | 'PATCH' | 'DELETE', jso
 export const createProject = (name: string, folder?: string) => placesCall('/api/projects', 'POST', { name, ...(folder ? { folder } : {}) })
 export const renameProject = (id: string, name: string) => placesCall(`/api/projects/${encodeURIComponent(id)}`, 'PATCH', { name })
 export const archiveProject = (id: string) => placesCall(`/api/projects/${encodeURIComponent(id)}`, 'DELETE')
+/** `other` becomes part of the project `id`: its cards, labels and folders go along (ADR 0051). */
+export const joinProject = (id: string, other: string) => placesCall(`/api/projects/${encodeURIComponent(id)}/join`, 'POST', { project: other })
+/** One folder of a project becomes a project of its own. */
+export const splitProject = (id: string, folder: string) => placesCall(`/api/projects/${encodeURIComponent(id)}/split`, 'POST', { folder })
 export const createLabel = (l: { project: string; name: string; color: LabelColor; profile: string | null }) => placesCall('/api/labels', 'POST', l)
 export const updateLabel = (id: string, patch: Partial<Pick<Label, 'name' | 'color' | 'profile'>>) => placesCall(`/api/labels/${encodeURIComponent(id)}`, 'PATCH', patch)
 export const deleteLabel = (id: string) => placesCall(`/api/labels/${encodeURIComponent(id)}`, 'DELETE')

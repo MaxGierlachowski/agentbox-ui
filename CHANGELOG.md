@@ -5,6 +5,15 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.** Grouping repositories while they are brought to the box needs an Agentbox with `projects` in `repos/clone`.
+
+- **Several repositories in one project.** Settings → Projekte & Labels joins projects and makes a folder its own project again;
+  cards, labels and chats go along. The code step of the setup asks which repositories belong together. Ace is told about every
+  folder of the project in front of a chat's first message
+  ([ADR 0051](docs/decisions/0051-several-repositories-in-one-project.md)).
+
 ## 0.33.0 – 2026-12-27
 
 **Backend changed.** The search for apps and skills, skills per repository, Google and the private connections need Agentbox
