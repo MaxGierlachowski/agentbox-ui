@@ -19,8 +19,10 @@ const SIGNING = `
 
 module.exports = function withAndroidRelease(config, { abis = ['arm64-v8a', 'x86_64'] } = {}) {
   config = withGradleProperties(config, (c) => {
-    c.modResults = c.modResults.filter((p) => !(p.type === 'property' && p.key === 'reactNativeArchitectures'))
-    c.modResults.push({ type: 'property', key: 'reactNativeArchitectures', value: abis.join(',') })
+    // Expo's 2 GB heap is too small for the release bundle ("Java heap space" in packageReleaseBundle).
+    const own = { reactNativeArchitectures: abis.join(','), 'org.gradle.jvmargs': '-Xmx4g -XX:MaxMetaspaceSize=1g' }
+    c.modResults = c.modResults.filter((p) => !(p.type === 'property' && p.key in own))
+    for (const [key, value] of Object.entries(own)) c.modResults.push({ type: 'property', key, value })
     return c
   })
   return withAppBuildGradle(config, (c) => {

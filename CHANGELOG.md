@@ -5,12 +5,31 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.34.0 – 2026-12-29
 
+**Backend changed.** Grouping repositories, suggestions for apps, Figma, programs and one model for Ace on the AI account
+page need Agentbox 0.1.0-rc.18 or newer.
+
+- **Several repositories in one project.** Settings → Projekte & Labels joins projects and makes a folder its own project
+  again; cards, labels and chats go along. The code step of the setup asks which repositories belong together. Ace is told
+  about every folder of the project in front of a chat's first message
+  ([ADR 0051](docs/decisions/0051-several-repositories-in-one-project.md)).
+- **Programs.** Settings → Skills lists the command line programs of the box and signs in to them without a terminal: the
+  page opens in a tab, and what the program asks is answered in the app (`components/programs`). Infisical, Vercel, Supabase
+  and seven more are offered, any other one from npm after a look and a yes.
+- **New chat on the iPhone.** The message field stays above the keyboard: the screen is no longer a page sheet. The optional
+  title field is gone from the wide dialog.
+- **Apps.** The step "Apps verbinden" starts with a few apps that fit the role and the repositories, the search stands below.
+  Figma can be connected for the coding agents, through Claude Code's own sign in.
+- **Skills & MCPs.** An app of the box no longer counts as "Nicht synchron" because every agent has its own key to it, and
+  agents that are switched off are not listed on a box.
+- The search says "Sucht …" instead of a number while it runs, and looking up the claude.ai connections shows that it takes
+  up to a minute.
+- An app or skill appears in one piece, so no press on its buttons is lost while the page loads.
 - **Settings.** The overview says *Connecting …* while the app still tries and *Not connected* only once that failed. On a
   box the menu is complete from the start, and the address of the page no longer stands in for the name.
 - **One model for Ace.** On a box his chats and his work in the background use the same one, wherever it is changed
-  (Settings → Ace, Agents or AI account). The AI account page needs the next Agentbox release for this.
+  (Settings → Ace, Agents or AI account).
 - **Settings → Paseo** lists only agents that are ready. On a box it shows no technical names, and Claude once.
 - **Skills in the setup.** Ace sends one message for each repository with the skills he chose for it, instead of a table
   (`SkillTalk`). Settings → Skills shows the same as cards to open (`SkillCards`).
