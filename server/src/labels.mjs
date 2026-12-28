@@ -78,6 +78,17 @@ export class Labels {
     this.board.save();
   }
 
+  /** A project became part of another one: its labels go along, one the other has by name too becomes that one. */
+  moveProject(from, to) {
+    for (const l of this.list(from)) {
+      const same = this.list(to).find((x) => x.name.toLowerCase() === l.name.toLowerCase());
+      if (!same) { l.project = to; continue; }
+      for (const c of Object.keys(this.data.cardLabels)) if (this.data.cardLabels[c] === l.id) this.data.cardLabels[c] = same.id;
+      delete this.data.labels[l.id];
+    }
+    this.board.save();
+  }
+
   /** A draft was started: its label moves to the session. */
   move(fromId, toId) {
     if (this.data.cardLabels[fromId]) this.data.cardLabels[toId] = this.data.cardLabels[fromId];

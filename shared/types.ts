@@ -141,7 +141,13 @@ export type Session = {
 export const LABEL_COLORS = ['gray', 'red', 'orange', 'amber', 'green', 'teal', 'blue', 'violet', 'pink'] as const
 export type LabelColor = (typeof LABEL_COLORS)[number]
 /** A project (ADR 0038): a Hermes Project of the served profile (name, folder); 'default' is everything else. */
-export type Project = { id: string; name: string; color: string | null; folder: string | null }
+export type Project = {
+  id: string; name: string; color: string | null
+  /** Where its chats start. */
+  folder: string | null
+  /** All of its folders, `folder` first: usually repositories that belong together (ADR 0051). Missing on an older backend. */
+  folders?: string[]
+}
 /** A label inside a project (ADR 0038). `profile`: the Hermes profile (bot) the main assistant delegates the card to. */
 export type Label = { id: string; project: string; name: string; color: LabelColor; profile: string | null; createdAt: number }
 /** GET /api/projects, SSE `places`. handoff: whether bot labels reach Hermes (the agentbox-labels delegation backend). */

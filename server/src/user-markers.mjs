@@ -20,6 +20,7 @@ export const BOT_REPLY_OPEN = (name) => `[Agentbox UI: reply to ${name}, the sys
 export const BOT_REPLY_CLOSE = '[/Agentbox UI context]';
 // The handoff note in front of a message of a card whose label names a bot (ADR 0038, src/labels.mjs handoffText).
 const LABEL_NOTE_RE = /^\[Agentbox UI: label "([^"\n]{1,60})", bot "[^"\n]{1,64}"\]\n[\s\S]*?\n\[\/Agentbox UI context\]\s*/;
+const PROJECT_NOTE_RE = /^\[Agentbox UI: project "[^"\n]*", \d+ folders\]\n[\s\S]*?\n\[\/Agentbox UI context\]\s*/; // projects.mjs, projectNote
 // In front of a message by a colleague who shares the box: Ace knows whom it answers, the thread shows the name.
 export const authorNote = (name) => `[Agentbox UI: written by "${name.replace(/["\]\s]+/g, ' ').trim().slice(0, 60)}"]\n\n`;
 const AUTHOR_RE = /^\[Agentbox UI: written by "([^"\]\n]{1,60})"\]\s*/;
@@ -135,6 +136,8 @@ export function parseUserMessage(content, { kind = null, meta = null } = {}) {
     out.meta.push({ kind: 'label', text: labelNote[1] });
     t = t.slice(labelNote[0].length);
   }
+
+  t = t.replace(PROJECT_NOTE_RE, '');
 
   const author = t.match(AUTHOR_RE);
   if (author) {

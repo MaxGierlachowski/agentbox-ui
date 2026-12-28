@@ -8,7 +8,7 @@ import { Icon } from '@/components/ui/icon'
 import { Badge } from '@/components/ui/badge'
 import { Markdown } from '@/components/Markdown'
 import { actionText } from '@/components/chat/BotPost'
-import { shortPath } from '@/lib/places'
+import { foldersText } from '@/lib/places'
 import { useStore } from '@/lib/store'
 import { lang, relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -95,6 +95,6 @@ export function ConsultRow({ c, name, outcomeText }: { c: BotConsult; name: stri
 export function BotProjectPicker({ value, missing, onChange }: { value: string; missing: boolean; onChange: (id: string) => void }) {
   const places = useStore((s) => s.places)
   if (!places) return null
-  const options = places.projects.map((p) => ({ id: p.id, name: p.id === DEFAULT_PROJECT ? t('Standard') : p.name, hint: p.folder ? shortPath(p.folder) : undefined }))
+  const options = places.projects.map((p) => ({ id: p.id, name: p.id === DEFAULT_PROJECT ? t('Standard') : p.name, hint: foldersText(p) }))
   return <OptionPicker label={t('Projekt')} options={options} value={missing ? undefined : value} onChange={onChange} icon={FolderKanban} testID="bot-project" />
 }

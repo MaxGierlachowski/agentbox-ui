@@ -198,4 +198,11 @@ export const WORK: Record<string, string> = {
   'Für deine Coding Agents ja. Ace selbst braucht einen API Schlüssel von Anthropic, OpenAI oder OpenRouter.': 'For your coding agents, yes. Ace himself needs an API key from Anthropic, OpenAI or OpenRouter.',
   'Was kostet ein API Schlüssel?': 'What does an API key cost?',
   'Du zahlst beim Anbieter, was Ace verbraucht. In den Einstellungen unter Verbrauch siehst du, wofür.': 'You pay the provider for what Ace uses. Settings, Usage shows what it went to.',
+  'Projekt wählen': 'Choose a project',
+  'Projekte zusammenlegen?': 'Join the projects?',
+  '„{other}“ wird Teil von „{name}“. Karten, Labels und Ordner ziehen mit um.': '“{other}” becomes part of “{name}”. Its cards, labels and folders move along.',
+  'Zusammenlegen': 'Join',
+  'Eigenes Projekt aus {name} machen': 'Make {name} its own project',
+  'Eigenes Projekt daraus machen': 'Make this its own project',
+  'Anderes Projekt dazunehmen': 'Add another project',
 }

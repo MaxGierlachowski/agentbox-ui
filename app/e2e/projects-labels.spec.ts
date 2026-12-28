@@ -107,6 +107,24 @@ test('Settings: a label with a bot, then deleted; a new project', async ({ page 
   await expect(page.getByTestId('label-row-Docs')).toHaveCount(0)
 })
 
+test('Settings: a project takes in another one with its cards, and gives a repo away again', async ({ page }) => {
+  await page.clock.setFixedTime(FIXED)
+  await page.goto('/demo?places=1&settings=projects')
+  const row = page.getByTestId('project-row-Carrot Tracker')
+  await page.getByTestId('project-join-Carrot Tracker').click()
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/projects-join.png` })
+  page.once('dialog', (d) => d.accept())
+  await row.getByTestId('join-project-Bunny Zip').click()
+  await expect(page.getByTestId('project-row-Bunny Zip')).toHaveCount(0)
+  await expect(row).toContainText('acme-studio/bunny-zip')
+  await expect(page.getByTestId('label-row-Frontend')).toBeVisible()
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/projects-joined.png` })
+
+  await row.getByTestId('project-split-bunny-zip').click()
+  await expect(page.getByTestId('project-row-bunny-zip')).toBeVisible()
+  await expect(row.getByTestId('project-split-carrot-tracker')).toHaveCount(0)
+})
+
 test('phone: the switcher is a sheet', async ({ browser }, info) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', baseURL: info.project.use.baseURL })
   const page = await ctx.newPage()

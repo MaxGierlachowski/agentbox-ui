@@ -1,6 +1,6 @@
 // Projects and labels in the demo (ADR 0038, /demo?places=1): Default and two projects, labels in "Bunny Zip"
 // (Frontend with a bot), two cards moved there, one with a label. The same routes as the backend, in memory.
-import { DEFAULT_PROJECT, type Label, type LabelColor, type Places, type Session } from '@shared/types'
+import { DEFAULT_PROJECT, type Label, type LabelColor, type Places, type Project, type Session } from '@shared/types'
 import { lang } from './i18n'
 
 type Res = { status: number; body: unknown }
@@ -17,9 +17,9 @@ export class DemoPlaces {
     this.places = {
       supported: true,
       projects: [
-        { id: DEFAULT_PROJECT, name: 'Default', color: null, folder: null },
-        { id: 'demo-p-bunny', name: 'Bunny Zip', color: null, folder: '/home/dev/work/github.com/acme-studio/bunny-zip' },
-        { id: 'demo-p-carrot', name: 'Carrot Tracker', color: null, folder: '/home/dev/work/github.com/acme-studio/carrot-tracker' },
+        { id: DEFAULT_PROJECT, name: 'Default', color: null, folder: null, folders: [] },
+        { id: 'demo-p-bunny', name: 'Bunny Zip', color: null, folder: '/home/dev/work/github.com/acme-studio/bunny-zip', folders: ['/home/dev/work/github.com/acme-studio/bunny-zip'] },
+        { id: 'demo-p-carrot', name: 'Carrot Tracker', color: null, folder: '/home/dev/work/github.com/acme-studio/carrot-tracker', folders: ['/home/dev/work/github.com/acme-studio/carrot-tracker'] },
       ],
       labels: [label('demo-l-frontend', 'Frontend', 'blue', 'frontend'), label('demo-l-backend', 'Backend', 'green', null)],
       profiles: ['frontend', 'backend', 'research'],
@@ -50,10 +50,25 @@ export class DemoPlaces {
     if (p === '/api/projects' && method === 'POST') {
       const name = String(body.name || '').trim()
       if (!name || pl.projects.some((x) => x.name.toLowerCase() === name.toLowerCase())) return { status: 400, body: { error: L('a project with this name exists', 'Ein Projekt mit diesem Namen gibt es schon') } }
-      const project = { id: `demo-p-${this.next++}`, name, color: null, folder: String(body.folder || `~/projects/${name.toLowerCase().replace(/\s+/g, '-')}`) }
+      const folder = String(body.folder || `~/projects/${name.toLowerCase().replace(/\s+/g, '-')}`)
+      const project = { id: `demo-p-${this.next++}`, name, color: null, folder, folders: [folder] }
       pl.projects = [...pl.projects, project]
       this.changed()
       return { status: 200, body: { project, ...pl } }
+    }
+    if ((m = p.match(/^\/api\/projects\/([^/]+)\/join$/))) {
+      const [id, other] = [decodeURIComponent(m[1]), String(body.project)]
+      const added = pl.projects.find((x) => x.id === other)?.folders ?? []
+      pl.projects = pl.projects.filter((x) => x.id !== other).map((x) => (x.id === id ? { ...x, folders: [...(x.folders ?? []), ...added] } : x))
+      pl.labels = pl.labels.map((l) => (l.project === other ? { ...l, project: id } : l))
+      for (const s of this.host.sessions.values()) if (s.project === other) this.host.update(s.id, { project: id })
+      return this.changed()
+    }
+    if ((m = p.match(/^\/api\/projects\/([^/]+)\/split$/))) {
+      const [id, folder] = [decodeURIComponent(m[1]), String(body.folder)]
+      const left = (x: Project) => { const folders = x.folders!.filter((f) => f !== folder); return { ...x, folder: folders[0], folders } }
+      pl.projects = [...pl.projects.map((x) => (x.id === id ? left(x) : x)), { id: `demo-p-${this.next++}`, name: folder.split('/').pop()!, color: null, folder, folders: [folder] }]
+      return this.changed()
     }
     if ((m = p.match(/^\/api\/projects\/([^/]+)$/))) {
       const id = decodeURIComponent(m[1])
