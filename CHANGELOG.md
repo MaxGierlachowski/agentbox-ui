@@ -7,12 +7,6 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-- **Apps.** The step "Apps verbinden" starts with a few apps that fit the role and the repositories, the search stands below.
-  Figma can be connected for the coding agents, through Claude Code's own sign in. Both need the next Agentbox release.
-- **Skills & MCPs.** An app of the box no longer counts as "Nicht synchron" because every agent has its own key to it, and
-  agents that are switched off are not listed on a box. **Backend changed.**
-- The search says "Sucht …" instead of a number while it runs, and looking up the claude.ai connections shows that it takes
-  up to a minute.
 - **Skills in the setup.** Ace sends one message for each repository with the skills he chose for it, instead of a table
   (`SkillTalk`). Settings → Skills shows the same as cards to open (`SkillCards`).
 - **The setup does not wait.** Skills and routines are set up behind the scenes; their step shows how far they are, and a
