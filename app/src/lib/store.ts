@@ -6,7 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { DEFAULT_PROJECT, type AgentInfo, type MemoryChange, type MemoryView, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type Automation, type AutomationOp, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SpendMonth, type SystemBotStatus, type Tab as TabId, type ThreadMessage, type UsageView } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
-import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, disconnect, forgetGateway, getBackend, isNetworkError, loadAccounts, pruneMedia, rememberGateway, saveAccounts, setDemoBackend, Superseded, Unauthorized, type Target } from './connection'
+import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, disconnect, forgetGateway, getBackend, isNetworkError, loadAccounts, pageConfig, pruneMedia, rememberGateway, saveAccounts, setDemoBackend, Superseded, Unauthorized, type Target } from './connection'
 import { accountId, cleanName, upsertAccount, type Account } from './accounts'
 import { clearCache, initCache, readCache, setCacheSpace, trimMessages, writeCache } from './cache'
 import { appInBackground, notifyInboxItem, syncRemotePush } from './notify'
@@ -95,6 +95,8 @@ type State = {
   newBuild: string | null
   /** What the backend's hello says about itself (version, install); null until the first hello. */
   backend: Pick<Hello, 'version' | 'install'> | null
+  /** Served by an Agentbox; known from the last visit or the page itself before the backend says hello. */
+  onBox: boolean
   /** The "backend is older" hint was closed for this run of the app. */
   backendHintClosed: boolean
   /** Projects, labels and bot profiles (ADR 0038; GET /api/projects, SSE `places`); null until loaded or on an older backend. */
@@ -147,6 +149,7 @@ const BLANK = {
   quick: NO_QUICK,
   newBuild: null,
   backend: null,
+  onBox: false,
   backendHintClosed: false,
   places: null,
   elsewhere: {},
@@ -275,7 +278,9 @@ async function enter(target: Target, name?: string) {
 function show(id: string) {
   setCacheSpace(id)
   const place = readCache<Pick<State, 'project' | 'labelFilter'>>('place')
-  set({ account: id, ...place?.data })
+  // Only a box serves its page behind its own login (`proxy`).
+  const servedByBox = pageConfig?.auth === 'proxy' && state.accounts.find((a) => a.id === id)?.target.kind === 'origin'
+  set({ account: id, ...place?.data, onBox: readCache<boolean>('onBox')?.data ?? servedByBox })
   if (!state.hydrated) hydrate()
 }
 
@@ -1235,7 +1240,8 @@ export function connectEvents() {
         heartbeatMs = h.heartbeatMs || DEFAULT_HEARTBEAT_MS
         if (gate.hello(h.bootId)) resync()
         checkBuild(h.build)
-        set({ backend: { version: h.version, install: h.install } })
+        set({ backend: { version: h.version, install: h.install }, onBox: h.install === 'agentbox' })
+        writeCache('onBox', state.onBox)
         break
       }
       case 'ping': break

@@ -5,6 +5,14 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Settings.** The overview says *Connecting …* while the app still tries and *Not connected* only once that failed. On a
+  box the menu is complete from the start, and the address of the page no longer stands in for the name.
+- **One model for Ace.** On a box his chats and his work in the background use the same one, wherever it is changed
+  (Settings → Ace, Agents or AI account). The AI account page needs the next Agentbox release for this.
+- **Settings → Paseo** lists only agents that are ready. On a box it shows no technical names, and Claude once.
+
 ## 0.33.0 – 2026-12-27
 
 **Backend changed.** The search for apps and skills, skills per repository, Google and the private connections need Agentbox

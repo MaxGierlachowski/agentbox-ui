@@ -1212,6 +1212,8 @@ const modelOptionsCached = cachedModelOptions(async () => pickerOptions(await ga
 const agentProfilesView = () => ({ served: PROFILE, ace: fs.existsSync(botProfile.home) ? botProfile.name : null, profiles: listProfiles(hermesRoot(HERMES_HOME), { served: PROFILE, ace: botProfile.name }) });
 /** The hermes-admin address of a profile row: the served one, Ace's own (one source with Settings → Ace), or by name. */
 const adminProfile = (name) => (name === PROFILE ? 'served' : name === botProfile.name ? 'own' : `profile:${name}`);
+/** On a box Ace has one model: his chats (the served profile) and his work in the background (his own) share it. */
+const aceTwin = (name) => (install !== 'agentbox' || !fs.existsSync(botProfile.home) ? null : name === PROFILE ? 'own' : name === botProfile.name ? 'served' : null);
 const profileModelOptions = new Map();
 // Bot labels a profile delete unlinked, by profile name: linked again when that profile is restored (ADR 0042).
 const unlinkedLabels = new Map();
@@ -1557,6 +1559,7 @@ function hostApi(id, ctx) {
     env: (key, flag) => cfg.setting(key, flag),
     hermesHome: HERMES_HOME,
     hermesBin: cfg.library.hermesBin,
+    onBox: install === 'agentbox',
     dataDir: path.join(cfg.dataDir, 'plugins', id),
     lang: getLang,
     store: Object.freeze({ toolRefs: (since, refs, limit) => store.toolRefs(since, refs, limit), toolResult: (sid, callId) => store.toolResult(sid, callId) }),
@@ -3467,6 +3470,7 @@ const server = http.createServer(async (req, res) => {
         if (patch?.models && typeof patch.models === 'object' && 'systemBot' in patch.models && fs.existsSync(botProfile.home)) {
           try {
             const m = writeBotModel(botProfile.home, patch.models.systemBot || null, HERMES_HOME);
+            if (m && aceTwin(botProfile.name)) await hermesAdmin.setModel('served', m);
             console.log(`system-bot: model of ${botProfile.name} set to ${m ? `${m.model}${m.provider ? ` (${m.provider})` : ''}` : 'none'} (${actor})`);
           } catch (err) { return send(res, 500, { error: `could not write the model into ${botProfile.name}: ${err.message}` }); }
         }
@@ -3728,8 +3732,10 @@ const server = http.createServer(async (req, res) => {
         const choice = body?.model == null ? { model: null } : { model: String(body.model).trim(), provider: body.provider == null ? null : String(body.provider).trim() || undefined };
         try {
           const r = await hermesAdmin.setModel(adminProfile(name), choice);
+          const twin = aceTwin(name);
+          if (twin) await hermesAdmin.setModel(twin, r.after);
           // Ace's model: the settings keep a copy for the fallback mode (as PUT /api/settings does).
-          if (name === botProfile.name) settings.update({ models: { systemBot: r.after.model ? { model: r.after.model, provider: r.after.provider || '' } : null } });
+          if (twin || name === botProfile.name) settings.update({ models: { systemBot: r.after.model ? { model: r.after.model, provider: r.after.provider || '' } : null } });
           console.log(`agents: model of ${name} set to ${r.after.model ? `${r.after.model}${r.after.provider ? ` (${r.after.provider})` : ''}` : 'none'} (was ${r.before.model || 'none'}, ${actor})`);
           return send(res, 200, { name, before: r.before, after: r.after, ...agentProfilesView() });
         } catch (err) { return send(res, err.status || 500, { error: err.message }); }

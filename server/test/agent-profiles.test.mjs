@@ -162,3 +162,29 @@ test('through the server: model.options of each profile names that profile; a wr
     assert.equal(bad.status, 400);
   } finally { await srv.stop(); await g.close(); }
 });
+
+const SECRET = 'test-proxy-secret-0123456789abcdef';
+test('on a box Ace has one model: changed in any place, his chats and his work in the background use it', async () => {
+  let gw;
+  const srv = await startServer({ AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: SECRET, AGENTBOX_UI_HERMES_BIN: FAKE_CLI }, {
+    home: (dir) => { const root = path.join(dir, 'hermes'); gw = hermesRoot(root).then(() => fakeGateway(root)); },
+  });
+  const g = await gw;
+  const put = async (url, body) => {
+    const r = await fetch(`${srv.base}${url}`, { method: 'PUT', body: JSON.stringify(body), headers: { 'x-agentbox-user': 'owner', 'x-agentbox-proxy-secret': SECRET, 'content-type': 'application/json' } });
+    assert.equal(r.status, 200, await r.clone().text());
+    return r.json();
+  };
+  const used = () => ['', 'profiles/default-ace', 'profiles/support'].map((p) => modelOf(YAML.parse(fs.readFileSync(path.join(srv.home, 'hermes', p, 'config.yaml'), 'utf8'))).model);
+  const pick = (model) => ({ model, provider: 'anthropic' });
+  try {
+    const r = await put('/api/hermes/profiles/default/model', pick('claude-opus-5-5'));
+    assert.deepEqual(r.profiles.slice(0, 2).map((p) => p.model.model), ['claude-opus-5-5', 'claude-opus-5-5']);
+    assert.deepEqual(used(), ['claude-opus-5-5', 'claude-opus-5-5', 'gpt-6']);
+    await put('/api/hermes/profiles/default-ace/model', pick('claude-haiku-5-5'));
+    assert.deepEqual(used(), ['claude-haiku-5-5', 'claude-haiku-5-5', 'gpt-6']);
+    const { settings } = await put('/api/settings', { models: { systemBot: pick('claude-sonnet-5-6') } });
+    assert.equal(settings.models.systemBot.model, 'claude-sonnet-5-6');
+    assert.deepEqual(used(), ['claude-sonnet-5-6', 'claude-sonnet-5-6', 'gpt-6']);
+  } finally { await srv.stop(); await g.close(); }
+});

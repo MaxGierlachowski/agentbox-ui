@@ -123,3 +123,23 @@ test('a provider that is not installed is not in the list, unless the config nam
   const rows = groups.find((g) => g.id === 'providers').rows;
   assert.deepEqual(rows.map((r) => [r.input.provider, r.control.value]), [['claude', true], ['claude-work', false]]);
 });
+
+test('a fresh box: only Claude, no technical names, and it says while agents are still being looked up', async () => {
+  const entries = [
+    { provider: 'claude', label: 'Claude', status: 'ready', enabled: true, models: [{ id: 'claude-opus-5-6' }] },
+    { provider: 'claude-claude', label: 'Claude (Claude)', status: 'unavailable', enabled: false },
+    ...['codex', 'copilot', 'gemini', 'opencode', 'pi', 'omp'].map((provider) => ({ provider, status: 'loading', enabled: true })),
+  ];
+  const config = { providers: { claude: { options: { thinking: 'on' } }, 'claude-claude': { extends: 'claude', enabled: false, label: 'Claude (Claude)' } } };
+  const client = { config: { get: async () => ({ config }), patch: async () => {} }, providers: { snapshot: async () => ({ entries }) } };
+  const section = createConfigSection({ client: async () => client, onBox: true, backup: () => '/data/config-1.json' });
+  const first = await section.view('de');
+  assert.equal(first.loading, true);
+  assert.deepEqual(first.groups[0].rows.map((r) => [r.label, r.description]), [['Claude', '']]);
+  for (const e of entries.slice(2)) e.status = 'unavailable';
+  await section.action('switch', { key: 'resumeOnStartup', value: true });
+  const then = await section.view('de');
+  assert.equal(then.loading, undefined);
+  const visible = JSON.stringify([then.notice, then.groups.map((g) => [g.title, g.description, g.rows.map((r) => [r.label, r.description])])]);
+  for (const technical of ['additionalModels', 'claude-claude', 'daemon', 'Daemon', 'resumeOnStartup', 'config', 'thinking']) assert.ok(!visible.includes(technical), technical);
+});

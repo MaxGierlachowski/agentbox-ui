@@ -194,4 +194,7 @@ export const SETTINGS: Record<string, string> = {
   'Zeigt deine Coding Agents neben den Chats, sagt dir, wenn sie fertig sind, und lässt dich ihre Fragen beantworten.': 'Shows your coding agents next to the chats, tells you when they are done and lets you answer their questions.',
   'Technische Details': 'Technical details',
   'Braucht noch deine Zustimmung.': 'Still needs your consent.',
+  'Verbindet …': 'Connecting …',
+  'Gilt in allen Chats und im Hintergrund': 'Used in every chat and in the background',
+  'Modelle und Verhalten deiner Coding Agents': 'Models and behaviour of your coding agents',
 }
