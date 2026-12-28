@@ -111,7 +111,8 @@ export default function RootLayout() {
                 <Stack.Screen name="index" />
                 <Stack.Screen name="pair" options={{ animation: 'fade' }} />
                 <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
-                <Stack.Screen name="new" options={{ presentation: 'modal', animation: 'fade_from_bottom' }} />
+                {/* Not 'modal': iOS makes that a page sheet, which KeyboardAvoider cannot measure (see there). */}
+                <Stack.Screen name="new" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
                 <Stack.Screen name="thread/[id]" />
                 <Stack.Screen name="settings/index" />
                 <Stack.Screen name="settings/plugins/[id]" />
