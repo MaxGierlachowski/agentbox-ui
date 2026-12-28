@@ -2,6 +2,7 @@
 // ?setup=chat is a new box, ?setup=key one where Ace needs an API key, ?setup=1 one with a few open parts, without it everything is set up.
 import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, KeyHost, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, SkillTarget, SkillsTable, Ssh, Workflow } from './box-api'
 import { DemoFinder } from './demo-finder'
+import { DEMO_PROGRAMS, DemoPrograms } from './demo-programs'
 import type { WriteRequest } from './write-requests'
 import { lang } from './i18n'
 import type { PrivateConnection, PrivateConnections } from './private-connections'
@@ -143,6 +144,10 @@ export class DemoBox {
     installed: () => this.toolkit().installed, connected: () => this.connected, items: () => this.catalog(),
     install: (ids) => this.startInstall(ids), signOut: (id) => { this.connected = this.connected.filter((x) => x !== id) },
   })
+  private programs = new DemoPrograms({
+    installed: () => this.toolkit().installed.clis, git: () => this.clis, flow: (...args) => this.flow(...args),
+    change: (id, patch) => { Object.assign(this.flows.get(id)!, patch); return this.readFlow(id)! },
+  })
 
   constructor(setup?: string) {
     const fresh = setup === 'chat' || setup === 'key'
@@ -167,6 +172,7 @@ export class DemoBox {
     this.signedIn('gh')
     this.cloned = [this.clone('github.com', 'mara/webshop')]
     this.installed.mcps = ['mcp.linear']
+    this.installed.clis = ['cli.gh', 'cli.jq', 'cli.infisical']
     this.connected = ['mcp.linear']
     this.devices = [phone('d1')]
   }
@@ -239,7 +245,7 @@ export class DemoBox {
     }))
   }
   private catalog() {
-    const items = [...BASE(), ...workOf(Object.keys(WORK)).flatMap((w) => w.items), POSTGRES]
+    const items = [...BASE(), ...workOf(Object.keys(WORK)).flatMap((w) => w.items), POSTGRES, ...DEMO_PROGRAMS()]
     return items.filter((item, i) => items.findIndex((x) => x.id === item.id) === i)
   }
   private skillTable(): SkillsTable {
@@ -283,7 +289,8 @@ export class DemoBox {
     const bad = (message: string): Reply => ({ status: 400, body: { json: { code: 'BAD_REQUEST', message } } })
     const ok = () => json({ ok: true })
     const o = this.onboarding
-    const found = this.finder.handle(path.replace('/api/box/', ''), input)
+    const route = path.replace('/api/box/', '')
+    const found = this.finder.handle(route, input) ?? this.programs.handle(route, input)
     if (found) return typeof found === 'string' ? bad(found) : json(found.json)
     switch (path.replace('/api/box/', '')) {
       case 'setup': return json(this.areas())
@@ -406,7 +413,8 @@ export class DemoBox {
       case 'toolkit/get': return json(this.toolkit())
       case 'toolkit/apply': {
         const add = (input.add as string[] | undefined) ?? []
-        const refused = this.finder.refuses(add, input.accept as Record<string, string>)
+        const accept = input.accept as Record<string, string>
+        const refused = this.finder.refuses(add, accept) ?? this.programs.refuses(add, accept)
         if (refused) return bad(refused)
         this.finder.choose(input.targets as Parameters<DemoFinder['choose']>[0])
         for (const id of (input.remove as string[] | undefined) ?? []) this.installed[listOf(id)] = this.installed[listOf(id)].filter((x) => x !== id)

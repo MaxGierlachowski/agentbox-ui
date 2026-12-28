@@ -5,9 +5,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { errorText, boxGet, boxPost, type LoginFlow } from '@/lib/box-api'
 import { boxText } from '@/lib/box-text'
 import { ApiError } from '@/lib/connection'
+import { servedByBox } from '@/lib/box-setup'
 import { openExternal } from '@/lib/desktop'
 import { openLater, type LaterTab } from '@/lib/open-later'
 import { lang, t } from '@/lib/i18n'
+import { toast } from '@/lib/store'
 
 /** What Google refused, where the owner can do something about it. */
 const HELPFUL = /^(Google needs every permission|The administrator of this Google)/
@@ -18,8 +20,11 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
   const [flow, setFlow] = useState<LoginFlow | null>(null)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
+  const [details, setDetails] = useState<string | null>(null)
   const [blocked, setBlocked] = useState(false)
   const tab = useRef<LaterTab | null>(null)
+  // After the answer to a question its page may still open by itself, if the browser lets it.
+  const answered = useRef(false)
   // Counts up when a sign in ends, so an answer that arrives later cannot bring it back.
   const round = useRef(0)
   const done = useRef(onDone)
@@ -35,10 +40,14 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
     setProblem(text)
   }
   const follow = (f: LoginFlow) => {
-    if (f.url && tab.current) { tab.current.go(f.url); tab.current = null }
+    const page = f.inBox ? (servedByBox() ? '/browser/' : null) : f.url
+    if (page && answered.current) tab.current = openLater()
+    if (f.url || f.question) answered.current = false
+    if (page && tab.current) { tab.current.go(page); tab.current = null }
+    else if (f.url || f.question) { tab.current?.close(); tab.current = null }
     if (f.state === 'done') { end(null); done.current(f) }
     else if (f.state === 'cancelled') end(null)
-    else if (f.state === 'error') end(HELPFUL.test(f.message ?? '') ? boxText(f.message!, lang) : /expired|timed? ?out/i.test(f.message ?? '') ? t('Die Zeit für die Anmeldung ist abgelaufen. Fang einfach neu an.') : f.needsPaste ? t('Der Code hat nicht funktioniert. Er gilt nur einmal und nur kurz. Hol dir einen neuen.') : t('Die Anmeldung wurde nicht abgeschlossen. Versuch es noch einmal.'))
+    else if (f.state === 'error') { setDetails(f.message); end(HELPFUL.test(f.message ?? '') ? boxText(f.message!, lang) : /expired|timed? ?out/i.test(f.message ?? '') ? t('Die Zeit für die Anmeldung ist abgelaufen. Fang einfach neu an.') : f.needsPaste ? t('Der Code hat nicht funktioniert. Er gilt nur einmal und nur kurz. Hol dir einen neuen.') : t('Die Anmeldung wurde nicht abgeschlossen. Versuch es noch einmal.')) }
     else setFlow(f)
   }
   const followRef = useRef(follow)
@@ -67,10 +76,11 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
   }, [flowId])
 
   return {
-    flow, busy, problem, blocked,
+    flow, busy, problem, details, blocked,
     /** `open`: the page opens at once; without it the caller shows the code first and calls openPage(). */
     async begin(open = true) {
       setProblem(null)
+      setDetails(null)
       setBusy(true)
       tab.current = open ? openLater() : null
       setBlocked(open && !tab.current)
@@ -94,6 +104,16 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
         const f = await boxPost<LoginFlow>('ai/accountLoginFinish', { flowId: flow.flowId, code: code.trim() })
         if (mine === round.current) { setBusy(false); follow(f) }
       } catch (e) { if (mine === round.current) { setBusy(false); setProblem(errorText(e)) } }
+    },
+    /** Answers the question of a program. */
+    async answer(input: { option?: number; text?: string; more?: boolean }) {
+      if (!flow?.question) return
+      const mine = round.current
+      answered.current = !flow.url
+      try {
+        const f = await boxPost<LoginFlow>('programs/answer', { flowId: flow.flowId, question: flow.question.id, ...input })
+        if (mine === round.current) follow(f)
+      } catch (e) { if (mine === round.current) toast(errorText(e), 'error') }
     },
     cancel() {
       if (flow) boxPost('flows/cancel', { flowId: flow.flowId }).catch(() => {})

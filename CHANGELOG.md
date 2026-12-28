@@ -7,6 +7,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **Programs.** Settings → Skills lists the command line programs of the box and signs in to them without a terminal: the page
+  opens in a tab, and what the program asks is answered in the app (`components/programs`). Infisical, Vercel, Supabase and
+  seven more are offered, any other one from npm after a look and a yes. Needs the next Agentbox release.
 - **Ace picks the project himself.** A card, draft, chat or question he creates goes on the board of the repository or topic
   it is about, and he says which one he took. The project in Settings → Ace is for what fits none
   ([ADR 0043](docs/decisions/0043-ace-asks-a-hidden-helper.md)).

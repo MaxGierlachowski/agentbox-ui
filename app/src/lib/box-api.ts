@@ -32,6 +32,10 @@ export type AiStatus = {
 export type LoginFlow = {
   flowId: string; url: string | null; code: string | null; needsPaste: boolean
   state: 'starting' | 'waiting' | 'done' | 'error' | 'cancelled'; message: string | null; user: string | null
+  /** What a program asks right now, see lib/programs.ts. */
+  question?: { id: string; text: string; options: string[]; /** There are more than these. */ more: boolean; secret: boolean } | null
+  /** The page answers to the box itself: it is open in the box's browser. */
+  inBox?: boolean
 }
 export type CatalogHit = { id: string; kind: 'skill' | 'mcp' | 'cli'; name: string; summary: string; needsAuth: boolean; reason: string | null; installed: boolean }
 export type ToolkitState = {
