@@ -8,8 +8,8 @@ import { roleOf, ROLES, type Role } from './setup-roles'
 export type ChatStep = SetupId | 'autonomy'
 
 const areaOf = (setup: Setup, id: ChatStep) => setup.areas.find((a) => a.id === id)
-/** The first project on the box ("team/app" → "app"). */
-export const firstRepo = (setup: Setup) => areaOf(setup, 'repos')?.names.find((n) => n.includes('/'))?.split('/').pop()
+/** Whether a project is on the box ("team/app"; without a slash it is a sign in). */
+const hasRepo = (setup: Setup) => !!areaOf(setup, 'repos')?.names.some((n) => n.includes('/'))
 
 const APPS: Record<Role, () => string> = {
   developer: () => t('Wo redet und plant dein Team? Ich behalte beides für dich im Blick.'),
@@ -22,8 +22,9 @@ const APPS: Record<Role, () => string> = {
 
 /** What Ace knows about the box: the name the owner gave it, and whether he needs an API key of his own instead of the Claude plan. */
 export type BoxFacts = { name: string | null; needsKey: boolean }
-/** `aiSoon`: Ace gives his first answer any moment. `chosen`: the introduction asked already what he may do alone. */
-type Now = BoxFacts & { aiSoon?: boolean; chosen?: boolean }
+/** `aiSoon`: signed in, Ace gives his first answer any moment. `chosen`: the introduction asked already what he may do
+ * alone. `cloning`: projects are on their way. */
+type Now = BoxFacts & { aiSoon?: boolean; chosen?: boolean; cloning?: boolean }
 
 /** **bold** is shown bold. `greeted`: the step before already said hello. */
 export function stepLine(id: ChatStep, setup: Setup, box: Now, greeted = false): string {
@@ -36,11 +37,11 @@ export function stepLine(id: ChatStep, setup: Setup, box: Now, greeted = false):
       t('Hallo, ich bin Ace.'), box.name ? t('Das hier ist **{box}**, deine eigene Agentbox.', { box: box.name }) : t('Das hier ist deine eigene Agentbox.'),
       t('Ich wohne darin und arbeite für dich, auch wenn deine Geräte aus sind.'),
     ].join(' ') + '\n\n' + (box.needsKey ? t('Zum Denken brauche ich einen API Schlüssel. Füge ihn unten ein, dann kann ich loslegen.') : t('Zum Denken brauche ich Claude. Melde dich mit deinem Claude Konto an, dann kann ich loslegen.'))
-    case 'you': return `${box.aiSoon ? t('Danke. Ich melde mich gleich an, wir können schon weitermachen.') : areaOf(setup, 'ai')?.done ? t('Danke, jetzt kann ich denken.') : t('Alles klar, das wartet auf deinem Board. Wir können trotzdem weitermachen.')} ${t('Erzähl mir kurz von dir, dann zeige ich dir nur, was zu dir passt.')}`
+    case 'you': return `${box.aiSoon ? t('Danke, das hat geklappt.') : areaOf(setup, 'ai')?.done ? t('Danke, jetzt kann ich denken.') : t('Alles klar, das wartet auf deinem Board. Wir können trotzdem weitermachen.')} ${t('Erzähl mir kurz von dir, dann zeige ich dir nur, was zu dir passt.')}`
     case 'autonomy': return `${nice} ${box.chosen ? t('Was ich allein darf, hast du schon entschieden. Löschen, Bezahlen und alles, was nach außen geht, frage ich immer.') : t('Wie viel darf ich allein entscheiden? Löschen, Bezahlen und alles, was nach außen geht, frage ich immer.')}`
     case 'repos': return `${nice} ${t('Wo ist dein Code? Ich hole deine Projekte hierher und kümmere mich um die Schlüssel.')}`
     case 'accounts': return `${nice} ${role ? APPS[role]() : t('Welche Dienste nutzt du jeden Tag? Verbinde, was du magst, der Rest kann warten.')}`
-    case 'toolkit': return `${firstRepo(setup) ? t('**{repo}** ist da.', { repo: firstRepo(setup)! }) + ' ' : ''}${t('Diese Skills passen zu deiner Arbeit. Sie werden von selbst benutzt, wenn sie gebraucht werden.')}`
+    case 'toolkit': return hasRepo(setup) || box.cloning ? t('Jetzt die Skills für deine Projekte. Sie werden von selbst benutzt, wenn sie gebraucht werden.') : t('Diese Skills passen zu deiner Arbeit. Sie werden von selbst benutzt, wenn sie gebraucht werden.')
     case 'routines': return t('Manches kann ich erledigen, ohne dass du fragst. Das Ergebnis liegt in deiner Inbox, wenn du deinen Tag beginnst.')
     case 'devices': return t('Das ist der letzte Schritt. Nimm mich mit: Die App auf deinem Handy zeigt dasselbe Board, und ich kann dich fragen, wenn ich etwas brauche.')
     default: return ''

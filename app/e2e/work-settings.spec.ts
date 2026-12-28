@@ -218,7 +218,9 @@ test.describe('K3, services and skills', () => {
     await page.getByTestId('settings-nav-skills').click()
     await expect(page.getByTestId('finder-installed')).toContainText('Code Review')
     await expect(page.getByTestId('cli-tools')).toBeVisible()
-    // Each repository gets its own, and a skill found below is in the table at once; what is ticked stays.
+    // Each repository gets its own, and a skill found below is in its card at once; what is ticked stays.
+    await page.getByTestId('skill-head-webshop').click()
+    await page.getByTestId('skills-all-webshop').click()
     await page.getByTestId('skill-webshop-accessibility').click()
     await page.getByTestId('finder-search').fill('release-story')
     await page.getByTestId('found-skill.s-release-story').click()

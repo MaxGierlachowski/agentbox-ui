@@ -1,5 +1,5 @@
 // The demo's box setup (/demo?backend=…): what agentbox answers for the chat with Ace and its widgets, kept in memory.
-// ?setup=chat is a new box, ?setup=key one where Ace needs an API key, ?setup=1 one with a few open parts, without it everything is set up.
+// ?setup=chat is a new box, ?setup=hiccup one where Ace's first answer and the first routine fail once, ?setup=key one where Ace needs an API key, ?setup=1 one with a few open parts, without it everything is set up.
 import type { AiStatus, BoxDevice, BoxStep, CatalogHit, Cli, GuideItem, KeyHost, LoginFlow, Onboarding, Run, Selection, SetupArea, SetupId, SkillTarget, SkillsTable, Ssh, Workflow } from './box-api'
 import { DemoFinder } from './demo-finder'
 import { DEMO_PROGRAMS, DemoPrograms } from './demo-programs'
@@ -133,6 +133,8 @@ export class DemoBox {
   private installed = none()
   private connected: string[] = []
   private install: { id: string; ids: string[]; startedAt: number } | null = null
+  private refuses = false
+  private silent = false
   private routines = new Map<string, Workflow>()
   private devices: BoxDevice[] = []
   private pairedAt = 0
@@ -150,7 +152,8 @@ export class DemoBox {
   })
 
   constructor(setup?: string) {
-    const fresh = setup === 'chat' || setup === 'key'
+    this.refuses = this.silent = setup === 'hiccup'
+    const fresh = setup === 'chat' || setup === 'key' || setup === 'hiccup'
     const all = setup === undefined || setup === 'writes'
     if (setup === 'writes') this.writes = WRITES()
     this.onboarding = {
@@ -308,7 +311,12 @@ export class DemoBox {
       case 'ai/status': return json(this.ai)
       case 'ai/setConnections': this.privateConnections = input.enabled === true; return json(this.connections())
       case 'ai/connections': return json(this.connections())
-      case 'ai/probe': return json({ ok: true, message: null })
+      case 'ai/probe': {
+        const message = this.silent ? L('Your AI plan reached its limit.', 'Dein KI Tarif hat sein Limit erreicht.') : null
+        this.silent = false
+        this.ai.hermes = { ...this.ai.hermes, ready: !message, message }
+        return json({ ok: !message, message })
+      }
       case 'ai/accountLoginStart': return json(this.flow('https://auth.example.com/claude', { needsPaste: true }, () => {
         if (this.ai.accounts.length) this.ai.accounts = [...this.ai.accounts, { slug: `account-${++this.count}`, label: String(input.label), status: 'ready', email: 'work@example.com', message: null, isDefault: false }]
         else { this.claude(); this.readyAt = Date.now() + 1500 }
@@ -428,7 +436,9 @@ export class DemoBox {
       case 'browser/status': return json({ running: true, locked: this.locked, path: '/browser/' })
       case 'browser/open': return ok()
       case 'workflows/list': return json(workOf(o.roles).flatMap((w) => w.routines).map(([name, prompt, repeat, time, day]) => this.routines.get(name) ?? { name, prompt, repeat, time, day, days: repeat === 'weekly' ? [day ?? 1] : [], active: false }))
-      case 'workflows/start': this.routines.set(String(input.name), { days: [], ...(input as Omit<Workflow, 'active'>), active: true }); return ok()
+      case 'workflows/start':
+        if (this.refuses) { this.refuses = false; return { status: 500, body: { json: { code: 'INTERNAL_SERVER_ERROR', message: 'Internal server error' } } } }
+        this.routines.set(String(input.name), { days: [], ...(input as Omit<Workflow, 'active'>), active: true }); return ok()
       case 'workflows/stop': this.routines.delete(String(input.name)); return ok()
       case 'devices/list': this.pair(); return json(this.devices)
       case 'devices/pairStart': this.pairedAt = Date.now() + 6000; return json({ code: 'DEMO1234', expiresAt: new Date(Date.now() + 600_000).toISOString(), pwaLink: 'https://app.example.com/#iroh=demo&pair=DEMO1234&base=/hermes', connectCommand: 'agentbox connect demo --code DEMO1234' })
