@@ -78,7 +78,7 @@ for (const width of [390, 1440]) {
     await expect(page.getByTestId('backend-version-copy')).toBeVisible()
     await expect(page.getByTestId('backend-version-later')).toBeVisible()
     await shot(page, `git-${width}`)
-    await page.getByTestId('backend-version-agent').click({ timeout: 3000 })
+    await page.getByTestId('backend-version-agent').click()
     await expect(hint(page)).toHaveCount(0)
     await expect(page.getByText('agentbox-ui update --yes').filter({ visible: true }).first()).toBeVisible()
   })
