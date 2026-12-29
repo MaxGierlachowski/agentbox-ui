@@ -16,6 +16,13 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.35.0', date: '2026-12-29',
+    added: [
+      ['Aktualisierst du die App, aktualisiert sich deine Agentbox gleich mit und zeigt dir den Fortschritt.', 'When you update the app, your Agentbox updates along with it and shows its progress.'],
+      ['Arbeiten Ace oder deine Agents gerade, wartet das Update, bis sie fertig sind.', 'While Ace or your agents are working, the update waits until they are done.'],
+    ],
+  },
+  {
     version: '0.34.0', date: '2026-12-29',
     added: [
       ['Mehrere Repositories lassen sich zu einem Projekt zusammenfassen, auch später.', 'Several repositories can share one project, also later on.'],
