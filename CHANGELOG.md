@@ -5,6 +5,16 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.35.0 – 2026-12-29
+
+**Backend changed.** The box says how far its update is, and whether something works on it, from Agentbox 0.1.0-rc.19.
+
+- **The box follows the app.** Pressing *Update* in the desktop or phone app updates the Agentbox too: the restarted app
+  starts it once neither Ace nor a coding agent works, and a card shows every step. Older boxes, and apps that the store
+  updated by itself, need one tap. No shell command appears any more on a box that can update itself
+  ([app-updates.md](docs/app-updates.md)).
+- The Android release carries only the notes of its own version; the whole changelog was too long for a GitHub release.
+
 ## 0.34.0 – 2026-12-29
 
 **Backend changed.** Grouping repositories, suggestions for apps, Figma, programs and one model for Ace on the AI account
