@@ -6,6 +6,7 @@
 // open after hello without ever sending a ping, until the test ends it. With SHOTS_DIR set it
 // writes $SHOTS_DIR/port19-<engine>-<desktop|phone>.png of the hint.
 import { expect, test, type Page } from '@playwright/test'
+import { fakeSpeech } from './fake-speech'
 import { startBackend } from './live-backend.mjs'
 
 type Server = { bootId: string; build: string | null; heartbeatMs: number; title: string; streams: number; sessionLoads: number }
@@ -143,4 +144,164 @@ test('a message of a colleague shows their name, the owner\'s does not', async (
   await expect(page.getByText('Send it to me too.')).toBeVisible()
   await expect(page.getByTestId('message-author')).toHaveText(['Zoë Berger'])
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/message-author.png` })
+})
+
+test('car mode keeps the cached board locked if permission refresh fails on reconnect', async ({ page }) => {
+  await page.setViewportSize({ width: 773, height: 601 })
+  await page.addInitScript(() => localStorage.setItem('hk_car_mode', '1'))
+  const server = await liveBoard(page)
+  const reconnect = page.getByRole('button', { name: 'Erneut verbinden', exact: true })
+  await expect(reconnect).toHaveCount(0)
+  await page.route('**/api/inbox', (route) => route.fulfill({ status: 503, json: { error: 'unavailable' } }))
+  const failed = page.waitForResponse((response) => response.url().endsWith('/api/inbox') && response.status() === 503)
+  endStreams()
+  await failed
+  await expect(page.getByText(server.title).first()).toBeVisible()
+  await expect(reconnect).toBeVisible()
+  await page.getByRole('button', { name: 'Neuer Chat', exact: true }).click()
+  const draft = page.getByRole('textbox', { name: 'Nachricht' })
+  await expect(reconnect.last()).toBeVisible()
+  await draft.fill('Prüfe den Bericht')
+  await expect(page.getByRole('button', { name: 'Senden', exact: true })).toBeDisabled()
+  await page.unroute('**/api/inbox')
+  await reconnect.click()
+  await expect(reconnect).toHaveCount(0)
+  await expect(draft).toHaveValue('Prüfe den Bericht')
+  await expect(page.getByRole('button', { name: 'Senden', exact: true })).toBeEnabled()
+})
+
+test('offline voice replies remain available for retry after reconnect', async ({ page }) => {
+  await page.setViewportSize({ width: 773, height: 601 })
+  await fakeSpeech(page, 'missing')
+  await page.addInitScript(() => localStorage.setItem('hk_car_mode', '1'))
+  const server = await liveBoard(page)
+  await page.route('**/api/sessions/s1', (route) => route.fulfill({ json: {
+    session: { id: 's1', title: server.title, column: 'waiting', pending: [], source: 'kanban', agents: [] }, messages: [],
+  } }))
+  await page.route('**/api/transcribe', (route) => route.fulfill({ status: 503, json: { error: 'unavailable' } }))
+  await page.getByText(server.title).first().click()
+  await page.getByRole('button', { name: 'Diktieren' }).click()
+  await page.route('**/api/events', (route) => route.abort())
+  endStreams()
+  await page.getByRole('button', { name: 'Diktat beenden' }).click()
+  const retry = page.getByRole('button', { name: 'Erneut senden' })
+  await expect(retry).toBeDisabled()
+  await page.unroute('**/api/events')
+  await page.getByRole('button', { name: 'Erneut verbinden', exact: true }).click()
+  await expect(retry).toBeEnabled()
+})
+
+test('a follow-up approval after an empty inbox needs an explicit next action', async ({ page }) => {
+  await page.setViewportSize({ width: 773, height: 601 })
+  await page.addInitScript(() => localStorage.setItem('hk_car_mode', '1'))
+  await liveBoard(page)
+  const request = (key: string) => ({
+    source: 'hermes', key, title: 'Bericht', sessionId: 's1', at: Date.now(),
+    prompt: { kind: 'approval', promptId: key, command: 'list', choices: ['once', 'deny'], at: Date.now() },
+  })
+  const update = (open: object[]) => backend?.send('inbox', { open, unread: 0 })
+  // Opening the tab refreshes the inbox. Seed that response before sending live changes.
+  await page.route('**/api/inbox', (route) => route.fulfill({ json: { open: [request('first')], items: [], unread: 0 } }))
+  await page.getByRole('button', { name: /^Inbox/ }).click()
+  const inbox = page.getByTestId('inbox-open')
+  const allow = inbox.getByText('Einmal erlauben')
+  await expect(allow).toBeVisible()
+  update([])
+  await expect(allow).toHaveCount(0)
+  update([request('second')])
+  await expect(inbox.getByText('Nächste Anfrage')).toBeVisible()
+  await expect(allow).toHaveCount(0)
+})
+
+test('host playback uses one player and recovers from a blocked first play', async ({ page }) => {
+  await page.setViewportSize({ width: 773, height: 601 })
+  await page.addInitScript(() => {
+    localStorage.setItem('hk_car_mode', '1')
+    localStorage.setItem('hk_car_speech_host', '1')
+    let players = 0
+    let blocked = true
+    class Player {
+      onended?: () => void
+      constructor() { document.documentElement.dataset.players = String(++players) }
+      async play() {
+        if (blocked) {
+          blocked = false
+          throw new DOMException('Tap to play', 'NotAllowedError')
+        }
+        setTimeout(() => this.onended?.(), 50)
+      }
+      pause() {}
+    }
+    Object.defineProperty(window, 'Audio', { value: Player })
+  })
+  const server = await liveBoard(page)
+  await page.route('**/api/sessions/s1', (route) => route.fulfill({ json: {
+    session: { id: 's1', title: server.title, column: 'waiting', pending: [], source: 'kanban', agents: [] },
+    messages: [{ id: 1, role: 'assistant', text: 'Der Bericht ist fertig. Alles ist geprüft.' }],
+  } }))
+  const chunks: number[] = []
+  await page.route('**/api/sessions/s1/speech', async (route) => {
+    chunks.push(route.request().postDataJSON().chunk)
+    await route.fulfill({ contentType: 'audio/mpeg', body: 'ID3' })
+  })
+  await page.getByText(server.title).first().click()
+  const read = page.getByText('Vorlesen', { exact: true })
+  await read.click()
+  await page.getByText('Audio abspielen', { exact: true }).click()
+  await expect(read).toBeVisible()
+  expect(chunks).toEqual([0, 1])
+  await expect(page.locator('html')).toHaveAttribute('data-players', '1')
+})
+
+test('ordinary replies keep the final transcript when closing the thread during transcription', async ({ page }) => {
+  await fakeSpeech(page, 'missing')
+  const server = await liveBoard(page)
+  const card = page.getByText(server.title, { exact: true }).first()
+  await page.route('**/api/sessions/s1', (route) => route.fulfill({ json: {
+    session: { id: 's1', title: server.title, column: 'waiting', pending: [], source: 'kanban', agents: [] }, messages: [],
+  } }))
+  let finish!: () => void
+  const hold = new Promise<void>((resolve) => { finish = resolve })
+  await page.route('**/api/transcribe', async (route) => {
+    await hold
+    await route.fulfill({ json: { text: 'Der Bericht ist fertig.' } })
+  })
+  await card.click()
+  await page.getByRole('button', { name: 'Diktieren', exact: true }).click()
+  const pending = page.waitForRequest('**/api/transcribe')
+  await page.getByRole('button', { name: 'Diktat beenden', exact: true }).click()
+  await pending
+  const field = page.locator('textarea:visible')
+  await page.keyboard.press('Escape')
+  await expect(field).toHaveCount(0)
+  const received = page.waitForResponse('**/api/transcribe', { timeout: 5000 }).catch(() => null)
+  finish()
+  await received
+  await card.click()
+  await expect(field).toHaveValue('Der Bericht ist fertig.')
+})
+
+test('car mode reconnects after the open thread was deleted', async ({ page }) => {
+  await page.setViewportSize({ width: 773, height: 601 })
+  await page.addInitScript(() => localStorage.setItem('hk_car_mode', '1'))
+  const server = await liveBoard(page)
+  let deleted = false
+  await page.route('**/api/sessions/s1', (route) => deleted ? route.fulfill({ status: 404, json: { error: 'gone' } }) : route.fulfill({ json: {
+    session: { id: 's1', title: server.title, column: 'waiting', pending: [], source: 'kanban', agents: [] }, messages: [],
+  } }))
+  await page.getByText(server.title).first().click()
+  await expect(page.getByRole('button', { name: 'Diktieren' })).toBeVisible()
+  await page.route('**/api/sessions?**', (route) => route.fulfill({ json: { sessions: [], nextCursor: null, gateway: true } }))
+  deleted = true
+  const gone = page.waitForResponse((response) => response.url().endsWith('/api/sessions/s1') && response.status() === 404)
+  endStreams()
+  await gone
+  await expect(page.getByRole('button', { name: 'Erneut verbinden' })).toHaveCount(0)
+})
+
+test('a browser update restores the previous new chat draft for the active account', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('hermes-ui.drafts', JSON.stringify({ 'new-chat': 'Bitte prüfen' })))
+  await liveBoard(page)
+  await page.getByText('Neuer Chat', { exact: true }).first().click()
+  await expect(page.locator('textarea:visible')).toHaveValue('Bitte prüfen')
 })

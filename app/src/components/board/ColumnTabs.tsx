@@ -1,6 +1,7 @@
 // The board's column tabs over its pager (phone): equal segments, a pill that follows the finger while
 // swiping (driven natively by the pager's scroll position), a tap jumps to the column. Counts per column, and
 // an amber dot when a card in it waits for an answer. Used by the board and by plugin boards on the board's columns.
+import { useCarMode } from '@/lib/car-mode'
 import { useState } from 'react'
 import { Animated, Pressable, View } from 'react-native'
 import { useColorScheme } from 'nativewind'
@@ -12,7 +13,8 @@ export type TabColumn = { id: string; label: string; dot: string }
 
 export function ColumnTabs({ columns, counts, pending, page, progress, onPick }: { columns: TabColumn[]; counts: Record<string, number>; pending: Record<string, boolean>; page: number; progress: Animated.AnimatedInterpolation<number> | Animated.Value; onPick: (i: number) => void }) {
   const [width, setWidth] = useState(0)
-  const seg = width / columns.length
+  const car = useCarMode()
+  const seg = (width + (car ? 8 : 0)) / columns.length
   const { colorScheme } = useColorScheme()
   return (
     // The web UI's segment: a muted pill behind the current column, here following the finger while swiping.
@@ -22,14 +24,14 @@ export function ColumnTabs({ columns, counts, pending, page, progress, onPick }:
       <View className="flex-row" accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {seg > 0 && (
           // Plain styles: NativeWind classes do not reach an Animated.View on the web.
-          <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 8, backgroundColor: THEME[colorScheme === 'dark' ? 'dark' : 'light'].muted, width: seg, transform: [{ translateX: Animated.multiply(progress, seg) }] }} />
+          <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 8, backgroundColor: THEME[colorScheme === 'dark' ? 'dark' : 'light'].muted, width: seg - (car ? 8 : 0), transform: [{ translateX: Animated.multiply(progress, seg) }] }} />
         )}
         {columns.map((c, i) => {
           const on = i === page
           return (
-            <Pressable key={c.id} onPress={() => onPick(i)} className="h-12 flex-1 flex-row items-center justify-center gap-1.5" accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${c.label} ${counts[c.id] ?? 0}`}>
-              <View className={cn('h-2 w-2 rounded-full', pending[c.id] ? 'bg-warning' : c.dot)} />
-              <Text className={cn('text-[13.5px] font-medium', on ? 'text-foreground' : 'text-muted-foreground')} numberOfLines={1}>{c.label.replace(' Task', '')}</Text>
+            <Pressable key={c.id} onPress={() => onPick(i)} className={cn('h-12 flex-1 flex-row items-center justify-center gap-1.5', car && width < 440 && 'flex-col gap-0')} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${c.label} ${counts[c.id] ?? 0}`}>
+              {(!car || width >= 440) && <View className={cn('h-2 w-2 rounded-full', pending[c.id] ? 'bg-warning' : c.dot)} />}
+              <Text className={cn('text-[13.5px] font-medium', on ? 'text-foreground' : 'text-muted-foreground', car && width < 440 && 'text-xs')} numberOfLines={1}>{c.label.replace(' Task', '')}</Text>
               <Text className={cn('text-dense tabular-nums', on ? 'text-foreground/70' : 'text-muted-foreground')}>{counts[c.id] ?? 0}</Text>
             </Pressable>
           )

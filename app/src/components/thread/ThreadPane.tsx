@@ -2,11 +2,14 @@
 // (app/thread/[id].tsx), the right half of the split view on the desktop (embedded). A Chat-tab chat
 // (ADR 0022) is the same pane as a thread: header "Thread", the message on top, a line with the number
 // of replies under it, no board column.
+import { useCarMode } from '@/lib/car-mode'
+import { useCarOffline } from '@/lib/store'
+import { stopReading } from '@/lib/read-aloud'
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Pressable, View } from 'react-native'
 import { useNavigation } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { AlarmClock, Archive, ArchiveRestore, ArrowLeft, Check, Columns3, MessagesSquare, Undo2, X } from 'lucide-react-native'
+import { Ellipsis, AlarmClock, Archive, ArchiveRestore, ArrowLeft, Check, Columns3, MessagesSquare, Undo2, X } from 'lucide-react-native'
 import { AgentsButton } from '@/components/agents/AgentTree'
 import { COLUMNS, type Column, type FileInfo, type OutgoingMessage, type AgentChip, type QuickChat, type ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
@@ -17,7 +20,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { MessageView } from '@/components/MessageView'
 import { Markdown } from '@/components/Markdown'
-import { PendingPrompt } from '@/components/PendingPrompt'
+import { PendingPrompt, useRequests } from '@/components/PendingPrompt'
 import { Composer } from '@/components/Composer'
 import { Spinner } from '@/components/ui/spinner'
 import { Lightbox } from '@/components/Lightbox'
@@ -25,7 +28,7 @@ import { FilePreview } from '@/components/files/FilePreview'
 import { FileOpenContext } from '@/components/files/FileChip'
 import { TransitionReady } from '@/components/Media'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
-import { SyncBar } from '@/components/SyncBar'
+import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { COLUMN_COLOR, StatusDot, agentBusy, chatSourceLabel, sourceIcon } from '@/components/status'
 import { ThreadList, type OlderPages, type Row, type ThreadListHandle } from './ThreadList'
@@ -97,6 +100,10 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   sessionId: string; embedded?: boolean; bare?: boolean
   onSend?: (msg: OutgoingMessage) => Promise<unknown>; composerKey?: string; composerNonce?: number; placeholder?: string; composerFooter?: ReactNode
 }) {
+  const car = useCarMode()
+  const offline = useCarOffline()
+  const account = useStore((state) => state.account)
+  useEffect(() => () => stopReading(), [sessionId, account, car])
   const session = useStore((s) => sessionOf(s, sessionId))
   const quick = !!session?.quick || isQuick(sessionId)
   const profile = useStore((s) => s.quick.profile)
@@ -128,6 +135,10 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   useEffect(() => () => { if (!embedded && getState().openId === sessionId) openThread(null) }, [sessionId, embedded])
 
   // Newest first: row 0 sits at the bottom, right above the composer.
+  const requests = useRequests(sessionId, (session?.pending ?? []).map((prompt) => ({
+    key: prompt.promptId,
+    content: <PendingPrompt key={prompt.promptId} sessionId={sessionId} prompt={prompt} />,
+  })))
   const rows = useMemo<Row[]>(() => {
     const out: Row[] = []
     if (session?.pending?.length) out.push({ key: 'prompts', kind: 'prompts' })
@@ -179,6 +190,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   const openFile = useCallback((f: FileInfo) => setFile(f), [])
   // The composer's send path, also used by the Summary pill.
   const submit = async (msg: OutgoingMessage) => {
+    if (offline) return false
     if (onSend) return onSend(msg)
     if (botName && !handoff && (msg.images.length || msg.audio || msg.files?.length)) {
       toast(t('Bilder, Dateien und Sprache gehen nur in einem normalen Chat: „Als normalen Chat fortsetzen“'), 'error')
@@ -191,13 +203,14 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   const summary = useSummaryPill(sessionId, session?.draft ? 0 : messages.length, !!session?.running || !!session?.pending?.length)
 
   // The pane next to the board on a touch screen: 44 px buttons would leave the title no room, so they get their own row.
-  const twoRows = embedded && !D
+  const twoRows = embedded && !D && !car
+  const [tools, setTools] = useState(false)
   const agents = session?.agents?.length || 0
   const agentsRunning = session?.agents?.filter((a) => agentBusy(a.state) && a.rel !== 'watches').length || 0
   const agentsWaiting = session?.agents?.filter((a) => a.state === 'needs-attention').length || 0
   return (
     <View className="flex-1 bg-background" testID={bare ? 'item-chat-thread' : undefined}>
-      {!bare && <View className={cn('flex-row gap-1 border-b border-border', embedded ? 'items-start px-2 py-2' : 'items-center px-1 pb-1', twoRows && 'flex-wrap items-center')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
+      {!bare && <View className={cn('flex-row gap-1 border-b border-border', embedded ? 'items-start px-2 py-2' : 'items-center px-1 pb-1', twoRows && 'flex-wrap items-center', car && 'flex-wrap items-center gap-2 px-4 py-2')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
         {!embedded && <Button variant="ghost" size="icon" onPress={closeThread} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
         {quick ? (
           // Chat tab: "Thread" and where it belongs (Chat · profile), Hermes' title of the session below.
@@ -230,10 +243,14 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
             <Text className="flex-1 text-[16px] font-semibold" numberOfLines={1}>{session?.title || t('Ohne Titel')}</Text>
           </View>
         )}
-        {session?.limit && <View className={embedded ? 'h-8 justify-center' : undefined}><LimitHeaderChip limit={session.limit} /></View>}
-        {agents > 0 && <View className={embedded ? 'h-8 justify-center' : 'pr-1'}><AgentsButton count={agents} running={agentsRunning} waiting={agentsWaiting} desktop={embedded} onPress={() => showAgents(sessionId)} /></View>}
+        {car && <Button variant="outline" size="icon" accessibilityLabel={t('Mehr')} onPress={() => setTools(!tools)}><Icon as={Ellipsis} /></Button>}
+        {car && embedded && <Button variant="ghost" size="icon" onPress={closeThread} accessibilityLabel={t('Schließen')}><Icon as={X} /></Button>}
+        {car && tools && <View className="w-full" />}
+        {(!car || tools) && <>
+        {session?.limit && <View className={embedded && !car ? 'h-8 justify-center' : undefined}><LimitHeaderChip limit={session.limit} /></View>}
+        {agents > 0 && <View className={embedded && !car ? 'h-8 justify-center' : 'pr-1'}><AgentsButton count={agents} running={agentsRunning} waiting={agentsWaiting} desktop={embedded} onPress={() => showAgents(sessionId)} /></View>}
         {/* The chat's artifacts (ADR 0044): the files it delivered, from the card's count; hidden at 0. */}
-        {(session?.artifacts || 0) > 0 && <View className={embedded ? 'h-8 justify-center' : 'pr-1'}><ArtifactsButton count={session!.artifacts!} desktop={embedded} onPress={() => showArtifacts(sessionId)} /></View>}
+        {(session?.artifacts || 0) > 0 && <View className={embedded && !car ? 'h-8 justify-center' : 'pr-1'}><ArtifactsButton count={session!.artifacts!} desktop={embedded} onPress={() => showArtifacts(sessionId)} /></View>}
         {/* Archive (Chat tab ADR 0026, board ADR 0028); drafts are deleted, not archived. */}
         {session && !session.id.startsWith('local:') && !session.draft && (
           <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={() => archiveCard(sessionId, !archived)} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')} testID="thread-archive" {...({ dataSet: { tip: archived ? t('Wiederherstellen') : t('Archivieren') } } as object)}>
@@ -251,14 +268,16 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
         {!quick && session && !session.id.startsWith('local:') && <LabelButton sessionId={sessionId} labelId={session.label} embedded={embedded} />}
         {!quick && (
           <View ref={columnButton} collapsable={false}>
-            <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={columnMenu} accessibilityLabel={t('Spalte')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
+            <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} disabled={offline} onPress={columnMenu} accessibilityLabel={t('Spalte')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
           </View>
         )}
         {twoRows && <View className="flex-1" />}
         {embedded && <DetailModeButton />}
-        {embedded && <Button variant="ghost" size="icon-sm" onPress={closeThread} accessibilityLabel={`${t('Schließen')}`} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
+        </>}
+        {!car && embedded && <Button variant="ghost" size="icon-sm" onPress={closeThread} accessibilityLabel={`${t('Schließen')}`} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
       </View>}
       {!bare && <SyncBar />}
+      {car && !embedded && <OfflineBanner />}
       {/* Phone: the composer right above the keyboard (KeyboardAvoider: RN's KeyboardAvoidingView pads too
           little under a header); the home indicator's inset only while the keyboard is closed. */}
       <KeyboardAvoider className="flex-1" enabled={!embedded} restInset={embedded ? 0 : insets.bottom} onShow={() => list.current?.scrollToNewest()}>
@@ -282,7 +301,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
                       ? <View className="opacity-90"><Markdown text={stripMediaTags(session?.itemChat ? stripUpdates(item.text) : item.text)} /></View>
                       : item.kind === 'replies'
                       ? <RepliesLine n={item.n} />
-                      : <View className="gap-3">{session?.pending.map((p) => <PendingPrompt key={p.promptId} sessionId={sessionId} prompt={p} />)}</View>}
+                      : <View className="gap-3">{requests}</View>}
                   footer={session?.initialPrompt && !messages.length ? <Text className="text-center text-sm text-muted-foreground">„{session.initialPrompt}“</Text> : undefined}
                   bottomInset={summary.state === 'hidden' ? 0 : SUMMARY_PILL_SPACE}
                   older={older}

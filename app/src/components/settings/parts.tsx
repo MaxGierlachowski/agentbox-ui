@@ -2,6 +2,7 @@
 // description on the left and the control on the right, a read-only value row, and the page head of a
 // section, and a phone screen's header. Desktop is dense (mouse); touch screens get the app's touch sizes and, for wide controls
 // (segments), the control under its label.
+import { useCarMode } from '@/lib/car-mode'
 import { Children, Fragment, isValidElement, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -37,7 +38,8 @@ export function SettingsGroup({ title, description, children, testID, footer }: 
 
 /** Label and description on the left, the control on the right; `stack` puts a wide control under the text on a phone, `stack="always"` everywhere. */
 export function SettingRow({ label, description, children, stack, testID, className }: { label: ReactNode; description?: ReactNode; children?: ReactNode; stack?: boolean | 'always'; testID?: string; className?: string }) {
-  const under = stack === 'always' || (stack && !D)
+  const car = useCarMode()
+  const under = stack === 'always' || (stack && (!D || car))
   return (
     <View className={cn(under ? (D ? 'gap-2' : 'gap-3') : 'flex-row items-center gap-4', D ? 'min-h-12 px-4 py-2.5' : 'min-h-14 px-4 py-3', className)} testID={testID}>
       <View className={cn('min-w-0 gap-0.5', !under && 'flex-1')}>

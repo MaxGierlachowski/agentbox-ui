@@ -17,6 +17,8 @@ import { getBackend, libraryInfo, type ConnectionPath } from '@/lib/connection'
 import { registerRemotePush, setupNotifications, testNotification } from '@/lib/notify'
 import { keepAliveMode, setKeepAliveMode, type KeepAliveMode } from '@/lib/keepalive'
 import { exitDemo, getState, setPrefs, unpair, useStore } from '@/lib/store'
+import { setCarMode, setHostSpeech, useCarMode, useHostSpeech } from '@/lib/car-mode'
+import { toast } from '@/lib/store'
 import { applyTheme } from '@/lib/theme-mode'
 import { confirm } from '@/lib/confirm'
 import { automationPush, loadAutomationPush, saveAutomationPush, type AutomationPush } from '@/lib/push-settings'
@@ -125,6 +127,9 @@ export function useSettingsSections(): SectionGroup[] {
 type Theme = 'system' | 'light' | 'dark'
 
 function GeneralSection() {
+  const car = useCarMode()
+  const host = useHostSpeech()
+  const save = (saved: boolean) => { if (!saved) toast(t('Diese Einstellung gilt nur bis zum Neuladen.'), 'error') }
   const { colorScheme } = useColorScheme()
   const [theme, setTheme] = useState<Theme>('system')
   useEffect(() => { AsyncStorage.getItem('hk_theme').then((v) => v && setTheme(v as Theme)) }, [])
@@ -140,6 +145,14 @@ function GeneralSection() {
           onChange={(v) => { setTheme(v); applyTheme(v); AsyncStorage.setItem('hk_theme', v) }}
         />
       </SettingRow>
+      {Platform.OS === 'web' && !isDesktop && (
+        <SettingRow label={t('Fahrzeugmodus')} description={t('Größere Schrift und Tasten in diesem Browser. Bitte nur im geparkten Auto bedienen.')}>
+          <Switch testID="car-mode" value={car} onValueChange={(next) => save(setCarMode(next))} />
+        </SettingRow>
+      )}
+      {car && <SettingRow label={t('Stimme der Agentbox verwenden')} description={t('Die Agentbox liest auch dann vor, wenn der Browser eine eigene Stimme hat.')}>
+        <Switch value={host} onValueChange={(next) => save(setHostSpeech(next))} />
+      </SettingRow>}
       {/* How a chat or an item opens next to the board (ADR 0045); the same choice as the detail header's menu. */}
       {layoutFor(width) === 'desktop' && (
         <SettingRow label={t('Details öffnen')} description={t('Chats und Einträge seitlich, als Pop-over oder im Vollbild. Gilt für dieses Gerät.')} stack testID="setting-detail-mode">

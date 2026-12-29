@@ -51,6 +51,16 @@ textarea { field-sizing: content; }
 ::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
 .hk-thread, .hk-thread * { -webkit-user-select: text; user-select: text; }
 .hk-thread [role="button"], .hk-thread button { -webkit-user-select: none; user-select: none; }
+/* Car mode also covers custom rows, plugin controls and inputs outside the shared primitives. */
+html[data-car] :is(button,input,textarea,[role=button],[role=menuitem],[role=combobox],[role=checkbox],[role=radio],[role=switch],[role=tab]) {
+  min-height: 60px !important; min-width: 60px !important;
+}
+html[data-car] :is(input,textarea) { font-size: 20px !important; line-height: 28px !important; }
+html[data-car] [role=tablist] { gap: 8px; flex-wrap: wrap; }
+html[data-car] [role=button] > svg { min-width: 22px; min-height: 22px; }
+html[data-car] [data-hk-anim] { animation: none; }
+html[data-car] .hk-thread > [data-row] { width: 100%; max-width: 680px; align-self: center; }
+html[data-car] [data-read-long] { position: sticky; top: 0; z-index: 1; background: hsl(var(--background)); }
 /* Scrollbars: thin and quiet (macOS draws them as overlays while scrolling). */
 * { scrollbar-width: thin; scrollbar-color: hsl(var(--foreground) / 0.22) transparent; }
 ${isDesktop ? 'html { cursor: default; } a, [role="button"], [role="tab"] { cursor: default; }' : '[role="button"]:not([aria-disabled="true"]), [role="tab"], a { cursor: pointer; }'}

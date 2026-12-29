@@ -13,14 +13,14 @@ export const isWebDesktop = typeof window !== 'undefined' && window.matchMedia?.
 const el = (ref: RefObject<unknown>) => ref.current as HTMLElement | null
 
 /** Enter sends, Shift+Enter is a new line, ⌘/Ctrl+Enter also sends; files (images and documents) by paste or drop. */
-export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => void; onAttach: (a: Attached) => void }) {
+export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend?: () => void; onAttach: (a: Attached) => void }) {
   const latest = useRef(opts)
   latest.current = opts
   useEffect(() => {
     const node = el(ref)
     if (!node) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.isComposing || e.shiftKey || e.altKey) return
+      if (!latest.current.onSend || e.key !== 'Enter' || e.isComposing || e.shiftKey || e.altKey) return
       if ((e.target as HTMLElement).tagName !== 'TEXTAREA') return
       e.preventDefault()
       latest.current.onSend()

@@ -1,3 +1,4 @@
+import { useCarMode } from '@/lib/car-mode'
 import { memo, useMemo, type ReactNode } from 'react'
 import { Platform, ScrollView, Text, View, type TextStyle } from 'react-native'
 import { useColorScheme } from 'nativewind'
@@ -24,7 +25,7 @@ type Colors = (typeof THEME)['light'] | (typeof THEME)['dark']
 // Code blocks with highlighting, inline code as a quiet chip, links that open outside, tables like the web.
 // Local files the backend confirmed are links to hermesfile:N (shared/file-refs.ts) and render as file chips.
 class HermesRenderer extends Renderer {
-  constructor(private c: Colors) { super() }
+  constructor(private c: Colors, private body: TextStyle) { super() }
   private k = 0
   private key() { return `hk-md-${this.k++}` }
   code(text: string, language?: string): ReactNode {
@@ -55,7 +56,7 @@ class HermesRenderer extends Renderer {
     // Everything of a cell in one text: code and bold words stay in its lines instead of becoming blocks of their own.
     const cell = (content: ReactNode[], i: number, head: boolean) => (
       <View key={i} style={{ flex: 1, minWidth: CELL_WIDTH, paddingVertical: 6, paddingHorizontal: 8 }}>
-        <Text selectable style={{ ...BODY, ...(head && { fontWeight: '600' }), color: c.foreground }}>{content}</Text>
+        <Text selectable style={{ ...this.body, ...(head && { fontWeight: '600' }), color: c.foreground }}>{content}</Text>
       </View>
     )
     return (
@@ -73,23 +74,23 @@ class HermesRenderer extends Renderer {
 
 // One options object per colour scheme. useMarkdown memoizes styles, parser and tokens on the identity
 // of these objects; building them inline re-parsed every message on every render of the thread.
-const options = (dark: boolean): useMarkdownHookOptions => {
+const options = (dark: boolean, body = BODY): useMarkdownHookOptions => {
   const c = THEME[dark ? 'dark' : 'light']
   return {
     colorScheme: dark ? 'dark' : 'light',
-    renderer: new HermesRenderer(c),
+    renderer: new HermesRenderer(c, body),
     theme: { colors: { text: c.foreground, link: c['primary-text'], code: c.muted, border: c.border } },
     styles: {
-      text: { ...BODY, color: c.foreground },
+      text: { ...body, color: c.foreground },
       paragraph: { marginVertical: isWebDesktop ? 6 : 3, paddingVertical: 0 },
       strong: { fontWeight: '600', fontSize: undefined, lineHeight: undefined },
       link: { color: c['primary-text'], fontSize: undefined, lineHeight: undefined, fontStyle: 'normal', textDecorationLine: 'underline', textDecorationColor: `${c.primary}66` } as TextStyle,
-      codespan: { fontFamily: MONO, fontStyle: 'normal', fontSize: BODY.fontSize * 0.88, backgroundColor: c.muted, color: c.foreground },
+      codespan: { fontFamily: MONO, fontStyle: 'normal', fontSize: body.fontSize * 0.88, backgroundColor: c.muted, color: c.foreground },
       h1: { fontSize: isWebDesktop ? 22 : 20, lineHeight: isWebDesktop ? 30 : 26, fontWeight: '700', color: c.foreground, marginTop: 10, marginBottom: 6 },
       h2: { fontSize: isWebDesktop ? 18 : 18, lineHeight: isWebDesktop ? 26 : 24, fontWeight: '700', color: c.foreground, marginTop: 10, marginBottom: 4 },
       h3: { fontSize: isWebDesktop ? 15 : 16, lineHeight: 22, fontWeight: '600', color: c.foreground, marginTop: 8, marginBottom: 4 },
       blockquote: { borderLeftColor: c.border, borderLeftWidth: 3, paddingLeft: 12, marginVertical: 6 },
-      li: { ...BODY, color: c.foreground },
+      li: { ...body, color: c.foreground },
       // The marker box: a hanging indent like the web UI's 22 px list padding.
       list: { marginLeft: 6, marginRight: 8 },
       hr: { borderBottomWidth: 1, borderColor: c.border, marginVertical: 12 },
@@ -98,13 +99,17 @@ const options = (dark: boolean): useMarkdownHookOptions => {
 }
 const OPTIONS = { light: options(false), dark: options(true) }
 
+const CAR_BODY = { ...SANS, fontSize: 20, lineHeight: 28 }
+const CAR_OPTIONS = { light: options(false, CAR_BODY), dark: options(true, CAR_BODY) }
+
 const NO_FILES: FileInfo[] = []
 
 /** Hermes' replies (GFM) as native text: selectable, theme colours, highlighted code blocks, file chips for `files`. */
 export const Markdown = memo(function Markdown({ text, files = NO_FILES }: { text: string; files?: FileInfo[] }) {
   const { colorScheme } = useColorScheme()
   const source = useMemo(() => (files.length ? linkFileRefs(text, files.map((f) => f.key)) : text), [text, files])
-  const elements = useMarkdown(source, OPTIONS[colorScheme === 'dark' ? 'dark' : 'light'])
+  const styles = useCarMode() ? CAR_OPTIONS : OPTIONS
+  const elements = useMarkdown(source, styles[colorScheme === 'dark' ? 'dark' : 'light'])
   const body = <View>{elements.map((el, i) => <View key={i}>{el}</View>)}</View>
   return files.length ? <MessageFilesContext.Provider value={files}>{body}</MessageFilesContext.Provider> : body
 })

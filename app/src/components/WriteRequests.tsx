@@ -11,7 +11,8 @@ import { useBox } from '@/lib/box-api'
 import { targetName, type Target } from '@/lib/finder'
 import { haptic } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
-import { useStore } from '@/lib/store'
+import { useCarMode } from '@/lib/car-mode'
+import { useCarOffline, useStore } from '@/lib/store'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { actionLabel, answerLater, answerWrite, clearWrites, fieldLabel, loadWrites, useNextWrite, valuesOf, type WriteRequest } from '@/lib/write-requests'
 
@@ -19,7 +20,8 @@ const REFRESH_MS = 6000
 const SIZE = D ? 'sm' : 'default'
 
 export function WriteCard({ request }: { request: WriteRequest }) {
-  const [busy, setBusy] = useState(false)
+  const [sending, setBusy] = useState(false)
+  const busy = useCarOffline() || sending
   const { data: targets } = useBox<{ id: Target; name: string }[]>('toolkit/targets')
   const target = targets?.find((x) => x.id === request.target)
   const who = target ? targetName(target) : request.target === 'ace' ? 'Ace' : t('Ein Agent')
@@ -59,6 +61,7 @@ export function WriteCard({ request }: { request: WriteRequest }) {
 /** Keeps the questions up to date and brings a new one up; closing it leaves it under "Needs you". */
 export function WriteRequestHost() {
   const onBox = useStore((s) => s.auth === 'ok' && s.backend?.install === 'agentbox')
+  const car = useCarMode()
   const request = useNextWrite()
   useEffect(() => {
     if (!onBox) return
@@ -68,7 +71,8 @@ export function WriteRequestHost() {
     load()
     return () => { clearInterval(timer); sub.remove(); clearWrites() }
   }, [onBox])
-  if (!request) return null
+  // In Car mode the inbox presents one request at a time without interrupting dictation.
+  if (!request || car) return null
   const title = <View className="flex-row items-center gap-2"><Icon as={ShieldAlert} size={16} tone="warning-foreground" /><Text className="text-base font-medium leading-none">{t('Darf das passieren?')}</Text></View>
   return (
     <Modal visible transparent animationType="none">

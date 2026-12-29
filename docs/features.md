@@ -4,6 +4,22 @@ What the board, the thread panel, the inbox and the Skills & MCPs library do, in
 every platform (iOS, Android, the browser, the desktop app); platform differences: [app.md](app.md).
 
 
+### Car mode in the browser
+
+Switch on **Car mode** under Settings → General → Appearance. It stays on for this browser
+across accounts. Drivers should interact only while parked. The app does not check vehicle state.
+
+Pick a column to see its cards. The menu on a card includes Move, Snooze and Archive.
+Open More in the header for other tabs, projects and filters. In New chat, tap Dictate, stop,
+review the message and tap Send. More holds the model, label and draft switch. If transcription
+fails, retry it, discard the recording or explicitly send it as audio.
+
+Read aloud plays one finished reply. Tap again to stop. Switching to another reply, starting
+the microphone or hiding the page stops playback. Everyone nearby may hear the reply.
+The browser uses a matching local voice or [speech on the host](configuration.md#local-speech).
+
+### Board
+
 - **Board:** drag & drop between columns on the desktop. On a phone it switches to tabs per column.
 - **Column rules:**
   - Doing: Hermes is running a turn, or an agent the session started is still running: a Paseo agent ("Paseo running (n)"), a Paseo agent whose turn ended but whose background tasks still run ("2 background tasks running", see [below](#linking-agents-to-chats)) or one of Hermes' own subagents / terminal runs ("Agents running (n)").

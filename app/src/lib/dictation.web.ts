@@ -30,13 +30,15 @@ type Session = { rec: Recognizer; onText: (text: string) => void; onEnd: (error?
 
 export function useDictation(): Dictation {
   const [listening, setListening] = useState(false)
+  const generation = useRef(0)
   const session = useRef<Session | null>(null)
-  useEffect(() => () => { const s = session.current; session.current = null; s?.rec.abort() }, [])
+  useEffect(() => () => { generation.current++; const s = session.current; session.current = null; s?.rec.abort() }, [])
 
   return {
     available: !!Recognizer,
     listening,
     async start(onText, onEnd): Promise<DictationStart> {
+      const attempt = ++generation.current
       if (!Recognizer) throw new Error('Speech recognition is not available here')
       // Ask for the microphone first: a refusal here is the user's, an error from the recognizer
       // afterwards means its service is not usable (the composer then records a voice message).
@@ -47,6 +49,7 @@ export function useDictation(): Dictation {
         if (e instanceof Error && /NotAllowed|Permission|denied|Security/i.test(`${e.name} ${e.message}`)) return 'denied'
         throw e
       }
+      if (generation.current !== attempt) return 'denied'
       const rec = new Recognizer()
       rec.lang = navigator.language || speechLang
       rec.continuous = true
@@ -63,7 +66,7 @@ export function useDictation(): Dictation {
         session.current = null
         setListening(false)
         // WebKit may report the error after "end": give it a moment to arrive.
-        setTimeout(() => onEnd(s.error), 100)
+        setTimeout(() => { if (generation.current === attempt) onEnd(s.error) }, 100)
       }
       session.current = s
       setListening(true)
@@ -72,6 +75,7 @@ export function useDictation(): Dictation {
     },
     stop() { session.current?.rec.stop() },
     cancel() {
+      generation.current++
       const s = session.current
       if (!s) return
       session.current = null

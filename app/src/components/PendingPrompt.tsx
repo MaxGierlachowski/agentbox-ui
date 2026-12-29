@@ -6,12 +6,37 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
-import { respond } from '@/lib/store'
+import { useCarMode } from '@/lib/car-mode'
+import { respond, useCarOffline } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { isWebDesktop } from '@/lib/web-input'
 import { BUTTON_ICON } from '@/components/ui/button'
+
+// Keep the current request in place through live inserts. A resolution never puts another
+// permission under the same finger, even if a second tap arrives after the network round trip.
+export function useRequests(scope: string, entries: { key: string; content: React.ReactNode }[]) {
+  const car = useCarMode()
+  const [selection, select] = useState<{ scope: string; key: string }>()
+  const selected = selection?.scope === scope ? selection.key : entries[0]?.key
+  useEffect(() => {
+    if (car && selected && selection?.scope !== scope) select({ scope, key: selected })
+  }, [car, selected, scope, selection])
+  const index = entries.findIndex((entry) => entry.key === selected)
+  if (!car) return <>{entries.map((entry) => entry.content)}</>
+  if (!entries.length) return null
+  return (
+    <View className="gap-3">
+      {entries[index]?.content ?? <Text accessibilityLiveRegion="polite">{t('Anfrage abgeschlossen')}</Text>}
+      {(entries.length > 1 || index < 0) && (
+        <Button variant="outline" onPress={() => select({ scope, key: entries[(index + 1) % entries.length].key })}>
+          <Text>{t('Nächste Anfrage')}</Text>
+        </Button>
+      )}
+    </View>
+  )
+}
 
 const D = isWebDesktop
 const SIZE = D ? 'sm' : 'default'
@@ -29,8 +54,9 @@ function Countdown({ p }: { p: P }) {
 }
 
 function Shell({ p, children }: { p: P; children: React.ReactNode }) {
+  const car = useCarMode()
   return (
-    <View className={cn('rounded-lg border border-warning/40 border-l-[3px] border-l-warning bg-warning/5 p-3', D ? 'gap-2.5' : 'gap-3')}>
+    <View className={cn('rounded-lg border border-warning/40 bg-warning/5 p-3', !car && 'border-l-[3px] border-l-warning', D ? 'gap-2.5' : 'gap-3')}>
       <View className="flex-row items-center gap-1.5">
         <Icon as={p.kind === 'approval' ? ShieldAlert : CircleHelp} size={14} tone="warning-foreground" />
         <Text className="text-xs font-semibold uppercase tracking-wide text-warning-foreground">{p.kind === 'approval' ? t('Freigabe nötig') : t('Rückfrage von Ace')}</Text>
@@ -43,20 +69,42 @@ function Shell({ p, children }: { p: P; children: React.ReactNode }) {
 
 /** An open Hermes approval or clarify prompt, answerable in place (thread and inbox). */
 export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; prompt: P }) {
-  const [busy, setBusy] = useState(false)
+  const car = useCarMode()
+  const offline = useCarOffline()
+  const [sending, setBusy] = useState(false)
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!car || !p.timeoutS) return
+    const timer = setTimeout(() => setNow(Date.now()), Math.max(0, p.at + p.timeoutS * 1000 - Date.now()))
+    return () => clearTimeout(timer)
+  }, [car, p.at, p.timeoutS])
+  const busy = sending || offline || (car && !!p.timeoutS && now >= p.at + p.timeoutS * 1000)
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<string[]>([])
   const send = async (body: { choice?: string; answer?: string; answers?: string[] }) => {
+    if (busy) return
     haptic('success'); setBusy(true)
     await respond(sessionId, { promptId: p.promptId, ...body })
     setBusy(false)
   }
   if (p.kind === 'approval') {
+    const broader = p.choices.filter((choice) => choice !== 'once' && choice !== 'deny')
     return (
       <Shell p={p}>
         {!!p.description && <Text className={BODY}>{p.description}</Text>}
         {!!p.command && <Text selectable className="rounded-md border border-border bg-background/80 p-2 font-mono text-xs">{p.command}</Text>}
-        {/* Desktop: the buttons in one row like the web UI; phone: stacked full-width touch targets. */}
+        {car ? <>
+          <View className="flex-row flex-wrap gap-3">
+            {p.choices.includes('once') && <Button className="grow" disabled={busy} onPress={() => send({ choice: 'once' })}><Text>{t('Einmal erlauben')}</Text></Button>}
+            {p.choices.includes('deny') && <Button className="grow" variant="destructive" disabled={busy} onPress={() => send({ choice: 'deny' })}><Text>{t('Ablehnen')}</Text></Button>}
+          </View>
+          {broader.length > 0 && <View className="mt-2 gap-2 border-t border-border pt-3">
+            <Text className="font-semibold">{t('Weitere Berechtigungen')}</Text>
+            <View className="flex-row flex-wrap gap-3">
+              {broader.map((choice) => <Button key={choice} variant="outline" disabled={busy} onPress={() => send({ choice })}><Text>{APPROVAL_LABEL[choice] || choice}</Text></Button>)}
+            </View>
+          </View>}
+        </> : (
         <View className={isWebDesktop ? 'flex-row flex-wrap items-center gap-2' : 'gap-3'}>
           {p.choices.filter((c) => c !== 'deny').map((c, i) => (
             <Button key={c} size={SIZE} variant={i === 0 ? 'default' : 'outline'} disabled={busy} onPress={() => send({ choice: c })}>
@@ -68,7 +116,7 @@ export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; pro
               <Icon as={X} size={BUTTON_ICON - 2} tone="destructive" /><Text className="text-destructive">{t('Ablehnen')}</Text>
             </Button>
           )}
-        </View>
+        </View>)}
       </Shell>
     )
   }
@@ -92,7 +140,7 @@ export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; pro
         </View>
       ) : (
         // Desktop: the answers as a row of small buttons like the web UI; phones: stacked touch targets.
-        <View className={D ? 'flex-row flex-wrap gap-1.5' : 'gap-2'}>
+        <View className={car ? 'flex-row flex-wrap gap-2' : D ? 'flex-row flex-wrap gap-1.5' : 'gap-2'}>
           {choices.map((c) => (
             <Button key={c.raw} size={SIZE} variant={c.recommended ? 'default' : 'outline'} disabled={busy} className={D ? undefined : 'justify-start'} onPress={() => send({ answer: c.label })}><Text>{c.label}</Text></Button>
           ))}

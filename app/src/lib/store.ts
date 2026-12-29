@@ -21,9 +21,10 @@ import { disableWebPush } from './pwa'
 import { emitLibraryEvent } from './library-events'
 import { emitArtifactsEvent } from './artifacts-events'
 import { mergeWindow, oldestId, prependPage } from './thread-window'
+import { carMode, useCarMode } from './car-mode'
 import { DEFAULT_HEARTBEAT_MS, isQuiet, newerBuild, ResyncGate, type Hello } from '@shared/live-stream'
 import { handledBuild, markBuildHandled, reloadPage, runningBuild, servesThisUi } from './ui-build'
-import { unsentState } from './unsent'
+import { claimNewChatDraft, unsentState } from './unsent'
 import { perfStart } from './perf'
 import { reuse } from './reuse'
 
@@ -209,6 +210,13 @@ export function toastAction(text: string, kind: 'info' | 'error' | 'success', ac
 }
 export const dismissToast = (id?: number) => set((s) => ({ toasts: id == null ? [] : s.toasts.filter((x) => x.id !== id) }))
 
+const disconnected = (state: State) => state.auth !== 'ok' || !state.live
+export const carOffline = () => carMode() && disconnected(state)
+export function useCarOffline() {
+  const car = useCarMode()
+  return useStore((state) => car && disconnected(state))
+}
+
 const handle = (err: unknown, quiet = false) => {
   if (err instanceof Superseded) return
   // Served by the backend: not signed in (any more) → the sign-in on the pairing screen.
@@ -276,6 +284,7 @@ async function enter(target: Target, name?: string) {
 
 /** The account's project and label filter, and its board as it was last seen. */
 function show(id: string) {
+  claimNewChatDraft(id)
   setCacheSpace(id)
   const place = readCache<Pick<State, 'project' | 'labelFilter'>>('place')
   // Only a box serves its page behind its own login (`proxy`).
@@ -458,7 +467,7 @@ export async function exitDemo() {
 
 /** What may stay in a browser after signing out: how the app looks, and the accounts of other boxes. Everything else
  *  the app keeps is the box's, so a new key goes unless it is named here. */
-const STAYS = ['hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hermes-ui.target', 'hermes-ui.accounts']
+const STAYS = ['hk_car_mode', 'hk_car_speech_host', 'hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hermes-ui.target', 'hermes-ui.accounts']
 
 /** Ends this browser's session on the box that serves the page; nothing of the box stays behind in the browser. */
 export async function signOut() {
@@ -545,6 +554,7 @@ export async function loadMore() {
 // otherwise the first one with cards (Doing, Waiting, New, Done).
 function pickColumn(sessions: Session[]) {
   if (columnChosen) return
+  if (carMode()) { set({ column: 'waiting' }); return }
   const attention = sessions.some((s) => s.column === 'waiting' && s.pending?.length)
   const first = attention ? 'waiting' : (['doing', 'waiting', 'new', 'done'] as Column[]).find((c) => sessions.some((s) => s.column === c))
   if (first) set({ column: first })
@@ -672,9 +682,13 @@ function remove(id: string) {
     delete sessions[id]
     const items = { ...st.quick.items }
     delete items[id]
+    const cards = { ...st.quick.cards }
+    delete cards[id]
+    const elsewhere = { ...st.elsewhere }
+    delete elsewhere[id]
     const archived = { ...st.boardArchive.items }
     delete archived[id]
-    return { sessions, quick: { ...st.quick, items }, boardArchive: { ...st.boardArchive, items: archived } }
+    return { sessions, elsewhere, quick: { ...st.quick, items, cards }, boardArchive: { ...st.boardArchive, items: archived } }
   })
   persistBoard()
 }
@@ -827,10 +841,17 @@ export async function refreshThread(id: string, quiet = false, around?: number) 
     const { session, messages, hasMore } = await track(deadline(api<{ session: Session; messages: ThreadMessage[]; hasMore?: boolean }>(`/api/sessions/${encodeURIComponent(id)}${q}`)), quiet)
     upsert(session)
     applyWindow(id, messages, !!hasMore)
+    return true
   } catch (err) {
     // Another thread opened meanwhile: its own request ends its spinner (openThread reset it if cached).
     if (state.openId === id) set({ loadingThread: false })
+    if (carMode() && err instanceof ApiError && err.status === 404) {
+      // A deleted thread has no permissions left to revalidate.
+      remove(id)
+      return true
+    }
     handle(err, true)
+    return false
   }
 }
 
@@ -869,6 +890,7 @@ const e2eTest = __DEV__ && process.env.EXPO_PUBLIC_E2E_TEST === '1'
 const messageKind = (msg: OutgoingMessage) => ({ voice: !!msg.audio, images: msg.images.length, files: msg.files?.length ?? 0, demo: state.demo })
 
 export async function createChat(msg: OutgoingMessage) {
+  if (carOffline()) throw new Error(t('Offline'))
   const body = { project: state.project, ...msg }
   const { session } = await api<{ session: Session }>('/api/sessions', { method: 'POST', json: e2eTest ? { ...body, test: true } : body, timeoutMs: 120_000 })
   upsert(session)
@@ -878,6 +900,7 @@ export async function createChat(msg: OutgoingMessage) {
 }
 
 export async function sendMessage(id: string, msg: OutgoingMessage) {
+  if (carOffline()) return null
   let res: { session: Session; messages?: ThreadMessage[]; hasMore?: boolean; voice?: { transcribed: boolean; error?: string } }
   try {
     // A voice message is transcribed before it is sent: give Hermes' speech-to-text time.
@@ -929,6 +952,7 @@ export async function sendItemChat(plugin: string, item: string, msg: OutgoingMe
 }
 
 export async function respond(id: string, body: { promptId: string; choice?: string; answer?: string; answers?: string[] }) {
+  if (carOffline()) return false
   try {
     const res = await api<{ session: Session }>(`/api/sessions/${encodeURIComponent(id)}/respond`, { method: 'POST', json: body })
     if (res.session) upsert(res.session)
@@ -938,10 +962,12 @@ export async function respond(id: string, body: { promptId: string; choice?: str
 }
 
 export async function interrupt(id: string) {
+  if (carOffline()) return
   try { await api(`/api/sessions/${encodeURIComponent(id)}/interrupt`, { method: 'POST' }); toast(t('Stopp gesendet')) } catch (err) { handle(err) }
 }
 
 export async function setColumn(id: string, column: Column | 'auto') {
+  if (carOffline()) return
   try {
     const res = await api<{ session: Session | null; removed?: string; replaced?: string }>(`/api/sessions/${encodeURIComponent(id)}/column`, { method: 'POST', json: { column } })
     if (res.removed || res.replaced) remove((res.removed || res.replaced)!)
@@ -1157,7 +1183,8 @@ export async function loadInbox(quiet = false) {
     for (const x of [...r.open, ...r.items]) if (x.quick) markQuick(x.sessionId)
     set((st) => ({ inbox: reuse(st.inbox, { open: r.open, items: r.items, unread: r.unread, agentSources: r.agentSources ?? [], loaded: true }) }))
     persistInbox()
-  } catch (err) { handle(err, true) }
+    return true
+  } catch (err) { handle(err, true); return false }
 }
 /** Hermes Kanban counts for the Heute view; silent on any failure (older backend, CLI off: stays null). */
 export async function loadKanbanStats() {
@@ -1190,6 +1217,7 @@ export async function askAgain(itemId: string) {
 }
 /** Answers an agent's permission (a plugin's agent source, from the inbox). */
 export async function respondAgentPermission(agentId: string, requestId: string, decision: 'allow' | 'deny', message?: string) {
+  if (carOffline()) return false
   try {
     await api(`/api/agents/${encodeURIComponent(agentId)}/permissions/${encodeURIComponent(requestId)}`, { method: 'POST', json: { decision, ...(message ? { message } : {}) } })
     toast(decision === 'allow' ? t('Agent-Freigabe erteilt') : t('Agent-Freigabe abgelehnt'), 'success')
@@ -1234,6 +1262,7 @@ export function connectEvents() {
   // A reopened stream catches up; a hello with a new boot id too, unless that stream's open already did.
   const gate = new ResyncGate()
   lastEventAt = Date.now()
+  let connection = 0
   stopStream = b.events('/api/events', (name, data) => {
     lastEventAt = Date.now()
     let d: any
@@ -1334,28 +1363,47 @@ export function connectEvents() {
         break
     }
   }, (open) => {
-    set({ live: open })
+    const attempt = ++connection
+    if (open && carMode() && !state.demo) {
+      // An open stream alone cannot establish that a cached permission is still valid.
+      const current = stopStream
+      const valid = () => current === stopStream && attempt === connection && state.auth === 'ok'
+      const recheck = async (retries: number) => {
+        if (!valid()) return
+        const fresh = await resync()
+        if (!valid()) return
+        if (fresh) set({ live: true })
+        else if (retries > 0) setTimeout(() => recheck(retries - 1), 3000)
+      }
+      recheck(2)
+    } else set({ live: open })
     if (open) lastEventAt = Date.now()
     // After a reconnect: catch up on what the stream missed.
-    if (open && gate.open()) resync()
+    if (open && gate.open() && !carMode()) resync()
   })
 }
 
 // Board, inbox, Chat tab, plugins, projects and the open thread from scratch, quietly (the header shows the
 // connection state). Coalesced: a trigger during a run queues exactly one more run.
-let resyncing: Promise<void> | null = null
+let resyncing: Promise<boolean> | null = null
 let resyncAgain = false
-export function resync(): Promise<void> {
+export function resync(): Promise<boolean> {
   // A missed `reload final` would leave a finished reply "streaming"; the thread refetch has the full text.
   set({ streaming: null })
   if (resyncing) { resyncAgain = true; return resyncing }
   resyncing = (async () => {
+    let fresh = false
     do {
       resyncAgain = false
       const id = state.openId
       for (const p of state.plugins) bumpPlugin(p.id)
-      await Promise.all([loadSessions(false, false, true), loadInbox(true), loadQuick(true), loadPlugins(), loadPlaces(), id ? refreshThread(id, true) : null, state.showBoardArchived ? loadBoardArchive(true) : null])
+      const [board, inbox, thread] = await Promise.all([
+        loadSessions(false, false, true), loadInbox(true), id ? refreshThread(id, true) : true,
+        loadQuick(true), loadPlugins(), loadPlaces(), state.showBoardArchived ? loadBoardArchive(true) : null,
+      ])
+      fresh = board && inbox && (thread || state.openId !== id)
     } while (resyncAgain && state.auth === 'ok')
+    return fresh
   })().finally(() => { resyncing = null })
   return resyncing
 }

@@ -110,6 +110,7 @@ export function loadConfig(argv = []) {
     port: Number(get('AGENTBOX_UI_PORT', 'port', 8787)),
     dataDir,
     hermesHome,
+    speech: get('AGENTBOX_UI_SPEECH', 'speech', ''),
     lang: get('AGENTBOX_UI_LANG', 'lang', 'en'),
     // Extra directories whose images transcripts may show (path-delimiter separated, e.g. "~/Pictures:~/notes").
     // Always allowed: Hermes' image cache, plus what a plugin's agent source adds (ADR 0033).

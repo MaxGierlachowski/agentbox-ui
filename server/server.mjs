@@ -30,6 +30,8 @@ import { Devices, DeviceConnections } from './src/devices.mjs';
 import { createImageResolver, real, sendFile } from './src/local-files.mjs';
 import { mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
+import { speechChunks, speechLanguage } from '../shared/speech.ts';
+import { synthesize } from './src/speech.mjs';
 import { fileRefKeys } from '../shared/file-refs.ts';
 import { extractUpdates, splitContext, stripUpdates, wrapContext } from '../shared/item-chat.ts';
 import { ArtifactIndex, KINDS as ARTIFACT_KINDS, deliveredFiles, toolFiles } from './src/artifacts.mjs';
@@ -3819,6 +3821,30 @@ const server = http.createServer(async (req, res) => {
       // A post of the system bot the user replied to: its message opens the thread.
       if (quick.get(id)?.author === BOT_ACTOR && !page.hasMore) page.messages.unshift(botThreadMessage(quick.get(id)));
       return send(res, 200, { session: card, ...page });
+    }
+
+    // Resolve a saved, visible reply through the same session and projection as the transcript.
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/speech$/)) && req.method === 'POST') {
+      if (toolToken || foreignOrigin(req, auth)) return send(res, 403, { error: 'forbidden' });
+      const id = decodeURIComponent(m[1]);
+      const { message, chunk, language } = await readJson(req);
+      if (!Number.isSafeInteger(message) || message < 1 || !Number.isSafeInteger(chunk) || chunk < 0) return send(res, 400, { error: 'invalid excerpt' });
+      if (!cardById(id)) return send(res, 404, { error: 'not found' });
+      const reply = threadMessagesPage(id, { beforeId: message + 1, limit: 1 }).messages.find((row) => row.id === message && row.role === 'assistant');
+      const parts = reply && speechChunks(reply.text);
+      if (!parts?.[chunk]) return send(res, 404, { error: 'not found' });
+      if (!cfg.speech) return send(res, 503, { error: 'no local speech engine' });
+      const controller = new AbortController();
+      res.once('close', () => controller.abort());
+      try {
+        const lang = speechLanguage(parts.join(' '), language === 'de' ? 'de' : 'en');
+        const audio = await synthesize(cfg.speech, lang, parts[chunk], controller.signal);
+        res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'private, no-store' });
+        return res.end(audio);
+      } catch {
+        if (!res.destroyed) return send(res, 502, { error: 'local speech failed' });
+        return;
+      }
     }
 
     // Older messages, paged backwards from `before` (a message id already on the client). The newest

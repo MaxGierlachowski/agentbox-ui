@@ -14,6 +14,17 @@ const drafts = new Map<string, string>()
 const composers = new Map<number, Composer>()
 let nextId = 0
 
+export const newChatKey = (account: string | null) => 'new-chat:' + (account ?? 'demo')
+
+/** A browser updating from a build with one new-chat draft restores it to its first account. */
+export function claimNewChatDraft(account: string) {
+  const legacy = drafts.get('new-chat')
+  if (!legacy) return
+  const key = newChatKey(account)
+  if (!drafts.has(key)) drafts.set(key, legacy)
+  drafts.delete('new-chat')
+}
+
 export const draftText = (key: string) => drafts.get(key)
 export function setDraft(key: string, text: string) {
   if (text) drafts.set(key, text)

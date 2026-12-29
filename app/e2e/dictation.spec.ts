@@ -5,67 +5,9 @@
 // dictating at 1440×900 and 390×844: $SHOTS_DIR/<project>-<size>-dictation.png.
 import { expect, test, type Page } from '@playwright/test'
 
+import { fakeSpeech, speak } from './fake-speech'
+
 const SHOTS = process.env.SHOTS_DIR
-
-type Speak = { results: [string, boolean][] }
-
-async function fakeSpeech(page: Page, mode: 'works' | 'refused' | 'silent' | 'aborted' | 'missing') {
-  await page.addInitScript((mode) => {
-    const w = window as unknown as Record<string, unknown>
-    // A microphone and a recorder that need no audio device (WebKit's test build has none).
-    const stream = { getTracks: () => [{ stop() {} }] }
-    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => stream } })
-    class FakeMediaRecorder {
-      static isTypeSupported = (type: string) => type.startsWith('audio/webm')
-      state = 'inactive'
-      mimeType = 'audio/webm'
-      ondataavailable: ((e: unknown) => void) | null = null
-      onstop: (() => void) | null = null
-      onerror: ((e: unknown) => void) | null = null
-      timer: ReturnType<typeof setInterval> | undefined
-      chunk() { this.ondataavailable?.({ data: new Blob([new Uint8Array(2000)], { type: 'audio/webm' }) }) }
-      start() { this.state = 'recording'; this.timer = setInterval(() => this.chunk(), 250) }
-      stop() {
-        clearInterval(this.timer)
-        this.state = 'inactive'
-        this.chunk()
-        this.onstop?.()
-      }
-    }
-    w.MediaRecorder = FakeMediaRecorder
-    delete w.SpeechRecognition
-    delete w.webkitSpeechRecognition
-    if (mode === 'missing') return
-    class FakeRecognizer {
-      lang = ''
-      continuous = false
-      interimResults = false
-      onresult: ((e: unknown) => void) | null = null
-      onerror: ((e: unknown) => void) | null = null
-      onend: (() => void) | null = null
-      start() {
-        w.__recognizer = this
-        w.__starts = ((w.__starts as number) || 0) + 1
-        if (mode === 'refused') setTimeout(() => { this.onerror?.({ error: 'service-not-allowed' }); this.onend?.() }, 50)
-        // The macOS WebView: ends right away, without an error.
-        if (mode === 'silent') setTimeout(() => this.onend?.(), 50)
-        // Or reports it as aborted.
-        if (mode === 'aborted') setTimeout(() => { this.onerror?.({ error: 'aborted' }); this.onend?.() }, 50)
-      }
-      // The browser's results list: every part of the session, each with its best alternative.
-      speak({ results }: Speak) {
-        const list = results.map(([transcript, isFinal]) => Object.assign([{ transcript }], { isFinal }))
-        this.onresult?.({ results: list, resultIndex: 0 })
-      }
-      stop() { setTimeout(() => this.onend?.(), 20) }
-      abort() { this.onend?.() }
-    }
-    w.webkitSpeechRecognition = FakeRecognizer
-  }, mode)
-}
-
-const speak = (page: Page, results: [string, boolean][]) =>
-  page.evaluate((results) => (window as unknown as { __recognizer: { speak(s: Speak): void } }).__recognizer.speak({ results }), results)
 
 async function openThread(page: Page) {
   await page.goto('/demo?thread=demo-files')
@@ -151,4 +93,78 @@ test('phone: the pill keeps the field visible and fills it while dictating', asy
   await page.getByLabel('Diktat beenden').filter({ visible: true }).tap()
   await expect(field(page)).toBeEditable()
   await ctx.close()
+})
+
+test('car mode keeps a long take editable and waits for an explicit send', async ({ page }) => {
+  await page.setViewportSize({ width: 773, height: 601 })
+  await fakeSpeech(page, 'works')
+  await page.addInitScript(() => localStorage.setItem('hk_car_mode', '1'))
+  await page.goto('/demo?places=1&dialog=new-chat')
+  const dictate = page.getByRole('button', { name: 'Diktieren', exact: true })
+  const send = page.getByRole('button', { name: 'Senden', exact: true })
+  await expect(dictate).toBeVisible()
+  await expect(field(page)).not.toBeFocused()
+  await expect(send).toBeDisabled()
+  const bounds = await dictate.boundingBox()
+  expect(bounds?.height).toBe(96)
+  expect((await send.boundingBox())?.y).toBe((bounds?.y ?? 0) + 108)
+  await field(page).fill('Bitte')
+  await dictate.click()
+  const stop = page.getByRole('button', { name: 'Diktat beenden' })
+  await expect(stop).toBeVisible()
+  expect(await stop.boundingBox()).toEqual(bounds)
+  await expect(send).toBeDisabled()
+  await expect(page.getByTestId('chat-project')).toBeDisabled()
+  const spoken = 'den Bericht prüfen und die wichtigsten Änderungen zusammenfassen. '.repeat(12).trim()
+  await speak(page, [[spoken, false]])
+  await expect(field(page)).toHaveValue('Bitte ' + spoken)
+  const hidden = () => field(page).evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop)
+  await expect.poll(hidden).toBeLessThan(2)
+  await stop.click()
+  await expect(field(page)).toBeEditable()
+  await expect.poll(hidden).toBeLessThan(2)
+  await field(page).fill('Bericht prüfen')
+  await field(page).press('Enter')
+  await expect(field(page)).toBeEditable()
+  await send.click()
+  await expect(page.getByText('Bericht prüfen', { exact: true }).last()).toBeVisible()
+})
+
+test('car mode closes during final transcription without replacing the draft', async ({ page }) => {
+  await page.setViewportSize({ width: 773, height: 601 })
+  await fakeSpeech(page, 'missing')
+  await page.addInitScript(() => {
+    localStorage.setItem('hk_car_mode', '1')
+    const read = FileReader.prototype.readAsDataURL
+    FileReader.prototype.readAsDataURL = function (blob) {
+      if (!blob.type.startsWith('audio/')) return read.call(this, blob)
+      window.addEventListener('finishTake', () => read.call(this, blob), { once: true })
+    }
+  })
+  await page.goto('/demo?dialog=new-chat')
+  await field(page).fill('Entwurf')
+  await page.getByRole('button', { name: 'Diktieren' }).click()
+  await page.getByRole('button', { name: 'Diktat beenden' }).click()
+  await expect(page.getByRole('button', { name: 'Wird transkribiert …' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Senden' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Schließen' }).click()
+  await page.getByRole('button', { name: 'Neuer Chat' }).click()
+  await page.evaluate(() => window.dispatchEvent(new Event('finishTake')))
+  await expect(field(page)).toHaveValue('Entwurf')
+  await page.getByRole('button', { name: 'Schließen' }).click()
+  await page.getByRole('button', { name: 'Neuer Chat' }).click()
+  await expect(field(page)).toHaveValue('Entwurf')
+})
+
+test('ordinary chat can stop server dictation after switching tabs', async ({ page }) => {
+  await fakeSpeech(page, 'missing')
+  await page.goto('/demo?tab=chat')
+  await page.getByLabel('Diktieren').click()
+  await expect(page.getByLabel('Diktat beenden')).toBeVisible()
+  await page.getByTestId('tab-board').click()
+  await expect(field(page)).toHaveCount(0)
+  await page.getByTestId('tab-chat').click()
+  await page.getByLabel('Diktat beenden').click()
+  await expect(field(page)).toBeEditable()
+  await expect(field(page)).toHaveValue(HEARD)
 })

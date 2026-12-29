@@ -1,3 +1,5 @@
+import { useCarMode } from '@/lib/car-mode'
+import { CarHeader } from '@/components/CarHeader'
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Pressable, RefreshControl, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Pager, type PagerHandle } from '@/components/Pager'
@@ -13,7 +15,7 @@ import { Text } from '@/components/ui/text'
 import { AceWaiting } from '@/components/ace/AceWaiting'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
-import { TabArea, TabPage } from '@/components/ui/page'
+import { TabArea, TabPage, usePage } from '@/components/ui/page'
 import { ArtifactsTab } from '@/components/artifacts/Artifacts'
 import { SetupCards } from '@/components/setup/SetupCards'
 import { SessionCard } from '@/components/SessionCard'
@@ -41,7 +43,7 @@ import { OtherAccounts } from '@/components/settings/AccountsSection'
 import { DesktopHome } from '@/components/desktop/DesktopHome'
 import { Tour } from '@/components/Tour'
 import { tourTarget } from '@/lib/tour'
-import { BoardBar, BoardColumns } from '@/components/desktop/BoardColumns'
+import { BoardBar, BoardColumns, cardMenu } from '@/components/desktop/BoardColumns'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
@@ -94,14 +96,19 @@ function Header() {
 const BOARD_TABS = COLUMNS.map((c) => ({ id: c.id, label: c.label, dot: COLUMN_COLOR[c.id] }))
 
 /** One column: its own list, own scroll position and pull to refresh. Done starts with "Archive all" (ADR 0028). */
-const ColumnPage = memo(function ColumnPage({ list, done, setup }: { list: Session[]; done?: boolean; setup?: SetupId[] }) {
+const ColumnPage = memo(function ColumnPage({ list, done, setup, selected }: { selected?: string; list: Session[]; done?: boolean; setup?: SetupId[] }) {
+  const car = useCarMode()
+  const columns = usePage().width >= 1200 && car ? 2 : 1
   const [refreshing, setRefreshing] = useState(false)
   return (
     <FlashList
+      key={columns}
+      numColumns={columns}
       data={list}
       keyExtractor={sessionKey}
       contentContainerStyle={COLUMN_CONTENT}
       ItemSeparatorComponent={Gap}
+      extraData={selected}
       renderItem={renderCard}
       ListHeaderComponent={done ? <DoneHeader list={list} /> : setup?.length ? <SetupCards ids={setup} className={list.length ? 'px-4 pb-2.5' : 'px-4'} /> : undefined}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadSessions(); setRefreshing(false) }} />}
@@ -120,9 +127,10 @@ const sessionKey = (s: Session) => s.id
 const ColumnCard = memo(function ColumnCard({ s }: { s: Session }) {
   const open = useCallback(() => showThread(s.id), [s.id])
   const actions = useCallback(() => { prefetchThread(s.id); openItemActions(s) }, [s])
-  return <View className="px-4"><SessionCard s={s} onPress={open} onLongPress={actions} /></View>
+  return <View className="px-4"><SessionCard s={s} onPress={open} onLongPress={actions} onMenu={(left, top) => cardMenu(s, { x: left, y: top })} /></View>
 })
-const renderCard = ({ item }: { item: Session }) => <ColumnCard s={item} />
+const renderCard = ({ item, extraData }: { item: Session; extraData?: string }) =>
+  extraData === item.id ? <View className="rounded-xl border border-primary"><ColumnCard s={item} /></View> : <ColumnCard s={item} />
 function DoneHeader({ list }: { list: Session[] }) {
   const cards = archivable(list)
   if (!cards.length) return null
@@ -142,8 +150,9 @@ const TwoColumnBoard = memo(function TwoColumnBoard() {
 })
 
 /** The board on a phone: the four columns as a horizontal pager (swipe with snap), tabs in sync. */
-const Board = memo(function Board() {
+const Board = memo(function Board({ selected }: { selected?: string }) {
   const sessions = useStore((s) => s.sessions)
+  const car = useCarMode()
   const column = useStore((s) => s.column)
   const index = Math.max(0, COLUMNS.findIndex((c) => c.id === column))
   const pager = useRef<PagerHandle>(null)
@@ -174,7 +183,7 @@ const Board = memo(function Board() {
   return (
     <View className="flex-1" testID="board-pager">
       <ColumnTabs columns={BOARD_TABS} counts={tabCounts} pending={pending} page={shown} progress={progress} onPick={(i) => { haptic('select'); pager.current?.setPage(i) }} />
-      <LabelFilterBar className="border-b border-border" />
+      {!car && <LabelFilterBar className="border-b border-border" />}
       <Pager
         ref={pager}
         initialPage={index}
@@ -188,7 +197,7 @@ const Board = memo(function Board() {
           setPrefs({ column: COLUMNS[i].id })
         }}
       >
-        {COLUMNS.map((c) => <View key={c.id} collapsable={false} className="flex-1"><ColumnPage list={lists[c.id]} done={c.id === 'done'} setup={c.id === 'new' ? setup : undefined} /></View>)}
+        {COLUMNS.map((c) => <View key={c.id} collapsable={false} className="flex-1"><ColumnPage selected={selected} list={lists[c.id]} done={c.id === 'done'} setup={c.id === 'new' ? setup : undefined} /></View>)}
       </Pager>
     </View>
   )
@@ -272,6 +281,7 @@ function useSeenTabs(tab: Tab) {
 }
 
 export default function Home() {
+  const car = useCarMode()
   const auth = useStore((s) => s.auth)
   // Another account starts with fresh screens: their loaded lists and filters belong to the one before.
   const account = useStore((s) => s.account)
@@ -288,7 +298,7 @@ export default function Home() {
   if (layout === 'desktop' && content) {
     return (
       <View className="flex-1 bg-background">
-        <View className="min-h-0 flex-1"><DesktopHome key={account} /></View>
+        <View className="min-h-0 flex-1"><DesktopHome key={account} carBoard={car ? (selected) => <Board selected={selected} /> : undefined} /></View>
         <UpdateBanner bottom={insets.bottom} />
       </View>
     )
@@ -305,7 +315,7 @@ export default function Home() {
   }
   return (
     <View className="flex-1 bg-background">
-      <Header />
+      {car ? <CarHeader /> : <Header />}
       <SyncBar />
       <OfflineBanner />
       <NoAiBanner />
@@ -314,7 +324,7 @@ export default function Home() {
         // at idle priority and paused (<Activity> in TabPage); its effects (the library loads its data) start
         // when it is first shown. Plugin tabs mount on their first visit.
         <TabArea key={account}>
-          <TabPage id="board" hidden={tab !== 'board'}>{layout === 'tablet' ? <TwoColumnBoard /> : <Board />}</TabPage>
+          <TabPage id="board" hidden={tab !== 'board'}>{!car && layout === 'tablet' ? <TwoColumnBoard /> : <Board />}</TabPage>
           {/* The Chat tab (ADR 0022): its threads open as screens (/thread/<id>), full screen like any chat. */}
           <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>
           <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>
@@ -324,13 +334,13 @@ export default function Home() {
       ) : auth === 'connecting' ? (
         <AceWaiting label={t('Verbinde mit deiner Agentbox …')} />
       ) : <Offline />}
-      {content && tab === 'board' && (
+      {!car && content && tab === 'board' && (
         <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 + updateBanner }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
           <Icon as={Plus} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text>
         </Button>
       )}
       <UpdateBanner />
-      <BottomBar />
+      {!car && <BottomBar />}
       {content && <Tour />}
     </View>
   )

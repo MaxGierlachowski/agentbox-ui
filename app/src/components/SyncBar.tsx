@@ -5,7 +5,7 @@ import { CloudOff } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Button } from '@/components/ui/button'
-import { bootstrap, useStore } from '@/lib/store'
+import { bootstrap, connectEvents, useCarOffline, useStore } from '@/lib/store'
 import { t } from '@/lib/i18n'
 
 /**
@@ -46,13 +46,14 @@ export function OfflineBanner() {
   const auth = useStore((s) => s.auth)
   const at = useStore((s) => s.boardAt)
   const hydrated = useStore((s) => s.hydrated)
-  if (auth !== 'offline' || !hydrated) return null
+  const offline = useCarOffline()
+  if (!(offline && at) && (auth !== 'offline' || !hydrated)) return null
   const when = at ? new Date(at).toLocaleString(undefined, { dateStyle: new Date(at).toDateString() === new Date().toDateString() ? undefined : 'short', timeStyle: 'short' }) : ''
   return (
     <View className="flex-row items-center gap-2 border-b border-border bg-muted/60 py-1.5 pl-4 pr-2">
       <Icon as={CloudOff} size={15} tone="muted-foreground" />
       <Text className="flex-1 text-dense text-muted-foreground" numberOfLines={1}>{t('Offline, Stand von {when}', { when })}</Text>
-      <Button variant="ghost" size="sm" onPress={() => bootstrap()}><Text className="text-dense">{t('Erneut verbinden')}</Text></Button>
+      <Button variant="ghost" size="sm" onPress={() => auth === 'ok' ? connectEvents() : bootstrap()}><Text className="text-dense">{t('Erneut verbinden')}</Text></Button>
     </View>
   )
 }

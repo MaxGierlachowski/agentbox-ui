@@ -6,7 +6,7 @@ import type { Upload } from '@shared/types'
 import type { Attached } from './attachments'
 
 export type DroppedImage = { uri: string; upload: Upload }
-export function useComposerKeys(_ref: RefObject<unknown>, _opts: { onSend: () => void; onAttach: (a: Attached) => void }) {}
+export function useComposerKeys(_ref: RefObject<unknown>, _opts: { onSend?: () => void; onAttach: (a: Attached) => void }) {}
 export function useCardDrag(_ref: RefObject<unknown>, _id: string, _onContextMenu?: (at: { x: number; y: number }) => void, _mime?: string) {}
 export function useColumnDrop(_ref: RefObject<unknown>, _onDrop: (id: string) => void, _mime?: string): boolean { return false }
 /** The split view's handle on a tablet: a finger drags it. Returns the handlers for the handle's view. */

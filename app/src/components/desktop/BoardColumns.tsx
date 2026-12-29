@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { LoadMoreFooter, onColumnScroll } from '@/components/LoadMore'
 import { COLUMN_COLOR } from '@/components/status'
 import { EmptyBoard, useBoardEmpty } from '@/components/board/EmptyBoard'
-import { archiveCard, setColumn, prefetchThread, useStore } from '@/lib/store'
+import { carOffline, archiveCard, setColumn, prefetchThread, useStore } from '@/lib/store'
 import { LabelFilterBar, ProjectSwitcher } from '@/components/places/Places'
 import { useCardDrag, useColumnDrop } from '@/lib/web-input'
 import { openMenu } from '@/lib/menu'
@@ -36,8 +36,8 @@ export function cardMenu(s: Session, at: { x: number; y: number }) {
   openMenu([
     { id: 'open', text: t('Öffnen') },
     '-',
-    ...COLUMNS.map((c) => ({ id: `col:${c.id}`, text: `${t('Verschieben nach')} ${c.label}`, enabled: s.column !== c.id })),
-    { id: 'col:auto', text: t('Spalte automatisch'), enabled: !!s.override },
+    ...COLUMNS.map((c) => ({ id: `col:${c.id}`, text: `${t('Verschieben nach')} ${c.label}`, enabled: !carOffline() && s.column !== c.id })),
+    { id: 'col:auto', text: t('Spalte automatisch'), enabled: !carOffline() && !!s.override },
     '-',
     ...snoozeItems(s),
     '-',

@@ -1,3 +1,5 @@
+import { ReadAloud } from './ReadAloud'
+import { useCarMode } from '@/lib/car-mode'
 import { memo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { showAgents } from '@/lib/nav'
@@ -201,6 +203,7 @@ function ContextNote({ text }: { text: string }) {
 
 /** One transcript entry (web: ThreadView MessageBody). */
 export const MessageView = memo(function MessageView({ m, sessionId, chips, onImage }: { m: ThreadMessage; sessionId: string; chips: AgentChip[]; onImage: (uri: string, source: string) => void }) {
+  const car = useCarMode()
   if (m.role === 'tool') return <ToolChip m={m} />
   if (m.role === 'agent' && m.agent) return <AgentInline m={m} chips={chips} sessionId={sessionId} />
   if (m.role === 'event' && m.event?.source === 'system-bot') return <BotNote m={m} sessionId={sessionId} />
@@ -242,9 +245,13 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
     )
   }
   if (m.role === 'system') return <Text className="text-center text-xs text-muted-foreground">{m.text}</Text>
+  const long = car && !!m.text && (m.text.length > 360 || m.text.split('\n').length > 5)
+  const read = car && m.role === 'assistant' && !m.live && !!m.text && <ReadAloud session={sessionId} message={m.id} text={m.text} long={long} />
   return (
     <View {...HOVER_MSG}>
+      {long && read}
       {!!m.text && <Markdown text={m.live ? stripMediaTags(m.text) : m.text} files={m.files} />}
+      {!long && read}
       <Attachments atts={atts} onImage={onImage} />
       {!!m.ts && <Text {...HOVER_TS} className={cn('mt-1 text-muted-foreground', D ? 'text-[10.5px]' : 'text-meta')}>{clock(m.ts)}</Text>}
     </View>

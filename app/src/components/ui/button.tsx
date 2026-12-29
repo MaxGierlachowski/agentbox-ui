@@ -1,3 +1,4 @@
+import { useCarMode } from '@/lib/car-mode'
 import * as React from 'react'
 import { Pressable } from 'react-native'
 import { cva, type VariantProps } from 'class-variance-authority'
@@ -42,12 +43,13 @@ const buttonTextVariants = cva(isWebDesktop ? 'text-sm font-medium' : 'text-touc
 type Props = React.ComponentProps<typeof Pressable> & VariantProps<typeof buttonVariants> & { className?: string; haptics?: boolean }
 
 export function Button({ className, variant, size, haptics = true, onPress, disabled, ...props }: Props) {
+  const car = useCarMode()
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
         accessibilityRole="button"
         disabled={disabled}
-        className={cn(buttonVariants({ variant, size }), disabled && 'opacity-50 web:pointer-events-none', className)}
+        className={cn(buttonVariants({ variant, size }), disabled && 'opacity-50 web:pointer-events-none', car && 'h-[60px] gap-2 rounded-xl', car && (size === 'icon' || size === 'icon-sm') && 'w-[60px]', className)}
         onPress={(e) => { if (haptics) haptic(); onPress?.(e) }}
         {...props}
       />
