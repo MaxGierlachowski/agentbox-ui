@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { updater } from '@/lib/app-update'
+import { wishBoxUpdates } from '@/lib/box-update'
 import { confirm } from '@/lib/confirm'
 import { hasAnyEdits } from '@/lib/item-edits'
 import { unsentState } from '@/lib/unsent'
@@ -21,6 +22,7 @@ export const useUpdateBannerSpace = () => (useUpdateProgress(updater) ? HEIGHT :
 async function install() {
   const unsent = unsentState() !== 'none' || hasAnyEdits()
   if (unsent && !(await confirm(t('Jetzt installieren?'), t('Die App startet neu. Ungesendeter Text und ungespeicherte Änderungen gehen dabei verloren.'), t('Installieren')))) return
+  await wishBoxUpdates()
   await updater.proceed()
 }
 

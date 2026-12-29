@@ -27,6 +27,7 @@ async function reload() {
 
 export function NewVersionHint() {
   const build = useStore((s) => s.newBuild)
+  const onBox = useStore((s) => s.onBox)
   const update = useAppUpdate()
   const offer = updateNotice()
   if (offer) {
@@ -38,6 +39,7 @@ export function NewVersionHint() {
             {installing
               ? (update.progress == null ? t('Update wird geladen …') : t('Update wird geladen … {percent} %', { percent: update.progress }))
               : t('Die App lädt das Update, prüft seine Signatur und startet neu (jetzt {current}).', { current: offer.currentVersion })}
+            {!installing && onBox && ` ${t('Danach aktualisiert sich auch deine Agentbox.')}`}
           </Text>
           <View className="flex-row gap-2">
             <Button size="sm" disabled={installing} onPress={installUpdate} testID="app-update-install"><Text>{t('Installieren und neu starten')}</Text></Button>
@@ -62,7 +64,7 @@ export function NewVersionHint() {
 }
 
 /** Bottom right on wide screens, above the tab bar on a phone; an opaque card under the tinted notice: it floats over the board. */
-function Floating({ children }: { children: ReactNode }) {
+export function Floating({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets()
   const wide = useWindowDimensions().width >= 700
   const { colorScheme } = useColorScheme()
