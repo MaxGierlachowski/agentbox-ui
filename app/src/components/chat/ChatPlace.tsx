@@ -13,15 +13,15 @@ import { useOpenSetups } from '@/lib/box-setup'
 import { t } from '@/lib/i18n'
 import { openMenu } from '@/lib/menu'
 import { foldersText } from '@/lib/places'
-import { createChat, createLabel, setPrefs, toast, useStore } from '@/lib/store'
+import { createChat, createLabel, getState, setPrefs, toast, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
-/** The choice for one new chat; starts at the board's project with Ace. */
-export function useChatPlace() {
+/** The choice for one new chat; defaults to the board's project with Ace. */
+export function useChatPlace(initialProject?: string) {
   const places = useStore((s) => s.places)
   const board = useStore((s) => s.project)
   const cardsOpen = useOpenSetups().length > 0
-  const [project, setProject] = useState(board)
+  const [project, setProject] = useState(initialProject ?? board)
   const [label, setLabel] = useState<string | null>(null)
   const [bot, setBot] = useState<string | null>(null)
   /** Counts the ideas taken: the project button lights up. */
@@ -36,9 +36,10 @@ export function useChatPlace() {
       const taken = labels.some((l) => l.project === project && l.name.toLowerCase() === bot.toLowerCase())
       labelId = (await createLabel({ project, name: taken ? `${bot} (Bot)` : bot, color: 'violet', profile: bot })).label?.id ?? null
     }
+    const account = getState().account
     const chat = await createChat({ ...msg, project, ...(labelId ? { label: labelId } : {}) })
     const landed = chat.project ?? project
-    if (places && landed !== board) {
+    if (places && getState().account === account && landed !== getState().project) {
       await setPrefs({ project: landed })
       const name = projectName(places.projects.find((p) => p.id === landed)?.name ?? '', landed)
       toast(t('Du findest es in {project} unter {column}.', { project: name, column: COLUMNS.find((c) => c.id === chat.column)?.label ?? '' }), 'success', null, landed !== DEFAULT_PROJECT && cardsOpen ? t('Deine Einrichtungskarten bleiben in Standard.') : undefined)

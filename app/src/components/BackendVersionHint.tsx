@@ -6,6 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { ArrowUpCircle } from 'lucide-react-native'
 import { backendBehind, RELEASES_URL, UPDATE_COMMAND } from '@shared/backend-version'
+import { DEFAULT_PROJECT } from '@shared/types'
 import { Notice } from '@/components/ui/notice'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
@@ -14,8 +15,9 @@ import { copyText } from '@/lib/clipboard'
 import { openExternal } from '@/lib/desktop'
 import { updateNotice, useAppUpdate } from '@/lib/desktop-update'
 import { t } from '@/lib/i18n'
-import { showSettings } from '@/lib/nav'
-import { closeBackendHint, useStore } from '@/lib/store'
+import { showSettings, showTab, showThread } from '@/lib/nav'
+import { closeBackendHint, getState, toast, useStore } from '@/lib/store'
+import { useChatPlace } from './chat/ChatPlace'
 import { Floating } from './NewVersionHint'
 import APP from '../../version.json'
 
@@ -63,6 +65,38 @@ function useFollowApp() {
   return { waiting: wished && !!state?.busy, later: () => { setWished(false); forgetWish(); closeBackendHint() } }
 }
 
+// One ordinary session POST. The gateway runs the task independently of the backend's event stream.
+// Never resend on reconnect: even a lost response may have started the update.
+function UpdateByAgent() {
+  const place = useChatPlace(DEFAULT_PROJECT)
+  const [starting, setStarting] = useState(false)
+  const start = async () => {
+    if (starting) return
+    setStarting(true)
+    const account = getState().account
+    try {
+      const session = await place.start({
+        title: t('Backend aktualisieren'),
+        text: t('Aktualisiere dieses Agentbox-Backend. Finde den Git-Ordner des laufenden Backends und führe dort einmal `{command}` aus. Falls der Befehl nicht im PATH ist, nutze `node bin/agentbox-ui.mjs update --yes`. Lass das Update im Hintergrund mit Abschlussmeldung laufen. Es dauert mehrere Minuten. Nicht abbrechen. Prüfe danach die laufende Version, auch bei „aktuell“. Bei unklarem Ordner, fehlenden Rechten, Ablehnung oder ausstehendem Neustart halte an und frag mich. Keine lokalen Änderungen anfassen, auch kein Stash, Reset oder Commit.', { command: `${UPDATE_COMMAND.git} --yes` }),
+        images: [], audio: null,
+      })
+      if (getState().account !== account) return
+      closeBackendHint()
+      showTab('board')
+      showThread(session.id)
+    } catch {
+      if (getState().account === account) toast(t('Chatstart nicht bestätigt. Prüfe vor einem neuen Versuch das Projekt „Standard“.'), 'error')
+    } finally {
+      setStarting(false)
+    }
+  }
+  return (
+    <Button size="sm" disabled={starting} onPress={start} testID="backend-version-agent">
+      <Text>{starting ? t('Chat startet …') : t('Per Agent aktualisieren')}</Text>
+    </Button>
+  )
+}
+
 export function BackendVersionHint() {
   const backend = useStore((s) => s.backend)
   const hint = useBackendHint()
@@ -74,20 +108,21 @@ export function BackendVersionHint() {
   if (hint === 'running') return <Floating><Running box={box as BoxUpdate} /></Floating>
 
   if (hint === 'command') {
-    const command = UPDATE_COMMAND[backend?.install || 'agentbox']
+    const command = backend?.install === 'git' ? UPDATE_COMMAND.git : null
     return (
       <Floating>
         <Notice tone="warning" icon={ArrowUpCircle} title={t('Backend ist älter als die App')} testID="backend-version-hint">
           <Small>{t('App {app}, Backend {backend}. Neues aus dem Backend kommt erst nach dem Update an.', { app: APP.version, backend: backend?.version || t('älter als 0.17.1') })}</Small>
           {command ? (
             <>
-              <Small>{t('Im Ordner des Backends ausführen:')}</Small>
+              <UpdateByAgent />
+              <Small>{t('Oder selbst im Backend-Ordner ausführen:')}</Small>
               <Text selectable className="font-mono text-xs leading-4" testID="backend-version-command">{command}</Text>
             </>
           ) : null}
-          <View className="flex-row gap-2">
+          <View className="flex-row flex-wrap gap-2">
             {command
-              ? <Button size="sm" onPress={() => copyText(command)} testID="backend-version-copy"><Text>{t('Befehl kopieren')}</Text></Button>
+              ? <Button size="sm" variant="outline" onPress={() => copyText(command)} testID="backend-version-copy"><Text>{t('Befehl kopieren')}</Text></Button>
               : <Button size="sm" onPress={() => openExternal(RELEASES_URL)} testID="backend-version-release"><Text>{t('Release öffnen')}</Text></Button>}
             <Later onPress={later} />
           </View>

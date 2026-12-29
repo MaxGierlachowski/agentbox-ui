@@ -144,3 +144,46 @@ test('a message of a colleague shows their name, the owner\'s does not', async (
   await expect(page.getByTestId('message-author')).toHaveText(['Zoë Berger'])
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/message-author.png` })
 })
+
+test('the update agent gets one ordinary chat and its thread follows the backend restart', async ({ page }) => {
+  const server = await liveBoard(page)
+  const session = { id: 'update-chat', title: 'Backend aktualisieren', source: 'kanban', column: 'doing', running: true, pending: [], agents: [], updatedAt: Date.now() / 1000 }
+  const requests: Record<string, unknown>[] = []
+  await page.route('**/api/sessions', async (route) => {
+    if (route.request().method() !== 'POST') return route.continue()
+    requests.push(route.request().postDataJSON())
+    if (requests.length === 1) return route.fulfill({ status: 503, json: { error: 'offline' } })
+    return route.fulfill({ json: { session } })
+  })
+  await page.route('**/api/sessions/update-chat*', (route) => route.fulfill({ json: {
+    session, messages: [{ role: 'assistant', text: server.bootId === 'boot-1' ? 'Update läuft' : 'Update abgeschlossen', ts: session.updatedAt }],
+  } }))
+  backend!.send('hello', { bootId: server.bootId, build: null, heartbeatMs: 15000, version: '0.17.1', install: 'git' })
+  const start = page.getByTestId('backend-version-agent')
+  await start.click()
+  await expect(page.getByText(/Chatstart nicht bestätigt/)).toBeVisible()
+  await expect(start).toBeEnabled()
+  await start.click()
+  await expect(page.getByText('Update läuft', { exact: true })).toBeVisible()
+  expect(requests[1]).toEqual({ title: session.title, text: expect.stringContaining('agentbox-ui update --yes'), project: 'default', images: [], audio: null })
+  server.bootId = 'boot-2'
+  endStreams()
+  await expect(page.getByText('Update abgeschlossen', { exact: true })).toBeVisible({ timeout: 10000 })
+  expect(requests).toHaveLength(2)
+})
+
+test.describe('English backend hint', () => {
+  test.use({ locale: 'en-US' })
+  test('only a Git checkout offers the update agent', async ({ page }) => {
+    const server = await liveBoard(page)
+    const hello = { bootId: server.bootId, build: null, heartbeatMs: 15000, version: '0.17.1' }
+    backend!.send('hello', { ...hello, install: 'other' })
+    await expect(page.getByTestId('backend-version-release')).toBeVisible()
+    await expect(page.getByTestId('backend-version-agent')).toHaveCount(0)
+    backend!.send('hello', { ...hello, install: 'git' })
+    await expect(page.getByRole('button', { name: 'Update with an agent' })).toBeVisible()
+    await expect(page.getByTestId('backend-version-copy')).toHaveText('Copy command')
+    await page.getByTestId('backend-version-later').click()
+    await expect(page.getByTestId('backend-version-hint')).toHaveCount(0)
+  })
+})

@@ -5,6 +5,10 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- App: Start a backend update in a new agent chat from the Git checkout hint. Copy and Later remain available.
+
 ## 0.35.0 – 2026-12-29
 
 **Backend changed.** The box says how far its update is, and whether something works on it, from Agentbox 0.1.0-rc.19.
