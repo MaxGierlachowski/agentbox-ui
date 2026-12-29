@@ -6,6 +6,7 @@ import { useSyncExternalStore } from 'react'
 import { checkAppUpdate, downloadAppUpdate, installAppUpdate, isDesktop, onShellAction, onShellEvent } from './desktop'
 import { UpdateController, type UpdateState } from './desktop-update-core'
 import { confirm } from './confirm'
+import { wishBoxUpdates } from './box-update'
 import { toast } from './store'
 import { t } from './i18n'
 import { unsentState } from './unsent'
@@ -42,7 +43,8 @@ export async function checkForUpdates() {
   else if (r === 'failed') toast(t('Suche nach Updates fehlgeschlagen'), 'error')
 }
 
-/** Download, ask if something is unsent, install, restart. */
+/** Download, ask if something is unsent, install, restart. The box follows after that (lib/box-update.ts). */
 export async function installUpdate() {
+  await wishBoxUpdates()
   if (!(await updates.install()) && updates.state.error) toast(t('Update fehlgeschlagen'), 'error', null, updates.state.error)
 }

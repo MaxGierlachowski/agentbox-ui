@@ -9,7 +9,7 @@ test('an agentbox box shows its version and updates from About', async ({ page }
   const row = page.getByTestId('box-update')
   await expect(row).toContainText('Version 0.1.0-rc.7 ist verfügbar.')
   await page.getByTestId('box-update-start').click()
-  await expect(row).toContainText('Update läuft')
+  await expect(row).toContainText('wird geladen')
   await expect(row).toContainText('Aktuell', { timeout: 15_000 })
   await expect(page.getByTestId('box-update-start')).toHaveCount(0)
 })

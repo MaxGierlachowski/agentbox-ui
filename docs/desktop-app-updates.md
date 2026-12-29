@@ -34,6 +34,7 @@ older than 0.20.0 need the DMG once.
   versions are never offered.
 - **Everything updates together.** The built-in backend is part of the app and updates with it; the update
   stops it, and the restarted app starts the new one.
+- **A connected box follows.** After the restart its update starts by itself ([app-updates.md](app-updates.md#the-box-follows-the-app)).
 - **In the app.** The notice at the bottom right (*Install and restart* / *Later*; *Later* hides that version
   until the next start), *Agentbox → Check for Updates…* in the menu bar, and Settings → About → Updates. The
   restart asks first if a composer holds something unsent once the download is done. Code:

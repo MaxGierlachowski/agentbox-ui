@@ -20,9 +20,12 @@ import { DemoDevices } from './demo-devices'
 import { DemoBox } from './demo-box'
 import { DemoBoxSettings } from './demo-box-settings'
 import { pageOf } from './thread-window'
+import APP from '../../version.json'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
 const now = () => Math.floor(Date.now() / 1000)
+const DEMO_UPDATE_MS = 12_000
+const STAGES = [null, 'install', 'configure', 'restart']
 const DEMO_CLOUD = {
   dashboard: 'https://app.example.com/from-box?box=demo&to=boxes',
   billing: 'https://app.example.com/from-box?box=demo&to=billing',
@@ -521,6 +524,7 @@ export class DemoBackend implements Backend {
     this.devices = new DemoDevices((event, data) => this.emit(event, data), opts.variants?.devices)
     this.data = build()
     this.backend = opts.backend
+    this.boxVariant = opts.variants?.update
     this.box = new DemoBox(opts.variants?.setup)
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
@@ -664,6 +668,8 @@ export class DemoBackend implements Backend {
   private backend?: string
   private boxUpdatedAt = 0
   private boxAuto = false
+  /** &update=busy: something works on the box; =none: no newer release yet; =old: it cannot update itself. */
+  private boxVariant?: string
   private boxSettings = new DemoBoxSettings((name, description) => { this.agents.handle('POST', '/api/hermes/profiles', { name, description }, () => {}) })
   private automations: Automation[] = [
     { id: 'r1', name: L('Morning overview', 'Morgenüberblick'), active: true, schedule: '0 8 * * 1-5', prompt: null, lastStatus: 'ok', lastError: null, nextRunAt: '2099-01-05T08:00:00+01:00' },
@@ -685,13 +691,17 @@ export class DemoBackend implements Backend {
   private boxUpdate() {
     const running = Date.now() < this.boxUpdatedAt
     const done = this.boxUpdatedAt > 0 && !running
-    return { current: done ? '0.1.0-rc.7' : '0.1.0-rc.6', latest: '0.1.0-rc.7', available: !done && !running, running, failed: false, auto: this.boxAuto }
+    return { current: done ? '0.1.0-rc.7' : '0.1.0-rc.6', latest: '0.1.0-rc.7', available: !done && !running && this.boxVariant !== 'none', running, failed: false, auto: this.boxAuto, busy: this.boxVariant === 'busy', stage: running ? STAGES[4 - Math.ceil((4 * (this.boxUpdatedAt - Date.now())) / DEMO_UPDATE_MS)] : null }
+  }
+  private hello() {
+    const about = this.backend === 'old' ? {} : { version: this.backend, install: 'agentbox' }
+    this.emit('hello', { bootId: 'demo', build: null, heartbeatMs: 15000, ...about })
   }
   events(_path: string, onEvent: (event: string, data: string) => void, onState?: (open: boolean) => void) {
     this.listeners.add(onEvent)
     setTimeout(() => {
       onState?.(true)
-      if (this.backend) onEvent('hello', JSON.stringify({ bootId: 'demo', build: null, heartbeatMs: 15000, ...(this.backend === 'old' ? {} : { version: this.backend, install: 'agentbox' }) }))
+      if (this.backend) this.hello()
       onEvent('gateway', JSON.stringify({ connected: true }))
     }, 0)
     return () => { this.listeners.delete(onEvent) }
@@ -742,13 +752,18 @@ export class DemoBackend implements Backend {
       return reply(r.status, r.body)
     }
     // An agentbox box (/demo?backend=…): one newer release; "updating" takes a few seconds.
-    if (p === '/api/box/update' && this.backend) return reply(200, { json: this.boxUpdate() })
+    if (p === '/api/box/update' && this.backend) return this.boxVariant === 'old' ? reply(404, { error: 'not found' }) : reply(200, { json: this.boxUpdate() })
     if (p === '/api/box/cloud' && this.backend) return reply(200, { json: DEMO_CLOUD })
     const boxReply = this.backend && (this.box.handle(p, body, params) ?? this.boxSettings.handle(p, body))
     if (boxReply) return reply(boxReply.status, boxReply.body)
     if (p === '/api/box/ai') return reply(200, { json: { connected: true } })
     if (p === '/api/box/ideas') return reply(200, { json: { ideas: DEMO_IDEAS() } })
-    if (p === '/api/box/update/start' && this.backend) { this.boxUpdatedAt = Date.now() + 3000; return reply(200, { json: { ok: true } }) }
+    if (p === '/api/box/update/start' && this.backend) {
+      this.boxUpdatedAt = Date.now() + DEMO_UPDATE_MS
+      // The restarted backend says hello as new as the app.
+      setTimeout(() => { this.backend = APP.version; this.hello() }, DEMO_UPDATE_MS)
+      return reply(200, { json: { ok: true } })
+    }
     if (p === '/api/box/update/auto' && this.backend) { this.boxAuto = (body as { json: { on: boolean } }).json.on; return reply(200, { json: { ok: true } }) }
     const fileText = demoFileText(path)
     if (fileText) return reply(fileText.status, fileText.body)

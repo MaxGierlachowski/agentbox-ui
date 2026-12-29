@@ -23,6 +23,18 @@ The web app, the desktop app ([desktop-app-updates.md](desktop-app-updates.md)) 
   Store downloads, so it has no banner.
 - Offline, without Google Play, or with a broken answer it stays silent and tries again on the next return.
 
+## The box follows the app
+
+An app newer than its box gets nothing new from it, so *Update* in the phone app or the desktop app means the box, too
+(`app/src/lib/box-update.ts`, card: `components/BackendVersionHint.tsx`):
+
+- The wish is kept across the restart of the app, per account. The new app then starts the update of the box by itself, as
+  soon as an agentbox release is out and neither Ace nor a coding agent works. Until then the card says that it waits.
+- An app that the store updated by itself leaves no wish, and boxes before 0.1.0-rc.19 do not say whether something works:
+  there the card offers *Jetzt aktualisieren*.
+- While the update runs the card shows its steps, also when it was started in Settings → About.
+- Without a newer agentbox release nothing shows. A backend that is no agentbox still gets its command.
+
 ## Parts
 
 - [`@mxgi/app-kit`](https://github.com/MaxGierlachowski/app-kit) (MIT, shared by the maintainer's apps): the rules with
