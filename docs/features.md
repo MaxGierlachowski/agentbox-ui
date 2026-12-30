@@ -525,7 +525,28 @@ look and what he suggested, and switches it off. After two weeks it ends by itse
 
 ## Usage
 
-**Settings → Usage** shows what the assistant used in the last 7 or 30 days: the total, the split into chats, automations
+**Subscription limits** come first on **Settings → Usage**: for each subscription the box is signed in to, its plan,
+who uses it (*Chats & Ace*, *Coding agents (Paseo)*) and a bar per usage window: the 5-hour limit, the weekly limit and a
+model's weekly limit, each with the percent used and when it resets in the device's language ("Wird heute um 19:00
+zurückgesetzt", "… am Freitag um 17:00 …"). From 80 % the bar and figure turn to the warning colour, from 95 % to red.
+`GET /api/usage/limits` (people only; `server/src/subscriptions.mjs`) gathers two kinds of source:
+
+- **Hermes' own logins** (Claude OAuth, ChatGPT/Codex, a Nous plan): the `usage` that Hermes' `model.options` attaches to
+  each signed-in provider of the backend's profile. That is Hermes' cache of its usage endpoints, the same read its model
+  picker does; Hermes refreshes it itself in the background with its own throttle. Agentbox asks for no refresh and reads
+  none of Hermes' credentials. A provider Hermes is still reading answers `pending`, and the app asks again a few times.
+- **Agent sources** with `subscriptions()` (`server/src/agent-sources.mjs`): the Paseo plugin's Claude accounts from
+  `paseo-claude-accounts list --usage` (`plugins/paseo/host/accounts.mjs`), several accounts each with its plan.
+
+A subscription both use is shown once when that is certain: Hermes writes a one-way fingerprint of its Claude login
+(`claude_owner_fp` in `auth.json`), and the Paseo plugin computes the same one from the account's `.claude.json`
+(`oauthAccount`). Without a match both stay, each naming who uses it. Logins without windows (API keys, pay per use) and
+OpenRouter's key quota are left out. Each source is read at most every 2 minutes and only while the page is open (the
+usage endpoints rate-limit). A read that fails keeps the last reading with its age ("Stand vor 25 min …"); a source that
+never answered gets one line with the reason; with nothing connected the group is not shown, and an older backend (404)
+hides it too. No token, e-mail or config path reaches the app or the logs. Try it with `/demo?settings=usage`.
+
+**Settings → Usage** then shows what the assistant used in the last 7 or 30 days: the total, the split into chats, automations
 (source `cron`) and each other profile, and the eight chats and automations that used the most. `GET /api/usage?days=30`
 reads `*_tokens`, `actual_cost_usd` / `estimated_cost_usd` and `cost_status` of the sessions in every profile's `state.db`
 (`server/src/usage.mjs`); agents' tools get 403. A sub-session (a delegated task, the part after a

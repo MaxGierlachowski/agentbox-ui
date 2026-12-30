@@ -5,6 +5,16 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.** The subscription limits need the backend of this release; older ones hide the group.
+
+- **Subscription limits.** Settings → Usage starts with how much of each subscription is used: the 5-hour and the weekly
+  window (and a model's week) as a bar with the percent and when it resets ("Wird heute um 19:00 zurückgesetzt"), the plan
+  and who uses it. Hermes' own logins come from its `model.options`, the coding agents' Claude accounts from Paseo's
+  `paseo-claude-accounts`; one login that both use is shown once. Warning colours near the limit, the last reading with
+  its age when a read fails ([features.md](docs/features.md#usage), `GET /api/usage/limits`).
+
 ## 0.35.0 – 2026-12-29
 
 **Backend changed.** The box says how far its update is, and whether something works on it, from Agentbox 0.1.0-rc.19.

@@ -4,7 +4,7 @@
 //
 // It exists so that anyone, app reviewers included, can try the app without running a backend.
 import { File } from 'expo-file-system'
-import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, Automation, AutomationOp, InboxItem, MemoryChange, MemoryView, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload, UsageView } from '@shared/types'
+import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, Automation, AutomationOp, InboxItem, MemoryChange, MemoryView, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, SubscriptionsView, ThreadMessage, Upload, UsageView } from '@shared/types'
 import type { LibraryTarget } from '@shared/library'
 import { threadSummary } from '@shared/quick-chat'
 import type { Backend } from './connection'
@@ -278,6 +278,40 @@ function demoUsage(days: number): UsageView {
       { id: 'demo-usage-daily', title: L('Daily summary', 'Tageszusammenfassung'), kind: 'routine', ...sum(3.6, 2_140_000) },
       { id: 'demo-usage-db', title: L('Compare three vector databases', 'Drei Vektordatenbanken vergleichen'), kind: 'chat', ...sum(2.75, 1_480_000) },
     ],
+  }
+}
+
+/** GET /api/usage/limits of the demo: one Claude plan shared by the chats and the coding agents, a second Claude account
+ *  near its 5-hour limit, a ChatGPT reading kept from before a failed read, and a coding agent's login that expired. */
+function demoLimits(): SubscriptionsView {
+  const T = Date.now()
+  const hour = 3600e3
+  // The 5-hour window resets on a full hour later today (or just after midnight), the week on Friday at 17:00.
+  const session = Math.ceil((T + 2 * hour) / hour) * hour
+  const friday = new Date(T)
+  friday.setDate(friday.getDate() + ((5 - friday.getDay() + 7) % 7 || 7))
+  friday.setHours(17, 0, 0, 0)
+  const week = friday.getTime()
+  const hermes = { id: 'hermes', label: null }
+  const paseo = { id: 'paseo', label: 'Paseo' }
+  return {
+    items: [
+      { key: 'anthropic:main', provider: 'anthropic', name: 'Claude', plan: 'Max 5x', account: 'Claude', usedBy: [hermes, paseo], at: T, stale: false, reason: null, windows: [
+        { kind: 'session', label: 'Session', usedPct: 50, resetsAt: session },
+        { kind: 'weekly', label: 'Weekly', usedPct: 10, resetsAt: week },
+        { kind: 'model', model: 'Fable', label: 'Weekly · Fable', usedPct: 4, resetsAt: week },
+      ] },
+      { key: 'anthropic:research', provider: 'anthropic', name: 'Claude', plan: 'Pro', account: 'Claude (Research)', usedBy: [paseo], at: T, stale: false, reason: null, windows: [
+        { kind: 'session', label: 'Session', usedPct: 92, resetsAt: session - hour },
+        { kind: 'weekly', label: 'Weekly', usedPct: 81, resetsAt: week - 26 * hour },
+      ] },
+      { key: 'openai-codex:0', provider: 'openai-codex', name: 'ChatGPT', plan: null, account: null, usedBy: [hermes], at: T - 25 * 60e3, stale: true, reason: 'Rate limited; retry after in 2m', windows: [
+        { kind: 'session', label: 'Session', usedPct: 12, resetsAt: session + hour },
+        { kind: 'weekly', label: 'Weekly', usedPct: 64, resetsAt: week + 30 * hour },
+      ] },
+      { key: 'anthropic:night', provider: 'anthropic', name: 'Claude', plan: null, account: 'Claude (Night shift)', usedBy: [paseo], at: T, stale: false, reason: 'OAuth token expired; run claude /login', windows: [] },
+    ],
+    problems: [],
   }
 }
 
@@ -830,6 +864,7 @@ export class DemoBackend implements Backend {
       if (method === 'POST') this.changeMemory(body as MemoryChange)
       return reply(200, this.memoryView())
     }
+    if (p === '/api/usage/limits' && method === 'GET') return reply(200, demoLimits())
     if (p === '/api/usage' && method === 'GET') return reply(200, demoUsage(Number(params.get('days')) || 30))
     if (p === '/api/usage' && method === 'PUT') {
       demoLimit = typeof body.limit === 'number' ? body.limit : null

@@ -462,6 +462,9 @@ export class PaseoSource {
   }
 
   // ---------- usage limits ----------
+  /** Settings → Usage: the Claude accounts of the pool with their plan and usage windows (accounts.mjs). */
+  subscriptions() { return this.accounts.subscriptions(); }
+
   /**
    * Limit text from the end of an agent's timeline, for agents whose lastError does not say it: only the
    * sentence naming the limit is kept (nothing else of the transcript).
