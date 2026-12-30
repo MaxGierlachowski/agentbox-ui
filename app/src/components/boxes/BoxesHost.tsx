@@ -27,7 +27,7 @@ export function BoxesHost() {
     if (appInBackground()) { notify(title, text, questionUrl(box.id, q.id), q.id); return }
     const { pane } = getNav()
     if (getState().tab === 'chat' && pane.kind === 'question' && pane.id === q.id) return
-    toastAction(title, notice.kind === 'answered' ? 'success' : 'info', { label: t('Öffnen'), run: () => showQuestion(box.id, q.id) }, text)
+    toastAction(title, notice.kind === 'answered' && q.state !== 'declined' ? 'success' : 'info', { label: t('Öffnen'), run: () => showQuestion(box.id, q.id) }, text)
   }), [])
   return null
 }

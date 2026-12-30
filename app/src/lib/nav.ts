@@ -253,8 +253,7 @@ export function showCardOf(id: string) {
   showThread(id)
 }
 
-/** The inbox at one entry (expanded, scrolled to, marked read); on a phone the screens above the home screen close. */
-/** An entry of the inbox, or the settings it is about. */
+/** The inbox at one entry (expanded, scrolled to, marked read), or the settings it is about; on a phone the screens above the home screen close. */
 export function showInboxItem(id: string) {
   const section = getState().inbox.items.find((x) => x.id === id)?.section
   if (isSettingsSection(section)) { markRead([id]); showSettings(section); return }
