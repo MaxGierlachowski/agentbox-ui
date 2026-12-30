@@ -48,15 +48,43 @@ jobs:
         run: npx expo export -p ios --no-bytecode --output-dir /tmp/ios-bundle
         working-directory: app
 
+  # Builds the web app once for all jobs of app-ui-tests.
+  web-export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - run: npm run web:export
+        working-directory: app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-export
+          path: app/dist-web/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
   # The web app (the app's web export: browsers, PWA, desktop app) in WebKit and Chromium, statically
   # served and behind the real backend (sign-in, base path / proxy mode, service worker). What differs
   # between engines (e.g. the PDF preview). Pixel checks, no baselines, so Linux is fine.
+  # WebKit fails tests with 4 workers on these runners, so it runs with 2 in two jobs.
   app-ui-tests:
+    needs: web-export
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        browser: [webkit, chromium]
+        include:
+          - { browser: chromium, workers: 4, shard: 1/1, part: 1 }
+          - { browser: webkit, workers: 2, shard: 1/2, part: 1 }
+          - { browser: webkit, workers: 2, shard: 2/2, part: 2 }
+    name: app-ui-tests (${{ matrix.browser }} ${{ matrix.shard }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -71,17 +99,19 @@ jobs:
         working-directory: app
       - run: npx playwright install --with-deps ${{ matrix.browser }}
         working-directory: app
-      - run: npm run web:export
-        working-directory: app
-      - run: npm run test:ui -- --project=${{ matrix.browser }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-export
+          path: app/dist-web/
+      - run: npm run test:ui -- --project=${{ matrix.browser }} --workers=${{ matrix.workers }} --shard=${{ matrix.shard }}
         working-directory: app
       # The release tarball (backend + web app) unpacks and serves / and /hermes/ offline.
-      - if: matrix.browser == 'webkit'
+      - if: matrix.browser == 'webkit' && matrix.part == 1
         run: npm run release:tarball -- --skip-build
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: app-playwright-results-${{ matrix.browser }}
+          name: app-playwright-results-${{ matrix.browser }}-${{ matrix.part }}
           path: app/test-results/
           retention-days: 7
 
@@ -95,5 +125,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/modules/expo-iroh/rust
+          # Pull requests read the cache of main; their own copies would push it out (10 GB per repository).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: rustup show active-toolchain   # installs the pinned toolchain from rust-toolchain.toml
       - run: cargo check --release --lib --locked

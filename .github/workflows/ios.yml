@@ -66,6 +66,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/modules/expo-iroh/rust
+          # Pull requests read the cache of main; their own copies would push it out (10 GB per repository).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Rust targets for iOS
         run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 

@@ -51,6 +51,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/modules/expo-iroh/rust
+          # Pull requests read the cache of main; their own copies would push it out (10 GB per repository).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: iroh library and Kotlin bindings (shared with the phone app)
         run: |
           cargo install cargo-ndk --locked --version 4.1.2
