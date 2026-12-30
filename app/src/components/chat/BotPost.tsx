@@ -73,7 +73,12 @@ export function BotMessage({ item }: { item: QuickChat }) {
 /** The answer of an answered post, in words. */
 function stateText(item: QuickChat) {
   const bot = item.bot!
+  if (bot.choices?.[0]?.do === 'answer') {
+    if (bot.state === 'yes') return t('Beantwortet{a}', { a: bot.done ? `: ${bot.done.label}` : '' })
+    if (bot.state === 'no') return t('Verworfen')
+  }
   switch (bot.state) {
+    case 'replied': return t('Beantwortet')
     case 'undone': return t('Rückgängig gemacht')
     case 'yes': return t('Erledigt: {what}', { what: bot.done?.label || bot.choices?.[0]?.label || '' })
     case 'no': return t('Verworfen – ähnliches meldet {name} nicht mehr', { name: bot.name })
@@ -158,7 +163,7 @@ export function BotPostBody({ item }: { item: QuickChat }) {
                 <Icon as={AlarmClock} size={14} tone="muted-foreground" /><Text>{t('Später')}</Text>
               </Button>
             )}
-            {asks && !bot.opensChat && (
+            {asks && (!bot.opensChat || choices[0]?.do === 'answer') && (
               <Button variant="ghost" size="sm" disabled={!!busy} onPress={() => press('no', () => botPostChoice(item.id, 'no'))} testID={`bot-no-${item.id}`}>
                 <Icon as={X} size={14} tone="muted-foreground" /><Text>{t('Nein')}</Text>
               </Button>

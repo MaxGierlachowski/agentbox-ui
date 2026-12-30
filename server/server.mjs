@@ -2739,6 +2739,9 @@ async function botPostChoice(id, choice, me, arg = null) {
     broadcast('quick', item);
     return { status: 200, item };
   }
+  const script = systemBot.scriptResult(id);
+  if (script?.answer) return { status: 409, error: 'already answered' };
+  if (script && !['act', 'no', 'later'].includes(choice)) return { status: 409, error: 'choose an answer' };
   if (choice === 'restore') {
     if (b.state !== 'withdrawn') return { status: 409, error: 'not withdrawn' };
     archives.unarchive(id);
@@ -2755,6 +2758,12 @@ async function botPostChoice(id, choice, me, arg = null) {
     for (const aid of b.actions || []) if (await systemBot.undoAction(aid, { by: 'user' })) n++;
     if (!n && !(b.actions || []).some((aid) => systemBot.action(aid)?.undone)) return { status: 409, error: 'nothing to undo' };
     state = 'undone';
+  } else if (script && choice === 'act') {
+    const button = b.choices.find(button => button.id === arg);
+    if (!button) return { status: 409, error: 'no such answer' };
+    done = { id: button.id, label: button.label, at: Date.now() };
+    state = 'yes';
+    reaction = `answered: ${button.label}`;
   } else if (choice === 'yes' || choice === 'act') {
     const list = postChoices(b);
     const act = choice === 'yes' ? list[0] : list.find((x) => x.id === arg);
@@ -2777,7 +2786,7 @@ async function botPostChoice(id, choice, me, arg = null) {
     state = 'later';
   }
   if (state && state !== 'later') systemBot.closePost(id, state);
-  if (state) systemBot.recordAnswer(id, state);
+  if (state) systemBot.recordAnswer(id, state, script ? done?.label : null);
   quick.update(id, { bot: { ...b, state, ...(done ? { done } : {}) } });
   // Answered by a button and nothing left to ask: the post goes to the archive (the toast's Undo or a reply brings it back).
   if (['yes', 'no', 'undone'].includes(state) && !botPostWaits(id)) {
@@ -2814,7 +2823,7 @@ function closeSuggestion(id, state) {
 }
 
 /**
- * A question from a script (POST /api/system-bot/posts): { message, details?, context?, urgent? } becomes one post of the
+ * A question from a script (POST /api/system-bot/posts): { message, details?, context?, urgent?, key?, choices? } becomes one post of the
  * bot that asks the user. `context` is not shown; it goes to the chat the user's reply opens.
  */
 async function scriptAskPost(body) {
@@ -2825,8 +2834,21 @@ async function scriptAskPost(body) {
   }
   const message = String(body?.message || '').trim();
   if (!message) return { status: 400, body: { error: 'message is required' } };
-  const id = await systemBot.postScriptAsk({ message, details: body.details || null, chatContext: body.context || '', urgent: body.urgent === true });
-  return { status: 201, body: { id } };
+  let key;
+  let choices;
+  if ('key' in body || 'choices' in body) {
+    key = typeof body.key === 'string' && body.key.trim();
+    if (!key || key.length > 200) return { status: 400, body: { error: 'key must be 1–200 characters' } };
+    if (!Array.isArray(body.choices) || !body.choices.length || body.choices.length > 3) {
+      return { status: 400, body: { error: 'provide one to three choices' } };
+    }
+    choices = body.choices.map(label => typeof label === 'string' && label.trim());
+    if (choices.some(label => !label || label.length > 60) || new Set(choices).size !== choices.length) {
+      return { status: 400, body: { error: 'choices must be distinct labels of 1–60 characters' } };
+    }
+  }
+  const { status, ...result } = await systemBot.postScriptAsk({ message, key, choices, details: body.details || null, chatContext: body.context || '', urgent: body.urgent === true });
+  return { status, body: result };
 }
 
 /** Whether a post still waits for the user besides its buttons: Ace is answering, or his last answer asks something. */
@@ -2903,9 +2925,13 @@ async function handoffBotPost(id, body, who) {
   const q = quick.get(id);
   const b = q.bot || {};
   const name = settings.systemBot.name;
-  const ctx = [BOT_REPLY_OPEN(name), q.text, ...(b.cardId ? [`(About the board card "${b.cardTitle || sessionTitle(b.cardId) || ''}", id ${b.cardId}.)`] : []), ...(b.chatContext ? [b.chatContext] : []), BOT_REPLY_CLOSE].join('\n');
+  const script = systemBot.scriptResult(id);
+  const options = script ? b.choices.map(({ label }, index) => `${index + 1}. ${label}`) : [];
+  const ctx = [BOT_REPLY_OPEN(name), q.text, ...options, ...(b.cardId ? [`(About the board card "${b.cardTitle || sessionTitle(b.cardId) || ''}", id ${b.cardId}.)`] : []), ...(b.chatContext ? [b.chatContext] : []), BOT_REPLY_CLOSE].join('\n');
   const { id: sid } = await gateway.createSession(chatModel({}));
-  quick.add(sid, { createdAt: q.createdAt, text: q.text, author: BOT_ACTOR, bot: { ...b, from: id } });
+  if (script) systemBot.closePost(id, 'replied');
+  const bot = script ? { ...b, choices: [], state: 'replied' } : b;
+  quick.add(sid, { createdAt: q.createdAt, text: q.text, author: BOT_ACTOR, bot: { ...bot, from: id } });
   if (who) cardPeople.created(sid, byOf(who));
   snoozes.clear(id);
   quick.remove(id);
@@ -3857,6 +3883,10 @@ const server = http.createServer(async (req, res) => {
         if (!systemBot.removeRule(m[1])) return send(res, 404, { error: 'not found' });
         console.log(`system-bot: rule removed (${actor})`);
         return send(res, 200, botStatusView());
+      }
+      if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)$/)) && req.method === 'GET') {
+        const result = systemBot.scriptResult(decodeURIComponent(m[1]));
+        return result ? send(res, 200, result) : send(res, 404, { error: 'not found' });
       }
       if (p === '/api/system-bot/posts' && req.method === 'POST') {
         const r = await scriptAskPost(await readJson(req));

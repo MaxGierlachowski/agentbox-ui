@@ -338,6 +338,19 @@ Decision and details: [ADR 0014](decisions/0014-automations-in-the-inbox.md).
   run, and answers `{ id }`. The reply opens a normal Hermes chat with the question and `context` (not shown in
   the feed); there is no conversation with the bot about it. Archive the post with `PUT /api/quick/:id/archive`
   once it is resolved (404 once it was answered). Tests: `server/test/system-bot-script-ask.test.mjs`.
+- **A proposal from a script** uses the same endpoint and token. Supply both a stable key (1–200 characters)
+  and one to three distinct button labels (1–60 characters each), in the user's language. For example,
+  `{"key":"report:weekly","message":"Which report should I prepare?","choices":["Summary","Full report"]}`.
+  Put the recommended option first (primary button). The app adds No, Later and a written reply automatically.
+  Ace must be enabled (403 otherwise). This counts as a proposal against the daily budget (429 when full,
+  nothing queued) and never pushes during quiet hours, even with `urgent`. Retry after the budget resets.
+  Creation returns 201 and `{ id }`. Reusing the key returns 200 with the original id, even after rejection,
+  archival or restart. Use a new key only for a different decision.
+  Poll `GET /api/system-bot/posts/:id` with the URL-encoded id for `{ id, key, answer }` (404 for other posts).
+  The answer stays `null` until the user responds. Later and manual archival leave it unanswered.
+  A response is `{"choice":"Summary"}`, `{"rejected":true}` for No,
+  or `{"replied":true}` if the user continued in a private chat. Only an explicit choice selects an option.
+  Buttons record the decision without calling a model or executing anything. The script handles any follow-up.
 - **Scripts and other Hermes profiles:** `POST /api/notify` or the CLI:
 
   ```sh

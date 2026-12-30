@@ -74,6 +74,14 @@ covers them. Every other rule is kept. One log line `migrated` says how many.
   with a question). The toast "Erledigt und archiviert" has *Rückgängig*; a reply in its thread brings it back.
 - Low confidence turns intended actions into a proposal instead of acting.
 
+#### Script proposals
+
+A script can request a decision without granting Ace authority to run an external action. Its one to three
+buttons record plain answers. Later and archival work as above. No records negative feedback and permanently
+suppresses that exact key. There is no source event to match, so a broader mute could hide unrelated decisions.
+A written reply opens the script question's normal chat. The script can see that the user continued there,
+but cannot read the conversation through the result endpoint. Only the script can act on its result.
+
 ### 3. Authority: the user is root
 
 The prompt and the SOUL say it. The access check follows: with autonomy `normal`, writes that need the user's

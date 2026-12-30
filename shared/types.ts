@@ -195,7 +195,7 @@ export type BotAction = { id: string; kind: 'move' | 'start' | 'archive' | 'unar
 export type BotChoice = {
   id: string
   label: string
-  do: 'start' | 'send' | 'create' | 'move' | 'archive' | 'snooze' | 'cron_pause' | 'cron_resume' | 'cron_edit' | 'cron_remove'
+  do: 'answer' | 'start' | 'send' | 'create' | 'move' | 'archive' | 'snooze' | 'cron_pause' | 'cron_resume' | 'cron_edit' | 'cron_remove'
   cardId?: string; text?: string; prompt?: string; title?: string; column?: string; minutes?: number; job?: string; deliver?: string; schedule?: string
 }
 /**
@@ -226,7 +226,7 @@ export type BotPost = {
   heldAt?: number
   actions: BotAction[]
   /** The user's answer: undone (its actions), yes (an action) / no / later; withdrawn = resolved by itself; null = open. */
-  state: 'undone' | 'yes' | 'no' | 'later' | 'withdrawn' | null
+  state: 'undone' | 'yes' | 'no' | 'later' | 'withdrawn' | 'replied' | null
   /** A one-tap 👍/👎 on the post (chat or Heute view), independent of `state` (never exclusive with yes/no/later/act). */
   reaction?: 'up' | 'down' | null
 }

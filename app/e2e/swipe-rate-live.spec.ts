@@ -167,3 +167,17 @@ test('a real vertical drag over a post scrolls the feed and does not rate it', a
   await expect(page.getByTestId(`bot-up-${askId}`)).toHaveAttribute('aria-selected', 'false')
   await expect(page.getByTestId(`bot-down-${askId}`)).toHaveAttribute('aria-selected', 'false')
 })
+
+test('a script proposal offers an explicit No alongside the answers and Later', async ({ page }) => {
+  const posts = `${srv.base}/api/system-bot/posts`
+  const headers = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }
+  const body = JSON.stringify({ key: 'report:weekly', message: 'Which report should I prepare?', choices: ['Summary', 'Full report', 'Charts'] })
+  const { id } = await (await fetch(posts, { method: 'POST', headers, body })).json()
+  await signInAndOpenChat(page)
+  await expect(page.getByTestId(`bot-act-${id}-a2`)).toHaveText('Full report')
+  await expect(page.getByTestId(`bot-later-${id}`)).toBeVisible()
+  await expect(page.getByTestId(`bot-reply-${id}`)).toBeVisible()
+  await page.getByTestId(`bot-no-${id}`).click()
+  await expect(row(page, id)).toHaveCount(0)
+  expect((await (await fetch(`${posts}/${encodeURIComponent(id)}`, { headers })).json()).answer).toEqual({ rejected: true })
+})
