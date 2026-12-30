@@ -156,6 +156,23 @@ test('my profile: name, and a password that needs the current one', async ({ pag
   await expect(page.getByTestId('profile-password')).toContainText('Dein Passwort ist gespeichert.')
 })
 
+test('the mail server: another server needs its password again', async ({ page }) => {
+  await open(page, 'members')
+  await page.getByTestId('mail-open').click()
+  await page.getByTestId('mail-from').fill('box@example.com')
+  await page.getByTestId('mail-host').fill('smtp.example.com')
+  await page.getByTestId('mail-password').fill('secret')
+  await page.getByTestId('mail-save').click()
+  await expect(page.getByTestId('mail-form')).toHaveCount(0)
+  await page.getByTestId('mail-open').click()
+  await expect(page.getByTestId('mail-save')).toBeEnabled()
+  await page.getByTestId('mail-host').fill('mail.example.com')
+  await expect(page.getByTestId('mail-save')).toBeDisabled()
+  await page.getByTestId('mail-password').fill('other')
+  await page.getByTestId('mail-save').click()
+  await expect(page.getByTestId('mail-form')).toHaveCount(0)
+})
+
 test('notifications: my cards or all of them, only with several people', async ({ page }) => {
   await open(page, 'notifications')
   await expect(page.getByTestId('notify-all')).toHaveAttribute('aria-selected', 'true')

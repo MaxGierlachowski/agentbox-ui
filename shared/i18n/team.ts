@@ -139,6 +139,7 @@ export const TEAM: Record<string, string> = {
   'Port 465': 'Port 465',
   'Benutzername beim Mailserver': 'Username at the mail server',
   'Passwort beim Mailserver': 'Password at the mail server',
+  'Passwort für den geänderten Zugang': 'Password for the changed access',
   'Passwort ist gespeichert. Zum Ändern neu eingeben': 'The password is saved. Enter a new one to change it',
   'Mailserver entfernen?': 'Remove mail server?',
   'Einladungen verschickst du danach wieder selbst.': 'You will send invitations yourself again.',
