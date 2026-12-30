@@ -71,7 +71,8 @@ function outcome(q) {
  * @param {(people: string[]) => boolean} deps.may            each of them may write in cards
  * @param {(people: string[]) => boolean} deps.readsAll       each of them reads every question
  * @param {(card: string) => { people: string[], byUser: boolean } | null} deps.turnOf  whose turn runs in a card
- * @param {(id: string) => { id: string, title: string } | null} deps.card  a card that can go on, null when it is gone
+ * @param {(id: string, people?: string[]) => { id: string, title: string } | null} deps.card  a card that can go on and
+ *   that these people see, null when there is none
  * @param {() => string[]} deps.runningChats
  * @param {(card: string, text: string, people: string[]) => Promise<void>} deps.wakeCard
  * @param {(q: Question) => void} deps.wakeBot
@@ -140,7 +141,7 @@ export function createAce(boxes, deps) {
     if (!card && run.bot) return null;
     const running = card ? [card] : deps.runningChats();
     if (running.length !== 1) throw refuse(400, 'say with card_id which card you are in, the answer comes back there');
-    const found = deps.card(running[0]);
+    const found = deps.card(running[0], deps.asking());
     if (!found) throw refuse(404, `no card "${running[0]}"`);
     return found;
   }

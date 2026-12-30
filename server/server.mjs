@@ -73,6 +73,8 @@ import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError 
 import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
 import { AceSuggestions } from './src/ace-suggestions.mjs';
 import { boxReader } from './src/box-read.mjs';
+import { wakesOf } from './src/boxes/ace.mjs';
+import { boxHelpers } from './src/boxes/helpers.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
 import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
@@ -334,7 +336,7 @@ const byAutomation = () => (people ? { kind: 'automation', id: null, name: 'Agen
 function noteOf(who) {
   if (!who || (who.role === 'owner' && !people.several())) return '';
   const names = who.projects?.map((id) => (id === DEFAULT_PROJECT ? 'Default' : projects.get(id)?.name)).filter(Boolean);
-  return limitsText(who.rights, names || null);
+  return limitsText(who.rights, names || null, { boxes: cfg.boxes });
 }
 const namesWriter = (who) => !!who && (who.role !== 'owner' || people.several());
 
@@ -2051,9 +2053,9 @@ async function botJudge(prompt, what = 'rule check') {
 }
 
 /** Waits for the final reply of the bot's session `id` (null on timeout or error). */
-function botReply(id) {
+function botReply(id, ms = BOT_RUN_TIMEOUT) {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => { botWaiters.delete(id); resolve(null); }, BOT_RUN_TIMEOUT);
+    const timer = setTimeout(() => { botWaiters.delete(id); resolve(null); }, ms);
     timer.unref?.();
     botWaiters.set(id, { text: '', resolve: (v) => { clearTimeout(timer); botWaiters.delete(id); resolve(v); } });
   });
@@ -2082,7 +2084,7 @@ async function botTalk({ sessionId, prompt, transcript, about, title, model, pro
   const name = settings.systemBot.name;
   const history = sessionId ? (helper ? transcript : transcript.slice(0, -1)).map((m) => `${m.role === 'bot' ? name : 'User'}: ${m.text}`).join('\n\n') : '';
   const text = sessionId
-    ? buildConversationPrompt({ name, autonomy: settings.systemBot.autonomy, post: about.post, context: { ...about.context, conversationSoFar: clip(history, 6000) }, rules: systemBot.data.rules, text: helper ? prompt : transcript.at(-1)?.text, helper, sources: botSources(), helpers: helperRecipients(), projects: botProjects() })
+    ? buildConversationPrompt({ name, autonomy: settings.systemBot.autonomy, post: about.post, context: { ...about.context, conversationSoFar: clip(history, 6000) }, rules: systemBot.data.rules, text: helper ? prompt : transcript.at(-1)?.text, helper, sources: botSources(), helpers: helperRecipients(), boxes: liveBoxes(), projects: botProjects() })
     : prompt;
   const reply = botReply(id);
   try { await gateway.submit(id, { text }); } catch (err) { botWaiters.get(id)?.resolve(null); throw err; }
@@ -2203,7 +2205,7 @@ const consultIo = {
     for (let i = 0; ; i++) {
       try { return await gateway.call('plugin.agentbox-consult.arm', { session_id: id, policy }); } catch (err) {
         if (i >= 2) throw err;
-        await gateway.reloadPlugins(consultHome(consults.profileOf(id))).catch(() => {});
+        await gateway.reloadPlugins(consultHome(consults.profileOf(id) || PROFILE)).catch(() => {});
         await new Promise((r) => setTimeout(r, 500 * (i + 1)));
       }
     }
@@ -2235,12 +2237,67 @@ const consultIo = {
   },
 };
 
+// ---------- Ace and connected boxes (ADR 0055, src/boxes/ace.mjs) ----------
+const boxesProfile = botProfileName(PROFILE, 'boxes');
+const boxHelp = boxHelpers({
+  gateway,
+  root: hermesRoot(HERMES_HOME),
+  served: { name: PROFILE, home: HERMES_HOME },
+  solo: { name: boxesProfile, home: path.join(hermesRoot(HERMES_HOME), 'profiles', boxesProfile) },
+  consult: consultIo,
+  name: () => settings.systemBot.name,
+  ask: async (id, text, ms) => {
+    systemBot.addSession(id); // never a card, and every request of it is declined
+    const reply = botReply(id, ms);
+    try { await gateway.submit(id, { text }); } catch (err) { botWaiters.get(id)?.resolve(null); throw err; }
+    return reply;
+  },
+});
+const personsOf = (ids) => (people ? ids.map((id) => people.active(id)) : []);
+const aceDeps = {
+  name: () => settings.systemBot.name,
+  autonomy: () => settings.systemBot.autonomy,
+  alone: cfg.boxesSelf,
+  host: os.hostname(),
+  log: (line) => console.warn(line),
+  solo: boxHelp.solo,
+  reader: boxHelp.reader,
+  asking: () => (people ? askingPeople() : []),
+  may: (ids) => personsOf(ids).every((who) => who && can(who, 'cards.write')),
+  readsAll: (ids) => personsOf(ids).every((who) => who && can(who, 'cards.all')),
+  acted: (runs) => systemBot.data.actions.some((a) => runs.includes(a.runId)),
+  /** A card that can go on, and that all of `ids` see. */
+  card: (id, ids = []) => {
+    const card = isBotPost(id) || String(id).startsWith('draft:') ? null : cardById(id);
+    if (!card || card.archivedAt || board.data.overrides[card.id]?.column === 'done') return null;
+    return personsOf(ids).every((who) => who && sees(who, card.id)) ? { id: card.id, title: card.title } : null;
+  },
+  runningChats: () => [...live].filter(([id, lv]) => lv.running && !systemBot.isOwn(id)).map(([id]) => id),
+  // The last thing written there: a message of the user, or a note of ours, another box or Ace.
+  turnOf: (id) => {
+    const last = threadMessages(id).findLast((m) => m.role === 'user' || m.role === 'event');
+    const byAce = botSent.get(id) && last?.ts * 1000 >= botSent.get(id);
+    return { people: people ? [...(turns.get(id) || [cardPeople.lastWriter(id)])].filter(Boolean) : [], byUser: last?.role === 'user' && !byAce };
+  },
+  wakeCard: async (id, text, ids) => {
+    const lv = getLive(id);
+    const busy = sessionRunning(id);
+    await gateway.submit(id, { text });
+    cardPeople.sentFor(id, ids);
+    turns.set(id, new Set([...(busy ? turns.get(id) || [cardPeople.lastWriter(id)] : []), ...ids]));
+    if (!busy) Object.assign(lv, { running: true, activity: t('started') });
+    lv.at = Date.now();
+    pushCard(id);
+  },
+  wakeBot: (q) => systemBot.wake({ id: `box-${q.id}-${q.state}`, type: 'box.answer', kind: 'consult', source: 'box', key: `consult:box:${q.id}`, consultId: `box:${q.id}`, cardId: null, title: clip(q.text, 120), text: q.state, actor: null, at: Date.now() }),
+};
+
 /** What a run sees: the card (column, override, agents, the last messages) and a signature of its state. */
 async function botContext(key, evs) {
   const cardId = evs.map((e) => e.cardId).find(Boolean);
   const context = { profile: PROFILE, now: new Date().toISOString() };
   const consultId = evs.map((e) => e.consultId).find(Boolean);
-  if (consultId) context.consult = consults.context(consultId);
+  if (consultId) context.consult = systemBot.consultsOf().context(consultId);
   let sig;
   let title;
   if (cardId && !isBotPost(cardId)) {
@@ -2447,8 +2504,9 @@ systemBot = new SystemBot(cfg.dataDir, {
   sources: () => botSources(),
   fresh: ({ cardId, since, keepDone }) => botResolved(cardId, since, { keepDone }),
   judgeRule: (prompt) => botJudge(prompt),
-  consults: () => consults,
+  consults: () => (boxAce ? wakesOf(() => consults, boxAce) : consults),
   helpers: () => helperRecipients(),
+  boxes: () => liveBoxes(),
   projects: () => botProjects(),
   withdraw: (postId, reason) => botWithdrawPost(postId, reason),
   // Runs paused after gateway refusals in a row: one inbox entry per streak (the note is in Settings → Ace).
@@ -3319,7 +3377,7 @@ const server = http.createServer(async (req, res) => {
     // The tools' tokens (chats and the system bot) never count as a person at the board.
     const toolToken = auth.via === 'mcp' || auth.via === BOT_ACTOR;
     // Who is asking, for the MCP server's tool list: the bot gets its Hermes administration tools too.
-    if (p === '/api/mcp/info' && req.method === 'GET') return send(res, 200, { bot: auth.via === BOT_ACTOR, profile: PROFILE });
+    if (p === '/api/mcp/info' && req.method === 'GET') return send(res, 200, { bot: auth.via === BOT_ACTOR, profile: PROFILE, boxes: cfg.boxes });
     // ---- Ace asks a hidden helper (ADR 0043): his token only; autonomy was checked above, limits are in ask() ----
     if (p === '/api/consults') {
       if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot asks helpers' });
