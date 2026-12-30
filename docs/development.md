@@ -48,7 +48,8 @@ server/       backend + CLI (Node, no build step); package "agentbox-ui"
 app/          the app for iOS, Android, web and desktop (Expo) + native iroh module (own lockfile,
               not an npm workspace); its web export app/dist-web is the web app the backend serves
 desktop-app/  Tauri 2 shell around the web export (macOS)
-shared/       TypeScript shared by backend and app (types, SSE parser, pairing links, texts)
+shared/       TypeScript shared by backend and app (types, SSE parser, pairing links, texts); rights.ts is
+              a copy from agentbox (scripts/sync-rights.mjs, CI compares)
 docs/         this manual            store/   listing texts, review notes, graphics, screenshots
 site/         GitHub Pages: landing page, privacy, support (the web app goes to /app/)
 scripts/      bootstrap, secrets backup, release tarball, Pages build    bin/   `node bin/agentbox-ui.mjs` entry point
