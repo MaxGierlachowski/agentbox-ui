@@ -93,8 +93,11 @@ jobs:
           fi
       # Web export, backend sidecar, tauri build, sign-adhoc.sh (Developer ID or ad-hoc signature, the
       # DMG, notarization when the key is set).
+      # Only the dictation helper needs the macOS 26 SDK; the app keeps the runner's default Xcode.
       - run: npm ci --no-audit --no-fund && npm run build
         working-directory: desktop-app
+        env:
+          AGENTBOX_UI_SWIFT_XCODE: /Applications/Xcode_26.3.app
       - name: DMG with the asset name agentbox's installer pins
         run: |
           v=$(node -p "require('./package.json').version")

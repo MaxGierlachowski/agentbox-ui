@@ -5,6 +5,13 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
+  switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
+  other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the
+  whole recording every 2.5 seconds ([ADR 0052](docs/decisions/0052-dictation-on-the-device.md)).
+
 ## 0.35.0 – 2026-12-29
 
 **Backend changed.** The box says how far its update is, and whether something works on it, from Agentbox 0.1.0-rc.19.
