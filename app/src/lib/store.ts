@@ -527,7 +527,7 @@ async function start() {
 }
 
 /** The box may have moved to another relay: the next connection looks for it there. */
-async function noteRelay() {
+export async function noteRelay() {
   const target = currentTarget()
   const id = state.account
   if (!target || !('endpointId' in target)) return
@@ -539,6 +539,8 @@ async function noteRelay() {
   const accounts = upsertAccount(state.accounts, next)
   set({ accounts })
   await Promise.all([rememberGateway(next), saveAccounts(accounts)])
+  // A relay with an access key lets only connections in that were opened with it.
+  if (next.relayToken !== target.relayToken) await connect(next).catch(() => {})
 }
 
 // ---------- loading ----------
