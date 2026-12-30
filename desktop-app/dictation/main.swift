@@ -3,11 +3,11 @@
 // WebView's own recognizer.
 //
 //   dictation --lang de-AT               from the microphone until "stop" arrives on stdin (or stdin closes)
-//   dictation --lang de-AT --file a.wav  from an audio file (tests)
+//   dictation --lang de-AT --file a.wav  from an audio file (tests; or AGENTBOX_UI_DICTATION_FILE)
 //
 // One JSON object per line on stdout:
-//   {"type":"unavailable"}   not here: an older macOS, or the language is missing. If macOS offers it, it is
-//                            downloaded now, followed by {"type":"installed"}
+//   {"type":"unavailable"}   not here: an older macOS, or a language it does not know. One that macOS has to
+//                            download first is followed by {"type":"installed"}, for the next time
 //   {"type":"denied"}        the microphone was refused
 //   {"type":"listening"}     recording
 //   {"type":"text","text":…} everything said so far; the last words may still change
@@ -30,10 +30,13 @@ func argument(_ name: String) -> String? {
 @available(macOS 26.0, *)
 func dictate(locale: Locale, file: String?) async throws {
   let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
-  if let install = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
-    emit("unavailable")
+  if await AssetInventory.status(forModules: [transcriber]) != .installed,
+    let install = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
+    // A moment where the language is on this Mac already and only new to this app; else a download.
+    let download = Task { try await Task.sleep(for: .seconds(1.5)); emit("unavailable") }
     try await install.downloadAndInstall()
-    return emit("installed")
+    download.cancel()
+    if case .success = await download.result { return emit("installed") }
   }
   guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return emit("unavailable") }
 
@@ -107,7 +110,7 @@ func convert(_ buffer: AVAudioPCMBuffer, with converter: AVAudioConverter) -> AV
 
 if #available(macOS 26.0, *), SpeechTranscriber.isAvailable,
   let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: argument("--lang") ?? "en-US")) {
-  do { try await dictate(locale: locale, file: argument("--file")) } catch { emit("end", ["error": error.localizedDescription]) }
+  do { try await dictate(locale: locale, file: argument("--file") ?? ProcessInfo.processInfo.environment["AGENTBOX_UI_DICTATION_FILE"]) } catch { emit("end", ["error": error.localizedDescription]) }
 } else {
   emit("unavailable")
 }

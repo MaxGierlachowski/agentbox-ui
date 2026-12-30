@@ -1,8 +1,10 @@
-// Live dictation in the browser and the desktop app: the Web Speech API (Chrome, Edge, Safari, the
-// macOS WebView). Firefox has none: the composer records a voice message there instead.
-import { useEffect, useRef, useState } from 'react'
-import { speechLang } from './dictation.shared'
+// Live dictation in the browser and the desktop app. The Mac app uses Apple's on-device recognizer
+// (mac-dictation.web.ts, macOS 26); everything else the Web Speech API (Chrome, Edge, Safari, the macOS WebView).
+// Firefox has none: Hermes' speech to text fills the field instead (hermes-dictation.ts).
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { fluent, speechLang } from './dictation.shared'
 import type { Dictation, DictationStart } from './dictation.shared'
+import { cancelMac, macReady, onMacReady, startMac, stopMac } from './mac-dictation.web'
 
 export type { Dictation, DictationStart } from './dictation.shared'
 export { joinWords, speechLang } from './dictation.shared'
@@ -26,17 +28,47 @@ const Recognizer: RecognizerClass | undefined = typeof window === 'undefined'
   : ((window as unknown as { SpeechRecognition?: RecognizerClass }).SpeechRecognition
     || (window as unknown as { webkitSpeechRecognition?: RecognizerClass }).webkitSpeechRecognition)
 
-type Session = { rec: Recognizer; onText: (text: string) => void; onEnd: (error?: string) => void; error?: string }
+type Session = { stop(): void; abort(): void; text: ReturnType<typeof fluent>; error?: string }
 
 export function useDictation(): Dictation {
   const [listening, setListening] = useState(false)
+  const onDevice = useSyncExternalStore(onMacReady, macReady, macReady)
   const session = useRef<Session | null>(null)
-  useEffect(() => () => { const s = session.current; session.current = null; s?.rec.abort() }, [])
+  const drop = () => {
+    const s = session.current
+    session.current = null
+    setListening(false)
+    s?.text.drop()
+    s?.abort()
+  }
+  useEffect(() => drop, [])
 
   return {
-    available: !!Recognizer,
+    available: !!Recognizer || onDevice,
+    onDevice,
     listening,
     async start(onText, onEnd): Promise<DictationStart> {
+      if (session.current) return 'listening'
+      const text = fluent(onText)
+      const finish = (s: Session, error?: string) => {
+        if (session.current !== s) return
+        session.current = null
+        setListening(false)
+        text.flush()
+        onEnd(error)
+      }
+
+      const mac: Session = { stop: stopMac, abort: cancelMac, text }
+      session.current = mac
+      const started = await startMac({
+        onText: (all) => { if (session.current === mac) text.push(all.trim()) },
+        onEnd: (error) => finish(mac, error),
+      })
+      if (session.current !== mac) return 'listening' // cancelled meanwhile
+      if (started === 'listening') { setListening(true); return started }
+      session.current = null
+      if (started === 'denied') return started
+
       if (!Recognizer) throw new Error('Speech recognition is not available here')
       // Ask for the microphone first: a refusal here is the user's, an error from the recognizer
       // afterwards means its service is not usable (the composer then records a voice message).
@@ -51,32 +83,23 @@ export function useDictation(): Dictation {
       rec.lang = navigator.language || speechLang
       rec.continuous = true
       rec.interimResults = true
-      const s: Session = { rec, onText, onEnd }
+      const s: Session = { stop: () => rec.stop(), abort: () => rec.abort(), text }
       // results holds the whole session: final parts and the one still changing.
       rec.onresult = (e) => {
         if (session.current !== s) return
-        onText(Array.from(e.results, (r) => r[0]?.transcript.trim() || '').filter(Boolean).join(' '))
+        text.push(Array.from(e.results, (r) => r[0]?.transcript.trim() || '').filter(Boolean).join(' '))
       }
       rec.onerror = (e) => { s.error = e.error }
-      rec.onend = () => {
-        if (session.current !== s) return
-        session.current = null
-        setListening(false)
-        // WebKit may report the error after "end": give it a moment to arrive.
-        setTimeout(() => onEnd(s.error), 100)
-      }
+      // WebKit may report the error after "end": give it a moment to arrive.
+      rec.onend = () => { if (session.current === s) { setListening(false); setTimeout(() => finish(s, s.error), 100) } }
       session.current = s
       setListening(true)
       rec.start()
       return 'listening'
     },
-    stop() { session.current?.rec.stop() },
+    stop() { session.current?.stop() },
     cancel() {
-      const s = session.current
-      if (!s) return
-      session.current = null
-      setListening(false)
-      s.rec.abort()
+      if (session.current) drop()
     },
   }
 }
