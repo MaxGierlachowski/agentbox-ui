@@ -1,3 +1,4 @@
+import { useCan } from '@/lib/me'
 import { usePresentation } from '../ui/presentation'
 import { useState, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
@@ -21,7 +22,8 @@ import { Ideas } from './Ideas'
 type NewChatProps = { close: () => void; replace?: boolean }
 
 export function NewChatLayout({ children, ...props }: NewChatProps & { children: ReactNode }) {
-  return usePresentation().voiceFirst ? <CarNewChat {...props} /> : <>{children}</>
+  const create = useCan('cards.create')
+  return usePresentation().voiceFirst && create ? <CarNewChat {...props} /> : <>{children}</>
 }
 
 function CarNewChat({ close, replace = false }: NewChatProps) {

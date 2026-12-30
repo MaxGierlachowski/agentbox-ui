@@ -18,6 +18,8 @@ import { DEFAULT_MODEL, decodeChoice } from '@/lib/models'
 import { showThread } from '@/lib/nav'
 import { takeSharedDraft } from '@/lib/share'
 import { t } from '@/lib/i18n'
+import { useCan } from '@/lib/me'
+import { NotAllowed } from '@/components/people/Watching'
 
 /** New chat. Also the target of "Share → Agentbox" (text and/or image prefilled). */
 export default function NewChat() {
@@ -32,6 +34,7 @@ function NewChatScreen() {
   const [text, setText] = useState('')
   const place = useChatPlace()
   const models = useModelOptions()
+  const create = useCan('cards.create')
   useEffect(() => {
     const d = takeSharedDraft()
     if (!d) return
@@ -50,7 +53,7 @@ function NewChatScreen() {
         <Button variant="ghost" size="icon" onPress={() => router.back()} accessibilityLabel={t('Schließen')}><Icon as={X} /></Button>
         <Text className="flex-1 text-[17px] font-semibold">{t('Neuer Chat')}</Text>
       </View>
-      <ScrollView className="flex-1" contentContainerClassName="gap-3 p-4" keyboardShouldPersistTaps="handled">
+      {!create ? <NotAllowed who={t('wer Karten anlegen darf')} /> : <><ScrollView className="flex-1" contentContainerClassName="gap-3 p-4" keyboardShouldPersistTaps="handled">
         <ChatPlace place={place} wide={false} />
         {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
         <LabelPicker project={place.project} value={place.label} onChange={place.pickLabel} />
@@ -68,7 +71,7 @@ function NewChatScreen() {
             showThread(s.id, { replace: true })
           }}
         />
-      </View>
+      </View></>}
     </KeyboardAvoider>
   )
 }

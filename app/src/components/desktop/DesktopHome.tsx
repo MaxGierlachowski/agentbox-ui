@@ -35,7 +35,9 @@ import { AppHeader } from './AppHeader'
 import { BoardBar, BoardColumns, cardMenu } from './BoardColumns'
 import { LabelPicker } from '@/components/places/Places'
 import { isQuick, sessionOf, setPrefs, toast, useStore, type Tab as TabId } from '@/lib/store'
-import { useTabs } from '@/lib/tabs'
+import { useTabs, useMayOpenTab } from '@/lib/tabs'
+import { can, useCan } from '@/lib/me'
+import { NotAllowed } from '@/components/people/Watching'
 import { PluginTab } from '@/components/plugins/PluginTab'
 import { PluginDetail } from '@/components/plugins/PluginDetail'
 import { groupSessions } from '@/lib/board'
@@ -64,6 +66,14 @@ function NewChatDialog() {
   const [text, setText] = useState('')
   const place = useChatPlace()
   const models = useModelOptions()
+  if (!useCan('cards.create')) {
+    return (
+      <View {...anim('dialog')} className={cn(DIALOG, 'w-[576px] max-w-full')} style={shadow('lg')}>
+        <DialogHeader title={t('Neuer Chat')} onClose={() => setOverlay(null)} />
+        <View className="h-56"><NotAllowed who={t('wer Karten anlegen darf')} /></View>
+      </View>
+    )
+  }
   return (
     // The web UI's dialog: popover surface, hairline ring, 16 px padding, title 16 px medium.
     <View {...anim('dialog')} className={cn(DIALOG, 'w-[576px] max-w-full')} style={shadow('lg')}>
@@ -157,6 +167,7 @@ export function DesktopHome({ carBoard }: { carBoard?: (selection?: string) => R
   const [sel, setSel] = useState<{ col: number; idx: number } | null>(null)
   // Plugin tabs mount on their first visit and stay mounted, like the inbox.
   const tabs = useTabs()
+  useMayOpenTab()
   const [seen, setSeen] = useState<TabId[]>([])
   // The Artifacts tab mounts on its first visit (its first query) and stays mounted, like the inbox.
   const [seenArtifacts, setSeenArtifacts] = useState(false)
@@ -222,7 +233,7 @@ export function DesktopHome({ carBoard }: { carBoard?: (selection?: string) => R
     }
     if (e.typing || overlay || e.meta || settings) return
     if (e.key === '/') { e.preventDefault(); if (tab === 'library') focusLibrarySearch(); else if (tab === 'artifacts') focusArtifactsSearch(); else showSearch(); return }
-    if (e.key === 'n' && tab !== 'chat') { e.preventDefault(); showNewChat(); return }
+    if (e.key === 'n' && tab !== 'chat' && can('cards.create')) { e.preventDefault(); showNewChat(); return }
     if (tab !== 'board') return
     if (!sel && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'j', 'k'].includes(e.key)) { e.preventDefault(); move(Math.max(0, COLUMNS.findIndex((column) => car ? currentColumn === column.id : lists[column.id].length)), 0); return }
     if (!sel) return

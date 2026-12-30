@@ -172,3 +172,13 @@ test('dictation choice follows changes from another tab', async ({ page, context
   await expect(host).toHaveAttribute('aria-selected', 'false')
   await other.close()
 })
+
+test('car mode keeps the board and inbox read-only for a viewer', async ({ page }) => {
+  await page.setViewportSize(display)
+  await page.addInitScript(() => localStorage.setItem('hk_car_mode', '1'))
+  await page.goto('/demo?tab=board&backend=99.0.0&team=1&as=viewer')
+  await page.getByRole('button', { name: /^Inbox/ }).first().click()
+  await expect(page.getByTestId('inbox-others')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Neuer Chat' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Einmal erlauben' })).toHaveCount(0)
+})

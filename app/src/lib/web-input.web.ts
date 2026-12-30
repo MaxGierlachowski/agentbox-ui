@@ -68,13 +68,13 @@ const CARD_MIME = 'application/x-hermes-session'
  * A board card: draggable to another column (HTML5 drag & drop) and a right-click menu. `mime` keeps
  * boards apart (a plugin's cards only drop onto that plugin's columns).
  */
-export function useCardDrag(ref: RefObject<unknown>, id: string, onContextMenu?: (at: { x: number; y: number }) => void, mime = CARD_MIME) {
+export function useCardDrag(ref: RefObject<unknown>, id: string, onContextMenu?: (at: { x: number; y: number }) => void, mime = CARD_MIME, draggable = true) {
   const menu = useRef(onContextMenu)
   menu.current = onContextMenu
   useEffect(() => {
     const node = el(ref)
     if (!node) return
-    node.draggable = true
+    node.draggable = draggable
     const onStart = (e: DragEvent) => {
       e.dataTransfer?.setData(mime, id)
       e.dataTransfer?.setData('text/plain', id)
@@ -95,7 +95,7 @@ export function useCardDrag(ref: RefObject<unknown>, id: string, onContextMenu?:
       node.removeEventListener('dragend', onEnd)
       node.removeEventListener('contextmenu', onCtx)
     }
-  }, [ref, id, mime])
+  }, [ref, id, mime, draggable])
 }
 
 /** A column as a drop target for cards (of `mime`); returns true while a card hovers over it. */

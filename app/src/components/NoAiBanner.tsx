@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { api } from '@/lib/connection'
 import { t } from '@/lib/i18n'
+import { useCan } from '@/lib/me'
 import { useStore } from '@/lib/store'
 
 export function NoAiBanner() {
@@ -21,12 +22,13 @@ export function NoAiBanner() {
     const sub = AppState.addEventListener('change', (state) => { if (state === 'active') load() })
     return () => sub.remove()
   }, [onBox])
+  const connect = useCan('ai.manage')
   if (!onBox || connected) return null
   return (
     <View className="flex-row items-center gap-2 border-b border-border bg-muted/60 py-1.5 pl-4 pr-2" testID="no-ai">
       <Icon as={Sparkles} size={15} tone="primary" />
       <Text className="flex-1 text-dense">{t('Ace hat noch keine KI und kann nicht antworten.')}</Text>
-      <Button size="sm" onPress={() => router.push('/settings?section=ai')} testID="no-ai-connect"><Text>{t('KI verbinden')}</Text></Button>
+      {connect && <Button size="sm" onPress={() => router.push('/settings?section=ai')} testID="no-ai-connect"><Text>{t('KI verbinden')}</Text></Button>}
     </View>
   )
 }

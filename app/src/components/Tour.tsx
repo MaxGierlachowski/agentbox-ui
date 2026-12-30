@@ -15,6 +15,7 @@ import { layoutFor, showNewChat, useLayer } from '@/lib/nav'
 import { setPrefs, useStore } from '@/lib/store'
 import { useKeydown } from '@/lib/web-input'
 import { THEME } from '@/lib/theme'
+import { useCan } from '@/lib/me'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 
@@ -106,7 +107,9 @@ function Overlay({ step }: { step: number }) {
   const shown = useRef(false)
   const v = useRef({ x: new Animated.Value(0), y: new Animated.Value(0), w: new Animated.Value(0), h: new Animated.Value(0), left: new Animated.Value(0), top: new Animated.Value(0), enter: new Animated.Value(0) }).current
   const n = Math.max(0, shownSteps.indexOf(step))
-  const last = step === LAST
+  // Without the right to start a task the tour ends one step earlier.
+  const start = useCan('cards.create')
+  const last = step === LAST || (!start && step === shownSteps.at(-1))
 
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setReduced).catch(() => {}) }, [])
   // A phone shows one column at a time: the setup cards are in New.
@@ -151,7 +154,7 @@ function Overlay({ step }: { step: number }) {
   useEffect(() => { if (at && Platform.OS === 'web') (button.current as unknown as HTMLElement | null)?.focus({ preventScroll: true }) }, [step, !!at])
 
   const to = (i: number) => { if (shownSteps[i] !== undefined) goTour(shownSteps[i]) }
-  const next = () => (last ? endTour(begin ? showNewChat : undefined) : to(n + 1))
+  const next = () => (last ? endTour(begin && start ? showNewChat : undefined) : to(n + 1))
   const back = () => (n ? to(n - 1) : endTour())
   useLayer(true)
   useKeydown((e) => {
@@ -199,7 +202,7 @@ function Overlay({ step }: { step: number }) {
               </View>
             )}
             <TourButton testID={n ? 'tour-back' : 'tour-skip'} label={n ? t('Zurück') : t('Überspringen')} onPress={back} />
-            <TourButton ref={button} testID="tour-next" label={!last ? t('Weiter@@tour') : !begin ? t('Fertig') : ideas ? t('Ideen zeigen') : t('Aufgabe starten')} onPress={next} primary />
+            <TourButton ref={button} testID="tour-next" label={!last ? t('Weiter@@tour') : !begin || !start ? t('Fertig') : ideas ? t('Ideen zeigen') : t('Aufgabe starten')} onPress={next} primary />
           </View>
           {n > 0 && (
             <Pressable testID="tour-close" onPress={() => endTour()} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Tour überspringen')} className="absolute right-2 top-2 h-7 w-7 items-center justify-center rounded-lg active:bg-muted web:transition-colors web:hover:bg-muted">

@@ -15,6 +15,7 @@ import { Icon } from '@/components/ui/icon'
 import { Kbd } from '@/components/ui/kbd'
 import { badgeCount, exitDemo, useStore } from '@/lib/store'
 import { useTabs, type TabDef } from '@/lib/tabs'
+import { useCan } from '@/lib/me'
 import { closeSettings, showNewChat, showSearch, showSettings, showTab, toHome, useNav } from '@/lib/nav'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { isDesktop, isMac } from '@/lib/desktop'
@@ -48,6 +49,7 @@ export function AppHeader({ page }: { page?: boolean }) {
   const demo = useStore((s) => s.demo)
   const badge = useStore((s) => badgeCount(s))
   const tabs = useTabs()
+  const create = useCan('cards.create')
   const settings = useNav((n) => !!n.settings) && !page
   // While Settings or a page are open no tab is selected; a tab goes back to it.
   const tab = settings || page ? null : currentTab
@@ -84,7 +86,7 @@ export function AppHeader({ page }: { page?: boolean }) {
       </Pressable>
       <View {...drag} className="flex-1 self-stretch" />
       <Button variant="ghost" size="icon-sm" className={cn(settings && 'bg-muted')} onPress={() => (settings ? closeSettings() : showSettings())} accessibilityLabel={t('Einstellungen')} accessibilityState={{ selected: settings }} testID={page ? 'page-header-settings' : 'header-settings'} ref={page ? undefined : tourTarget('header-settings')} {...({ dataSet: { tip: `${t('Einstellungen')}  ⌘,` } } as object)}><Icon as={Settings} size={16} tone={settings ? 'foreground' : 'muted-foreground'} /></Button>
-      <Button size={D ? 'default' : 'sm'} className="ml-1" onPress={home(showNewChat)} accessibilityHint="⌘N" ref={page ? undefined : tourTarget('new-chat')}><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>
+      {create && <Button size={D ? 'default' : 'sm'} className="ml-1" onPress={home(showNewChat)} accessibilityHint="⌘N" ref={page ? undefined : tourTarget('new-chat')}><Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text></Button>}
     </View>
   )
 }

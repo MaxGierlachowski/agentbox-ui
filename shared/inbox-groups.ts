@@ -41,7 +41,7 @@ export function matchesKind(it: Pick<InboxItem, 'kind' | 'source' | 'status'>, f
   if (f === 'all') return true
   if (f === 'requests') return isRequest(it)
   if (f === 'error') return isFailure(it)
-  return !isRequest(it) && !isFailure(it)
+  return !isRequest(it) && !isFailure(it) && it.kind !== 'signin'
 }
 
 /** Older builds stored the source filter as hermes | paseo (the agents of the old built-in source). */

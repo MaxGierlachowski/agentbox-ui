@@ -28,7 +28,8 @@ import { UpdateBanner, useUpdateBannerSpace } from '@/components/UpdateBanner'
 import { NoAiBanner } from '@/components/NoAiBanner'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { badgeCount, bootstrap, exitDemo, loadSessions, prefetchThread, setPrefs, setTab, useStore, type Tab } from '@/lib/store'
-import { useTabs, type TabDef } from '@/lib/tabs'
+import { useTabs, useMayOpenTab, type TabDef } from '@/lib/tabs'
+import { useCan } from '@/lib/me'
 import { pluginTabHints, splitBottomBar } from '@/lib/bottom-bar'
 import { BottomSheet, SheetItem, SheetTitle } from '@/components/ui/bottom-sheet'
 import { PluginTab } from '@/components/plugins/PluginTab'
@@ -234,6 +235,8 @@ function BottomBar() {
   const { main, more, plugins } = useMemo(() => splitBottomBar(tabs), [tabs])
   const home = more.filter((x) => !x.plugin)
   const hints = useMemo(() => pluginTabHints(plugins, Object.fromEntries(catalog.map((p) => [p.id, p.name]))), [plugins, catalog])
+  useMayOpenTab()
+  const managePlugins = useCan('apps.manage')
   const inMore = more.some((x) => x.id === tab)
   const pick = (id: Tab) => { haptic('select'); setSheet(false); setTab(id) }
   return (
@@ -246,8 +249,7 @@ function BottomBar() {
           {plugins.length > 0 && <><View className="my-1 h-px bg-border" /><SheetTitle>{t('Plugins')}</SheetTitle></>}
           {plugins.map((x) => <SheetItem key={x.id} icon={x.icon} label={x.label} hint={hints[x.id]} selected={tab === x.id} onPress={() => pick(x.id)} testID={`more-sheet-${x.id}`} />)}
         </ScrollView>
-        <View className="my-1 h-px bg-border" />
-        <SheetItem icon={Settings} label={t('Plugins verwalten')} quiet onPress={() => { setSheet(false); showSettings('plugins') }} testID="more-sheet-manage" />
+        {managePlugins && <><View className="my-1 h-px bg-border" /><SheetItem icon={Settings} label={t('Plugins verwalten')} quiet onPress={() => { setSheet(false); showSettings('plugins') }} testID="more-sheet-manage" /></>}
       </BottomSheet>
     </View>
   )
@@ -290,6 +292,7 @@ export default function Home() {
   const hydrated = useStore((s) => s.hydrated)
   const insets = useSafeAreaInsets()
   const updateBanner = useUpdateBannerSpace()
+  const create = useCan('cards.create')
   const layout = layoutFor(useWindowDimensions().width)
   if (auth === 'unknown') return <View className="flex-1 bg-background" />
   if (auth === 'unpaired') return <Redirect href={(demoArgHref() ?? '/pair') as Href} />
@@ -334,7 +337,7 @@ export default function Home() {
       ) : auth === 'connecting' ? (
         <AceWaiting label={t('Verbinde mit deiner Agentbox …')} />
       ) : <Offline />}
-      {!car && content && tab === 'board' && (
+      {!car && content && create && tab === 'board' && (
         <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 + updateBanner }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
           <Icon as={Plus} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text>
         </Button>

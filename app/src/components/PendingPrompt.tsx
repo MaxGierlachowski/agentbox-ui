@@ -8,7 +8,10 @@ import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { usePresentation } from './ui/presentation'
 import { useCarMode } from '@/lib/car-mode'
-import { respond, useCarOffline } from '@/lib/store'
+import { respond, useCarOffline, sessionOf, useStore } from '@/lib/store'
+import { useCardRights } from '@/lib/me'
+import { usePerson } from '@/lib/people'
+import type { CardPeople } from '@shared/rights'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
@@ -68,8 +71,8 @@ function Shell({ p, children }: { p: P; children: React.ReactNode }) {
   )
 }
 
-/** An open Hermes approval or clarify prompt, answerable in place (thread and inbox). */
-export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; prompt: P }) {
+/** `people`: those of the card, for one that is not loaded. An open Hermes approval or clarify prompt, answerable in place (thread and inbox). */
+export function PendingPrompt({ sessionId, prompt: p, people }: { sessionId: string; prompt: P; people?: CardPeople }) {
   const car = useCarMode()
   const offline = useCarOffline()
   const [sending, setBusy] = useState(false)
@@ -82,6 +85,10 @@ export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; pro
   const busy = sending || offline || (car && !!p.timeoutS && now >= p.at + p.timeoutS * 1000)
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<string[]>([])
+  const card = useStore((s) => sessionOf(s, sessionId)) ?? people
+  const { answer } = useCardRights(card)
+  const assignee = usePerson(card?.assignee)
+  const waits = !answer && <Text className="text-sm text-muted-foreground" testID="prompt-waits">{assignee ? t('Darauf antwortet {name}.', { name: assignee.name }) : t('Darauf antwortet, wer dafür zuständig ist.')}</Text>
   const send = async (body: { choice?: string; answer?: string; answers?: string[] }) => {
     if (busy) return
     haptic('success'); setBusy(true)
@@ -94,7 +101,7 @@ export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; pro
       <Shell p={p}>
         {!!p.description && <Text className={BODY}>{p.description}</Text>}
         {!!p.command && <Text selectable className="rounded-md border border-border bg-background/80 p-2 font-mono text-xs">{p.command}</Text>}
-        {car ? <>
+        {waits || (car ? <>
           <View className="flex-row flex-wrap gap-3">
             {p.choices.includes('once') && <Button className="grow" disabled={busy} onPress={() => send({ choice: 'once' })}><Text>{t('Einmal erlauben')}</Text></Button>}
             {p.choices.includes('deny') && <Button className="grow" variant="destructive" disabled={busy} onPress={() => send({ choice: 'deny' })}><Text>{t('Ablehnen')}</Text></Button>}
@@ -117,11 +124,12 @@ export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; pro
               <Icon as={X} size={BUTTON_ICON - 2} tone="destructive" /><Text className="text-destructive">{t('Ablehnen')}</Text>
             </Button>
           )}
-        </View>)}
+        </View>))}
       </Shell>
     )
   }
   const choices = p.choices.map((c) => ({ raw: c, label: stripRecommended(c), recommended: c !== stripRecommended(c) }))
+  if (waits) return <Shell p={p}><Text selectable className={BODY}>{p.question}</Text>{waits}</Shell>
   return (
     <Shell p={p}>
       <Text selectable className={BODY}>{p.question}</Text>

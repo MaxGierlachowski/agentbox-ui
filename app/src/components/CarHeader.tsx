@@ -5,6 +5,7 @@ import { Ellipsis, Inbox, Plus, Search, Settings, X } from 'lucide-react-native'
 import { badgeCount, exitDemo, useStore } from '@/lib/store'
 import { showNewChat, showSearch, showSettings, showTab, toHome, useNav, closeSettings } from '@/lib/nav'
 import { useWriteRequests } from '@/lib/write-requests'
+import { useCan } from '@/lib/me'
 import { useTabs } from '@/lib/tabs'
 import { t } from '@/lib/i18n'
 import { snoozedCount } from '@/lib/board'
@@ -21,6 +22,7 @@ export function CarHeader({ page }: { page?: boolean }) {
   const [more, setMore] = useState(false)
   const { width, height } = useWindowDimensions()
   const tabs = useTabs()
+  const create = useCan('cards.create')
   const current = useStore((state) => state.tab)
   const demo = useStore((state) => state.demo)
   const badge = useStore(badgeCount) + useWriteRequests().length
@@ -45,7 +47,7 @@ export function CarHeader({ page }: { page?: boolean }) {
       </Button>
       <Button variant="ghost" size="icon" accessibilityLabel={t('Mehr')} onPress={() => setMore(true)}><Icon as={Ellipsis} /></Button>
       <Button variant="ghost" size="icon" accessibilityLabel={t('Einstellungen')} testID="header-settings" onPress={() => settings ? closeSettings() : showSettings()}><Icon as={Settings} /></Button>
-      <Button onPress={home(showNewChat)} accessibilityLabel={t('Neuer Chat')}><Icon as={Plus} tone="primary-foreground" />{!compact && <Text>{t('Neuer Chat')}</Text>}</Button>
+      {create && <Button onPress={home(showNewChat)} accessibilityLabel={t('Neuer Chat')}><Icon as={Plus} tone="primary-foreground" />{!compact && <Text>{t('Neuer Chat')}</Text>}</Button>}
       <BottomSheet open={more} onClose={() => setMore(false)} testID="car-more">
         <ScrollView style={{ maxHeight: height * 0.8 }} contentContainerClassName="gap-2">
           {tabs.map((tab) => <SheetItem key={tab.id} icon={tab.icon} label={tab.label} selected={!settings && current === tab.id} onPress={home(() => showTab(tab.id))} />)}

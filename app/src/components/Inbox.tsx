@@ -6,7 +6,7 @@ import { RefreshControl, ScrollView, View, Pressable } from 'react-native'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { showPluginItem, showThread } from '@/lib/nav'
-import { AlarmClock, Bot, Check, CheckCheck, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, ExternalLink, MessageSquareShare, RotateCcw, Puzzle, ShieldAlert, SquareTerminal, TriangleAlert, Webhook, X, type LucideIcon } from 'lucide-react-native'
+import { AlarmClock, Bot, Check, CheckCheck, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, ExternalLink, MessageSquareShare, RotateCcw, Puzzle, ShieldAlert, Smartphone, SquareTerminal, TriangleAlert, Webhook, X, type LucideIcon } from 'lucide-react-native'
 import type { InboxItem, InboxSource, OpenItem } from '@shared/types'
 import { groupKey, historyEntries, isAgentSource, isAutomation, isFailure, isRequest, matchesKind, matchesSource, sourceFilterFrom, type InboxGroup, type InboxKindFilter, type InboxSourceFilter } from '@shared/inbox-groups'
 import { Button, BUTTON_ICON } from '@/components/ui/button'
@@ -17,17 +17,21 @@ import { Segmented } from '@/components/ui/segmented'
 import { EmptyBox } from '@/components/ui/empty'
 import { MEASURE, TabBar, usePage, type Page } from '@/components/ui/page'
 import { Markdown } from './Markdown'
+import { NewDevice } from './people/NewDevice'
 import { PendingPrompt, useRequests } from './PendingPrompt'
 import { WriteCard } from './WriteRequests'
 import { useWriteRequests } from '@/lib/write-requests'
 import { Heute } from './Heute'
 import { usePresentation } from '@/components/ui/presentation'
-import { useCarOffline, askAgain, focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setInboxView, setTab, sourceLabel, useStore } from '@/lib/store'
+import { answerable, useCarOffline, askAgain, focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setInboxView, setTab, sourceLabel, useStore } from '@/lib/store'
 import { openExternal } from '@/lib/desktop'
 import { lang, relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { haptic } from '@/lib/haptics'
 import { isWebDesktop as D } from '@/lib/web-input'
+import { answerText } from '@/lib/card-history'
+import { useCan, useMe, useSeveralPeople } from '@/lib/me'
+import { usePerson } from '@/lib/people'
 
 const SIZE = D ? 'sm' : 'default'
 
@@ -55,7 +59,7 @@ function OpenHeader({ source, title, sub, at, sessionId }: { source: 'hermes' | 
 }
 
 /** A permission an agent of a plugin's source waits for (e.g. a tool call), answered here or only in its own app. */
-function AgentPermissionCard({ item }: { item: Extract<OpenItem, { source: 'agent' }> }) {
+function AgentPermissionCard({ item, waits }: { item: Extract<OpenItem, { source: 'agent' }>; waits?: boolean }) {
   const layout = usePresentation()
   const [sending, setBusy] = useState(false)
   const busy = useCarOffline() || sending
@@ -79,7 +83,9 @@ function AgentPermissionCard({ item }: { item: Extract<OpenItem, { source: 'agen
       {!!p.description && <Text className={cn('text-foreground/90', D ? 'text-sm' : 'text-touch')}>{p.description}</Text>}
       {!!p.command && <Text selectable className="rounded-md border border-border bg-background/80 p-2 font-mono text-xs">{p.command}</Text>}
       {!!item.agent.cwd && <Text className="font-mono text-meta text-muted-foreground" numberOfLines={1}>{item.agent.cwd}</Text>}
-      {!item.canRespond ? (
+      {waits ? (
+        <Text className="text-sm text-muted-foreground">{t('Darauf antwortet, wer dafür zuständig ist.')}</Text>
+      ) : !item.canRespond ? (
         <Text className="text-xs text-muted-foreground">{item.providerLabel ? t('Antworten nur in {label} möglich', { label: item.providerLabel }) : t('Antworten hier nicht möglich')}</Text>
       ) : denying ? (
         <View className="gap-2">
@@ -102,13 +108,14 @@ function AgentPermissionCard({ item }: { item: Extract<OpenItem, { source: 'agen
   )
 }
 
-function OpenCard({ item }: { item: OpenItem }) {
+/** `waits`: for somebody else to answer; without buttons. */
+function OpenCard({ item, waits }: { item: OpenItem; waits?: boolean }) {
   return (
     <View className="rounded-xl border border-border/70 bg-card p-3">
       {item.source === 'hermes' ? (
         <>
           <OpenHeader source="hermes" title={item.title || 'Ace'} sub={item.helper ? t('Hat gefragt: {question}', { question: item.helper.question }) : 'Ace'} at={item.at} sessionId={item.helper ? null : item.sessionId} />
-          <PendingPrompt sessionId={item.sessionId} prompt={item.prompt} />
+          <PendingPrompt sessionId={item.sessionId} prompt={item.prompt} people={item} />
         </>
       ) : (
         <>
@@ -119,7 +126,7 @@ function OpenCard({ item }: { item: OpenItem }) {
             at={item.at}
             sessionId={item.sessionId}
           />
-          <AgentPermissionCard item={item} />
+          <AgentPermissionCard item={item} waits={waits} />
         </>
       )}
     </View>
@@ -136,14 +143,20 @@ const ICON: Record<string, { icon: LucideIcon; tone: IconTone }> = {
   'agent-error': { icon: CircleX, tone: 'destructive' },
   'agent-limit': { icon: TriangleAlert, tone: 'destructive' },
   snooze: { icon: AlarmClock, tone: 'info-foreground' },
+  signin: { icon: Smartphone, tone: 'warning-foreground' },
 }
 const CHOICE: Record<string, string> = { once: 'einmal', session: 'für die Session', always: 'immer', deny: 'abgelehnt' }
-function resolutionText(it: InboxItem) {
+function resolutionText(it: InboxItem, who?: string) {
   const r = it.resolution
   if (!r) return isRequest(it) ? t('offen') : null
   if (r.by === 'elsewhere') return t('anderswo beantwortet')
   if (r.by === 'expired') return t('abgelaufen')
   if (r.by === 'cancelled') return t('abgebrochen')
+  // Several people on the box: who it was counts, not on which device.
+  if (who) {
+    const line = answerText((r.choice ?? r.decision) === 'deny' ? 'denied' : r.choice || r.decision ? 'approved' : 'answered', who, r.at)
+    return r.answer ? `${line}: ${r.answer}` : line
+  }
   const what = r.choice ? (r.choice === 'deny' ? t('Abgelehnt') : t('Erlaubt ({how})', { how: t(CHOICE[r.choice] || r.choice) }))
     : r.decision ? (r.decision === 'deny' ? t('Abgelehnt') : t('Erlaubt'))
       : t('Beantwortet{a}', { a: r.answer ? `: ${r.answer}` : '' })
@@ -166,14 +179,18 @@ function dayLabel(ts: number) {
 
 const HistoryRow = memo(function HistoryRow({ item, first, last, flash }: { item: InboxItem; first: boolean; last: boolean; flash: boolean }) {
   const { icon, tone } = ICON[item.kind] || ICON.done
-  const res = resolutionText(item)
+  const several = useSeveralPeople()
+  const who = usePerson(several ? item.resolution?.person : null)
+  const res = resolutionText(item, who?.name)
   const agent = isAgentSource(item.source)
-  const title = agent ? item.agentTitle || item.title : item.title
+  const newDevice = item.device
+  const title = newDevice ? t('Neues Gerät: {name}', { name: newDevice.name }) : agent ? item.agentTitle || item.title : item.title
   const expired = item.helper?.expired
+  const more = expired || newDevice
   const row = (
     <Pressable
       onPress={() => { if (!item.read) markRead([item.id]); if (item.sessionId) showThread(item.sessionId) }}
-      className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', !expired && CARD_ROW, D ? 'py-2.5' : 'min-h-14 py-3', !expired && cardEdges(first, last), flash && 'bg-primary/5')}
+      className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', !more && CARD_ROW, D ? 'py-2.5' : 'min-h-14 py-3', !more && cardEdges(first, last), flash && 'bg-primary/5')}
     >
       <Icon as={icon} size={16} tone={tone} style={{ marginTop: 2 }} />
       <View className="min-w-0 flex-1">
@@ -183,28 +200,29 @@ const HistoryRow = memo(function HistoryRow({ item, first, last, flash }: { item
           <Text className="ml-auto text-meta tabular-nums text-muted-foreground">{TIME.format(item.at * 1000)}</Text>
           <View className={cn('h-1.5 w-1.5 rounded-full', item.read ? 'bg-transparent' : 'bg-primary')} />
         </View>
-        <Text className={cn('mt-0.5 text-muted-foreground', D ? 'text-xs' : 'text-dense')} numberOfLines={1}>
+        {!newDevice && <Text className={cn('mt-0.5 text-muted-foreground', D ? 'text-xs' : 'text-dense')} numberOfLines={1}>
           <Text className="text-foreground/70">{kindLabel(item.kind)}</Text>
           {agent && item.title && item.agentTitle && item.title !== item.agentTitle ? ` · ${t('aus „{chat}“', { chat: item.title })}` : ''}
           {res ? ` · ${res}` : ''}
-        </Text>
+        </Text>}
         {expired
           ? <Text className={cn('mt-0.5 text-muted-foreground/90', D ? 'text-xs' : 'text-dense')} style={MEASURED} numberOfLines={3}>{t('Hat gefragt: {question}', { question: item.helper!.question })}</Text>
-          : !!item.text && <Text className={cn('mt-0.5 text-muted-foreground/90', D ? 'text-xs' : 'text-dense')} style={MEASURED} numberOfLines={2}>{item.text}</Text>}
+          : !!item.text && <Text className={cn('mt-0.5 text-muted-foreground/90', D ? 'text-xs' : 'text-dense')} style={MEASURED} numberOfLines={2}>{newDevice ? t('Mit deiner Anmeldung kam ein Gerät dazu. Warst du das?') : item.text}</Text>}
       </View>
     </Pressable>
   )
-  if (!expired) return row
+  if (!more) return row
   return (
-    <View className={cn('overflow-hidden bg-card', CARD_ROW, cardEdges(first, last))} testID={`inbox-lapsed-${item.id}`}>
+    <View className={cn('overflow-hidden bg-card', CARD_ROW, cardEdges(first, last))} testID={`inbox-${expired ? 'lapsed' : 'device'}-${item.id}`}>
       {row}
-      <LapsedCall item={item} expired={expired} />
+      {expired ? <LapsedCall item={item} expired={expired} /> : <NewDevice item={{ ...item, device: newDevice! }} />}
     </View>
   )
 })
 
 /** A helper's approval that ran out (ADR 0043): the call that was not executed, and the way to a new approval. */
 function LapsedCall({ item, expired }: { item: InboxItem; expired: NonNullable<NonNullable<InboxItem['helper']>['expired']> }) {
+  const mayAnswer = useCan('approvals.answer')
   const [busy, setBusy] = useState(false)
   return (
     <View className={cn('gap-2 pl-10 pr-3', D ? 'pb-2.5' : 'pb-3')}>
@@ -213,7 +231,7 @@ function LapsedCall({ item, expired }: { item: InboxItem; expired: NonNullable<N
         {!!expired.args && <Text selectable className="font-mono text-xs text-muted-foreground">{expired.args}</Text>}
       </View>
       <Text className={cn('text-muted-foreground', D ? 'text-xs' : 'text-dense')} style={MEASURED}>{expired.asked ? t('Nicht ausgeführt. Die Frage wurde noch einmal gestellt.') : t('Nicht ausgeführt. Nochmal fragen führt zu einer neuen Freigabe, falls der Helfer sie noch braucht.')}</Text>
-      {!expired.asked && (
+      {!expired.asked && mayAnswer && (
         <View className="flex-row">
           <Button size={SIZE} variant="outline" disabled={busy} testID="inbox-ask-again" onPress={async () => { haptic(); setBusy(true); await askAgain(item.id); setBusy(false) }}>
             <Icon as={RotateCcw} size={BUTTON_ICON - 2} /><Text>{t('Nochmal fragen')}</Text>
@@ -450,9 +468,14 @@ function InboxRoot() {
     return () => clearTimeout(timer)
   }, [flash])
 
+  // Only a key of the answerable ones: the sessions change far more often than this list does.
+  const mine = useStore((s) => answerable(s, s.inbox.open).map((o) => o.key).join('\n'))
+  useMe()
   const allWrites = useWriteRequests()
   const writes = source === 'all' && (kind === 'all' || kind === 'requests') ? allWrites : []
-  const open = inbox.open.filter((o) => matchesSource(o.source, source) && (kind === 'all' || kind === 'requests'))
+  const requests = inbox.open.filter((o) => matchesSource(o.source, source) && (kind === 'all' || kind === 'requests'))
+  const open = requests.filter((o) => mine.split('\n').includes(o.key))
+  const others = requests.filter((o) => !open.includes(o))
   const rows = useMemo(() => {
     const items = inbox.items.filter((it) => matchesSource(it.source, source) && matchesKind(it, kind)
       // Requests that are still open are shown above, not twice.
@@ -520,7 +543,7 @@ function InboxRoot() {
   )
 
   const refresh = <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadInbox(); setRefreshing(false) }} />
-  const requests = useRequests(source + kind, [
+  const requestCards = useRequests(source + kind, [
     ...writes.map((request) => ({ key: request.id, content: <View key={request.id} className="rounded-xl border border-border/70 bg-card p-3"><WriteCard request={request} /></View> })),
     ...open.map((item) => ({ key: item.key, content: <OpenCard key={item.key} item={item} /> })),
   ])
@@ -528,9 +551,15 @@ function InboxRoot() {
     <View testID="inbox-open">
       <SectionTitle label={t('Braucht dich')} count={open.length + writes.length} dot={open.length + writes.length ? 'bg-warning' : 'bg-neutral'} />
       {open.length + writes.length ? (
-        <View className="gap-3">{requests}</View>
+        <View className="gap-3">{requestCards}</View>
       ) : (
         <EmptyBox>{t('Nichts offen – keine Freigaben oder Rückfragen.')}</EmptyBox>
+      )}
+      {others.length > 0 && (
+        <View className="mt-6" testID="inbox-others">
+          <SectionTitle label={t('Wartet auf andere')} count={others.length} dot="bg-neutral" />
+          <View className="gap-3">{others.map((o) => <OpenCard key={o.key} item={o} waits />)}</View>
+        </View>
       )}
     </View>
   )
