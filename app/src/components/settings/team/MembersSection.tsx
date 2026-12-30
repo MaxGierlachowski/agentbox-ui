@@ -63,6 +63,9 @@ export function MembersSection() {
   const hosted = !!me.team.cloud
   // The Cloud's team as it is now, not as of its last report.
   useEffect(() => { if (hosted) boxPost<TeamPerson[]>('members/sync').then(people.setData, () => {}) }, [hosted])
+  // Somebody has joined or left: names and the settings for several people follow without a restart.
+  const count = people.data?.length
+  useEffect(() => { if (count) loadMe().then(loadPeople) }, [count])
   if (!people.data || !invites.data || !roles.data || mail.data === undefined) {
     return <Waiting error={people.error ?? invites.error ?? roles.error ?? mail.error} reload={() => { people.reload(); invites.reload(); roles.reload(); mail.reload() }} />
   }
