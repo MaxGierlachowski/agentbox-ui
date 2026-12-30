@@ -25,7 +25,7 @@ import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { carOffline, toast, useCarOffline, useStore } from '@/lib/store'
-import { isWebDesktop, useComposerKeys } from '@/lib/web-input'
+import { isWebDesktop, useComposerKeys, useFollowText } from '@/lib/web-input'
 import { CameraCapture } from './CameraCapture'
 import { withSystemUi } from '@/lib/busy'
 import { PermissionNotice } from './PermissionNotice'
@@ -97,6 +97,12 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   useEffect(() => () => retry.current?.abort(), [])
   const { afterSheet, onDismiss } = useAfterSheet()
   const [busy, setBusy] = useState(false)
+  // Phones: the picker is open or its photos are still being read (seconds for large ones), shown as a tile.
+  const [picking, setPicking] = useState(false)
+  const whilePicking = async (run: () => Promise<void>) => {
+    setPicking(Platform.OS !== 'web')
+    try { await run() } finally { setPicking(false) }
+  }
   const rec = useVoiceRecorder()
   // A slow status check or a disconnected gateway must never switch a recording to the device.
   const dictationMode = useStore((state) => !state.preferHostDictation ? 'auto'
@@ -139,7 +145,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       if (audio && !newChat) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now(), error: t('Offline') })
       return false
     }
-    if (busy || (locked && !audio) || (!text.trim() && !images.length && !files.length && !audio)) return
+    if (busy || picking || (locked && !audio) || (!text.trim() && !images.length && !files.length && !audio)) return
     // Sending mid-sentence: what is in the field goes; the recognizer must not refill it afterwards.
     dictation.cancel()
     live.cancel()
@@ -231,7 +237,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     }
     if (newChat && !listening) setStarting(true)
     // A preference change must never redirect Stop to a different recorder.
-    const useDevice = dictation.listening || (!listening && canDictate && dictationMode === 'auto')
+    const useDevice = dictation.listening || (!listening && (canDictate || dictation.onDevice) && dictationMode === 'auto')
     try { await (useDevice ? toggleDictation() : toggleLive()) }
     finally { setStarting(false) }
   }
@@ -260,19 +266,20 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     }
     if (a.refused.length) toast(t('{name} ist größer als {max} und wurde nicht angehängt', { name: a.refused.join(', '), max: formatBytes(MAX_FILE_BYTES) }), 'error')
   }
-  const attachFiles = async () => {
+  const attachFiles = () => whilePicking(async () => {
     try { addAttached(await pickFiles()) } catch (e) { toast(`${t('Datei nicht verfügbar')}: ${errText(e)}`, 'error') }
-  }
-  const addPhotos = async (source: 'library' | 'camera') => {
+  })
+  const addPhotos = (source: 'library' | 'camera') => whilePicking(async () => {
     try {
       const p = await pickImage(source)
       if (!p) setBlocked('camera')
       else if (p.length) setImages((x) => [...x, ...p].slice(0, 6))
     } catch (e) { toast(`${t('Bild nicht verfügbar')}: ${errText(e)}`, 'error') }
-  }
+  })
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
   useComposerKeys(box, { onSend: newChat ? undefined : () => send(), onAttach: addAttached })
+  useFollowText(box, listening, text)
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
   const round = cn('items-center justify-center rounded-full', BTN)
@@ -331,7 +338,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           {filled('bg-foreground', <Icon as={Square} size={12} color={c.background} fill={c.background} />)}
         </Pressable>
       ) : (
-        <Pressable accessibilityRole="button" disabled={!canSend || busy || offline} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy || offline) && 'opacity-40')} accessibilityLabel={t('Senden')}>
+        <Pressable accessibilityRole="button" disabled={!canSend || busy || picking || offline} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy || picking || offline) && 'opacity-40')} accessibilityLabel={t('Senden')}>
           {filled('bg-primary', busy ? <ActivityIndicator size="small" color="#fff" /> : <Icon as={ArrowUp} size={iconSize} tone="primary-foreground" />)}
         </Pressable>
       )}
@@ -342,7 +349,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       <Icon as={X} size={isWebDesktop ? 12 : 14} color={c.background} />
     </Pressable>
   )
-  const thumbs = (images.length > 0 || files.length > 0) && (
+  const thumbs = (images.length > 0 || files.length > 0 || picking) && (
     <ScrollView horizontal contentContainerClassName="gap-2 pt-2 pr-2">
       {images.map((img, i) => (
         <View key={img.uri}>
@@ -363,6 +370,11 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           {remove(t('Datei {name} entfernen', { name: f.upload.name || '' }), () => setFiles((x) => x.filter((y) => y.key !== f.key)))}
         </View>
       ))}
+      {picking && (
+        <View className="items-center justify-center rounded-lg bg-muted" style={{ width: 64, height: 64 }} accessibilityRole="progressbar" accessibilityLabel={t('Lädt …')}>
+          <ActivityIndicator size="small" color={c['muted-foreground']} />
+        </View>
+      )}
     </ScrollView>
   )
   const voiceRow = voice && <VoiceProgress voice={voice} onRetry={() => send(voice.upload, voice.secs)} onDiscard={() => setVoice(null)} />

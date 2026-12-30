@@ -229,8 +229,9 @@ deletes it on completion or stop. Without Hermes, only local browser voices are 
 
 **Always Agentbox** uses the speech-to-text service configured in Hermes, such as Whisper.
 The backend checks `stt_available` through the gateway before offering this choice.
-The web and desktop apps send snapshots during dictation. All clients send the recording
-for transcription when you stop. The result goes into the editable message field.
+Web and desktop transcribe in parts when live audio is available. Otherwise they send
+snapshots. On stop, the client sends the remaining audio or the complete recording for
+short takes and on phones. The result goes into the editable message field.
 
 Both choices stay on this client across accounts. Check each account's provider settings.
 A local provider can process text or recordings on the host. A cloud provider may receive

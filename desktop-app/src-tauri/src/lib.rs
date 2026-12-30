@@ -16,6 +16,7 @@
 //! - **Updates of the app**: signed updates from the GitHub releases (updates.rs).
 //! - **HTML artifacts**: the preview's sandboxed frame from its own scheme, so the page's scripts run
 //!   without reaching the app (html_frame.rs).
+//! - **Dictation**: Apple's on-device recognizer in a helper process (dictation.rs).
 //!
 //! Configuration: `desktop.json` in the app's config dir; for development the same keys as env vars
 //! (AGENTBOX_UI_DESKTOP_MODE / _PORT / _URL / _TOKEN / _DATA_DIR / _SIDECAR_ARGS / _SHORTCUT).
@@ -41,6 +42,7 @@ use tauri_plugin_shell::{process::CommandChild, process::CommandEvent, ShellExt}
 
 #[cfg(target_os = "macos")]
 mod macos_notify;
+mod dictation;
 mod external;
 mod files;
 mod updates;
@@ -449,7 +451,7 @@ pub fn run() {
             tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Allow,
             _ => tauri::webview::PermissionResponse::Default,
         })
-        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, html_frame::html_frame_open, html_frame::html_frame_close, updates::update_check, updates::update_download, updates::update_install])
+        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, html_frame::html_frame_open, html_frame::html_frame_close, updates::update_check, updates::update_download, updates::update_install, dictation::dictation_start, dictation::dictation_stop, dictation::dictation_cancel])
         .setup(|app| {
             let handle = app.handle().clone();
             // The main window is built here (not from tauri.conf.json) for its new-window handler:
@@ -467,6 +469,7 @@ pub fn run() {
             let config = load_config(&handle);
             let shortcut = config.global_shortcut.clone();
             app.manage(updates::Updates::default());
+            app.manage(dictation::Take::default());
             app.manage(Backend { config: Mutex::new(config), status: Mutex::new(Status::Off), child: Mutex::new(None) });
             apply_mode(&handle);
             app.set_menu(build_menu(&handle)?)?;

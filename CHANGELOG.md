@@ -10,9 +10,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - Car mode enlarges the web app. Dictate and review a new chat before sending.
 - Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
   under Settings → General → Voice. Car mode has a larger Read aloud button.
-
 - Settings → General → Voice lets you use the transcription service configured in Hermes
   for every dictation. The device or browser still goes first by default.
+- **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
+  switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
+  other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the
+  whole recording every 2.5 seconds ([ADR 0052](docs/decisions/0052-dictation-on-the-device.md)).
 
 ## 0.35.0 – 2026-12-29
 

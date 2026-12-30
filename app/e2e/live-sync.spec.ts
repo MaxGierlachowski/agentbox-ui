@@ -412,7 +412,7 @@ test('always using Agentbox never starts browser recognition during a slow statu
 
 test('dictation recovers from a temporary provider status failure', async ({ page }) => {
   let checks = 0
-  await page.route('**/api/transcribe', (route) => ++checks === 1 && transient
+  await page.route('**/api/transcribe', (route) => ++checks === 1
     ? route.fulfill({ status: 503 })
     : route.fulfill({ json: { available: true } }))
   await liveBoard(page)
