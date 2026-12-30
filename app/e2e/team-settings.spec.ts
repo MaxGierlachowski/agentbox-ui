@@ -149,8 +149,19 @@ test('my profile: name, and a password that needs the current one', async ({ pag
   await expect(page.getByTestId('profile-password')).toContainText('Dein Passwort ist gespeichert.')
 })
 
+test('notifications: my cards or all of them, only with several people', async ({ page }) => {
+  await open(page, 'notifications')
+  await expect(page.getByTestId('notify-all')).toHaveAttribute('aria-selected', 'true')
+  await page.getByTestId('notify-mine').click()
+  await expect(page.getByTestId('notify-mine')).toHaveAttribute('aria-selected', 'true')
+  await page.goto('/demo?settings=notifications')
+  await expect(page.getByTestId('setting-test-notification')).toBeVisible()
+  await expect(page.getByTestId('setting-notify')).toHaveCount(0)
+})
+
 test('signing in from anywhere: the check says what is wrong, and the key shows once', async ({ page }) => {
   await open(page, 'signin')
+  await expect(page.getByTestId('relay-status')).toContainText('Öffentliches Relay')
   await page.getByTestId('door-domain').fill('https://Certificate.example.com/')
   await page.getByTestId('door-check').click()
   await expect(page.getByTestId('door-certificate')).toContainText('certificate.example.com')

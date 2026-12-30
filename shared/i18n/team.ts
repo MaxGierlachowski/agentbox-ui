@@ -213,6 +213,12 @@ export const TEAM: Record<string, string> = {
   'Dieses Gerät ist danach als {name} angemeldet.': 'This device will be signed in as {name}.',
   'Für jemand anderen: Person einladen': 'For somebody else: invite a person',
 
+  // Notifications
+  'Wovon du hörst': 'What you hear about',
+  'Gilt für alle deine Geräte. Karten, die niemandem gehören, melden sich immer.': 'For all your devices. Cards that belong to nobody always notify.',
+  'Meine Karten': 'My cards',
+  'Alle Karten': 'All cards',
+
   // Signing in from anywhere
   'Deine Domain': 'Your domain',
   'Mit einer eigenen Domain meldest du dich überall mit Mail und Passwort an. Angemeldete Geräte brauchen sie nicht mehr.': 'With your own domain you sign in anywhere with mail and password. Devices that are signed in do not need it any more.',
