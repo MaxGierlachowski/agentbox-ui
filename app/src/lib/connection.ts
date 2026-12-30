@@ -11,7 +11,9 @@
 // (an agentbox serves Agentbox below /hermes) an iroh target carries `base`, and every path is sent as
 // {base}/api/… (withBase below); the pairing call too, which the agentbox answers itself.
 import { cleanBasePath } from '@shared/pairing'
+import { MISSING_RIGHT } from '@shared/rights'
 import { withBase } from './base-path'
+import { t } from './i18n'
 import {
   activeTarget, closeTransport, deviceName, forgetTarget, isTransportError, libraryInfo, loadAccounts, openTransport,
   pageConfig, rememberTarget, saveAccounts, savedTarget, startBuiltInBackend, type Target,
@@ -28,8 +30,12 @@ export class Superseded extends NotConnected {
   constructor() { super('another account is open') }
 }
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) { super(message) }
+  constructor(message: string, readonly status: number, readonly code?: string) { super(message) }
 }
+
+let missingRight = () => {}
+/** Runs when the backend refuses something for want of a right: ours changed since we last asked (lib/people.ts). */
+export const onMissingRight = (run: () => void) => { missingRight = run }
 
 export type ConnectionPath = { kind: 'direct' | 'relay' | 'none'; paths: { kind: string; addr: string; selected: boolean; rttMs: number }[] }
 export type Gateway = { endpointId: string; relayUrl?: string }
@@ -92,7 +98,7 @@ export async function forgetGateway() {
   await closeTransport().catch(() => {})
 }
 
-/** JSON API call. 401 / 403 (the backend refuses this device) → Unauthorized. */
+/** JSON API call. 401 / 403 (the backend refuses this device) → Unauthorized; a missing right is an ApiError. */
 export async function api<T = unknown>(path: string, init: { method?: string; json?: unknown; timeoutMs?: number; signal?: AbortSignal } = {}): Promise<T> {
   if (!backend) throw new NotConnected('not connected')
   const at = epoch
@@ -103,8 +109,12 @@ export async function api<T = unknown>(path: string, init: { method?: string; js
   let body: unknown = {}
   try { body = text ? JSON.parse(text) : {} } catch { body = { error: text.slice(0, 200) } }
   if (!res.ok) {
-    const { error, json } = body as { error?: string; json?: { message?: string } } // `json`: an agentbox route (/api/box/…)
-    throw new ApiError(error || json?.message || `HTTP ${res.status}`, res.status)
+    const { error, code, json } = body as { error?: string; code?: string; json?: { code?: string; message?: string } } // `json`: an agentbox route (/api/box/…)
+    if ((code ?? json?.code) === MISSING_RIGHT) {
+      missingRight()
+      throw new ApiError(t('Das darfst du in diesem Team nicht. Frag, wer das Team verwaltet.'), res.status, MISSING_RIGHT)
+    }
+    throw new ApiError(error || json?.message || `HTTP ${res.status}`, res.status, code)
   }
   return body as T
 }

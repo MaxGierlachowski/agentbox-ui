@@ -11,7 +11,7 @@ import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Notice } from '@/components/ui/notice'
 import { ProjectPick } from '@/components/places/ProjectPick'
-import { SettingRow, SettingsGroup } from './parts'
+import { SaveInput, SettingRow, SettingsGroup } from './parts'
 import { archiveProject, createLabel, createProject, deleteLabel, joinProject, renameProject, setPrefs, splitProject, toast, updateLabel, useStore } from '@/lib/store'
 import { LABEL_COLOR_NAME, LABEL_DOT, shortPath, useProjectLabels } from '@/lib/places'
 import { confirm } from '@/lib/confirm'
@@ -21,27 +21,7 @@ import { t } from '@/lib/i18n'
 
 const fail = (err: unknown) => { toast(err instanceof Error ? err.message : String(err), 'error'); return null }
 
-/** A text field that saves on Enter or when it loses focus, and goes back to the saved value on Escape. */
-function SaveInput({ value, onSave, placeholder, testID, className }: { value: string; onSave: (v: string) => Promise<unknown>; placeholder?: string; testID?: string; className?: string }) {
-  const [text, setText] = useState(value)
-  useEffect(() => setText(value), [value])
-  const save = () => { const v = text.trim(); if (v && v !== value) onSave(v).catch((e) => { fail(e); setText(value) }); else setText(value) }
-  return (
-    <Input
-      value={text}
-      onChangeText={setText}
-      onSubmitEditing={save}
-      onBlur={save}
-      onKeyPress={(e) => { if ((e.nativeEvent as { key?: string }).key === 'Escape') setText(value) }}
-      placeholder={placeholder}
-      maxLength={60}
-      testID={testID}
-      className={cn('min-h-9', className)}
-    />
-  )
-}
-
-function ColorPicker({ value, onChange, testID }: { value: LabelColor; onChange: (c: LabelColor) => void; testID?: string }) {
+export function ColorPicker({ value, onChange, testID }: { value: LabelColor; onChange: (c: LabelColor) => void; testID?: string }) {
   return (
     <View className="flex-row flex-wrap items-center gap-1.5" accessibilityRole="radiogroup" accessibilityLabel={t('Farbe')} testID={testID}>
       {LABEL_COLORS.map((c) => (

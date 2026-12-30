@@ -1,19 +1,23 @@
 // English translations of the UI strings. The German source strings are the keys (used by web and mobile).
 
 import { FINDER } from './i18n/finder.ts'
+import { PEOPLE } from './i18n/people.ts'
 import { PROGRAMS } from './i18n/programs.ts'
 import { SETTINGS } from './i18n/settings.ts'
 import { SETUP } from './i18n/setup.ts'
 import { SUGGESTIONS } from './i18n/suggestions.ts'
+import { TEAM } from './i18n/team.ts'
 import { WORK } from './i18n/work.ts'
 
 export const EN: Record<string, string> = {
   ...FINDER,
+  ...PEOPLE,
   ...PROGRAMS,
   ...SETTINGS,
   ...SETUP,
   ...WORK,
   ...SUGGESTIONS,
+  ...TEAM,
   'Fahrzeugmodus': 'Car mode',
   'Größere Schrift und Tasten in diesem Browser. Bitte nur im geparkten Auto bedienen.': 'Larger text and buttons in this browser. Park before using the app.',
   'Sprachein- und -ausgabe': 'Voice',

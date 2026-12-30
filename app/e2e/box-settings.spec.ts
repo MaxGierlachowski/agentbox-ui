@@ -143,7 +143,7 @@ test('K7: the owner of a self-hosted box changes the password; a wrong one says 
   await expect(page.getByTestId('password-save')).toBeDisabled()
   await page.getByTestId('password-next').fill('three little birds')
   await page.getByTestId('password-save').click()
-  await expect(page.getByTestId('password-error')).toHaveText('The current password is wrong')
+  await expect(page.getByTestId('password-error')).toHaveText('Das aktuelle Passwort stimmt nicht.')
   await page.getByTestId('password-current').fill('old password here')
   await page.getByTestId('password-save').click()
   await expect(page.getByTestId('sign-in')).toContainText('Dein Passwort ist geändert.')

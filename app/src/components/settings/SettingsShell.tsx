@@ -6,11 +6,11 @@ import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { showSettings, type SettingsNav } from '@/lib/nav'
 import { useStore } from '@/lib/store'
-import { useOpenSetups } from '@/lib/box-setup'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { AccountNav } from './AccountLinks'
+import { useMySetups } from './Overview'
 import { SectionContent, sectionMeta, useSettingsSections } from './sections'
 import { useBotName } from './SystemBotSection'
 import { PluginSettingsPage } from './PluginSettingsPage'
@@ -37,7 +37,7 @@ function NavItem({ id, active, count }: { id: SettingsNav['section']; active: bo
 export function SettingsShell({ nav }: { nav: SettingsNav }) {
   const plugins = useStore((s) => s.plugins.length)
   const groups = useSettingsSections()
-  const open = useOpenSetups().length
+  const open = useMySetups().length
   return (
     <View className="flex-1 flex-row" testID="settings-shell">
       <View className="w-60 border-r border-border">
@@ -56,7 +56,7 @@ export function SettingsShell({ nav }: { nav: SettingsNav }) {
       <ScrollView className="flex-1" contentContainerClassName="mx-auto w-full max-w-content px-8 pb-16 pt-8" keyboardShouldPersistTaps="handled">
         {nav.plugin
           ? <PluginSettingsPage key={nav.plugin} id={nav.plugin} />
-          : <SectionContent key={nav.section} section={nav.section} />}
+          : <SectionContent key={`${nav.section}/${nav.item}`} section={nav.section} item={nav.item} />}
       </ScrollView>
     </View>
   )
