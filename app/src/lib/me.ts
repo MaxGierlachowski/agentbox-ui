@@ -27,14 +27,23 @@ export function setMe(next: Me | null) {
   listeners.forEach((l) => l())
 }
 
-export const can = (right: Right) => !me || has(me, right)
+// In a component pass `who` from useMe(): React Compiler would keep the first answer of a check that reads `me` itself.
+export const can = (right: Right, who = me) => !who || has(who, right)
 /** `can` for a component: it renders again when the rights change. */
 export const useCan = (right: Right) => { const who = useMe(); return !who || has(who, right) }
 
-export const canChangeCard = (card: CardPeople) => !me || mayChangeCard(me, card)
-export const canAnswer = (card: CardPeople) => !me || mayAnswer(me, card)
-export const canAssign = (card: CardPeople, to: string | null) => !me || mayAssign(me, card, to)
+export const canChangeCard = (card: CardPeople, who = me) => !who || mayChangeCard(who, card)
+export const canAnswer = (card: CardPeople, who = me) => !who || mayAnswer(who, card)
+export const canAssign = (card: CardPeople, to: string | null, who = me) => !who || mayAssign(who, card, to)
 export const canSeeProject = (project: string) => !me || seesProject(me, project)
+
+/** What I may do with one card; renders again when my rights change. */
+export function useCardRights(card: CardPeople | undefined) {
+  const who = useMe()
+  return { change: canChangeCard(card ?? {}, who), answer: canAnswer(card ?? {}, who), take: canAssign(card ?? {}, who?.id ?? null, who), assign: can('cards.all', who), write: can('cards.write', who) }
+}
+/** One of several rights, e.g. for what a whole area needs. */
+export const useCanAny = (rights: readonly Right[]) => { const who = useMe(); return !who || rights.some((r) => has(who, r)) }
 
 /** Only then names and pictures of people show: alone on a box everything looks as it always did. */
 export const severalPeople = () => !!me && me.team.people > 1

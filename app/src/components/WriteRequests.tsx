@@ -12,6 +12,7 @@ import { targetName, type Target } from '@/lib/finder'
 import { haptic } from '@/lib/haptics'
 import { t } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
+import { useMe } from '@/lib/me'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { actionLabel, answerLater, answerWrite, clearWrites, fieldLabel, loadWrites, useNextWrite, valuesOf, type WriteRequest } from '@/lib/write-requests'
 
@@ -58,7 +59,10 @@ export function WriteCard({ request }: { request: WriteRequest }) {
 
 /** Keeps the questions up to date and brings a new one up; closing it leaves it under "Needs you". */
 export function WriteRequestHost() {
-  const onBox = useStore((s) => s.auth === 'ok' && s.backend?.install === 'agentbox')
+  const me = useMe()
+  // They belong to no card and no project: only for whoever may answer everywhere.
+  const may = !me || (me.projects === null && me.rights.includes('approvals.answer') && me.rights.includes('cards.all'))
+  const onBox = useStore((s) => s.auth === 'ok' && s.backend?.install === 'agentbox') && may
   const request = useNextWrite()
   useEffect(() => {
     if (!onBox) return

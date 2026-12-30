@@ -63,3 +63,7 @@ test('Chat-tab chats (ADR 0022) open in the Chat tab, not on the board', () => {
   // A question of a Chat-tab chat still goes through the inbox; the app then opens the thread in the Chat tab.
   assert.equal(targetUrl({ id: 'req:p2', kind: 'clarify', sessionId: 'q1', quick: true }), '#/inbox/q1')
 })
+
+test('a sign in on a new device opens its inbox entry', () => {
+  assert.equal(targetUrl({ id: 'signin:1', kind: 'signin', sessionId: null }), '#/inbox/item/signin%3A1')
+})

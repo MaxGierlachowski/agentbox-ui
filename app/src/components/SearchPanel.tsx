@@ -13,7 +13,8 @@ import { Icon } from '@/components/ui/icon'
 import { COLUMN_COLOR, StatusDot, chatSourceLabel, sourceIcon } from '@/components/status'
 import { Kbd } from '@/components/ui/kbd'
 import { searchChats, useStore, type SearchHit } from '@/lib/store'
-import { pluginTabs } from '@/lib/tabs'
+import { useTabs } from '@/lib/tabs'
+import { can, useMe } from '@/lib/me'
 import { relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
@@ -106,20 +107,23 @@ export function SearchPanel({ palette = false, onClose, onPick, onCommand }: { p
   }, [q])
 
   const sessions = useStore((st) => st.sessions)
-  const plugins = useStore((st) => st.plugins)
+  const tabs = useTabs()
   const places = useStore((st) => st.places)
   const project = useStore((st) => st.project)
   const accounts = useStore((st) => st.accounts)
   const account = useStore((st) => st.account)
   // Plugin tabs join the actions (⌘5 … ⌘9 in the order of the header); then switching to another project (ADR 0038).
+  const me = useMe()
   const commands = useMemo(() => {
     const projects: Command[] = places ? [
       ...places.projects.filter((p) => p.id !== project).map((p) => ({ id: `project:${p.id}`, label: `${t('Projekt')}: ${p.id === DEFAULT_PROJECT ? t('Standard') : p.name}`, icon: FolderKanban })),
-      { id: 'projects', label: t('Projekte & Labels verwalten'), icon: Tags },
+      ...(can('projects.manage', me) ? [{ id: 'projects', label: t('Projekte & Labels verwalten'), icon: Tags }] : []),
     ] : []
     const others: Command[] = accounts.filter((a) => a.id !== account).map((a) => ({ id: `account:${a.id}`, label: t('Zu {name} wechseln', { name: a.name }), icon: UsersRound }))
-    return [...PALETTE_COMMANDS.slice(0, 4), ...pluginTabs(plugins).map((tb, i) => ({ id: tb.id, label: tb.label, icon: tb.icon, hint: i < 5 ? `⌘${i + 5}` : undefined })), ...projects, ...others, ...PALETTE_COMMANDS.slice(4)]
-  }, [plugins, places, project, accounts, account])
+    // Only what I may open or do.
+    const main = PALETTE_COMMANDS.filter((c) => (c.id === 'new-chat' ? can('cards.create', me) : c.id === 'settings' || tabs.some((tb) => tb.id === c.id)))
+    return [...main.slice(0, -1), ...tabs.filter((tb) => tb.plugin).map((tb, i) => ({ id: tb.id, label: tb.label, icon: tb.icon, hint: i < 5 ? `⌘${i + 5}` : undefined })), ...projects, ...others, ...main.slice(-1)]
+  }, [tabs, me, places, project, accounts, account])
   const recent = useMemo(() => (palette ? Object.values(sessions).filter((x) => !x.system).sort((x, y) => y.updatedAt - x.updatedAt).slice(0, 5) : []), [sessions, palette])
   const groups: Item[] = []
   if (palette && q.trim().length < 2) {

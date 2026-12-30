@@ -43,6 +43,9 @@ concern and everything people see. The danger: a box that belongs to somebody el
 
 - `shared/peer.ts`: what two boxes say to each other, a copy from agentbox (`scripts/sync-rights.mjs`).
 - `shared/boxes.ts`: what the backend tells the app. `app/src/lib/boxes.ts`: the calls and texts.
+- `server/src/boxes/`: `index.mjs` (states, rights, limits, reminder, outbox), `ace.mjs` (what Ace does with it), `routes.mjs`,
+  `store.mjs` (`data/boxes.json`), `notify.mjs`. Both boxes work out the state of a question themselves. When both end it at the
+  same moment, taking back wins over an answer.
 - `app/src/lib/demo-boxes.ts`: every state without a box, `/demo?backend=99.0.0&team=1&boxes=suggestion`.
 
 ## Consequences

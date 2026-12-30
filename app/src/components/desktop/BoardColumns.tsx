@@ -30,23 +30,30 @@ import { ArchiveAllButton, ArchivedFilter, openItemActions } from '@/components/
 import { archivable } from '@/lib/board'
 import { useSetupCards } from '@/lib/box-setup'
 import { shadow } from '@/lib/shadow'
+import { canChangeCard, severalPeople, useCardRights } from '@/lib/me'
+import { openCardPeople } from '@/components/people/CardPeople'
 import { isWebDesktop as D } from '@/lib/web-input'
 
 export function cardMenu(s: Session, at: { x: number; y: number }) {
+  const change = canChangeCard(s)
   openMenu([
     { id: 'open', text: t('Öffnen') },
+    ...(severalPeople() ? [{ id: 'people', text: t('Zuständig und Verlauf') }] : []),
     '-',
-    ...COLUMNS.map((c) => ({ id: `col:${c.id}`, text: `${t('Verschieben nach')} ${c.label}`, enabled: s.column !== c.id })),
-    { id: 'col:auto', text: t('Spalte automatisch'), enabled: !!s.override },
-    '-',
-    ...snoozeItems(s),
-    '-',
-    ...(s.draft ? [] : [{ id: 'archive', text: s.archivedAt ? t('Wiederherstellen') : t('Archivieren') }, '-' as const]),
+    ...(change ? [
+      ...COLUMNS.map((c) => ({ id: `col:${c.id}`, text: `${t('Verschieben nach')} ${c.label}`, enabled: s.column !== c.id })),
+      { id: 'col:auto', text: t('Spalte automatisch'), enabled: !!s.override },
+      '-' as const,
+      ...snoozeItems(s),
+      '-' as const,
+    ] : []),
+    ...(s.draft || !change ? [] : [{ id: 'archive', text: s.archivedAt ? t('Wiederherstellen') : t('Archivieren') }, '-' as const]),
     { id: 'copy-title', text: t('Titel kopieren') },
     { id: 'copy-id', text: t('Session-ID kopieren') },
   ], at, (id) => {
     if (onSnoozeItem(s, id)) return
     if (id === 'open') showThread(s.id)
+    else if (id === 'people') openCardPeople(s.id)
     else if (id.startsWith('col:')) setColumn(s.id, id.slice(4) as Column | 'auto')
     else if (id === 'archive') archiveCard(s.id, !s.archivedAt)
     else if (id === 'copy-title') copyText(s.title || '')
@@ -56,14 +63,15 @@ export function cardMenu(s: Session, at: { x: number; y: number }) {
 
 const Card = memo(function Card({ s, selected, open }: { s: Session; selected: boolean; open: boolean }) {
   const ref = useRef<ComponentRef<typeof View>>(null)
-  useCardDrag(ref, s.id, (at) => cardMenu(s, at))
+  const { change } = useCardRights(s)
+  useCardDrag(ref, s.id, (at) => cardMenu(s, at), undefined, change)
   return (
     // Selected / open / focus rings are outlines drawn inside the card itself (CSS for data-hk-card in
     // PlatformShell.web.tsx): the column's scroll area clips anything outside, which cut off the top
     // card's ring; on this wrapper they would sit under the card's background.
     <View ref={ref} {...({ dataSet: { hkCard: selected ? 'selected' : open ? 'open' : '', hkRow: '' } } as object)} className={CARD_RADIUS}>
       <SessionCard s={s} onPress={() => showThread(s.id)} onLongPress={() => (D ? prefetchThread(s.id) : openItemActions(s))} />
-      {D && !s.draft && <CardAction s={s} />}
+      {D && !s.draft && change && <CardAction s={s} />}
     </View>
   )
 })
