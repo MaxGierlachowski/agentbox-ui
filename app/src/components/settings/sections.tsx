@@ -38,6 +38,7 @@ import { DETAIL_MODES, setDetailMode, useDetailMode } from '@/lib/detail-mode'
 import { detailModeLabel } from '@/components/DetailModeButton'
 import { t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
+import { RelayGroup } from './RelayGroup'
 import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
 import { PluginsSection } from './PluginsSection'
 import { AccountsSection } from './AccountsSection'
@@ -349,6 +350,7 @@ function ConnectionSection() {
         <InfoRow label={t('Dieses Gerät')} value={b?.endpointId || '–'} mono />
         {!!b?.relayProblem() && <InfoRow label={t('Relay-Problem')} value={b.relayProblem()!} />}
       </SettingsGroup>
+      <RelayGroup />
       <SettingsGroup title={t('Geräte')}>
         <SettingRow label={t('Gekoppelte Geräte')} description={t('Neues Gerät koppeln, Geräte umbenennen oder entfernen')}>
           <Button variant="outline" size="sm" onPress={() => showSettings('devices')} testID="connection-open-devices"><Text>{t('Öffnen')}</Text></Button>

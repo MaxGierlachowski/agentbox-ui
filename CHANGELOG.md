@@ -7,6 +7,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Backend changed.** Several people on one box need the Agentbox version with a team; without one everything stays as it is.
+
+- **Rights on the box.** The backend checks for every request and every live event what the person may do, and shows people
+  limited to projects only those. Cards know who created them and who is in charge, messages who wrote them, approvals who
+  gave them; each card has a history. Read entries and notifications are per person
+  ([ADR 0053](docs/decisions/0053-people-and-rights.md)).
 - Car mode enlarges the web app. Dictate and review a new chat before sending.
 - Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
   under Settings → General → Voice. Car mode has a larger Read aloud button.

@@ -3,6 +3,7 @@
 import { FINDER } from './i18n/finder.ts'
 import { PEOPLE } from './i18n/people.ts'
 import { PROGRAMS } from './i18n/programs.ts'
+import { RELAY } from './i18n/relay.ts'
 import { SETTINGS } from './i18n/settings.ts'
 import { SETUP } from './i18n/setup.ts'
 import { SUGGESTIONS } from './i18n/suggestions.ts'
@@ -13,6 +14,7 @@ export const EN: Record<string, string> = {
   ...FINDER,
   ...PEOPLE,
   ...PROGRAMS,
+  ...RELAY,
   ...SETTINGS,
   ...SETUP,
   ...WORK,

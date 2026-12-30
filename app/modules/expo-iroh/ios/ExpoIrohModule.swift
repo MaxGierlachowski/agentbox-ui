@@ -54,9 +54,9 @@ public final class ExpoIrohModule: Module {
 
     Function("libraryInfo") { libraryInfo() }
 
-    AsyncFunction("create") { (relayUrl: String?, secretKey: String?) async throws -> [String: String] in
+    AsyncFunction("create") { (relayUrl: String?, relayToken: String?, secretKey: String?) async throws -> [String: String] in
       if let c = self.lock.withLock({ self.client }) { return ["endpointId": c.endpointId(), "secretKey": c.secretKey()] }
-      let c = try await Self.wrap { try await IrohClient.create(relayUrl: relayUrl?.isEmpty == false ? relayUrl : nil, relayToken: nil, secretKey: secretKey?.isEmpty == false ? secretKey : nil) }
+      let c = try await Self.wrap { try await IrohClient.create(relayUrl: relayUrl?.isEmpty == false ? relayUrl : nil, relayToken: relayToken?.isEmpty == false ? relayToken : nil, secretKey: secretKey?.isEmpty == false ? secretKey : nil) }
       self.lock.withLock { self.client = c }
       return ["endpointId": c.endpointId(), "secretKey": c.secretKey()]
     }

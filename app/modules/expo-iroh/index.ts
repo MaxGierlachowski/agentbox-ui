@@ -57,8 +57,8 @@ export class IrohBackend {
    * Creates (once per process) the local endpoint with `secretKey` (keep it in the keystore; without
    * one a new identity is made) and dials the gateway. Resolves once connected or after `timeoutMs`.
    */
-  static async connect(gateway: Gateway, opts: { secretKey?: string | null; relayUrl?: string | null; timeoutMs?: number; lazy?: boolean } = {}) {
-    const { endpointId, secretKey } = await Native.create(opts.relayUrl ?? null, opts.secretKey ?? null)
+  static async connect(gateway: Gateway, opts: { secretKey?: string | null; relayUrl?: string | null; relayToken?: string | null; timeoutMs?: number; lazy?: boolean } = {}) {
+    const { endpointId, secretKey } = await Native.create(opts.relayUrl ?? null, opts.relayToken ?? null, opts.secretKey ?? null)
     const backend = new IrohBackend(gateway, endpointId, secretKey)
     if (!opts.lazy) {
       try { await Native.connect(gateway.endpointId, gateway.relayUrl ?? null, opts.timeoutMs ?? 20_000) } catch (e) { throw toError(e) }

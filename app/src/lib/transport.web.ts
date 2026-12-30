@@ -20,7 +20,7 @@ import { upsertAccount, type Account } from './accounts'
 import { webDeviceName } from './device-name'
 
 /** base: path prefix of the backend behind a reverse proxy (e.g. /hermes on an agentbox), see connection.ts. */
-export type Target = { kind?: 'iroh'; endpointId: string; relayUrl?: string; base?: string } | { kind: 'http'; baseUrl: string; token: string } | { kind: 'origin' }
+export type Target = { kind?: 'iroh'; endpointId: string; relayUrl?: string; relayToken?: string; base?: string } | { kind: 'http'; baseUrl: string; token: string } | { kind: 'origin' }
 
 /** Set when a backend served this page (server/src/page.mjs); null for static copies and in the desktop app. */
 export const pageConfig: PageConfig | null = typeof document === 'undefined' || isDesktop ? null
@@ -191,6 +191,12 @@ const loadIrohFetch = () => (irohModule ??= new Promise((resolve, reject) => {
   s.onerror = () => { irohModule = null; reject(new TransportError('iroh-fetch could not be loaded')) }
   document.head.appendChild(s)
 }))
+/** Asks an agentbox for packed answers and unpacks them: iroh-fetch does neither. Live streams never come packed. */
+const unpacking = (doFetch: FetchFn): FetchFn => async (url, init) => {
+  const res = await doFetch(url, { ...init, headers: { ...(init?.headers as Record<string, string>), 'accept-encoding': 'gzip', 'x-agentbox-compress': '1' } })
+  if (res.headers.get('content-encoding') !== 'gzip' || !res.body) return res
+  return new Response(res.body.pipeThrough(new DecompressionStream('gzip')), { status: res.status, headers: res.headers })
+}
 const IROH_ORIGIN = 'https://agentbox-ui.iroh'
 let opens = 0
 let iroh: Awaited<ReturnType<IrohFetchModule['createIrohFetch']>> | null = null
@@ -209,13 +215,14 @@ export async function openTransport(target: Target, timeoutMs: number): Promise<
   const { createIrohFetch } = await loadIrohFetch()
   const client = await createIrohFetch({
     backends: { [IROH_ORIGIN]: target.relayUrl ? { endpointId: target.endpointId, relayUrl: target.relayUrl } : target.endpointId },
+    ...(target.relayToken && { relayUrl: [target.relayUrl, 'n0'], relayToken: target.relayToken }),
     persistIdentity: true, // stable device id: the gateway's allow-list knows this device
     connectTimeout: timeoutMs,
   })
   // Another account was opened meanwhile: two clients with one identity would fight over the relay.
   if (turn !== opens) { await client.close().catch(() => {}); throw new TransportError('superseded', 'aborted') }
   iroh = client
-  return new HttpBackend(IROH_ORIGIN, null, client.fetch.bind(client), client.endpointId, { endpointId: target.endpointId, relayUrl: target.relayUrl }, (p) => client.objectUrl(IROH_ORIGIN + p))
+  return new HttpBackend(IROH_ORIGIN, null, unpacking(client.fetch.bind(client)), client.endpointId, { endpointId: target.endpointId, relayUrl: target.relayUrl }, (p) => client.objectUrl(IROH_ORIGIN + p))
 }
 
 export async function closeTransport() {
