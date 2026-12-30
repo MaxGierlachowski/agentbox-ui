@@ -641,15 +641,32 @@ export async function runTool(name, args, api) {
   }
 }
 
-/** The MCP server over `api`. */
-export function createMcpServer({ api, version = '0.0.0' }) {
-  const server = new Server({ name: 'agentbox-ui', version }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
-  // The bot's token gets its Hermes administration tools too (asked once; a backend that is not up yet: later).
-  let info = null;
+/** The MCP server over `api`. `watchMs`: how often it looks whether its tools changed, and then tells the client. */
+export function createMcpServer({ api, version = '0.0.0', watchMs = 0 }) {
+  const server = new Server({ name: 'agentbox-ui', version }, { capabilities: { tools: { listChanged: true } }, instructions: INSTRUCTIONS });
+  // The bot's token gets its Hermes administration tools too, a box with connected boxes theirs. A backend that is not
+  // up right now changes nothing.
+  let info = {};
+  let listed = null;
+  const look = async () => {
+    info = await api('GET', '/api/mcp/info').catch(() => info);
+    return `${!!info.boxes} ${!!info.bot}`;
+  };
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    try { info ||= await api('GET', '/api/mcp/info'); } catch { return { tools: TOOLS }; }
+    listed = await look();
     return { tools: [...TOOLS, ...(info.boxes ? BOX_TOOLS : []), ...(info.bot ? ADMIN_TOOLS : [])] };
   });
+  if (watchMs) {
+    const timer = setInterval(async () => {
+      if (listed === null) return;
+      const now = await look();
+      if (now === listed) return;
+      listed = now;
+      await server.sendToolListChanged().catch(() => {});
+    }, watchMs);
+    timer.unref();
+    server.onclose = () => clearInterval(timer);
+  }
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const { name, arguments: args } = req.params;
     try {
@@ -687,6 +704,6 @@ export function backendApi({ target, fetchImpl = fetch }) {
 
 /** `agentbox-ui mcp`: stdio until the client closes. */
 export async function runStdio({ target, version }) {
-  const server = createMcpServer({ api: backendApi({ target }), version });
+  const server = createMcpServer({ api: backendApi({ target }), version, watchMs: 15e3 });
   await server.connect(new StdioServerTransport());
 }
