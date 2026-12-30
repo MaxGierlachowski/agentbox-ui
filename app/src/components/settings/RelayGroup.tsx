@@ -8,7 +8,7 @@ import { Text } from '@/components/ui/text'
 import { boxPost, errorText, useBox, type RelayCheck, type RelaySettings } from '@/lib/box-api'
 import { t } from '@/lib/i18n'
 import { useCan } from '@/lib/me'
-import { toast } from '@/lib/store'
+import { noteRelay, toast } from '@/lib/store'
 import { SettingRow, SettingsGroup } from './parts'
 
 const GUIDE = 'https://github.com/MaxGierlachowski/agentbox/blob/main/docs/own-relay.md'
@@ -62,6 +62,7 @@ function RelayForm({ saved, onDone }: { saved: RelaySettings; onDone: () => void
   }
   const save = async (next: typeof relay | null) => {
     if (!await send('relay/save', { relay: next })) return
+    await noteRelay() // while the box is still where it was
     toast(t('Gespeichert. Die Verbindung wechselt gleich kurz.'), 'success')
     onDone()
   }
@@ -76,6 +77,7 @@ function RelayForm({ saved, onDone }: { saved: RelaySettings; onDone: () => void
         <Text className="text-sm font-medium">{t('Zugangsschlüssel')}</Text>
         <Input value={token} onChangeText={setToken} placeholder={saved.hasToken ? t('Gespeichert. Leer lassen, um ihn zu behalten.') : t('Nur wenn dein Relay einen verlangt')} secureTextEntry autoCapitalize="none" autoCorrect={false} accessibilityLabel={t('Zugangsschlüssel')} testID="relay-token" />
       </View>
+      {!!token && <Text className="text-sm text-muted-foreground" testID="relay-token-hint">{t('Andere Geräte koppelst du danach einmal neu, damit sie den Schlüssel bekommen.')}</Text>}
       {!!note && <Text className="text-sm text-muted-foreground" accessibilityLiveRegion="polite" testID="relay-note">{note}</Text>}
       <View className="flex-row flex-wrap gap-2">
         <Button size="sm" disabled={busy || !url.trim()} onPress={() => save(relay)} testID="relay-save"><Text>{t('Speichern')}</Text></Button>

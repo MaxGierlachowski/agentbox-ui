@@ -19,6 +19,7 @@ export const RELAY: Record<string, string> = {
   'Das Relay funktioniert.': 'The relay works.',
   'Unter dieser Adresse antwortet kein Relay. Prüfe die Adresse und ob der Server läuft.': 'No relay answers at this address. Check the address and whether the server runs.',
   'Das Relay antwortet, lässt deine Agentbox aber nicht hinein. Prüfe den Zugangsschlüssel.': 'The relay answers but does not let your Agentbox in. Check the access key.',
+  'Andere Geräte koppelst du danach einmal neu, damit sie den Schlüssel bekommen.': 'Pair your other devices once more afterwards, so that they get the key.',
   'Öffentliches verwenden': 'Use the public one',
   'Gespeichert. Die Verbindung wechselt gleich kurz.': 'Saved. The connection switches in a moment.',
 }
