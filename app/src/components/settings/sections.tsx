@@ -329,7 +329,7 @@ function ConnectionSection() {
       <SettingsGroup title={t('Kopplung')}>
         {demo ? (
           <SettingRow label={t('Demo-Modus')} description={t('Beispieldaten, kein Backend')}>
-            <Button variant="outline" size="sm" onPress={async () => { await exitDemo(); router.replace('/pair') }}><Text>{t('Demo beenden und koppeln')}</Text></Button>
+            <Button variant="outline" size="sm" onPress={async () => { await exitDemo(); router.replace('/signin') }}><Text>{t('Demo beenden und anmelden')}</Text></Button>
           </SettingRow>
         ) : (
           <SettingRow label={t('Verbindung vergessen')} description={t('Die App vergisst das Backend. Die Geräte-Identität bleibt, neu koppeln geht jederzeit.')}>

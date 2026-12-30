@@ -4,7 +4,7 @@
 //   - Service worker: public/sw.js (app shell cache, push, notification clicks), registered at
 //     {base}/sw.js (GitHub Pages: the site root) — the path of the old web UI's worker, so an installed
 //     old PWA updates in place.
-//   - Start link: #iroh=… pairs, #/inbox/… (a push notification) opens that route, ?compose= opens a new
+//   - Start link: #iroh=… pairs, #server=… signs in there, #/inbox/… (a push notification) opens that route, ?compose= opens a new
 //     chat with the composer prefilled (page-config.ts). A click on a notification while the app is open
 //     arrives as a message from the worker.
 //   - Web Push: the backend holds the VAPID keys (server/src/push.mjs); this side asks for permission
@@ -32,23 +32,24 @@ let start: StartLink | null = null
 /** What the URL asked for when the app opened; read once, then removed from the address bar. */
 export function takeStartLink(): StartLink {
   if (!start) {
-    start = typeof location === 'undefined' ? { pairLink: null, route: null, compose: null, clean: '' } : parseStartLink(location.href)
+    start = typeof location === 'undefined' ? { pairLink: null, server: null, route: null, compose: null, clean: '' } : parseStartLink(location.href)
     if (start.clean && start.clean !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', start.clean)
   }
   const s = start
-  start = { ...s, pairLink: null, route: null, compose: null }
+  start = { ...s, pairLink: null, server: null, route: null, compose: null }
   return s
 }
 
 /** A notification click while the app is open, and pairing links opened into an open tab. */
-export function onNavigateRequest(fn: (route: string) => void, onPairLink: (link: string) => void) {
+export function onNavigateRequest(fn: (route: string) => void, onPairLink: (link: string) => void, onServer: (server: string) => void) {
   if (typeof window === 'undefined') return () => {}
   const onMessage = (e: MessageEvent) => { if (e.data?.type === 'agentbox-ui:navigate' && typeof e.data.hash === 'string') fn(e.data.hash) }
   const onHash = () => {
     const l = parseStartLink(location.href)
-    if (!l.pairLink && !l.route) return
+    if (!l.pairLink && !l.route && !l.server) return
     history.replaceState(history.state, '', l.clean)
     if (l.pairLink) onPairLink(l.pairLink)
+    else if (l.server) onServer(l.server)
     else if (l.route) fn(l.route)
   }
   navigator.serviceWorker?.addEventListener('message', onMessage)
