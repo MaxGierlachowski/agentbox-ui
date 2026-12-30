@@ -30,6 +30,7 @@ concern and everything people see. The danger: a box that belongs to somebody el
 - **Alone only from facts, and checked.** What the helper that knows nothing says goes out only when it names its facts, has
   no number, address or consent that is not in them, and the question asks for no yes. Else the person gets a suggestion. This
   is off (`AGENTBOX_UI_BOXES_SELF=1`) until it was checked with a real model: until then a released fact only helps the draft.
+  The live `hello` names it as `boxesSelf`, and the app words what is released by it (`releaseTexts` in `app/src/lib/boxes.ts`).
 - **Ace asks with two tools of his own**, `box_ask` and `box_list` (`/api/boxes/ace`), never through the routes of people. With
   "cautious" never, with "normal" only when the user said so last, with "full" alone. His background runs ask once in a run and
   once more after an answer. `reply_to` goes on in an open question, for when the other side asks back.
