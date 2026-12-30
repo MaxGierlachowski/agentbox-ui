@@ -17,7 +17,7 @@ import { Switch } from '@/components/ui/switch'
 import { Notice } from '@/components/ui/notice'
 import { Spinner } from '@/components/ui/spinner'
 import { SectionLabel } from '@/components/ui/section-label'
-import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { BottomSheet, menuChoice } from '@/components/ui/bottom-sheet'
 import { QrCode } from '@/components/devices/QrCode'
 import { copyText } from '@/lib/clipboard'
 import { openExternal } from '@/lib/desktop'
@@ -82,7 +82,7 @@ function SelectControl({ c, onPick, testID, label }: { c: Select; onPick: (value
           <SectionLabel className="mb-1 px-1">{label}</SectionLabel>
           <ScrollView style={{ maxHeight: height * 0.6 }} accessibilityRole="menu">
             {entries.map((o) => (
-              <Pressable key={o.value} onPress={() => { setSheet(false); onPick(o.value) }} accessibilityRole="menuitem" accessibilityState={{ checked: o.value === c.value }}
+              <Pressable key={o.value} onPress={() => { setSheet(false); onPick(o.value) }} accessibilityRole="menuitem" {...menuChoice(o.value === c.value)}
                 className={cn('min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent', o.value === CUSTOM && 'border-t border-border')}>
                 <View className="flex-1">
                   <Text className="text-touch" numberOfLines={1}>{o.label}</Text>

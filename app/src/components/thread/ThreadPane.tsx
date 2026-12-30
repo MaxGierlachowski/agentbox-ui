@@ -42,7 +42,7 @@ import { atTime, clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { LabelButton } from '@/components/places/Places'
 import { DetailModeButton } from '@/components/DetailModeButton'
-import { PeopleButton, PeopleLine } from '@/components/people/CardPeople'
+import { PeopleBar, PeopleButton, PeopleLine } from '@/components/people/CardPeople'
 import { Watching } from '@/components/people/Watching'
 import { answersBetween, timeOf } from '@/lib/answers'
 import { useAnswerText, useCardHistory } from '@/lib/card-history'
@@ -266,7 +266,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
         )}
         {/* The card's label (ADR 0038): board chats only, not drafts' local placeholders. */}
         {!quick && session && rights.change && !session.id.startsWith('local:') && <LabelButton sessionId={sessionId} labelId={session.label} embedded={embedded} />}
-        {!botName && session && !session.id.startsWith('local:') && <PeopleButton s={session} embedded={embedded} />}
+        {embedded && !botName && session && !session.id.startsWith('local:') && <PeopleButton s={session} />}
         {!quick && rights.change && (
           <View ref={columnButton} collapsable={false}>
             <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={columnMenu} accessibilityLabel={t('Spalte')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
@@ -276,6 +276,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
         {embedded && <DetailModeButton />}
         {embedded && <Button variant="ghost" size="icon-sm" onPress={closeThread} accessibilityLabel={`${t('Schließen')}`} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
       </View>}
+      {!bare && !embedded && !botName && session && !session.id.startsWith('local:') && <PeopleBar s={session} />}
       {!bare && <SyncBar />}
       {/* Phone: the composer right above the keyboard (KeyboardAvoider: RN's KeyboardAvoidingView pads too
           little under a header); the home indicator's inset only while the keyboard is closed. */}
