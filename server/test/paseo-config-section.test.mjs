@@ -143,3 +143,116 @@ test('a fresh box: only Claude, no technical names, and it says while agents are
   const visible = JSON.stringify([then.notice, then.groups.map((g) => [g.title, g.description, g.rows.map((r) => [r.label, r.description])])]);
   for (const technical of ['additionalModels', 'claude-claude', 'daemon', 'Daemon', 'resumeOnStartup', 'config', 'thinking']) assert.ok(!visible.includes(technical), technical);
 });
+
+// ---------- The Paseo app on a phone (ADR 0054) ----------
+// A pairing link holds the daemon's id and key: whoever has it controls the coding agents. Fake, but shaped like one.
+const LINK = 'https://app.paseo.sh/#offer=eyJ2IjoyLCJzZXJ2ZXJJZCI6InRlc3QtZGFlbW9uIiwia2V5IjoiZmFrZS1rZXkifQ';
+
+function phoneSetup({ override = false } = {}) {
+  const d = fakeDaemon();
+  const lines = [];
+  const log = { info: (m) => lines.push(m), warn: (m) => lines.push(m) };
+  const offers = [];
+  // Like the daemon: a link only while the relay is on; a launch override refuses relay.enabled.
+  const pairing = async () => { offers.push(d.config.relay.enabled); return { url: d.config.relay.enabled ? LINK : '', relayEnabled: d.config.relay.enabled }; };
+  const patch = d.client.config.patch;
+  d.client.config.patch = async (p) => {
+    if (override && p.relay) throw new Error('Relay is controlled by a daemon launch override. Remove PASEO_RELAY_ENABLED or the relay CLI flag before changing it here.');
+    return patch(p);
+  };
+  const qr = (text) => ({ size: 21, bits: Buffer.from(text).toString('base64').slice(0, 588) });
+  const section = createConfigSection({ client: async () => d.client, log, pairing, qr });
+  return { d, section, lines, offers };
+}
+const OWNER = { lang: 'en', owner: true };
+const phoneRows = (v) => v.groups.find((g) => g.id === 'phone').rows.map((r) => r.id);
+
+test('phone: off by default, and opening the section changes nothing', async () => {
+  const { d, section, offers } = phoneSetup();
+  const v = await section.view('en', { owner: true });
+  assert.deepEqual(phoneRows(v), ['phone-access']);
+  const access = row(v, 'phone', 'phone-access');
+  assert.equal(access.control.value, false);
+  assert.match(access.description, /relay\.paseo\.sh/);
+  assert.match(access.description, /end-to-end encrypted/);
+  assert.match(access.description, /Anyone who has the code can control your coding agents/);
+  assert.match(row(await section.view('de', { owner: true }), 'phone', 'phone-access').description, /Ende-zu-Ende-verschlüsselt.*Wer den Code hat/);
+  assert.deepEqual(d.patches, []);
+  assert.deepEqual(offers, [], 'no pairing offer without the action');
+  // Relay is no longer a read-only row.
+  assert.equal(row(v, 'read-only', 'relay'), undefined);
+});
+
+test('phone: on through config.patch, the code only on demand, hidden again, off again', async () => {
+  const { d, section, lines, offers } = phoneSetup();
+  const on = await section.action('phone-access', { value: true }, 'Max', OWNER);
+  assert.deepEqual(d.patches, [{ relay: { enabled: true } }]);
+  assert.equal(on.message, 'Phone access on');
+  assert.deepEqual(phoneRows(on.view), ['phone-access', 'phone-show']);
+  assert.match(row(on.view, 'phone', 'phone-access').description, /disconnects every phone at once/);
+  assert.equal((await section.view('en', { owner: true })).notice, undefined, 'not an undo step');
+  // The normal view, however often: never the link, never an offer fetched.
+  for (const lang of ['en', 'de']) assert.ok(!JSON.stringify(await section.view(lang, { owner: true })).includes('offer='));
+  assert.deepEqual(offers, []);
+  const shown = await section.action('show-code', {}, 'Max', OWNER);
+  assert.deepEqual(offers, [true]);
+  assert.deepEqual(phoneRows(shown.view), ['phone-access', 'phone-code', 'phone-hide']);
+  const code = row(shown.view, 'phone', 'phone-code');
+  assert.equal(code.control.kind, 'qr');
+  assert.equal(code.control.value, LINK);
+  assert.equal(code.control.qr.size, 21);
+  assert.match(code.description, /Install the Paseo app/);
+  assert.match(code.description, /Copy or open the link/);
+  assert.equal(shown.view.loading, undefined);
+  // What is logged or echoed carries no link: the message, the log lines, the next plain view.
+  assert.equal(shown.message, 'Pairing code shown');
+  assert.ok(!JSON.stringify(await section.view('en', { owner: true })).includes(LINK));
+  const hidden = await section.action('hide-code', {}, 'Max', OWNER);
+  assert.deepEqual(phoneRows(hidden.view), ['phone-access', 'phone-show']);
+  assert.ok(!JSON.stringify(hidden).includes(LINK));
+  const off = await section.action('phone-access', { value: false }, 'Max', OWNER);
+  assert.deepEqual(d.patches.at(-1), { relay: { enabled: false } });
+  assert.deepEqual(phoneRows(off.view), ['phone-access']);
+  await assert.rejects(section.action('show-code', {}, 'Max', OWNER), (e) => e.status === 409);
+  assert.deepEqual(lines, ['paseo config: phone access on', 'paseo config: phone access off']);
+  assert.ok(!lines.join('\n').includes(LINK));
+});
+
+test('phone: a launch override (PASEO_RELAY_ENABLED) is a plain message, on a box: update first', async () => {
+  const { section, lines } = phoneSetup({ override: true });
+  await assert.rejects(section.action('phone-access', { value: true }, 'Max', OWNER), (e) => e.status === 409 && /PASEO_RELAY_ENABLED/.test(e.message) && !/launch override/.test(e.message));
+  assert.match(lines.at(-1), /refused/);
+  const d = fakeDaemon();
+  d.client.config.patch = async () => { throw new Error('Relay is controlled by a daemon launch override. Remove PASEO_RELAY_ENABLED or the relay CLI flag before changing it here.'); };
+  const box = createConfigSection({ client: async () => d.client, onBox: true, pairing: async () => ({ url: '', relayEnabled: false }), qr: () => ({ size: 21, bits: '' }) });
+  await assert.rejects(box.action('phone-access', { value: true }, 'Max', { lang: 'de', owner: true }), (e) => e.status === 409 && e.message === 'Diese Box braucht erst ein Update, dann lässt sich der Zugriff vom Handy hier schalten.');
+  await assert.rejects(box.action('phone-access', { value: true }, 'Max', OWNER), (e) => e.message === 'This box needs an update before phone access can be switched here.');
+  // Any other error of the daemon stays what it was.
+  d.client.config.patch = async () => { throw new Error('daemon gone'); };
+  await assert.rejects(box.action('phone-access', { value: true }, 'Max', OWNER), /daemon gone/);
+});
+
+test('phone: only the owner switches it on or sees the code; anyone may switch it off', async () => {
+  const { d, section, offers } = phoneSetup();
+  const guest = { lang: 'en', owner: false };
+  const v = await section.view('en', {});
+  assert.equal(row(v, 'phone', 'phone-access').control.disabled, true);
+  assert.match(row(v, 'phone', 'phone-access').description, /Only the owner/);
+  await assert.rejects(section.action('phone-access', { value: true }, 'colleague', guest), (e) => e.status === 403);
+  await assert.rejects(section.action('phone-access', { value: true }, 'tool'), (e) => e.status === 403);
+  assert.deepEqual(d.patches, []);
+  await section.action('phone-access', { value: true }, 'Max', OWNER);
+  const seen = await section.view('en', { owner: false });
+  assert.deepEqual(phoneRows(seen), ['phone-access'], 'no code button for others');
+  assert.equal(row(seen, 'phone', 'phone-access').control.disabled, undefined);
+  await assert.rejects(section.action('show-code', {}, 'colleague', guest), (e) => e.status === 403);
+  assert.deepEqual(offers, []);
+  await section.action('phone-access', { value: false }, 'colleague', guest);
+  assert.deepEqual(d.patches.at(-1), { relay: { enabled: false } });
+});
+
+test('phone: no pairing given (an older host), no phone group and no phone actions', async () => {
+  const { section } = setup();
+  assert.ok(!(await section.view('en', { owner: true })).groups.some((g) => g.id === 'phone'));
+  await assert.rejects(section.action('phone-access', { value: true }, 'Max', OWNER), (e) => e.status === 404);
+});
