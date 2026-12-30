@@ -24,7 +24,7 @@ export class Archives extends EventEmitter {
   get(id) { return this.holder(id)?.data.archived[id] ?? null; }
   /** Archived ids of one store or of all. */
   ids(store = null) { return (store ? [store] : this.stores).flatMap((st) => Object.keys(st.data.archived)); }
-  count(store) { return Object.keys(store.data.archived).length; }
+  count(store, visible = () => true) { return Object.keys(store.data.archived).filter(visible).length; }
 
   /** Archives `id`. msgId: the chat's last message now (see wakesOn). */
   archive(id, { msgId = 0, at = this.now() } = {}) { return this.archiveMany([{ id, msgId, at }])[0] ?? null; }
@@ -67,8 +67,9 @@ export class Archives extends EventEmitter {
    * One page of a store's archive, the latest archived first; keyset cursor "<at>:<id>".
    * @returns {{ ids: string[], nextCursor: string|null }}
    */
-  page(store, { limit = 100, before = null } = {}) {
+  page(store, { limit = 100, before = null, visible = () => true } = {}) {
     const all = Object.entries(store.data.archived)
+      .filter(([id]) => visible(id))
       .map(([id, v]) => ({ id, at: v.at || 0 }))
       .sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
     const cut = parseArchiveCursor(before);

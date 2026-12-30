@@ -114,6 +114,9 @@ export class Store {
     return this.db.prepare(`SELECT ${SESSION_COLS}, ${this.cwd} AS cwd, ${CARD_FACTS} FROM sessions s WHERE s.id = ?`).get(id);
   }
 
+  /** { cwd } of a session, undefined when there is none. Asked for every entry of the inbox, so without the facts of a card. */
+  folderOf(id) { return this.db.prepare(`SELECT ${this.cwd} AS cwd FROM sessions s WHERE s.id = ?`).get(id); }
+
   // Only the live transcript: active = 0 rows were taken back (/undo, refused turns) or replaced
   // (a drained busy-queue row gets re-placed at the end); Hermes' own clients hide them too.
   messages(id) {

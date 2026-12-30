@@ -61,8 +61,9 @@ export class QuickChats {
    * "<createdAt>:<id>" over this file's own order, so the page never depends on Hermes' activity times.
    * @returns {{ ids: string[], nextCursor: string|null }}
    */
-  page({ limit = 50, before = null } = {}) {
+  page({ limit = 50, before = null, visible = () => true } = {}) {
     const all = Object.entries(this.data.sessions)
+      .filter(([id]) => visible(id))
       .map(([id, v]) => ({ id, at: v.createdAt || 0 }))
       .sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
     const cut = parseFeedCursor(before);

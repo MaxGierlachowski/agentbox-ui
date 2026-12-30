@@ -11,6 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { clientIp, Limiter } from '@mxgi/app-kit/server';
 import { loadConfig, PKG, ROOT } from './src/config.mjs';
 import { installedVersion, isGitCheckout, startUpdateCheck } from './src/update.mjs';
@@ -31,14 +32,18 @@ import { createImageResolver, real, sendFile } from './src/local-files.mjs';
 import { mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
 import { fileRefKeys } from '../shared/file-refs.ts';
+import { ACTOR_HEADER, MISSING_RIGHT, MISSING_RIGHT_STATUS, MISSING_RIGHT_TEXT, allows, can, decodeActor, mayAssign, seesProject } from '../shared/rights.ts';
+import { EVENTS, RULES, isCommand, routeOf, seesPlace, verdict } from './src/access.mjs';
+import { People } from './src/people.mjs';
+import { CardPeople } from './src/card-people.mjs';
 import { extractUpdates, splitContext, stripUpdates, wrapContext } from '../shared/item-chat.ts';
 import { ArtifactIndex, KINDS as ARTIFACT_KINDS, deliveredFiles, toolFiles } from './src/artifacts.mjs';
 import { Inbox } from './src/inbox.mjs';
 import { Push } from './src/push.mjs';
-import { parseNotify, readNotifyBody } from './src/notify.mjs';
+import { parseNotify, parseSignin, readNotifyBody } from './src/notify.mjs';
 import { cachedModelOptions, modelChoice, pickerOptions } from './src/models.mjs';
 import { Automations } from './src/automations.mjs';
-import { authorNote, BOT_REPLY_CLOSE, BOT_REPLY_OPEN, parseUserMessage, previewOf } from './src/user-markers.mjs';
+import { authorNote, BOT_REPLY_CLOSE, BOT_REPLY_OPEN, limitsText, ownWords, parseUserMessage, previewOf } from './src/user-markers.mjs';
 import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
 import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, NO_REPORT, parseAction } from './src/system-bot.mjs';
@@ -115,7 +120,13 @@ const devices = new Devices(cfg.dataDir);
 // Open requests per paired device: removing a device ends its streams at once (ADR 0048).
 const deviceConns = new DeviceConnections();
 const inbox = new Inbox(cfg.dataDir, cfg.inbox);
-const push = cfg.push.enabled ? new Push(cfg.dataDir, { subject: cfg.push.subject || (/^https:/.test(cfg.uiUrl) ? cfg.uiUrl : ''), fcmServiceAccount: cfg.push.fcmServiceAccount }) : null;
+// The people of a box (ADR 0053), null when there is only one; whose the cards are is empty then.
+const people = cfg.members ? new People(cfg.dataDir) : null;
+const cardPeople = new CardPeople(cfg.dataDir);
+people?.prune((id) => inbox.has(id));
+/** Whose device a push goes to. Those from before there were people are the owner's. */
+const holderOf = (deviceKey) => (!people ? deviceKey : deviceKey.startsWith('person:') ? deviceKey.split(':')[1] : people.list().find((p) => p.role === 'owner')?.id);
+const push = cfg.push.enabled ? new Push(cfg.dataDir, { holderOf, subject: cfg.push.subject || (/^https:/.test(cfg.uiUrl) ? cfg.uiUrl : ''), fcmServiceAccount: cfg.push.fcmServiceAccount }) : null;
 // Remote access (AGENTBOX_UI_REMOTE). In proxy mode (AGENTBOX_UI_AUTH=proxy) it is always off: the proxy in
 // front of us (agentbox) owns remote access and device pairing.
 const remote = cfg.auth === 'proxy'
@@ -249,8 +260,127 @@ const library = cfg.library.enabled
   ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, providers: () => libraryProviders(), env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS, builtin: { names: [MCP_NAME], beforeScan: () => ensureMcp() } })
   : null;
 const outbox = new Outbox(board);
+outbox.onDelivered = (e, rowId) => cardPeople.wrote(e.sessionId, rowId, e.by);
 const gateway = new HermesGateway({ hermesHome: HERMES_HOME });
 const projects = new Projects({ home: HERMES_HOME, call: (method, params) => gateway.call(method, params) });
+
+// ---------- people (ADR 0053, src/access.mjs) ----------
+// `who` is the person of a request, null when there is only one (or for Ace's tools): then everything is allowed.
+const asker = new AsyncLocalStorage(); // the person behind a request that goes through a plugin
+const missingRight = () => Object.assign(new Error(MISSING_RIGHT_TEXT), { status: MISSING_RIGHT_STATUS, code: MISSING_RIGHT });
+const need = (who, right) => { if (who && !can(who, right)) throw missingRight(); };
+const needAll = (who) => { if (who?.projects) throw missingRight(); };
+
+/** Where a card, chat or post belongs and whose it is: null for what is no card, undefined when there is none. */
+function placeOf(id) {
+  if (!id) return null;
+  if (isBotPost(id)) return quick.has(id) ? placeOf(quick.get(id).bot?.cardId) ?? null : undefined;
+  if (id.startsWith('draft:')) return board.data.drafts[id] ? { ...placeFields(id, null), ...cardPeople.of(id) } : undefined;
+  if (systemBot?.isOwn(id) || consults?.owns(id)) return null;
+  const ic = itemChatOf(id);
+  if (ic) return { plugin: ic.plugin, ...cardPeople.of(id) };
+  const root = rootOf(id); // an agent's own session belongs to the chat that started it
+  const row = store.folderOf(root);
+  return row ? { ...placeFields(root, row.cwd), ...cardPeople.of(root) } : undefined;
+}
+function placeOfAgent(id) {
+  const parent = hermesAgents.index.get(id)?.parent;
+  if (parent) return placeOf(parent);
+  const src = agentSources.owner(id);
+  if (!src) return id.startsWith('hermes:') ? null : undefined;
+  return placeOf([...(src.sessions?.() || [])].find((sid) => src.agentsFor(sid).some((a) => a.id === id)));
+}
+function placeOfMedia(dir) {
+  const id = [...Object.keys(board.data.media), ...Object.keys(board.data.drafts)].find((x) => board.mediaName(x) === dir);
+  return id ? placeOf(id) ?? null : null;
+}
+const placeOfKind = (kind, id) => (kind === 'agent' ? placeOfAgent(id) : kind === 'media' ? placeOfMedia(id) : placeOf(id));
+/** Whether a person sees this card. Most see every project: no look at the card then. */
+function sees(who, id) {
+  if (!who) return true;
+  if (who.projects === null && !itemChatOf(id)) return can(who, 'board.view');
+  const place = placeOf(id);
+  return place !== undefined && seesPlace(who, place);
+}
+const mayChange = (who, id) => !who || RULES.change(who, placeOf(id) ?? null);
+/** For lists: undefined (no filter) for everybody who sees all projects. */
+const only = (who) => (who?.projects ? (id) => sees(who, id) : undefined);
+
+/** The project of something new: the wanted one, else the default, else the person's first. */
+function projectFor(who, wanted) {
+  const project = typeof wanted === 'string' && wanted ? wanted : null;
+  if (!who || seesProject(who, project || DEFAULT_PROJECT)) return project || DEFAULT_PROJECT;
+  if (project) throw Object.assign(new Error('unknown project'), { status: 404 });
+  if (!who.projects.length) throw missingRight();
+  return who.projects[0];
+}
+
+// Files of a transcript are asked for by their path alone (/api/file, /api/hermes-file): the chats that name a path.
+const pathChats = new Map();
+function rememberPaths(id) {
+  if (!people?.list().some((p) => p.projects)) return;
+  for (const key of sessionRefs(id)?.keys() || []) {
+    if (!pathChats.has(key)) pathChats.set(key, new Set());
+    pathChats.get(key).add(id);
+  }
+}
+const seesPath = (who, file) => !who?.projects || [...(pathChats.get(file) || pathChats.get(String(file).replace(/^file:\/\//, '')) || [])].some((id) => sees(who, id));
+
+/** Who did something, for the history of a card (null without people: nothing is kept). */
+const byOf = (who) => (!people ? null : who ? { kind: 'person', id: who.id, name: who.name } : { kind: 'ace', id: null, name: settings.systemBot.name });
+const byAutomation = () => (people ? { kind: 'automation', id: null, name: 'Agentbox' } : null);
+
+/** Ace learns who writes, and what this person may not do: he must not do it for them. */
+function noteOf(who) {
+  if (!who || (who.role === 'owner' && !people.several())) return '';
+  const names = who.projects?.map((id) => (id === DEFAULT_PROJECT ? 'Default' : projects.get(id)?.name)).filter(Boolean);
+  return limitsText(who.rights, names || null);
+}
+const namesWriter = (who) => !!who && (who.role !== 'owner' || people.several());
+
+// Whose words the running turn of a chat works on. A message that waits for its own turn does not count yet.
+const turns = new Map(); // sessionId -> Set of ids
+function joinTurn(id, who, { running }) {
+  // What Ace sends on his own account is still for whoever he works for right now.
+  const ids = who ? [who.id] : people ? askingPeople() : [];
+  if (!who) cardPeople.sentFor(id, ids);
+  const before = running ? turns.get(id) || [cardPeople.lastWriter(id)] : [];
+  turns.set(id, new Set([...before, ...ids]));
+}
+/** The turn is over: the next one works on what waited. */
+function nextTurn(id) {
+  const waiting = outbox.forSession(id).filter((e) => e.by && e.status !== 'failed' && e.status !== 'lost').map((e) => e.by);
+  if (waiting.length) turns.set(id, new Set(waiting)); else turns.delete(id);
+}
+/** Everybody whose words Ace, or an agent he started, works on right now. The box lets him do only what all of them may. */
+function askingPeople() {
+  const ids = [];
+  for (const [id, lv] of live) if (lv.running) ids.push(...(turns.get(id) || [cardPeople.lastWriter(id)]));
+  const started = new Set([...agentSources.list().flatMap((s) => [...(s.sessions?.() || [])]), ...childWatch.keys()]);
+  for (const id of started) if (agentsBusy(agentsFor(id))) ids.push(...cardPeople.writers(id));
+  if (systemBot?.running?.convo) ids.push(systemBot.convo(systemBot.running.convo)?.messages.findLast((m) => m.role === 'user')?.by);
+  return [...new Set(ids.filter(Boolean))].sort();
+}
+
+/** What a person's app gets of a live event (EVENTS in src/access.mjs), undefined for nothing. */
+function eventFor(personId, event, data) {
+  if (event === 'ping') return data;
+  const who = people.active(personId);
+  const rule = who && EVENTS[event];
+  if (!rule) return undefined;
+  if (rule === 'id') return !data.id || sees(who, data.id) ? data : undefined;
+  if (rule !== 'own') return allows(who, rule) ? data : undefined;
+  if (event === 'inbox-read') return data.person === who.id ? { ids: data.ids } : undefined;
+  if (!can(who, event === 'artifacts' ? 'files.view' : 'board.view')) return undefined;
+  switch (event) {
+    case 'places': return placesView(who);
+    case 'artifacts': return { ...data, ids: data.ids.filter((id) => sees(who, id)) };
+    case 'inbox': return inboxView(who);
+    case 'inbox-item': return concerns(who, data) ? itemFor(who, data) : undefined;
+    case 'board-archive': return { count: archives.count(board, only(who)) };
+    default: return undefined;
+  }
+}
 
 // ---------- live state from gateway events ----------
 const live = new Map(); // sessionId -> { running, activity, prompts: Map<prompt_id, prompt>, generation, at }
@@ -518,6 +648,7 @@ function toCard(row) {
     // Delivered artifacts of the chat (ADR 0044): the count on its header button, no request per card.
     ...(artifacts.countFor(row.id) ? { artifacts: artifacts.countFor(row.id) } : {}),
     ...placeFields(row.id, row.cwd),
+    ...cardPeople.of(row.id),
   };
 }
 
@@ -534,12 +665,13 @@ function placeFields(id, cwd) {
 // What the app needs to show both: the projects (Hermes Projects; `supported` false on a Hermes without them),
 // every label, the Hermes profiles a label can name, and whether the handoff to them is wired (src/handoff.mjs).
 let handoffState = { status: 'off' };
-function placesView() {
+function placesView(who = null) {
   const list = projects.list().map(({ id, name, color, folder, folders }) => ({ id, name, color, folder, folders }));
+  const mine = (id) => !who || seesProject(who, id);
   return {
     supported: fs.existsSync(path.join(HERMES_HOME, 'projects.db')) || gateway.connected,
-    projects: [{ id: DEFAULT_PROJECT, name: 'Default', color: null, folder: null, folders: [] }, ...list],
-    labels: labels.list(),
+    projects: [{ id: DEFAULT_PROJECT, name: 'Default', color: null, folder: null, folders: [] }, ...list].filter((x) => mine(x.id)),
+    labels: labels.list().filter((l) => mine(l.project)),
     profiles: botProfiles(hermesRoot(HERMES_HOME), [botProfile.name, profileOf(HERMES_HOME)]),
     handoff: handoffState,
   };
@@ -628,6 +760,7 @@ function draftCard(d) {
     agentNote: '',
     ...snoozeFields(d.id),
     ...placeFields(d.id, null),
+    ...cardPeople.of(d.id),
   };
 }
 
@@ -645,7 +778,7 @@ function cardById(id) {
 // `agentbox-ui update` (ADR 0039), anything else (tarball, desktop app) through its installer.
 const install = cfg.auth === 'proxy' ? 'agentbox' : isGitCheckout(ROOT) ? 'git' : 'other';
 const sse = new LiveStream({ build: cfg.ui ? buildReader(WEB_DIST) : () => null, about: { version: installedVersion(PKG), install } });
-function broadcast(event, data) { sse.broadcast(event, data); }
+function broadcast(event, data) { sse.broadcast(event, data, (person, d) => eventFor(person, event, d)); }
 // A board card as `session`; a Chat-tab session as `quick`, with its thread line, never on the board (ADR 0022).
 // An item's own chat (ADR 0046) as `item-chat`: only the item's detail shows it (clients that do not know the event ignore it).
 const emitCard = (card) => {
@@ -737,6 +870,7 @@ gateway.on('event', (ev) => {
       lv.error = p.error ? { at: Date.now(), text: clip(p.error, 300) } : null;
       lv.refusal = turnRefusal(p);
       reconcileOutbox(id);
+      nextTurn(id);
       lv.retryLimit = null;
       // Hermes' own credentials all hit a limit (it rotates within its pool and retries before a turn
       // fails); a turn without one ends it. Stored: the gateway does not replay it after a restart.
@@ -858,6 +992,7 @@ function threadMessagesPage(id, { beforeId, limit = THREAD_PAGE_SIZE, aroundId }
   let page = store.messagesPage(id, { beforeId, limit });
   if (aroundId && !beforeId && page.hasMore && page.rows.length && page.rows[0].id > aroundId) page = store.messagesAround(id, aroundId);
   const { rows, hasMore } = page;
+  rememberPaths(id);
   // Only the rows before the page decide which earlier user row owns older media and which tool calls
   // the page's agent rows refer to.
   const first = hasMore && rows.length ? rows[0].id : null;
@@ -932,6 +1067,8 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
       // An item's chat (ADR 0046): the thread shows what the user wrote, the context it carried on demand.
       if (ic) { const c = splitContext(msg.text); msg.text = c.text; if (c.context) msg.context = clip(c.context, 20000); }
       if (p.steer) msg.steer = true;
+      const by = cardPeople.writerOf(id, r.id) || queued.get(r.id)?.by;
+      if (by) msg.by = by;
       if (p.threadContext) msg.threadContext = clip(p.threadContext, 6000);
       // Images, audio and documents Hermes stored for this turn are referenced by path in the text.
       for (const f of p.files) msg.attachments.push(fileAttachment(f, id));
@@ -972,7 +1109,7 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
     // as they will in the transcript.
     const p = parseUserMessage(e.text);
     const { text, context } = ic ? splitContext(p.text) : { text: p.text, context: null };
-    out.push({ ...(context ? { context: clip(context, 20000) } : {}), role: 'user', text, meta: p.meta, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error, ...(e.reason ? { reason: e.reason } : {}) } });
+    out.push({ ...(context ? { context: clip(context, 20000) } : {}), role: 'user', text, ...(e.by ? { by: e.by } : {}), meta: p.meta, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error, ...(e.reason ? { reason: e.reason } : {}) } });
   }
   // Waiting in Hermes' FIFO from another client (Slack, desktop app): shown, not editable here.
   const mine = new Set(entries.map((e) => e.admissionId).filter(Boolean));
@@ -1047,12 +1184,13 @@ const fileInfos = (sessionId, keys) => keys.map((k) => fileInfo(sessionId, k)).f
 // ---------- artifacts (ADR 0044) ----------
 // The chats whose artifacts may show: this profile's (ADR 0020), no hidden rows, no child sessions, nothing of the
 // system bot (its own runs, its helpers' questions, ADR 0032/0043). Archived ones stay (marked). `project`: ADR 0038.
-function artifactChats({ project = null } = {}) {
+function artifactChats({ project = null, who = null } = {}) {
   const out = new Map();
   for (const s of artifacts.sessions()) {
     if (s.hidden || s.parent || (s.profile && s.profile !== PROFILE)) continue;
     if (systemBot?.isOwn(s.id) || consults?.owns(s.id)) continue;
     if (project && placeFields(s.id, s.cwd).project !== project) continue;
+    if (who?.projects && !sees(who, s.id)) continue;
     out.set(s.id, s);
   }
   return out;
@@ -1066,9 +1204,9 @@ function artifactChat(s, c) {
 }
 
 /** GET /api/artifacts: one page (shared/types.ts ArtifactPage). Files are served by the chat's own file endpoint. */
-function artifactPage(params) {
+function artifactPage(params, who) {
   const project = params.get('project') || null;
-  const chats = artifactChats({ project });
+  const chats = artifactChats({ project, who });
   const scope = params.get('scope') === 'all' ? 'all' : 'delivered';
   const kind = ARTIFACT_KINDS.includes(params.get('kind')) ? params.get('kind') : null;
   const r = artifacts.query({
@@ -1104,7 +1242,8 @@ artifacts.on('change', (ids) => {
 });
 
 // ---------- sending ----------
-async function sendPrompt(id, { text = '', images = [], audio = null, files = [], author = null }) {
+// `who`: the person who writes (ADR 0053); `author`: only their name, from a proxy that knows no people.
+async function sendPrompt(id, { text = '', images = [], audio = null, files = [], author = null, who = null }) {
   const row = store.getSession(id);
   const afterMsgId = row?.last_msg_id || 0;
   const attachments = [];
@@ -1154,15 +1293,17 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   delete board.data.overrides[id];
   // A card whose label names a bot: the main assistant is told once to read the task and delegate it (ADR 0038).
   const note = labels.handoffNote(id);
-  const command = body.trimStart().startsWith('/');
-  const by = author && !command ? authorNote(author) : '';
+  // With our note in front nothing is a command: from somebody who may not manage Ace it always has one.
+  const command = body.trimStart().startsWith('/') && (!who || can(who, 'ace.manage'));
+  const by = command ? '' : namesWriter(who) ? authorNote(who.name, noteOf(who)) : author ? authorNote(author) : '';
   const place = command ? null : foldersNote(id, row?.cwd);
   const sent = `${note?.text ?? ''}${place?.text ?? ''}${by}${body || t('seeAttachment')}`;
   // Kept until Hermes writes the message to the transcript (mid-turn messages land there late, or never).
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
-  const entry = outbox.add(id, { text: sent, afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
+  const entry = outbox.add(id, { text: sent, ...(who ? { by: who.id, body } : {}), afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
   let admission;
   let steered = false;
+  if (!busy) joinTurn(id, who, { running: false });
   let steerUnknown = false; // the steer call itself timed out: Hermes may still apply it later, never resend
   // cfg.midTurnInput: busy + a known live generation + no voice turn (its admission shape differs) tries
   // session.steer first; a rejection (turn ended just before delivery, a managed worker, unsupported) falls
@@ -1185,7 +1326,8 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
         // else: unsupported_control, invalid_params, a stale claim, … : fall back to the FIFO
       }
     }
-    if (!steered && !steerUnknown) admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio, titlePreview: place ? body : '' });
+    if (!steered && !steerUnknown) admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio, titlePreview: place || (who && by) ? body : '' });
+    else joinTurn(id, who, { running: true });
     if (note) labels.markSent(id, note.key);
     if (place) { board.data.projectSent[id] = place.key; board.save(); }
   } catch (err) {
@@ -1277,7 +1419,7 @@ function botProjects() {
   return { current, missing: current ? null : own, list };
 }
 
-async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider, project = DEFAULT_PROJECT, label = null, author = null }) {
+async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider, project = DEFAULT_PROJECT, label = null, author = null, who = null, by = null, draftId = null }) {
   const stamp = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const base = clip(String(title || text || files?.[0]?.name || t('voiceTitle')).replace(/^TEST\b\s*[·:]?\s*/i, ''), 40);
   const finalTitle = test ? `TEST · ${base} · ${stamp}` : title || undefined;
@@ -1289,9 +1431,10 @@ async function startSession({ title, text, images = [], audio = null, files = []
   if (label) labels.setCard(id, label, project);
   if (test) board.data.test[id] = true;
   board.save();
+  if (draftId) cardPeople.move(draftId, id); else cardPeople.created(id, by);
   pushCard(id, true); // shows up in "New Task" first
   // Submit right after so the card visibly travels New Task -> Doing.
-  setTimeout(() => sendPrompt(id, { text, images, audio, files, author }).catch((err) => {
+  setTimeout(() => sendPrompt(id, { text, images, audio, files, author, who }).catch((err) => {
     getLive(id).activity = `⚠️ ${err.message}`;
     getLive(id).running = false;
     pushCard(id, true);
@@ -1301,7 +1444,7 @@ async function startSession({ title, text, images = [], audio = null, files = []
 
 // A chat that is only created (New Task): it starts when the user sends it. Also what plugins get
 // (ctx.hermes.chat), so text built from outside content reaches an agent only after the user saw it.
-function createDraft({ title = '', text = '', test = false, images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT, label = null }) {
+function createDraft({ title = '', text = '', test = false, images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT, label = null, by = null }) {
   if (project !== DEFAULT_PROJECT) projects.cwdFor(project); // throws for an unknown project
   if (label) checkLabel(label, project);
   const id = `draft:${crypto.randomUUID()}`;
@@ -1317,6 +1460,7 @@ function createDraft({ title = '', text = '', test = false, images = [], audio =
   if (audio) d.audio = { type: audio.type, name: 'voice', url: board.saveMedia(id, { ...audio, name: 'voice' }) };
   board.data.drafts[id] = d;
   board.save();
+  cardPeople.created(id, by);
   const card = draftCard(d);
   broadcast('session', card);
   return card;
@@ -1339,7 +1483,7 @@ function quickItem(card) {
   return {
     ...card,
     quick: true,
-    message: { text: m?.text ?? q?.text ?? card.initialPrompt, ts: m?.ts ?? q?.createdAt ?? card.createdAt, attachments: m?.attachments || [], ...(m?.outbox ? { outbox: m.outbox } : {}), ...(post ? { author: BOT_ACTOR } : {}) },
+    message: { text: m?.text ?? q?.text ?? card.initialPrompt, ts: m?.ts ?? q?.createdAt ?? card.createdAt, attachments: m?.attachments || [], ...(m?.outbox ? { outbox: m.outbox } : {}), ...(m?.by ? { by: m.by } : {}), ...(post ? { author: BOT_ACTOR } : {}) },
     ...(post ? { bot: botView(q) } : {}),
     replies: s.replies,
     lastReplyAt: s.lastReplyAt,
@@ -1407,36 +1551,39 @@ function botConvoFields(id) {
   };
 }
 
-function quickFeed({ limit, before }) {
-  const page = quick.page({ limit, before });
+function quickFeed({ limit, before, visible }) {
+  const page = quick.page({ limit, before, visible });
   const { nextCursor } = page;
   // Snoozed and returned entries come with the first page, whatever their age: the filter counts them and
   // one that came back shows at the feed's newest end (ADR 0027).
-  const ids = before ? page.ids : [...new Set([...page.ids, ...snoozes.ids(quick)])];
+  const ids = before ? page.ids : [...new Set([...page.ids, ...snoozes.ids(quick).filter(visible || (() => true))])];
   const rows = new Map(store.sessionsByIds(ids.filter((id) => !isBotPost(id))).map((r) => [r.id, r]));
   const items = ids.map((id) => (isBotPost(id) ? botPostItem(id) : rows.get(id) && quickItem(toCard(rows.get(id))))).filter(Boolean);
   return { items, nextCursor };
 }
 
 // One message = one session: marked before its first turn, so no poll ever shows it as a board card.
-async function startQuick({ text = '', images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT, author = null }) {
+async function startQuick({ text = '', images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT, author = null, who = null, by = null }) {
   const cwd = projects.cwdFor(project); // the chat runs in the project's folder; the Chat tab stays one feed
   const { id } = await gateway.createSession({ ...chatModel({ model, provider }), ...(cwd ? { cwd } : {}) });
   if (project !== DEFAULT_PROJECT) { board.data.cardProject[id] = project; board.save(); }
   quick.add(id, { text: String(text || '').slice(0, 4000) });
-  try { await sendPrompt(id, { text, images, audio, files, author }); } catch (err) {
+  cardPeople.created(id, by);
+  try { await sendPrompt(id, { text, images, audio, files, author, who }); } catch (err) {
     // Stays in the feed with the message marked as failed ("send again" in the thread).
     console.warn(`quick ${id}: ${err.message}`);
   }
   return id;
 }
 
-async function startDraft(draftId, author = null) {
+/** `who` starts it; the words are of whoever wrote the draft, unless something was added now. */
+async function startDraft(draftId, { author = null, who = null, added = false } = {}) {
   const d = board.data.drafts[draftId];
   if (!d) throw new Error('draft not found');
   const loadMedia = (m) => m && { type: m.type, name: m.name, data: fs.readFileSync(board.mediaPath(...m.url.split('/').slice(-2).map(decodeURIComponent))).toString('base64') };
   const files = (d.files || []).map((f) => ({ name: f.name, type: f.type, path: path.join(board.mediaDir, f.rel) }));
-  const id = await startSession({ title: d.title, text: d.text, test: d.test, ...modelChoice(d), project: d.project || DEFAULT_PROJECT, images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio), files, author });
+  const id = await startSession({ title: d.title, text: d.text, test: d.test, ...modelChoice(d), project: d.project || DEFAULT_PROJECT, images: (d.images || []).map(loadMedia), audio: loadMedia(d.audio), files, author, draftId,
+    who: (!added && people?.get(cardPeople.of(draftId).createdBy)) || who });
   labels.move(draftId, id);
   delete board.data.drafts[draftId];
   snoozes.clear(draftId);
@@ -1493,6 +1640,7 @@ function helperLapsed(c, r, { restored = false } = {}) {
 }
 /** `patch` on the entries of a consult's expired approvals. */
 function patchLapsed(consultId, expired, more = {}) {
+  if (people && more.read === false) for (const x of lapsedItems(consultId)) people.unread(x.id);
   for (const x of lapsedItems(consultId)) inbox.update(x.id, { ...more, helper: { ...x.helper, expired: { ...x.helper.expired, ...expired } } });
   pushInbox();
 }
@@ -1503,7 +1651,18 @@ function helperView(sid) {
   return c ? { title: t('helperTitle', { name: settings.systemBot.name, profile: c.title || c.profile }), recipient: c.title || c.profile, question: c.question } : null;
 }
 
-function openItems() {
+const concerns = (who, item) => people.concerns(who, item, placeOf(item.sessionId) ?? null);
+/** An entry as this person sees it; whose its card is tells the app whether they may answer. */
+const itemFor = (who, item) => ({ ...item, ...cardPeople.of(item.sessionId), read: people.isRead(who, item) });
+/** What the inbox shows: every entry, or this person's. */
+const seesItem = (who) => (who ? (x) => inboxVisible(x) && concerns(who, x) : inboxVisible);
+// The board tools (chats, Ace) do not see items' own chats (ADR 0046) nor who signed in where; the user does.
+const toolSees = (x) => inboxVisible(x) && !x.itemChat && x.kind !== 'signin';
+const unreadFor = (who) => (who ? inbox.list({ limit: Infinity, visible: seesItem(who) }).filter((x) => !people.isRead(who, x)).length : inbox.unread(inboxVisible));
+const inboxView = (who) => ({ open: openItems(who), unread: unreadFor(who), agentSources: agentSources.infos() });
+
+function openItems(who = null) {
+  if (who) return openItems().filter((x) => concerns(who, x)).map((x) => ({ ...x, ...cardPeople.of(x.sessionId) }));
   const out = [];
   for (const [sid, lv] of live) {
     if (!lv.prompts?.size) continue;
@@ -1517,18 +1676,23 @@ function openItems() {
   out.push(...agentSources.openItems());
   return out.sort((a, b) => b.at - a.at);
 }
-const badgeCount = () => openItems().length + inbox.unread(inboxVisible);
+const badgeCount = (who = null) => openItems(who).length + unreadFor(who);
 let inboxTimer = null;
 function pushInbox() {
   clearTimeout(inboxTimer);
-  inboxTimer = setTimeout(() => broadcast('inbox', { open: openItems(), unread: inbox.unread(inboxVisible), agentSources: agentSources.infos() }), 150);
+  inboxTimer = setTimeout(() => broadcast('inbox', people ? null : inboxView(null)), 150);
 }
 inbox.on('item', (item) => { broadcast('inbox-item', item); pushInbox(); publishInboxItem(item); });
 
 // Push to the paired devices' browsers. The payload carries no content: chat title + what happened.
-function notify(ev) {
+// `about`: the inbox entry (or what stands for one) that decides who gets it on a box with people.
+function notify({ about = { right: 'box.manage' }, ...ev }) {
   if (!push) return;
-  push.notify({ ...ev, badge: badgeCount() }).catch((err) => console.warn('push', err.message));
+  const evFor = (e, holder) => {
+    const who = people.active(holder);
+    return who && concerns(who, about) ? { ...e, badge: badgeCount(who) } : null;
+  };
+  push.notify(people ? ev : { ...ev, badge: badgeCount() }, people ? { evFor } : {}).catch((err) => console.warn('push', err.message));
 }
 
 // Automations (cron runs, webhook runs, POST /api/notify): one push per entry, under the switch of its
@@ -1545,7 +1709,7 @@ function notifyAutomation(item, { repeat = false } = {}) {
     body: repeat && item.repeat > 1 ? t('nAutomationRepeat', { title: body, n: item.repeat }) : body,
     tag: `auto:${item.source}:${item.group || ''}`,
     url: item.sessionId ? `#/board/${encodeURIComponent(item.sessionId)}` : `#/inbox/item/${encodeURIComponent(item.id)}`,
-    ttl: 86400,
+    ttl: 86400, about: item,
   });
 }
 
@@ -1557,8 +1721,9 @@ snoozes.on('wake', ({ id, until, reason }) => {
   if (reason !== 'time') return;
   const card = cardById(id);
   if (!card) return;
-  inbox.add({ id: `snooze:${id}:${until}`, kind: 'snooze', source: 'hermes', sessionId: id, title: card.title, text: t(card.quick ? 'snoozeOverChat' : 'snoozeOver') });
-  notify({ category: 'done', source: 'hermes', title: card.title, body: t('nSnoozeOver'), tag: `snooze:${id}`, url: `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(id)}`, ttl: 86400 });
+  cardPeople.note(id, byAutomation(), 'woken');
+  const about = inbox.add({ id: `snooze:${id}:${until}`, kind: 'snooze', source: 'hermes', sessionId: id, title: card.title, text: t(card.quick ? 'snoozeOverChat' : 'snoozeOver') });
+  notify({ category: 'done', source: 'hermes', title: card.title, body: t('nSnoozeOver'), tag: `snooze:${id}`, url: `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(id)}`, ttl: 86400, about: about || { kind: 'snooze', sessionId: id } });
 });
 
 // The board's archive changed (archived, restored, back through new activity; ADR 0028): its count for the filter.
@@ -1607,7 +1772,7 @@ function hostApi(id, ctx) {
       resolve: (key, how) => inbox.resolve(key, how),
       changed: () => pushInbox(),
     }),
-    notify: (ev) => notify({ ...ev, source: 'agent', provider: id }),
+    notify: (ev) => notify({ about: { kind: 'agent' }, ...ev, source: 'agent', provider: id }),
     agents: Object.freeze({
       register: (src) => {
         need('host.agents');
@@ -1646,19 +1811,24 @@ plugins = await createPluginHost({
   cfg, broadcast, inbox, notify, gateway, hostApi,
   // A box comes with its coding agents connected (docs/features.md, Paseo).
   autoEnable: install === 'agentbox' ? ['paseo'] : [],
-  createDraft: ({ title, text }) => createDraft({ title: title || '', text }).id,
+  createDraft: ({ title, text }) => createDraft({ title: title || '', text, by: asker.getStore() ? byOf(asker.getStore()) : null }).id,
   findChat: (id) => chatOf(id),
   // Items' own chats (ADR 0046): a hidden session in this backend's profile (Hermes' hidden flag keeps it out of the
   // board, the Chat tab, search and the archive, all of which list sessions with hidden = 0), and a message into it
   // through the normal send path (approvals, files, voice, the outbox, steering mid-turn as in every chat).
   itemChat: {
-    create: async ({ title }) => (await gateway.createSession({ title, hidden: true, ...chatModel({}) })).id,
-    send: async (id, { display, context, images = [], audio = null, files = [] }) => {
+    create: async ({ title }) => {
+      const { id } = await gateway.createSession({ title, hidden: true, ...chatModel({}) });
+      if (asker.getStore()) cardPeople.created(id, byOf(asker.getStore()));
+      return id;
+    },
+    send: async (id, { display: typed, context, images = [], audio = null, files = [] }) => {
+      const display = asker.getStore() ? ownWords(typed) : typed;
       const bad = checkFiles(files);
       if (bad) throw Object.assign(new Error(bad.message), { status: bad.status });
       let sent;
       try {
-        sent = await sendPrompt(id, { text: wrapContext(display, context), images, audio, files });
+        sent = await sendPrompt(id, { text: wrapContext(display, context), images, audio, files, who: asker.getStore() });
       } catch (err) {
         pushCard(id, true);
         throw Object.assign(new Error(err.message), { status: 502 });
@@ -1686,7 +1856,7 @@ function recordRequest(sid, pr) {
   pushInbox();
   if (!item) return;
   notify({
-    category: 'approval', source: 'hermes', title: ic ? ic.pluginName : title, body: pr.kind === 'approval' ? t('nApproval') : t('nClarify'),
+    about: item, category: 'approval', source: 'hermes', title: ic ? ic.pluginName : title, body: pr.kind === 'approval' ? t('nApproval') : t('nClarify'),
     tag: `req:${pr.prompt_id}`, // A helper's session cannot be opened: its request is answered in the inbox.
     url: helper ? '#/inbox' : ic ? itemChatUrl(ic) : `#/inbox/${encodeURIComponent(sid)}`, ttl: Math.max(60, Number(pr.timeout_s) || 300),
     ...(!helper && pr.kind === 'approval' && v.choices.includes('deny') ? {
@@ -1736,7 +1906,7 @@ function observeCard(card) {
     ...(card.quick ? { quick: true } : {}),
     ...(ic ? { itemChat: true, plugin: ic.plugin, pluginItem: ic.item } : {}),
   });
-  if (item) notify({ category: failed ? 'error' : 'done', source: ic ? 'plugin' : 'hermes', title: ic ? ic.pluginName : card.title, body: failed ? t('nError') : t('nDone'), tag: `chat:${card.id}`, url: ic ? itemChatUrl(ic) : `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(card.id)}`, ttl: 86400 });
+  if (item) notify({ about: item, category: failed ? 'error' : 'done', source: ic ? 'plugin' : 'hermes', title: ic ? ic.pluginName : card.title, body: failed ? t('nError') : t('nDone'), tag: `chat:${card.id}`, url: ic ? itemChatUrl(ic) : `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(card.id)}`, ttl: 86400 });
 }
 
 // ---------- the system bot (src/system-bot.mjs, ADR 0032) ----------
@@ -2052,8 +2222,8 @@ const consultIo = {
   lapsed: helperLapsed,
   // Ace did not post about it: a push, in place of the one that asked.
   unseen: (c) => {
-    const x = lapsedItems(c.id).find((i) => !i.read && !i.helper.expired.asked);
-    if (x) notify({ category: 'approval', source: 'hermes', title: x.title, body: t('nLapsed'), tag: x.id, url: `#/inbox/item/${encodeURIComponent(x.id)}`, ttl: 86400 });
+    const x = lapsedItems(c.id).find((i) => !i.read && !people?.readByAnybody(i.id) && !i.helper.expired.asked);
+    if (x) notify({ about: x, category: 'approval', source: 'hermes', title: x.title, body: t('nLapsed'), tag: x.id, url: `#/inbox/item/${encodeURIComponent(x.id)}`, ttl: 86400 });
   },
   again: (id, ok) => patchLapsed(id, { asked: ok }, { read: ok }),
   dropRequests: (id, how) => {
@@ -2182,7 +2352,7 @@ function botPost({ name, involve, message, details, cardId, cardTitle, proposal,
   // heldAt: a proposal the daily budget held back since then (0.12.1), shown now.
   quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), ...(heldAt ? { heldAt } : {}), ...(chatContext != null ? { chatContext } : {}), ...(suggestion ? { suggestion } : {}), actions, runId, reason, state: null } });
   broadcast('quick', botPostItem(id));
-  if (push) notify({ category: 'systemBot', source: 'hermes', urgent: involve === 'ask', title: name, body: truncate(message, 160), tag: `sysbot:${id}`, url: `#/chat/${encodeURIComponent(id)}`, ttl: 86400 });
+  if (push) notify({ about: { kind: 'post', sessionId: id, ...(suggestion ? { right: 'apps.manage' } : {}) }, category: 'systemBot', source: 'hermes', urgent: involve === 'ask', title: name, body: truncate(message, 160), tag: `sysbot:${id}`, url: `#/chat/${encodeURIComponent(id)}`, ttl: 86400 });
   console.log(`system-bot: ${name} ${involve}: "${truncate(message, 100)}"${push ? '' : ' (quiet)'}`);
   return id;
 }
@@ -2216,7 +2386,7 @@ function publishInboxItem(item) {
   if (!item?.id || item.resolution || publishedInbox.has(item.id)) return;
   publishedInbox.add(item.id);
   if (publishedInbox.size > 3000) publishedInbox.delete(publishedInbox.values().next().value);
-  if (item.group === 'Agentbox') return; // the backend's own notes
+  if (item.group === 'Agentbox' || item.kind === 'signin') return; // the backend's own notes, and what is for one person alone
   const sid = item.sessionId || null;
   if (item.helper || item.itemChat || (sid && (systemBot?.isOwn(sid) || isBotPost(sid) || itemChatOf(sid)))) return; // an item's chat: no events for Ace (ADR 0046)
   const type = INBOX_TYPES[item.kind] || 'inbox';
@@ -2254,7 +2424,7 @@ const spend = new SpendMeter(cfg.dataDir, {
   profiles: () => profileHomes(hermesRoot(HERMES_HOME)),
   onLimit: ({ usd, limit }) => {
     const amount = `$${usd.toFixed(2)}`;
-    notifyAutomation(inbox.add(parseNotify({ title: t('spendTitle', { amount }), group: 'Agentbox', level: 'warn', text: t('spendText', { limit: `$${limit}` }) })));
+    notifyAutomation(inbox.add({ ...parseNotify({ title: t('spendTitle', { amount }), group: 'Agentbox', level: 'warn', text: t('spendText', { limit: `$${limit}` }) }), right: 'usage.view' }));
   },
 });
 setInterval(() => spend.look(), 10 * 60e3).unref();
@@ -2285,7 +2455,7 @@ systemBot = new SystemBot(cfg.dataDir, {
   paused: (pz) => {
     const name = settings.systemBot.name;
     const code = `${pz.code}${pz.detail ? `: ${pz.detail}` : ''}`;
-    inbox.add(parseNotify({ title: t('botPausedTitle', { name }), group: 'Agentbox', level: 'warn', text: t('botPausedText', { name, n: pz.count, code, min: Math.round((pz.until - pz.at) / 60e3) }) }));
+    inbox.add({ ...parseNotify({ title: t('botPausedTitle', { name }), group: 'Agentbox', level: 'warn', text: t('botPausedText', { name, n: pz.count, code, min: Math.round((pz.until - pz.at) / 60e3) }) }), right: 'ace.manage' });
     pushInbox();
   },
   // A conversation changed: its feed entry, and the open thread refetches.
@@ -2427,7 +2597,7 @@ async function agentboxAdminRoute(req, p, url) {
 }
 
 /** Yes on a proposal: the user does it (the override is theirs, not the bot's). */
-function applyProposal(cardId, proposal, actor) {
+function applyProposal(cardId, proposal, { actor, by }) {
   const row = store.getSession(cardId);
   if (!row) return false;
   if (proposal.action === 'move') {
@@ -2441,8 +2611,27 @@ function applyProposal(cardId, proposal, actor) {
     archives.unarchive(cardId);
     snoozes.snooze(cardId, Date.now() / 1000 + proposal.minutes * 60, { msgId: row.last_msg_id ?? 0 });
   } else return false;
+  cardPeople.note(cardId, by, { move: 'column', archive: 'archived', snooze: 'snoozed' }[proposal.action], proposal.action === 'move' ? proposal.column : null);
   pushCard(cardId, true);
   return true;
+}
+
+/** Whether a person may press this button of a post: by what it does. Throws when not. */
+function mayPress(who, id, choice, arg) {
+  if (!who || !quick.has(id)) return;
+  const b = quick.get(id).bot || {};
+  if (b.suggestion) return need(who, 'apps.manage');
+  if (!RULES.answer(who, placeOf(id))) throw missingRight();
+  if (choice === 'undo' && (b.actions || []).some((a) => systemBot.action(a)?.kind === 'hermes')) need(who, 'ace.manage');
+  if (choice !== 'yes' && choice !== 'act') return;
+  const list = postChoices(b);
+  const act = choice === 'yes' ? list[0] : list.find((x) => x.id === arg);
+  if (!act) return;
+  if (act.cardId && !sees(who, act.cardId)) throw missingRight();
+  if (['move', 'archive', 'snooze'].includes(act.do) && !mayChange(who, act.cardId)) throw missingRight();
+  if (['send', 'start'].includes(act.do)) need(who, 'cards.write');
+  if (['create', 'consult'].includes(act.do)) need(who, 'cards.create');
+  if (act.do.startsWith('cron_')) need(who, 'automations.manage');
 }
 
 const POST_CHOICES = ['undo', 'yes', 'no', 'later', 'act', 'restore', 'up', 'down', 'unrate'];
@@ -2459,22 +2648,23 @@ function cardBefore(cardId) {
  * whatever the autonomy level; recorded in Ace's action log (by the user's tap) with undo where there is one.
  * Returns a short text of what happened.
  */
-async function executePostAction(postId, act, actor) {
+async function executePostAction(postId, act, me) {
+  const { actor, who, by } = me;
   const rec = (o) => { const r = systemBot.recordAction({ ...o, detail: o.detail || '' }); r.postId = postId; r.by = actor; systemBot.save(); return r; };
   const title = act.cardId ? sessionTitle(act.cardId) || cardById(act.cardId)?.title || act.cardId : '';
   switch (act.do) {
     case 'move': case 'archive': case 'snooze': {
       const before = cardBefore(act.cardId);
-      if (!applyProposal(act.cardId, { action: act.do, column: act.column, minutes: act.minutes }, actor)) throw Object.assign(new Error('the card could not be changed'), { status: 409 });
+      if (!applyProposal(act.cardId, { action: act.do, column: act.column, minutes: act.minutes }, me)) throw Object.assign(new Error('the card could not be changed'), { status: 409 });
       rec({ kind: act.do, cardId: act.cardId, title, column: act.column, before, undoable: true });
       return act.label;
     }
     case 'start': {
       if (String(act.cardId).startsWith('draft:')) {
-        const id = await startDraft(act.cardId);
+        const id = await startDraft(act.cardId, { who });
         rec({ kind: 'start', cardId: id, title, undoable: false });
       } else {
-        await sendPrompt(act.cardId, { text: 'Go on.' });
+        await sendPrompt(act.cardId, { text: 'Go on.', who });
         botSent.set(act.cardId, Date.now());
         rec({ kind: 'send', cardId: act.cardId, title, undoable: false, detail: 'Go on.' });
       }
@@ -2482,13 +2672,13 @@ async function executePostAction(postId, act, actor) {
     }
     case 'send': {
       if (!store.getSession(act.cardId)) throw Object.assign(new Error('the card is gone'), { status: 404 });
-      await sendPrompt(act.cardId, { text: act.text });
+      await sendPrompt(act.cardId, { text: act.text, who });
       botSent.set(act.cardId, Date.now());
       rec({ kind: 'send', cardId: act.cardId, title, undoable: false, detail: act.text });
       return act.label;
     }
     case 'create': {
-      const id = await startSession({ title: act.title || '', text: act.prompt, project: toolProject(act.project, true).id });
+      const id = await startSession({ title: act.title || '', text: act.prompt, project: projectFor(who, toolProject(act.project, true).id), who, by });
       rec({ kind: 'create', cardId: id, title: act.title || clip(act.prompt, 80), undoable: false, detail: act.prompt });
       return act.label;
     }
@@ -2523,7 +2713,7 @@ const adminDetail = (r) => clip(`${JSON.stringify(r.before ?? null)} → ${JSON.
  * and similar events are muted), undo of the run's actions, restore of a withdrawn post; `yes` is the pre-0.12
  * proposal. Feedback to the bot.
  */
-async function botPostChoice(id, choice, actor, arg = null) {
+async function botPostChoice(id, choice, me, arg = null) {
   const q = quick.get(id);
   if (!q || q.author !== BOT_ACTOR) return { status: 404, error: 'not a post of the system bot' };
   const b = q.bot || {};
@@ -2573,7 +2763,7 @@ async function botPostChoice(id, choice, actor, arg = null) {
     // Answered now: what the action changes on the card must not withdraw the post.
     systemBot.closePost(id, 'answering');
     try {
-      done = { id: act.id, label: await executePostAction(id, act, actor), at: Date.now() };
+      done = { id: act.id, label: await executePostAction(id, act, me), at: Date.now() };
     } catch (err) { return { status: err.status || 502, error: err.message }; }
     state = 'yes';
     reaction = `did: ${act.label}`;
@@ -2652,15 +2842,15 @@ function botPostWaits(id) {
  * the user's message in the thread; the bot's answer follows over SSE. `body.handoff`: continue as a normal
  * Chat-tab chat with Hermes instead (handoffBotPost).
  */
-async function replyToBotPost(id, body) {
+async function replyToBotPost(id, body, who) {
   // A script's question is always answered in a normal chat: the script's context goes there.
-  if (body.handoff || quick.get(id).bot?.chatContext != null) return handoffBotPost(id, body);
+  if (body.handoff || quick.get(id).bot?.chatContext != null) return handoffBotPost(id, body, who);
   const text = String(body.text || '').trim();
   if (!text) throw Object.assign(new Error('text required (images and files go to a normal chat: handoff)'), { status: 400 });
   if (systemBot.convo(id)?.running) throw Object.assign(new Error(`${settings.systemBot.name} is still answering`), { status: 409 });
   const q = quick.get(id);
   const b = q.bot || {};
-  const about = { post: botPostContext(id), cardId: b.cardId || null, context: {}, author: body.author };
+  const about = { post: botPostContext(id), cardId: b.cardId || null, context: {}, author: namesWriter(who) ? who.name : body.author, limits: noteOf(who), by: who?.id };
   if (b.cardId && !isBotPost(b.cardId)) {
     try { about.context = (await botContext(`card:${b.cardId}`, [{ cardId: b.cardId }])).context; } catch { /* the card is gone */ }
   }
@@ -2698,7 +2888,7 @@ function botThreadMessages(id) {
   const out = [botThreadMessage(q)];
   for (const m of systemBot.convo(id)?.messages || []) {
     const ts = m.at / 1000;
-    if (m.role === 'user') out.push({ key: `sysbot-msg:${m.id}`, role: 'user', text: m.text, ts, ...(m.author ? { meta: [{ kind: 'author', text: m.author }] } : {}) });
+    if (m.role === 'user') out.push({ key: `sysbot-msg:${m.id}`, role: 'user', text: m.text, ts, ...(m.by ? { by: m.by } : {}), ...(m.author ? { meta: [{ kind: 'author', text: m.author }] } : {}) });
     else {
       const actions = (m.actions || []).map((a) => systemBot.action(a)).filter(Boolean)
         .map(({ id: aid, kind, column, title, undoable, undone }) => ({ id: aid, kind, ...(column ? { column } : {}), title, undoable, undone: !!undone }));
@@ -2709,19 +2899,20 @@ function botThreadMessages(id) {
 }
 
 /** "Continue as a normal chat": a Chat-tab session with Hermes in the served profile, the post as context. */
-async function handoffBotPost(id, body) {
+async function handoffBotPost(id, body, who) {
   const q = quick.get(id);
   const b = q.bot || {};
   const name = settings.systemBot.name;
   const ctx = [BOT_REPLY_OPEN(name), q.text, ...(b.cardId ? [`(About the board card "${b.cardTitle || sessionTitle(b.cardId) || ''}", id ${b.cardId}.)`] : []), ...(b.chatContext ? [b.chatContext] : []), BOT_REPLY_CLOSE].join('\n');
   const { id: sid } = await gateway.createSession(chatModel({}));
   quick.add(sid, { createdAt: q.createdAt, text: q.text, author: BOT_ACTOR, bot: { ...b, from: id } });
+  if (who) cardPeople.created(sid, byOf(who));
   snoozes.clear(id);
   quick.remove(id);
   broadcast('removed', { id });
   const convo = (systemBot.convo(id)?.messages || []).map((m) => `${m.role === 'bot' ? name : 'User'}: ${m.text}`).join('\n\n');
   const { handoff: _h, ...msg } = body;
-  try { await sendPrompt(sid, { ...msg, text: `${ctx}${convo ? `\n\n${clip(convo, 4000)}` : ''}\n\n${body.text || ''}` }); } catch (err) { console.warn(`system-bot: reply ${sid}: ${err.message}`); }
+  try { await sendPrompt(sid, { ...msg, text: `${ctx}${convo ? `\n\n${clip(convo, 4000)}` : ''}\n\n${body.text || ''}`, who }); } catch (err) { console.warn(`system-bot: reply ${sid}: ${err.message}`); }
   publishFeedback({ reaction: 'reply', cardId: b.cardId, title: b.cardTitle, message: q.text, reply: clip(body.text || '', 300) });
   const card = cardById(sid);
   return { session: card ? quickItem(card) : null, ...threadMessagesPage(sid) };
@@ -2829,6 +3020,11 @@ function proxyUser(req) {
   if (typeof given !== 'string' || !given || !user) return null;
   return crypto.timingSafeEqual(sha256(given), PROXY_SECRET_HASH) ? user.slice(0, 120) : null;
 }
+/** agentbox itself, on this machine and not on behalf of anybody (/api/internal). */
+const fromBox = (req) => {
+  const given = req.headers['x-agentbox-proxy-secret'];
+  return !!people && isLocal(req) && typeof given === 'string' && crypto.timingSafeEqual(sha256(given), PROXY_SECRET_HASH);
+};
 /** The colleague who asks, when it is not the owner: the proxy sends the name URL encoded. */
 function proxyMember(req) {
   try { return decodeURIComponent(String(req.headers['x-agentbox-member'] || '')).trim().slice(0, 60) || null; } catch { return null; }
@@ -2843,7 +3039,10 @@ function authorized(req, url) {
     if (!user) return null;
     // X-Agentbox-Via: how the request reached the proxy (browser session, a paired device over iroh, …).
     const via = String(req.headers['x-agentbox-via'] || '').trim().slice(0, 40);
-    return { via: 'proxy', user, proxyVia: via || null, member: proxyMember(req) };
+    if (!people) return { via: 'proxy', user, proxyVia: via || null, member: proxyMember(req) };
+    // On a box with people nobody gets in without being somebody.
+    const who = decodeActor(req.headers[ACTOR_HEADER]);
+    return who && { via: 'proxy', user, proxyVia: via || null, who };
   }
   const rid = irohId(req);
   if (rid) {
@@ -3033,10 +3232,34 @@ const server = http.createServer(async (req, res) => {
       // The MCP and system-bot tokens cannot notify (ADR 0031, 0032: the board tools only).
       const by = notifyOk ? 'notify-token' : who && who.via !== 'mcp' && who.via !== BOT_ACTOR ? cfg.auth : null;
       if (!by) return send(res, 401, { error: 'unauthorized' });
+      need(who?.who, 'automations.manage');
       const item = inbox.add(parseNotify(await readNotifyBody(req)));
       notifyAutomation(item);
       console.log(`notify: "${item.group}" (${item.level}) via ${by}`);
       return send(res, 201, { ok: true, id: item.id });
+    }
+
+    // ---- agentbox on this machine: whose rights changed, and who is behind what Ace does right now (ADR 0053) ----
+    if (p.startsWith('/api/internal/')) {
+      if (!fromBox(req)) return send(res, 404, { error: 'not found' });
+      if (p === '/api/internal/asking' && req.method === 'GET') return send(res, 200, { people: askingPeople() });
+      // Somebody signed in on a new device: only they hear about it. Not /api/notify, whose token Ace can read.
+      if (p === '/api/internal/signin' && req.method === 'POST') {
+        const item = inbox.add({ ...parseSignin(await readJson(req)), text: t('nSignin') });
+        if (item) notify({ about: item, category: 'signin', source: 'agentbox', urgent: true, title: item.text, body: item.title, tag: item.id, url: `#/inbox/item/${encodeURIComponent(item.id)}`, ttl: 86400 });
+        res.writeHead(204);
+        return res.end();
+      }
+      if (p !== '/api/internal/members' || req.method !== 'POST') return send(res, 404, { error: 'not found' });
+      const { people: changed } = await readJson(req);
+      if (!Array.isArray(changed) || !changed.every((x) => typeof x?.id === 'string')) return send(res, 400, { error: 'people: a list of { id, gone }' });
+      for (const x of changed) {
+        people.changed(x);
+        if (x.gone) push?.removeHolder(x.id);
+      }
+      sse.end(changed.map((x) => x.id));
+      res.writeHead(204);
+      return res.end();
     }
 
     // ---- a plugin's OAuth redirect (ADR 0024): the provider sends the browser here without our cookie; only a
@@ -3048,7 +3271,22 @@ const server = http.createServer(async (req, res) => {
     if (auth.device) deviceConns.track(auth.device.id, req, res);
     renewDevice(req, res, auth);
     // Who did something, for logs and inbox entries: the paired device, the proxy's user, "token" or "mcp".
-    const actor = auth.device?.name || auth.member || auth.user || auth.via;
+    const who = auth.who || null;
+    const actor = who?.name || auth.device?.name || auth.member || auth.user || auth.via;
+    const by = byOf(who);
+    if (who) {
+      people.seen(who);
+      const answer = verdict(who, routeOf(req.method, p), placeOfKind);
+      if (answer === 'hidden') return send(res, 404, { error: 'not found' });
+      if (answer === 'missing') throw missingRight();
+    }
+    /** What a person writes: a command only from somebody who may manage Ace, and never one of our own notes. */
+    const readMessage = async () => {
+      const body = await readJson(req);
+      if (!who) return body;
+      if (isCommand(body.text)) need(who, 'ace.manage');
+      return { ...body, text: ownWords(body.text), title: ownWords(body.title) };
+    };
     // The MCP token (ADR 0031): the board tools' routes only, text-only bodies.
     if (auth.via === 'mcp') {
       if (!mcpAllowed(req.method, p)) return send(res, 403, { error: 'not available to the MCP token' });
@@ -3103,7 +3341,20 @@ const server = http.createServer(async (req, res) => {
     // ---- plugins: catalog, settings, views and actions (src/plugins/host.mjs) ----
     // An item's own chat (ADR 0046) is written to by people in the item's detail, never by the board tools.
     if (toolToken && /^\/api\/plugins\/[^/]+\/items\/[^/]+\/chat$/.test(p)) return send(res, 403, { error: 'an item\'s chat is written to from its item, by people' });
-    if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return plugins.http(req, res, { url, path: p, actor, send });
+    if (p === '/api/plugins' && who && !allows(who, { any: ['plugins.use', 'apps.manage'] })) return send(res, 200, { plugins: [], viewVersion: 1, enabled: false });
+    if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return asker.run(who, () => plugins.http(req, res, { url, path: p, actor, send }));
+
+    // ---- what a person wants to hear about: their own cards, or all of them (ADR 0053) ----
+    if (p === '/api/people/prefs') {
+      if (!who) return send(res, 404, { error: 'not found' });
+      if (req.method === 'POST') {
+        const { notify: value } = await readJson(req);
+        if (!['mine', 'all'].includes(value)) return send(res, 400, { error: 'notify must be mine or all' });
+        people.setNotify(who, value);
+        pushInbox();
+      }
+      return send(res, 200, { notify: people.notifyOf(who) });
+    }
 
     if (p === '/api/logout' && req.method === 'POST') {
       if (auth.device) removeDevice(auth.device.id, { except: res, by: actor });
@@ -3200,11 +3451,12 @@ const server = http.createServer(async (req, res) => {
     // ---- inbox ----
     if (p === '/api/inbox' && req.method === 'GET') {
       const before = Number(url.searchParams.get('before')) || Infinity;
-      // The board tools (chats, Ace) do not see items' own chats (ADR 0046); the user does.
-      const seen = toolToken ? (x) => inboxVisible(x) && !x.itemChat : inboxVisible;
+      const seen = toolToken ? toolSees : seesItem(who);
+      if (who) return send(res, 200, { ...inboxView(who), items: inbox.list({ before, limit: 300, visible: seen }).map((x) => itemFor(who, x)) });
       return send(res, 200, { open: toolToken ? openItems().filter((x) => !x.itemChat) : openItems(), items: inbox.list({ before, limit: 300, visible: seen }), unread: inbox.unread(seen), agentSources: agentSources.infos() });
     }
     // Hermes Kanban task counts (Heute view): the one place Kanban state surfaces in the UI, read-only.
+    if (p.startsWith('/api/kanban/') && who?.projects) return send(res, 200, { stats: null, routines: [], active: null }); // of every project
     if (p === '/api/kanban/stats' && req.method === 'GET') return send(res, 200, { stats: await hermesAdmin.kanbanStats('served').catch(() => null) });
     // Heute "routines" row: active cron jobs, generic over any job, read-only.
     if (p === '/api/kanban/routines' && req.method === 'GET') return send(res, 200, { routines: hermesAdmin.routines('served') });
@@ -3213,6 +3465,13 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/kanban/active' && req.method === 'GET') return send(res, 200, { active: await hermesAdmin.kanbanActive('served', cfg.kanban.activeTenant || null).catch(() => null) });
     if (p === '/api/inbox/read' && req.method === 'POST') {
       const { ids } = await readJson(req);
+      if (who) {
+        const mine = inbox.list({ limit: Infinity, visible: (x) => seesItem(who)(x) && (ids === 'all' || (Array.isArray(ids) && ids.includes(x.id))) });
+        const read = people.markRead(who, mine);
+        broadcast('inbox-read', { person: who.id, ids: ids === 'all' ? 'all' : read });
+        pushInbox();
+        return send(res, 200, { ok: true, unread: unreadFor(who) });
+      }
       const changed = inbox.markRead(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : []);
       broadcast('inbox-read', { ids: ids === 'all' ? 'all' : changed });
       pushInbox();
@@ -3235,11 +3494,13 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/inbox/dismiss' && req.method === 'POST') {
       const { ids } = await readJson(req);
       // An approval of a helper that ran out is the user's to clear away, not an agent's (nor Ace's).
-      const mayGo = (x) => inboxVisible(x) && !(toolToken && x.helper?.expired && !x.helper.expired.asked);
+      const mayGo = toolToken ? (x) => toolSees(x) && !(x.helper?.expired && !x.helper.expired.asked)
+        : (x) => seesItem(who)(x) && (!who || x.people?.includes(who.id) || (can(who, 'cards.own') && (!x.sessionId || mayChange(who, x.sessionId))));
       const removed = inbox.dismiss(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : [], mayGo);
+      if (who && !removed.length && Array.isArray(ids) && ids.some((id) => inbox.has(id))) throw missingRight();
       broadcast('inbox-dismiss', { ids: removed });
       pushInbox();
-      return send(res, 200, { ok: true, removed, unread: inbox.unread(inboxVisible) });
+      return send(res, 200, { ok: true, removed, unread: unreadFor(who) });
     }
     // The assistant's own learning loop: one entry per post of Ace's own, its 👍/👎 (or none) and
     // whether the ignored-post nudge (`SystemBot#checkIgnored`) was ever offered for it.
@@ -3254,6 +3515,9 @@ const server = http.createServer(async (req, res) => {
       const src = agentSources.owner(agentId);
       if (!src?.respondPermission) return send(res, 404, { error: 'not found' });
       const result = await src.respondPermission(agentId, rid, decision, decision === 'deny' ? String(message || '').slice(0, 500) || undefined : undefined, actor);
+      const asked = inbox.get(`perm:${rid}`);
+      if (who && asked?.resolution) inbox.update(asked.id, { resolution: { ...asked.resolution, person: who.id } });
+      if (asked?.sessionId) cardPeople.note(asked.sessionId, by, decision === 'allow' ? 'approved' : 'denied', decision === 'allow' ? 'once' : null);
       return send(res, 200, { ok: true, result });
     }
 
@@ -3263,8 +3527,8 @@ const server = http.createServer(async (req, res) => {
     // ---- web push ----
     if (p.startsWith('/api/push')) {
       if (!push) return send(res, 404, { error: 'push disabled (AGENTBOX_UI_PUSH=off)' });
-      const deviceKey = auth.device?.id || (auth.user ? `proxy:${auth.user}` : auth.via);
-      const deviceName = auth.device?.name || auth.user || 'Browser';
+      const deviceKey = who ? ['person', who.id, who.device].filter(Boolean).join(':') : auth.device?.id || (auth.user ? `proxy:${auth.user}` : auth.via);
+      const deviceName = auth.device?.name || who?.name || auth.user || 'Browser';
       if (p === '/api/push' && req.method === 'GET') return send(res, 200, { publicKey: push.publicKey, subscriptions: push.forDevice(deviceKey), agentSources: agentSources.infos() });
       const body = await readJson(req);
       if (p === '/api/push/subscribe' && req.method === 'POST') return send(res, 200, push.subscribe(deviceKey, deviceName, body.subscription, body.settings));
@@ -3279,7 +3543,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/push/unsubscribe' && req.method === 'POST') { push.unsubscribe(deviceKey, body.endpoint); return send(res, 200, { ok: true }); }
       if (p === '/api/push/test' && req.method === 'POST') {
         if (!push.forDevice(deviceKey).some((x) => x.endpoint === body.endpoint)) return send(res, 404, { error: 'subscription not found' });
-        const sent = await push.notify({ category: 'done', source: 'hermes', title: 'Agentbox', body: t('nTestBody'), tag: 'test', url: '#/inbox', badge: badgeCount(), ttl: 120 }, { only: body.endpoint });
+        const sent = await push.notify({ category: 'done', source: 'hermes', title: 'Agentbox', body: t('nTestBody'), tag: 'test', url: '#/inbox', badge: badgeCount(who), ttl: 120 }, { only: body.endpoint });
         return send(res, sent ? 200 : 502, sent ? { ok: true } : { error: 'push service refused the message' });
       }
       if (p === '/api/push/presence' && req.method === 'POST') { push.setPresence(deviceKey, body.visible); return send(res, 200, { ok: true }); }
@@ -3290,8 +3554,8 @@ const server = http.createServer(async (req, res) => {
       sse.attach(req, res, [
         ['gateway', { connected: gateway.connected }],
         ['remote', remoteView()],
-        ['inbox', { open: openItems(), unread: inbox.unread() }],
-      ]);
+        ['inbox', who ? inboxView(who) : { open: openItems(), unread: inbox.unread() }],
+      ], who?.id ?? null);
       return;
     }
     if (p === '/api/health') return send(res, 200, { ok: true, gateway: gateway.connected, origin: gateway.origin, bootId: sse.bootId, build: sse.build() });
@@ -3306,7 +3570,7 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/api/file' || p === '/api/hermes-file') {
       // Images referenced by local path in transcripts and MEDIA attachments; see src/local-files.mjs.
-      const img = resolveImage(url.searchParams.get('path'));
+      const img = seesPath(who, url.searchParams.get('path')) && resolveImage(url.searchParams.get('path'));
       if (!img) return send(res, 404, { error: 'not found' });
       res.writeHead(200, { 'Content-Type': img.type, 'Content-Length': img.size, 'Cache-Control': 'private, max-age=3600', 'Content-Security-Policy': "default-src 'none'; sandbox", ...SECURITY_HEADERS });
       return fs.createReadStream(img.file).pipe(res);
@@ -3337,12 +3601,12 @@ const server = http.createServer(async (req, res) => {
       return sendFile(req, res, { file: f.file, type, size: f.size, mtimeMs: f.mtimeMs }, { ...safe, 'Content-Disposition': `inline; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Content-Security-Policy': csp });
     }
 
-    if (p === '/api/artifacts' && req.method === 'GET') return send(res, 200, artifactPage(url.searchParams));
+    if (p === '/api/artifacts' && req.method === 'GET') return send(res, 200, artifactPage(url.searchParams, who));
     if (p === '/api/search' && req.method === 'GET') {
       const q = (url.searchParams.get('q') || '').slice(0, 200);
-      const { title, content } = store.search(q, { includeArchived: url.searchParams.get('archived') === '1', limit: 30 });
+      const { title, content } = store.search(q, { includeArchived: url.searchParams.get('archived') === '1', limit: who?.projects ? 300 : 30 });
       const card = (id) => {
-        const row = systemBot.isOwn(id) ? null : store.getSession(id);
+        const row = systemBot.isOwn(id) || !sees(who, id) ? null : store.getSession(id);
         return row && !isEmptyShell(row) ? { ...toCard(row), archived: !!row.archived, messageCount: row.message_count || 0 } : null;
       };
       const byTitle = title.map((id) => { const c = card(id); return c && { session: c }; }).filter(Boolean);
@@ -3352,7 +3616,7 @@ const server = http.createServer(async (req, res) => {
         const role = h.role === 'user' && previewOf(h.head, { kind: h.kind }).event ? 'event' : h.role;
         return c && { session: c, hit: { msgId: h.msg_id, role, ts: h.ts, snippet: h.snip, hits: h.hits }, alsoTitle: titled.has(h.id) };
       }).filter(Boolean);
-      return send(res, 200, { q, title: byTitle, content: byContent });
+      return send(res, 200, { q, title: byTitle.slice(0, 30), content: byContent.slice(0, 30) });
     }
     if (p === '/api/sessions' && req.method === 'GET') {
       // Snoozed and returned cards come with the first page too: the board's filter counts them (ADR 0026).
@@ -3364,10 +3628,11 @@ const server = http.createServer(async (req, res) => {
       const excludeIds = [...quick.ids(), ...archives.ids(board), ...systemBot.ownIds()];
       // ?project=<id> (ADR 0038): one project's cards; without it every card (clients from before projects).
       const project = url.searchParams.get('project');
-      const place = project ? { project, folders: projects.filter(project) } : {};
+      const place = project ? { project, folders: projects.filter(project) } : who?.projects ? { folders: projects.filterAll(who.projects) } : {};
+      if (who?.projects) place.visible = (c) => seesProject(who, c.project);
       try { page = sessionPage(url.searchParams, { store, systemSources: SYSTEM_SOURCES, pinnedIds, excludeIds, drafts, toCard, isEmptyShell, ...place }); }
       catch (err) { if (err.status === 400) return send(res, 400, { error: err.message }); throw err; }
-      return send(res, 200, { ...page, archivedCount: archives.count(board), gateway: gateway.connected });
+      return send(res, 200, { ...page, archivedCount: archives.count(board, only(who)), gateway: gateway.connected });
     }
 
     // ---- Chat tab: the feed of one-message sessions (ADR 0022) ----
@@ -3376,7 +3641,7 @@ const server = http.createServer(async (req, res) => {
       const limit = raw > 0 ? Math.min(Math.floor(raw), 200) : 50;
       const before = url.searchParams.get('before');
       if (before && !parseFeedCursor(before)) return send(res, 400, { error: 'invalid cursor' });
-      return send(res, 200, { ...quickFeed({ limit, before }), profile: profileView(), gateway: gateway.connected });
+      return send(res, 200, { ...quickFeed({ limit, before, visible: only(who) }), profile: profileView(), gateway: gateway.connected });
     }
     // Archive a feed entry (ADR 0026): PUT archives, DELETE restores. The Hermes session stays as it is.
     // Archiving ends a snooze and drops the "back" mark (ADR 0027).
@@ -3386,6 +3651,7 @@ const server = http.createServer(async (req, res) => {
       if (!row) return send(res, 404, { error: 'not found' });
       if (req.method === 'PUT') { snoozes.clear(id); archives.archive(id, { msgId: row.last_msg_id ?? 0 }); }
       else archives.unarchive(id);
+      cardPeople.note(id, by, req.method === 'PUT' ? 'archived' : 'restored');
       const item = isBotPost(id) ? botPostItem(id) : quickItem(toCard(row));
       broadcast('quick', item);
       return send(res, 200, { item });
@@ -3400,6 +3666,7 @@ const server = http.createServer(async (req, res) => {
       if (!row || isEmptyShell(row)) return send(res, 404, { error: 'not found' });
       if (req.method === 'PUT') { snoozes.clear(id); archives.archive(id, { msgId: row.last_msg_id ?? 0 }); }
       else archives.unarchive(id);
+      cardPeople.note(id, by, req.method === 'PUT' ? 'archived' : 'restored');
       const card = toCard(row);
       emitCard(card);
       return send(res, 200, { session: card, ...(card.quick ? { item: quickItem(card) } : {}) });
@@ -3408,17 +3675,20 @@ const server = http.createServer(async (req, res) => {
       const { ids } = await readJson(req);
       if (!Array.isArray(ids) || ids.length > 1000 || ids.some((x) => typeof x !== 'string')) return send(res, 400, { error: 'ids: a list of session ids' });
       // Board cards only: drafts are deleted, Chat-tab entries have their own archive; unknown ids are skipped.
-      const rows = [...new Set(ids)].filter((id) => !id.startsWith('draft:') && !quick.has(id)).map((id) => store.getSession(id)).filter((r) => r && !isEmptyShell(r));
+      const all = [...new Set(ids)].filter((id) => !id.startsWith('draft:') && !quick.has(id)).map((id) => store.getSession(id)).filter((r) => r && !isEmptyShell(r));
+      const rows = all.filter((r) => mayChange(who, r.id));
+      if (all.length && !rows.length) throw missingRight();
       let done;
       if (p === '/api/board/archive') {
         for (const r of rows) snoozes.clear(r.id);
         archives.archiveMany(rows.map((r) => ({ id: r.id, msgId: r.last_msg_id ?? 0 })));
         done = rows.map((r) => r.id);
       } else done = archives.unarchiveMany(rows.map((r) => r.id));
+      for (const id of done) cardPeople.note(id, by, p === '/api/board/archive' ? 'archived' : 'restored');
       const byId = new Map(rows.map((r) => [r.id, r]));
       const sessions = done.map((id) => toCard(byId.get(id)));
       for (const card of sessions) emitCard(card);
-      return send(res, 200, { ids: done, sessions, archivedCount: archives.count(board) });
+      return send(res, 200, { ids: done, sessions, archivedCount: archives.count(board, only(who)) });
     }
     // The archive, the latest archived first (the board's filter "Archived" shows it). A card that new activity
     // brought back while it is read comes without archivedAt: the app puts it back on the board.
@@ -3427,10 +3697,10 @@ const server = http.createServer(async (req, res) => {
       const limit = raw > 0 ? Math.min(Math.floor(raw), 500) : 100;
       const before = url.searchParams.get('before');
       if (before && !parseArchiveCursor(before)) return send(res, 400, { error: 'invalid cursor' });
-      const page = archives.page(board, { limit, before });
+      const page = archives.page(board, { limit, before, visible: only(who) });
       const rows = new Map(store.sessionsByIds(page.ids).map((r) => [r.id, r]));
       const sessions = page.ids.map((id) => rows.get(id)).filter((r) => r && !isEmptyShell(r)).map(toCard);
-      return send(res, 200, { sessions, nextCursor: page.nextCursor, archivedCount: archives.count(board) });
+      return send(res, 200, { sessions, nextCursor: page.nextCursor, archivedCount: archives.count(board, only(who)) });
     }
     // Live dictation where the device has no speech recognizer (or it is switched off, e.g. macOS Dictation): the
     // composer sends the recording so far every few seconds and shows the text; nothing is stored or sent to a chat.
@@ -3444,11 +3714,11 @@ const server = http.createServer(async (req, res) => {
       } catch (err) { return send(res, 502, { error: clip(err.message, 300) }); }
     }
     if (p === '/api/quick' && req.method === 'POST') {
-      const body = await readJson(req);
+      const body = await readMessage();
       if (!String(body.text || '').trim() && !body.images?.length && !body.audio && !body.files?.length) return send(res, 400, { error: 'empty message' });
       const bad = checkFiles(body.files);
       if (bad) return send(res, bad.status, { error: bad.message });
-      const id = await startQuick({ ...body, author: auth.member, project: toolProject(toolToken || typeof body.project === 'string' ? body.project : null, auth.via === BOT_ACTOR).id });
+      const id = await startQuick({ ...body, author: auth.member, who, by, project: toolProject(who ? projectFor(who, body.project) : toolToken || typeof body.project === 'string' ? body.project : null, auth.via === BOT_ACTOR).id });
       const card = cardById(id);
       if (!card) return send(res, 502, { error: 'Agentbox did not create the session' });
       const item = quickItem(card);
@@ -3493,6 +3763,7 @@ const server = http.createServer(async (req, res) => {
       if (p === '/api/settings' && req.method === 'GET') return send(res, 200, settingsView());
       if (p === '/api/settings' && req.method === 'PUT') {
         const patch = await readJson(req);
+        for (const key of Object.keys(patch || {})) need(who, key === 'models' ? 'ai.manage' : 'ace.manage');
         // Ace's model lives in his profile (ADR 0035): written there; settings keep it for the fallback mode.
         if (patch?.models && typeof patch.models === 'object' && 'systemBot' in patch.models && fs.existsSync(botProfile.home)) {
           try {
@@ -3636,7 +3907,9 @@ const server = http.createServer(async (req, res) => {
       }
       if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z-]+)(?:\/([\w-]{1,20}))?$/)) && req.method === 'POST') {
         if (!POST_CHOICES.includes(m[2])) return send(res, 400, { error: `choice: one of ${POST_CHOICES.join(', ')}` });
-        const r = await botPostChoice(decodeURIComponent(m[1]), m[2], actor, m[3] || null);
+        const id = decodeURIComponent(m[1]);
+        mayPress(who, id, m[2], m[3]);
+        const r = await botPostChoice(id, m[2], { actor, who, by }, m[3] || null);
         return r.status === 200 ? send(res, 200, { item: r.item }) : send(res, r.status, { error: r.error });
       }
       return send(res, 404, { error: 'not found' });
@@ -3647,8 +3920,10 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/projects' && req.method === 'GET') {
       // The tools see ids and names only (no folders, labels or profiles).
       if (toolToken) return send(res, 200, { projects: botProjects().list, ...(auth.via === BOT_ACTOR ? { default: settings.systemBot.project } : {}) });
-      return send(res, 200, placesView());
+      return send(res, 200, placesView(who));
     }
+    // Making, joining and splitting projects is for people who see them all.
+    if (/^\/api\/projects(\/[^/]+\/(join|split))?$/.test(p)) needAll(who);
     if (p === '/api/projects' && req.method === 'POST') {
       const body = await readJson(req);
       const project = await projects.create({ name: body.name, folder: body.folder });
@@ -3657,11 +3932,12 @@ const server = http.createServer(async (req, res) => {
     }
     if ((m = p.match(/^\/api\/projects\/([^/]+)$/)) && (req.method === 'PATCH' || req.method === 'DELETE')) {
       const id = decodeURIComponent(m[1]);
+      if (who && !seesProject(who, id)) return send(res, 404, { error: 'unknown project' });
       if (req.method === 'PATCH') await projects.rename(id, (await readJson(req)).name);
       else await projects.archive(id);
       broadcastPlaces();
       if (req.method === 'DELETE') broadcast('reload', { board: true });
-      return send(res, 200, placesView());
+      return send(res, 200, placesView(who));
     }
     // Several repositories in one project (ADR 0051): another becomes part of it, or one of its folders leaves it.
     if ((m = p.match(/^\/api\/projects\/([^/]+)\/(join|split)$/)) && req.method === 'POST') {
@@ -3678,17 +3954,18 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/labels' && req.method === 'POST') {
       const body = await readJson(req);
-      if (body.project !== DEFAULT_PROJECT && !projects.get(body.project)) return send(res, 404, { error: 'unknown project' });
+      if ((body.project !== DEFAULT_PROJECT && !projects.get(body.project)) || (who && !seesProject(who, body.project))) return send(res, 404, { error: 'unknown project' });
       const label = labels.create(body);
       labelsChanged();
-      return send(res, 200, { label, ...placesView() });
+      return send(res, 200, { label, ...placesView(who) });
     }
     if ((m = p.match(/^\/api\/labels\/([0-9a-f-]{36})$/)) && (req.method === 'PATCH' || req.method === 'DELETE')) {
       const id = decodeURIComponent(m[1]);
+      if (who && labels.get(id) && !seesProject(who, labels.get(id).project)) return send(res, 404, { error: 'unknown label' });
       const cards = req.method === 'PATCH' ? (labels.update(id, await readJson(req)), Object.keys(board.data.cardLabels).filter((c) => board.data.cardLabels[c] === id)) : labels.remove(id);
       labelsChanged();
       for (const c of cards) pushCard(c, true);
-      return send(res, 200, placesView());
+      return send(res, 200, placesView(who));
     }
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/label$/)) && req.method === 'PUT') {
       const id = decodeURIComponent(m[1]);
@@ -3696,6 +3973,7 @@ const server = http.createServer(async (req, res) => {
       if (!card) return send(res, 404, { error: 'not found' });
       const body = await readJson(req);
       labels.setCard(id, typeof body.label === 'string' && body.label ? body.label : null, card.project);
+      cardPeople.note(id, by, 'label', labels.get(body.label)?.name || null);
       pushCard(id, true);
       return send(res, 200, { session: cardById(id) });
     }
@@ -3789,12 +4067,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (p === '/api/sessions' && req.method === 'POST') {
-      const body = await readJson(req);
+      const body = await readMessage();
       const bad = checkFiles(body.files);
       if (bad) return send(res, bad.status, { error: bad.message });
-      const place = { project: toolToken ? toolProject(body.project, auth.via === BOT_ACTOR).id : typeof body.project === 'string' && body.project ? body.project : DEFAULT_PROJECT, label: typeof body.label === 'string' && body.label ? body.label : null };
+      const place = { project: toolToken ? toolProject(body.project, auth.via === BOT_ACTOR).id : projectFor(who, body.project), by, label: typeof body.label === 'string' && body.label ? body.label : null };
       if (body.draft) return send(res, 200, { session: createDraft({ title: body.title || '', text: body.text || '', test: !!body.test, images: body.images || [], audio: body.audio || null, files: body.files || [], ...modelChoice(body), ...place }) });
-      const id = await startSession({ ...body, ...place, author: auth.member });
+      const id = await startSession({ ...body, ...place, author: auth.member, who });
       return send(res, 200, { session: cardById(id) });
     }
 
@@ -3841,7 +4119,7 @@ const server = http.createServer(async (req, res) => {
 
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/messages$/)) && req.method === 'POST') {
       const id = decodeURIComponent(m[1]);
-      const body = await readJson(req);
+      const body = await readMessage();
       const bad = checkFiles(body.files);
       if (bad) return send(res, bad.status, { error: bad.message });
       // An item's own chat (ADR 0046) is written to by people only, from the item's detail.
@@ -3850,21 +4128,22 @@ const server = http.createServer(async (req, res) => {
       if (isBotPost(id)) {
         if (toolToken) return send(res, 403, { error: 'posts of the system bot are answered by people' });
         if (!quick.has(id)) return send(res, 404, { error: 'not found' });
-        try { return send(res, 200, await replyToBotPost(id, { ...body, author: auth.member })); } catch (err) { return send(res, err.status || 502, { error: err.message }); }
+        try { return send(res, 200, await replyToBotPost(id, { ...body, author: auth.member }, who)); } catch (err) { return send(res, err.status || 502, { error: err.message }); }
       }
       if (id.startsWith('draft:')) {
+        if (!mayChange(who, id)) throw missingRight(); // sending starts it
         const d = board.data.drafts[id];
         if (body.text) d.text = [d.text, body.text].filter(Boolean).join('\n\n');
         for (const f of body.files || []) {
           const file = saveDocument(board.mediaDir, id, f);
           (d.files ||= []).push({ type: f.type, name: path.basename(file), rel: path.relative(board.mediaDir, file) });
         }
-        const newId = await startDraft(id, auth.member);
+        const newId = await startDraft(id, { author: auth.member, who, added: !!body.text });
         return send(res, 200, { session: cardById(newId) });
       }
       let sent;
       try {
-        sent = await sendPrompt(id, { ...body, author: auth.member });
+        sent = await sendPrompt(id, { ...body, author: auth.member, who });
       } catch (err) {
         // The message stays in the thread as failed, with "send again".
         return send(res, 502, { error: err.message, session: cardById(id), ...threadMessagesPage(id) });
@@ -3875,7 +4154,8 @@ const server = http.createServer(async (req, res) => {
 
     if ((m = p.match(/^\/api\/outbox\/([0-9a-f-]{36})(\/retry)?$/)) && (req.method === 'DELETE' || (m[2] && req.method === 'POST'))) {
       const e = outbox.get(m[1]);
-      if (!e) return send(res, 404, { error: 'not found' });
+      if (!e || !sees(who, e.sessionId)) return send(res, 404, { error: 'not found' });
+      if (e.by !== who?.id && !mayChange(who, e.sessionId)) throw missingRight();
       outbox.remove(e.id);
       if (m[2]) {
         // Images go again from the board's own copy (data/media); the text is what was sent before.
@@ -3883,8 +4163,9 @@ const server = http.createServer(async (req, res) => {
           const file = board.mediaPath(...x.url.split('/').slice(-2).map(decodeURIComponent));
           return file && fs.existsSync(file) ? { name: path.basename(file), type: MEDIA[path.extname(file)] || 'image/png', data: fs.readFileSync(file).toString('base64') } : null;
         }).filter(Boolean);
-        const text = images.length && e.text === t('seeAttachment') ? '' : e.text;
-        try { await sendPrompt(e.sessionId, { text, images }); } catch (err) {
+        // It stays the message of whoever wrote it. One from before there were people carries its note in the text.
+        const text = e.body ?? (images.length && e.text === t('seeAttachment') ? '' : e.text);
+        try { await sendPrompt(e.sessionId, { text, images, who: people?.get(e.by) || null }); } catch (err) {
           return send(res, 502, { error: err.message, session: cardById(e.sessionId), ...threadMessagesPage(e.sessionId) });
         }
       }
@@ -3906,6 +4187,7 @@ const server = http.createServer(async (req, res) => {
         archives.unarchive(id);
         snoozes.snooze(id, until, { msgId: row?.last_msg_id ?? 0 });
       } else snoozes.clear(id);
+      cardPeople.note(id, by, req.method === 'PUT' ? 'snoozed' : 'woken');
       const card = cardById(id);
       emitCard(card);
       return send(res, 200, { session: card, ...(card.quick ? { item: quickItem(card) } : {}) });
@@ -3917,13 +4199,15 @@ const server = http.createServer(async (req, res) => {
       if (!['auto', 'new', 'doing', 'waiting', 'done'].includes(column)) return send(res, 400, { error: 'bad column' });
       if (id.startsWith('draft:')) {
         if (column === 'doing') {
-          const newId = await startDraft(id, auth.member);
+          need(who, 'cards.write');
+          const newId = await startDraft(id, { author: auth.member, who });
           return send(res, 200, { session: cardById(newId), replaced: id });
         }
         if (column === 'done') {
           // Done on a draft deletes it: people only (the tools archive, they never delete).
           if (toolToken) return send(res, 403, { error: 'a draft moved to Done is deleted; not available to the MCP token' });
           delete board.data.drafts[id];
+          cardPeople.remove(id);
           snoozes.clear(id);
           board.save();
           broadcast('removed', { id });
@@ -3938,11 +4222,31 @@ const server = http.createServer(async (req, res) => {
       if (column === 'auto') delete board.data.overrides[id];
       else board.data.overrides[id] = { column, msgId: row.last_msg_id ?? 0, userMsgId: row.last_user_id ?? 0, at: Date.now(), by: actor };
       board.save();
+      cardPeople.note(id, by, 'column', column);
       if (toolToken) console.log(`card ${id} -> ${column} by ${auth.via}`);
       const card = toCard(row);
       emitCard(card);
       return send(res, 200, { session: card });
     }
+
+    // ---- who is in charge of a card, and what happened to it (ADR 0053) ----
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/assign$/)) && req.method === 'POST') {
+      const id = decodeURIComponent(m[1]);
+      const { person = null } = await readJson(req);
+      const place = placeOf(id);
+      if (!who || !place) return send(res, 404, { error: 'not found' });
+      if (!mayAssign(who, place, person)) throw missingRight();
+      if (person !== null) {
+        const to = people.active(person);
+        if (!to || !seesPlace(to, place)) return send(res, 400, { error: 'This person is not in the team or does not see the project of the card.' });
+      }
+      cardPeople.assign(id, person, by);
+      const card = cardById(id);
+      emitCard(card);
+      pushInbox();
+      return send(res, 200, { session: card, ...(card.quick ? { item: quickItem(card) } : {}) });
+    }
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/history$/)) && req.method === 'GET') return send(res, 200, { entries: cardPeople.history(decodeURIComponent(m[1])) });
 
     // ---- Agents: those of the sources (plugins, ADR 0033) and Hermes' own children; read-only ----
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/agents$/)) && req.method === 'GET') {
@@ -4032,7 +4336,9 @@ const server = http.createServer(async (req, res) => {
       lv.activity = pr.kind === 'approval' ? (choice === 'deny' ? t('denied') : t('approved')) : t('answered');
       lv.at = Date.now();
       recordRequest(id, pr); // in case it was never recorded (e.g. answered right after a restart)
-      inbox.resolve(`req:${promptId}`, { by: 'ui', device: actor, ...(pr.kind === 'approval' ? { choice } : { answer: clip(Array.isArray(answers) ? answers.join(', ') : answer ?? '', 200) }) });
+      if (pr.kind === 'approval') cardPeople.note(id, by, choice === 'deny' ? 'denied' : 'approved', choice === 'deny' ? null : choice);
+      else cardPeople.note(id, by, 'answered');
+      inbox.resolve(`req:${promptId}`, { by: 'ui', device: actor, ...(who ? { person: who.id } : {}), ...(pr.kind === 'approval' ? { choice } : { answer: clip(Array.isArray(answers) ? answers.join(', ') : answer ?? '', 200) }) });
       console.log(`hermes ${pr.kind} ${promptId} in ${id}: ${pr.kind === 'approval' ? choice : 'answered'} by ${actor}`);
       pushCard(id, true);
       pushInbox();
@@ -4043,13 +4349,16 @@ const server = http.createServer(async (req, res) => {
       const id = decodeURIComponent(m[1]);
       const lv = getLive(id);
       await gateway.interrupt(id, lv.generation);
+      cardPeople.note(id, by, 'stopped');
       return send(res, 200, { ok: true });
     }
 
     return send(res, 404, { error: 'not found' });
   } catch (err) {
+    if (err.code === MISSING_RIGHT) return send(res, err.status, { error: err.message, code: err.code });
     console.error(req.method, p, err);
-    return send(res, err.status || 500, { error: err.message });
+    // The apps sign people out on a 403; "built in, cannot be changed" is not that.
+    return send(res, people && err.status === 403 ? 409 : err.status || 500, { error: err.message });
   }
 });
 

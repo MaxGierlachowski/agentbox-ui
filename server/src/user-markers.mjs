@@ -22,8 +22,29 @@ export const BOT_REPLY_CLOSE = '[/Agentbox UI context]';
 const LABEL_NOTE_RE = /^\[Agentbox UI: label "([^"\n]{1,60})", bot "[^"\n]{1,64}"\]\n[\s\S]*?\n\[\/Agentbox UI context\]\s*/;
 const PROJECT_NOTE_RE = /^\[Agentbox UI: project "[^"\n]*", \d+ folders\]\n[\s\S]*?\n\[\/Agentbox UI context\]\s*/; // projects.mjs, projectNote
 // In front of a message by a colleague who shares the box: Ace knows whom it answers, the thread shows the name.
-export const authorNote = (name) => `[Agentbox UI: written by "${name.replace(/["\]\s]+/g, ' ').trim().slice(0, 60)}"]\n\n`;
-const AUTHOR_RE = /^\[Agentbox UI: written by "([^"\]\n]{1,60})"\]\s*/;
+// `limits`: what they may not do (limitsText), so that he does not do it for them either.
+export const authorNote = (name, limits = '') => `[Agentbox UI: written by "${name.replace(/["\]\s]+/g, ' ').trim().slice(0, 60)}"${limits && `. ${limits.replace(/[[\]\n]+/g, ' ')}`}]\n\n`;
+const AUTHOR = '\\[Agentbox UI: written by "([^"\\]\\n]{1,60})"[^\\]\\n]*\\]\\s*';
+const AUTHOR_RE = new RegExp(`^${AUTHOR}`);
+// Several waiting messages become one turn: the names of the later ones stay readable.
+const LATER_AUTHOR_RE = new RegExp(`(?<=\\n)${AUTHOR}`, 'g');
+const RIGHT_WORDS = {
+  'cards.create': 'start new tasks', 'cards.all': 'change the tasks of others', 'approvals.answer': 'approve anything', 'projects.manage': 'change projects and labels',
+  'files.view': 'see files', 'usage.view': 'see usage and costs', 'activity.view': 'see the activity log', 'ace.manage': "change Ace's rules, memory, skills or assistants",
+  'automations.manage': 'change automations', 'plugins.use': 'use plugins such as mail', 'apps.manage': 'connect or change apps, skills and programs', 'code.manage': 'change code accounts and repositories',
+  'ai.manage': 'change AI accounts and models', 'browser.use': 'use the browser of the box', 'members.manage': 'change people, roles or invitations', 'box.manage': 'change settings of the box', 'box.data': 'download or restore the data of the box',
+};
+/** What somebody may not do, for Ace; empty when they may do everything. `projects`: the names of theirs, null for all. */
+export function limitsText(rights, projects) {
+  const missing = Object.keys(RIGHT_WORDS).filter((r) => !rights.includes(r)).map((r) => RIGHT_WORDS[r]);
+  return [
+    missing.length && `They may not: ${missing.join('; ')}.`,
+    projects && `They may only see and work on: ${projects.join(', ') || 'no project'}.`,
+    (missing.length || projects) && 'Do not do for them, or show them, what they may not; say that somebody who manages the team can',
+  ].filter(Boolean).join(' ');
+}
+// Our notes are ours alone: typed by a person, they could name somebody else.
+export const ownWords = (text) => (typeof text === 'string' ? text.replace(/\[(\/?)(?=\s*(?:Agentbox|Hermes) UI\b)/gi, '($1') : text);
 const BOT_REPLY_RE = /^\[Agentbox UI: reply to [^\]\n]{1,60}, the system bot\]\n([\s\S]*?)\n\[\/Agentbox UI context\]\s*/;
 
 // Notices Hermes delivers as a user turn (display_kind, or the text prefix for older rows).
@@ -142,7 +163,7 @@ export function parseUserMessage(content, { kind = null, meta = null } = {}) {
   const author = t.match(AUTHOR_RE);
   if (author) {
     out.meta.push({ kind: 'author', text: author[1] });
-    t = t.slice(author[0].length);
+    t = t.slice(author[0].length).replace(LATER_AUTHOR_RE, '$1: ');
   }
 
   const botReply = t.match(BOT_REPLY_RE);
