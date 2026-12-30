@@ -5,6 +5,7 @@ import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { useCloudLinks } from '@/lib/box-cloud'
 import { openExternal } from '@/lib/desktop'
+import { useMe } from '@/lib/me'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -18,7 +19,9 @@ export const IN_APP = Platform.OS !== 'web'
 
 export function useAccountPages(): AccountPage[] {
   const links = useCloudLinks()
-  if (!links) return []
+  // Somebody who was invited on the box has no account there.
+  const onlyHere = useMe()?.source === 'box'
+  if (!links || onlyHere) return []
   const pages: (Omit<AccountPage, 'url'> & { sells?: boolean })[] = [
     { page: 'dashboard', label: t('Agentboxen verwalten'), note: t('Alle deine Boxen, Neustart, Backups, eine weitere anlegen'), icon: Server, sells: true },
     { page: 'access', label: t('Zugriff verwalten'), note: t('Wer welche Box nutzen darf'), icon: Users },
@@ -76,9 +79,11 @@ export function AccountLinks() {
 /** Under a section people could expect more in: what belongs to the account and not to the box. */
 export function AccountHint({ section }: { section: string }) {
   const pages = useAccountPages()
+  const team = !!useMe()
   const hints: Record<string, { text: string; to: Page[] }> = {
     usage: { text: t('Das hat Ace verbraucht. Was deine Agentbox kostet und deine Rechnungen findest du in deinem Agentbox Konto.'), to: ['billing'] },
-    devices: { text: t('Das sind deine eigenen Geräte. Wer sonst diese Box nutzen darf, legst du in deinem Agentbox Konto fest.'), to: ['access'] },
+    // With a team that is on the box itself, under Members.
+    ...(!team && { devices: { text: t('Das sind deine eigenen Geräte. Wer sonst diese Box nutzen darf, legst du in deinem Agentbox Konto fest.'), to: ['access'] } }),
     connection: { text: t('Neustart, Stopp, Backups und Löschen der Box findest du in deinem Agentbox Konto.'), to: ['dashboard', 'billing'] },
     ai: { text: t('Das ist dein Konto bei Claude. Dein Konto bei Agentbox ist ein anderes.'), to: ['account'] },
   }

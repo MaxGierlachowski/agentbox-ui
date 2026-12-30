@@ -6,7 +6,7 @@ import { DEFAULT_PROJECT } from '@shared/types'
 import type { BoxDevice } from './box-api'
 import { lang } from './i18n'
 import type { Me } from './me'
-import type { ActivityEntry, DirectoryEntry, Invite, InviteLink, MailState, PersonChanges, Team, TeamPerson, TeamRole } from './team'
+import type { ActivityEntry, Door, DirectoryEntry, Invite, InviteLink, MailState, PersonChanges, Team, TeamPerson, TeamRole } from './team'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
 const HOUR = 3_600_000
@@ -26,18 +26,19 @@ const person = (id: string, name: string, color: PersonColor, role: string, more
   id: `person_${id}`, name, color, role, email: `${id}@example.com`, username: null, own: null, projects: null, status: 'active',
   source: 'box', setHere: false, hasPassword: true, password: 'demo password', lastSeenAt: at(-3 * HOUR), createdAt: at(-40 * DAY), ...more,
 })
-const device = (id: string, name: string, seen: number): BoxDevice => ({ id, name, createdAt: at(-30 * DAY), lastSeenAt: at(-seen) })
+const device = (id: string, name: string, seen: number, confirmed = true): BoxDevice => ({ id, name, createdAt: at(-30 * DAY), lastSeenAt: at(-seen), confirmed })
 
 export class DemoTeam {
   private name = 'Studio Mara'
   private people: Person[]
   private roles = [{ id: 'role_support', name: 'Support', rights: completeRights(['cards.create', 'cards.write', 'files.view']) }]
+  private door: Door = { domain: null, targets: { lan: 'https://192.168.1.50:8443', local: 'http://127.0.0.1:8080' }, key: null }
   private invites: (Omit<Invite, 'roleName' | 'expired'>)[] = [
     { id: 'invite_tom', name: 'Tom', email: 'tom@example.com', role: 'member', projects: null, invitedBy: 'Mara', createdAt: at(-DAY), expiresAt: at(6 * DAY) },
     { id: 'invite_eva', name: 'Eva', email: null, role: 'viewer', projects: null, invitedBy: 'Diana', createdAt: at(-9 * DAY), expiresAt: at(-2 * DAY) },
   ]
   private devices: Record<string, BoxDevice[]> = {
-    person_diana: [device('diana-phone', 'iPhone', 5 * 60_000), device('diana-laptop', 'MacBook', 2 * DAY)],
+    person_diana: [device('diana-phone', 'iPhone', 5 * 60_000), device('diana-laptop', 'MacBook', 2 * DAY, false)],
     person_jonas: [device('jonas-phone', 'Pixel 8', 26 * HOUR)],
   }
   private activity: ActivityEntry[]
@@ -88,6 +89,7 @@ export class DemoTeam {
     const input = ((body?.json ?? JSON.parse(params.get('data') ?? '{}').json) || {}) as Record<string, unknown>
     const [area, route] = path.replace('/api/box/', '').split('/')
     if (area === 'devices' && route === 'revoke') return this.revoke(String(input.id))
+    if (area === 'signin') return this.signIn(route, input)
     if (area !== 'members' && !(area === 'devices' && route === 'list' && input.person)) return null
     if (!this.allowed(area === 'devices' ? 'list' : route)) return { status: 409, body: { json: { code: MISSING_RIGHT, message: MISSING_RIGHT_TEXT } } }
     const answer = area === 'devices' ? this.devices[String(input.person)] ?? [] : this.answer(route, input)
@@ -101,6 +103,17 @@ export class DemoTeam {
     const { role, rights } = this.actor()
     if (route === 'transfer') return role === 'owner'
     return can({ rights }, route === 'activity' ? 'activity.view' : 'members.manage')
+  }
+
+  /** `signin/*`: the start of the domain chooses what the check finds, such as certificate.example.com. */
+  private signIn(route: string, input: Record<string, unknown>): Reply {
+    if (!can(this.actor(), 'box.manage')) return { status: 409, body: { json: { code: MISSING_RIGHT, message: MISSING_RIGHT_TEXT } } }
+    if (route === 'saveDoor') this.door.domain = input.domain as string | null
+    if (route === 'makeKey') this.door.key = { createdAt: at(0) }
+    if (route === 'removeKey') this.door.key = null
+    const result = (['name', 'unreachable', 'certificate', 'other'] as const).find((x) => this.door.domain?.startsWith(`${x}.`)) ?? 'ok'
+    const json = route === 'checkDoor' ? { result, message: result } : route === 'makeKey' ? { key: '0e'.repeat(32), endpointId: 'd0'.repeat(32), relay: null } : { ...this.door }
+    return { status: 200, body: { json } }
   }
 
   private revoke(id: string): Reply | null {
@@ -118,7 +131,7 @@ export class DemoTeam {
   }
   private me(): Me {
     const { status: _s, setHere: _h, devices: _d, lastSeenAt: _l, createdAt: _c, ...rest } = this.show(this.find(this.meId)!)
-    return { ...rest, team: this.showTeam() }
+    return { ...rest, team: this.showTeam(), device: null }
   }
   private showInvite = (i: Omit<Invite, 'roleName' | 'expired'>): Invite => ({ ...i, roleName: this.roleName(i.role), expired: Date.parse(i.expiresAt) < Date.now() })
   private showTeam = (): Team => ({
@@ -199,7 +212,8 @@ export class DemoTeam {
         const p = managed()
         if (!p) return notYours
         this.log(route, p.name)
-        return { link: `https://192.168.1.50:8443/reset/#code=demo${++this.count}`, expiresAt: at(HOUR) }
+        const code = `demo${++this.count}`
+        return { link: `https://app.example.com/#iroh=demo&base=/hermes&invite=${code}&key=demo`, lanLink: `https://192.168.1.50:8443/reset/#code=${code}`, expiresAt: at(HOUR) }
       }
       case 'transfer': {
         const p = this.find(input.id)

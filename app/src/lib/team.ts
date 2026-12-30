@@ -22,6 +22,12 @@ export type Invite = {
 export type InviteLink = { invite: Invite; link: string; lanLink: string | null }
 export type ActivityEntry = { id: string; at: string; by: { kind: 'person' | 'ace' | 'system'; id: string | null; name: string }; action: string; target: string | null }
 export type Activity = { entries: ActivityEntry[]; next: string | null }
+/** Signing in from outside the own network (`signin/*`): the owner's domain that leads to the box. */
+export type Door = { domain: string | null; targets: { lan: string | null; local: string }; key: { createdAt: string } | null }
+export type DoorResult = 'ok' | 'name' | 'unreachable' | 'certificate' | 'other'
+/** What the sign in service on another server needs; the box shows the key once. */
+export type ServiceKey = { key: string; endpointId: string; relay: { url: string; token?: string } | null }
+
 export type MailServer = { host: string; port: 465 | 587; user: string; from: string }
 export type MailState = MailServer & { passwordSet: boolean }
 export type PersonChanges = { id: string; role?: string; rights?: Right[] | null; projects?: string[] | null; asInCloud?: true }

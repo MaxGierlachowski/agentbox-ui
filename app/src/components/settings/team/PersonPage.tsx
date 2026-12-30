@@ -22,6 +22,7 @@ import { loadMe, loadPeople } from '@/lib/people'
 import { toast, useStore } from '@/lib/store'
 import type { PersonChanges, TeamPerson, TeamRole } from '@/lib/team'
 import { isWebDesktop as D } from '@/lib/web-input'
+import { Unconfirmed } from '../BoxDevices'
 import { OptionPicker } from '../OptionPicker'
 import { SettingRow, SettingsGroup } from '../parts'
 import { useBotName } from '../SystemBotSection'
@@ -30,6 +31,7 @@ import { seenText } from './MembersSection'
 import { BackTo, needsTrust, ProjectsChoice, RightsForm, roleHint, rolesToGive, trustText } from './parts'
 import { roleLabel, roleOf } from './texts'
 
+type ResetLink = { link: string; lanLink?: string | null; expiresAt: string }
 type Edit = 'rights' | 'projects' | null
 
 function Head({ person }: { person: TeamPerson }) {
@@ -68,6 +70,7 @@ function PersonDevices({ person, onChange }: { person: TeamPerson; onChange: () 
     <SettingsGroup title={t('Geräte')} testID="person-devices">
       {list.data.map((d) => (
         <SettingRow key={d.id} label={d.name} description={d.lastSeenAt ? t('zuletzt {when}', { when: relTime(Date.parse(d.lastSeenAt) / 1000) }) : t('noch nie benutzt')} testID={`person-device-${d.id}`}>
+          <Unconfirmed device={d} />
           <Button variant="ghost" size={D ? 'icon-sm' : 'icon'} onPress={() => remove(d)} accessibilityLabel={t('„{name}“ entfernen', { name: d.name })}><Icon as={Trash2} size={16} tone="destructive" /></Button>
         </SettingRow>
       ))}
@@ -82,7 +85,7 @@ export function PersonPage({ id }: { id: string }) {
   const roles = useBox<TeamRole[]>('members/roles')
   const [edit, setEdit] = useState<Edit>(null)
   const [projects, setProjects] = useState<string[] | null>(null)
-  const [reset, setReset] = useState<{ link: string; expiresAt: string } | null>(null)
+  const [reset, setReset] = useState<ResetLink | null>(null)
   const person = people.data?.find((p) => p.id === id)
   const projectNames = useProjectNames(person?.projects ?? null)
   if (!people.data || !roles.data) return <Waiting error={people.error ?? roles.error} reload={() => { people.reload(); roles.reload() }} />
@@ -90,7 +93,7 @@ export function PersonPage({ id }: { id: string }) {
 
   const manage = mayManage(me, person)
   const name = person.name
-  const reload = () => { people.reload(); loadMe(); loadPeople() }
+  const reload = () => { people.reload(); loadMe().then(loadPeople) }
   /** True when the box took it. */
   const run = async (route: string, input: object) => {
     const done = await tryBox(boxPost(`members/${route}`, input).then(() => true))
@@ -128,7 +131,7 @@ export function PersonPage({ id }: { id: string }) {
     if (!await confirm(t('Besitz an {name} übergeben?', { name }), t('{name} darf danach alles. Du wirst Admin und kannst das nicht selbst rückgängig machen.', { name }), t('Übergeben'))) return
     if (await run('transfer', { id })) toast(t('{name} ist jetzt Besitzer', { name }), 'success')
   }
-  const resetPassword = async () => setReset(await tryBox(boxPost<{ link: string; expiresAt: string }>('members/resetLink', { id })) ?? null)
+  const resetPassword = async () => setReset(await tryBox(boxPost<ResetLink>('members/resetLink', { id })) ?? null)
 
   return (
     <>
@@ -200,6 +203,7 @@ export function PersonPage({ id }: { id: string }) {
         <Text className="text-sm">{t('Schick {name} diesen Link. Er gilt eine Stunde und nur einmal.', { name })}</Text>
         {reset && <Text className="rounded-md bg-muted px-3 py-2 font-mono text-xs" selectable testID="reset-link">{reset.link}</Text>}
         <Button className="self-start" onPress={() => reset && copyText(reset.link)} testID="reset-copy"><Icon as={Copy} size={16} tone="primary-foreground" /><Text>{t('Link kopieren')}</Text></Button>
+        {!!reset?.lanLink && <Button variant="outline" className="self-start" onPress={() => copyText(reset.lanLink!)} testID="reset-copy-lan"><Icon as={Copy} size={16} /><Text>{t('Link fürs Heimnetz kopieren')}</Text></Button>}
       </DeviceDialog>
     </>
   )

@@ -85,7 +85,7 @@ export function MembersSection() {
         {me.team.cloud && <CloudRow cloud={me.team.cloud} />}
       </SettingsGroup>
       <SettingsGroup title={t('Mitglieder · {n}', { n: sorted.length })} testID="members">
-        <SettingRow label={t('Person einladen')} description={hosted ? t('Auch Leute, die kein Agentbox Konto haben. Mit einem Link oder QR Code.') : t('Mit einem Link oder QR Code. Ein Konto bei uns braucht niemand.')}>
+        <SettingRow label={t('Person einladen')} description={hosted ? t('Auch Leute, die kein Agentbox Konto haben. Mit einem Link oder QR Code.') : t('Mit einem Link oder QR Code')}>
           <Button size="sm" onPress={() => setDialog({ link: null })} testID="invite-open"><Icon as={UserPlus} size={16} tone="primary-foreground" /><Text>{t('Einladen')}</Text></Button>
         </SettingRow>
         {sorted.map((p) => <PersonRow key={p.id} person={p} self={p.id === me.id} />)}

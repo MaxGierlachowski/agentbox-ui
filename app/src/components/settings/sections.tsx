@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, BookOpen, Bot, BotMessageSquare, Box, Brain, ChartNoAxesColumn, FolderGit2, FolderKanban, Globe, HardDriveDownload, HeartPulse, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Plug, Repeat, Sparkles, UsersRound, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, CircleUserRound, DoorOpen, History, ShieldCheck, Users, BookOpen, Bot, BotMessageSquare, Box, Brain, ChartNoAxesColumn, FolderGit2, FolderKanban, Globe, HardDriveDownload, HeartPulse, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Plug, Repeat, Sparkles, UsersRound, type LucideIcon } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -25,6 +25,8 @@ import { isDesktop } from '@/lib/desktop'
 import { checkForUpdates, useAppUpdate } from '@/lib/desktop-update'
 import { supportEnabled } from '@/lib/support'
 import { analyticsAvailable, setAnalyticsConsent, useAnalyticsConsent } from '@/lib/analytics'
+import { useMe, type Me } from '@/lib/me'
+import { can, type Right } from '@shared/rights'
 import { isPluginSection, layoutFor, pluginSectionOf, showSettings, type BuiltinSettingsSection, type SettingsSection } from '@/lib/nav'
 import type { PluginInfo } from '@shared/plugins'
 import { pluginIcon } from '@/lib/plugins'
@@ -57,6 +59,13 @@ import { CodeSection } from './work/CodeSection'
 import { SkillsSection } from './work/SkillsSection'
 import { DevicesSection } from './DevicesSection'
 import { ChangelogGroup } from './ChangelogGroup'
+import { ActivitySection } from './team/ActivitySection'
+import { MembersSection } from './team/MembersSection'
+import { NoAccess } from './team/parts'
+import { PersonPage } from './team/PersonPage'
+import { ProfileSection } from './team/ProfileSection'
+import { RolePage, RolesSection } from './team/RolesSection'
+import { SignInSection } from './team/SignInSection'
 import { RELEASES } from '@/lib/changelog'
 
 type SectionMeta = { label: string; description: string; icon: LucideIcon }
@@ -68,6 +77,12 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   apps: { label: 'Apps und Dienste', description: 'Mail, Kalender und andere Werkzeuge für Ace', icon: Plug },
   skills: { label: 'Fähigkeiten', description: 'Was Ace gut kann', icon: BookOpen },
   browser: { label: 'Browser Anmeldungen', description: 'Seiten, auf denen Ace angemeldet arbeiten darf', icon: Globe },
+  // The people of the box (./team): only on a box that knows them.
+  members: { label: 'Mitglieder', description: 'Wer deine Agentbox benutzen darf', icon: Users },
+  roles: { label: 'Rollen', description: 'Was welche Rolle darf', icon: ShieldCheck },
+  activity: { label: 'Aktivität', description: 'Wer was geändert hat', icon: History },
+  signin: { label: 'Anmeldung von unterwegs', description: 'Mit Mail und Passwort anmelden, auch außerhalb deines Netzwerks', icon: DoorOpen },
+  profile: { label: 'Mein Profil', description: 'Dein Name, deine Anmeldung und deine Geräte', icon: CircleUserRound },
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
   // Settings → Accounts (ADR 0049): the Agentboxes this device is signed in to.
   accounts: { label: 'Accounts', description: 'Zwischen deinen Agentboxen wechseln', icon: UsersRound },
@@ -103,6 +118,18 @@ export function sectionMeta(s: SettingsSection, bot: string = botName(), plugins
   return { label: t(m?.label || plugin), description: t(m?.description || ''), icon: pluginIcon(m?.icon) }
 }
 export const sectionLabel = (s: SettingsSection, bot: string = botName()) => sectionMeta(s, bot).label
+/** The right a section needs; the others are for everybody. */
+const NEEDS: Partial<Record<BuiltinSettingsSection, Right>> = {
+  bot: 'ace.manage', memory: 'ace.manage', agents: 'ace.manage', automations: 'automations.manage', usage: 'usage.view',
+  ai: 'ai.manage', code: 'code.manage', apps: 'apps.manage', skills: 'apps.manage', browser: 'browser.use', plugins: 'apps.manage',
+  projects: 'projects.manage', data: 'box.data', health: 'box.manage',
+  members: 'members.manage', roles: 'members.manage', activity: 'activity.view', signin: 'box.manage',
+}
+/** The right somebody lacks for a section; without a team nobody lacks one. */
+function missingFor(s: SettingsSection, me: Me | null) {
+  const right = isPluginSection(s) ? 'plugins.use' : NEEDS[s]
+  return me && right && !can(me, right) ? right : undefined
+}
 type SectionGroup = { title: string; sections: SettingsSection[] }
 /**
  * Settings' sections now, in their groups; the overview stands before them. What Ace works with is there on a box
@@ -111,15 +138,18 @@ type SectionGroup = { title: string; sections: SettingsSection[] }
 export function useSettingsSections(): SectionGroup[] {
   const plugins = useStore((st) => st.plugins)
   const onBox = useStore((st) => st.onBox)
+  const me = useMe()
   const bot = useBotName()
   const ext = plugins.filter((p) => p.enabled && p.state !== 'off').flatMap((p) => (p.sections || []).map((x) => `ext:${p.id}:${x.id}` as const))
   const groups: SectionGroup[] = [
     { title: bot, sections: ['bot', 'memory', 'automations', 'agents', 'usage'] },
     { title: t('Womit {name} arbeitet', { name: bot }), sections: [...(onBox ? ['ai', 'code', 'apps', 'skills', 'browser'] as const : []), ...ext] },
+    // A hosted box is reached through Agentbox Cloud, there is nothing to set up for signing in.
+    { title: t('Team'), sections: me ? ['members', 'roles', 'activity', ...(me.team.cloud ? [] : ['signin'] as const), 'profile'] : [] },
     { title: t('Diese App'), sections: ['general', 'accounts', 'board', 'projects', 'notifications', 'devices'] },
     { title: t('Diese Box'), sections: ['connection', 'plugins', ...(onBox ? ['data', 'health'] as const : []), 'about'] },
   ]
-  return groups.filter((g) => g.sections.length)
+  return groups.map((g) => ({ ...g, sections: g.sections.filter((s) => !missingFor(s, me)) })).filter((g) => g.sections.length)
 }
 
 type Theme = 'system' | 'light' | 'dark'
@@ -379,16 +409,32 @@ function useConnectedOnce() {
   return { connected, waiting: !connected && (auth === 'unknown' || auth === 'connecting') }
 }
 
-/** One section's content, under its head. */
-export function SectionContent({ section }: { section: SettingsSection }) {
+const TEAM_SECTIONS: SettingsSection[] = ['members', 'roles', 'activity', 'signin', 'profile']
+/** One section's content, under its head. `item`: one person or role of it, with a head of its own. */
+export function SectionContent({ section, item }: { section: SettingsSection; item?: string }) {
+  const me = useMe()
   const bot = useBotName()
   const meta = sectionMeta(section, bot)
   const { connected, waiting } = useConnectedOnce()
   if (waiting && section !== 'connection' && section !== 'accounts') return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
+  const missing = missingFor(section, me)
+  if (missing || (!me && TEAM_SECTIONS.includes(section))) {
+    return (
+      <View className="gap-6" testID={`settings-section-${section}`}>
+        {D && <SectionHead title={meta.label} description={meta.description} />}
+        {missing ? <NoAccess right={missing} /> : <Text className="text-sm text-muted-foreground">{t('Dafür braucht deine Agentbox zuerst ein Update.')}</Text>}
+      </View>
+    )
+  }
   // The key: sections load their data once, so they start again when the backend is there.
   return (
     <View key={String(connected)} className="gap-6" testID={`settings-section-${section}`}>
-      {D && <SectionHead title={meta.label} description={meta.description} />}
+      {D && !item && <SectionHead title={meta.label} description={meta.description} />}
+      {section === 'members' && (item ? <PersonPage id={item} /> : <MembersSection />)}
+      {section === 'roles' && (item ? <RolePage id={item} /> : <RolesSection />)}
+      {section === 'activity' && <ActivitySection />}
+      {section === 'signin' && <SignInSection />}
+      {section === 'profile' && <ProfileSection />}
       {section === 'overview' && <Overview />}
       {section === 'ai' && <AiSection />}
       {section === 'code' && <CodeSection />}

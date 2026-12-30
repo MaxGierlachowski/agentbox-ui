@@ -6,8 +6,6 @@ import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { boxPost, errorText, tryBox, useBox, type BoxDevice } from '@/lib/box-api'
 import { servedByBox } from '@/lib/box-setup'
-import { confirm } from '@/lib/confirm'
-import { getBackend } from '@/lib/connection'
 import { t } from '@/lib/i18n'
 import { useMe, type Me } from '@/lib/me'
 import { showSettings } from '@/lib/nav'
@@ -20,7 +18,7 @@ import { roleOf } from './texts'
 
 const saveMe = async (changes: Partial<Pick<Me, 'name' | 'color' | 'email' | 'username'>>) => {
   await boxPost('members/updateMe', changes)
-  await Promise.all([loadMe(), loadPeople()])
+  await loadMe().then(loadPeople)
 }
 const FIELD = D ? 'w-64' : undefined
 
@@ -30,13 +28,7 @@ export function ProfileSection() {
   const [open, setOpen] = useState(false)
   const [changed, setChanged] = useState(false)
   const cloud = me.source === 'cloud'
-  const others = (devices.data ?? []).filter((d) => d.irohId !== getBackend()?.endpointId)
-
-  const signOutDevices = async () => {
-    if (!await confirm(t('Alle anderen Geräte abmelden?'), t('Dort meldest du dich danach mit deinem neuen Passwort wieder an.'), t('Abmelden'))) return
-    await tryBox(Promise.all(others.map((d) => boxPost('devices/revoke', { id: d.id }))))
-    devices.reload(); setChanged(false)
-  }
+  const others = (devices.data ?? []).filter((d) => d.id !== me.device?.id).length > 0
   return (
     <>
       <View className="flex-row items-center gap-3.5" testID="profile-head">
@@ -65,12 +57,7 @@ export function ProfileSection() {
         >
           <Button size="sm" variant="outline" onPress={() => { setOpen(!open); setChanged(false) }} testID="password-open"><Text>{open ? t('Abbrechen') : me.hasPassword ? t('Ändern') : t('Festlegen')}</Text></Button>
         </SettingRow>
-        {open && <PasswordForm first={!me.hasPassword} save={(input) => boxPost('members/setPassword', input)} onDone={() => { setOpen(false); setChanged(true); loadMe() }} />}
-        {changed && others.length > 0 && (
-          <SettingRow label={t('Auch alle anderen Geräte abmelden?')} description={t('Sonst bleiben sie angemeldet.')} testID="password-devices">
-            <Button size="sm" variant="outline" onPress={signOutDevices} testID="password-sign-out-devices"><Text>{t('Abmelden')}</Text></Button>
-          </SettingRow>
-        )}
+        {open && <PasswordForm first={!me.hasPassword} devices={others} save={(input) => boxPost('members/setPassword', input)} onDone={() => { setOpen(false); setChanged(true); loadMe(); devices.reload() }} />}
         {servedByBox() && <SignOutRow />}
       </SettingsGroup>
       <SettingsGroup title={t('Meine Geräte')}>
