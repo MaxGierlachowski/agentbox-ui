@@ -38,18 +38,21 @@ export const setupNotifications = async (ask: boolean) => (await notificationPer
 /** On the desktop a window that is open but not focused counts as "in the background". */
 export const appInBackground = () => typeof document !== 'undefined' && (document.hidden || !document.hasFocus())
 
-export async function notifyInboxItem(item: InboxItem, label: string, title: string) {
-  const url = withAccount(targetUrl(item), cacheSpace())
-  const body = item.text ? (item.text.length > 140 ? `${item.text.slice(0, 139)}…` : item.text) : ''
+export const notifyInboxItem = (item: InboxItem, label: string, title: string) => notify(`${label} · ${title}`, item.text, targetUrl(item), item.id)
+
+/** `route`: what a click opens; `id`: the same one again replaces it. */
+export async function notify(title: string, text: string, route: string, id: string) {
+  const url = withAccount(route, cacheSpace())
+  const body = text.length > 140 ? `${text.slice(0, 139)}…` : text
   try {
     if (isDesktop) {
       // The shell hands `sessionId` back on a click ("notification-click"): the route to open, not only a chat.
-      if (await invoke<boolean>('notify', { title: `${label} · ${title}`, body, sessionId: url })) return
-      ;(await plugin()).sendNotification({ title: `${label} · ${title}`, body })
+      if (await invoke<boolean>('notify', { title, body, sessionId: url })) return
+      ;(await plugin()).sendNotification({ title, body })
       return
     }
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-      const n = new Notification(`${label} · ${title}`, { body, tag: item.id })
+      const n = new Notification(title, { body, tag: id })
       n.onclick = () => { window.focus(); n.close(); openTarget(url) }
     }
   } catch { /* no permission */ }

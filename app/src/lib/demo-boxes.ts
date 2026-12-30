@@ -1,13 +1,14 @@
 // Connected boxes in the demo (/demo?backend=…&boxes=<state>, also with &team=1&as=…). Answers `/api/box/boxes/*` with
 // the rules of the box and `/api/boxes*` with those of the backend, kept in memory. The person here has the Development
-// box and asks Anna's CFO box; in `suggestion` and `decision` it is the other way round.
+// box and asks Anna's CFO box; in `suggestion`, `nothing` and `decision` it is the other way round.
 import { can, MISSING_RIGHT, MISSING_RIGHT_TEXT, type Actor, type Right } from '@shared/rights'
 import { isOver, PEER_LIMITS, readBoxLink, writeBoxLink } from '@shared/peer'
+import type { Session, ThreadMessage } from '@shared/types'
 import type { AnswerBox, AskBox, BoxDraft, BoxErrorCode, BoxesEvent, BoxMessage, BoxQuestion, ConnectedBox, InboxBoxes, ReleasedFact } from '@shared/boxes'
 import type { BoxLink, BoxOffer, BoxRelation } from './boxes'
 import { lang } from './i18n'
 
-export const DEMO_BOX_STATES = ['empty', 'invited', 'confirm', 'accepted', 'connected', 'offline', 'waiting', 'suggestion', 'decision', 'answered', 'declined', 'expired', 'ended'] as const
+export const DEMO_BOX_STATES = ['empty', 'invited', 'confirm', 'accepted', 'connected', 'offline', 'waiting', 'back', 'suggestion', 'nothing', 'decision', 'answered', 'declined', 'expired', 'ended'] as const
 export type DemoBoxState = (typeof DEMO_BOX_STATES)[number]
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
@@ -18,6 +19,9 @@ const iso = (s: number) => new Date(s * 1000).toISOString()
 const CODE = '482913'
 const APP = 'https://agentbox.example/app'
 const OWNER = { id: 'person_mara', name: 'Mara' }
+/** The card Ace asks for. */
+export const DEMO_BOX_CARD = 'demo-monitoring'
+const CARD_TITLE = L('Set up server monitoring', 'Überwachung der Server einrichten')
 
 type Reply = { status: number; body: unknown }
 type Kept = Omit<BoxQuestion, 'waitsFor' | 'forMe' | 'may' | 'expiresAt' | 'updatedAt'>
@@ -42,7 +46,7 @@ export class DemoBoxes {
     if (state === 'confirm') { this.links = [this.link({ name: 'CFO box', state: 'confirm', online: true }, { person: 'Anna', code: CODE })]; return }
     if (state === 'accepted') { this.links = [this.link({ name: 'Development box', state: 'waiting', online: true }, { person: 'Max', code: CODE })]; return }
 
-    const asked = state === 'suggestion' || state === 'decision'
+    const asked = state === 'suggestion' || state === 'nothing' || state === 'decision'
     const [name, person] = asked ? ['Development box', 'Max'] : ['CFO box', 'Anna']
     const box = this.link({ id: 'demo-box', name, state: 'active', online: state !== 'offline' }, { person, seenAt: iso(now() - (state === 'offline' ? 3 * HOUR : 60)), createdAt: iso(now() - 9 * DAY) })
     this.links = [box]
@@ -60,6 +64,12 @@ export class DemoBoxes {
 
     switch (state as DemoBoxState) {
       case 'offline': case 'waiting': this.questions = [costs({ state: 'open' })]; break
+      case 'back':
+        this.questions = [budget({ state: 'input', messages: [there({ type: 'text', from: { kind: 'person', name: 'Anna' }, text: L('Which provider is it, and can we cancel monthly?', 'Welcher Anbieter ist es, und können wir monatlich kündigen?'), at: now() - 60 })] })]
+        break
+      case 'nothing':
+        this.questions = [costs({ direction: 'in', draft: { state: 'none', text: '', note: null, fact: null } })]
+        break
       case 'suggestion':
         this.questions = [costs({ direction: 'in', draft: { state: 'ready', text: itIs, note: null, fact } })]
         break
@@ -105,7 +115,7 @@ export class DemoBoxes {
   private message = (more: Partial<BoxMessage>): BoxMessage => ({ id: `demo-bm-${++this.count}`, at: now(), side: 'here', from: { kind: 'person', ...this.me() }, type: 'text', ...more })
   private question = (more: Partial<Kept>): Kept => ({
     id: `demo-bq-${++this.count}`, box: 'demo-box', direction: 'out', kind: 'question', state: 'open', text: '', at: now() - 120, messages: [],
-    card: { id: null, title: L('Set up server monitoring', 'Überwachung der Server einrichten') }, ...more,
+    from: { kind: 'ace', name: 'Ace' }, card: { id: more.direction === 'in' ? null : DEMO_BOX_CARD, title: CARD_TITLE }, ...more,
   })
   private fact = (text: string): ReleasedFact => ({ id: `demo-fact-${++this.count}`, text, at: now(), by: this.me(), used: { times: 0, last: null } })
 
@@ -120,11 +130,14 @@ export class DemoBoxes {
     const asker = q.direction === 'out' ? 'here' : 'there'
     const waitsFor = !open ? null : (q.state === 'input') === (asker === 'here') ? 'here' : 'there'
     const answer = open && q.direction === 'in' && this.mayAnswer(box)
-    const write = open && this.may('cards.write')
+    // Ace asks for the owner's card.
+    const mine = (q.from?.id ?? OWNER.id) === this.me().id
+    const write = q.direction === 'in' ? answer : open && this.may('cards.write') && (mine || this.may('cards.all'))
+    const inCharge = q.direction === 'in' ? box.details?.contact?.id === this.me().id : mine
     const { draft, ...rest } = q
     return {
       ...rest, waitsFor, updatedAt: q.messages.at(-1)?.at ?? q.at, expiresAt: open ? q.at + PEER_LIMITS.days * DAY : null,
-      forMe: waitsFor === 'here' && (q.direction === 'in' ? answer : write),
+      forMe: waitsFor === 'here' && write && inCharge,
       ...(answer && draft ? { draft } : {}), may: { write, answer, cancel: write && q.direction === 'out' },
     }
   }
@@ -143,12 +156,20 @@ export class DemoBoxes {
     const all = this.newest()
     return { open: all.filter((q) => q.forMe), recent: all.filter((q) => !q.forMe && q.messages.some((m) => m.side === 'there')) }
   }
+  /** Ace's card for the board with what it waits for; null: nothing was asked from here. */
+  card(): { title: string; asks: Session['asks'] } | null {
+    const mine = this.questions.filter((q) => q.card?.id === DEMO_BOX_CARD)
+    const open = mine.map((q) => this.show(q)).filter((q) => q.waitsFor).sort((a, b) => a.at - b.at)[0]
+    const box = open && this.links.find((b) => b.id === open.box)!
+    return mine.length ? { title: CARD_TITLE, asks: open && { question: open.id, connection: box.id, box: box.name, person: box.details!.person, since: open.at } } : null
+  }
   private changed(q?: Kept) { this.emit({ boxes: this.boxes(), ...(q ? { question: this.show(q) } : {}) }) }
 
   handle(method: string, path: string, body: Record<string, unknown>, params: URLSearchParams): Reply | null {
     const box = path.match(/^\/api\/box\/boxes\/(\w+)$/)
     if (box) return this.connect(box[1], (body.json ?? {}) as Record<string, unknown>)
     if (path === '/api/boxes') return ok({ boxes: this.boxes() })
+    if (path === '/api/boxes/questions') return ok({ questions: this.newest().filter((q) => q.card?.id === params.get('card')) })
     const own = path.match(/^\/api\/boxes\/questions\/([^/]+)(?:\/(messages|answer|cancel))?$/)
     if (own) return this.talk(decodeURIComponent(own[1]), own[2], body)
     const of = path.match(/^\/api\/boxes\/([^/]+)\/(questions|released)(?:\/([^/]+))?$/)
@@ -220,7 +241,7 @@ export class DemoBoxes {
     if (!this.may('cards.write')) return { status: 409, body: { code: MISSING_RIGHT, error: MISSING_RIGHT_TEXT } }
     if (box.state !== 'active') return refuse('ended')
     if (this.boxes().find((b) => b.id === box.id)!.left.out < 1) return refuse('limit')
-    const q = this.question({ box: box.id, text, kind, at: now(), card: card && !hideCard ? { id: card, title: '' } : null })
+    const q = this.question({ box: box.id, text, kind, at: now(), from: { kind: 'person', ...this.me() }, delivery: box.online ? 'delivered' : 'waiting', card: card && !hideCard ? { id: card, title: '' } : null })
     this.questions.push(q)
     this.changed(q)
     if (box.online) this.play(q)
@@ -284,3 +305,9 @@ export class DemoBoxes {
     return ok({ fact })
   }
 }
+
+/** What was said on Ace's card before he asked. */
+export const demoBoxCardMessages = (at: number): ThreadMessage[] => [
+  { id: 1, role: 'user', ts: at - 420, text: L('Set up monitoring for our servers, so we notice an outage before our customers do.', 'Richte eine Überwachung für unsere Server ein, damit wir einen Ausfall vor unseren Kunden bemerken.') },
+  { id: 2, role: 'assistant', ts: at - 300, text: L('I found a service that checks every minute and writes to you when something is down. It costs €240 a month.\n\nFor the order I need two things I cannot know: the cost centre for the invoice, and a yes from the person who holds the budget.', 'Ich habe einen Dienst gefunden, der jede Minute prüft und dir schreibt, wenn etwas ausfällt. Er kostet 240 € im Monat.\n\nFür die Bestellung brauche ich zwei Dinge, die ich nicht wissen kann: die Kostenstelle für die Rechnung und ein Ja von der Person mit dem Budget.') },
+]

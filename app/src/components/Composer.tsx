@@ -58,7 +58,7 @@ let recognizerFailed = false
  * Hermes works and the field is empty. Sits above the keyboard (the screen uses KeyboardAvoider);
  * touch targets are 48 dp.
  */
-export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText }: {
+export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText, textOnly }: {
   onSend: (msg: OutgoingMessage) => Promise<unknown>
   running?: boolean
   onStop?: () => void
@@ -69,6 +69,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   draftKey?: string
   /** What the field says, for what is offered around it. */
   onText?: (text: string) => void
+  /** Without attachments and voice: what another box gets is text. */
+  textOnly?: boolean
 }) {
   // Unsent text per chat survives closing and reopening it, and a reload for a new UI build (lib/unsent).
   const [text, setTextState] = useState(initial?.text || (draftKey ? draftText(draftKey) : '') || '')
@@ -214,7 +216,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   })
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
-  useComposerKeys(box, { onSend: () => send(), onAttach: addAttached })
+  useComposerKeys(box, { onSend: () => send(), onAttach: textOnly ? () => {} : addAttached })
   useFollowText(box, listening, text)
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
@@ -222,7 +224,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const ghost = 'active:bg-accent web:transition-colors web:hover:bg-muted'
   const iconSize = isWebDesktop ? 16 : 20
 
-  const attach = (
+  const attach = !textOnly && (
     <Pressable accessibilityRole="button" disabled={listening} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
       <Icon as={Paperclip} size={iconSize} tone="muted-foreground" />
     </Pressable>
@@ -240,7 +242,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       {sheetRow(FileUp, t('Datei (PDF, Dokument …)'), attachFiles)}
     </BottomSheet>
   )
-  const camera_ = (
+  const camera_ = !textOnly && (
     <Pressable accessibilityRole="button"
       disabled={listening}
       // Desktop / web: the live camera preview; phones: the system camera.
@@ -256,7 +258,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const fill = (bg: string) => (isWebDesktop ? bg : '')
   const actions = (
     <>
-      <Pressable accessibilityRole="button"
+      {!textOnly && <Pressable accessibilityRole="button"
         onPress={(canDictate || dictation.onDevice) && live.phase === 'idle' ? toggleDictation : toggleLive}
         disabled={voice?.phase === 'sending'}
         className={cn(round, listening ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')}
@@ -268,7 +270,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           : listening
             ? filled('bg-destructive', <Icon as={Square} size={12} color="#fff" fill="#fff" />)
             : <Icon as={Mic} size={iconSize} tone="muted-foreground" />}
-      </Pressable>
+      </Pressable>}
       {running && !canSend && !listening ? (
         <Pressable accessibilityRole="button" onPress={() => { haptic('warning'); onStop?.() }} className={cn(round, fill('bg-foreground'))} accessibilityLabel={t('Stopp')}>
           {filled('bg-foreground', <Icon as={Square} size={12} color={c.background} fill={c.background} />)}
@@ -342,7 +344,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             {actions}
           </View>
         </View>
-        <Text className="px-1 text-meta text-muted-foreground">{t('↵ senden · ⇧↵ neue Zeile · Dateien und Bilder per Einfügen oder Drag & Drop')}</Text>
+        <Text className="px-1 text-meta text-muted-foreground">{textOnly ? t('↵ senden · ⇧↵ neue Zeile') : t('↵ senden · ⇧↵ neue Zeile · Dateien und Bilder per Einfügen oder Drag & Drop')}</Text>
       </View>
     )
   }
@@ -365,7 +367,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           multiline
           {...WEB_ROWS}
           autoFocus={autoFocus}
-          className="max-h-40 min-h-12 flex-1 py-3 text-touch text-foreground web:font-sans"
+          className={cn('max-h-40 min-h-12 flex-1 py-3 text-touch text-foreground web:font-sans', textOnly && 'pl-4')}
           textAlignVertical="center"
         />
         {!canSend && camera_}

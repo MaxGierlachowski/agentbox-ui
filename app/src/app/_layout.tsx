@@ -23,6 +23,7 @@ import { THEME } from '@/lib/theme'
 import { applyTheme } from '@/lib/theme-mode'
 import { NewVersionHint } from '@/components/NewVersionHint'
 import { BackendVersionHint } from '@/components/BackendVersionHint'
+import { BoxesHost } from '@/components/boxes/BoxesHost'
 import { Toast } from '@/components/Toast'
 import { MenuHost } from '@/components/MenuHost'
 import { WriteRequestHost } from '@/components/WriteRequests'
@@ -119,6 +120,7 @@ export default function RootLayout() {
                 <Stack.Screen name="settings/plugins/[id]" />
                 <Stack.Screen name="support" />
                 <Stack.Screen name="search" options={{ animation: 'fade' }} />
+                <Stack.Screen name="question/[id]" />
                 <Stack.Screen name="agents/[id]" />
                 <Stack.Screen name="artifacts/[id]" />
                 <Stack.Screen name="plugin/[id]/[item]" />
@@ -134,6 +136,7 @@ export default function RootLayout() {
               <CardPeopleHost />
               <SuggestionSetupHost />
               <SetupHost />
+              <BoxesHost />
               <WriteRequestHost />
               <Toast />
               <NewVersionHint />

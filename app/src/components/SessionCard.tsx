@@ -16,6 +16,7 @@ import { LimitBadge } from './LimitIndicator'
 import { SnoozeBadge } from './snooze/Snooze'
 import { ArchivedBadge } from './archive/Archive'
 import { CardLabel } from './places/Places'
+import { AsksLine } from './boxes/CardQuestions'
 import { CardAvatar } from './people/CardPeople'
 import { useSeveralPeople } from '@/lib/me'
 
@@ -57,6 +58,8 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
         </View>
       ) : s.limit ? (
         <LimitBadge limit={s.limit} dense={D} />
+      ) : s.asks ? (
+        <AsksLine asks={s.asks} />
       ) : s.activity ? (
         <Text className={cn('text-muted-foreground', D ? 'text-xs leading-4' : 'text-dense', s.running && 'text-foreground/80')} numberOfLines={2}>{activityText(s.activity.replace(/^💬\s*/, ''), t)}</Text>
       ) : null}
