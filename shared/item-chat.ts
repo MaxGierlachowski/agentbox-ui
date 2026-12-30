@@ -20,7 +20,7 @@ const cleanContext = (s: string) => String(s || '').replaceAll(CONTEXT_OPEN, '[m
 
 /** What the user wrote (or a short line such as "Go: 2 actions"), then the context in its envelope. */
 export function wrapContext(display: string, context: string): string {
-  const shown = String(display || '').replaceAll(CONTEXT_OPEN, '').replaceAll(CONTEXT_CLOSE, '').trim()
+  const shown = String(display || '').replaceAll(CONTEXT_OPEN, '[marker removed]').replaceAll(CONTEXT_CLOSE, '[marker removed]').trim()
   const ctx = cleanContext(context).trim()
   if (!ctx) return shown
   return `${shown}\n\n${CONTEXT_OPEN}\n${ctx}\n${CONTEXT_CLOSE}`

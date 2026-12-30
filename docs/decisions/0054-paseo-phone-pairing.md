@@ -81,6 +81,11 @@ What Paseo 0.19.1 does (read in its code, tried against a throwaway daemon):
   backend in proxy mode switched the relay on, showed the code (the same link as the daemon's own offer), hid it,
   refused a colleague, and a colleague switched it off; no log line held the link.
 
+- On a box a coding agent can switch the relay on in Paseo's own config, for anybody who may give it a task. So the
+  backend keeps the owner's choice apart from it and looks every 5 seconds: on without that choice, it goes off again
+  and an inbox entry says so (`closeForeignAccess`). This is no wall: agents run as the same Linux user, so one that
+  means to can write the owner's choice as well, and while phone access is on it can print the code.
+
 ## Alternatives considered
 
 - `paseo daemon pair --json`: a subprocess, needs the CLI and the daemon's home, and prints the link to a pipe; the

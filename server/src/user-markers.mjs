@@ -49,8 +49,13 @@ export function limitsText(rights, projects, { boxes = false } = {}) {
     (missing.length || projects) && 'Do not do for them, or show them, what they may not; say that somebody who manages the team can',
   ].filter(Boolean).join(' ');
 }
-// Our notes are ours alone: typed by a person, they could name somebody else.
-export const ownWords = (text) => (typeof text === 'string' ? text.replace(/\[(\/?)(?=\s*(?:Agentbox|Hermes) UI\b)/gi, '($1') : text);
+// Our notes are ours alone: typed by a person, they could name somebody else. The same for the notes about files
+// (FILE_MARKERS below): what they name can be opened in the chat, wherever it lies.
+const NOT_TYPED = /\[(\/?)(?=\s*(?:(?:Agentbox|Hermes) UI\b|(?:The )?user sent |Image attached at:|voice message could not|Sprachnachricht konnte))/gi;
+export const ownWords = (text) => (text == null ? text : String(text).replace(NOT_TYPED, '($1'));
+// Hermes itself puts a file, a folder or a page in place of these, before Ace reads the message (its
+// agent/context_references.py). With the full width sign it leaves them alone.
+export const inertRefs = (text) => text.replace(/(?<![\w/])@(?=(?:diff|staged)\b|(?:file|folder|git|url):)/g, '\uff20');
 const BOT_REPLY_RE = /^\[Agentbox UI: reply to [^\]\n]{1,60}, the system bot\]\n([\s\S]*?)\n\[\/Agentbox UI context\]\s*/;
 
 // Notices Hermes delivers as a user turn (display_kind, or the text prefix for older rows).
