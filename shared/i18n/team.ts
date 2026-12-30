@@ -248,7 +248,9 @@ export const TEAM: Record<string, string> = {
   'Über den Dienst kann sich dann niemand mehr anmelden.': 'Nobody will be able to sign in through the service.',
   'Du siehst den Schlüssel nur jetzt. Trag diese Angaben im Dienst ein.': 'You only see the key now. Enter these details in the service.',
   'Kennung der Box': 'ID of the box',
-  'Schlüssel kopieren': 'Copy key',
+  'Zugangsschlüssel des Relays': 'Access key of the relay',
+  'Für die Datei .env kopieren': 'Copy for the .env file',
+  'So richtest du den Dienst ein': 'How to set up the service',
 
   // Activity: after the name of who did it
   'Änderungen an Team und Box der letzten 180 Tage. Karten haben ihren eigenen Verlauf.': 'Changes to the team and the box in the last 180 days. Cards have their own history.',
