@@ -1,3 +1,5 @@
+import type { CardPeople } from './rights.ts'
+
 export type Column = 'new' | 'doing' | 'waiting' | 'done'
 export const COLUMNS: { id: Column; label: string }[] = [
   { id: 'new', label: 'New Task' },
@@ -92,7 +94,16 @@ export type SessionLimit = {
   text: string
 }
 
-export type Session = {
+/** One entry of a card's history (GET /api/sessions/:id/history), `at` in unix s. `target`: a person's id, a column, a label's name, or the choice. */
+export type CardHistory = {
+  at: number
+  by: { kind: 'person' | 'ace' | 'automation'; id: string | null; name: string }
+  action: 'created' | 'assigned' | 'column' | 'archived' | 'restored' | 'snoozed' | 'woken' | 'label' | 'stopped' | 'approved' | 'denied' | 'answered'
+  target: string | null
+}
+
+/** `CardPeople`: who created the card and who is in charge of it; neither without a team and on older cards. */
+export type Session = CardPeople & {
   id: string
   title: string
   source: string
@@ -287,6 +298,8 @@ export type ThreadMessage = {
   // event: delivered to the session but not typed by the user (webhook, cron, background notices)
   role: 'user' | 'assistant' | 'tool' | 'system' | 'event' | 'agent'
   text: string
+  /** The person who wrote it (an id of the team); missing without a team and for older messages. */
+  by?: string
   ts?: number
   toolName?: string
   summary?: string
@@ -612,7 +625,8 @@ export type InboxItem = {
     /** Its approval ran out unanswered: nothing was executed. `asked`: the user had the question asked again. */
     expired?: { consultId: string; tool: string | null; args: string; asked: boolean; postId?: string | null }
   }
-  resolution?: { at: number; by: 'ui' | 'elsewhere' | 'cancelled' | 'expired'; choice?: string; answer?: string; decision?: string; device?: string }
+  /** `person`: who answered, an id of the team (shared/rights.ts); missing without one. */
+  resolution?: { at: number; by: 'ui' | 'elsewhere' | 'cancelled' | 'expired'; person?: string; choice?: string; answer?: string; decision?: string; device?: string }
   // Automations (kind 'automation', source cron | webhook | notify):
   /** Job name (cron), route name (webhook) or the caller's group (notify); the inbox groups by it. */
   group?: string

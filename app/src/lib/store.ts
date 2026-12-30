@@ -15,7 +15,8 @@ import { atTime, lang, t } from './i18n'
 import { track as trackEvent } from './analytics'
 import { agentTimelinePath } from './agents'
 import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
-import { deadline, makeTrack } from './sync'
+import { deadline, makeTrack, patient } from './sync'
+import { forgetPeople, loadMe, loadPeople, showPeople } from './people'
 import { emitDevicesEvent } from './devices'
 import { disableWebPush } from './pwa'
 import { emitLibraryEvent } from './library-events'
@@ -261,6 +262,7 @@ function leave() {
   loadedThread = null
   archiving.clear()
   quickIds.clear()
+  forgetPeople()
   set({ ...BLANK, account: null })
 }
 
@@ -277,6 +279,7 @@ async function enter(target: Target, name?: string) {
 /** The account's project and label filter, and its board as it was last seen. */
 function show(id: string) {
   setCacheSpace(id)
+  showPeople()
   const place = readCache<Pick<State, 'project' | 'labelFilter'>>('place')
   // Only a box serves its page behind its own login (`proxy`).
   const servedByBox = pageConfig?.auth === 'proxy' && state.accounts.find((a) => a.id === id)?.target.kind === 'origin'
@@ -418,6 +421,16 @@ export async function pair(link: string, name?: string) {
   trackEvent('server_paired')
 }
 
+/** How to reach a box that has just let this device in (agentbox: signing in with mail and password, joining a team). */
+export type Connection = { name: string; endpointId: string; base: string; relay: { url: string } | null }
+
+/** Opens a box that already knows this device. Its door reloads for a moment after letting somebody in: that is waited for. */
+export async function connectBox(box: Connection, name = box.name) {
+  if (state.demo) await exitDemo()
+  const target: Target = { endpointId: box.endpointId, base: box.base, ...(box.relay ? { relayUrl: box.relay.url } : {}) }
+  await addAccount(target, name, () => patient(reachable, (e) => e instanceof Superseded || (e instanceof ApiError && e.status < 500)))
+}
+
 /** Desktop / web: a backend on this machine, reached over plain HTTP with its token (no iroh). */
 export async function connectLocal(baseUrl: string, token: string, name?: string) {
   if (state.demo) await exitDemo()
@@ -482,7 +495,8 @@ export async function unpair() {
 async function start() {
   const t0 = Date.now()
   // The Chat tab's feed with the board: a push or link to one of its chats must know it is one (ADR 0022).
-  await Promise.all([loadSessions(true), loadQuick(true), loadPlaces()])
+  await Promise.all([loadSessions(true), loadQuick(true), loadPlaces(), loadMe()])
+  loadPeople()
   if (state.showBoardArchived) loadBoardArchive(true)
   mark('sessions')
   console.log(`[agentbox-ui] board loaded in ${Date.now() - t0} ms (${Object.keys(state.sessions).length} sessions)`)
@@ -1354,7 +1368,7 @@ export function resync(): Promise<void> {
       resyncAgain = false
       const id = state.openId
       for (const p of state.plugins) bumpPlugin(p.id)
-      await Promise.all([loadSessions(false, false, true), loadInbox(true), loadQuick(true), loadPlugins(), loadPlaces(), id ? refreshThread(id, true) : null, state.showBoardArchived ? loadBoardArchive(true) : null])
+      await Promise.all([loadSessions(false, false, true), loadInbox(true), loadQuick(true), loadPlugins(), loadPlaces(), loadMe().then(loadPeople), id ? refreshThread(id, true) : null, state.showBoardArchived ? loadBoardArchive(true) : null])
     } while (resyncAgain && state.auth === 'ok')
   })().finally(() => { resyncing = null })
   return resyncing
