@@ -11,9 +11,10 @@ import { useColorScheme } from 'nativewind'
 import { MAX_FILE_BYTES, MAX_FILES, type OutgoingMessage, type Upload } from '@shared/types'
 import { formatBytes } from '@shared/file-refs'
 import { pickFiles } from '@/lib/attach'
+import { imageUpload } from '@/lib/image-upload'
 import type { Attached, PickedFile } from '@/lib/attachments'
 import { fileIcon } from './files/FileChip'
-import { BottomSheet } from './ui/bottom-sheet'
+import { BottomSheet, useAfterSheet } from './ui/bottom-sheet'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { THEME } from '@/lib/theme'
@@ -31,13 +32,14 @@ import { composerId, draftText, dropComposer, reportComposer, setDraft } from '@
 
 export type Picked = { uri: string; upload: Upload }
 
-export async function pickImage(source: 'library' | 'camera'): Promise<Picked[]> {
+/** null: the camera is not allowed. The photo library needs no permission, the system's picker hands over only what was chosen. */
+export async function pickImage(source: 'library' | 'camera'): Promise<Picked[] | null> {
   const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : { granted: true }
-  if (!perm.granted) return []
+  if (!perm.granted) return null
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], base64: true, quality: 0.75, allowsMultipleSelection: source === 'library', selectionLimit: 4 }
   const r = await withSystemUi(() => (source === 'camera' ? ImagePicker.launchCameraAsync(opts) : ImagePicker.launchImageLibraryAsync(opts)))
   if (r.canceled) return []
-  return r.assets.filter((a) => a.base64).map((a) => ({ uri: a.uri, upload: { name: a.fileName || 'image.jpg', type: a.mimeType || 'image/jpeg', data: a.base64! } }))
+  return r.assets.filter((a) => a.base64).map((a) => ({ uri: a.uri, upload: imageUpload(a.fileName, a.mimeType, a.base64!) }))
 }
 
 export { fileUpload }
@@ -79,6 +81,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const [files, setFiles] = useState<PickedFile[]>([])
   // Phones: "attach" asks photo or file (a sheet); the desktop opens one file dialog for both.
   const [attachSheet, setAttachSheet] = useState(false)
+  const { afterSheet, onDismiss } = useAfterSheet()
   const [busy, setBusy] = useState(false)
   const rec = useVoiceRecorder()
   // Live dictation: the words appear in the field while they are spoken (like the Claude apps). Where
@@ -196,7 +199,13 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const attachFiles = async () => {
     try { addAttached(await pickFiles()) } catch (e) { toast(`${t('Datei nicht verfügbar')}: ${errText(e)}`, 'error') }
   }
-  const attachPhotos = async () => { const p = await pickImage('library'); if (p.length) setImages((x) => [...x, ...p].slice(0, 6)) }
+  const addPhotos = async (source: 'library' | 'camera') => {
+    try {
+      const p = await pickImage(source)
+      if (!p) setBlocked('camera')
+      else if (p.length) setImages((x) => [...x, ...p].slice(0, 6))
+    } catch (e) { toast(`${t('Bild nicht verfügbar')}: ${errText(e)}`, 'error') }
+  }
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
   useComposerKeys(box, { onSend: () => send(), onAttach: addAttached })
@@ -212,27 +221,23 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     </Pressable>
   )
   const sheetRow = (icon: typeof Paperclip, label: string, onPress: () => void) => (
-    <Pressable onPress={() => { setAttachSheet(false); onPress() }} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent" accessibilityRole="button">
+    <Pressable onPress={() => { setAttachSheet(false); afterSheet(onPress) }} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent" accessibilityRole="button">
       <Icon as={icon} size={20} tone="muted-foreground" />
       <Text className="flex-1 text-touch">{label}</Text>
     </Pressable>
   )
   const attachChoice = !isWebDesktop && (
-    <BottomSheet open={attachSheet} onClose={() => setAttachSheet(false)}>
+    <BottomSheet open={attachSheet} onClose={() => setAttachSheet(false)} onDismiss={onDismiss}>
       <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Anhängen')}</Text>
-      {sheetRow(ImagePlus, t('Foto oder Bild'), attachPhotos)}
+      {sheetRow(ImagePlus, t('Foto oder Bild'), () => addPhotos('library'))}
       {sheetRow(FileUp, t('Datei (PDF, Dokument …)'), attachFiles)}
     </BottomSheet>
   )
   const camera_ = (
     <Pressable accessibilityRole="button"
       disabled={listening}
-      onPress={async () => {
-        // Desktop / web: the live camera preview; phones: the system camera.
-        if (Platform.OS === 'web') { setCamera(true); return }
-        const p = await pickImage('camera')
-        if (p.length) setImages((x) => [...x, ...p].slice(0, 6))
-      }}
+      // Desktop / web: the live camera preview; phones: the system camera.
+      onPress={() => (Platform.OS === 'web' ? setCamera(true) : addPhotos('camera'))}
       className={cn(round, ghost)}
       accessibilityLabel={t('Foto aufnehmen')}
     >

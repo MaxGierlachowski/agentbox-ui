@@ -1,6 +1,6 @@
 // The phone's bottom sheet and its menu rows: attach choices, card actions, the model picker, the More tab's list.
-import { useEffect, useState, type ReactNode } from 'react'
-import { Modal, Pressable, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -19,8 +19,9 @@ const OUT = { duration: 160, easing: Easing.in(Easing.quad) }
 /**
  * Bottom sheet: slides in within 220 ms (the RN Modal "slide" animation takes the platform's ~400 ms),
  * dismissed by a tap on the backdrop, the back button or a downward swipe on the sheet.
+ * `onDismiss` (iOS): the sheet is gone from the screen, see useAfterSheet.
  */
-export function BottomSheet({ open, onClose, children, testID }: { open: boolean; onClose: () => void; children: ReactNode; testID?: string }) {
+export function BottomSheet({ open, onClose, onDismiss, children, testID }: { open: boolean; onClose: () => void; onDismiss?: () => void; children: ReactNode; testID?: string }) {
   const insets = useSafeAreaInsets()
   useLayer(open)
   const [mounted, setMounted] = useState(open)
@@ -53,9 +54,10 @@ export function BottomSheet({ open, onClose, children, testID }: { open: boolean
 
   const backdrop = useAnimatedStyle(() => ({ opacity: fade.value }))
   const panel = useAnimatedStyle(() => ({ transform: [{ translateY: y.value }] }))
-  if (!mounted) return null
+  // iOS: hidden, not unmounted, because it reports onDismiss only to a Modal that is still there.
+  if (!mounted && Platform.OS !== 'ios') return null
   return (
-    <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent navigationBarTranslucent>
+    <Modal visible={mounted} transparent animationType="none" onRequestClose={onClose} onDismiss={onDismiss} statusBarTranslucent navigationBarTranslucent>
       <GestureHandlerRootView style={{ flex: 1 }}>
         {/* Animated.Views only animate; their looks sit on plain Views (NativeWind does not style reanimated's views on the web). */}
         <Animated.View style={[StyleSheet.absoluteFill, backdrop]}>
@@ -74,6 +76,18 @@ export function BottomSheet({ open, onClose, children, testID }: { open: boolean
       </GestureHandlerRootView>
     </Modal>
   )
+}
+
+/**
+ * For rows that open something over the app (photo or file picker, share sheet, another Modal). iOS shows it on
+ * top of the closing sheet and removes both together, so there it has to wait until the sheet is gone:
+ * `afterSheet(run)` in the row, `onDismiss` on the BottomSheet.
+ */
+export function useAfterSheet() {
+  const next = useRef<(() => void) | null>(null)
+  const afterSheet = (run: () => void) => { if (Platform.OS === 'ios') next.current = run; else run() }
+  const onDismiss = () => { const run = next.current; next.current = null; run?.() }
+  return { afterSheet, onDismiss }
 }
 
 /** The small caps line over a sheet's rows. */
