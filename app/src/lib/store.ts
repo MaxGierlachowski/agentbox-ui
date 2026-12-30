@@ -4,6 +4,8 @@ import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { DEFAULT_PROJECT, type AgentInfo, type MemoryChange, type MemoryView, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type Automation, type AutomationOp, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SpendMonth, type SystemBotStatus, type Tab as TabId, type ThreadMessage, type UsageView } from '@shared/types'
+import type { InboxBoxes } from '@shared/boxes'
+import { applyBoxes, getBoxes, putInbox, resetBoxes, subscribeBoxes } from './box-questions'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
 import type { Connection } from './signin'
@@ -102,6 +104,8 @@ type State = {
   onBox: boolean
   /** The backend can be connected with other boxes (ADR 0055); otherwise the app shows nothing of it. */
   boxes: boolean
+  /** Questions of connected boxes that wait for me, for the badge (the questions: lib/box-questions.ts). */
+  boxesForMe: number
   /** Ace answers them alone from what is released; otherwise he only suggests (`releaseTexts` in lib/boxes.ts). */
   boxesSelf: boolean
   /** The "backend is older" hint was closed for this run of the app. */
@@ -160,6 +164,7 @@ const BLANK = {
   backend: null,
   onBox: false,
   boxes: false,
+  boxesForMe: 0,
   boxesSelf: false,
   backendHintClosed: false,
   places: null,
@@ -274,6 +279,7 @@ function leave() {
   archiving.clear()
   quickIds.clear()
   forgetPeople()
+  resetBoxes()
   set({ ...BLANK, account: null })
 }
 
@@ -1222,9 +1228,10 @@ function setAgentSources(sources: AgentSourceInfo[] | undefined) {
 // ---------- inbox ----------
 export async function loadInbox(quiet = false) {
   try {
-    const r = await track(api<{ open: OpenItem[]; items: InboxItem[]; unread: number; agentSources?: AgentSourceInfo[] }>('/api/inbox'), quiet)
+    const r = await track(api<{ open: OpenItem[]; items: InboxItem[]; unread: number; agentSources?: AgentSourceInfo[]; boxes?: InboxBoxes }>('/api/inbox'), quiet)
     for (const x of [...r.open, ...r.items]) if (x.quick) markQuick(x.sessionId)
     set((st) => ({ inbox: reuse(st.inbox, { open: r.open, items: r.items, unread: r.unread, agentSources: r.agentSources ?? [], loaded: true }) }))
+    putInbox(r.boxes)
     persistInbox()
   } catch (err) { handle(err, true) }
 }
@@ -1276,7 +1283,8 @@ export async function respondAgentPermission(agentId: string, requestId: string,
 }
 /** Open requests I may answer: the others wait for somebody else. The card itself, when it is loaded, is newer. */
 export const answerable = (st: State, open: OpenItem[]) => open.filter((o) => canAnswer((o.sessionId && sessionOf(st, o.sessionId)) || o))
-export const badgeCount = (st = state) => answerable(st, st.inbox.open).length + st.inbox.unread
+export const badgeCount = (st = state) => answerable(st, st.inbox.open).length + st.inbox.unread + st.boxesForMe
+subscribeBoxes(() => { const n = getBoxes().inbox.open.length; if (n !== state.boxesForMe) set({ boxesForMe: n }) })
 
 const KIND_LABEL: Record<string, string> = {
   approval: 'Freigabe nötig', clarify: 'Rückfrage von Ace', permission: 'Agent braucht eine Freigabe',
@@ -1350,7 +1358,9 @@ export function connectEvents() {
       case 'artifacts': emitArtifactsEvent(d); break
       case 'inbox':
         for (const x of d.open as OpenItem[]) if (x.quick) markQuick(x.sessionId)
-        set((st) => ({ inbox: { ...st.inbox, open: d.open, unread: d.unread, agentSources: Array.isArray(d.agentSources) ? d.agentSources : st.inbox.agentSources } })); persistInbox(); break
+        set((st) => ({ inbox: { ...st.inbox, open: d.open, unread: d.unread, agentSources: Array.isArray(d.agentSources) ? d.agentSources : st.inbox.agentSources } })); putInbox(d.boxes); persistInbox(); break
+      // A connected box or one of its questions changed (ADR 0055).
+      case 'boxes': applyBoxes(d); break
       // An agent source registered, went away or changed its connection (a plugin switched on or off): the inbox
       // filter, the push switch and the agents pane follow; the history refetches (entries of a gone source drop out).
       case 'agents': {

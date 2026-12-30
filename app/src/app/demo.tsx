@@ -16,7 +16,7 @@ import { clearDemoArg } from '@/lib/demo-arg'
  * ?devices=old|host|proxy|off|offline (Settings → Devices against an older backend, AGENTBOX_UI_PAIRING=host, proxy mode, remote access off or offline; else full device management with a fake pairing),
  * ?setup=1 (with ?backend=…: open parts of the box's setup as cards on the board; ?setup=chat: a new box, the introduction and the setup with Ace; ?setup=key: the same where Ace needs an API key; ?setup=hiccup: the same, Ace's first answer and the first routine fail once; all with &intro=seen the chat at once, &autonomy=cautious|normal|full like Agentbox Cloud hands it over),
  * ?team=1 (with ?backend=…: a box several people use; ?team=cloud: a box of Agentbox Cloud, its team comes from there; &as=admin|member|viewer: somebody else than the owner),
- * ?boxes=empty|invited|confirm|accepted|connected|offline|waiting|suggestion|decision|answered|declined|expired|ended (with ?backend=…: connected boxes in this state, lib/demo-boxes.ts),
+ * ?boxes=empty|invited|confirm|accepted|connected|offline|waiting|back|suggestion|nothing|decision|answered|declined|expired|ended (with ?backend=…: connected boxes in this state, lib/demo-boxes.ts),
  * ?onboarding=1 (the first-start onboarding on top of the demo), ?tour=1 (only the tab tour after it, on the board), ?selftest=microphone|camera (asks for the device at once; checks a build's permission setup). Ignored while the app is paired with a backend.
  */
 async function selfTest(kind: 'microphone' | 'camera') {

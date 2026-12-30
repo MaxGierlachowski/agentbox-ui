@@ -7,6 +7,7 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { showPluginItem, showThread } from '@/lib/nav'
 import { AlarmClock, Bot, Check, CheckCheck, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, ExternalLink, MessageSquareShare, RotateCcw, Puzzle, ShieldAlert, Smartphone, SquareTerminal, TriangleAlert, Webhook, X, type LucideIcon } from 'lucide-react-native'
+import type { BoxQuestion } from '@shared/boxes'
 import type { InboxItem, InboxSource, OpenItem } from '@shared/types'
 import { groupKey, historyEntries, isAgentSource, isAutomation, isFailure, isRequest, matchesKind, matchesSource, sourceFilterFrom, type InboxGroup, type InboxKindFilter, type InboxSourceFilter } from '@shared/inbox-groups'
 import { Button, BUTTON_ICON } from '@/components/ui/button'
@@ -22,6 +23,7 @@ import { PendingPrompt } from './PendingPrompt'
 import { WriteCard } from './WriteRequests'
 import { useWriteRequests } from '@/lib/write-requests'
 import { Heute } from './Heute'
+import { OpenQuestion, PastQuestion } from './boxes/InboxQuestions'
 import { answerable, askAgain, focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setInboxView, setTab, sourceLabel, useStore } from '@/lib/store'
 import { openExternal } from '@/lib/desktop'
 import { lang, relTime, t } from '@/lib/i18n'
@@ -29,6 +31,7 @@ import { cn } from '@/lib/utils'
 import { haptic } from '@/lib/haptics'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { answerText } from '@/lib/card-history'
+import { arrivedAt, useBoxes } from '@/lib/box-questions'
 import { useCan, useMe, useSeveralPeople } from '@/lib/me'
 import { usePerson } from '@/lib/people'
 
@@ -380,8 +383,9 @@ type Row =
   | { kind: 'group'; group: InboxGroup; open: boolean; first: boolean; last: boolean }
   | { kind: 'entry'; item: InboxItem; open: boolean; last: boolean }
   | { kind: 'more'; group: InboxGroup; last: boolean }
+  | { kind: 'question'; q: BoxQuestion; first: boolean; last: boolean }
 
-const rowKey = (r: Row) => (r.kind === 'day' ? `d:${r.label}` : r.kind === 'group' ? `g:${r.group.key}` : r.kind === 'more' ? `m:${r.group.key}` : r.item.id)
+const rowKey = (r: Row) => (r.kind === 'day' ? `d:${r.label}` : r.kind === 'group' ? `g:${r.group.key}` : r.kind === 'more' ? `m:${r.group.key}` : r.kind === 'question' ? `q:${r.q.id}` : r.item.id)
 
 function SectionTitle({ label, count, dot }: { label: string; count?: string | number; dot?: string }) {
   return (
@@ -422,7 +426,8 @@ function InboxRoot() {
   // "Agents" only while a plugin registered an agent source (Hermes' own children make no inbox entries);
   // a stored "Agents" filter without one shows everything (and comes back with the source).
   const hasAgents = inbox.agentSources.length > 0
-  const source: InboxSourceFilter = sourceState === 'agents' && !hasAgents ? 'all' : sourceState
+  const hasBoxes = useBoxes((s) => s.boxes.length > 0)
+  const source: InboxSourceFilter = (sourceState === 'agents' && !hasAgents) || (sourceState === 'boxes' && !hasBoxes) ? 'all' : sourceState
   const setKind = (k: InboxKindFilter) => { lastKind = k; setKindState(k); AsyncStorage.setItem(KIND_KEY, k).catch(() => {}) }
   const setSource = (k: InboxSourceFilter) => { lastSource = k; setSourceState(k); AsyncStorage.setItem(SOURCE_KEY, k).catch(() => {}) }
   useEffect(() => { storedFilters.then(() => { setKindState(lastKind); setSourceState(lastSource) }) }, [])
@@ -473,11 +478,16 @@ function InboxRoot() {
   const requests = inbox.open.filter((o) => matchesSource(o.source, source) && (kind === 'all' || kind === 'requests'))
   const open = requests.filter((o) => mine.split('\n').includes(o.key))
   const others = requests.filter((o) => !open.includes(o))
+  const boxes = useBoxes((s) => s.inbox)
+  const fromBoxes = source === 'all' || source === 'boxes'
+  const questions = fromBoxes && (kind === 'all' || kind === 'requests') ? boxes.open : []
+  const waiting = open.length + writes.length + questions.length
   const rows = useMemo(() => {
     const items = inbox.items.filter((it) => matchesSource(it.source, source) && matchesKind(it, kind)
       // Requests that are still open are shown above, not twice.
       && !(isRequest(it) && !it.resolution && inbox.open.some((o) => o.key === it.id)))
-    const entries = historyEntries(items)
+    const past = fromBoxes && (kind === 'all' || kind === 'done') ? boxes.recent.map((q) => ({ type: 'question' as const, q, at: arrivedAt(q) })) : []
+    const entries = [...historyEntries(items), ...past].sort((a, b) => b.at - a.at)
     const labels = entries.map((e) => dayLabel(e.at))
     const out: Row[] = []
     entries.forEach((e, i) => {
@@ -486,6 +496,7 @@ function InboxRoot() {
       const last = labels[i + 1] !== label
       if (first) out.push({ kind: 'day', label })
       if (e.type === 'item') { out.push({ kind: 'item', item: e.item, first, last }); return }
+      if (e.type === 'question') { out.push({ kind: 'question', q: e.q, first, last }); return }
       const g = e.group
       const isOpen = openGroups.has(g.key)
       out.push({ kind: 'group', group: g, open: isOpen, first, last })
@@ -496,7 +507,7 @@ function InboxRoot() {
       if (more) out.push({ kind: 'more', group: g, last })
     })
     return out
-  }, [inbox.items, inbox.open, kind, source, openGroups, openEntries, allEntries])
+  }, [inbox.items, inbox.open, kind, source, openGroups, openEntries, allEntries, boxes.recent, fromBoxes])
 
   useEffect(() => {
     const id = scrollTo.current
@@ -518,7 +529,7 @@ function InboxRoot() {
   // Filters fill the row on a phone; with a mouse and on a tablet they are as wide as their labels.
   const fill = !D && !split
   const kinds = <Segmented value={kind} onChange={setKind} grow={fill} options={[{ id: 'all', label: t('Alle') }, { id: 'requests', label: t('Freigaben') }, { id: 'done', label: t('Fertig') }, { id: 'error', label: t('Fehler') }]} />
-  const sourceOptions: { id: InboxSourceFilter; label: string }[] = [{ id: 'all', label: t('Alle Quellen') }, { id: 'chats', label: t('Chats') }, ...(hasAgents ? [{ id: 'agents' as const, label: t('Agents') }] : []), { id: 'automations', label: t('Automationen') }]
+  const sourceOptions: { id: InboxSourceFilter; label: string }[] = [{ id: 'all', label: t('Alle Quellen') }, { id: 'chats', label: t('Chats') }, ...(hasAgents ? [{ id: 'agents' as const, label: t('Agents') }] : []), { id: 'automations', label: t('Automationen') }, ...(hasBoxes ? [{ id: 'boxes' as const, label: t('Andere Boxen') }] : [])]
   const sources = <Segmented value={source} onChange={setSource} grow={fill} fit options={sourceOptions} />
   const views = <Segmented value={view} onChange={setInboxView} grow={fill} options={[{ id: 'verlauf', label: t('Verlauf'), testID: 'inbox-view-verlauf' }, { id: 'heute', label: t('Heute'), testID: 'inbox-view-heute' }]} />
   const toolbar = !fill ? (
@@ -542,9 +553,9 @@ function InboxRoot() {
   const refresh = <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadInbox(); setRefreshing(false) }} />
   const needsYou = (
     <View testID="inbox-open">
-      <SectionTitle label={t('Braucht dich')} count={open.length + writes.length} dot={open.length + writes.length ? 'bg-warning' : 'bg-neutral'} />
-      {open.length + writes.length ? (
-        <View className="gap-3">{writes.map((w) => <View key={w.id} className="rounded-xl border border-border/70 bg-card p-3"><WriteCard request={w} /></View>)}{open.map((o) => <OpenCard key={o.key} item={o} />)}</View>
+      <SectionTitle label={t('Braucht dich')} count={waiting} dot={waiting ? 'bg-warning' : 'bg-neutral'} />
+      {waiting ? (
+        <View className="gap-3">{writes.map((w) => <View key={w.id} className="rounded-xl border border-border/70 bg-card p-3"><WriteCard request={w} /></View>)}{questions.map((q) => <OpenQuestion key={q.id} q={q} />)}{open.map((o) => <OpenCard key={o.key} item={o} />)}</View>
       ) : (
         <EmptyBox>{t('Nichts offen – keine Freigaben oder Rückfragen.')}</EmptyBox>
       )}
@@ -575,6 +586,7 @@ function InboxRoot() {
       renderItem={({ item: r }) => r.kind === 'day'
         ? <Text className="mb-1.5 mt-3 px-1 text-meta font-medium uppercase tracking-wide text-muted-foreground">{r.label}</Text>
         : r.kind === 'item' ? <HistoryRow item={r.item} first={r.first} last={r.last} flash={flash === r.item.id} />
+          : r.kind === 'question' ? <PastQuestion q={r.q} className={cn(CARD_ROW, cardEdges(r.first, r.last))} />
           : r.kind === 'group' ? <GroupRow group={r.group} open={r.open} first={r.first} last={r.last} onToggle={toggleGroup} />
             : r.kind === 'entry' ? <EntryRow item={r.item} open={r.open} last={r.last} flash={flash === r.item.id} onToggle={toggleEntry} />
               : (

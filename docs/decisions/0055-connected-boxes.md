@@ -47,6 +47,10 @@ concern and everything people see. The danger: a box that belongs to somebody el
 - `server/src/boxes/`: `index.mjs` (states, rights, limits, reminder, outbox), `ace.mjs` (what Ace does with it), `routes.mjs`,
   `store.mjs` (`data/boxes.json`), `notify.mjs`. Both boxes work out the state of a question themselves. When both end it at the
   same moment, taking back wins over an answer.
+- `app/src/lib/box-questions.ts`: what the app keeps of it (no runtime imports, tested with `node --test`); `box-actions.ts` loads
+  and sends. `app/src/components/boxes/`: the chat with a box (`BoxChat`), one question (`BoxThread`, route `question/[id]`), the
+  block to answer (`BoxAnswer`, the same in thread and inbox), what cards and the inbox show. A push opens
+  `#/boxes/<connection>/<question>`.
 - `app/src/lib/demo-boxes.ts`: every state without a box, `/demo?backend=99.0.0&team=1&boxes=suggestion`.
 
 ## Consequences

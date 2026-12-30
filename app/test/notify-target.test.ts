@@ -2,7 +2,7 @@
 // and the app's own local notifications. An inbox entry id must never be opened as a chat.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseTarget, targetUrl } from '../src/lib/notify-target.ts'
+import { parseTarget, questionUrl, targetUrl } from '../src/lib/notify-target.ts'
 
 test('chat, inbox and entry routes', () => {
   assert.deepEqual(parseTarget('#/board/20261125_070000_ab12'), { tab: 'board', sessionId: '20261125_070000_ab12', itemId: null })
@@ -66,4 +66,11 @@ test('Chat-tab chats (ADR 0022) open in the Chat tab, not on the board', () => {
 
 test('a sign in on a new device opens its inbox entry', () => {
   assert.equal(targetUrl({ id: 'signin:1', kind: 'signin', sessionId: null }), '#/inbox/item/signin%3A1')
+})
+
+test('a question of a connected box opens in its chat', () => {
+  assert.equal(questionUrl('box a', 'q/1'), '#/boxes/box%20a/q%2F1')
+  assert.deepEqual(parseTarget(questionUrl('box a', 'q/1')), { tab: 'chat', sessionId: null, itemId: null, box: { id: 'box a', question: 'q/1' } })
+  assert.deepEqual(parseTarget('#/boxes/b1'), { tab: 'chat', sessionId: null, itemId: null, box: { id: 'b1', question: null } })
+  assert.equal(parseTarget('#/boxes'), null)
 })

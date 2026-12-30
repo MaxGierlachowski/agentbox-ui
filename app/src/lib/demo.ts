@@ -19,7 +19,7 @@ import { DemoPlaces } from './demo-places'
 import { DemoDevices } from './demo-devices'
 import { DemoBox } from './demo-box'
 import { DemoBoxSettings } from './demo-box-settings'
-import { DemoBoxes } from './demo-boxes'
+import { DEMO_BOX_CARD, DemoBoxes, demoBoxCardMessages } from './demo-boxes'
 import { DemoTeam } from './demo-team'
 import { DemoPeople } from './demo-people'
 import { pageOf } from './thread-window'
@@ -525,11 +525,11 @@ export class DemoBackend implements Backend {
   private box: DemoBox
   /** The people of the box with ?team=…; null: a box from before the team. */
   readonly team: DemoTeam | null = null
-  private people: DemoPeople | null = null
   /** Connected boxes with ?boxes=…; null: a box that has them switched off. */
   private boxes: DemoBoxes | null = null
   /** Ace answers other boxes alone; off with ?self=0. */
   private boxesSelf = true
+  private people: DemoPeople | null = null
   constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botSuggest?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
     this.devices = new DemoDevices((event, data) => this.emit(event, data), opts.variants?.devices)
     this.data = build()
@@ -538,7 +538,17 @@ export class DemoBackend implements Backend {
     this.box = new DemoBox(opts.variants?.setup)
     if (opts.variants?.team) this.team = new DemoTeam(opts.variants.as, opts.variants.team === 'cloud')
     this.boxesSelf = opts.variants?.self !== '0'
-    if (opts.variants?.boxes) this.boxes = new DemoBoxes(opts.variants.boxes, () => this.team?.actor() ?? null, (event) => this.emit('boxes', event), (ms, fn) => this.later(ms, fn))
+    if (opts.variants?.boxes) this.boxes = new DemoBoxes(opts.variants.boxes, () => this.team?.actor() ?? null, (event) => { this.emit('boxes', event); this.update(DEMO_BOX_CARD, { asks: this.boxes?.card()?.asks }, false) }, (ms, fn) => this.later(ms, fn))
+    const asking = this.boxes?.card()
+    if (asking) {
+      const [base] = this.data.sessions.values()
+      const messages = demoBoxCardMessages(asking.asks?.since ?? now() - 3 * 3600)
+      this.data.messages.set(DEMO_BOX_CARD, messages)
+      this.data.sessions.set(DEMO_BOX_CARD, {
+        ...base, id: DEMO_BOX_CARD, ...asking, column: 'waiting', autoColumn: 'waiting', running: false, draft: false, pending: [], agents: [], override: false, activity: '', initialPrompt: messages[0].text,
+        createdAt: messages[0].ts!, updatedAt: messages[1].ts!, messageCount: messages.length, ...(this.team ? { createdBy: 'person_mara', assignee: 'person_mara' } : {}),
+      })
+    }
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
     if (opts.limits) addLimits(this.data)

@@ -28,6 +28,7 @@ import { AgentPane } from '@/components/agents/AgentPane'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { ChatPlace, useChatPlace } from '@/components/chat/ChatPlace'
 import { Ideas } from '@/components/chat/Ideas'
+import { BoxThread } from '@/components/boxes/BoxThread'
 import { QuickChat } from '@/components/chat/QuickChat'
 import { AppHeader } from './AppHeader'
 import { BoardBar, BoardColumns, cardMenu } from './BoardColumns'
@@ -40,7 +41,7 @@ import { PluginTab } from '@/components/plugins/PluginTab'
 import { PluginDetail } from '@/components/plugins/PluginDetail'
 import { groupSessions } from '@/lib/board'
 import { useBoardFilter } from '@/lib/places'
-import { closePluginItem, closeSettings, closeThread, hasLayer, openAccount, setOverlay, setPane, showNewChat, showSearch, showSettings, showTab, showThread, useNav } from '@/lib/nav'
+import { closePluginItem, closeQuestion, closeSettings, closeThread, hasLayer, openAccount, setOverlay, setPane, showNewChat, showSearch, showSettings, showTab, showThread, useNav } from '@/lib/nav'
 import { useSettingsAddress } from '@/lib/settings-address'
 import { SettingsShell } from '@/components/settings/SettingsShell'
 import { isWebDesktop as D, useKeydown, useSplitResize } from '@/lib/web-input'
@@ -143,7 +144,7 @@ function SplitHandle({ onResize, onEnd }: { onResize: (dx: number) => void; onEn
   const ref = useRef<ComponentRef<typeof View>>(null)
   const pan = useSplitResize(ref, onResize, onEnd)
   return (
-    <View ref={ref} {...pan} hitSlop={D ? undefined : 12} className={cn('items-center justify-center bg-transparent web:cursor-col-resize web:hover:bg-primary/20', D ? 'w-[5px]' : 'w-3 web:touch-none')} accessibilityLabel={t('Breite ändern')}>
+    <View ref={ref} {...pan} hitSlop={D ? undefined : 12} className={cn('items-center justify-center bg-transparent web:cursor-col-resize web:hover:bg-primary/20', D ? 'w-[5px]' : 'w-3 web:touch-none')} role="separator" accessibilityLabel={t('Breite ändern')}>
       <View className="h-full w-px bg-border" />
       {/* Touch: a grip to see and to grab. */}
       {!D && <View className="absolute h-10 w-1 rounded-full bg-muted-foreground/40" />}
@@ -178,10 +179,11 @@ export function DesktopHome() {
   // The Chat tab and the other tabs keep their threads apart (ADR 0022): a Chat-tab thread shows in the pane
   // only on the Chat tab, a board chat or plugin item only on the other tabs.
   const onChat = tab === 'chat'
+  const questionId = pane.kind === 'question' && onChat ? pane.id : null
   const pluginPane = pane.kind === 'plugin' && !onChat ? pane : null
   // A plugin item's own chat (ADR 0046) shows only inside its item, never as a pane of its own.
   const itemChatOpen = useStore((s) => !!(s.openId && s.elsewhere[s.openId]?.itemChat))
-  const threadId = openId && !itemChatOpen && isQuick(openId) === onChat ? openId : null
+  const threadId = !questionId && openId && !itemChatOpen && isQuick(openId) === onChat ? openId : null
   // The agents' full overview and a chat's artifacts, widened, take the whole area under the header (the tabs stay
   // mounted behind them).
   const agentsWide = !pluginPane && !!threadId && pane.kind === 'agents' && !!pane.wide
@@ -189,10 +191,10 @@ export function DesktopHome() {
   // How the detail opens (ADR 0045); a widened agents or artifacts view is full screen whatever the mode.
   const mode = useDetailMode()
   const shape = agentsWide || artifactsWide ? 'full' : mode
-  const paneOpen = !!(threadId || pluginPane)
+  const paneOpen = !!(threadId || pluginPane || questionId)
   const paneWide = paneOpen && shape === 'full'
   const popover = paneOpen && shape === 'popover'
-  const closePane = () => (pluginPane ? closePluginItem() : closeThread())
+  const closePane = () => (pluginPane ? closePluginItem() : questionId ? closeQuestion() : closeThread())
   const popWidth = Math.min(1040, width - 96)
   const paneTitle = useStore((s) => (threadId && pane.kind === 'artifacts' ? sessionOf(s, threadId)?.title || '' : ''))
 
@@ -211,10 +213,10 @@ export function DesktopHome() {
     else if (id === 'new-chat') showNewChat()
     else if (id === 'board' || id === 'chat' || id === 'inbox' || id === 'library' || id === 'artifacts' || id.startsWith('plugin:')) showTab(id as TabId)
     else if (id === 'settings') { if (settings) closeSettings(); else showSettings() }
-    else if (id === 'close') { if (overlay) setOverlay(null); else if (settings) closeSettings(); else if (pluginPane) closePluginItem(); else if (threadId) closeThread() }
+    else if (id === 'close') { if (overlay) setOverlay(null); else if (settings) closeSettings(); else if (paneOpen) closePane() }
     else if (id.startsWith('column-')) { showTab('board'); move(Number(id.slice(7)) - 1, 0) }
   }
-  useEffect(() => onShellAction(act), [overlay, threadId, lists, pluginPane, settings])
+  useEffect(() => onShellAction(act), [overlay, threadId, lists, pluginPane, questionId, settings])
 
   // KEYS: ⌘K or / search (in the library and artifacts: their own search) · ⌘N or n new chat · ⌘B / ⌘J / ⌘I / ⌘L / ⌘E board / chat / inbox / library / artifacts · ⌘1–4 a column · ⌘5–9 the plugin tabs · ↑ ↓ ← → move
   // in the board · Enter open · Esc close the dialog, then the chat · ⌘, settings.
@@ -228,7 +230,7 @@ export function DesktopHome() {
     if (e.meta && /^[1-4]$/.test(e.key)) { e.preventDefault(); act(`column-${e.key}`); return }
     if (e.meta && /^[5-9]$/.test(e.key) && pluginTabIds[Number(e.key) - 5]) { e.preventDefault(); showTab(pluginTabIds[Number(e.key) - 5]); return }
     if (e.key === 'Escape') {
-      if (overlay) { e.preventDefault(); setOverlay(null) } else if (settings && !e.typing) { e.preventDefault(); closeSettings() } else if (pluginPane && !e.typing) { e.preventDefault(); closePluginItem() } else if (threadId && !e.typing) { e.preventDefault(); closeThread() } else if (sel && !e.typing) setSel(null)
+      if (overlay) { e.preventDefault(); setOverlay(null) } else if (settings && !e.typing) { e.preventDefault(); closeSettings() } else if (paneOpen && !e.typing) { e.preventDefault(); closePane() } else if (sel && !e.typing) setSel(null)
       return
     }
     if (e.typing || overlay || e.meta || settings) return
@@ -276,8 +278,10 @@ export function DesktopHome() {
               testID="detail-pane" {...({ dataSet: { detailMode: shape } } as object)}
             >
               {/* A render error in the pane stays in the pane: the board stays usable (it used to take the whole window down). */}
-              <ErrorBoundary resetKey={pluginPane ? `plugin:${pluginPane.plugin}:${pluginPane.item}` : `${pane.kind}:${threadId}:${pane.kind === 'agents' ? pane.agent ?? '' : ''}`} onClose={closePane}>
-                {pluginPane
+              <ErrorBoundary resetKey={questionId ? `question:${questionId}` : pluginPane ? `plugin:${pluginPane.plugin}:${pluginPane.item}` : `${pane.kind}:${threadId}:${pane.kind === 'agents' ? pane.agent ?? '' : ''}`} onClose={closePane}>
+                {questionId
+                  ? <BoxThread key={questionId} id={questionId} embedded />
+                  : pluginPane
                   ? <PluginDetail key={`${pluginPane.plugin}:${pluginPane.item}`} plugin={pluginPane.plugin} item={pluginPane.item} embedded />
                   : pane.kind === 'agents' && threadId
                   ? <AgentPane key={`${threadId}:${pane.agent ?? ''}`} id={threadId} agent={pane.agent} embedded wide={agentsWide} onWide={(wide) => setPane({ kind: 'agents', agent: pane.agent, wide })} onBack={() => setPane({ kind: 'thread' })} />

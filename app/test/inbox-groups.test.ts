@@ -56,6 +56,8 @@ test('source filter: chats, agents, automations; old stored values still work', 
   assert.equal(sourceFilterFrom('hermes'), 'chats')
   assert.equal(sourceFilterFrom('paseo'), 'agents')
   assert.equal(sourceFilterFrom('automations'), 'automations')
+  assert.equal(matchesSource('hermes', 'boxes'), false)
+  assert.equal(sourceFilterFrom('boxes'), 'boxes')
   assert.equal(sourceFilterFrom('junk'), 'all')
   assert.equal(sourceFilterFrom(null), 'all')
 })
