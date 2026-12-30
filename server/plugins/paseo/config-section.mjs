@@ -95,7 +95,7 @@ export function createConfigSection({ client, backup = () => null, log = { info(
     const rows = [{
       id: 'phone-access', label: t('Phone access', 'Zugriff vom Handy'),
       description: [
-        t('Lets the Paseo app on your phone reach the coding agents here. The connection goes through Paseo\'s relay (relay.paseo.sh), end-to-end encrypted. Anyone who has the code can control your coding agents.', 'Damit erreicht die Paseo-App auf deinem Handy die Coding Agents hier. Die Verbindung läuft über Paseos Relay (relay.paseo.sh), Ende-zu-Ende-verschlüsselt. Wer den Code hat, kann deine Coding Agents steuern.'),
+        t('Lets the Paseo app on your phone reach the coding agents here. The connection goes through Paseo\'s relay (relay.paseo.sh), end-to-end encrypted. A paired phone has full access to all agents, terminals and files on this box, whatever rights the people here have. So does anyone who has the code.', 'Damit erreicht die Paseo-App auf deinem Handy die Coding Agents hier. Die Verbindung läuft über Paseos Relay (relay.paseo.sh), Ende-zu-Ende-verschlüsselt. Ein gekoppeltes Handy hat vollen Zugriff auf alle Agents, Terminals und Dateien dieser Box, unabhängig von den Rechten der Personen hier. Das gilt für jeden, der den Code hat.'),
         on ? t('Switching it off disconnects every phone at once. The code stays the same: a phone that has it connects again once phone access is back on.', 'Ausschalten trennt sofort jedes verbundene Handy. Der Code bleibt derselbe: Ein Handy, das ihn hat, verbindet sich wieder, sobald der Zugriff wieder an ist.') : '',
         !owner && !on ? t('Only the owner of this box can switch it on.', 'Einschalten kann nur, wem diese Box gehört.') : '',
       ].filter(Boolean).join(' '),

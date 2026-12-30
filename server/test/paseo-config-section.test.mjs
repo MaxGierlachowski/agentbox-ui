@@ -175,8 +175,8 @@ test('phone: off by default, and opening the section changes nothing', async () 
   assert.equal(access.control.value, false);
   assert.match(access.description, /relay\.paseo\.sh/);
   assert.match(access.description, /end-to-end encrypted/);
-  assert.match(access.description, /Anyone who has the code can control your coding agents/);
-  assert.match(row(await section.view('de', { owner: true }), 'phone', 'phone-access').description, /Ende-zu-Ende-verschlüsselt.*Wer den Code hat/);
+  assert.match(access.description, /full access to all agents, terminals and files on this box/);
+  assert.match(row(await section.view('de', { owner: true }), 'phone', 'phone-access').description, /Ende-zu-Ende-verschlüsselt.*vollen Zugriff auf alle Agents, Terminals und Dateien dieser Box/);
   assert.deepEqual(d.patches, []);
   assert.deepEqual(offers, [], 'no pairing offer without the action');
   // Relay is no longer a read-only row.

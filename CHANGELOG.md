@@ -25,6 +25,10 @@ backend of this release; older ones hide the group.
   and who uses it. Hermes' own logins come from its `model.options`, the coding agents' Claude accounts from Paseo's
   `paseo-claude-accounts`; one login that both use is shown once. Warning colours near the limit, the last reading with
   its age when a read fails ([features.md](docs/features.md#usage), `GET /api/usage/limits`).
+- **The Paseo app on your phone.** Settings → Paseo pairs it with a QR code. *Phone access* is off until the owner of the box
+  switches it on, and switching it off disconnects every phone at once. A paired phone has full access to all agents,
+  terminals and files, past the rights of the people on the box; the connection runs through Paseo's relay
+  ([ADR 0054](docs/decisions/0054-paseo-phone-pairing.md)).
 - **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
   switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
   other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the
