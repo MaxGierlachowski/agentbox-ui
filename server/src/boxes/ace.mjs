@@ -7,6 +7,7 @@ import { asksForConsent, readSelfAnswer, selfPrompt } from './self-answer.mjs';
 
 const WORKERS = 3; // questions he works on at the same time
 const DEPTH_MAX = 1; // follow-up questions of the background Ace after an answer
+const TRIES_MAX = 3; // when his gateway goes away while he works
 const WAKES_MAX = 5; // runs that may fail on one answer
 const refuse = (status, message) => Object.assign(new Error(message), { status });
 
@@ -68,6 +69,8 @@ function outcome(q) {
  * @param {string} deps.host                                  the name of this machine, never part of an answer
  * @param {(prompt: string) => Promise<string>} deps.solo     the helper that knows nothing
  * @param {(prompt: string) => Promise<string>} deps.reader   the helper that reads and suggests
+ * @param {() => Promise<unknown>} deps.ready                 his gateway is there; throws when it does not come
+ * @param {() => boolean} deps.connected                      it is there now
  * @param {() => string[]} deps.asking                        whom the caller of a tool works for
  * @param {(people: string[]) => boolean} deps.may            each of them may write in cards
  * @param {(people: string[]) => boolean} deps.readsAll       each of them reads every question
@@ -96,7 +99,7 @@ export function createAce(boxes, deps) {
     try { return readSelfAnswer(await deps.solo(selfPrompt(q, facts)), facts, { host: deps.host }); } catch (err) { deps.log(`boxes: answering alone failed: ${err.message}`); return null; }
   }
   async function draft(q) {
-    try { return readDraft(await deps.reader(draftPrompt(q, boxes.facts(q.box.id), deps.name()))); } catch (err) { deps.log(`boxes: suggesting failed: ${err.message}`); return {}; }
+    try { return readDraft(await deps.reader(draftPrompt(q, boxes.facts(q.box.id), deps.name()))); } catch (err) { deps.log(`boxes: suggesting failed: ${err.message}`); return null; }
   }
 
   async function work(id, job) {
@@ -104,15 +107,19 @@ export function createAce(boxes, deps) {
     const now = () => { const q = boxes.question(id); return q && ['open', 'working'].includes(q.state) ? q : null; };
     if (!now()) return;
     boxes.begin(id);
+    let tries = 0;
     do {
       job.again = false;
+      // After a start of the box questions come in before his gateway is up.
+      await deps.ready().catch((err) => deps.log(`boxes: question ${id}: ${err.message}`));
       const q = now();
       if (!q) return;
       const answer = await alone(q);
       if (job.again) continue;
       if (answer && now() && boxes.answer(id, answer)) return;
       const suggestion = await draft(q);
-      if (!job.again && now()) boxes.suggest(id, suggestion);
+      if (!suggestion && !deps.connected() && ++tries < TRIES_MAX) job.again = true;
+      if (!job.again && now()) boxes.suggest(id, suggestion || {});
     } while (job.again);
   }
 
