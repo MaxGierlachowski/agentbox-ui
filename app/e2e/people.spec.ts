@@ -195,7 +195,7 @@ test('without a mouse: filter by person, then see who is in charge of a card', a
 })
 
 // From then on their devices do not reach the box, so without a word the board would stay there and "reconnect" forever.
-test('somebody who was suspended or removed is told at once, the board is gone', async ({ page }) => {
+test('somebody who was suspended or removed is led to the sign-in at once', async ({ page }) => {
   await selfHosted(page)
   let say = () => {}
   const out = new Promise<void>((resolve) => { say = resolve })
@@ -206,6 +206,5 @@ test('somebody who was suspended or removed is told at once, the board is gone',
   await page.goto('/')
   await expect(visible(page, 'header-settings')).toBeVisible()
   say()
-  await expect(page.getByRole('heading', { name: 'Anmelden' })).toBeVisible()
-  await expect(visible(page, 'header-settings')).toHaveCount(0)
+  await expect(page).toHaveURL(/\/login\/$/)
 })

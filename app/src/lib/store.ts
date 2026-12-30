@@ -1338,7 +1338,12 @@ export function connectEvents() {
         break
       }
       case 'ping': break
-      case 'signed-out': stopEvents(); handle(new Unauthorized('unauthorized')); break
+      // Suspended or removed. The page of the box goes to its sign-in, a device says why.
+      case 'signed-out':
+        stopEvents()
+        if (currentTarget()?.kind === 'origin') window.location.assign('/login/')
+        else handle(new Unauthorized('unauthorized'))
+        break
       case 'session':
         if ((d as Session).system && !state.system && !state.sessions[d.id]) return
         upsert(d)
