@@ -57,7 +57,7 @@ export default function SetupScreen() {
   // Undefined: not chosen yet; null: this box has no such settings.
   const [chosen, setChosen] = useState<Chosen | null>()
   useEffect(() => {
-    if (auth === 'unpaired' || auth === 'refused') { router.replace('/pair'); return }
+    if (auth === 'unpaired' || auth === 'refused') { router.replace('/signin'); return }
     if (auth !== 'ok') return
     let gone = false
     ;(async () => {

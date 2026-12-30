@@ -20,20 +20,23 @@ templates. A media app is allowed in production and works while driving, so the 
   says so.
 - **Approvals** run commands on the box, so while driving they are only read out ("waits until you
   are parked").
-- **Settings activity (parked only, the car blocks it while driving):** pairing, the chats in full,
+- **Settings activity (parked only, the car blocks it while driving):** signing in, the chats in full,
   replies by keyboard, approvals, microphone permission. Opened from the media app's settings, or by
   the sign-in prompt while unpaired.
 
 A templated messaging app (Car App Library, conversation template) would fit even better, but it is
 still in beta and Android Auto first; revisit when it is stable on Android Automotive OS.
 
-## Pairing
+## Signing in
+
+Mail or username and password in the settings activity, at Agentbox Cloud or an own server (`SignIn.kt`, the same routes as
+the phone app). An account that needs the browser uses a link instead: *Use a link*.
 
 Agentbox Setup, Devices, pair a device: open the link in the car (it opens the settings activity), or
 type the box id (64 hex characters) and the 8 character code there. The car gets its own iroh identity,
 kept in the app's storage sealed with an Android Keystore key.
 
-Several boxes can be paired: *Add account* in the settings activity adds one, a tap on its id switches. The media app
+Several boxes can be open to the car: *Add account* in the settings activity adds one, a tap on its id switches. The media app
 always shows the open one.
 
 ## Build

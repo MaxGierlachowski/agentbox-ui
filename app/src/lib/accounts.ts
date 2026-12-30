@@ -4,7 +4,8 @@
 import type { Target } from './transport'
 import { hash } from './hash.ts'
 
-export type Account = { id: string; name: string; target: Target }
+/** `server`: where this device signed in to it with a password (lib/signin.ts). */
+export type Account = { id: string; name: string; target: Target; server?: string }
 
 export const ACCOUNT_NAME_MAX = 40
 export const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, ACCOUNT_NAME_MAX)
@@ -30,7 +31,7 @@ export const isDefaultName = (name = '') => !name || /^Agentbox( \d+)?$/.test(na
 export function upsertAccount(accounts: Account[], target: Target, name = ''): Account[] {
   const id = accountId(target)
   const known = accounts.find((a) => a.id === id)
-  const next = { id, target, name: cleanName(name) || known?.name || freeName(accounts) }
+  const next: Account = { ...known, id, target, name: cleanName(name) || known?.name || freeName(accounts) }
   return known ? accounts.map((a) => (a.id === id ? next : a)) : [...accounts, next]
 }
 

@@ -47,11 +47,12 @@ const openAccounts = async (page: Page) => {
 async function addWork(page: Page) {
   await openAccounts(page)
   await page.getByTestId('account-add').click()
+  await page.getByTestId('signin-link').click()
   await page.getByTestId('pair-name').fill('Arbeit')
   await page.getByPlaceholder('http://127.0.0.1:8787').fill(WORK)
   await page.getByPlaceholder('AGENTBOX_UI_TOKEN').fill('work-token')
   await page.getByText('Lokal verbinden').click()
-  await expect(page).not.toHaveURL(/pair/)
+  await expect(page).not.toHaveURL(/pair|signin/)
   await expect(card(page, WORK)).toBeVisible()
 }
 
@@ -113,18 +114,20 @@ test('a failed sign-in keeps the open account', async ({ page }) => {
   await expect(card(page, HOME)).toBeVisible()
   await openAccounts(page)
   await page.getByTestId('account-add').click()
+  await page.getByTestId('signin-link').click()
   await page.getByPlaceholder('http://127.0.0.1:8787').fill(WORK)
   await page.getByPlaceholder('AGENTBOX_UI_TOKEN').fill('work-token')
   await page.getByText('Lokal verbinden').click()
   await expect(page.getByText('Lokal verbinden')).toBeEnabled()
-  await page.getByTestId('pair-back').click()
+  await page.getByTestId('signin-back').filter({ visible: true }).click()
+  await page.getByTestId('signin-back').filter({ visible: true }).click()
   await page.getByTestId('tab-board').click()
   await expect(card(page, HOME)).toBeVisible()
   await openAccounts(page)
   await expect(page.getByTestId('account-switch')).toHaveCount(1)
 })
 
-test('rename an account; removing the open one opens the next, removing the last ends on the pairing screen', async ({ page }) => {
+test('rename an account; removing the open one opens the next, removing the last ends on the sign-in page', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
   await backends(page)
   await signedIn(page)
@@ -142,7 +145,7 @@ test('rename an account; removing the open one opens the next, removing the last
   await expect(card(page, HOME)).toBeVisible()
   await openAccounts(page)
   await page.getByRole('button', { name: '„Privat“ entfernen' }).click()
-  await expect(page).toHaveURL(/pair/)
+  await expect(page).toHaveURL(/signin/)
 })
 
 test('an account that cannot be reached offers the others', async ({ page }) => {

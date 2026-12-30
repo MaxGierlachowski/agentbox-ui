@@ -37,6 +37,8 @@ jobs:
       - run: npm ci
         working-directory: app
       - run: node scripts/build-pages.mjs
+        env:
+          EXPO_PUBLIC_SIGNIN_SERVER: ${{ vars.SIGNIN_SERVER || 'app.agentbox.mxgi.io' }}
       - name: Check the site layout
         run: |
           test -f _site/index.html && test -f _site/app/index.html && test -f _site/app/manifest.webmanifest
