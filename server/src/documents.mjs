@@ -41,7 +41,7 @@ export function checkFiles(files) {
   if (files.length > MAX_FILES) return Object.assign(new Error(`at most ${MAX_FILES} files per message`), { status: 413 });
   for (const f of files) {
     if (!f || typeof f !== 'object') return Object.assign(new Error('invalid file'), { status: 400 });
-    if (f.path) continue; // already stored (a draft being started)
+    if (f.path) return Object.assign(new Error('a file is sent with its content, not by its path'), { status: 400 });
     if (typeof f.data !== 'string' || !f.data) return Object.assign(new Error(`file ${f.name || ''} is empty`.trim()), { status: 400 });
     if (base64Bytes(f.data) > MAX_FILE_BYTES) return Object.assign(new Error(`${safeName(f.name)} is larger than ${MAX_FILE_BYTES / MB} MB`), { status: 413 });
   }

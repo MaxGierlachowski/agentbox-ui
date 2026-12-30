@@ -34,6 +34,9 @@ backend of this release; older ones hide the group.
   switches it on, and switching it off disconnects every phone at once. A paired phone has full access to all agents,
   terminals and files, past the rights of the people on the box; the connection runs through Paseo's relay
   ([ADR 0054](docs/decisions/0054-paseo-phone-pairing.md)).
+- **What somebody types opens nothing.** With several people on a box, a path or a file note typed into a message no longer
+  makes that file readable in the chat, a file is accepted only with its content, and a coding agent can be linked only by
+  somebody who may change it where it is. Answers, reasons and notices always carry the name of whoever wrote them.
 - **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
   switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
   other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the

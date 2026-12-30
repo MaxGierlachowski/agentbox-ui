@@ -43,7 +43,7 @@ import { Push } from './src/push.mjs';
 import { parseNotify, parseSignin, readNotifyBody } from './src/notify.mjs';
 import { cachedModelOptions, modelChoice, pickerOptions } from './src/models.mjs';
 import { Automations } from './src/automations.mjs';
-import { authorNote, BOT_REPLY_CLOSE, BOT_REPLY_OPEN, limitsText, ownWords, parseUserMessage, previewOf } from './src/user-markers.mjs';
+import { authorNote, BOT_REPLY_CLOSE, BOT_REPLY_OPEN, inertRefs, limitsText, ownWords, parseUserMessage, previewOf } from './src/user-markers.mjs';
 import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
 import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, NO_REPORT, parseAction } from './src/system-bot.mjs';
@@ -1072,7 +1072,7 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
       if (by) msg.by = by;
       if (p.threadContext) msg.threadContext = clip(p.threadContext, 6000);
       // Images, audio and documents Hermes stored for this turn are referenced by path in the text.
-      for (const f of p.files) msg.attachments.push(fileAttachment(f, id));
+      for (const f of p.files) msg.attachments.push(wasSent(f.path) ? fileAttachment(f, id) : { kind: 'file', name: f.name || path.basename(f.path) });
       const hasImage = p.files.some((f) => f.kind === 'image');
       for (let i = media.length - 1; i >= 0; i--) {
         if (r.id > media[i].afterMsgId) {
@@ -1145,6 +1145,18 @@ function fileAttachment(f, sessionId) {
   return { kind: f.kind, url: `/api/hermes-file?path=${encodeURIComponent(f.path)}` };
 }
 
+// Where files people send are stored: by us, and by Hermes for its other channels.
+const SENT_DIRS = [board.mediaDir, ...['image_cache', 'audio_cache', 'document_cache', 'cache/images', 'cache/audio', 'cache/documents'].map((d) => path.join(HERMES_HOME, d))];
+/**
+ * On a box with people a path in a user's message opens only what was sent to the box: the note about a file is
+ * text like any other, so typed it could name every file there is.
+ */
+function wasSent(file) {
+  if (!people) return true;
+  const f = real(file);
+  return !!f && SENT_DIRS.some((d) => f.startsWith(real(d) + path.sep));
+}
+
 // ---------- files a chat mentions ----------
 // Every path a session's transcript mentions (key as written → attached with MEDIA / by the user, i.e.
 // allowed outside the file roots). Rebuilt when the transcript grows.
@@ -1159,13 +1171,15 @@ function sessionRefs(id) {
   for (const r of store.messages(id)) {
     const text = String(r.content || '');
     if (r.role === 'user') {
-      for (const f of parseUserMessage(text, { kind: r.display_kind, meta: r.display_metadata }).files || []) if (f.path) keys.set(f.path, true);
+      for (const f of parseUserMessage(text, { kind: r.display_kind, meta: r.display_metadata }).files || []) if (f.path && wasSent(f.path)) keys.set(f.path, true);
     } else if (r.role === 'assistant') {
       const d = deliveredFiles(text);
       for (const p of [...d.media, ...d.previews]) keys.set(p, true);
       // Files its tool calls opened (desktop_preview) or wrote (write_file): artifacts of the chat (ADR 0044).
       for (const f of toolFiles(r.tool_calls)) if (!keys.has(f.key)) keys.set(f.key, false);
     }
+    // A path somebody typed (wasSent).
+    if (people && r.role === 'user') continue;
     for (const k of fileRefKeys(r.role === 'assistant' ? deliveredFiles(text).text : text)) if (!keys.has(k)) keys.set(k, false);
   }
   if (sessionRefCache.size > 200) sessionRefCache.delete(sessionRefCache.keys().next().value);
@@ -1279,6 +1293,8 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
       body = `${body ? `${body}\n\n` : ''}${t('voiceNotTranscribed', { file })}`;
     }
   }
+  // As with commands: what Hermes does on its own is for those who may manage Ace, and see everything.
+  if (who && (who.projects || !can(who, 'ace.manage'))) body = inertRefs(body);
   board.save();
   const lv = getLive(id);
   const busy = sessionRunning(id, row);
@@ -1431,13 +1447,30 @@ function botProjects() {
   return { current, missing: current ? null : own, list };
 }
 
+/**
+ * Gives the new chat `id` its title, "Title (2)" when another session has it. Never at the creation: Hermes answers a
+ * create with a known title with that old session, and the new words would land in it.
+ */
+async function nameSession(id, title) {
+  const base = String(title).replace(/\s+/g, ' ').trim().slice(0, 94).trim(); // Hermes takes 100 characters
+  try {
+    // Somebody else can take the title first: then Hermes refuses it and the next one is tried.
+    for (let tries = 0; base && tries < 10 && !store.getSession(id)?.title; tries++) {
+      let free = base;
+      for (let n = 2; store.titleTaken(free); n++) free = `${base} (${n})`;
+      await gateway.call('slash.exec', { session_id: id, command: `/title ${free}` });
+    }
+  } catch (err) { console.warn(`chat ${id}: no title: ${err.message}`); }
+}
+
 async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider, project = DEFAULT_PROJECT, label = null, author = null, who = null, by = null, draftId = null }) {
   const stamp = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const base = clip(String(title || text || files?.[0]?.name || t('voiceTitle')).replace(/^TEST\b\s*[·:]?\s*/i, ''), 40);
   const finalTitle = test ? `TEST · ${base} · ${stamp}` : title || undefined;
   const cwd = projects.cwdFor(project);
   if (label) checkLabel(label, project);
-  const { id } = await gateway.createSession({ title: finalTitle, ...chatModel({ model, provider }), ...(cwd ? { cwd } : {}) });
+  const { id } = await gateway.createSession({ ...chatModel({ model, provider }), ...(cwd ? { cwd } : {}) });
+  if (finalTitle) await nameSession(id, finalTitle);
   board.data.created[id] = Date.now();
   if (project && project !== DEFAULT_PROJECT) board.data.cardProject[id] = project;
   if (label) labels.setCard(id, label, project);
@@ -1830,7 +1863,8 @@ plugins = await createPluginHost({
   // through the normal send path (approvals, files, voice, the outbox, steering mid-turn as in every chat).
   itemChat: {
     create: async ({ title }) => {
-      const { id } = await gateway.createSession({ title, hidden: true, ...chatModel({}) });
+      const { id } = await gateway.createSession({ hidden: true, ...chatModel({}) });
+      if (title) await nameSession(id, title);
       if (asker.getStore()) cardPeople.created(id, byOf(asker.getStore()));
       return id;
     },
@@ -3246,7 +3280,12 @@ const server = http.createServer(async (req, res) => {
       const by = notifyOk ? 'notify-token' : who && who.via !== 'mcp' && who.via !== BOT_ACTOR ? cfg.auth : null;
       if (!by) return send(res, 401, { error: 'unauthorized' });
       need(who?.who, 'automations.manage');
-      const item = inbox.add(parseNotify(await readNotifyBody(req)));
+      const entry = parseNotify(await readNotifyBody(req));
+      if (who?.who) {
+        if (entry.sessionId && !sees(who.who, entry.sessionId)) return send(res, 404, { error: 'not found' });
+        entry.group = who.who.name; // a person writes in their own name, not in that of a script
+      }
+      const item = inbox.add(entry);
       notifyAutomation(item);
       console.log(`notify: "${item.group}" (${item.level}) via ${by}`);
       return send(res, 201, { ok: true, id: item.id });
@@ -3527,7 +3566,7 @@ const server = http.createServer(async (req, res) => {
       if (!['allow', 'deny'].includes(decision)) return send(res, 400, { error: 'decision must be allow or deny' });
       const src = agentSources.owner(agentId);
       if (!src?.respondPermission) return send(res, 404, { error: 'not found' });
-      const result = await src.respondPermission(agentId, rid, decision, decision === 'deny' ? String(message || '').slice(0, 500) || undefined : undefined, actor);
+      const result = await src.respondPermission(agentId, rid, decision, decision === 'deny' ? String((who ? ownWords(message) : message) || '').slice(0, 500) || undefined : undefined, actor);
       const asked = inbox.get(`perm:${rid}`);
       if (who && asked?.resolution) inbox.update(asked.id, { resolution: { ...asked.resolution, person: who.id } });
       if (asked?.sessionId) cardPeople.note(asked.sessionId, by, decision === 'allow' ? 'approved' : 'denied', decision === 'allow' ? 'once' : null);
@@ -4285,6 +4324,8 @@ const server = http.createServer(async (req, res) => {
       const agentId = req.method === 'POST' ? String((await readJson(req)).agentId || '').toLowerCase() : m[2];
       const src = agentSources.owner(agentId);
       if (!src) return send(res, 400, { error: 'agentId must be the full id of an agent of a source' });
+      // Attached, it can be read in this chat: only one the person may change where it is now.
+      if (who && req.method === 'POST' && !RULES.change(who, placeOfAgent(agentId) ?? null)) return send(res, 404, { error: 'not found' });
       const attached = (board.data.attached[id] ||= {});
       const detached = (board.data.detached[id] ||= {});
       if (req.method === 'POST') { attached[agentId] = { at: Date.now() }; delete detached[agentId]; src.attach?.(id, agentId); }
@@ -4319,7 +4360,10 @@ const server = http.createServer(async (req, res) => {
 
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/respond$/)) && req.method === 'POST') {
       const id = decodeURIComponent(m[1]);
-      const { promptId, choice, answer, answers } = await readJson(req);
+      const body = await readJson(req);
+      const { promptId, choice } = body;
+      const answer = who ? ownWords(body.answer) : body.answer;
+      const answers = who && Array.isArray(body.answers) ? body.answers.map(ownWords) : body.answers;
       const lv = getLive(id);
       const pr = lv.prompts.get(promptId);
       if (!pr) return send(res, 409, { error: t('promptGone') });
