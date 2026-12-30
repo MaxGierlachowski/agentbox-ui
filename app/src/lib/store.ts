@@ -40,6 +40,8 @@ type State = {
   error: string | null
   sessions: Record<string, Session>
   gateway: boolean
+  voice: Voice
+  speechAvailable: boolean
   preferHostDictation: boolean
   transcription: boolean | null
   live: boolean
@@ -130,6 +132,7 @@ const BLANK = {
   sessions: {},
   gateway: false,
   transcription: null,
+  speechAvailable: false,
   live: false,
   boardArchive: NO_ARCHIVE,
   nextCursor: null,
@@ -167,6 +170,7 @@ const BLANK = {
 let state: State = {
   ...BLANK,
   auth: 'unknown',
+  voice: 'auto',
   preferHostDictation: false,
   accounts: [],
   account: null,
@@ -200,6 +204,23 @@ export function useStore<T>(select: (s: State) => T): T {
   return useSyncExternalStore(subscribe, () => select(state))
 }
 
+export type Voice = 'auto' | 'off' | 'host'
+export const VOICE_KEY = 'hk_read_aloud'
+export function restoreVoice(value: string | null) {
+  set({ voice: value === 'host' || value === 'off' ? value : 'auto' })
+}
+const voiceReady = AsyncStorage.getItem(VOICE_KEY).then(async (value) => {
+  // Keep the explicit host opt-in from the first browser version.
+  if (!value && await AsyncStorage.getItem('hk_car_tts') === '1') return restoreVoice('host')
+  restoreVoice(value)
+}).catch(() => {})
+
+export async function setVoice(voice: Voice) {
+  set({ voice })
+  try { await AsyncStorage.setItem(VOICE_KEY, voice) }
+  catch { toast(t('Diese Einstellung gilt nur bis zum Neuladen.'), 'error') }
+}
+
 export const HOST_DICTATION_KEY = 'hk_host_dictation'
 export function restoreHostDictation(value: string | null) {
   const preferred = value === '1'
@@ -209,28 +230,32 @@ export function restoreHostDictation(value: string | null) {
 }
 const dictationReady = AsyncStorage.getItem(HOST_DICTATION_KEY).then(restoreHostDictation).catch(() => {})
 
-// A status check can enumerate host audio devices. Ask on opening General and once on
-// connection for clients that chose host dictation, never for each composer.
-let transcriptionCheck = 0
-export function checkTranscription() {
+// One retry for transient failures. A later check or an account switch supersedes a pending one.
+const voiceChecks = { speechAvailable: 0, transcription: 0 }
+function checkVoice(field: keyof typeof voiceChecks, path: string) {
   const backend = getBackend()
   if (!backend || !state.gateway) return
-  const check = ++transcriptionCheck
-  const current = () => check === transcriptionCheck && backend === getBackend() && state.gateway
+  const check = ++voiceChecks[field]
+  const current = () => check === voiceChecks[field] && backend === getBackend() && state.gateway
   const probe = async (retry: boolean) => {
     if (!current()) return
     try {
-      const result = await api<{ available: boolean }>('/api/transcribe')
-      if (current()) set({ transcription: result?.available === true })
+      const result = await api<{ available: boolean }>(path)
+      if (current()) set({ [field]: result?.available === true })
     } catch (error) {
       if (!current()) return
       if (retry && (isNetworkError(error) || (error instanceof ApiError && error.status >= 500))) {
         setTimeout(() => probe(false), 1000)
-      } else set({ transcription: false })
+      } else set({ [field]: false })
     }
   }
   probe(true)
 }
+
+export const checkSpeech = () => checkVoice('speechAvailable', '/api/speech')
+// A transcription check can enumerate audio devices. Ask on opening General and once on
+// connection for clients that chose host dictation, never for each composer.
+export const checkTranscription = () => checkVoice('transcription', '/api/transcribe')
 
 export async function setHostDictation(preferHostDictation: boolean) {
   set({ preferHostDictation })
@@ -509,7 +534,7 @@ export async function exitDemo() {
 
 /** What may stay in a browser after signing out: how the app looks, and the accounts of other boxes. Everything else
  *  the app keeps is the box's, so a new key goes unless it is named here. */
-const STAYS = ['hk_car_mode', 'hk_car_tts', HOST_DICTATION_KEY, 'hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hermes-ui.target', 'hermes-ui.accounts']
+const STAYS = ['hk_car_mode', 'hk_car_tts', VOICE_KEY, HOST_DICTATION_KEY, 'hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hermes-ui.target', 'hermes-ui.accounts']
 
 /** Ends this browser's session on the box that serves the page; nothing of the box stays behind in the browser. */
 export async function signOut() {
@@ -533,7 +558,8 @@ export async function unpair() {
 async function start() {
   const t0 = Date.now()
   // The Chat tab's feed with the board: a push or link to one of its chats must know it is one (ADR 0022).
-  await Promise.all([loadSessions(true), loadQuick(true), loadPlaces(), dictationReady])
+  await Promise.all([loadSessions(true), loadQuick(true), loadPlaces(), dictationReady, voiceReady])
+  checkSpeech()
   if (state.preferHostDictation) checkTranscription()
   if (state.showBoardArchived) loadBoardArchive(true)
   mark('sessions')
@@ -1334,7 +1360,8 @@ export function connectEvents() {
       case 'item-chat': upsert(d as Session); break
       case 'gateway': {
         const reconnecting = !state.gateway && d.connected
-        set({ gateway: d.connected, ...(!d.connected && { transcription: null }) })
+        set({ gateway: d.connected, ...(!d.connected && { transcription: null, speechAvailable: false }) })
+        if (reconnecting) checkSpeech()
         if (reconnecting && state.preferHostDictation) checkTranscription()
         break
       }

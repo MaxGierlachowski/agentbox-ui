@@ -31,9 +31,6 @@ function preference(key: string, apply?: (value: boolean) => void) {
 }
 
 const car = preference('hk_car_mode', (value) => document.documentElement.toggleAttribute('data-car', value))
-const host = preference('hk_car_tts')
 export const carMode = car.get
 export const useCarMode = car.useValue
 export const setCarMode = car.set
-export const useHostSpeech = host.useValue
-export const setHostSpeech = host.set

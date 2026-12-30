@@ -1,5 +1,4 @@
-import { useCarMode } from '@/lib/car-mode'
-import { CarNewChat } from '@/components/chat/CarNewChat'
+import { NewChatLayout } from '@/components/chat/CarNewChat'
 import { useEffect, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
@@ -22,7 +21,7 @@ import { t } from '@/lib/i18n'
 
 /** New chat. Also the target of "Share → Agentbox" (text and/or image prefilled). */
 export default function NewChat() {
-  return useCarMode() ? <CarNewChat close={() => router.back()} replace /> : <NewChatScreen />
+  return <NewChatLayout close={() => router.back()} replace><NewChatScreen /></NewChatLayout>
 }
 
 function NewChatScreen() {

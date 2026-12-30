@@ -30,7 +30,7 @@ import { ChatPlace, useChatPlace } from '@/components/chat/ChatPlace'
 import { Ideas } from '@/components/chat/Ideas'
 import { QuickChat } from '@/components/chat/QuickChat'
 import { useCarMode } from '@/lib/car-mode'
-import { CarNewChat } from '../chat/CarNewChat'
+import { NewChatLayout } from '../chat/CarNewChat'
 import { AppHeader } from './AppHeader'
 import { BoardBar, BoardColumns, cardMenu } from './BoardColumns'
 import { LabelPicker } from '@/components/places/Places'
@@ -99,7 +99,6 @@ function NewChatDialog() {
 }
 
 function Overlay() {
-  const car = useCarMode()
   const overlay = useNav((n) => n.overlay)
   if (!overlay) return null
   return (
@@ -118,7 +117,7 @@ function Overlay() {
             }}
           />
         </View>
-      ) : car ? <CarNewChat close={() => setOverlay(null)} /> : <NewChatDialog />}
+      ) : <NewChatLayout close={() => setOverlay(null)}><NewChatDialog /></NewChatLayout>}
     </KeyboardAvoider>
   )
 }

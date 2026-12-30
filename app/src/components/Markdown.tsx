@@ -1,4 +1,4 @@
-import { useCarMode } from '@/lib/car-mode'
+import { usePresentation } from '@/components/ui/presentation'
 import { memo, useMemo, type ReactNode } from 'react'
 import { Platform, ScrollView, Text, View, type TextStyle } from 'react-native'
 import { useColorScheme } from 'nativewind'
@@ -97,10 +97,11 @@ const options = (dark: boolean, body = BODY): useMarkdownHookOptions => {
     },
   }
 }
-const OPTIONS = { light: options(false), dark: options(true) }
-
-const CAR_BODY = { ...SANS, fontSize: 20, lineHeight: 28 }
-const CAR_OPTIONS = { light: options(false, CAR_BODY), dark: options(true, CAR_BODY) }
+const LARGE_BODY = { ...SANS, fontSize: 20, lineHeight: 28 }
+const OPTIONS = {
+  standard: { light: options(false), dark: options(true) },
+  large: { light: options(false, LARGE_BODY), dark: options(true, LARGE_BODY) },
+}
 
 const NO_FILES: FileInfo[] = []
 
@@ -108,7 +109,7 @@ const NO_FILES: FileInfo[] = []
 export const Markdown = memo(function Markdown({ text, files = NO_FILES }: { text: string; files?: FileInfo[] }) {
   const { colorScheme } = useColorScheme()
   const source = useMemo(() => (files.length ? linkFileRefs(text, files.map((f) => f.key)) : text), [text, files])
-  const styles = useCarMode() ? CAR_OPTIONS : OPTIONS
+  const styles = OPTIONS[usePresentation().prose]
   const elements = useMarkdown(source, styles[colorScheme === 'dark' ? 'dark' : 'light'])
   const body = <View>{elements.map((el, i) => <View key={i}>{el}</View>)}</View>
   return files.length ? <MessageFilesContext.Provider value={files}>{body}</MessageFilesContext.Provider> : body

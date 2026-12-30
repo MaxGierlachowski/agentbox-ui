@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Segmented } from '@/components/ui/segmented'
 import { SectionLabel } from '@/components/ui/section-label'
+import { ReadAloud } from '@/components/ReadAloud'
 import { Markdown } from '@/components/Markdown'
 import { Chip } from '@/components/library/parts'
 import { AGENT_STATE, agentBusy, agentStateLabel, backgroundTaskText } from '@/components/status'
@@ -55,7 +56,7 @@ function AgentRow({ a, onPress }: { a: AgentInfo; onPress: () => void }) {
 function ItemView({ it }: { it: AgentItem }) {
   const [open, setOpen] = useState(false)
   if (it.role === 'user') return <View className="items-end"><View className="max-w-[85%] rounded-2xl rounded-br-md bg-muted px-3.5 py-2"><Text selectable className="text-touch">{it.text}</Text></View></View>
-  if (it.role === 'assistant') return <Markdown text={it.text || ''} />
+  if (it.role === 'assistant') return <ReadAloud text={it.text || ''}><Markdown text={it.text || ''} /></ReadAloud>
   if (it.role === 'tool') {
     return (
       <View className="items-start">

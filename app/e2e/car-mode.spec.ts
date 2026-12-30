@@ -1,6 +1,13 @@
 import { fakeSpeech } from './fake-speech'
 import { expect, test, type Page } from '@playwright/test'
 
+async function localVoice(page: Page) {
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class {} })
+    Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [{ lang: 'de', localService: true }] } })
+  })
+}
+
 const display = { width: 773, height: 601 }
 const desktop = { width: 1440, height: 900 }
 const shots = process.env.SHOTS_DIR
@@ -12,6 +19,7 @@ for (const viewport of [display, desktop]) {
   test.describe('browser at ' + viewport.width, () => {
     test.use({ viewport, locale: 'en-US' })
     test('appearance switches in place and the browser remembers the choice', async ({ page }) => {
+      await localVoice(page)
       await page.goto('/demo?settings=general')
       const toggle = page.getByTestId('car-mode')
       await expect(toggle).toHaveAttribute('aria-checked', 'false')
@@ -19,7 +27,7 @@ for (const viewport of [display, desktop]) {
       await expect(toggle).toHaveAttribute('aria-checked', 'true')
       await expect(page.getByRole('tab', { name: 'Browser first' })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('tab', { name: 'Always Agentbox' })).toBeVisible()
-      await expect(page.getByRole('switch', { name: 'Read aloud with Agentbox' })).toHaveAttribute('aria-checked', 'false')
+      await expect(page.getByRole('tab', { name: 'Local', exact: true })).toHaveAttribute('aria-selected', 'true')
       await page.goto('/demo?places=1')
       await expect(page.getByRole('tab', { name: /^Waiting/ })).toHaveAttribute('aria-selected', 'true')
       await capture(page, 'board')
@@ -128,14 +136,15 @@ test('switching modes keeps an ordinary desktop draft', async ({ page }) => {
 test('voice settings persist and always using Agentbox skips a working browser recognizer', async ({ page }) => {
   await page.setViewportSize(display)
   await fakeSpeech(page, 'works')
+  await localVoice(page)
   await page.goto('/demo?settings=general')
   await page.getByTestId('car-mode').click()
   await page.getByRole('tab', { name: 'Immer Agentbox' }).click()
-  await page.getByTestId('host-speech').click()
+  await page.getByTestId('setting-read-aloud').getByRole('tab', { name: 'Aus' }).click()
   await page.goto('/demo?settings=general')
-  await expect(page.getByTestId('host-speech')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByTestId('local-speech')).toHaveAttribute('aria-selected', 'false')
   await expect(page.getByRole('tab', { name: 'Immer Agentbox' })).toHaveAttribute('aria-selected', 'true')
-  await page.getByTestId('host-speech').scrollIntoViewIfNeeded()
+  await page.getByTestId('local-speech').scrollIntoViewIfNeeded()
   await capture(page, 'voice-settings')
   await page.goto('/demo')
   await page.getByRole('button', { name: 'Neuer Chat', exact: true }).click()

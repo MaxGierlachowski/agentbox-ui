@@ -4,7 +4,7 @@
 // in the default browser (desktop shell). Keyboard shortcuts and native menu actions are handled by
 // DesktopHome, where the state they act on lives.
 import { useEffect, type ReactNode } from 'react'
-import { badgeCount, HOST_DICTATION_KEY, restoreHostDictation, setTab, useStore } from '@/lib/store'
+import { badgeCount, HOST_DICTATION_KEY, restoreHostDictation, restoreVoice, VOICE_KEY, setTab, useStore } from '@/lib/store'
 import { interceptExternalLinks, isDesktop, onShellEvent, setBadge } from '@/lib/desktop'
 import { startUpdateChecks } from '@/lib/desktop-update'
 import { setupNotifications } from '@/lib/notify'
@@ -93,7 +93,9 @@ export function PlatformShell({ children }: { children: ReactNode }) {
   const auth = useStore((s) => s.auth)
   useEffect(() => {
     const changed = (event: StorageEvent) => {
-      if (event.storageArea === localStorage && (event.key === HOST_DICTATION_KEY || event.key === null)) restoreHostDictation(event.newValue)
+      if (event.storageArea !== localStorage) return
+      if (event.key === HOST_DICTATION_KEY || event.key === null) restoreHostDictation(event.newValue)
+      if (event.key === VOICE_KEY || event.key === null) restoreVoice(event.newValue)
     }
     window.addEventListener('storage', changed)
     return () => window.removeEventListener('storage', changed)

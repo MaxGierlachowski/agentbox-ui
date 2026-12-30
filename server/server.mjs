@@ -3835,6 +3835,19 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { session: card, ...page });
     }
 
+    // Discover the Hermes route without synthesizing a sample or sending any message text.
+    if (p === '/api/speech' && req.method === 'GET') {
+      if (toolToken || foreignOrigin(req, auth)) return send(res, 403, { error: 'forbidden' });
+      try {
+        const response = await gateway.request('OPTIONS', '/api/audio/speak', undefined, AbortSignal.timeout(5000));
+        await response.body?.cancel();
+        if (response.status < 500) return send(res, 200, { available: /\bPOST\b/.test(response.headers.get('allow') ?? '') });
+      } catch {
+        if (!gateway.connected) return send(res, 200, { available: false });
+      }
+      return send(res, 503, { error: 'speech status unavailable' });
+    }
+
     // Resolve a saved, visible reply through the same session and projection as the transcript.
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/speech$/)) && req.method === 'POST') {
       if (toolToken || foreignOrigin(req, auth)) return send(res, 403, { error: 'forbidden' });

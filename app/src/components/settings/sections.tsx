@@ -16,8 +16,9 @@ import { PermissionNotice } from '@/components/PermissionNotice'
 import { getBackend, libraryInfo, type ConnectionPath } from '@/lib/connection'
 import { registerRemotePush, setupNotifications, testNotification } from '@/lib/notify'
 import { keepAliveMode, setKeepAliveMode, type KeepAliveMode } from '@/lib/keepalive'
-import { checkTranscription, exitDemo, getState, setHostDictation, setPrefs, unpair, useStore } from '@/lib/store'
-import { setCarMode, setHostSpeech, useCarMode, useHostSpeech } from '@/lib/car-mode'
+import { checkSpeech, checkTranscription, exitDemo, getState, setHostDictation, setVoice, type Voice, setPrefs, unpair, useStore } from '@/lib/store'
+import { useLocalLanguages } from '@/lib/read-aloud'
+import { setCarMode, useCarMode } from '@/lib/car-mode'
 import { toast } from '@/lib/store'
 import { applyTheme } from '@/lib/theme-mode'
 import { confirm } from '@/lib/confirm'
@@ -128,11 +129,18 @@ type Theme = 'system' | 'light' | 'dark'
 
 function GeneralSection() {
   const car = useCarMode()
-  const host = useHostSpeech()
+  const voice = useStore((state) => state.voice)
+  const local = useLocalLanguages().split(' ').some((language) => language === 'de' || language === 'en')
+  const host = useStore((state) => state.gateway && state.speechAvailable)
+  const voices: { id: Voice; label: string; testID?: string }[] = [{ id: 'off', label: t('Aus') }]
+  if (local) voices.push({ id: 'auto', label: host ? t('Zuerst lokal') : t('Lokal'), testID: 'local-speech' })
+  else if (host) voices.push({ id: 'auto', label: t('Nachfragen') })
+  if (host) voices.push({ id: 'host', label: 'Agentbox', testID: 'host-speech' })
+  const selected = voice === 'host' && !host ? 'auto' : voice
   const gateway = useStore((state) => state.gateway)
   const transcription = useStore((state) => state.transcription)
   const hostDictation = useStore((state) => state.preferHostDictation)
-  useEffect(() => { if (gateway) checkTranscription() }, [gateway])
+  useEffect(() => { if (gateway) { checkTranscription(); checkSpeech() } }, [gateway])
   const canTranscribe = gateway && transcription === true
   const unavailable = hostDictation && (!gateway || transcription === false)
   const browser = Platform.OS === 'web' && !isDesktop
@@ -166,7 +174,7 @@ function GeneralSection() {
         )}
         <InstallRow />
       </SettingsGroup>
-      {(car || canTranscribe || unavailable) && <SettingsGroup title={t('Sprachein- und -ausgabe')}>
+      {(local || host || canTranscribe || unavailable) && <SettingsGroup title={t('Sprachein- und -ausgabe')}>
         {canTranscribe && <SettingRow label={t('Diktat')} stack description={t('Bei Ausfällen übernimmt die Agentbox. „Immer Agentbox“ nutzt sofort den dort eingerichteten Dienst. Je nach Dienst erhält ein Cloud-Anbieter die Aufnahme.')}>
           <Segmented fit value={hostDictation ? 'host' : 'device'}
             options={[{ id: 'device', label: browser ? t('Zuerst Browser') : t('Zuerst Gerät') }, { id: 'host', label: t('Immer Agentbox') }]}
@@ -175,8 +183,9 @@ function GeneralSection() {
         {unavailable && <SettingRow label={t('Diktat')} stack description={t('Die Agentbox kann gerade nicht transkribieren.')}>
           <Button variant="outline" onPress={() => setHostDictation(false)}><Text>{browser ? t('Browser verwenden') : t('Gerät verwenden')}</Text></Button>
         </SettingRow>}
-        {car && <SettingRow label={t('Mit der Agentbox vorlesen')} description={t('Je nach Einstellung erhält ein Cloud-Dienst den Text. Ist die Stimme nicht verfügbar, liest der Browser lokal vor.')}>
-          <Switch testID="host-speech" value={host} onValueChange={(next) => save(setHostSpeech(next))} />
+        {(local || host) && <SettingRow label={t('Vorlesen')} stack testID="setting-read-aloud"
+          description={host ? t('Je nach Einstellung der Agentbox erhält ein Cloud-Dienst den Text.') : t('Die Stimme auf diesem Gerät liest Antworten vor.')}>
+          <Segmented fit value={selected} options={voices} onChange={setVoice} />
         </SettingRow>}
       </SettingsGroup>}
     </>

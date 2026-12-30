@@ -14,11 +14,18 @@ Open More in the header for other tabs, projects and filters. In New chat, tap D
 review the message and tap Send. More holds the model, label and draft switch. If transcription
 fails, retry it, discard the recording or explicitly send it as audio.
 
-Read aloud plays one finished reply. Tap again to stop. Switching to another reply, starting
-the microphone or hiding the page stops playback. Everyone nearby may hear the reply.
-The browser uses a matching local voice by default. To use the voice configured in Hermes,
-turn on **Read aloud with Agentbox** under Settings → General → Voice while Car mode is on.
-[Check the provider](configuration.md#voice) before enabling it. A cloud service may receive the text.
+### Read aloud
+
+Tap the speaker below a finished assistant reply to hear it. In Car mode, use the larger
+**Read aloud** button. It sits above long replies. Tap again to stop. Choosing another reply,
+starting dictation or leaving the app stops playback. Everyone nearby may hear the reply.
+
+Settings → General → Voice shows the available choices even when Car mode is off.
+Web and desktop use a matching local voice by default. If none speaks the reply's language,
+**Local first** asks before using the [voice configured in Hermes](configuration.md#voice).
+On phones and in browsers without local voices, **Ask first** prompts for each reply.
+Choose **Agentbox** to prefer the configured voice. A cloud service may receive the text. Choose **Off** to hide playback controls. Replies without readable text or a
+compatible voice have no speaker.
 
 ### Dictation
 

@@ -134,7 +134,9 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ path: file, mime_type: j.data_url.slice(5, j.data_url.indexOf(';')) }));
     }
-    if (req.url === '/api/audio/speak' && speak) return speak(JSON.parse(body), req, res);
+    if (req.url === '/api/audio/speak' && speak) {
+      return speak(body ? JSON.parse(body) : undefined, req, res);
+    }
     // Speech to text: the audio's text is its own content ("silence" fails like a Hermes without STT).
     if (req.url === '/api/audio/transcribe') {
       const j = JSON.parse(body);

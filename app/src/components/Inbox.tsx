@@ -21,7 +21,7 @@ import { PendingPrompt, useRequests } from './PendingPrompt'
 import { WriteCard } from './WriteRequests'
 import { useWriteRequests } from '@/lib/write-requests'
 import { Heute } from './Heute'
-import { useCarMode } from '@/lib/car-mode'
+import { usePresentation } from '@/components/ui/presentation'
 import { useCarOffline, askAgain, focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setInboxView, setTab, sourceLabel, useStore } from '@/lib/store'
 import { openExternal } from '@/lib/desktop'
 import { lang, relTime, t } from '@/lib/i18n'
@@ -56,7 +56,7 @@ function OpenHeader({ source, title, sub, at, sessionId }: { source: 'hermes' | 
 
 /** A permission an agent of a plugin's source waits for (e.g. a tool call), answered here or only in its own app. */
 function AgentPermissionCard({ item }: { item: Extract<OpenItem, { source: 'agent' }> }) {
-  const car = useCarMode()
+  const layout = usePresentation()
   const [sending, setBusy] = useState(false)
   const busy = useCarOffline() || sending
   const [denying, setDenying] = useState(false)
@@ -69,7 +69,7 @@ function AgentPermissionCard({ item }: { item: Extract<OpenItem, { source: 'agen
     if (!ok) setBusy(false)
   }
   return (
-    <View className={cn('gap-2 rounded-lg border border-warning/40 bg-warning/5 p-3', !car && 'border-l-[3px] border-l-warning')}>
+    <View className={cn('gap-2', layout.warning)}>
       <View className="flex-row items-center gap-1.5">
         <Icon as={ShieldAlert} size={14} tone="warning-foreground" />
         <Text className="flex-1 text-xs font-semibold uppercase tracking-wide text-warning-foreground" numberOfLines={1}>{item.providerLabel ? t('{label}-Freigabe', { label: item.providerLabel }) : t('Agent-Freigabe')}</Text>

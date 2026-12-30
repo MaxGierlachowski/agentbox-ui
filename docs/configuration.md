@@ -215,13 +215,17 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.hermes-ui.plis
 
 ## Voice
 
-**Read aloud with Agentbox** uses the provider and voice configured under `tts` in Hermes.
-The backend uses its existing gateway connection, with no extra executable or credentials.
-The browser requests one excerpt of a saved assistant reply at a time and may fetch the
-next excerpt during playback. The backend checks access, looks up the text, skips code
-and link destinations, and sends the excerpt to `POST /api/audio/speak`. It returns
-the decoded audio with caching disabled. If the host cannot supply the first excerpt,
-the browser tries a matching local voice. A backend without Hermes can use browser speech.
+Under Settings → General → Voice → **Read aloud**, choose **Agentbox** to use the provider
+and voice configured under `tts` in Hermes. No extra executable or credentials are needed.
+The backend checks for the speech route over the existing gateway connection without sending
+text. This checks route support only. Provider setup and audio compatibility are tested on playback.
+
+For each excerpt the app requests a saved assistant reply by message ID and excerpt number.
+The backend checks access, looks up the text, skips code and link destinations, and sends
+the excerpt to `POST /api/audio/speak`. It returns the decoded audio with caching disabled.
+Web and desktop may fetch one excerpt ahead. If the first one cannot play, the app tries a
+matching local browser voice. The phone app plays one temporary audio file at a time and
+deletes it on completion or stop. Without Hermes, only local browser voices are available.
 
 **Always Agentbox** uses the speech-to-text service configured in Hermes, such as Whisper.
 The backend checks `stt_available` through the gateway before offering this choice.

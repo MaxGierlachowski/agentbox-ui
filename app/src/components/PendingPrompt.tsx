@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
+import { usePresentation } from './ui/presentation'
 import { useCarMode } from '@/lib/car-mode'
 import { respond, useCarOffline } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -54,9 +55,9 @@ function Countdown({ p }: { p: P }) {
 }
 
 function Shell({ p, children }: { p: P; children: React.ReactNode }) {
-  const car = useCarMode()
+  const layout = usePresentation()
   return (
-    <View className={cn('rounded-lg border border-warning/40 bg-warning/5 p-3', !car && 'border-l-[3px] border-l-warning', D ? 'gap-2.5' : 'gap-3')}>
+    <View className={cn(layout.warning, D ? 'gap-2.5' : 'gap-3')}>
       <View className="flex-row items-center gap-1.5">
         <Icon as={p.kind === 'approval' ? ShieldAlert : CircleHelp} size={14} tone="warning-foreground" />
         <Text className="text-xs font-semibold uppercase tracking-wide text-warning-foreground">{p.kind === 'approval' ? t('Freigabe nötig') : t('Rückfrage von Ace')}</Text>

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { usePresentation } from '../ui/presentation'
+import { useState, type ReactNode } from 'react'
 import { ScrollView, View } from 'react-native'
 import { Ellipsis, X } from 'lucide-react-native'
 import { DEFAULT_MODEL, decodeChoice } from '@/lib/models'
@@ -17,7 +18,13 @@ import { LabelPicker } from '../places/Places'
 import { ChatPlace, useChatPlace } from './ChatPlace'
 import { Ideas } from './Ideas'
 
-export function CarNewChat({ close, replace = false }: { close: () => void; replace?: boolean }) {
+type NewChatProps = { close: () => void; replace?: boolean }
+
+export function NewChatLayout({ children, ...props }: NewChatProps & { children: ReactNode }) {
+  return usePresentation().voiceFirst ? <CarNewChat {...props} /> : <>{children}</>
+}
+
+function CarNewChat({ close, replace = false }: NewChatProps) {
   const [initial, setInitial] = useState(() => ({ text: takeSharedDraft()?.text }))
   const [model, setModel] = useState(DEFAULT_MODEL)
   const [draft, setDraft] = useState(false)

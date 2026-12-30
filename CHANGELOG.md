@@ -7,8 +7,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-- Web: Car mode enlarges the app in this browser. Dictate and review a new chat before sending,
-  or read a reply aloud with a local browser voice or the voice configured in Hermes.
+- Car mode enlarges the web app. Dictate and review a new chat before sending.
+- Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
+  under Settings → General → Voice. Car mode has a larger Read aloud button.
+
 - Settings → General → Voice lets you use the transcription service configured in Hermes
   for every dictation. The device or browser still goes first by default.
 

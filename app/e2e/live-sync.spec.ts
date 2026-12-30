@@ -234,6 +234,7 @@ test('host playback uses one player and recovers from a blocked first play', asy
     }
     Object.defineProperty(window, 'Audio', { value: Player })
   })
+  await page.route('**/api/speech', (route) => route.fulfill({ json: { available: true } }))
   const server = await liveBoard(page)
   await page.route('**/api/sessions/s1', (route) => route.fulfill({ json: {
     session: { id: 's1', title: server.title, column: 'waiting', pending: [], source: 'kanban', agents: [] },
@@ -345,6 +346,7 @@ test('read aloud keeps text local by default and falls back when host speech is 
       cancel: () => {},
     } })
   })
+  await page.route('**/api/speech', (route) => route.fulfill({ json: { available: true } }))
   const server = await liveBoard(page)
   await page.route('**/api/sessions/s1', (route) => route.fulfill({ json: {
     session: { id: 's1', title: server.title, column: 'waiting', pending: [], source: 'kanban', agents: [] },
@@ -359,8 +361,14 @@ test('read aloud keeps text local by default and falls back when host speech is 
     await page.getByText(server.title).first().click()
     await page.getByText('Vorlesen', { exact: true }).click()
   }
-  await read()
-  await expect(page.getByText('Keine Stimme verfügbar')).toBeVisible()
+  await page.getByText(server.title).first().click()
+  await expect(page.getByText('Der Bericht ist fertig.')).toBeVisible()
+  const dialog = page.waitForEvent('dialog')
+  const click = page.getByRole('button', { name: 'Vorlesen', exact: true }).click()
+  const question = await dialog
+  expect(question.message()).toContain('Cloud')
+  await question.dismiss()
+  await click
   expect(attempts).toBe(0)
   await page.evaluate(() => localStorage.setItem('hk_car_tts', '1'))
   await page.goto(backend!.origin)
@@ -404,7 +412,7 @@ test('always using Agentbox never starts browser recognition during a slow statu
 
 test('dictation recovers from a temporary provider status failure', async ({ page }) => {
   let checks = 0
-  await page.route('**/api/transcribe', (route) => ++checks === 1
+  await page.route('**/api/transcribe', (route) => ++checks === 1 && transient
     ? route.fulfill({ status: 503 })
     : route.fulfill({ json: { available: true } }))
   await liveBoard(page)
@@ -413,3 +421,76 @@ test('dictation recovers from a temporary provider status failure', async ({ pag
   await expect(page.getByRole('tab', { name: 'Immer Agentbox' })).toBeVisible()
   expect(checks).toBe(2)
 })
+
+test('finished answers show a speaker without hover and hide it when local voices disappear', async ({ page }) => {
+  await page.addInitScript(() => {
+    const engine = Object.assign(new EventTarget(), {
+      getVoices: () => [{ lang: 'de-DE', localService: !document.documentElement.hasAttribute('data-muted') }],
+      speak: () => { document.title = 'playing' }, cancel: () => { document.title = 'stopped' },
+    })
+    Object.defineProperty(window, 'speechSynthesis', { value: engine })
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class {} })
+  })
+  const server = await liveBoard(page)
+  await page.route('**/api/sessions/s1', (route) => route.fulfill({ json: {
+    session: { id: 's1', title: server.title, column: 'waiting', pending: [], source: 'kanban', agents: [] },
+    messages: [
+      { id: 1, role: 'user', text: 'Prüfen' },
+      { id: 2, role: 'assistant', text: 'Der Bericht ist fertig.' },
+      { id: 3, role: 'assistant', text: 'Die Tabelle ist fertig.' },
+      { id: 4, role: 'assistant', text: 'Noch in Arbeit', live: true },
+    ],
+  } }))
+  await page.getByText(server.title).first().click()
+  await page.mouse.move(0, 0)
+  const read = page.getByRole('button', { name: 'Vorlesen', exact: true })
+  await expect(read).toHaveCount(2)
+  await expect(read.first()).toHaveCSS('opacity', '1')
+  await expect(read.first()).toHaveText('')
+  await read.first().click()
+  await expect(page).toHaveTitle('playing')
+  await page.getByRole('button', { name: 'Vorlesen stoppen' }).click()
+  await expect(page).toHaveTitle('stopped')
+  await page.evaluate(() => {
+    document.documentElement.setAttribute('data-muted', '')
+    speechSynthesis.dispatchEvent(new Event('voiceschanged'))
+  })
+  await expect(read).toHaveCount(0)
+})
+
+test('host playback is selectable outside car mode without a browser voice', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'speechSynthesis', { value: undefined }))
+  await page.route('**/api/speech', (route) => route.fulfill({ json: { available: true } }))
+  await liveBoard(page)
+  await page.getByTestId('header-settings').click()
+  await page.getByTestId('settings-nav-general').click()
+  const toggle = page.getByTestId('host-speech')
+  await expect(toggle).toHaveAttribute('aria-selected', 'false')
+  await toggle.click()
+  await page.reload()
+  await expect(toggle).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByTestId('car-mode')).toHaveAttribute('aria-checked', 'false')
+})
+
+for (const transient of [true, false]) {
+  test('read aloud asks before using a different language on the host' + (transient ? ' after retrying a failed check' : ''), async ({ page }) => {
+    let checks = 0
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class {} })
+      Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [{ lang: 'de', localService: true }] } })
+    })
+    await page.route('**/api/speech', (route) => ++checks === 1 && transient
+      ? route.fulfill({ status: 503 }) : route.fulfill({ json: { available: true } }))
+    const server = await liveBoard(page)
+    await page.route('**/api/sessions/s1', (route) => route.fulfill({ json: {
+      session: { id: 's1', title: server.title, column: 'waiting', pending: [], source: 'kanban', agents: [] },
+      messages: [{ id: 1, role: 'assistant', text: 'The report is ready.' }],
+    } }))
+    await page.getByText(server.title).first().click()
+    await expect.poll(() => checks).toBe(transient ? 2 : 1)
+    const question = page.waitForEvent('dialog')
+    const click = page.getByRole('button', { name: 'Vorlesen', exact: true }).click()
+    await (await question).dismiss()
+    await click
+  })
+}

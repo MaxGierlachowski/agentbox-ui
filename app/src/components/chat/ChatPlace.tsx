@@ -1,6 +1,6 @@
 // Where a new chat goes and who takes it: its project and its assistant, always in sight and to change (new-chat
 // dialog and screen). Another assistant than Ace is a label with that bot (ADR 0038): Ace reads the task and hands it over.
-import { useCarMode } from '@/lib/car-mode'
+import { usePresentation } from '@/components/ui/presentation'
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Animated, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Bot, ChevronDown, FolderKanban } from 'lucide-react-native'
@@ -62,7 +62,7 @@ export function useChatPlace() {
 type Option = { id: string; text: string; detail?: string }
 
 export function ChatPlace({ place, wide, disabled }: { place: ReturnType<typeof useChatPlace>; wide: boolean; disabled?: boolean }) {
-  const car = useCarMode()
+  const layout = usePresentation()
   const { width } = useWindowDimensions()
   const { places, project, bot } = place
   // An older backend has one board and one assistant.
@@ -72,7 +72,7 @@ export function ChatPlace({ place, wide, disabled }: { place: ReturnType<typeof 
   const bots = ['error', 'other-backend'].includes(places.handoff.status) ? [] : places.profiles
   const assistants = [{ id: '', text: 'Ace', detail: t('Der Assistent, mit dem du sprichst') }, ...bots.map((name) => ({ id: name, text: name, detail: t('Ace gibt die Aufgabe weiter') }))]
   return (
-    <View className={cn('flex-row', car ? width < 720 ? 'flex-col gap-2' : 'gap-2' : wide ? 'flex-wrap gap-x-4 gap-y-2' : 'gap-3')}>
+    <View className={cn('flex-row', layout.placeRow(width, wide))}>
       <Pick disabled={disabled} label={t('Projekt')} icon={FolderKanban} options={projects} value={project} onChange={place.pickProject} wide={wide} hits={place.hits} testID="chat-project" />
       <Pick disabled={disabled} label={t('Assistent')} icon={Bot} options={assistants} value={bot ?? ''} onChange={(id) => place.pickBot(id || null)} wide={wide} testID="chat-assistant" />
     </View>
@@ -81,7 +81,7 @@ export function ChatPlace({ place, wide, disabled }: { place: ReturnType<typeof 
 
 /** A label and a button that shows the choice; it opens a menu (wide) or a sheet (phone). `hits`: lights up when it grows. */
 function Pick({ disabled, label, icon, options, value, onChange, wide, hits = 0, testID }: { disabled?: boolean; label: string; icon: typeof Bot; options: Option[]; value: string; onChange: (id: string) => void; wide: boolean; hits?: number; testID: string }) {
-  const car = useCarMode()
+  const layout = usePresentation()
   const trigger = useRef<ComponentRef<typeof Button>>(null)
   const [sheet, setSheet] = useState(false)
   const { height, width } = useWindowDimensions()
@@ -97,12 +97,12 @@ function Pick({ disabled, label, icon, options, value, onChange, wide, hits = 0,
     trigger.current?.measureInWindow((x, y, w, h) => openMenu(options.map((o) => ({ ...o, checked: o.id === value })), { x, y: y + h + 4, width: Math.max(w, 260) }, onChange))
   }
   return (
-    <View className={car && width < 720 ? 'min-w-0' : wide ? 'min-w-0 flex-row items-center gap-2' : 'min-w-0 flex-1 gap-1'}>
-      {!car && <Text className="text-xs text-muted-foreground">{label}</Text>}
+    <View className={width < layout.stackPlacesBelow ? 'min-w-0' : wide ? 'min-w-0 flex-row items-center gap-2' : 'min-w-0 flex-1 gap-1'}>
+      {layout.placeLabel === 'text' && <Text className="text-xs text-muted-foreground">{label}</Text>}
       <View className="min-w-0 shrink">
         <Button disabled={disabled} ref={trigger} variant="outline" size="sm" onPress={open} accessibilityRole="combobox" aria-expanded={sheet} accessibilityLabel={`${label}: ${text}`} className={cn('justify-between', wide && 'max-w-48')} testID={testID}>
-          {car && <Icon as={icon} />}
-          <Text className={car ? 'flex-1' : 'shrink'} numberOfLines={1}>{text}</Text>
+          {layout.placeLabel === 'icon' && <Icon as={icon} />}
+          <Text className={layout.placeLabel === 'icon' ? 'flex-1' : 'shrink'} numberOfLines={1}>{text}</Text>
           <Icon as={ChevronDown} size={14} tone="muted-foreground" />
         </Button>
         <Animated.View pointerEvents="none" className="absolute inset-0 rounded-lg border border-primary bg-primary/30" style={{ opacity: glow }} />

@@ -1,9 +1,24 @@
+import { useSyncExternalStore } from 'react'
+import { speechPath, speechRequest, type Playback, type Reading } from './speech-audio'
 import { getBackend } from './connection'
 
-export type Playback = 'idle' | 'loading' | 'playing' | 'blocked' | 'retry' | 'unavailable'
-type Reading = { cancel: () => void; resume?: () => void }
+function languages() {
+  try {
+    if (typeof SpeechSynthesisUtterance === 'undefined') return ''
+    return window.speechSynthesis?.getVoices().filter((voice) => voice.localService)
+      .map((voice) => voice.lang.toLowerCase().split(/[-_]/)[0]).join(' ') ?? ''
+  } catch { return '' }
+}
+function subscribe(listener: () => void) {
+  const engine = window.speechSynthesis
+  engine?.addEventListener?.('voiceschanged', listener)
+  return () => engine?.removeEventListener?.('voiceschanged', listener)
+}
+export const useLocalLanguages = () => useSyncExternalStore(subscribe, languages, () => '')
+
 let active: Reading | undefined
 export function stopReading() { active?.cancel() }
+export const suspendReading = stopReading
 
 export function readAnswer(session: string, message: number | undefined, parts: string[], language: string, host: boolean, update: (state: Playback) => void) {
   stopReading()
@@ -49,9 +64,7 @@ export function readAnswer(session: string, message: number | undefined, parts: 
   }
   async function fetchChunk(chunk: number): Promise<Blob | 'unavailable' | 'retry'> {
     try {
-      const response = await backend?.fetch('/api/sessions/' + encodeURIComponent(session) + '/speech', {
-        method: 'POST', json: { message, chunk }, signal, timeoutMs: 120_000,
-      })
+      const response = message && backend ? await backend.fetch(speechPath(session), speechRequest(message, chunk, signal)) : null
       if (!response?.ok || !response.blob) {
         response?.cancel()
         return !response || [404, 503].includes(response.status) ? 'unavailable' : 'retry'

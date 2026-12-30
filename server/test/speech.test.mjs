@@ -19,6 +19,7 @@ test('speech requires a signed-in reader, a saved assistant message and an exist
     assert.equal((await request(2, -1)).status, 400);
     assert.equal((await request(2, 1)).status, 404);
     assert.equal((await request(2, 0)).status, 503);
+    assert.deepEqual(await (await fetch(server.base + '/api/speech', { headers: { Authorization: 'Bearer ' + token } })).json(), { available: false });
   } finally { await server.stop(); }
 });
 
@@ -35,6 +36,10 @@ test('the gateway gets only the selected prose and chooses the voice and format'
     home: (dir) => {
       started = fakeGateway(path.join(dir, 'hermes'), {
         speak: (body, req, res) => {
+          if (req.method === 'OPTIONS') {
+            res.writeHead(status >= 500 ? status : 405, { Allow: 'POST' });
+            return res.end();
+          }
           calls.push({ body, method: req.method, ticket: !!req.headers['x-hermes-gateway-ticket'] });
           res.writeHead(status);
           res.end(JSON.stringify(result));
@@ -47,6 +52,9 @@ test('the gateway gets only the selected prose and chooses the voice and format'
   const request = () => fetch(server.base + '/api/sessions/report/speech', {
     method: 'POST', headers, body: JSON.stringify({ message: 2, chunk: 1, language: 'de', text: 'Ignored', voice: 'ignored' }),
   });
+  const capability = await fetch(server.base + '/api/speech', { headers });
+  assert.deepEqual(await capability.json(), { available: true });
+  assert.equal(calls.length, 0);
   const response = await request();
   assert.equal(response.status, 200);
   assert.deepEqual(calls, [{ body: { text: 'Open the summary.' }, method: 'POST', ticket: true }]);
@@ -58,6 +66,7 @@ test('the gateway gets only the selected prose and chooses the voice and format'
     { data_url: 'data:audio/wav;base64,!bad' }, { data_url: 'data:audio/mpeg;base64,' + 'A'.repeat(2_800_000) },
   ]) assert.equal((await request()).status, 502);
   status = 500;
+  assert.equal((await fetch(server.base + '/api/speech', { headers })).status, 503);
   result = { error: 'provider details' };
   const error = await request();
   assert.equal(error.status, 502);

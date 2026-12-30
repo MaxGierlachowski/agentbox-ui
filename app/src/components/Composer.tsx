@@ -1,5 +1,5 @@
-import { useCarMode } from '@/lib/car-mode'
-import { stopReading } from '@/lib/read-aloud'
+import { usePresentation } from '@/components/ui/presentation'
+import { stopReading, suspendReading } from '@/lib/read-aloud'
 import { Button } from './ui/button'
 import { useEffect, useInsertionEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
@@ -85,7 +85,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const [files, setFiles] = useState<PickedFile[]>([])
   // Phones: "attach" asks photo or file (a sheet); the desktop opens one file dialog for both.
   const [attachSheet, setAttachSheet] = useState(false)
-  const car = useCarMode()
+  const layout = usePresentation()
   const offline = useCarOffline()
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const beforeTake = useRef('')
@@ -106,6 +106,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // Otherwise Hermes' own speech to text fills the field (lib/hermes-dictation.ts).
   const live = useHermesDictation(rec, !!newChat)
   const listening = dictation.listening || live.phase === 'listening'
+  useEffect(() => { if (listening) return suspendReading() }, [listening])
   const processing = finishing || live.phase === 'finishing'
   const locked = !!newChat && (starting || listening || processing || busy || !!failedTake)
   const lockOptions = newChat?.setLocked
@@ -174,8 +175,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       if (failed && newChat) { setFailedTake(failed.audio); return }
       if (failed) {
         const notice = () => toast(`${t('Transkription nicht verfügbar, als Sprachnachricht gesendet')}: ${errText(failed.error)}`, 'error')
-        if (!car) notice()
-        if (await send(failed.audio, secs) && car) notice()
+        if (!layout.voiceFirst) notice()
+        if (await send(failed.audio, secs) && layout.voiceFirst) notice()
       }
       return
     }
@@ -404,7 +405,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   }
 
   // Desktop: the web UI's prompt box (field and actions in one bordered box, ring on focus, hint below).
-  if (isWebDesktop && !car) {
+  if (layout.compact) {
     return (
       <View ref={box} className="gap-1.5 px-3 pb-2 pt-2">
         {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
@@ -442,7 +443,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       {attachChoice}
       {thumbs}
       {voiceRow}
-      <View {...({ dataSet: { hkBox: '' } } as object)} className={cn('flex-row items-end rounded-[25px] border border-input bg-card', car && 'gap-2')}>
+      <View {...({ dataSet: { hkBox: '' } } as object)} className={cn('flex-row items-end rounded-[25px] border border-input bg-card', layout.composerGap)}>
         {attach}
         <TextInput
           value={text}
@@ -452,7 +453,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           placeholderTextColor={c['muted-foreground']}
           multiline
           {...WEB_ROWS}
-          autoFocus={autoFocus && !car}
+          autoFocus={autoFocus && layout.autoFocus}
           className="max-h-40 min-h-12 flex-1 py-3 text-touch text-foreground web:font-sans"
           textAlignVertical="center"
         />
