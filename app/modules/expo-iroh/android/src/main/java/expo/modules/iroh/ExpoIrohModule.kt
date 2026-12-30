@@ -69,9 +69,9 @@ class ExpoIrohModule : Module() {
     Function("libraryInfo") { libraryInfo() }
 
     /** Creates the endpoint once; later calls return the existing one (same identity). */
-    AsyncFunction("create") Coroutine { relayUrl: String?, secretKey: String? ->
+    AsyncFunction("create") Coroutine { relayUrl: String?, relayToken: String?, secretKey: String? ->
       clientLock.withLock {
-        val c = client ?: iroh { IrohClient.create(relayUrl?.ifEmpty { null }, null, secretKey?.ifEmpty { null }) }.also { client = it }
+        val c = client ?: iroh { IrohClient.create(relayUrl?.ifEmpty { null }, relayToken?.ifEmpty { null }, secretKey?.ifEmpty { null }) }.also { client = it }
         mapOf("endpointId" to c.endpointId(), "secretKey" to c.secretKey())
       }
     }

@@ -14,7 +14,7 @@ import { nativeDeviceName } from './device-name'
 
 /** Where the backend is. Native apps only reach it over iroh. */
 /** base: path prefix of the backend behind a reverse proxy (e.g. /hermes on an agentbox), see connection.ts. */
-export type Target = { kind?: 'iroh'; endpointId: string; relayUrl?: string; base?: string } | { kind: 'http'; baseUrl: string; token: string } | { kind: 'origin' }
+export type Target = { kind?: 'iroh'; endpointId: string; relayUrl?: string; relayToken?: string; base?: string } | { kind: 'http'; baseUrl: string; token: string } | { kind: 'origin' }
 /** Only the web build can be served by a backend (transport.web.ts). */
 export const pageConfig = null as import('./page-config').PageConfig | null
 
@@ -40,13 +40,19 @@ export async function loadAccounts(): Promise<Account[]> {
 }
 export const saveAccounts = (accounts: Account[]) => SecureStore.setItemAsync(ACCOUNTS_KEY, JSON.stringify(accounts))
 
+let openedWith: string | undefined
+
 /** Creates the endpoint (with the stored identity) and dials the gateway. */
 export async function openTransport(target: Target, timeoutMs: number): Promise<Backend> {
   if (target.kind === 'http' || target.kind === 'origin') throw new Error('HTTP backends are only supported on the desktop and web builds')
   const gateway = { endpointId: target.endpointId, relayUrl: target.relayUrl }
   const t0 = Date.now()
   const secretKey = await SecureStore.getItemAsync(SECRET_KEY)
-  const b = await IrohBackend.connect(gateway, { secretKey, timeoutMs, lazy: true })
+  // A relay with an access key has to be named when the endpoint is made, which happens once: make it anew.
+  const relay = target.relayToken ? { relayUrl: `${target.relayUrl},n0`, relayToken: target.relayToken } : {}
+  if (relay.relayToken !== openedWith) await IrohBackend.close()
+  openedWith = relay.relayToken
+  const b = await IrohBackend.connect(gateway, { ...relay, secretKey, timeoutMs, lazy: true })
   const t1 = Date.now()
   if (b.secretKey !== secretKey) await SecureStore.setItemAsync(SECRET_KEY, b.secretKey)
   // Dial now, but don't fail here: requests redial, and the board shows "offline" meanwhile.
