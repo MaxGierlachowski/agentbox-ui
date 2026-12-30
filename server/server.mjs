@@ -52,6 +52,7 @@ import { changeMemory, readMemory } from './src/memory.mjs';
 import { SpendMeter } from './src/spend.mjs';
 import { Prices } from './src/prices.mjs';
 import { readUsage } from './src/usage.mjs';
+import { SubscriptionLimits } from './src/subscriptions.mjs';
 import { listProfiles, profileContents, profileHome, profileHomes, PROFILE_NAME } from './src/hermes-profiles.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
 import { Outbox, queuedRow, turnRefusal } from './src/outbox.mjs';
@@ -1392,6 +1393,17 @@ async function profileWrite(res, fn) {
     return send(res, 200, { change: { kind: r.kind, target: r.target, before: r.before, after: r.after, undo: r.undo, ...(r.backup ? { backup: r.backup } : {}), ...(r.labels ? { labels: r.labels } : {}), ...(r.modelError ? { modelError: r.modelError } : {}) }, ...agentProfilesView() });
   } catch (err) { return send(res, err.status || 500, { error: err.message }); }
 }
+// Settings → Usage, "Abo-Limits" (src/subscriptions.mjs): the usage windows of the subscriptions Hermes is signed in
+// to, from Hermes' own model.options (its usage cache) of this backend's profile, and of the agent sources'
+// accounts. Read only while someone looks, at most every 2 minutes per source. Other profiles are not asked:
+// Hermes keeps a usage slot per profile, so each would poll the provider again for what is mostly the same login.
+const subscriptionLimits = new SubscriptionLimits({
+  hermes: async () => [{ profile: PROFILE, result: await gateway.modelOptions() }],
+  sources: () => agentSources.list(),
+  owners: (slug) => hermesPool.owners(slug),
+  log: (m) => console.warn(m),
+});
+
 function profileOptions(name) {
   if (name === PROFILE) return modelOptionsCached();
   if (!profileModelOptions.has(name)) profileModelOptions.set(name, cachedModelOptions(async () => pickerOptions(await gateway.modelOptions(name))));
@@ -3731,6 +3743,10 @@ const server = http.createServer(async (req, res) => {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });
       const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30));
       return send(res, 200, { ...readUsage(profileHomes(hermesRoot(HERMES_HOME)), { main: PROFILE, days, prices }), ace: botProfile.name, month: spend.look() });
+    }
+    if (p === '/api/usage/limits' && req.method === 'GET') {
+      if (toolToken) return send(res, 403, { error: 'not available to the tools' });
+      try { return send(res, 200, await subscriptionLimits.view()); } catch (err) { return send(res, 500, { error: clip(err.message, 200) }); }
     }
     if (p === '/api/usage' && req.method === 'PUT') {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });
