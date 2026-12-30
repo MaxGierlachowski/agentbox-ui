@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
-import { Devices, DeviceConnections, cleanName, MAX_OPEN_CODES, NAME_MAX } from '../src/devices.mjs';
+import { Devices, DeviceConnections, cleanName, managesDevices, ownsAccess, MAX_OPEN_CODES, NAME_MAX } from '../src/devices.mjs';
 
 const store = () => new Devices(fs.mkdtempSync(path.join(os.tmpdir(), 'agentbox-ui-devices-')));
 
@@ -140,4 +140,19 @@ test('renew: only a valid device with fewer than 30 days left, to now + 90 days;
   assert.equal(d.renew(a.id, now), false);
   assert.equal(rec.expiresAt, now - 1);
   assert.equal(d.renew('nope', now), false);
+});
+
+test('who may open access beyond the login (ADR 0054): the user and the box owner, never tools or colleagues', () => {
+  for (const via of ['device', 'iroh', 'token']) assert.equal(ownsAccess({ via }), true, via);
+  assert.equal(ownsAccess({ via: 'proxy', user: 'owner', member: null }), true);
+  // A colleague who shares the box (X-Agentbox-Member), the board tools' and the system bot's tokens: no.
+  assert.equal(ownsAccess({ via: 'proxy', user: 'owner', member: 'Kim' }), false);
+  // A box that knows its people (ADR 0053): the role decides, not the rights; there is no X-Agentbox-Member then.
+  assert.equal(ownsAccess({ via: 'proxy', user: 'owner', who: { id: 'p1', role: 'owner' } }), true);
+  for (const role of ['admin', 'member', 'viewer', 'custom']) assert.equal(ownsAccess({ via: 'proxy', user: 'owner', who: { id: 'p2', role, rights: ['apps.manage', 'box.manage'] } }), false, role);
+  for (const via of ['mcp', 'system-bot', 'notify']) assert.equal(ownsAccess({ via }), false, via);
+  // A cookie request from another page: no, whoever it is.
+  assert.equal(ownsAccess({ via: 'device' }, true), false);
+  // Device management itself stays as ADR 0048 has it: the proxy's user does not manage devices here.
+  assert.equal(managesDevices({ via: 'proxy', user: 'owner' }), false);
 });
