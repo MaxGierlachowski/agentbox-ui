@@ -54,6 +54,14 @@ export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => v
   }, [ref])
 }
 
+/** A long dictation: the field (read-only while it listens) shows its last line. */
+export function useFollowText(ref: RefObject<unknown>, on: boolean, text: string) {
+  useEffect(() => {
+    const field = on && el(ref)?.querySelector('textarea')
+    if (field) field.scrollTop = field.scrollHeight
+  }, [ref, on, text])
+}
+
 const CARD_MIME = 'application/x-hermes-session'
 
 /**

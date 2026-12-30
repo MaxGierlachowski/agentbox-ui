@@ -152,3 +152,42 @@ test('phone: the pill keeps the field visible and fills it while dictating', asy
   await expect(field(page)).toBeEditable()
   await ctx.close()
 })
+
+// The real recorder and audio worklet with a tone as the voice (Chromium: WebKit's test build has no audio).
+test('without a recognizer the box gets the open part of the take as WAV, not the whole recording', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium')
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>
+    delete w.SpeechRecognition
+    delete w.webkitSpeechRecognition
+    const getUserMedia = async () => {
+      const audio = new AudioContext()
+      const voice = audio.createOscillator()
+      const out = audio.createMediaStreamDestination()
+      voice.connect(out)
+      voice.start(audio.currentTime + 0.3)
+      return out.stream
+    }
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia } })
+    const sent: { type: string; size: number }[] = (w.__sent = [])
+    const read = FileReader.prototype.readAsDataURL
+    FileReader.prototype.readAsDataURL = function (blob) { sent.push({ type: blob.type, size: blob.size }); return read.call(this, blob) }
+  })
+  await openThread(page)
+  await hermesDictates(page)
+  const sent = await page.evaluate(() => (window as unknown as { __sent: { type: string; size: number }[] }).__sent)
+  expect(sent[0].type).toBe('audio/wav')
+  expect(sent[0].size).toBeGreaterThan(44)
+  // A short take: once more as a whole, as recorded.
+  expect(sent.at(-1)?.type).toMatch(/^audio\/(webm|mp4)$/)
+})
+
+test('desktop: a long dictation keeps its last line in view', async ({ page }) => {
+  await fakeSpeech(page, 'works')
+  await openThread(page)
+  await page.getByLabel('Diktieren').filter({ visible: true }).click()
+  const spoken = 'Bitte den Bericht prüfen und die offenen Punkte zusammenfassen. '.repeat(40).trim()
+  await speak(page, [[spoken, false]])
+  await expect(field(page)).toHaveValue(spoken)
+  await expect.poll(() => field(page).evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2)
+})

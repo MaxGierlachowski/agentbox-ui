@@ -22,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { toast } from '@/lib/store'
-import { isWebDesktop, useComposerKeys } from '@/lib/web-input'
+import { isWebDesktop, useComposerKeys, useFollowText } from '@/lib/web-input'
 import { CameraCapture } from './CameraCapture'
 import { withSystemUi } from '@/lib/busy'
 import { PermissionNotice } from './PermissionNotice'
@@ -215,6 +215,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
   useComposerKeys(box, { onSend: () => send(), onAttach: addAttached })
+  useFollowText(box, listening, text)
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
   const round = cn('items-center justify-center rounded-full', BTN)
@@ -256,7 +257,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const actions = (
     <>
       <Pressable accessibilityRole="button"
-        onPress={canDictate ? toggleDictation : toggleLive}
+        onPress={(canDictate || dictation.onDevice) && live.phase === 'idle' ? toggleDictation : toggleLive}
         disabled={voice?.phase === 'sending'}
         className={cn(round, listening ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')}
         accessibilityLabel={listening ? t('Diktat beenden') : t('Diktieren')}
