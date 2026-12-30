@@ -20,6 +20,7 @@ import { DemoDevices } from './demo-devices'
 import { DemoBox } from './demo-box'
 import { DemoBoxSettings } from './demo-box-settings'
 import { DemoTeam } from './demo-team'
+import { DemoPeople } from './demo-people'
 import { pageOf } from './thread-window'
 import APP from '../../version.json'
 
@@ -370,7 +371,7 @@ function addSnoozes(d: Data) {
 
 const quickItem = (s: Session, messages: ThreadMessage[]): QuickChat => {
   const sum = threadSummary(messages)
-  return { ...s, quick: true, message: { text: sum.message?.text ?? s.initialPrompt, ts: sum.message?.ts ?? s.createdAt, attachments: sum.message?.attachments ?? [] }, replies: sum.replies, lastReplyAt: sum.lastReplyAt, participants: sum.participants }
+  return { ...s, quick: true, message: { text: sum.message?.text ?? s.initialPrompt, ts: sum.message?.ts ?? s.createdAt, attachments: sum.message?.attachments ?? [], by: sum.message?.by }, replies: sum.replies, lastReplyAt: sum.lastReplyAt, participants: sum.participants }
 }
 
 const REPLIES = [
@@ -523,6 +524,7 @@ export class DemoBackend implements Backend {
   private box: DemoBox
   /** The people of the box with ?team=…; null: a box from before the team. */
   readonly team: DemoTeam | null = null
+  private people: DemoPeople | null = null
   constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botSuggest?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
     this.devices = new DemoDevices((event, data) => this.emit(event, data), opts.variants?.devices)
     this.data = build()
@@ -535,6 +537,7 @@ export class DemoBackend implements Backend {
     if (opts.limits) addLimits(this.data)
     if (opts.snooze) addSnoozes(this.data)
     if (opts.places) this.places = new DemoPlaces({ sessions: this.data.sessions, update: (id, patch) => this.update(id, patch, false), emit: (event, data) => this.emit(event, data) })
+    if (this.team) this.people = new DemoPeople(this.team, { ...this.data, labelName: (id) => this.places?.labelName(id) ?? null, update: (id, patch) => this.update(id, patch, false) })
     if (opts.longThread) addLongThread(this.data, opts.longThread)
     if (opts.board) addBoard(this.data, opts.board)
     if (opts.perf) addPerf(this.data)
@@ -547,7 +550,7 @@ export class DemoBackend implements Backend {
       oauth: opts.oauth === 'none' || opts.oauth === 'reconnect' ? opts.oauth : undefined,
       variants: opts.variants,
       emit: (event, data) => this.emit(event, data),
-      addInbox: (item) => { this.data.items.unshift(item); this.emit('inbox-item', item); this.emitInbox() },
+      addInbox: (item) => { this.data.items.unshift(item); this.emit('inbox-item', this.withPeople([item])[0]); this.emitInbox() },
       startChat: (title, text) => this.startChat(title, text),
       hasChat: (id) => this.data.sessions.has(id),
       onAgents: (plugin, on, build) => (on ? this.addAgentSource(plugin, build({ L, T: now() }) as AgentDemo) : this.removeAgentSource(plugin)),
@@ -771,6 +774,8 @@ export class DemoBackend implements Backend {
     if (p === '/api/box/update/auto' && this.backend) { this.boxAuto = (body as { json: { on: boolean } }).json.on; return reply(200, { json: { ok: true } }) }
     const fileText = demoFileText(path)
     if (fileText) return reply(fileText.status, fileText.body)
+    const refused = this.people?.handle(method, p, body)
+    if (refused) return reply(refused.status, refused.body)
     // Without ?places=1 an older backend: no projects (404), one board.
     if (this.places) {
       const r = this.places.handle(p, method, body, params)
@@ -791,9 +796,9 @@ export class DemoBackend implements Backend {
       return reply(200, { messages: [], hasMore: false })
     }
     // Archived cards (ADR 0028) only in the archive's list; the board gets their count.
-    if (p === '/api/sessions' && method === 'GET') return reply(200, { sessions: [...d.sessions.values()].filter((s) => !s.quick && !s.archivedAt), archivedCount: this.archivedCount(), gateway: true })
+    if (p === '/api/sessions' && method === 'GET') return reply(200, { sessions: [...d.sessions.values()].filter((s) => !s.quick && !s.archivedAt && this.sees(s)), archivedCount: this.archivedCount(), gateway: true })
     if (p === '/api/board/archive' && method === 'GET') {
-      const sessions = [...d.sessions.values()].filter((s) => !s.quick && s.archivedAt).sort((a, b) => b.archivedAt! - a.archivedAt!)
+      const sessions = [...d.sessions.values()].filter((s) => !s.quick && s.archivedAt && this.sees(s)).sort((a, b) => b.archivedAt! - a.archivedAt!)
       return reply(200, { sessions, nextCursor: null, archivedCount: sessions.length })
     }
     if ((p === '/api/board/archive' || p === '/api/board/restore') && method === 'POST') {
@@ -815,10 +820,10 @@ export class DemoBackend implements Backend {
       const text = String(body.text || '') || (Array.isArray(body.files) && body.files.length ? '' : L('(voice message)', '(Sprachnachricht)'))
       const session: Session = {
         id, title: (text || (body.files as Upload[] | undefined)?.[0]?.name || '').slice(0, 60), source: 'chat', system: false, column: 'doing', autoColumn: 'doing', override: false, running: true, activity: '',
-        initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, test: false, pending: [], agents: [], agentNote: '', quick: true,
+        initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, test: false, pending: [], agents: [], agentNote: '', quick: true, ...this.people?.newCard(id),
       }
       d.sessions.set(id, session)
-      d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: uploads(id) }])
+      d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: uploads(id), by: this.people?.id() }])
       this.play(id)
       return reply(200, { item: quickItem(d.sessions.get(id)!, d.messages.get(id)!) })
     }
@@ -853,10 +858,10 @@ export class DemoBackend implements Backend {
       const session: Session = {
         ...[...d.sessions.values()][0], id, title: String(body.title || '') || (text || (body.files as Upload[] | undefined)?.[0]?.name || '').slice(0, 60), source: 'kanban', column: draft ? 'new' : 'doing', autoColumn: draft ? 'new' : 'doing',
         running: !draft, draft, activity: '', initialPrompt: text, createdAt: now(), updatedAt: now(), messageCount: 1, pending: [], agents: [], override: false,
-        ...(model ? { model } : {}), project: undefined, label: undefined, ...this.places?.forNew(body),
+        ...(model ? { model } : {}), project: undefined, label: undefined, ...this.places?.forNew(body), ...this.people?.newCard(id),
       }
       d.sessions.set(id, session)
-      d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: uploads(id) }])
+      d.messages.set(id, [{ id: this.nextId++, role: 'user', ts: now(), text, attachments: uploads(id), by: this.people?.id() }])
       if (!draft) this.play(id)
       return reply(200, { session })
     }
@@ -884,7 +889,7 @@ export class DemoBackend implements Backend {
       const list = d.messages.get(id) ?? []
       // Documents only: no "(voice message)" stand-in, the files are the message.
       const files = uploads(id)
-      list.push({ id: this.nextId++, role: 'user', ts: now(), text: String(body.text || '') || (files.length ? '' : L('(voice message)', '(Sprachnachricht)')), attachments: files })
+      list.push({ id: this.nextId++, role: 'user', ts: now(), text: String(body.text || '') || (files.length ? '' : L('(voice message)', '(Sprachnachricht)')), attachments: files, by: this.people?.id() })
       d.messages.set(id, list)
       this.play(id)
       return reply(200, { session: d.sessions.get(id), ...pageOf(list) })
@@ -903,7 +908,7 @@ export class DemoBackend implements Backend {
       const prompt = s.pending.find((x) => x.promptId === body.promptId)
       this.update(id, { pending: s.pending.filter((x) => x.promptId !== body.promptId) })
       d.open = d.open.filter((o) => !(o.source === 'hermes' && o.prompt.promptId === body.promptId))
-      if (prompt) d.items.unshift({ id: `demo-r-${this.nextId++}`, kind: prompt.kind, source: 'hermes', sessionId: id, title: s.title, text: prompt.command || prompt.question || '', at: now(), read: true, resolution: { at: now(), by: 'ui', choice: body.choice as string | undefined, answer: (body.answer as string) || (body.answers as string[] | undefined)?.join(', '), device: 'Demo' } })
+      if (prompt) d.items.unshift({ id: `demo-r-${this.nextId++}`, kind: prompt.kind, source: 'hermes', sessionId: id, title: s.title, text: prompt.command || prompt.question || '', at: now(), read: true, resolution: { at: now(), by: 'ui', person: this.people?.id(), choice: body.choice as string | undefined, answer: (body.answer as string) || (body.answers as string[] | undefined)?.join(', '), device: 'Demo' } })
       this.emitInbox()
       if (body.choice !== 'deny') this.play(id)
       return reply(200, { session: d.sessions.get(id) })
@@ -953,7 +958,7 @@ export class DemoBackend implements Backend {
       this.emitInbox()
       return reply(200, {})
     }
-    if (p === '/api/inbox') return reply(200, { open: d.open, items: d.items, unread: this.unread(), agentSources: this.agentSources() })
+    if (p === '/api/inbox') return reply(200, { open: this.withPeople(d.open), items: this.withPeople(d.items), unread: this.unread(), agentSources: this.agentSources() })
     // Hermes Kanban counts (Heute view): fixed demo numbers.
     if (p === '/api/kanban/stats') return reply(200, { stats: { running: 3, blocked: 1, todo: 5, triage: 0, done: 42 } })
     // Heute's own running/blocked tasks by title: fixed demo titles.
@@ -973,6 +978,12 @@ export class DemoBackend implements Backend {
       d.open.unshift(demoAskedAgain(next, now()))
       this.emitInbox()
       return reply(200, { ok: true })
+    }
+    if (p === '/api/inbox/dismiss') {
+      const ids = body.ids as string[]
+      d.items = d.items.filter((x) => !ids.includes(x.id))
+      this.emitInbox()
+      return reply(200, { ok: true, removed: ids, unread: this.unread() })
     }
     if (p === '/api/inbox/read') {
       const ids = body.ids as string[] | 'all'
@@ -1011,8 +1022,12 @@ export class DemoBackend implements Backend {
     const t = setTimeout(() => { this.timers.delete(t); fn() }, ms)
     this.timers.add(t)
   }
+  private sees = (s: Session) => !this.people || this.people.sees(s)
   private unread() { return this.data.items.filter((x) => !x.read).length }
-  private emitInbox() { this.emit('inbox', { open: this.data.open, unread: this.unread(), agentSources: this.agentSources() }) }
+  private withPeople<T extends OpenItem | InboxItem>(list: T[]): T[] {
+    return list.map((o) => { const card = o.sessionId && this.data.sessions.get(o.sessionId); return card ? { ...o, createdBy: card.createdBy, assignee: card.assignee } : o })
+  }
+  private emitInbox() { this.emit('inbox', { open: this.withPeople(this.data.open), unread: this.unread(), agentSources: this.agentSources() }) }
   private archivedCount() { return [...this.data.sessions.values()].filter((s) => !s.quick && s.archivedAt).length }
   private emitArchive() { this.emit('board-archive', { count: this.archivedCount() }) }
   /** `touch`: counts as activity (updatedAt); a snooze or archive mark does not. */
@@ -1069,7 +1084,7 @@ export class DemoBackend implements Backend {
       void this.plugins.chatSeen({ sessionId: id, column: 'waiting', running: false, updates: stopped ? [] : updates })
       const item: InboxItem = { id: `demo-done-${this.nextId++}`, kind: 'done', source: 'hermes', sessionId: id, title: s?.title ?? null, text: stopped ? L('Stopped', 'Gestoppt') : L('Reply ready', 'Antwort ist da'), at: now(), read: false, itemChat: true, plugin: ic.itemChat.plugin, pluginItem: ic.itemChat.item }
       this.data.items.unshift(item)
-      this.emit('inbox-item', item)
+      this.emit('inbox-item', this.withPeople([item])[0])
       this.emitInbox()
       return
     }
@@ -1079,7 +1094,7 @@ export class DemoBackend implements Backend {
     if (wasArchived && !s?.quick) this.emitArchive()
     const item: InboxItem = { id: `demo-done-${this.nextId++}`, kind: 'done', source: 'hermes', sessionId: id, title: s?.title ?? null, text: stopped ? L('Stopped', 'Gestoppt') : L('Reply ready', 'Antwort ist da'), at: now(), read: false, ...(s?.quick ? { quick: true } : {}) }
     this.data.items.unshift(item)
-    this.emit('inbox-item', item)
+    this.emit('inbox-item', this.withPeople([item])[0])
     this.emitInbox()
   }
 }

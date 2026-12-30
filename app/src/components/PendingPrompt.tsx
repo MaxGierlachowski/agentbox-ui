@@ -6,7 +6,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
-import { respond } from '@/lib/store'
+import { respond, sessionOf, useStore } from '@/lib/store'
+import { useCardRights } from '@/lib/me'
+import { usePerson } from '@/lib/people'
+import type { CardPeople } from '@shared/rights'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
@@ -41,11 +44,15 @@ function Shell({ p, children }: { p: P; children: React.ReactNode }) {
   )
 }
 
-/** An open Hermes approval or clarify prompt, answerable in place (thread and inbox). */
-export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; prompt: P }) {
+/** `people`: those of the card, for one that is not loaded. An open Hermes approval or clarify prompt, answerable in place (thread and inbox). */
+export function PendingPrompt({ sessionId, prompt: p, people }: { sessionId: string; prompt: P; people?: CardPeople }) {
   const [busy, setBusy] = useState(false)
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<string[]>([])
+  const card = useStore((s) => sessionOf(s, sessionId)) ?? people
+  const { answer } = useCardRights(card)
+  const assignee = usePerson(card?.assignee)
+  const waits = !answer && <Text className="text-sm text-muted-foreground" testID="prompt-waits">{assignee ? t('Darauf antwortet {name}.', { name: assignee.name }) : t('Darauf antwortet, wer dafür zuständig ist.')}</Text>
   const send = async (body: { choice?: string; answer?: string; answers?: string[] }) => {
     haptic('success'); setBusy(true)
     await respond(sessionId, { promptId: p.promptId, ...body })
@@ -57,7 +64,7 @@ export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; pro
         {!!p.description && <Text className={BODY}>{p.description}</Text>}
         {!!p.command && <Text selectable className="rounded-md border border-border bg-background/80 p-2 font-mono text-xs">{p.command}</Text>}
         {/* Desktop: the buttons in one row like the web UI; phone: stacked full-width touch targets. */}
-        <View className={isWebDesktop ? 'flex-row flex-wrap items-center gap-2' : 'gap-3'}>
+        {waits || <View className={isWebDesktop ? 'flex-row flex-wrap items-center gap-2' : 'gap-3'}>
           {p.choices.filter((c) => c !== 'deny').map((c, i) => (
             <Button key={c} size={SIZE} variant={i === 0 ? 'default' : 'outline'} disabled={busy} onPress={() => send({ choice: c })}>
               <Icon as={Check} size={BUTTON_ICON - 2} tone={i === 0 ? 'primary-foreground' : 'foreground'} /><Text>{APPROVAL_LABEL[c] || c}</Text>
@@ -68,11 +75,12 @@ export function PendingPrompt({ sessionId, prompt: p }: { sessionId: string; pro
               <Icon as={X} size={BUTTON_ICON - 2} tone="destructive" /><Text className="text-destructive">{t('Ablehnen')}</Text>
             </Button>
           )}
-        </View>
+        </View>}
       </Shell>
     )
   }
   const choices = p.choices.map((c) => ({ raw: c, label: stripRecommended(c), recommended: c !== stripRecommended(c) }))
+  if (waits) return <Shell p={p}><Text selectable className={BODY}>{p.question}</Text>{waits}</Shell>
   return (
     <Shell p={p}>
       <Text selectable className={BODY}>{p.question}</Text>

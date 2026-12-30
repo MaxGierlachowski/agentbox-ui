@@ -22,6 +22,8 @@ import { SuggestionPost } from './chat/SuggestionPost'
 import { Button } from '@/components/ui/button'
 import { outboxLabel, outboxReason } from '@/lib/outbox-label'
 import { toolLabel } from '@/lib/tool-label'
+import { useCan } from '@/lib/me'
+import { useOtherName } from '@/lib/people'
 
 // Desktop: hover reveals an assistant message's time (CSS for data-hk-msg / data-hk-ts in PlatformShell.web.tsx).
 const HOVER_MSG = D ? ({ dataSet: { hkMsg: '' } } as object) : {}
@@ -199,6 +201,21 @@ function ContextNote({ text }: { text: string }) {
   )
 }
 
+function Resend({ sessionId, id }: { sessionId: string; id: string }) {
+  if (!useCan('cards.write')) return null
+  return (
+    <Pressable accessibilityRole="button" onPress={() => retryOutbox(sessionId, id)} className="h-9 flex-row items-center gap-1 rounded-md border border-border px-3">
+      <Icon as={RotateCcw} size={12} /><Text className="text-xs">{t('Erneut senden')}</Text>
+    </Pressable>
+  )
+}
+
+/** Above the message of somebody else; my own have no name. A backend from before the team names a colleague in `meta`. */
+function Author({ m }: { m: ThreadMessage }) {
+  const name = useOtherName(m.by) ?? (m.by ? null : m.meta?.find((x) => x.kind === 'author')?.text)
+  return name ? <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="message-author">{name}</Text> : null
+}
+
 /** One transcript entry (web: ThreadView MessageBody). */
 export const MessageView = memo(function MessageView({ m, sessionId, chips, onImage }: { m: ThreadMessage; sessionId: string; chips: AgentChip[]; onImage: (uri: string, source: string) => void }) {
   if (m.role === 'tool') return <ToolChip m={m} />
@@ -212,13 +229,11 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
     const reason = o && outboxReason(o)
     const reply = m.meta?.find((x) => x.kind === 'reply')
     const origin = m.meta?.find((x) => x.kind === 'origin')
-    // A colleague who shares the box; the owner's own messages carry no name.
-    const author = m.meta?.find((x) => x.kind === 'author')
     // The handoff note of a bot label (ADR 0038): one line, the note itself went to Hermes only.
     const handoff = m.meta?.find((x) => x.kind === 'label')
     return (
       <View className="items-end">
-        {author && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="message-author">{author.text}</Text>}
+        <Author m={m} />
         {(reply || origin) && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1}>{reply ? `↳ ${reply.text}` : t('via {where}', { where: origin!.text })}</Text>}
         {handoff && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="handoff-note">{t('Label {name}: an den Bot übergeben', { name: handoff.text })}</Text>}
         {m.steer && !o && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="steer-note">{t('gesendet, während der Agent arbeitete')}</Text>}
@@ -232,11 +247,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
           <View className="mt-1 flex-row items-center gap-2">
             {bad && <Icon as={AlertTriangle} size={12} tone="destructive" />}
             <Text className={cn('text-meta', bad ? 'text-destructive' : 'text-muted-foreground')}>{t(outboxLabel(o))}</Text>
-            {bad && o.id && (
-              <Pressable accessibilityRole="button" onPress={() => retryOutbox(sessionId, o.id!)} className="h-9 flex-row items-center gap-1 rounded-md border border-border px-3">
-                <Icon as={RotateCcw} size={12} /><Text className="text-xs">{t('Erneut senden')}</Text>
-              </Pressable>
-            )}
+            {bad && o.id && <Resend sessionId={sessionId} id={o.id} />}
           </View>
         )}
         {!!reason && <Text className="mt-1 max-w-[85%] text-right text-meta text-muted-foreground" testID="outbox-reason">{t(reason)}</Text>}
