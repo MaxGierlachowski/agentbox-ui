@@ -31,6 +31,7 @@ export function createPaseoClient() {
         }
       },
       async list({ page }) {
+        if (process.env.FAKE_PASEO_LIST_FAIL) throw new Error('agent list unavailable');
         const agents = JSON.parse(process.env.FAKE_PASEO_AGENTS || '[]');
         if (process.env.FAKE_PASEO_PAGE && !page?.cursor) return { entries: [], pageInfo: { nextCursor: 'more' } };
         return { entries: agents.map((agent) => ({ agent })), pageInfo: { nextCursor: null } };

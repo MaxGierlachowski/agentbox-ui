@@ -86,6 +86,7 @@ export class McpSource extends EventEmitter {
     client.setNotificationHandler(ResourceListChangedNotificationSchema, () => this.scheduleRefresh());
     await client.connect(transport);
     this.client = client;
+    this.transport = transport;
     client.onclose = () => { this.connected = false; this.emit('closed'); };
     // A restarted HTTP listener loses its sessions. Reopen and subscribe from scratch.
     if (this.url) client.onerror = () => {
@@ -149,7 +150,24 @@ export class McpSource extends EventEmitter {
     return jsonOf(textOf(res));
   }
 
-  async close() { clearTimeout(this.timer); try { await this.client?.close(); } catch { /* gone */ } }
+  async close() {
+    clearTimeout(this.timer);
+    this.connected = false;
+    const transport = this.transport;
+    this.transport = null;
+    if (!transport) return;
+    if (this.url) {
+      let timeout;
+      try {
+        await Promise.race([
+          transport.terminateSession(),
+          new Promise((resolve) => { timeout = setTimeout(resolve, 2000); }),
+        ]);
+      } catch { /* the server may already have dropped the session */ }
+      finally { clearTimeout(timeout); }
+    }
+    try { await this.client.close(); } catch { /* gone */ }
+  }
 }
 
 // "[12:01:09] USER: …" / "AGENT: …" / "TOOL Bash (completed) error=…" / "TODO: [x] a | [ ] b" / "ERROR: …" / "WARN: …"

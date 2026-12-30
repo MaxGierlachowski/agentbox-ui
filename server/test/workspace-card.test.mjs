@@ -1,3 +1,8 @@
+import { createServer } from 'node:http';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { SubscribeRequestSchema, EmptyResultSchema } from '@modelcontextprotocol/sdk/types.js';
+
 import { AgentSources } from '../src/agent-sources.mjs';
 import { parseUserMessage } from '../src/user-markers.mjs';
 import { test } from 'node:test';
@@ -116,26 +121,24 @@ test('the picker follows daemon availability even with a connected MCP source', 
   assert.equal(sources.infos()[0].workspaces, true);
 });
 
-test('the existing HTTP subscription accepts a workspace card without daemon access', async (context) => {
-  const { createServer } = await import('node:http');
-  const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
-  const { StreamableHTTPServerTransport } = await import('@modelcontextprotocol/sdk/server/streamableHttp.js');
-  const { SubscribeRequestSchema, EmptyResultSchema } = await import('@modelcontextprotocol/sdk/types.js');
+async function startPeer(sessionId) {
   let subscribed = false;
-  async function startPeer(sessionId) {
-    subscribed = false;
-    const peer = new McpServer({ name: 'paseo', version: 'test' });
-    peer.server.registerCapabilities({ resources: { subscribe: true } });
-    peer.registerResource('agents', 'paseo://agents', {}, async (uri) => ({
-      contents: [{ uri: uri.href, text: JSON.stringify({ agents: [agent] }) }],
-    }));
-    peer.server.setRequestHandler(SubscribeRequestSchema, () => { subscribed = true; return {}; });
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => sessionId });
-    await peer.connect(transport);
-    return { peer, transport };
-  }
+  const peer = new McpServer({ name: 'paseo', version: 'test' });
+  peer.server.registerCapabilities({ resources: { subscribe: true } });
+  peer.registerResource('agents', 'paseo://agents', {}, async (uri) => ({
+    contents: [{ uri: uri.href, text: JSON.stringify({ agents: [agent] }) }],
+  }));
+  peer.server.setRequestHandler(SubscribeRequestSchema, () => { subscribed = true; return {}; });
+  const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: () => sessionId });
+  await peer.connect(transport);
+  return { peer, transport, get subscribed() { return subscribed; } };
+}
+
+test('the existing HTTP subscription accepts a workspace card without daemon access', async (context) => {
   let current = await startPeer('first');
+  let ended = false;
   const http = createServer((request, response) => {
+    if (request.method === 'DELETE') ended = true;
     const session = request.headers['mcp-session-id'];
     if (session && session !== current.transport.sessionId) return response.writeHead(404).end();
     return current.transport.handleRequest(request, response);
@@ -155,13 +158,13 @@ test('the existing HTTP subscription accepts a workspace card without daemon acc
     body: JSON.stringify({ enabled: true, consent: ['host.agents', 'host.limits', 'host.library', 'host.hermes'], settings: { source: 'mcp' } }),
   });
   assert.equal(enabled.status, 200);
-  for (let attempt = 0; attempt < 100 && !subscribed; attempt++) await delay(50);
-  assert.ok(subscribed);
+  for (let attempt = 0; attempt < 100 && !current.subscribed; attempt++) await delay(50);
+  assert.ok(current.subscribed);
   const previous = current;
   current = await startPeer('second');
   await previous.peer.close();
-  for (let attempt = 0; attempt < 150 && !subscribed; attempt++) await delay(100);
-  assert.ok(subscribed, 'Agentbox subscribed again after the MCP server restarted');
+  for (let attempt = 0; attempt < 150 && !current.subscribed; attempt++) await delay(100);
+  assert.ok(current.subscribed, 'Agentbox subscribed again after the MCP server restarted');
   const { peer } = current;
   assert.ok(peer.server.getClientCapabilities().experimental['agentbox/workspaceCard']);
   await peer.server.request({
@@ -172,6 +175,7 @@ test('the existing HTTP subscription accepts a workspace card without daemon acc
   assert.equal(sessions[0].draft, true);
   assert.equal(sessions[0].title, 'Release notes');
   assert.equal(sessions[0].agents[0].id, agent.id);
+  assert.ok(ended, 'the expired session was explicitly terminated');
 });
 
 test('daemon disconnection and recovery update picker availability', async (context) => {
@@ -187,4 +191,38 @@ test('daemon disconnection and recovery update picker availability', async (cont
     await delay(1200);
   }
   assert.deepEqual(changes, [true, false, true]);
+});
+
+test('auto mode retries HTTP after falling back to an available daemon', async (context) => {
+  await import('./helpers/fake-paseo-client-hook.mjs');
+  let current;
+  const http = createServer((request, response) => {
+    if (!current) return response.writeHead(503).end();
+    return current.transport.handleRequest(request, response);
+  });
+  await new Promise((resolve) => http.listen(0, '127.0.0.1', resolve));
+  const url = 'http://127.0.0.1:' + http.address().port + '/mcp';
+  const { paseo } = new PaseoSource({ hermesHome: process.cwd(), board: { createWorkspaceDraft() {} } }, { source: 'auto', mcp: { url } });
+  context.after(async () => { await paseo.close(); await current?.peer.close(); http.close(); });
+  const retries = [];
+  paseo.later = (ms, retry) => { if (ms > 1000) retries.push(retry); };
+  await paseo.connect();
+  assert.equal(paseo.mode, 'daemon');
+  assert.equal(retries.length, 1);
+  current = await startPeer('late');
+  await retries.shift()();
+  assert.equal(paseo.mode, 'mcp');
+  assert.ok(current.subscribed);
+  assert.ok(current.peer.server.getClientCapabilities().experimental['agentbox/workspaceCard']);
+});
+
+test('a live socket cannot make a failed agent sync ready', async (context) => {
+  await import('./helpers/fake-paseo-client-hook.mjs');
+  const { paseo } = new PaseoSource({ hermesHome: process.cwd() }, {});
+  process.env.FAKE_PASEO_LIST_FAIL = '1';
+  context.after(() => { delete process.env.FAKE_PASEO_LIST_FAIL; return paseo.close(); });
+  await paseo.connectDaemon({ subscribe: true });
+  await delay(1200);
+  assert.equal(paseo.connected, false);
+  assert.equal(paseo.daemonOk, false);
 });
