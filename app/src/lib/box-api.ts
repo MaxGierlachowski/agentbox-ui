@@ -1,6 +1,7 @@
 // The box behind the app (agentbox: docs/plan/v1-interfaces.md, "Box API for agentbox-ui"): what the setup with Ace
 // and the settings of the box read and change below /api/box/. The types are the parts of agentbox's contract used here.
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { MISSING_RIGHT_TEXT } from '@shared/rights'
 import { parseRule } from './ace-rules'
 import { boxText } from './box-text'
 import { api, ApiError, isNetworkError, Unauthorized } from './connection'
@@ -49,8 +50,8 @@ export type KeyHost = GitHost | 'bitbucket.org'
 export type Ssh = { publicKey: string | null; registered: Record<KeyHost, boolean>; /** After a check: false when the host did not answer. Older boxes leave it out. */ reachable?: boolean }
 export type RemoteRepo = { fullName: string; sshUrl: string; description: string | null; pushedAt: string | null; private: boolean; cloned: boolean }
 export type Workflow = { name: string; prompt: string; repeat: 'daily' | 'weekdays' | 'weekly' | 'monthly'; time: string; active: boolean; /** The weekday of a weekly one, 0 is Sunday; left out: Monday. */ day?: number; /** All of them. Boxes that know only one leave it out of their list. */ days?: number[]; /** The apps it needs that nobody signed in to. */ missing?: string[] }
-export type BoxDevice = { id: string; name: string; createdAt: string; lastSeenAt: string | null }
-export type Pairing = { code: string; expiresAt: string; pwaLink: string; /** For another computer with agentbox. */ connectCommand: string }
+export type BoxDevice = { id: string; name: string; createdAt: string; lastSeenAt: string | null; irohId?: string; /** Whose it is; missing on a box from before the team. */ person?: { id: string; name: string } | null }
+export type Pairing = { code: string; expiresAt: string; pwaLink: string; /** For another computer with agentbox. */ connectCommand: string; person?: { id: string; name: string } | null }
 /** `steps`: the things it does one after the other, e.g. repositories, as far as it began them. Older boxes leave it out. */
 export type Run = { id: string; status: 'running' | 'succeeded' | 'failed' | 'cancelled'; steps?: { name: string; state: 'running' | 'done' | 'failed' }[] }
 /** A skill or connector as the search shows it. `community`: anybody may have made it. */
@@ -81,6 +82,7 @@ export function errorText(e: unknown): string {
   if (e instanceof Unauthorized) return t('Deine Anmeldung ist abgelaufen. Lade die Seite neu und melde dich wieder an.')
   if (isNetworkError(e)) return t('Deine Agentbox ist gerade nicht erreichbar. Versuch es gleich noch einmal.')
   if (e instanceof ApiError && e.status === 400 && !e.message.startsWith('HTTP')) return boxText(e.message, lang)
+  if (e instanceof ApiError && e.message === MISSING_RIGHT_TEXT) return boxText(e.message, lang)
   return t('Das hat nicht geklappt. Versuch es noch einmal.')
 }
 

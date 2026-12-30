@@ -56,7 +56,7 @@ export function SettingsShell({ nav }: { nav: SettingsNav }) {
       <ScrollView className="flex-1" contentContainerClassName="mx-auto w-full max-w-content px-8 pb-16 pt-8" keyboardShouldPersistTaps="handled">
         {nav.plugin
           ? <PluginSettingsPage key={nav.plugin} id={nav.plugin} />
-          : <SectionContent key={nav.section} section={nav.section} />}
+          : <SectionContent key={`${nav.section}/${nav.item}`} section={nav.section} item={nav.item} />}
       </ScrollView>
     </View>
   )
