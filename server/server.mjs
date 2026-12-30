@@ -43,7 +43,7 @@ import { Push } from './src/push.mjs';
 import { parseNotify, parseSignin, readNotifyBody } from './src/notify.mjs';
 import { cachedModelOptions, modelChoice, pickerOptions } from './src/models.mjs';
 import { Automations } from './src/automations.mjs';
-import { authorNote, BOT_REPLY_CLOSE, BOT_REPLY_OPEN, limitsText, ownWords, parseUserMessage, previewOf } from './src/user-markers.mjs';
+import { authorNote, BOT_REPLY_CLOSE, BOT_REPLY_OPEN, inertRefs, limitsText, ownWords, parseUserMessage, previewOf } from './src/user-markers.mjs';
 import { Settings } from './src/settings.mjs';
 import { EventBus } from './src/events.mjs';
 import { ACTOR as BOT_ACTOR, SystemBot, buildConversationPrompt, LATER_MINUTES, NO_REPORT, parseAction } from './src/system-bot.mjs';
@@ -1292,6 +1292,8 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
       body = `${body ? `${body}\n\n` : ''}${t('voiceNotTranscribed', { file })}`;
     }
   }
+  // As with commands: what Hermes does on its own is for those who may manage Ace, and see everything.
+  if (who && (who.projects || !can(who, 'ace.manage'))) body = inertRefs(body);
   board.save();
   const lv = getLive(id);
   const busy = sessionRunning(id, row);

@@ -107,3 +107,10 @@ test('what somebody sends along still opens', async () => {
   const file = text.match(/saved at: (.+?\.txt)/)[1];
   assert.equal((await box.api(mia, 'GET', `/api/sessions/${id}/file/text?path=${enc(file)}`)).status, 200);
 });
+
+test('only who may manage Ace has Hermes put a file into a message', async () => {
+  const words = 'See @file:"notes.md", (@folder:.) and @diff, write to a@file.de';
+  const sent = async (who) => { const id = await chat(who, words); return box.gw.submitted().find((s) => s.session_id === id).text; };
+  assert.match(await sent(olga), /@file:"notes\.md", \(@folder:\.\) and @diff/);
+  assert.match(await sent(mia), /\uff20file:"notes\.md", \(\uff20folder:\.\) and \uff20diff, write to a@file\.de/);
+});
