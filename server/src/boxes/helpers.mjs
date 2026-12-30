@@ -14,9 +14,10 @@ const READER_MS = 180e3;
  * @param {object} io
  *   gateway · root: the Hermes home of all profiles · served: { name, home } · solo: { name, home }, the empty profile
  *   consult: how a session gets its read-only policy (`consultIo` in server.mjs)
+ *   adopt(id, profile): the session is ours and never shown
  *   ask(id, text, ms) → the final reply of the hidden session `id`, null when none came in time · name()
  */
-export function boxHelpers({ gateway, root, served, solo, consult, ask, name }) {
+export function boxHelpers({ gateway, root, served, solo, consult, adopt, ask, name }) {
   const cwd = () => emptyFolder(path.join(root, 'empty-boxes'));
   let creating = null;
 
@@ -36,6 +37,7 @@ export function boxHelpers({ gateway, root, served, solo, consult, ask, name }) 
     async solo(prompt) {
       await soloProfile();
       const { id } = await gateway.createSession({ title: `${name()} · another box`, hidden: true, toolsets: [], cwd: cwd(), profile: solo.name, timeoutMs: SOLO_MS });
+      adopt(id, solo.name);
       return ask(id, prompt, SOLO_MS);
     },
 
@@ -43,6 +45,7 @@ export function boxHelpers({ gateway, root, served, solo, consult, ask, name }) 
       const { policy, toolsets } = draftPolicy(parseHermesYaml(fs.readFileSync(path.join(served.home, 'config.yaml'), 'utf8')));
       await consult.ready(served.name, served.home);
       const id = await consult.create({ title: `${name()} · another box · suggestion`, profile: served.name, toolsets, cwd: cwd() });
+      adopt(id, served.name);
       let reply = null;
       try {
         const armed = await consult.arm(id, { ...policy, asker: name(), question: 'a question of another box' });

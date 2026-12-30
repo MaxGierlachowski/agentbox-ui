@@ -1,7 +1,6 @@
 // Ace and connected boxes (ADR 0055). The conversations (src/boxes/index.mjs) call him, he answers through `boxes`.
 // He answers alone only from released facts (self-answer.mjs), else he suggests something (draft.mjs); an answer to a
 // question of ours goes on where it was asked. Nothing is kept here: the conversations bring back what is not done.
-import { isOver } from '../../../shared/peer.ts';
 import { boxAnswerNote } from '../user-markers.mjs';
 import { draftPrompt, readDraft } from './draft.mjs';
 import { asksForConsent, readSelfAnswer, selfPrompt } from './self-answer.mjs';
@@ -22,6 +21,8 @@ const refuse = (status, message) => Object.assign(new Error(message), { status }
  * @property {boolean} undelivered      the other box did not take it (state `cancelled`)
  * @property {string} text
  * @property {{ id: string | null, title: string } | null} card  `out`: the card or chat to go on in
+ * @property {{ kind: 'ace' | 'person', name: string, id?: string }} from  who asked
+ * @property {number} at
  * @property {{ kind: 'ace' | 'person', people: string[] }} askedBy  `out`: `people` is whom he asked for
  * @property {unknown} origin           what `ask` was given with it
  * @property {import('../../../shared/boxes.ts').BoxMessage[]} messages  oldest first, without the question itself
@@ -99,7 +100,8 @@ export function createAce(boxes, deps) {
   }
 
   async function work(id, job) {
-    const now = () => { const q = boxes.question(id); return q && !isOver(q.state) ? q : null; };
+    // Over, or a person asked back meanwhile: nothing to do for him.
+    const now = () => { const q = boxes.question(id); return q && ['open', 'working'].includes(q.state) ? q : null; };
     if (!now()) return;
     boxes.begin(id);
     do {
