@@ -23,8 +23,9 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
   const [details, setDetails] = useState<string | null>(null)
   const [blocked, setBlocked] = useState(false)
   const tab = useRef<LaterTab | null>(null)
-  // After the answer to a question its page may still open by itself, if the browser lets it.
-  const answered = useRef(false)
+  // The question that was just answered: its page may still open by itself, if the browser lets it. A look at the box
+  // from before the answer still has the question and changes nothing.
+  const answered = useRef<string | null>(null)
   // Counts up when a sign in ends, so an answer that arrives later cannot bring it back.
   const round = useRef(0)
   const done = useRef(onDone)
@@ -42,7 +43,7 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
   const follow = (f: LoginFlow) => {
     const page = f.inBox ? (servedByBox() ? '/browser/' : null) : f.url
     if (page && answered.current) tab.current = openLater()
-    if (f.url || f.question) answered.current = false
+    if (f.url || (f.question && f.question.id !== answered.current)) answered.current = null
     if (page && tab.current) { tab.current.go(page); tab.current = null }
     else if (f.url || f.question) { tab.current?.close(); tab.current = null }
     if (f.state === 'done') { end(null); done.current(f) }
@@ -109,7 +110,7 @@ export function useSignIn(name: string, start: () => Promise<LoginFlow>, onDone:
     async answer(input: { option?: number; text?: string; more?: boolean }) {
       if (!flow?.question) return
       const mine = round.current
-      answered.current = !flow.url
+      answered.current = flow.url ? null : flow.question.id
       try {
         const f = await boxPost<LoginFlow>('programs/answer', { flowId: flow.flowId, question: flow.question.id, ...input })
         if (mine === round.current) follow(f)
