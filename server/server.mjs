@@ -3255,7 +3255,7 @@ const server = http.createServer(async (req, res) => {
         people.changed(x);
         if (x.gone) push?.removeHolder(x.id);
       }
-      sse.end(changed.map((x) => x.id));
+      sse.end(changed);
       res.writeHead(204);
       return res.end();
     }

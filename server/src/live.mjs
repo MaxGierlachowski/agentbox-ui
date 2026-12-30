@@ -56,9 +56,17 @@ export class LiveStream {
     }
   }
 
-  /** Ends the streams of these people; their apps connect again, with the rights they have by then. */
+  /**
+   * Ends the streams of these people ({ id, gone }); their apps connect again, with the rights they have by then.
+   * Whoever is out is told: from now on their devices do not reach the box, so they could not find out.
+   */
   end(people) {
-    for (const [res, person] of this.clients) if (people.includes(person)) { this.clients.delete(res); res.end(); }
+    const byId = new Map(people.map((x) => [x.id, x]));
+    for (const [res, person] of this.clients) {
+      if (!byId.has(person)) continue;
+      this.clients.delete(res);
+      res.end(byId.get(person).gone ? frame('signed-out', {}) : undefined);
+    }
   }
 
   close() {

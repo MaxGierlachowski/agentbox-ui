@@ -140,3 +140,19 @@ test('a box that says late who I am: a viewer ends up without a message field', 
   await expect(visible(page, 'watching')).toBeVisible()
   await expect(page.getByPlaceholder('Antworten …')).toHaveCount(0)
 })
+
+// From then on their devices do not reach the box, so without a word the board would stay there and "reconnect" forever.
+test('somebody who was suspended or removed is told at once, the board is gone', async ({ page }) => {
+  await selfHosted(page)
+  let say = () => {}
+  const out = new Promise<void>((resolve) => { say = resolve })
+  await page.route('**/api/events', async (route) => {
+    await out
+    await route.fulfill({ contentType: 'text/event-stream', body: 'event: signed-out\ndata: {}\n\n' })
+  })
+  await page.goto('/')
+  await expect(visible(page, 'header-settings')).toBeVisible()
+  say()
+  await expect(page.getByRole('heading', { name: 'Anmelden' })).toBeVisible()
+  await expect(visible(page, 'header-settings')).toHaveCount(0)
+})
