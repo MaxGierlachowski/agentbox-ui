@@ -256,4 +256,3 @@ export async function closeTransport() {
 
 export const isTransportError = (e: unknown) => e instanceof TransportError
 export const deviceName = () => webDeviceName(typeof navigator === 'undefined' ? '' : navigator.userAgent, isDesktop)
-export const libraryInfo = () => (isDesktop ? 'Agentbox desktop (Tauri 2) · web transport' : 'Agentbox web (react-native-web) · fetch / iroh-fetch WASM')

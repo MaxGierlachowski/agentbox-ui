@@ -1,5 +1,6 @@
-// Settings → Usage: what the assistant used in the last days (server/src/usage.mjs): the total, what kind of
-// work it went to, and the chats and routines that used the most.
+// Settings → Usage: how much of each subscription's usage windows is spent (SubscriptionLimits), then what the
+// assistant used in the last days (server/src/usage.mjs): the total, what kind of work it went to, and the chats and
+// routines that used the most.
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import type { SpendMonth, UsageGroup, UsageSum, UsageView } from '@shared/types'
@@ -12,6 +13,7 @@ import { cost, tokens } from '@/lib/usage'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
 import { Placeholder } from './Settled'
+import { SubscriptionLimits } from './SubscriptionLimits'
 import { botName } from './SystemBotSection'
 
 function kindLabel(g: Pick<UsageGroup, 'kind' | 'name'>, ace: string | null) {
@@ -60,6 +62,7 @@ export function UsageSection() {
   }, [days])
   return (
     <>
+      <SubscriptionLimits />
       <View className={D ? 'self-start' : undefined}><Segmented value={days} onChange={setDays} options={[{ id: '7', label: t('7 Tage') }, { id: '30', label: t('30 Tage') }]} /></View>
       {!!error && <Text className="text-sm text-muted-foreground">{t('Verbrauch nicht geladen: {error}', { error })}</Text>}
       {!error && !view && <Placeholder heights={[240, 200]} />}

@@ -26,10 +26,10 @@ test('safeName keeps the original name, minus separators, quotes, brackets and a
   assert.ok(safeName(`${'a'.repeat(200)}.pdf`).endsWith('.pdf'));
 });
 
-test('checkFiles: size and count limits, stored draft files pass', () => {
+test('checkFiles: size and count limits, no file by its path', () => {
   assert.equal(checkFiles(undefined), null);
   assert.equal(checkFiles([{ name: 'a.pdf', type: 'application/pdf', data: b64(PDF) }]), null);
-  assert.equal(checkFiles([{ name: 'a.pdf', path: '/x/a.pdf' }]), null);
+  assert.equal(checkFiles([{ name: 'a.pdf', path: '/x/a.pdf' }]).status, 400);
   assert.equal(base64Bytes(b64('abcd')), 4);
   assert.equal(base64Bytes(b64('abcde')), 5);
   const big = 'A'.repeat(Math.ceil((MAX_FILE_BYTES + 3) / 3) * 4);

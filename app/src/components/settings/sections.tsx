@@ -13,7 +13,7 @@ import { Switch } from '@/components/ui/switch'
 import { Segmented } from '@/components/ui/segmented'
 import { Kbd } from '@/components/ui/kbd'
 import { PermissionNotice } from '@/components/PermissionNotice'
-import { getBackend, libraryInfo, type ConnectionPath } from '@/lib/connection'
+import { getBackend, type ConnectionPath } from '@/lib/connection'
 import { registerRemotePush, setupNotifications, testNotification } from '@/lib/notify'
 import { keepAliveMode, setKeepAliveMode, type KeepAliveMode } from '@/lib/keepalive'
 import { exitDemo, getState, setPrefs, unpair, useStore } from '@/lib/store'
@@ -101,7 +101,7 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   notifications: { label: 'Benachrichtigungen', description: 'Was auf diesem Gerät meldet', icon: Bell },
   // Settings → Devices (ADR 0048): the paired devices, pairing, renaming, removing.
   devices: { label: 'Geräte', description: 'Gekoppelte Geräte, neues Gerät koppeln', icon: MonitorSmartphone },
-  connection: { label: 'Verbindung', description: 'Backend und Verbindungsweg dieses Geräts', icon: Network },
+  connection: { label: 'Verbindung', description: 'Wie dieses Gerät deine Agentbox erreicht', icon: Network },
   data: { label: 'Deine Daten', description: 'Herunterladen, zurückspielen, umziehen', icon: HardDriveDownload },
   health: { label: 'Zustand', description: 'Ob alles läuft und was zuletzt passiert ist', icon: HeartPulse },
   plugins: { label: 'Plugins', description: 'Erweiterungen, die auf dem Backend laufen', icon: Blocks },
@@ -219,8 +219,8 @@ function BoardSection() {
 // Which automation entries become a notification on this device (and, with FCM, a push of the backend).
 const AUTOMATION_SWITCHES: { key: keyof AutomationPush; label: string; hint: string }[] = [
   { key: 'automations', label: 'Automationen: Meldungen', hint: 'Cron- und Webhook-Läufe, die etwas melden' },
-  { key: 'automationErrors', label: 'Automationen: Fehler', hint: 'Fehlgeschlagene oder blockierte Läufe, notify mit Level error' },
-  { key: 'notify', label: 'Nachrichten von Skripten (notify)', hint: 'POST /api/notify und agentbox-ui notify' },
+  { key: 'automationErrors', label: 'Automationen: Fehler', hint: 'Fehlgeschlagene oder blockierte Läufe und Fehler aus Skripten' },
+  { key: 'notify', label: 'Nachrichten von Skripten', hint: 'Was deine eigenen Skripte dir melden' },
   { key: 'plugins', label: 'Plugins', hint: 'Meldungen eingeschalteter Plugins (ohne Inhalt)' },
   { key: 'systemBot', label: '{name} im Chat-Tab', hint: 'Wenn der System-Bot etwas meldet oder fragt (nicht in seinen Ruhezeiten)' },
 ]
@@ -303,7 +303,7 @@ function useConnectionPath() {
 }
 
 function ConnectionSection() {
-  const team = !!useMe()
+  const me = useMe()
   const demo = useStore((s) => s.demo)
   const path = useConnectionPath()
   const b = getBackend()
@@ -311,7 +311,7 @@ function ConnectionSection() {
   const how = path ? `${path.kind === 'direct' ? t('direkt (UDP, Hole-Punching)') : path.kind === 'relay' ? t('über Relay') : '–'}${selected ? ` · ${selected.rttMs.toFixed(0)} ms` : ''}` : t('keine Verbindung')
   return (
     <>
-      <SettingsGroup title={t('Backend')} description={libraryInfo()}>
+      <SettingsGroup title={t('Backend')}>
         <InfoRow label={t('Pfad')} value={how} />
         {!!selected && <InfoRow label={t('Adresse')} value={selected.addr} mono />}
         <InfoRow label={t('Backend (Gateway)')} value={b?.gateway.endpointId || '–'} mono />
@@ -319,8 +319,8 @@ function ConnectionSection() {
         <InfoRow label={t('Dieses Gerät')} value={b?.endpointId || '–'} mono />
         {!!b?.relayProblem() && <InfoRow label={t('Relay-Problem')} value={b.relayProblem()!} />}
       </SettingsGroup>
-      {/* With a team it is part of signing in from anywhere. */}
-      {!team && <RelayGroup />}
+      {/* With a team of its own it is part of signing in from anywhere. */}
+      {(!me || me.team.cloud) && <RelayGroup />}
       <SettingsGroup title={t('Geräte')}>
         <SettingRow label={t('Gekoppelte Geräte')} description={t('Neues Gerät koppeln, Geräte umbenennen oder entfernen')}>
           <Button variant="outline" size="sm" onPress={() => showSettings('devices')} testID="connection-open-devices"><Text>{t('Öffnen')}</Text></Button>
@@ -388,7 +388,6 @@ function AboutSection() {
       <SettingsGroup title="Agentbox">
         <InfoRow label={t('Version')} value={APP_VERSION} />
         <InfoRow label={t('Lizenz')} value="MIT" />
-        <InfoRow label={t('Laufzeit')} value={libraryInfo()} />
         {isDesktop && <AppUpdateRow />}
         <SettingRow label={t('Einführung')}>
           <Button variant="outline" size="sm" testID="settings-onboarding" onPress={() => router.push('/onboarding')}><Text>{t('Noch einmal ansehen')}</Text></Button>

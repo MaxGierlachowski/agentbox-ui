@@ -8,7 +8,10 @@ export const GUIDES: { id: Guide; label: string }[] = [{ id: 'caddy', label: 'Ca
 export const cleanDomain = (text: string) => text.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/?#].*$/, '')
 export const isDomain = (text: string) => /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(text)
 
-/** The box knows the domain by the Host header, and has a certificate of its own in the local network. */
+/**
+ * The box knows the domain by the Host header, and has a certificate of its own in the local network. nginx gets the
+ * name written out: with $host, whoever sends another name would get all of the box.
+ */
 export function guideConfig(guide: Guide, domain: string, { lan, local }: Door['targets']) {
   if (guide === 'cloudflare') return local
   const target = lan ?? local
@@ -30,7 +33,7 @@ export function guideConfig(guide: Guide, domain: string, { lan, local }: Door['
 
   location / {
     proxy_pass ${target};
-    proxy_set_header Host $host;
+    proxy_set_header Host ${domain};
   }
 }`
 }

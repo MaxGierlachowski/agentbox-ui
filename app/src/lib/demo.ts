@@ -4,7 +4,7 @@
 //
 // It exists so that anyone, app reviewers included, can try the app without running a backend.
 import { File } from 'expo-file-system'
-import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, Automation, AutomationOp, InboxItem, MemoryChange, MemoryView, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, ThreadMessage, Upload, UsageView } from '@shared/types'
+import type { AgentChip, AgentInfo, AgentItem, AgentSourceInfo, Automation, AutomationOp, InboxItem, MemoryChange, MemoryView, ModelOptions, OpenItem, PendingPrompt, QuickChat, Session, SessionLimit, SubscriptionsView, ThreadMessage, Upload, UsageView } from '@shared/types'
 import type { LibraryTarget } from '@shared/library'
 import { threadSummary } from '@shared/quick-chat'
 import type { Backend } from './connection'
@@ -19,6 +19,7 @@ import { DemoPlaces } from './demo-places'
 import { DemoDevices } from './demo-devices'
 import { DemoBox } from './demo-box'
 import { DemoBoxSettings } from './demo-box-settings'
+import { DemoBoxes } from './demo-boxes'
 import { DemoTeam } from './demo-team'
 import { DemoPeople } from './demo-people'
 import { pageOf } from './thread-window'
@@ -283,6 +284,40 @@ function demoUsage(days: number): UsageView {
   }
 }
 
+/** GET /api/usage/limits of the demo: one Claude plan shared by the chats and the coding agents, a second Claude account
+ *  near its 5-hour limit, a ChatGPT reading kept from before a failed read, and a coding agent's login that expired. */
+function demoLimits(): SubscriptionsView {
+  const T = Date.now()
+  const hour = 3600e3
+  // The 5-hour window resets on a full hour later today (or just after midnight), the week on Friday at 17:00.
+  const session = Math.ceil((T + 2 * hour) / hour) * hour
+  const friday = new Date(T)
+  friday.setDate(friday.getDate() + ((5 - friday.getDay() + 7) % 7 || 7))
+  friday.setHours(17, 0, 0, 0)
+  const week = friday.getTime()
+  const hermes = { id: 'hermes', label: null }
+  const paseo = { id: 'paseo', label: 'Paseo' }
+  return {
+    items: [
+      { key: 'anthropic:main', provider: 'anthropic', name: 'Claude', plan: 'Max 5x', account: 'Claude', usedBy: [hermes, paseo], at: T, stale: false, reason: null, windows: [
+        { kind: 'session', label: 'Session', usedPct: 50, resetsAt: session },
+        { kind: 'weekly', label: 'Weekly', usedPct: 10, resetsAt: week },
+        { kind: 'model', model: 'Fable', label: 'Weekly · Fable', usedPct: 4, resetsAt: week },
+      ] },
+      { key: 'anthropic:research', provider: 'anthropic', name: 'Claude', plan: 'Pro', account: 'Claude (Research)', usedBy: [paseo], at: T, stale: false, reason: null, windows: [
+        { kind: 'session', label: 'Session', usedPct: 92, resetsAt: session - hour },
+        { kind: 'weekly', label: 'Weekly', usedPct: 81, resetsAt: week - 26 * hour },
+      ] },
+      { key: 'openai-codex:0', provider: 'openai-codex', name: 'ChatGPT', plan: null, account: null, usedBy: [hermes], at: T - 25 * 60e3, stale: true, reason: 'busy', windows: [
+        { kind: 'session', label: 'Session', usedPct: 12, resetsAt: session + hour },
+        { kind: 'weekly', label: 'Weekly', usedPct: 64, resetsAt: week + 30 * hour },
+      ] },
+      { key: 'anthropic:night', provider: 'anthropic', name: 'Claude', plan: null, account: 'Claude (Night shift)', usedBy: [paseo], at: T, stale: false, reason: 'login', windows: [] },
+    ],
+    problems: [],
+  }
+}
+
 // ---------- the stand-in backend ----------
 type Json = Record<string, unknown>
 const reply = (status: number, body: unknown) => {
@@ -525,6 +560,8 @@ export class DemoBackend implements Backend {
   /** The people of the box with ?team=…; null: a box from before the team. */
   readonly team: DemoTeam | null = null
   private people: DemoPeople | null = null
+  /** Connected boxes with ?boxes=…; null: a box that has them switched off. */
+  private boxes: DemoBoxes | null = null
   constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botSuggest?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
     this.devices = new DemoDevices((event, data) => this.emit(event, data), opts.variants?.devices)
     this.data = build()
@@ -532,6 +569,7 @@ export class DemoBackend implements Backend {
     this.boxVariant = opts.variants?.update
     this.box = new DemoBox(opts.variants?.setup)
     if (opts.variants?.team) this.team = new DemoTeam(opts.variants.as, opts.variants.team === 'cloud')
+    if (opts.variants?.boxes) this.boxes = new DemoBoxes(opts.variants.boxes, () => this.team?.actor() ?? null, (event) => this.emit('boxes', event), (ms, fn) => this.later(ms, fn))
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
     if (opts.limits) addLimits(this.data)
@@ -702,7 +740,7 @@ export class DemoBackend implements Backend {
   }
   private hello() {
     const about = this.backend === 'old' ? {} : { version: this.backend, install: 'agentbox' }
-    this.emit('hello', { bootId: 'demo', build: null, heartbeatMs: 15000, ...about })
+    this.emit('hello', { bootId: 'demo', build: null, heartbeatMs: 15000, ...about, ...(this.boxes ? { boxes: true } : {}) })
   }
   events(_path: string, onEvent: (event: string, data: string) => void, onState?: (open: boolean) => void) {
     this.listeners.add(onEvent)
@@ -761,6 +799,8 @@ export class DemoBackend implements Backend {
     // An agentbox box (/demo?backend=…): one newer release; "updating" takes a few seconds.
     if (p === '/api/box/update' && this.backend) return this.boxVariant === 'old' ? reply(404, { error: 'not found' }) : reply(200, { json: this.boxUpdate() })
     if (p === '/api/box/cloud' && this.backend) return reply(200, { json: this.team && !this.team.cloud ? null : DEMO_CLOUD })
+    const boxesReply = this.boxes?.handle(method, p, body, params)
+    if (boxesReply) return reply(boxesReply.status, boxesReply.body)
     const boxReply = this.backend && (this.team?.handle(p, body, params) ?? this.box.handle(p, body, params) ?? this.boxSettings.handle(p, body))
     if (boxReply) return reply(boxReply.status, boxReply.body)
     if (p === '/api/box/ai') return reply(200, { json: { connected: true } })
@@ -839,6 +879,7 @@ export class DemoBackend implements Backend {
       if (method === 'POST') this.changeMemory(body as MemoryChange)
       return reply(200, this.memoryView())
     }
+    if (p === '/api/usage/limits' && method === 'GET') return reply(200, demoLimits())
     if (p === '/api/usage' && method === 'GET') return reply(200, demoUsage(Number(params.get('days')) || 30))
     if (p === '/api/usage' && method === 'PUT') {
       demoLimit = typeof body.limit === 'number' ? body.limit : null
@@ -958,7 +999,7 @@ export class DemoBackend implements Backend {
       this.emitInbox()
       return reply(200, {})
     }
-    if (p === '/api/inbox') return reply(200, { open: this.withPeople(d.open), items: this.withPeople(d.items), unread: this.unread(), agentSources: this.agentSources() })
+    if (p === '/api/inbox') return reply(200, { open: this.withPeople(d.open), items: this.withPeople(d.items), unread: this.unread(), agentSources: this.agentSources(), ...(this.boxes ? { boxes: this.boxes.inbox() } : {}) })
     // Hermes Kanban counts (Heute view): fixed demo numbers.
     if (p === '/api/kanban/stats') return reply(200, { stats: { running: 3, blocked: 1, todo: 5, triage: 0, done: 42 } })
     // Heute's own running/blocked tasks by title: fixed demo titles.

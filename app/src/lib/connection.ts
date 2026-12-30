@@ -15,12 +15,12 @@ import { MISSING_RIGHT } from '@shared/rights'
 import { withBase } from './base-path'
 import { t } from './i18n'
 import {
-  activeTarget, closeTransport, deviceId, deviceName, forgetTarget, isTransportError, libraryInfo, loadAccounts, openTransport, openWithKey,
+  activeTarget, closeTransport, deviceId, deviceName, forgetTarget, isTransportError, loadAccounts, openTransport, openWithKey,
   pageConfig, rememberTarget, saveAccounts, savedTarget, startBuiltInBackend, type IrohTarget, type Target,
 } from './transport'
 
 export type { Target }
-export { deviceId, deviceName, libraryInfo, loadAccounts, pageConfig, saveAccounts, startBuiltInBackend }
+export { deviceId, deviceName, loadAccounts, pageConfig, saveAccounts, startBuiltInBackend }
 
 export class Unauthorized extends Error {}
 /** No backend connection yet (still connecting, or offline with cached content on screen). */
@@ -123,7 +123,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; js
       missingRight()
       throw new ApiError(t('Das darfst du in diesem Team nicht. Frag, wer das Team verwaltet.'), res.status, MISSING_RIGHT)
     }
-    throw new ApiError(error || json?.message || `HTTP ${res.status}`, res.status, code ?? reason)
+    throw new ApiError(error || json?.message || `HTTP ${res.status}`, res.status, code ?? json?.code ?? reason)
   }
   return body as T
 }

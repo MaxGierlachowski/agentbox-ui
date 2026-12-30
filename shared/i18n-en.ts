@@ -1,5 +1,6 @@
 // English translations of the UI strings. The German source strings are the keys (used by web and mobile).
 
+import { BOXES } from './i18n/boxes.ts'
 import { FINDER } from './i18n/finder.ts'
 import { PEOPLE } from './i18n/people.ts'
 import { PROGRAMS } from './i18n/programs.ts'
@@ -12,6 +13,7 @@ import { TEAM } from './i18n/team.ts'
 import { WORK } from './i18n/work.ts'
 
 export const EN: Record<string, string> = {
+  ...BOXES,
   ...FINDER,
   ...PEOPLE,
   ...PROGRAMS,
@@ -67,6 +69,28 @@ export const EN: Record<string, string> = {
   'Gesamt': 'Total',
   '{name} im Hintergrund': '{name} in the background',
   'Preis unbekannt': 'price unknown',
+  'Abo-Limits': 'Subscription limits',
+  'Wie viel der Nutzungsfenster deiner Abos verbraucht ist.': "How much of your subscriptions' usage windows is used up.",
+  'Abo-Limits nicht geladen: {error}': 'Subscription limits not loaded: {error}',
+  '5-Stunden-Limit': '5-hour limit',
+  'Wochenlimit': 'Weekly limit',
+  'Wochenlimit {model}': 'Weekly limit {model}',
+  '{pct} % genutzt': '{pct}% used',
+  'Wird gerade zurückgesetzt': 'Resets now',
+  'Wird heute um {time} zurückgesetzt': 'Resets today at {time}',
+  'Wird morgen um {time} zurückgesetzt': 'Resets tomorrow at {time}',
+  'Wird am {day} um {time} zurückgesetzt': 'Resets on {day} at {time}',
+  'Genutzt von {who}': 'Used by {who}',
+  'Chats & {name}': 'Chats & {name}',
+  'Coding Agents ({name})': 'Coding agents ({name})',
+  'Die Anmeldung gilt nicht mehr. Der Account muss neu verbunden werden.': 'The sign in is no longer valid. The account has to be connected again.',
+  'Der Anbieter gibt den Stand gerade nicht heraus. Später klappt es wieder.': 'The provider does not give out the figures right now. It will work again later.',
+  'Die Abfrage hat zu lange gedauert.': 'The request took too long.',
+  'Der Stand lässt sich gerade nicht abrufen.': 'The figures cannot be read right now.',
+  'Stand {age}': 'As of {age}',
+  'Stand {age}. {reason}': 'As of {age}. {reason}',
+  'vor {n} min': '{n} min ago',
+  'vor {n} h': '{n} h ago',
   '{n} Token': '{n} tokens',
   'Verbrauch nicht geladen: {error}': 'Usage not loaded: {error}',
   'In diesem Zeitraum wurde nichts verbraucht.': 'Nothing was used in this time.',
@@ -564,10 +588,10 @@ export const EN: Record<string, string> = {
   'Zum Chat': 'Open chat',
   'Automationen: Meldungen': 'Automations: reports',
   'Automationen: Fehler': 'Automations: failures',
-  'Nachrichten von Skripten (notify)': 'Messages from scripts (notify)',
+  'Nachrichten von Skripten': 'Messages from scripts',
   'Cron- und Webhook-Läufe, die etwas melden': 'Cron and webhook runs that report something',
-  'Fehlgeschlagene oder blockierte Läufe, notify mit Level error': 'Failed or blocked runs, notify with level error',
-  'POST /api/notify und agentbox-ui notify': 'POST /api/notify and agentbox-ui notify',
+  'Fehlgeschlagene oder blockierte Läufe und Fehler aus Skripten': 'Failed or blocked runs and errors from scripts',
+  'Was deine eigenen Skripte dir melden': 'What your own scripts tell you',
   // --- end inbox automations (web) ---
   // --- inbox automations (app) ---
   '{n} ältere anzeigen': 'Show {n} older',
@@ -869,7 +893,7 @@ export const EN: Record<string, string> = {
   // Settings → Devices (ADR 0048: components/settings/DevicesSection.tsx, components/devices/*)
   'Geräte': 'Devices',
   'Gekoppelte Geräte, neues Gerät koppeln': 'Paired devices, pair a new device',
-  'Backend und Verbindungsweg dieses Geräts': "The backend and this device's connection path",
+  'Wie dieses Gerät deine Agentbox erreicht': 'How this device reaches your Agentbox',
   'Neues Gerät koppeln, Geräte umbenennen oder entfernen': 'Pair a new device, rename or remove devices',
   'Geräte konnten nicht geladen werden': 'Could not load the devices',
   'Ein Gerät entfernt': 'One device removed',
@@ -931,7 +955,7 @@ export const EN: Record<string, string> = {
   'Das Backend erlaubt das von diesem Gerät aus nicht.': 'The backend does not allow that from this device.',
   'Gerade sind zu viele Kopplungscodes offen oder angefragt. Brich einen ab oder warte ein paar Minuten.': 'Too many pairing codes are open or were requested. Cancel one or wait a few minutes.',
   'Der Fernzugriff des Backends ist gerade nicht online.': "The backend's remote access is not online right now.",
-  'über iroh': 'over iroh',
+  'von unterwegs': 'from anywhere',
   'über den Tunnel': 'through the tunnel',
   'mit dem Token angemeldet': 'signed in with the token',
   'entfernt': 'remote',
@@ -941,7 +965,6 @@ export const EN: Record<string, string> = {
   'Beispieldaten, kein Backend': 'Sample data, no backend',
   'Version': 'Version',
   'Lizenz': 'License',
-  'Laufzeit': 'Runtime',
   'Tastenkürzel': 'Keyboard shortcuts',
   'Darstellung dieser App': 'How this app looks',
   'Was auf diesem Gerät meldet': 'What notifies on this device',

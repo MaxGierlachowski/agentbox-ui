@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, type LucideIcon } from 'lucide-react-native'
 import { Text } from './text'
 import { Icon } from './icon'
+import { t } from '@/lib/i18n'
 import { useLayer } from '@/lib/nav'
 import { cn } from '@/lib/utils'
 import { perfShown } from '@/lib/perf'
@@ -61,7 +62,7 @@ export function BottomSheet({ open, onClose, onDismiss, children, testID }: { op
       <GestureHandlerRootView style={{ flex: 1 }}>
         {/* Animated.Views only animate; their looks sit on plain Views (NativeWind does not style reanimated's views on the web). */}
         <Animated.View style={[StyleSheet.absoluteFill, backdrop]}>
-          <Pressable className="flex-1 bg-scrim/40" onPress={onClose} accessibilityRole="button" testID={testID ? `${testID}-scrim` : undefined} />
+          <Pressable className="flex-1 bg-scrim/40" onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Schließen')} testID={testID ? `${testID}-scrim` : undefined} />
         </Animated.View>
         <View className="flex-1 justify-end" pointerEvents="box-none">
           <GestureDetector gesture={pan}>
@@ -95,6 +96,9 @@ export function SheetTitle({ children }: { children: ReactNode }) {
   return <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground" numberOfLines={1}>{children}</Text>
 }
 
+/** The chosen row of a menu: browsers ignore `checked` on a menu item, phones say it. */
+export const menuChoice = (chosen?: boolean) => (Platform.OS === 'web' ? { 'aria-current': chosen || undefined } : { 'aria-checked': chosen })
+
 /**
  * One row of a sheet menu: icon, label, an optional context line under it; `selected` tints it and adds a check.
  * `quiet`: a secondary row (e.g. "Manage …" under the list), muted.
@@ -106,7 +110,7 @@ export function SheetItem({ icon, label, hint, selected, quiet, onPress, testID 
       testID={testID}
       accessibilityRole="menuitem"
       accessibilityLabel={label}
-      aria-checked={selected}
+      {...menuChoice(selected)}
       className={cn('min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent', selected && 'bg-accent')}
     >
       <Icon as={icon} size={20} tone={selected ? 'primary' : 'muted-foreground'} />

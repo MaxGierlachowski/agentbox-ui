@@ -1,10 +1,12 @@
 // What the rights and roles of a box are called (shared/rights.ts), and who did what in the activity.
-import { FIXED_ROLES, isFixedRole, type FixedRole, type Right, type RightGroup } from '@shared/rights'
+import { FIXED_ROLES, isFixedRole, RIGHT_GROUPS, type FixedRole, type Right, type RightGroup } from '@shared/rights'
 import { t } from '@/lib/i18n'
 import type { ActivityEntry } from '@/lib/team'
 
 /** {name} is the assistant's. */
 export const GROUP_LABEL: Record<RightGroup, string> = { tasks: 'Aufgaben', view: 'Ansehen', ace: '{name}', connections: 'Verbindungen', box: 'Diese Box' }
+/** The rights of a group that show here: the one for connected boxes only where the box has them. */
+export const rightsIn = (group: RightGroup, boxes: boolean) => (RIGHT_GROUPS[group] as readonly Right[]).filter((r) => boxes || r !== 'boxes.connect')
 export const RIGHT_TEXT: Record<Right, { label: string; hint?: string }> = {
   'cards.create': { label: 'Karten und Chats anlegen' },
   'cards.write': { label: 'In Chats schreiben' },
@@ -24,6 +26,7 @@ export const RIGHT_TEXT: Record<Right, { label: string; hint?: string }> = {
   'ai.manage': { label: 'KI Konten und Modelle ändern', hint: 'Auch die Ausgabengrenze' },
   'browser.use': { label: 'Browser der Box benutzen', hint: 'Mit allen Seiten, auf denen er angemeldet ist' },
   'members.manage': { label: 'Mitglieder und Rollen verwalten' },
+  'boxes.connect': { label: 'Andere Boxen verbinden', hint: 'Einladen, bestätigen und trennen' },
   'box.manage': { label: 'Updates und Zustand verwalten' },
   'box.data': { label: 'Alle Daten laden und zurückspielen' },
 }

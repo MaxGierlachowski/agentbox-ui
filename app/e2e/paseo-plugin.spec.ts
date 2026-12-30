@@ -157,6 +157,8 @@ test('phone: off by default; on (?paseo=on), its agents and pane, no plugin row 
   await p.getByTestId('more-sheet-scrim').tap({ position: { x: 195, y: 100 } })
   await p.getByText(SITE).filter({ visible: true }).first().tap()
   await p.getByRole('button', { name: 'Agents' }).filter({ visible: true }).first().tap()
+  // The chat names the agent as well: wait for the pane, else the back button of the chat behind it is taken.
+  await expect(visible(p, 'agents-mode-tree')).toBeVisible()
   await expect(p.getByText('Fix Astro build').filter({ visible: true }).first()).toBeVisible()
   await p.getByRole('button', { name: 'Zurück' }).filter({ visible: true }).last().tap()
   // The pane's back navigation must be done before the next page load.

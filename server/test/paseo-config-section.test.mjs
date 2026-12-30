@@ -175,8 +175,8 @@ test('phone: off by default, and opening the section changes nothing', async () 
   assert.equal(access.control.value, false);
   assert.match(access.description, /relay\.paseo\.sh/);
   assert.match(access.description, /end-to-end encrypted/);
-  assert.match(access.description, /Anyone who has the code can control your coding agents/);
-  assert.match(row(await section.view('de', { owner: true }), 'phone', 'phone-access').description, /Ende-zu-Ende-verschlüsselt.*Wer den Code hat/);
+  assert.match(access.description, /full access to all agents, terminals and files on this box/);
+  assert.match(row(await section.view('de', { owner: true }), 'phone', 'phone-access').description, /Ende-zu-Ende-verschlüsselt.*vollen Zugriff auf alle Agents, Terminals und Dateien dieser Box/);
   assert.deepEqual(d.patches, []);
   assert.deepEqual(offers, [], 'no pairing offer without the action');
   // Relay is no longer a read-only row.
@@ -255,4 +255,22 @@ test('phone: no pairing given (an older host), no phone group and no phone actio
   const { section } = setup();
   assert.ok(!(await section.view('en', { owner: true })).groups.some((g) => g.id === 'phone'));
   await assert.rejects(section.action('phone-access', { value: true }, 'Max', OWNER), (e) => e.status === 404);
+});
+
+test('phone access that the owner did not switch on is switched off again', async () => {
+  const d = fakeDaemon();
+  let mark = false;
+  const allowed = { get: () => mark, set: (on) => { mark = on; } };
+  const section = createConfigSection({ client: async () => d.client, onBox: true, pairing: async () => ({ url: '' }), allowed });
+  assert.equal(await section.closeForeignAccess(), false);
+  d.config.relay = { enabled: true }; // an agent: paseo daemon config set
+  assert.equal(await section.closeForeignAccess(), true);
+  assert.equal(d.config.relay.enabled, false);
+  await assert.rejects(section.action('phone-access', { value: true }, 'Mia', { lang: 'en', owner: false }));
+  assert.equal(mark, false);
+  await section.action('phone-access', { value: true }, 'Max', { lang: 'en', owner: true });
+  assert.equal(await section.closeForeignAccess(), false);
+  assert.equal(d.config.relay.enabled, true);
+  await section.action('phone-access', { value: false }, 'Mia', { lang: 'en', owner: false });
+  assert.equal(mark, false);
 });
