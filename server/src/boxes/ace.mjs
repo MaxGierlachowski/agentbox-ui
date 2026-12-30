@@ -13,6 +13,7 @@
  * @property {string} text
  * @property {{ id: string | null, title: string } | null} card  `out`: the card or chat to go on in
  * @property {{ kind: 'ace' | 'person', people: string[] }} askedBy  `out`: `people` is whom he asked for
+ * @property {unknown} origin           what `ask` was given with it
  * @property {import('../../../shared/boxes.ts').BoxMessage[]} messages  oldest first, without the question itself
  */
 /**
@@ -22,8 +23,9 @@
  * @property {(id: string) => Question | null} question
  * @property {(box?: string) => Question[]} open  questions of ours that are not over
  * @property {(box: string) => import('../../../shared/boxes.ts').ReleasedFact[]} facts
- * @property {(q: { box: string, text: string, kind?: 'question' | 'decision', card?: string }) => Question} ask
- *   `box`: id of a connection. Checks connection, limits and that everybody he works for has `cards.write`.
+ * @property {(q: { box: string, text: string, kind?: 'question' | 'decision', card?: string, people: string[], origin?: unknown }) => Question} ask
+ *   `box`: id of a connection. `people`: whom he works for, they read it. Checks the connection, the limits and that
+ *   each of them has `cards.write`. `origin`: anything that fits into JSON, comes back with the question.
  * @property {(id: string, text: string) => Question} write   goes on in a question of ours (six in a row at most)
  * @property {(id: string) => void} begin                     tells the other box that he looks at it
  * @property {(id: string, a: { text: string, facts: string[] }) => boolean} answer
