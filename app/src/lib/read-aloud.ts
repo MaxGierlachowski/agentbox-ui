@@ -2,19 +2,12 @@ import { AppState } from 'react-native'
 import { createAudioPlayer, setAudioModeAsync } from 'expo-audio'
 import { File, Paths } from 'expo-file-system'
 import { getBackend } from './connection'
-import { speechBytes, speechPath, speechRequest, type Playback, type Reading } from './speech-audio'
+import { microphoneBusy, speechBytes, speechPath, speechRequest, type Playback, type Reading } from './speech-audio'
 
 // Phones use the paired backend. Only the current excerpt needs a temporary file.
 export const useLocalLanguages = () => ''
 let active: Reading | undefined
 let sequence = 0
-let captures = 0
-// Switching the iOS audio session to playback would stop a recorder in progress.
-export function suspendReading() {
-  captures++
-  stopReading()
-  return () => { captures-- }
-}
 export function stopReading() { active?.cancel() }
 
 export function readAnswer(session: string, message: number | undefined, parts: string[], _language: string, host: boolean, update: (state: Playback) => void): Reading {
@@ -47,7 +40,7 @@ export function readAnswer(session: string, message: number | undefined, parts: 
 
   async function play(index: number) {
     if (!backend || backend !== getBackend() || !host || !message) return done('unavailable')
-    if (captures) return done('unavailable')
+    if (microphoneBusy()) return done('idle')
     update('loading')
     try {
       if (!index) {

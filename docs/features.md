@@ -677,7 +677,14 @@ connection, no Paseo package loaded, no chips, inbox filter, push switch, librar
   providers on/off, the **default model** per provider (Paseo's catalog for it, or a custom model ID with a label),
   the custom models (`additionalModels`) with remove, and the agent switches (stop idle runtimes, resume on start,
   archive after merge). Written through Paseo's own config API, applied live, with a backup of `config.json` and
-  undo; relay, credentials and launch options stay in Paseo.
+  undo; credentials and launch options stay in Paseo.
+- **Paseo app on your phone** (in Settings → Paseo; [ADR 0054](decisions/0054-paseo-phone-pairing.md)): *Phone
+  access* switches Paseo's relay (relay.paseo.sh, end-to-end encrypted) on or off, off by default. While it is on,
+  *Show code* shows the QR code to scan with the Paseo app, with the link to copy or open on the phone itself, and
+  *Hide code* hides it again; the code never appears without that click. Switching off disconnects every phone at
+  once; the code stays the same, so a phone that has it connects again once access is back on. On a shared box only
+  the owner can switch it on or see the code. A box still started with `PASEO_RELAY_ENABLED` says it needs an update
+  first.
 
   ![Settings → Paseo](images/paseo-settings/chromium/paseo-settings-desktop-light.png)
 

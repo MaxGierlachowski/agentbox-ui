@@ -1,6 +1,23 @@
 export type Playback = 'idle' | 'loading' | 'playing' | 'blocked' | 'retry' | 'unavailable'
 export type Reading = { cancel: () => void; resume?: () => void }
 
+// A recorder and the player share the device's audio session, even across composers.
+let captures = 0
+const listeners = new Set<() => void>()
+export const microphoneBusy = () => captures > 0
+export function onMicrophoneChange(listener: () => void) {
+  listeners.add(listener)
+  return () => { listeners.delete(listener) }
+}
+export function suspendReading() {
+  captures++
+  listeners.forEach((listener) => listener())
+  return () => {
+    captures--
+    listeners.forEach((listener) => listener())
+  }
+}
+
 export const speechPath = (session: string) => '/api/sessions/' + encodeURIComponent(session) + '/speech'
 export const speechRequest = (message: number, chunk: number, signal: AbortSignal) =>
   ({ method: 'POST', json: { message, chunk }, signal, timeoutMs: 120_000 })

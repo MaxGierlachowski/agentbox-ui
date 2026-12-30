@@ -1,5 +1,6 @@
 import { usePresentation } from '@/components/ui/presentation'
-import { stopReading, suspendReading } from '@/lib/read-aloud'
+import { stopReading } from '@/lib/read-aloud'
+import { suspendReading } from '@/lib/speech-audio'
 import { Button } from './ui/button'
 import { useEffect, useInsertionEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
@@ -112,9 +113,14 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // Otherwise Hermes' own speech to text fills the field (lib/hermes-dictation.ts).
   const live = useHermesDictation(rec, !!newChat)
   const listening = dictation.listening || live.phase === 'listening'
-  useEffect(() => { if (listening) return suspendReading() }, [listening])
   const processing = finishing || live.phase === 'finishing'
-  const locked = !!newChat && (starting || listening || processing || busy || !!failedTake)
+  const capturing = starting || listening || processing
+  useEffect(() => {
+    if (!capturing) return
+    stopReading()
+    return suspendReading()
+  }, [capturing])
+  const locked = !!newChat && (capturing || busy || !!failedTake)
   const lockOptions = newChat?.setLocked
   useEffect(() => lockOptions?.(locked), [lockOptions, locked])
   useEffect(() => {
@@ -216,7 +222,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       // WebKit may call that "aborted". From now on Hermes transcribes, starting with this take.
       recognizerFailed = true
       setCanDictate(false)
-      if (newChat) setStarting(true)
+      setStarting(true)
       toggleLive().finally(() => setStarting(false))
     }
     try {
@@ -230,12 +236,13 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   }
 
   const toggleMic = async () => {
+    if (starting || processing) return
     stopReading()
     if (!listening && dictationMode === 'unavailable') {
       toast(t('Diktat über die Agentbox ist nicht verfügbar. Prüfe die Einstellungen unter Allgemein.'), 'error')
       return
     }
-    if (newChat && !listening) setStarting(true)
+    if (!listening) setStarting(true)
     // A preference change must never redirect Stop to a different recorder.
     const useDevice = dictation.listening || (!listening && (canDictate || dictation.onDevice) && dictationMode === 'auto')
     try { await (useDevice ? toggleDictation() : toggleLive()) }
@@ -266,9 +273,10 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     }
     if (a.refused.length) toast(t('{name} ist größer als {max} und wurde nicht angehängt', { name: a.refused.join(', '), max: formatBytes(MAX_FILE_BYTES) }), 'error')
   }
-  const attachFiles = () => whilePicking(async () => {
-    try { addAttached(await pickFiles()) } catch (e) { toast(`${t('Datei nicht verfügbar')}: ${errText(e)}`, 'error') }
-  })
+  const attachRead = async (read: Promise<Attached>) => {
+    try { addAttached(await read) } catch (e) { toast(`${t('Datei nicht verfügbar')}: ${errText(e)}`, 'error') }
+  }
+  const attachFiles = () => whilePicking(() => attachRead(pickFiles()))
   const addPhotos = (source: 'library' | 'camera') => whilePicking(async () => {
     try {
       const p = await pickImage(source)
@@ -278,7 +286,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   })
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
-  useComposerKeys(box, { onSend: newChat ? undefined : () => send(), onAttach: addAttached })
+  useComposerKeys(box, { onSend: newChat ? undefined : () => send(), onAttach: attachRead })
   useFollowText(box, listening, text)
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
@@ -322,7 +330,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     <>
       <Pressable accessibilityRole="button"
         onPress={toggleMic}
-        disabled={voice?.phase === 'sending'}
+        disabled={starting || processing || voice?.phase === 'sending'}
         className={cn(round, listening ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')}
         accessibilityLabel={listening ? t('Diktat beenden') : t('Diktieren')}
         {...(isWebDesktop ? ({ dataSet: { tip: listening ? t('Diktat beenden') : t('Diktieren') } } as object) : {})}

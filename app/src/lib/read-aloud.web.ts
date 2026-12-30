@@ -18,7 +18,6 @@ export const useLocalLanguages = () => useSyncExternalStore(subscribe, languages
 
 let active: Reading | undefined
 export function stopReading() { active?.cancel() }
-export const suspendReading = stopReading
 
 export function readAnswer(session: string, message: number | undefined, parts: string[], language: string, host: boolean, update: (state: Playback) => void) {
   stopReading()

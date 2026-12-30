@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { RotateCcw, Square, Volume2 } from 'lucide-react-native'
 import { speechChunks, speechLanguage } from '@shared/speech'
 import { readAnswer, useLocalLanguages } from '@/lib/read-aloud'
-import type { Playback } from '@/lib/speech-audio'
+import { microphoneBusy, onMicrophoneChange, type Playback } from '@/lib/speech-audio'
 import { confirm } from '@/lib/confirm'
 import { useStore } from '@/lib/store'
 import { usePresentation } from '@/components/ui/presentation'
@@ -19,6 +19,7 @@ const labels: Record<Playback, string> = {
 
 // Timeline entries without a saved message id can still use a matching local voice.
 export function ReadAloud({ session = '', message, text, children }: { session?: string; message?: number; text: string; children: ReactNode }) {
+  const recording = useSyncExternalStore(onMicrophoneChange, microphoneBusy, microphoneBusy)
   const { readButton } = usePresentation()
   const voice = useStore((state) => state.voice)
   const hostAvailable = useStore((state) => state.gateway && state.speechAvailable)
@@ -31,7 +32,7 @@ export function ReadAloud({ session = '', message, text, children }: { session?:
   const ask = voice === 'auto' && !matching
   const host = (voice === 'host' || ask) && hostAvailable && !!session && !!message && message > 0
   const enabled = parts.length > 0 && voice !== 'off' && (host || matching)
-  useEffect(() => () => reading.current?.cancel(), [session, message, text, host, ask, enabled, readButton])
+  useEffect(() => () => reading.current?.cancel(), [session, message, text, host, ask, enabled, readButton, recording])
   if (!enabled) return <>{children}</>
   const playing = state === 'playing' || state === 'loading'
   const toggle = async () => {
@@ -51,7 +52,7 @@ export function ReadAloud({ session = '', message, text, children }: { session?:
   if (readButton === 'icon') return (
     <>
       {children}
-      <Button size="icon" className="self-start" variant="ghost" accessibilityLabel={label} onPress={toggle}>
+      <Button disabled={recording} size="icon" className="self-start" variant="ghost" accessibilityLabel={label} onPress={toggle}>
         <Icon as={symbol} size={16} tone="muted-foreground" />
       </Button>
     </>
@@ -59,7 +60,7 @@ export function ReadAloud({ session = '', message, text, children }: { session?:
   const long = text.length > 360 || text.split('\n').length > 5
   const control = (
     <View {...(long ? { dataSet: { readLong: '' } } as object : {})} className="py-2">
-      <Button className="w-56 max-w-full" variant="outline" onPress={toggle}>
+      <Button disabled={recording} className="w-56 max-w-full" variant="outline" onPress={toggle}>
         <Icon as={symbol} /><Text className="shrink">{label}</Text>
       </Button>
     </View>

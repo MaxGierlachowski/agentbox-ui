@@ -18,6 +18,7 @@ import { deviceDate } from '@/lib/devices'
 import { t } from '@/lib/i18n'
 import type { Door, DoorResult, ServiceKey } from '@/lib/team'
 import { SettingRow, SettingsGroup } from '../parts'
+import { RelayGroup } from '../RelayGroup'
 import { Waiting } from '../work/SetupWidget'
 import { cleanDomain, GUIDES, guideConfig, isDomain, type Guide } from './door-guide'
 
@@ -158,6 +159,7 @@ export function SignInSection() {
       <DomainGroup door={door.data} onSaved={door.setData} />
       <GuideGroup door={door.data} />
       <ServiceGroup door={door.data} onSaved={door.setData} reload={door.reload} />
+      <RelayGroup />
     </>
   )
 }

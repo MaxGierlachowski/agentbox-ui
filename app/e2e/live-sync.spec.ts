@@ -272,6 +272,7 @@ test('ordinary replies keep the final transcript when closing the thread during 
   const pending = page.waitForRequest('**/api/transcribe')
   await page.getByRole('button', { name: 'Diktat beenden', exact: true }).click()
   await pending
+  await expect(page.getByRole('button', { name: 'Diktieren', exact: true })).toBeDisabled()
   const field = page.locator('textarea:visible')
   await page.keyboard.press('Escape')
   await expect(field).toHaveCount(0)
@@ -494,3 +495,22 @@ for (const transient of [true, false]) {
     await click
   })
 }
+
+test('the speaker stays disabled until microphone input has settled', async ({ page }) => {
+  await fakeSpeech(page, 'missing')
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class {} })
+    Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => [{ lang: 'de', localService: true }] } })
+    Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: () => new Promise((resolve) => {
+      window.addEventListener('grant', () => resolve({ getTracks: () => [] }), { once: true })
+    }) })
+  })
+  await page.goto('/demo?thread=demo-site')
+  const speaker = page.getByRole('button', { name: 'Vorlesen', exact: true }).last()
+  await expect(speaker).toBeEnabled()
+  await page.getByRole('button', { name: 'Diktieren', exact: true }).click()
+  await expect(speaker).toBeDisabled()
+  await page.evaluate(() => window.dispatchEvent(new Event('grant')))
+  await page.getByRole('button', { name: 'Diktat beenden', exact: true }).click()
+  await expect(speaker).toBeEnabled()
+})

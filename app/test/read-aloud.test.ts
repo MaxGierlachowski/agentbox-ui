@@ -1,3 +1,4 @@
+import { suspendReading } from '../src/lib/speech-audio.ts'
 import { registerHooks } from 'node:module'
 import { setImmediate } from 'node:timers/promises'
 import test from 'node:test'
@@ -114,8 +115,8 @@ test('native and web treat a missing speech provider as unavailable', async (con
 })
 
 test('reading during dictation cannot switch the active audio session', async (context) => {
-  const player = await loadPlayer()
-  context.after(player.suspendReading())
+  context.after(suspendReading())
   await start(context)
   assert.ok(!events.includes('playback mode') && !events.includes('play'))
+  assert.equal(events.at(-1), 'idle')
 })

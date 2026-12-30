@@ -23,7 +23,9 @@ function MailForm({ saved, onSaved }: { saved: MailState | null; onSaved: (mail:
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const ready = !!host.trim() && from.includes('@') && !busy
+  // The box gives a saved password only to the server and user it was entered for.
+  const kept = !!saved?.passwordSet && saved.host === host.trim() && saved.user === user.trim()
+  const ready = !!host.trim() && from.includes('@') && (kept || !saved?.passwordSet || !!password) && !busy
   const save = async () => {
     if (!ready) return
     setBusy(true); setError('')
@@ -37,7 +39,7 @@ function MailForm({ saved, onSaved }: { saved: MailState | null; onSaved: (mail:
       <Input {...plain} value={host} onChangeText={setHost} placeholder={t('Server, z. B. smtp.example.com')} accessibilityLabel={t('Server')} testID="mail-host" />
       <View className="self-start"><Segmented fit value={port} options={[{ id: '587', label: t('Port 587') }, { id: '465', label: t('Port 465') }]} onChange={setPort} /></View>
       <Input {...plain} value={user} onChangeText={setUser} placeholder={t('Benutzername beim Mailserver')} accessibilityLabel={t('Benutzername beim Mailserver')} testID="mail-user" />
-      <Input {...plain} value={password} onChangeText={setPassword} onSubmitEditing={save} secureTextEntry autoComplete="new-password" placeholder={saved?.passwordSet ? t('Passwort ist gespeichert. Zum Ändern neu eingeben') : t('Passwort')} accessibilityLabel={t('Passwort beim Mailserver')} testID="mail-password" />
+      <Input {...plain} value={password} onChangeText={setPassword} onSubmitEditing={save} secureTextEntry autoComplete="new-password" placeholder={kept ? t('Passwort ist gespeichert. Zum Ändern neu eingeben') : saved?.passwordSet ? t('Passwort für den geänderten Zugang') : t('Passwort')} accessibilityLabel={t('Passwort beim Mailserver')} testID="mail-password" />
       {!!error && <Text className="text-xs text-destructive" accessibilityRole="alert">{error}</Text>}
       <Button size="sm" className="self-start" onPress={save} disabled={!ready} testID="mail-save"><Text>{t('Speichern')}</Text></Button>
     </View>

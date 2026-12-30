@@ -2,7 +2,7 @@
 // and "new chat" are screens on the navigation stack. In the wide layout (desktop, large tablet) the
 // thread and the transcript open in the split pane next to the board, search and "new chat" as
 // overlays, so the board stays in view.
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 import { Dimensions, Platform } from 'react-native'
 import { router } from 'expo-router'
 import { focusInboxItem, getState, isItemChat, isQuick, itemChatTarget, openThread, setPrefs, setTab, subscribe, type Tab as TabId, switchAccount } from './store'
@@ -84,7 +84,8 @@ export const setOverlay = (overlay: Nav['overlay']) => set({ overlay })
 let layers = 0
 export const hasLayer = () => layers > 0
 export function useLayer(open: boolean) {
-  useEffect(() => {
+  // Before it is painted: an Esc right after a dialog appeared closed the settings behind it instead.
+  useLayoutEffect(() => {
     if (!open) return
     layers++
     return () => { layers-- }
