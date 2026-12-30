@@ -417,7 +417,7 @@ export async function pair(link: string, name?: string) {
   const p = parsePairingLink(link)
   if (!p) throw new Error(t('Das ist kein Kopplungslink (#iroh=…).'))
   if (state.demo) await exitDemo()
-  const gateway: Target = { endpointId: p.endpointId, relayUrl: p.relayUrl, ...(p.base ? { base: p.base } : {}) }
+  const gateway: Target = { endpointId: p.endpointId, relayUrl: p.relayUrl, ...(p.relayToken ? { relayToken: p.relayToken } : {}), ...(p.base ? { base: p.base } : {}) }
   await addAccount(gateway, name, () => (p.code
     ? api('/api/pair/redeem', { method: 'POST', json: { code: p.code, name: deviceName() }, timeoutMs: 30_000 })
     : reachable()))
@@ -509,7 +509,24 @@ async function start() {
   loadInbox()
   loadPlugins()
   setTimeout(pruneMedia, 5000)
-  if (!state.demo) syncRemotePush()
+  if (!state.demo) { syncRemotePush(); void noteRelay() }
+}
+
+/** The box may have moved to another relay: the next connection looks for it there. */
+export async function noteRelay() {
+  const target = currentTarget()
+  const id = state.account
+  if (!target || !('endpointId' in target)) return
+  const used = await api<{ json: { relay: { url: string; token?: string } | null } }>('/api/box/relay/get').then((r) => r.json, () => null) // null: a box from before it, or no box
+  if (!used || state.account !== id) return
+  const { relayUrl: _url, relayToken: _token, ...rest } = target
+  const next: Target = { ...rest, ...(used.relay && { relayUrl: used.relay.url, ...(used.relay.token && { relayToken: used.relay.token }) }) }
+  if (next.relayUrl === target.relayUrl && next.relayToken === target.relayToken) return
+  const accounts = upsertAccount(state.accounts, next)
+  set({ accounts })
+  await Promise.all([rememberGateway(next), saveAccounts(accounts)])
+  // A relay with an access key lets only connections in that were opened with it.
+  if (next.relayToken !== target.relayToken) await connect(next).catch(() => {})
 }
 
 // ---------- loading ----------

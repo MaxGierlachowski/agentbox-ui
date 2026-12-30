@@ -1220,7 +1220,7 @@ export class SystemBot {
     if (!this.talkOne) throw Object.assign(new Error('conversations are not available'), { status: 503 });
     const convo = (this.data.convos[postId] ||= { sessionId: null, at: this.now(), messages: [] });
     if (convo.running) throw Object.assign(new Error(`${c.name} is still answering`), { status: 409 });
-    convo.messages.push({ id: crypto.randomUUID(), role: 'user', text: t, at: this.now(), ...(about.author ? { author: about.author } : {}) });
+    convo.messages.push({ id: crypto.randomUUID(), role: 'user', text: t, at: this.now(), ...(about.author ? { author: about.author } : {}), ...(about.by ? { by: about.by } : {}) });
     convo.running = true;
     convo.error = null;
     this.#trimConvos();
@@ -1231,7 +1231,7 @@ export class SystemBot {
     this.running = { runId, key: `convo:${postId}`, cardId: about.cardId || null, convo: postId, origin: { conversation: clip(about.post?.message || '', 400), userSaid: clip(t, 800) } };
     try {
       const first = !convo.sessionId;
-      const said = `${about.author ? authorNote(about.author) : ''}${t}`;
+      const said = `${about.author ? authorNote(about.author, about.limits) : ''}${t}`;
       const prompt = first
         ? buildConversationPrompt({ name: c.name, autonomy: c.autonomy, post: about.post, context: about.context, rules: this.data.rules, text: said, sources: this.#sources(), helpers: this.#helpers(), projects: this.#projects() })
         : conversationTurn(c.name, said);

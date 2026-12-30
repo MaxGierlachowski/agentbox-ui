@@ -22,14 +22,18 @@ export class Outbox {
     board.data.outbox ||= [];
   }
 
+  /** (entry, id of its transcript row): set by the server. */
+  onDelivered() {}
+
   get list() { return this.board.data.outbox; }
 
   forSession(sessionId) { return this.list.filter((e) => e.sessionId === sessionId); }
 
   get(id) { return this.list.find((e) => e.id === id) || null; }
 
-  add(sessionId, { text, afterMsgId, afterSeq = 0, attachments = [] }) {
-    const entry = { id: randomUUID(), sessionId, text, afterMsgId, afterSeq, attachments, ts: Date.now() / 1000, status: 'sending' };
+  add(sessionId, { text, afterMsgId, afterSeq = 0, attachments = [], ...writer }) {
+    // writer: on a box with people `by`, who wrote it, and `body`, the text without our notes (sent again with new ones).
+    const entry = { id: randomUUID(), sessionId, text, ...writer, afterMsgId, afterSeq, attachments, ts: Date.now() / 1000, status: 'sending' };
     this.list.push(entry);
     this.board.save();
     return entry;
@@ -78,6 +82,7 @@ export class Outbox {
       if (hit && !queuedRow(hit)) {
         if (exact) usedRows.add(hit.id);
         this.list.splice(this.list.indexOf(e), 1);
+        this.onDelivered(e, hit.id);
         changed = true;
         continue;
       }

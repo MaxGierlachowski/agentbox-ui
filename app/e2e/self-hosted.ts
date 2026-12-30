@@ -11,6 +11,7 @@ export async function selfHosted(page: Page, over: Record<string, unknown> = {})
     password: 'old password here',
     devices: [{ id: 'laptop', name: 'Laptop', createdAt: '2026-12-01T10:00:00.000Z', lastSeenAt: null }, { id: 'phone', name: 'iPhone', createdAt: '2026-12-02T10:00:00.000Z', lastSeenAt: '2026-12-20T10:00:00.000Z' }],
     checks: [{ id: 'service.chrome', level: 'fail', message: 'Chrome: inactive' }, { id: 'network.exposure', level: 'ok', message: 'Only sshd face the network (TCP)' }],
+    relay: null as { url: string; token?: string } | null,
     ...over,
   }
   await page.addInitScript(() => localStorage.setItem('hk_onboarded', '1'))
@@ -44,6 +45,14 @@ export async function selfHosted(page: Page, over: Record<string, unknown> = {})
       case 'box/devices/pairStart': return json({ code: 'ABCD2345', expiresAt: new Date(Date.now() + 600_000).toISOString(), pwaLink: 'https://app.example.com/#pair=ABCD2345', connectCommand: 'agentbox connect 8f3c --code ABCD2345' })
       case 'box/devices/rename': box.devices = box.devices.map((d) => (d.id === input().id ? { ...d, name: input().name as string } : d)); return json({ ok: true })
       case 'box/devices/revoke': box.devices = box.devices.filter((d) => d.id !== input().id); return json({ ok: true })
+      case 'box/relay/settings': return json({ managed: false, url: box.relay?.url ?? null, hasToken: !!box.relay?.token, state: 'connected' })
+      case 'box/relay/check': return json({ result: 'ok' })
+      case 'box/relay/save': {
+        const relay = input().relay as typeof box.relay
+        const result = relay?.url.includes('refused') && !relay.token ? 'refused' : 'ok'
+        if (result === 'ok') box.relay = relay
+        return json({ result })
+      }
       case 'box/auth/me': return json({ hasPassword: true })
       case 'box/auth/changePassword':
         if (input().current !== box.password) return route.fulfill({ status: 400, json: { json: { code: 'BAD_REQUEST', message: 'The current password is wrong' } } })
