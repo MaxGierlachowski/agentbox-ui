@@ -12,11 +12,13 @@
 
 use std::{
     future::Future,
+    io::Write,
     sync::{Arc, LazyLock},
     time::Duration,
 };
 
 use client_core::{Body, Client, Options, Profile, RequestHead, ResponseBody};
+use flate2::write::GzDecoder;
 use tokio::{
     io::AsyncWriteExt,
     sync::{Mutex, watch},
@@ -65,6 +67,42 @@ fn pairs(headers: Vec<Header>) -> Vec<(String, String)> {
 
 fn records(headers: Vec<(String, String)>) -> Vec<Header> {
     headers.into_iter().map(|(name, value)| Header { name, value }).collect()
+}
+
+/// Asks an agentbox for packed answers. Its proxy packs JSON only, never a live stream.
+fn accept_gzip(headers: &mut Vec<(String, String)>) {
+    headers.push(("accept-encoding".into(), "gzip".into()));
+    headers.push(("x-agentbox-compress".into(), "1".into()));
+}
+
+/// A response body as the backend wrote it: unpacked, if it came packed.
+struct Unpacked {
+    body: ResponseBody,
+    gunzip: Option<GzDecoder<Vec<u8>>>,
+}
+
+impl Unpacked {
+    fn new(body: ResponseBody, headers: &[(String, String)]) -> Self {
+        let gzip = headers.iter().any(|(k, v)| k.eq_ignore_ascii_case("content-encoding") && v.eq_ignore_ascii_case("gzip"));
+        Self { body, gunzip: gzip.then(|| GzDecoder::new(Vec::new())) }
+    }
+
+    async fn next_chunk(&mut self) -> Result<Option<Vec<u8>>, IrohError> {
+        while let Some(chunk) = self.body.next_chunk().await? {
+            let Some(gunzip) = &mut self.gunzip else { return Ok(Some(chunk.to_vec())) };
+            let text = unpack(gunzip, &chunk)?;
+            // A chunk may hold only the start of a block.
+            if !text.is_empty() {
+                return Ok(Some(text));
+            }
+        }
+        Ok(None)
+    }
+}
+
+fn unpack(gunzip: &mut GzDecoder<Vec<u8>>, chunk: &[u8]) -> Result<Vec<u8>, IrohError> {
+    gunzip.write_all(chunk).and_then(|_| gunzip.flush()).map_err(|e| IrohError::Failed(format!("packed answer: {e}")))?;
+    Ok(std::mem::take(gunzip.get_mut()))
 }
 
 /// One local iroh endpoint that can talk to any number of gateways (one connection each).
@@ -130,7 +168,9 @@ impl IrohClient {
     ) -> Result<Arc<IrohResponse>, IrohError> {
         let client = self.inner.clone();
         on_runtime(with_timeout(timeout_ms, async move {
-            let head = RequestHead { method, path, headers: pairs(headers), websocket: false };
+            let mut headers = pairs(headers);
+            accept_gzip(&mut headers);
+            let head = RequestHead { method, path, headers, websocket: false };
             let (resp, body) = client.request(&remote, relay.as_deref(), head, Body::Bytes(body)).await?;
             Ok(Arc::new(IrohResponse::new(resp, body)))
         }))
@@ -197,15 +237,15 @@ pub struct ResponseInfo {
 #[derive(uniffi::Object)]
 pub struct IrohResponse {
     info: ResponseInfo,
-    body: Arc<Mutex<ResponseBody>>,
+    body: Arc<Mutex<Unpacked>>,
     cancelled: watch::Sender<bool>,
 }
 
 impl IrohResponse {
     fn new(head: client_core::ResponseHead, body: ResponseBody) -> Self {
         Self {
+            body: Arc::new(Mutex::new(Unpacked::new(body, &head.headers))),
             info: ResponseInfo { status: head.status, headers: records(head.headers) },
-            body: Arc::new(Mutex::new(body)),
             cancelled: watch::Sender::new(false),
         }
     }
@@ -221,20 +261,20 @@ impl IrohResponse {
         self.info.headers.clone()
     }
 
-    /// The next body chunk (at most 64 KiB), or `None` at the end or after `cancel()`.
+    /// The next body chunk (as it arrives), or `None` at the end or after `cancel()`.
     pub async fn read(&self) -> Result<Option<Vec<u8>>, IrohError> {
         let body = self.body.clone();
         let mut cancelled = self.cancelled.subscribe();
         on_runtime(async move {
             let mut body = body.lock().await;
             if *cancelled.borrow() {
-                body.cancel();
+                body.body.cancel();
                 return Ok(None);
             }
             tokio::select! {
-                chunk = body.next_chunk() => Ok(chunk?.map(|b| b.to_vec())),
+                chunk = body.next_chunk() => chunk,
                 _ = cancelled.wait_for(|c| *c) => {
-                    body.cancel();
+                    body.body.cancel();
                     Ok(None)
                 }
             }
@@ -260,7 +300,7 @@ impl IrohResponse {
     pub fn cancel(&self) {
         self.cancelled.send_replace(true);
         if let Ok(mut body) = self.body.try_lock() {
-            body.cancel();
+            body.body.cancel();
         }
     }
 }
@@ -269,4 +309,22 @@ impl IrohResponse {
 #[uniffi::export]
 pub fn library_info() -> String {
     format!("hermes-iroh {} · iroh-bridge v0.6.3 (iroh-http/1) · iroh 1.4.1", env!("CARGO_PKG_VERSION"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use flate2::{Compression, write::GzEncoder};
+
+    #[test]
+    fn unpacks_an_answer_that_arrives_in_pieces() {
+        let text = r#"{"title":"Rechnung prüfen"}"#.repeat(500);
+        let mut gzip = GzEncoder::new(Vec::new(), Compression::default());
+        gzip.write_all(text.as_bytes()).unwrap();
+        let packed = gzip.finish().unwrap();
+        let mut gunzip = GzDecoder::new(Vec::new());
+        let out: Vec<u8> = packed.chunks(7).flat_map(|chunk| unpack(&mut gunzip, chunk).unwrap()).collect();
+        assert_eq!(out, text.as_bytes());
+        assert!(unpack(&mut GzDecoder::new(Vec::new()), b"not packed at all").is_err());
+    }
 }
