@@ -404,13 +404,13 @@ export class SystemBot {
    * @param {(p: {code: string, detail?: string, until: number, count: number}) => void} [o.paused] the runs paused
    *        after gateway refusals in a row (called once per streak: the inbox entry)
    */
-  constructor(dir, { settings, context = async () => ({}), run, undo = () => false, post = () => null, isPosted = () => true, talk = null, review = null, changed = () => {}, sources = () => [], paused = () => {}, fresh = () => null, withdraw = () => false, judgeRule = null, consults = () => null, helpers = () => [], boxes = () => [], projects = () => null, now = () => Date.now(), timers = true, log = (s) => console.log(s) }) {
+  constructor(dir, { settings, scriptCount = () => 0, context = async () => ({}), run, undo = () => false, post = () => null, isPosted = () => true, talk = null, review = null, changed = () => {}, sources = () => [], paused = () => {}, fresh = () => null, withdraw = () => false, judgeRule = null, consults = () => null, helpers = () => [], boxes = () => [], projects = () => null, now = () => Date.now(), timers = true, log = (s) => console.log(s) }) {
     this.file = path.join(dir, 'system-bot.json');
     // fresh({ cardId, since, involve, keepDone }): why a post about that card is no longer needed (the user wrote
     // there since, the agent goes on, the card is done …) or null; keepDone: the run moved the card to Done itself,
     // so Done does not resolve the post (built-in rule "optional-done"). withdraw(postId, reason): archives an open post.
     // judgeRule(prompt): the model judge of a rule Ace wants to keep (a session without tools), its reply text.
-    Object.assign(this, { settings, contextOf: context, runOne: run, undoOne: undo, postOne: post, isPosted, talkOne: talk, reviewOne: review, changed, sourcesOf: sources, onPaused: paused, freshOf: fresh, withdrawOne: withdraw, judgeOne: judgeRule, consultsOf: consults, helpersOf: helpers, boxesOf: boxes, projectsOf: projects, now, timers, logLine: log });
+    Object.assign(this, { settings, scriptCount, contextOf: context, runOne: run, undoOne: undo, postOne: post, isPosted, talkOne: talk, reviewOne: review, changed, sourcesOf: sources, onPaused: paused, freshOf: fresh, withdrawOne: withdraw, judgeOne: judgeRule, consultsOf: consults, helpersOf: helpers, boxesOf: boxes, projectsOf: projects, now, timers, logLine: log });
     fs.mkdirSync(dir, { recursive: true });
     try { this.data = JSON.parse(fs.readFileSync(this.file, 'utf8')); } catch { this.data = {}; }
     this.data.queue ||= {}; // key -> { events: [...], due }
@@ -821,7 +821,8 @@ export class SystemBot {
   async postScriptAsk({ message, details = null, chatContext = '', urgent = false, key: scriptKey, choices = [] }) {
     const config = this.cfg;
     const involve = scriptKey ? 'propose' : 'ask';
-    let push = urgent || !inQuietHours(config.quietHours, new Date(this.now()));
+    const urgentAsk = !scriptKey && urgent === true;
+    let push = urgentAsk || !inQuietHours(config.quietHours, new Date(this.now()));
     if (scriptKey) {
       const existing = this.data.posts.find(post => post.scriptKey === scriptKey);
       if (existing) return { status: 200, id: existing.postId };
@@ -831,7 +832,7 @@ export class SystemBot {
       push = limit.push;
     }
     const buttons = choices.map((label, index) => ({ id: `a${index + 1}`, label, do: 'answer' }));
-    const postId = await this.postOne({ name: config.name, involve, message, ...(details ? { details } : {}), chatContext, cardId: null, cardTitle: null, proposal: null, choices: buttons, actions: [], push, runId: null, reason: null });
+    const postId = await this.postOne({ name: config.name, involve, message, ...(details ? { details } : {}), chatContext, cardId: null, cardTitle: null, proposal: null, choices: buttons, actions: [], push, urgent: urgentAsk, runId: null, reason: null });
     const key = `script:${scriptKey || postId}`;
     this.data.posts.push({ at: this.now(), key, postId, involve, external: true, ...(scriptKey ? { scriptKey } : {}) });
     this.#log({ key, title: clip(message, 80), outcome: 'posted', involve, postId, message, reason: 'a question from a script', ...(!push ? { quiet: true } : {}) });
@@ -1135,7 +1136,7 @@ export class SystemBot {
       return { action: 'refuse', reason: 'duplicate' };
     }
     // Only proposals and releases count against the budget; a question, an approval or a failure always goes out.
-    if (BUDGET_KINDS.includes(involve) && this.postsToday() >= c.budgetPerDay) return { action: 'refuse', reason: 'budget' };
+    if (BUDGET_KINDS.includes(involve) && this.postsToday() + (c.limitPush ? this.scriptCount() : 0) >= c.budgetPerDay) return { action: 'refuse', reason: 'budget' };
     const last = this.data.posts.filter((p) => p.key === key).at(-1);
     // A question for the user waits for no pause; a report does.
     if (involve !== 'ask' && involve !== 'propose' && last && now - last.at < c.pauseMinutes * 60e3) return { action: 'refuse', reason: 'pause' };

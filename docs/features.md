@@ -367,7 +367,7 @@ Decision and details: [ADR 0014](decisions/0014-automations-in-the-inbox.md).
   counts up (×N) on the newest entry of its group. Agent runs link to their chat; no-agent scripts have none.
 - **Webhook:** every webhook run whose final reply is not `[SILENT]`, grouped by route (`webhook/<route>`),
   linked to its chat.
-- **A question from a script:** `POST /api/system-bot/posts` `{ message, details?, context?, urgent? }` (`urgent` pushes during quiet hours too; board token, not
+- **A question from a script:** `POST /api/system-bot/posts` `{ message, details?, context?, urgent? }` (only `urgent: true` overrides both Ace’s and the device’s quiet hours; board token, not
   the tools or notify tokens) writes one question of the system bot into the Chat tab, without a card or a model
   run, and answers `{ id }`. The reply opens a normal Hermes chat with the question and `context` (not shown in
   the feed); there is no conversation with the bot about it. Archive the post with `PUT /api/quick/:id/archive`
@@ -396,8 +396,22 @@ Decision and details: [ADR 0014](decisions/0014-automations-in-the-inbox.md).
 
   Fields: `title` (required, ≤ 200), `text` (Markdown, ≤ 8000), `group` (default `notify`), `level`
   (`info` | `warn` | `error`; error counts as a failure), `sessionId` (a chat to open), `url` (http/https
-  link). Bodies over 64 KB are refused (413), no token 401. Auth: the board token or
-  `AGENTBOX_UI_NOTIFY_TOKEN`, which may call nothing else.
+  link), `type` (`info`, `ask`, `digest` or `done`), `urgent` (boolean) and `stateKey`. Reusing a key in
+  the same group, session and recipient list (`people`) within 24 hours skips the push. Every message stays in the inbox. Questions and urgent
+  messages bypass deduplication. The board token or `AGENTBOX_UI_NOTIFY_TOKEN` is required. Maximum 64 KB.
+- **Settings → Notifications → Push limit** (off by default) shares the bot's daily budget with script
+  updates and suggestions. A bundle costs one slot. A proposal already counted by the bot costs no
+  extra slot. Approvals, questions and urgent messages bypass the daily limit, meetings and absence.
+  Device quiet hours silence approvals and questions without queuing them. Only explicit `urgent: true`
+  can override quiet hours. Device category
+  switches and visibility still apply. The limit leaves personal chats and failures alone.
+  Scripts can mark sessions on creation or when posting a message with `pushType`, `urgent` or `quiet`.
+  Quiet suppresses ordinary completion and error pushes until a message without flags clears the mark.
+- Report availability with either token using `POST /api/availability` and
+  `{"busy":[{"from":<start>,"to":<end>}],"away":true}`. Times are ISO strings or epoch milliseconds.
+  Only time ranges and the away flag are kept. Busy reports expire after a day and away after 30 minutes.
+  Held pushes retry every minute. Each release rechecks who may receive each entry, device preferences and quiet hours.
+  **Send now** overrides the daily limit, availability and visibility for one message. Device quiet hours and category switches still apply. Failed deliveries remain queued.
 - **Chat jump:** cron and webhook sessions can be continued; Hermes' gateway reopens them with the first
   new prompt. They still never appear as board cards.
 - **Start:** the first start begins at "now" (`AGENTBOX_UI_AUTOMATIONS_BACKFILL_HOURS` reaches back);

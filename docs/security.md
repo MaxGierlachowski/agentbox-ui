@@ -43,7 +43,8 @@ none of `X-Forwarded-For`, `X-Forwarded-Host`, `Cf-Connecting-Ip`, `Tailscale-Us
 - Scripts may send the token as `Authorization: Bearer …`. The backend also accepts `?token=` in the
   URL for older clients; avoid it, because URLs end up in logs and history.
 - `AGENTBOX_UI_NOTIFY_TOKEN` (optional) is a second bearer token that may call `POST /api/notify` and
-  nothing else: give it to scripts and other Hermes profiles that only report into the inbox. Notify
+  `POST /api/availability` (busy times and away, nothing else is stored) and nothing else: give it to
+  scripts and other Hermes profiles that only report into the inbox. Notify
   bodies are limited to 64 KB; links must be `http`/`https`.
 
 ### Signing in with a password
@@ -403,6 +404,7 @@ told their limits, and agentbox limits his tools while he works for them. Give t
 | `.env` | `AGENTBOX_UI_TOKEN` and settings | File mode `0600`; git-ignored |
 | `data/devices.json` | Paired devices: name, iroh endpoint id, hash of the cookie secret, timestamps | `0600` |
 | `data/iroh/` | Gateway key, gateway access config, gateway log, downloaded binary | Directory `0700`, config `0600` |
+| `data/push-gate.json` | Held push titles, previews and links, recipient IDs and access criteria, hashed destinations, availability times, session flags, state keys and daily count | `0600` |
 | `data/vapid.json`, `data/push.json` | Web Push key pair; push subscriptions and FCM tokens per device | `0600` |
 | `data/inbox.json` | Inbox history: chat titles, short excerpts of requests and replies, answers; automation reports (up to 8,000 characters each) | `0600` |
 | `data/automations.json` | How far the cron / webhook scan got (timestamps and recent run ids) | `0600` |

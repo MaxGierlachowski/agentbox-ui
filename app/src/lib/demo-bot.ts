@@ -70,6 +70,7 @@ export class DemoBot {
   private log: BotLogEntry[] = []
   private rules: BotRule[] = []
   private rejected: BotRejectedRule[] = []
+  private heldPush = false
   private pending: BotPendingPost[] = []
   private convos = new Map<string, { messages: ConvoMsg[]; running: boolean }>()
   private skills: (BotSkill & { text: string })[] = []
@@ -93,10 +94,12 @@ export class DemoBot {
       models: { chat: null, systemBot: { model: 'claude-sonnet-5-5', provider: 'anthropic' } },
       systemBot: {
         enabled: on, name: 'Ace', autonomy: 'normal', events: { column: true, turn: true, agent: true, inbox: true, idle: true },
+        limitPush: on, holdBusy: true, holdAway: true,
         idleHours: 24, debounceSeconds: 45, budgetPerDay: 10, pauseMinutes: 10, dedupeDays: 7, minConfidence: 70, quietHours: { from: '22:00', to: '07:00' },
         project: 'default', consult: { perDay: 10, parallel: 2, timeoutMinutes: 10, cooldownHours: 24, answerChars: 6000 },
       },
     }
+    this.heldPush = on
     if (!on) return
     const T = now()
     const ms = (s: number) => s * 1000
@@ -324,6 +327,7 @@ export class DemoBot {
   status(): SystemBotStatus {
     const s = this.settings.systemBot
     return {
+      pushGate: { held: this.heldPush ? [{ id: 'demo', title: L('Backup complete', 'Sicherung abgeschlossen'), why: 'busy' }] : [] },
       enabled: s.enabled, name: s.name, running: false, queued: 0, postsToday: s.enabled ? 2 : 0, asksToday: s.enabled ? 2 : 0, pending: this.pending, rejected: this.rejected, log: this.log, actions: this.actions, rules: this.rules,
       profile: { name: 'default-ace', mode: s.enabled ? 'profile' : 'off', error: null },
       memory: this.memory.length ? this.memory.join('\n§\n') : null,
@@ -359,6 +363,10 @@ export class DemoBot {
       this.settings = { models: { ...this.settings.models, ...(b.models || {}) }, systemBot: { ...this.settings.systemBot, ...(b.systemBot || {}), events: { ...this.settings.systemBot.events, ...(b.systemBot?.events || {}) }, consult: { ...this.settings.systemBot.consult, ...(b.systemBot?.consult || {}) } } }
       if (b.systemBot?.project) this.projectMissing = false
       return { status: 200, body: { settings: this.settings, systemBot: this.status() } }
+    }
+    if (p === '/api/system-bot/pushes/demo' && method === 'POST') {
+      this.heldPush = false
+      return { status: 200, body: this.status() }
     }
     if (p === '/api/system-bot' && method === 'GET') return { status: 200, body: this.status() }
     if (p === '/api/system-bot/migration-note' && method === 'DELETE') { this.migrationNote = false; return { status: 200, body: this.status() } }

@@ -42,7 +42,7 @@ import { InfoRow, SectionHead, SettingRow, SettingsGroup } from './parts'
 import { PluginsSection } from './PluginsSection'
 import { AccountsSection } from './AccountsSection'
 import { ProjectsSection } from './ProjectsSection'
-import { SystemBotSection, botName, useBotName } from './SystemBotSection'
+import { PushLimits, SystemBotSection, botName, useBotName } from './SystemBotSection'
 import { AgentsSection } from './AgentsSection'
 import { AutomationsSection } from './AutomationsSection'
 import { tryBox } from '@/lib/box-api'
@@ -247,10 +247,11 @@ const AUTOMATION_SWITCHES: { key: keyof AutomationPush; label: string; hint: str
   { key: 'automationErrors', label: 'Automationen: Fehler', hint: 'Fehlgeschlagene oder blockierte Läufe und Fehler aus Skripten' },
   { key: 'notify', label: 'Nachrichten von Skripten', hint: 'Was deine eigenen Skripte dir melden' },
   { key: 'plugins', label: 'Plugins', hint: 'Meldungen eingeschalteter Plugins (ohne Inhalt)' },
-  { key: 'systemBot', label: '{name} im Chat-Tab', hint: 'Wenn der System-Bot etwas meldet oder fragt (nicht in seinen Ruhezeiten)' },
+  { key: 'systemBot', label: '{name} im Chat-Tab', hint: 'Meldungen und Fragen außerhalb der Ruhezeiten. Dringende Skriptfragen sind ausgenommen.' },
 ]
 
 function NotificationsSection() {
+  const me = useMe()
   const several = useSeveralPeople()
   const notify = useNotify()
   const [keep, setKeep] = useState<KeepAliveMode>(keepAliveMode())
@@ -312,6 +313,7 @@ function NotificationsSection() {
           </SettingRow>
         )}
       </SettingsGroup>
+      {(!me || can(me, 'ace.manage')) && <PushLimits />}
     </>
   )
 }

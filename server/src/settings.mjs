@@ -26,6 +26,7 @@ export const DEFAULTS = {
     events: Object.fromEntries(EVENT_KINDS.map((k) => [k, true])),
     idleHours: 24, // a card in Waiting this long without activity is an event
     debounceSeconds: 45, // events of one card / source within this time go into one run
+    limitPush: false, holdBusy: true, holdAway: true,
     budgetPerDay: 10, // posts in the Chat tab per day (local time); over it: the log only
     pauseMinutes: 10, // per card / source between two posts
     dedupeDays: 7, // the same fingerprint within this time: no second post
@@ -73,6 +74,9 @@ export function normalize(input = {}, base = DEFAULTS) {
       events,
       idleHours: int(s.idleHours, b.idleHours ?? d.idleHours, 1, 24 * 30),
       debounceSeconds: int(s.debounceSeconds, b.debounceSeconds ?? d.debounceSeconds, 0, 3600),
+      limitPush: typeof s.limitPush === 'boolean' ? s.limitPush : b.limitPush ?? d.limitPush,
+      holdBusy: typeof s.holdBusy === 'boolean' ? s.holdBusy : b.holdBusy ?? d.holdBusy,
+      holdAway: typeof s.holdAway === 'boolean' ? s.holdAway : b.holdAway ?? d.holdAway,
       budgetPerDay: int(s.budgetPerDay, b.budgetPerDay ?? d.budgetPerDay, 0, 200),
       pauseMinutes: int(s.pauseMinutes, b.pauseMinutes ?? d.pauseMinutes, 0, 24 * 60),
       dedupeDays: int(s.dedupeDays, b.dedupeDays ?? d.dedupeDays, 0, 365),

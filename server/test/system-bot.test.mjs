@@ -228,6 +228,16 @@ test('confidence below the threshold: the move is undone and becomes a proposal 
   assert.equal(r.bot.status().actions[0].undone.by, 'confidence');
 });
 
+test('only an explicitly urgent plain question can override quiet hours', async () => {
+  const { bot, posts } = rig({ settings: { quietHours: { from: '11:00', to: '13:00' } } });
+  await bot.postScriptAsk({ message: 'Question?', urgent: true });
+  await bot.postScriptAsk({ message: 'Proposal?', key: 'proposal', choices: ['Yes'], urgent: true });
+  assert.equal(posts[0].urgent, true);
+  assert.equal(posts[0].push, true);
+  assert.equal(posts[1].urgent, false);
+  assert.equal(posts[1].push, false);
+});
+
 test('limits: budget per day (proposals and releases only), pause per key (not for questions), dedupe; quiet hours mute the push only', async () => {
   const r = rig({ settings: { budgetPerDay: 2, pauseMinutes: 30 } });
   assert.deepEqual(r.bot.limit({ key: 'k', fingerprint: 'f1', involve: 'report' }), { action: 'post', push: true });
@@ -245,6 +255,7 @@ test('limits: budget per day (proposals and releases only), pause per key (not f
   assert.equal(r.bot.limit({ key: 'other', fingerprint: 'f5', involve: 'ask' }).action, 'post');
   // the next day the budget is fresh; at 23:00 the push is quiet
   r.at(new Date(2026, 11, 17, 23, 0).getTime());
+  assert.equal(r.bot.limit({ key: 'question', fingerprint: 'new', involve: 'ask' }).push, false);
   assert.deepEqual(r.bot.limit({ key: 'other', fingerprint: 'f6', involve: 'propose' }), { action: 'post', push: false });
 });
 
