@@ -23,6 +23,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - name: The rights are those of agentbox
+        run: node scripts/sync-rights.mjs --check
 
   app:
     runs-on: ubuntu-latest
