@@ -4,7 +4,9 @@
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 
-const SESSION_COLS = `s.id, s.source, s.created_source, s.title, s.started_at, s.ended_at, s.end_reason,
+// Until Hermes has thought of a title it takes the first line of the prompt, which can be a note of ours (user-markers.mjs).
+const TITLE = `CASE WHEN s.title LIKE '[Agentbox UI:%' THEN NULL ELSE s.title END AS title`;
+const SESSION_COLS = `s.id, s.source, s.created_source, ${TITLE}, s.started_at, s.ended_at, s.end_reason,
   s.last_activity_at, s.last_activity_description, s.message_count, s.tool_call_count,
   s.archived, s.hidden, s.parent_session_id, s.profile_name, s.model`;
 
@@ -200,7 +202,7 @@ export class Store {
   sessionFacts(ids) {
     if (!ids.length) return [];
     return this.db.prepare(`
-      SELECT s.id, s.title, s.source, s.archived, s.hidden, s.parent_session_id, s.profile_name, ${this.cwd} AS cwd,
+      SELECT s.id, ${TITLE}, s.source, s.archived, s.hidden, s.parent_session_id, s.profile_name, ${this.cwd} AS cwd,
         s.started_at, substr((${FIRST_PROMPT}), 1, 4000) AS first_prompt
       FROM sessions s WHERE s.id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(ids));
   }
@@ -326,7 +328,7 @@ export class Store {
   // terminal `hermes chat` run (src/hermes-children.mjs matchTerminal).
   sessionsStartedBetween(from, to) {
     return this.db.prepare(`
-      SELECT s.id, s.source, s.created_source, s.title, s.started_at, s.ended_at, s.end_reason,
+      SELECT s.id, s.source, s.created_source, ${TITLE}, s.started_at, s.ended_at, s.end_reason,
         s.last_activity_at, s.message_count, s.model,
         (SELECT substr(content, 1, 20000) FROM messages m WHERE m.session_id = s.id AND m.role = 'user' ORDER BY m.id LIMIT 1) AS first_prompt
       FROM sessions s
