@@ -202,9 +202,10 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     }
     if (a.refused.length) toast(t('{name} ist größer als {max} und wurde nicht angehängt', { name: a.refused.join(', '), max: formatBytes(MAX_FILE_BYTES) }), 'error')
   }
-  const attachFiles = () => whilePicking(async () => {
-    try { addAttached(await pickFiles()) } catch (e) { toast(`${t('Datei nicht verfügbar')}: ${errText(e)}`, 'error') }
-  })
+  const attachRead = async (read: Promise<Attached>) => {
+    try { addAttached(await read) } catch (e) { toast(`${t('Datei nicht verfügbar')}: ${errText(e)}`, 'error') }
+  }
+  const attachFiles = () => whilePicking(() => attachRead(pickFiles()))
   const addPhotos = (source: 'library' | 'camera') => whilePicking(async () => {
     try {
       const p = await pickImage(source)
@@ -214,7 +215,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   })
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
-  useComposerKeys(box, { onSend: () => send(), onAttach: addAttached })
+  useComposerKeys(box, { onSend: () => send(), onAttach: attachRead })
   useFollowText(box, listening, text)
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
