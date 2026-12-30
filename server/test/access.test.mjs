@@ -39,7 +39,7 @@ function routesIn(source) {
 }
 
 test('every route of the server has an entry, so nothing is reachable without a decision about it', () => {
-  const found = ['server.mjs', 'src/library/routes.mjs', 'src/plugins/core.mjs', 'src/plugins/host.mjs'].flatMap((f) => routesIn(read(f)));
+  const found = ['server.mjs', 'src/library/routes.mjs', 'src/plugins/core.mjs', 'src/plugins/host.mjs', 'src/boxes/routes.mjs'].flatMap((f) => routesIn(read(f)));
   assert.ok(found.length > 150, `only ${found.length} routes found: does this test still read the source right?`);
   const open = ({ path }) => OPEN_ROUTES.some(([, of]) => new RegExp(`^${of.replaceAll(':x', '[^/]+')}$`).test(path));
   const missing = found.filter((r) => !open(r) && (r.methods.length === 1 ? !routeOf(r.methods[0], r.path) : !METHODS.some((m) => routeOf(m, r.path))));

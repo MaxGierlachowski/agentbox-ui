@@ -74,8 +74,11 @@ export const ROUTES = [
 
   // connected boxes (ADR 0055). Whose question it is, and who is in charge of the connection: in the routes.
   ['GET', '/api/boxes', 'board.view'],
+  ['GET', '/api/boxes/ace', 'nobody'], // Ace's tools
+  ['POST', '/api/boxes/ace', 'nobody'],
   ['GET', '/api/boxes/:x/questions', 'board.view'],
   ['POST', '/api/boxes/:x/questions', 'cards.write'],
+  ['GET', '/api/boxes/questions', 'board.view'], // of one card
   ['GET', '/api/boxes/questions/:x', 'board.view'],
   ['POST', '/api/boxes/questions/:x/messages', 'cards.write'],
   ['POST', '/api/boxes/questions/:x/answer', 'approvals.answer'],

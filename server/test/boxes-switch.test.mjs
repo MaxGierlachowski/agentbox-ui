@@ -11,7 +11,7 @@ const routes = ROUTES.filter(([, path]) => path.startsWith('/api/boxes')).map(([
 test('switched off, every route is a 404 for everybody and nothing names it', async () => {
   const box = await startTeam();
   try {
-    assert.equal(routes.length, 11);
+    assert.equal(routes.length, 14);
     for (const who of [olga, vic]) {
       for (const [method, path] of routes) assert.equal((await box.api(who, method, path, method === 'GET' ? undefined : {})).status, 404, `${method} ${path}`);
     }

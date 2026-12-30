@@ -36,6 +36,9 @@ import { ACTOR_HEADER, MISSING_RIGHT, MISSING_RIGHT_STATUS, MISSING_RIGHT_TEXT, 
 import { EVENTS, RULES, isCommand, routeOf, seesPlace, verdict } from './src/access.mjs';
 import { People } from './src/people.mjs';
 import { CardPeople } from './src/card-people.mjs';
+import { Boxes } from './src/boxes/index.mjs';
+import { createAce } from './src/boxes/ace.mjs';
+import { handleBoxes } from './src/boxes/routes.mjs';
 import { extractUpdates, splitContext, stripUpdates, wrapContext } from '../shared/item-chat.ts';
 import { ArtifactIndex, KINDS as ARTIFACT_KINDS, deliveredFiles, toolFiles } from './src/artifacts.mjs';
 import { Inbox } from './src/inbox.mjs';
@@ -376,11 +379,14 @@ function eventFor(personId, event, data) {
     case 'places': return placesView(who);
     case 'artifacts': return { ...data, ids: data.ids.filter((id) => sees(who, id)) };
     case 'inbox': return inboxView(who);
+    case 'boxes': return boxes.event(who, data);
     case 'inbox-item': return concerns(who, data) ? itemFor(who, data) : undefined;
     case 'board-archive': return { count: archives.count(board, only(who)) };
     default: return undefined;
   }
 }
+
+let boxes = null; // the questions of connected boxes, null while that is switched off
 
 // ---------- live state from gateway events ----------
 const live = new Map(); // sessionId -> { running, activity, prompts: Map<prompt_id, prompt>, generation, at }
@@ -601,6 +607,7 @@ function toCard(row) {
   const ac = agentColumn({ autoColumn, column, overridden: !!overridden, pending: pending.length, system: SYSTEM_SOURCES.has(row.source), agents, limit, wake, t });
   column = ac.column;
   const agentNote = ac.note;
+  const asks = boxes?.asksOf(row.id);
   let activity = '';
   if (pending.length) {
     const p = pending[0];
@@ -649,6 +656,7 @@ function toCard(row) {
     ...(artifacts.countFor(row.id) ? { artifacts: artifacts.countFor(row.id) } : {}),
     ...placeFields(row.id, row.cwd),
     ...cardPeople.of(row.id),
+    ...(asks ? { asks } : {}),
   };
 }
 
@@ -1659,7 +1667,7 @@ const seesItem = (who) => (who ? (x) => inboxVisible(x) && concerns(who, x) : in
 // The board tools (chats, Ace) do not see items' own chats (ADR 0046) nor who signed in where; the user does.
 const toolSees = (x) => inboxVisible(x) && !x.itemChat && x.kind !== 'signin';
 const unreadFor = (who) => (who ? inbox.list({ limit: Infinity, visible: seesItem(who) }).filter((x) => !people.isRead(who, x)).length : inbox.unread(inboxVisible));
-const inboxView = (who) => ({ open: openItems(who), unread: unreadFor(who), agentSources: agentSources.infos() });
+const inboxView = (who) => ({ open: openItems(who), unread: unreadFor(who), agentSources: agentSources.infos(), ...(boxes && who ? { boxes: boxes.inbox(who) } : {}) });
 
 function openItems(who = null) {
   if (who) return openItems().filter((x) => concerns(who, x)).map((x) => ({ ...x, ...cardPeople.of(x.sessionId) }));
@@ -1676,7 +1684,7 @@ function openItems(who = null) {
   out.push(...agentSources.openItems());
   return out.sort((a, b) => b.at - a.at);
 }
-const badgeCount = (who = null) => openItems(who).length + unreadFor(who);
+const badgeCount = (who = null) => openItems(who).length + unreadFor(who) + (boxes && who ? boxes.count(who) : 0);
 let inboxTimer = null;
 function pushInbox() {
   clearTimeout(inboxTimer);
@@ -1693,6 +1701,27 @@ function notify({ about = { right: 'box.manage' }, ...ev }) {
     return who && concerns(who, about) ? { ...e, badge: badgeCount(who) } : null;
   };
   push.notify(people ? ev : { ...ev, badge: badgeCount() }, people ? { evFor } : {}).catch((err) => console.warn('push', err.message));
+}
+
+// ---------- connected boxes (ADR 0055, src/boxes/) ----------
+/** agentbox on this machine: with our secret, and without X-Agentbox-Via it is no request of a person. */
+const callBox = (route, body) => fetch(`${cfg.boxUrl}/api/internal/${route}`, {
+  method: body ? 'POST' : 'GET', headers: { 'X-Agentbox-Proxy-Secret': cfg.proxySecret, 'Content-Type': 'application/json' },
+  ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(10000),
+});
+boxes = cfg.boxes ? new Boxes({
+  dir: cfg.dataDir, people, sees, notify, aceName: () => settings.systemBot.name,
+  titleOf: (id) => cardById(id)?.title ?? null,
+  send: async (message) => (await callBox('boxes/send', message)).status,
+  changed: ({ question, card }) => { broadcast('boxes', { question }); pushInbox(); if (card) pushCard(card); },
+}) : null;
+/** The connections as agentbox knows them; it also sends every change. */
+async function readBoxes() {
+  try {
+    const answer = await callBox('boxes');
+    if (!answer.ok) throw new Error(`agentbox answered ${answer.status}`);
+    boxes.news({ connections: (await answer.json()).connections });
+  } catch { setTimeout(readBoxes, 5000).unref(); }
 }
 
 // Automations (cron runs, webhook runs, POST /api/notify): one push per entry, under the switch of its
@@ -1885,7 +1914,7 @@ function observeCard(card) {
     columnSeen.set(card.id, card.column);
     if (prevCol && prevCol !== card.column) publishColumn(card, prevCol);
   }
-  const busy = card.running || card.pending.length > 0 || agentsBusy(card.agents) || !!card.limit;
+  const busy = card.running || card.pending.length > 0 || agentsBusy(card.agents) || !!card.limit || !!card.asks;
   const was = busyState.get(card.id);
   busyState.set(card.id, busy);
   if (!was || busy) return;
@@ -2482,6 +2511,7 @@ if (install === 'agentbox') {
 }
 consults = new Consults(systemBot, consultIo);
 consults.restore();
+if (boxes) boxes.ace = createAce(boxes.forAce(), {});
 let consultsStarted = false;
 gateway.on('status', (up) => {
   if (!up) return;
@@ -3253,6 +3283,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(204);
         return res.end();
       }
+      if (p === '/api/internal/boxes' && req.method === 'POST') return send(res, 200, boxes.news(await readJson(req)));
       if (p !== '/api/internal/members' || req.method !== 'POST') return send(res, 404, { error: 'not found' });
       const { people: changed } = await readJson(req);
       if (!Array.isArray(changed) || !changed.every((x) => typeof x?.id === 'string')) return send(res, 400, { error: 'people: a list of { id, gone }' });
@@ -3260,6 +3291,7 @@ const server = http.createServer(async (req, res) => {
         people.changed(x);
         if (x.gone) push?.removeHolder(x.id);
       }
+      boxes?.peopleChanged();
       sse.end(changed.map((x) => x.id));
       res.writeHead(204);
       return res.end();
@@ -3346,6 +3378,12 @@ const server = http.createServer(async (req, res) => {
     if (toolToken && /^\/api\/plugins\/[^/]+\/items\/[^/]+\/chat$/.test(p)) return send(res, 403, { error: 'an item\'s chat is written to from its item, by people' });
     if (p === '/api/plugins' && who && !allows(who, { any: ['plugins.use', 'apps.manage'] })) return send(res, 200, { plugins: [], viewVersion: 1, enabled: false });
     if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return asker.run(who, () => plugins.http(req, res, { url, path: p, actor, send }));
+
+    // ---- connected boxes (ADR 0055) ----
+    if (p === '/api/boxes' || p.startsWith('/api/boxes/')) {
+      const run = toolToken ? { bot: auth.via === BOT_ACTOR, running: auth.via === BOT_ACTOR ? systemBot.running : null } : null;
+      return await handleBoxes(boxes, { req, res, p, url, who, run, send, readJson });
+    }
 
     // ---- what a person wants to hear about: their own cards, or all of them (ADR 0053) ----
     if (p === '/api/people/prefs') {
@@ -4376,6 +4414,7 @@ server.listen(PORT, HOST, () => {
   artifacts.start();
   // Snoozes that fell due while the backend was down end now; then one timer for the next (ADR 0026).
   snoozes.start();
+  if (boxes) { boxes.start(); readBoxes(); }
   if (library) { library.on('change', (d) => broadcast('library', d)); library.start(); }
   plugins.startAll().catch((err) => console.error('plugins', err));
   // Labels (ADR 0038): links of cards that are gone, and the delegation backend for bot labels.

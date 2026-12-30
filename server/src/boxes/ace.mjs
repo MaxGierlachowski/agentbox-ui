@@ -12,6 +12,8 @@
  * @property {boolean} undelivered      the other box did not take it (state `cancelled`)
  * @property {string} text
  * @property {{ id: string | null, title: string } | null} card  `out`: the card or chat to go on in
+ * @property {{ kind: 'ace' | 'person', name: string, id?: string }} from  who asked
+ * @property {number} at
  * @property {{ kind: 'ace' | 'person', people: string[] }} askedBy  `out`: `people` is whom he asked for
  * @property {unknown} origin           what `ask` was given with it
  * @property {import('../../../shared/boxes.ts').BoxMessage[]} messages  oldest first, without the question itself
