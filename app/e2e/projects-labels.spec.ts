@@ -144,3 +144,11 @@ test('an older backend (no projects): no switcher, no label filter, one board', 
   await expect(page.getByTestId('project-switcher')).toHaveCount(0)
   await expect(page.getByTestId('label-filter')).toHaveCount(0)
 })
+
+test('the update agent opens on the default board even from a project folder', async ({ page }) => {
+  await open(page, '&places=1&backend=0.17.1&update=git')
+  await pickProject(page, 'Bunny Zip')
+  await page.getByTestId('backend-version-agent').click()
+  await expect(switcher(page)).toHaveAccessibleName('Projekt: Standard')
+  await expect(card(page, 'Backend aktualisieren')).toBeVisible()
+})

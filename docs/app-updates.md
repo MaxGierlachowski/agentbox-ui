@@ -33,7 +33,10 @@ An app newer than its box gets nothing new from it, so *Update* in the phone app
 - An app that the store updated by itself leaves no wish, and boxes before 0.1.0-rc.19 do not say whether something works:
   there the card offers *Jetzt aktualisieren*.
 - While the update runs the card shows its steps, also when it was started in Settings → About.
-- Without a newer agentbox release nothing shows. A backend that is no agentbox still gets its command.
+- Without a newer agentbox release nothing shows. Other installations link to the release or, for Git
+  checkouts, offer to copy the command or start a new agent chat in the Default project. The chat uses the existing
+  sessions API. The agent needs access to the checkout and permission to update it. It runs the non-interactive
+  command through the separate gateway. After a backend restart the app refreshes the thread without resending.
 
 ## Parts
 

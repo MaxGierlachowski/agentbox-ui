@@ -668,7 +668,7 @@ export class DemoBackend implements Backend {
   private backend?: string
   private boxUpdatedAt = 0
   private boxAuto = false
-  /** &update=busy: something works on the box; =none: no newer release yet; =old: it cannot update itself. */
+  /** &update=git: a checkout; =busy: something works on the box; =none: no newer release yet; =old: it cannot update itself. */
   private boxVariant?: string
   private boxSettings = new DemoBoxSettings((name, description) => { this.agents.handle('POST', '/api/hermes/profiles', { name, description }, () => {}) })
   private automations: Automation[] = [
@@ -694,7 +694,7 @@ export class DemoBackend implements Backend {
     return { current: done ? '0.1.0-rc.7' : '0.1.0-rc.6', latest: '0.1.0-rc.7', available: !done && !running && this.boxVariant !== 'none', running, failed: false, auto: this.boxAuto, busy: this.boxVariant === 'busy', stage: running ? STAGES[4 - Math.ceil((4 * (this.boxUpdatedAt - Date.now())) / DEMO_UPDATE_MS)] : null }
   }
   private hello() {
-    const about = this.backend === 'old' ? {} : { version: this.backend, install: 'agentbox' }
+    const about = this.backend === 'old' ? {} : { version: this.backend, install: this.boxVariant === 'git' ? 'git' : 'agentbox' }
     this.emit('hello', { bootId: 'demo', build: null, heartbeatMs: 15000, ...about })
   }
   events(_path: string, onEvent: (event: string, data: string) => void, onState?: (open: boolean) => void) {

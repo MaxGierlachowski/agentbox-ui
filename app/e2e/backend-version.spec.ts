@@ -69,3 +69,17 @@ test('nothing shows without a newer release for the box, or when it is up to dat
     await expect(hint(page)).toHaveCount(0)
   }
 })
+
+for (const width of [390, 1440]) {
+  test(`git checkout at ${width}px: start an update chat from the command`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/demo?tab=board&backend=0.17.1&update=git')
+    await expect(page.getByTestId('backend-version-command')).toHaveText('agentbox-ui update')
+    await expect(page.getByTestId('backend-version-copy')).toBeVisible()
+    await expect(page.getByTestId('backend-version-later')).toBeVisible()
+    await shot(page, `git-${width}`)
+    await page.getByTestId('backend-version-agent').click()
+    await expect(hint(page)).toHaveCount(0)
+    await expect(page.getByText('agentbox-ui update --yes').filter({ visible: true }).first()).toBeVisible()
+  })
+}
