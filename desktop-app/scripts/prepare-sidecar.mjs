@@ -2,8 +2,10 @@
 //   1. bundles the backend (server/, ESM + its npm dependencies) into one file with esbuild,
 //      src-tauri/resources/server/agentbox-ui.mjs (a Tauri resource),
 //   2. copies the Node.js binary running this script to src-tauri/binaries/node-<target triple>
-//      (a Tauri "externalBin" sidecar), so the app runs the backend without a Node install.
-// The Node version is the repo's pin (.nvmrc). Both outputs are git-ignored build artefacts.
+//      (a Tauri "externalBin" sidecar), so the app runs the backend without a Node install,
+//   3. macOS: compiles the dictation helper (dictation/main.swift) to src-tauri/binaries/dictation-<target triple>.
+//      It needs Xcode 26 or newer; AGENTBOX_UI_SWIFT_XCODE names one that is not the default.
+// The Node version is the repo's pin (.nvmrc). All outputs are git-ignored build artefacts.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
@@ -37,3 +39,14 @@ fs.mkdirSync(path.dirname(bin), { recursive: true })
 fs.copyFileSync(process.execPath, bin)
 fs.chmodSync(bin, 0o755)
 console.log(`node ${process.version} → ${path.relative(repo, bin)} (${(fs.statSync(bin).size / 1048576).toFixed(0)} MB)`)
+
+if (process.platform === 'darwin') {
+  const helper = path.join(tauri, 'binaries', `dictation-${triple}`)
+  const target = `${triple.startsWith('aarch64') ? 'arm64' : 'x86_64'}-apple-macosx13.0`
+  const xcode = process.env.AGENTBOX_UI_SWIFT_XCODE
+  execFileSync('xcrun', ['--sdk', 'macosx', 'swiftc', '-O', '-swift-version', '5', '-target', target, path.join(here, '..', 'dictation', 'main.swift'), '-o', helper,
+    // Its own copy of the app's microphone text, in case macOS asks the helper instead of the app.
+    ...['-sectcreate', '__TEXT', '__info_plist', path.join(tauri, 'Info.plist')].flatMap((x) => ['-Xlinker', x])],
+    { stdio: 'inherit', env: { ...process.env, ...(xcode ? { DEVELOPER_DIR: `${xcode}/Contents/Developer` } : {}) } })
+  console.log(`dictation → ${path.relative(repo, helper)}`)
+}

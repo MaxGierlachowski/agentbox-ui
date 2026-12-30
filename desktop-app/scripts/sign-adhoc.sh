@@ -26,16 +26,18 @@ ent="src-tauri/Entitlements.plist"
 identity="${AGENTBOX_UI_SIGNING_IDENTITY:-}"
 [[ -d "$app" ]] || { echo "no app bundle at $app (run tauri build --bundles app first)" >&2; exit 1; }
 
-# Inside out: the Node sidecar, the main executable, then the bundle (hardened runtime + entitlements).
+# Inside out: the Node sidecar, the dictation helper, the main executable, then the bundle (hardened runtime + entitlements).
 if [[ -n "$identity" ]]; then
   sign=(codesign --force --options runtime --timestamp --entitlements "$ent" --sign "$identity")
   "${sign[@]}" --identifier "$id.node" "$app/Contents/MacOS/node"
+  "${sign[@]}" --identifier "$id.dictation" "$app/Contents/MacOS/dictation"
   "${sign[@]}" --identifier "$id" "$app/Contents/MacOS/agentbox-ui-desktop"
   "${sign[@]}" --identifier "$id" "$app"
 else
   req="designated => identifier \"$id\""
   sign=(codesign --force --options runtime --entitlements "$ent" --sign -)
   "${sign[@]}" --identifier "$id.node" "$app/Contents/MacOS/node"
+  "${sign[@]}" --identifier "$id.dictation" "$app/Contents/MacOS/dictation"
   "${sign[@]}" --identifier "$id" -r="$req" "$app/Contents/MacOS/agentbox-ui-desktop"
   "${sign[@]}" --identifier "$id" -r="$req" "$app"
 fi
