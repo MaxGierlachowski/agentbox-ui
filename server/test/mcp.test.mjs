@@ -152,7 +152,6 @@ test('card_create: starts a new chat in Hermes and the card is on the board', as
   const out = await tool('card_create', { prompt: 'Summarise the gamma incident', title: 'Gamma incident' });
   const id = out.match(/started: (\S+) \|/)[1];
   await until(() => gw.submitted().some((p) => p.session_id === id && p.text === 'Summarise the gamma incident'));
-  assert.ok(gw.calls.some((c) => c.method === 'session.create' && c.params.title === 'Gamma incident'));
   assert.match(await tool('board_list'), new RegExp(`${id} \\| \\w+ \\| Gamma incident`));
 });
 

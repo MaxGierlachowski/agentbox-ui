@@ -1428,13 +1428,30 @@ function botProjects() {
   return { current, missing: current ? null : own, list };
 }
 
+/**
+ * Gives the new chat `id` its title, "Title (2)" when another session has it. Never at the creation: Hermes answers a
+ * create with a known title with that old session, and the new words would land in it.
+ */
+async function nameSession(id, title) {
+  const base = String(title).replace(/\s+/g, ' ').trim().slice(0, 94).trim(); // Hermes takes 100 characters
+  try {
+    // Somebody else can take the title first: then Hermes refuses it and the next one is tried.
+    for (let tries = 0; base && tries < 10 && !store.getSession(id)?.title; tries++) {
+      let free = base;
+      for (let n = 2; store.titleTaken(free); n++) free = `${base} (${n})`;
+      await gateway.call('slash.exec', { session_id: id, command: `/title ${free}` });
+    }
+  } catch (err) { console.warn(`chat ${id}: no title: ${err.message}`); }
+}
+
 async function startSession({ title, text, images = [], audio = null, files = [], test = false, model, provider, project = DEFAULT_PROJECT, label = null, author = null, who = null, by = null, draftId = null }) {
   const stamp = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
   const base = clip(String(title || text || files?.[0]?.name || t('voiceTitle')).replace(/^TEST\b\s*[·:]?\s*/i, ''), 40);
   const finalTitle = test ? `TEST · ${base} · ${stamp}` : title || undefined;
   const cwd = projects.cwdFor(project);
   if (label) checkLabel(label, project);
-  const { id } = await gateway.createSession({ title: finalTitle, ...chatModel({ model, provider }), ...(cwd ? { cwd } : {}) });
+  const { id } = await gateway.createSession({ ...chatModel({ model, provider }), ...(cwd ? { cwd } : {}) });
+  if (finalTitle) await nameSession(id, finalTitle);
   board.data.created[id] = Date.now();
   if (project && project !== DEFAULT_PROJECT) board.data.cardProject[id] = project;
   if (label) labels.setCard(id, label, project);
@@ -1848,7 +1865,8 @@ plugins = await createPluginHost({
   // through the normal send path (approvals, files, voice, the outbox, steering mid-turn as in every chat).
   itemChat: {
     create: async ({ title }) => {
-      const { id } = await gateway.createSession({ title, hidden: true, ...chatModel({}) });
+      const { id } = await gateway.createSession({ hidden: true, ...chatModel({}) });
+      if (title) await nameSession(id, title);
       if (asker.getStore()) cardPeople.created(id, byOf(asker.getStore()));
       return id;
     },

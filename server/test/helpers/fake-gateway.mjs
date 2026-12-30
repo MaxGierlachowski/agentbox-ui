@@ -99,7 +99,20 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
     }
     return result;
   };
+  const inDb = (fn) => { const db = new DatabaseSync(dbFile, { timeout: 5000 }); try { return fn(db); } finally { db.close(); } };
+  const holderOf = (title) => inDb((db) => db.prepare('SELECT id FROM sessions WHERE title = ? OR id = ?').get(title, title)?.id);
   const answer = (method, params) => {
+    // Like Hermes: a title belongs to one session. A create with a known one, or with an id, answers with that old session, archived or not.
+    if (method === 'session.create' && params.title && !params.profile && fs.existsSync(dbFile)) {
+      const old = holderOf(params.title);
+      if (old) return { session_id: old };
+    }
+    const title = method === 'slash.exec' && String(params.command).match(/^\/title (.+)$/)?.[1];
+    if (title && !params.profile) {
+      if (holderOf(title)) return { type: 'exec', output: `Title '${title}' is already in use` };
+      inDb((db) => db.prepare('UPDATE sessions SET title = ? WHERE id = ?').run(title, params.session_id));
+      return { type: 'exec', output: `Session title set: ${title}` };
+    }
     if (handlers[method]) return handlers[method](params);
     if (method === 'session.create') {
       const id = `fake-${++n}-${crypto.randomUUID().slice(0, 8)}`;

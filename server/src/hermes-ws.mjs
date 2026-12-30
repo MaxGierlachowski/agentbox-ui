@@ -208,7 +208,8 @@ export class HermesGateway extends EventEmitter {
    * `cwd`: the session's working directory (a project's folder, ADR 0038); else the home directory.
    * `toolsets`: an explicit list of toolsets for the session; `[]` = no tools at all, no MCP servers either
    * (Hermes: an explicitly empty list means zero toolsets, gateway/session_policy.py _resolve_toolsets).
-   * `title`: Hermes answers a create with a known title with that old session, so a hidden one always gets its own.
+   * `title`: for sessions nobody sees. Hermes answers a create with a known title (or a session's id as the title) with
+   * that old session, so it always gets a random end. What people see is named afterwards (nameSession in server.mjs).
    * `timeoutMs`: the first session of a profile after a gateway start can take longer than a plain call.
    */
   async createSession({ title, model, provider, profile, hidden = false, toolsets, cwd, timeoutMs } = {}) {
@@ -217,7 +218,7 @@ export class HermesGateway extends EventEmitter {
       // A project's chat runs in the project's folder (ADR 0038): an explicit pick, so it wins over a profile's terminal.cwd.
       cwd: cwd || os.homedir(),
       ...(cwd ? { cwd_explicit: true } : {}),
-      ...(title ? { title: hidden ? `${title.slice(0, 80)} · ${randomUUID().slice(0, 8)}` : title } : {}),
+      ...(title ? { title: `${title.slice(0, 80)} · ${randomUUID().slice(0, 8)}` } : {}),
       ...(model && provider ? { model, provider } : {}),
       ...(profile ? { profile } : {}),
       ...(hidden ? { hidden: true } : {}),
