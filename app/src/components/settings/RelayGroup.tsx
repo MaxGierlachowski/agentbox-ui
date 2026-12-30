@@ -1,5 +1,5 @@
 // Settings: the relay a self hosted box is reached through from outside (agentbox: relay/* of the box API). A box of
-// Agentbox Cloud has nothing to set here.
+// Agentbox Cloud shows its relay, there is nothing to set.
 import { useState } from 'react'
 import { Linking, View } from 'react-native'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,12 @@ const RESULT: Record<RelayCheck, string> = {
   refused: 'Das Relay antwortet, lässt deine Agentbox aber nicht hinein. Prüfe den Zugangsschlüssel.',
 }
 
+const MANAGED: Record<RelaySettings['state'], string> = {
+  connected: 'Verbunden. Du musst nichts tun.',
+  connecting: 'Verbindet sich …',
+  away: 'Gerade nicht erreichbar. Bis es wieder geht, läuft alles über das öffentliche Relay.',
+}
+
 function status({ url, state }: RelaySettings) {
   if (!url) return t('Voreingestellt, du musst nichts tun.')
   const host = url.replace('https://', '')
@@ -29,13 +35,15 @@ export function RelayGroup() {
   const allowed = useCan('box.manage')
   const { data, reload } = useBox<RelaySettings>(allowed ? 'relay/settings' : null, undefined, 15_000)
   const [editing, setEditing] = useState(false)
-  if (!data || data.managed) return null
+  if (!data) return null
   const close = () => { setEditing(false); reload() }
   return (
     <SettingsGroup title={t('Verbindung von unterwegs')} description={t('Deine Geräte finden deine Agentbox über ein Relay. Es leitet nur verschlüsselte Daten weiter und kann nichts davon lesen.')} testID="relay-group">
-      <SettingRow label={data.url ? t('Eigenes Relay') : t('Öffentliches Relay')} description={status(data)} testID="relay-status">
-        {!editing && <Button variant="outline" size="sm" onPress={() => setEditing(true)} testID="relay-edit"><Text>{data.url ? t('Ändern') : t('Eigenes eintragen')}</Text></Button>}
-      </SettingRow>
+      {data.managed ? <SettingRow label={t('Relay von Agentbox')} description={t(MANAGED[data.state])} testID="relay-status" /> : (
+        <SettingRow label={data.url ? t('Eigenes Relay') : t('Öffentliches Relay')} description={status(data)} testID="relay-status">
+          {!editing && <Button variant="outline" size="sm" onPress={() => setEditing(true)} testID="relay-edit"><Text>{data.url ? t('Ändern') : t('Eigenes eintragen')}</Text></Button>}
+        </SettingRow>
+      )}
       {editing && <RelayForm saved={data} onDone={close} />}
     </SettingsGroup>
   )

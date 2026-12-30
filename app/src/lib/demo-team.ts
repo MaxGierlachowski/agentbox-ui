@@ -89,6 +89,7 @@ export class DemoTeam {
     const input = ((body?.json ?? JSON.parse(params.get('data') ?? '{}').json) || {}) as Record<string, unknown>
     const [area, route] = path.replace('/api/box/', '').split('/')
     if (area === 'devices' && route === 'revoke') return this.revoke(String(input.id))
+    if (area === 'relay' && route === 'settings' && this.cloud) return { status: 200, body: { json: { managed: true, url: null, hasToken: false, state: 'connected' } } }
     if (area === 'signin') return this.signIn(route, input)
     if (area !== 'members' && !(area === 'devices' && route === 'list' && input.person)) return null
     if (!this.allowed(area === 'devices' ? 'list' : route)) return { status: 409, body: { json: { code: MISSING_RIGHT, message: MISSING_RIGHT_TEXT } } }

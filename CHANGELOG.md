@@ -18,6 +18,7 @@ backend of this release; older ones hide the group.
   allowed something, and *Person in charge and history* on a card tells the rest. The board filters by person, everybody
   sees only what they may use, and a viewer watches without a message field. Alone on a box nothing changes. Try it with
   `/demo?backend=99.0.0&team=1&as=member`.
+- **The relay of a Cloud box** stands under Settings → Connection, also in the browser. There is nothing to change.
 - **New device.** A sign in on a new device stands in the inbox of that person. *That was not me* removes the device and leads
   to a new password.
 - **Rights on the box.** The backend checks for every request and every live event what the person may do, and shows people
