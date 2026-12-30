@@ -32,35 +32,52 @@ func argument(_ name: String) -> String? {
 /// after it the words that only the second has heard so far.
 @available(macOS 26.0, *)
 actor Draft {
-  private typealias Word = (middle: Double, text: String)
   private var written = ""
   private var writtenOpen = ""
-  private var writtenUntil = 0.0
-  private var heard: [Word] = []
-  private var heardOpen: [Word] = []
+  private var heard: [Substring] = []
+  private var heardOpen: [Substring] = []
+  private var shown = ""
 
   func write(_ text: AttributedString, isFinal: Bool) {
     let plain = String(text.characters)
-    writtenUntil = text.runs.compactMap { $0.audioTimeRange?.end.seconds }.max() ?? writtenUntil
     if isFinal { written += plain; writtenOpen = "" } else { writtenOpen = plain }
-    heard.removeAll { $0.middle < writtenUntil }
     show()
   }
 
   func hear(_ text: AttributedString, isFinal: Bool) {
-    let words = text.runs.compactMap { run -> Word? in
-      guard let range = run.audioTimeRange else { return nil }
-      return (range.start.seconds + range.duration.seconds / 2, String(text[run.range].characters))
-    }
-    if isFinal { heard += words; heardOpen = [] } else { heardOpen = words }
+    let words = String(text.characters).split(whereSeparator: \.isWhitespace)
+    if isFinal { heard = (heard + words).suffix(100); heardOpen = [] } else { heardOpen = words }
     show()
   }
 
   private func show() {
-    let ahead = (heard + heardOpen).filter { $0.middle >= writtenUntil }.map(\.text).joined()
     let text = written + writtenOpen
-    let gap = text.isEmpty || ahead.isEmpty || text.last!.isWhitespace || ahead.first!.isWhitespace ? "" : " "
-    emit("text", ["text": text + gap + ahead])
+    let all = text + ahead(of: text)
+    if all != shown { shown = all; emit("text", ["text": all]) }
+  }
+
+  /// What was heard after the last written words. Only final results carry a time per word, so the place is
+  /// where the last written words fit best (edit distance over words).
+  private func ahead(of text: String) -> String {
+    let plain = { (word: Substring) in word.lowercased().filter { $0.isLetter || $0.isNumber } }
+    let words = heard + heardOpen
+    let tail = text.suffix(200).split(whereSeparator: \.isWhitespace).suffix(8).map(plain).filter { !$0.isEmpty }
+    guard let last = tail.last else { return words.joined(separator: " ") }
+    let said = words.map(plain)
+    // The last written word may be half a word: "Dan" for "danach".
+    func cost(_ i: Int, _ j: Int) -> Double {
+      tail[i] == said[j] ? 0 : i == tail.count - 1 && said[j].hasPrefix(last) ? 0.5 : 1
+    }
+    var row = [Double](repeating: 0, count: said.count + 1)
+    for i in tail.indices {
+      var next = [Double(i + 1)]
+      for j in said.indices { next.append(min(row[j] + cost(i, j), row[j + 1] + 1, next[j] + 1)) }
+      row = next
+    }
+    guard let best = row.min(), best <= Double(tail.count) / 2, let end = row.lastIndex(of: best), end > 0 else { return "" }
+    let half = said[end - 1] != last && said[end - 1].hasPrefix(last) && text.last!.isLetter
+    let rest = half ? String(words[end - 1].dropFirst(last.count)) : ""
+    return ([rest] + words[end...].map(String.init)).joined(separator: " ")
   }
 
   /// The end: only the well written text, if there is one.
@@ -73,14 +90,14 @@ actor Draft {
 @available(macOS 26.0, *)
 func quickRecognizer(_ locale: Locale) async -> DictationTranscriber? {
   guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: locale) else { return nil }
-  let quick = DictationTranscriber(locale: locale, contentHints: [], transcriptionOptions: [], reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [.audioTimeRange])
+  let quick = DictationTranscriber(locale: locale, contentHints: [], transcriptionOptions: [], reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [])
   _ = try? await AssetInventory.reserve(locale: locale)
   return await AssetInventory.status(forModules: [quick]) == .installed ? quick : nil
 }
 
 @available(macOS 26.0, *)
 func dictate(locale: Locale, file: String?) async throws {
-  let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [.audioTimeRange])
+  let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
   if await AssetInventory.status(forModules: [transcriber]) != .installed,
     let install = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
     // A moment where the language is on this Mac already and only new to this app; else a download.
