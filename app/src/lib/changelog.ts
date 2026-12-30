@@ -16,6 +16,34 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.36.0', date: '2026-12-31',
+    added: [
+      ['Mehrere Personen können eine Agentbox gemeinsam nutzen. Karten, Chats und Freigaben zeigen, wer was gemacht hat.', 'Several people can share one Agentbox. Cards, chats and approvals show who did what.'],
+      ['Du meldest dich jetzt mit Mail und Passwort an. QR-Code und Link gibt es weiter.', 'You now sign in with email and password. QR code and link are still there.'],
+      ['Geräte, die schon verbunden sind, laufen weiter und fragen einmal, wem sie gehören.', 'Devices that are already connected keep working and ask once whose they are.'],
+      ['Meldet sich ein neues Gerät mit deinem Konto an, steht das in deiner Inbox. „Das war ich nicht“ meldet es wieder ab.', 'When a new device signs in with your account, your inbox tells you. "That was not me" signs it out again.'],
+      ['Diktieren ist flüssig: Mac (ab macOS 26) und iPhone erkennen deine Sprache selbst, der Text erscheint beim Sprechen.', 'Dictation is smooth: Mac (macOS 26 and newer) and iPhone recognize your speech themselves, and the text appears as you speak.'],
+      ['Schneller von unterwegs: Listen und Chats kommen jetzt komprimiert, Boxen aus der Cloud nutzen ein eigenes Relay in Europa.', 'Faster on the go: lists and chats are now compressed, and boxes from the Cloud use our own relay in Europe.'],
+      ['Einstellungen → Verbrauch zeigt, wie viel von deinen Abos verbraucht ist und wann es sich zurücksetzt.', 'Settings → Usage shows how much of your subscriptions is used and when it resets.'],
+    ],
+    settings: [
+      ['Einstellungen → Mitglieder: per Link, QR-Code oder Mail einladen. Wer eingeladen ist, legt ein eigenes Passwort fest.', 'Settings → Members: invite by link, QR code or email. Whoever is invited chooses their own password.'],
+      ['Einstellungen → Rollen: Besitzer, Admin, Mitglied, Beobachter oder eine eigene. Jede Person lässt sich auf einzelne Projekte beschränken.', 'Settings → Roles: owner, admin, member, viewer or your own. Each person can be limited to certain projects.'],
+      ['Wer Ace oder Agents Aufgaben geben darf, kann über sie fast alles auf der Box erreichen. Zum reinen Zuschauen gibt es „Beobachter“.', 'Whoever may give tasks to Ace or agents can reach almost everything on the box through them. "Viewer" is for watching only.'],
+      ['Einstellungen → Allgemein: Die Schriftgröße im Chat stellst du für jedes Gerät einzeln ein, in sieben Stufen. Sie ist jetzt etwas größer.', 'Settings → General: set the text size in chats for each device, in seven steps. It is a little larger now.'],
+      ['Einstellungen → Benachrichtigungen: von allen Karten hören oder nur von deinen.', 'Settings → Notifications: hear about all cards or only yours.'],
+      ['Selbst gehostet: Unter Einstellungen → Anmeldung von unterwegs trägst du eine eigene Domain oder ein eigenes Relay ein. Voreingestellt bleibt das öffentliche Relay.', 'Self-hosted: enter your own domain or relay under Settings → Signing in from anywhere. The public relay stays the default.'],
+      ['Einstellungen → Paseo: die Paseo App auf dem Handy koppeln, anfangs aus. Solange es an ist, kann jeder Agent den Kopplungscode ausgeben, und ein gekoppeltes Handy steuert alle Agents, Terminals und Dateien.', 'Settings → Paseo: pair the Paseo app on your phone, off at first. While it is on, any agent can reveal the pairing code, and a paired phone controls all agents, terminals and files.'],
+    ],
+    fixed: [
+      ['iPhone: Fotos und Dateien lassen sich wieder anhängen, eine Kachel zeigt, dass sie noch laden.', 'iPhone: photos and files can be attached again, and a tile shows while they load.'],
+      ['Mac App: Im Dateidialog gewählte Dateien werden zuverlässig angehängt.', 'Mac app: files chosen in the file dialog are attached reliably.'],
+      ['Zur Auswahl stehen nur noch Modelle von Accounts, die du verbunden hast.', 'Only models of accounts you connected can be picked.'],
+      ['Kann Ace eine Nachricht nicht bearbeiten, steht der Grund jetzt im Chat.', 'When Ace cannot work on a message, the chat now says why.'],
+      ['Eine neue Karte landet nicht mehr im alten Chat mit demselben Titel.', 'A new card no longer ends up in an older chat with the same title.'],
+    ],
+  },
+  {
     version: '0.35.0', date: '2026-12-29',
     added: [
       ['Aktualisierst du die App, aktualisiert sich deine Agentbox gleich mit und zeigt dir den Fortschritt.', 'When you update the app, your Agentbox updates along with it and shows its progress.'],
