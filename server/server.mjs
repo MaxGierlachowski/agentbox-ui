@@ -26,7 +26,7 @@ import { botProfiles, ensureConsultPlugin, ensureHandoff } from './src/handoff.m
 import { Consults, requestOf } from './src/ace-consult.mjs';
 import { HermesGateway } from './src/hermes-ws.mjs';
 import { Remote } from './src/remote.mjs';
-import { Devices, DeviceConnections } from './src/devices.mjs';
+import { Devices, DeviceConnections, managesDevices, ownsAccess } from './src/devices.mjs';
 import { createImageResolver, real, sendFile } from './src/local-files.mjs';
 import { mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
@@ -2906,9 +2906,7 @@ function mintLimited(key) {
   list.push(now);
   return false;
 }
-// Who may manage devices (ADR 0048): a paired device (iroh identity or device cookie) or the board token.
-// Never the MCP or system-bot tokens (they are tools, not the user), nor the proxy's user (the proxy owns devices).
-const managesDevices = (auth) => auth.via === 'device' || auth.via === 'iroh' || auth.via === 'token';
+// Who may manage devices (ADR 0048) and who may open access beyond our login (ADR 0054): src/devices.mjs.
 // A cookie-authenticated change must come from our own page: a request with a foreign Origin is refused even
 // though the cookie is SameSite=Strict. iroh requests carry their identity in the QUIC handshake and the board
 // token travels in a header, so neither can be forged by another site.
@@ -3103,7 +3101,7 @@ const server = http.createServer(async (req, res) => {
     // ---- plugins: catalog, settings, views and actions (src/plugins/host.mjs) ----
     // An item's own chat (ADR 0046) is written to by people in the item's detail, never by the board tools.
     if (toolToken && /^\/api\/plugins\/[^/]+\/items\/[^/]+\/chat$/.test(p)) return send(res, 403, { error: 'an item\'s chat is written to from its item, by people' });
-    if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return plugins.http(req, res, { url, path: p, actor, send });
+    if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return plugins.http(req, res, { url, path: p, actor, owner: ownsAccess(auth, foreignOrigin(req, auth)), send });
 
     if (p === '/api/logout' && req.method === 'POST') {
       if (auth.device) removeDevice(auth.device.id, { except: res, by: actor });

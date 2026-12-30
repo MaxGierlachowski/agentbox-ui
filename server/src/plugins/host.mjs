@@ -509,7 +509,7 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
   }
 
   /** Host routes first (install, confirm, remove), everything else is the core's. */
-  async function handle(method, p, body, { actor = null, query = null } = {}) {
+  async function handle(method, p, body, { actor = null, query = null, owner = false } = {}) {
     try {
       if (p === '/api/plugins/install' && method === 'POST') return { status: 200, body: await install(body) };
       if (p === '/api/plugins/install/confirm' && method === 'POST') return { status: 200, body: await confirm(body, actor) };
@@ -525,7 +525,7 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
       if (status === 500) log('error', 'host', `install: ${err.stack || err.message}`);
       return { status, body: { error: err.message, ...(err.extra || {}) } };
     }
-    return core.handle(method, p, body, { actor, query });
+    return core.handle(method, p, body, { actor, query, owner });
   }
 
   async function readBody(req, max = MAX_BODY) {
@@ -545,12 +545,12 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
     /** The routes as a function (tests): host routes, then the core's. */
     handle,
     /** /api/plugins/* behind the auth gate (server.mjs). */
-    async http(req, res, { url, path: p, actor, send }) {
+    async http(req, res, { url, path: p, actor, owner = false, send }) {
       let body = null;
       if (req.method === 'POST' || req.method === 'PUT') {
         try { body = await readBody(req, p === '/api/plugins/install' ? limits.bodyBytes : MAX_BODY); } catch (err) { return send(res, err.status || 400, { error: err.message }); }
       }
-      const r = await handle(req.method, p, body, { actor, query: url.searchParams });
+      const r = await handle(req.method, p, body, { actor, query: url.searchParams, owner });
       return send(res, r.status, r.body);
     },
     /** GET /api/plugins/:id/oauth/callback, before the auth gate (server.mjs): a page for the browser. */
