@@ -144,7 +144,23 @@ export default {
         const m = QRCode.create(text, { errorCorrectionLevel: 'M' }).modules;
         return { size: m.size, bits: Buffer.from(m.data).toString('base64') };
       };
-      sections.push(createConfigSection({ client, backup, onBox: api.onBox, pairing, qr, log: { info: (m) => api.log.info(m), warn: (m) => api.log.warn(m) } }));
+      const mark = path.join(api.dataDir, 'phone-access-by-owner');
+      const allowed = api.onBox ? {
+        get: () => fs.existsSync(mark),
+        set: (on) => { if (on) fs.writeFileSync(mark, '', { mode: 0o600 }); else fs.rmSync(mark, { force: true }); },
+      } : null;
+      const section = createConfigSection({ client, backup, onBox: api.onBox, pairing, qr, allowed, log: { info: (m) => api.log.info(m), warn: (m) => api.log.warn(m) } });
+      sections.push(section);
+      if (allowed) {
+        const look = async () => {
+          if (!source.paseo.daemonOk || !await section.closeForeignAccess()) return;
+          api.inbox.add({ id: `phone-access:${Date.now()}`, kind: 'notice', title: pick(api.lang(), ['Phone access switched off', 'Zugriff vom Handy ausgeschaltet']), text: pick(api.lang(), ['A program on the box had switched it on. Only the owner can, in Settings → Paseo.', 'Ein Programm auf der Box hatte ihn eingeschaltet. Das kann nur, wem die Box gehört, unter Einstellungen → Paseo.']) });
+          api.inbox.changed();
+        };
+        const t = setInterval(() => look().catch((err) => api.log.warn(`phone access: ${err.message}`)), 5000);
+        t.unref?.();
+        disposers.push(() => clearInterval(t));
+      }
       disposers.push(() => { const c = own; own = null; return c?.close?.(); });
     }
 

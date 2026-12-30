@@ -256,3 +256,21 @@ test('phone: no pairing given (an older host), no phone group and no phone actio
   assert.ok(!(await section.view('en', { owner: true })).groups.some((g) => g.id === 'phone'));
   await assert.rejects(section.action('phone-access', { value: true }, 'Max', OWNER), (e) => e.status === 404);
 });
+
+test('phone access that the owner did not switch on is switched off again', async () => {
+  const d = fakeDaemon();
+  let mark = false;
+  const allowed = { get: () => mark, set: (on) => { mark = on; } };
+  const section = createConfigSection({ client: async () => d.client, onBox: true, pairing: async () => ({ url: '' }), allowed });
+  assert.equal(await section.closeForeignAccess(), false);
+  d.config.relay = { enabled: true }; // an agent: paseo daemon config set
+  assert.equal(await section.closeForeignAccess(), true);
+  assert.equal(d.config.relay.enabled, false);
+  await assert.rejects(section.action('phone-access', { value: true }, 'Mia', { lang: 'en', owner: false }));
+  assert.equal(mark, false);
+  await section.action('phone-access', { value: true }, 'Max', { lang: 'en', owner: true });
+  assert.equal(await section.closeForeignAccess(), false);
+  assert.equal(d.config.relay.enabled, true);
+  await section.action('phone-access', { value: false }, 'Mia', { lang: 'en', owner: false });
+  assert.equal(mark, false);
+});

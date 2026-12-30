@@ -45,9 +45,11 @@ const plainModels = (list) => (Array.isArray(list) ? list : []).filter((m) => m 
  * @param {boolean} [o.onBox]  an Agentbox: no technical names, and its Claude accounts stay under "AI account"
  * @param {() => Promise<{ url: string, relayEnabled: boolean }>} [o.pairing]  the daemon's pairing offer
  *   (`daemon.get_pairing_offer`); url is empty while the relay is off. Without it there is no phone group.
+ * @param {{ get: () => boolean, set: (on: boolean) => void }} [o.allowed]  whether the owner wants phone access, kept
+ *   apart from Paseo's config: every coding agent can change that one (see closeForeignAccess)
  * @param {(text: string) => { size: number, bits: string }} [o.qr]  QR modules of a text (as POST /api/pair `qr`)
  */
-export function createConfigSection({ client, backup = () => null, log = { info() {}, warn() {} }, now = Date.now, onBox = false, pairing = null, qr = null }) {
+export function createConfigSection({ client, backup = () => null, log = { info() {}, warn() {} }, now = Date.now, onBox = false, pairing = null, qr = null, allowed = null }) {
   let last = null; // { summary, at, undo: patch }
 
   async function read(c) {
@@ -197,13 +199,15 @@ export function createConfigSection({ client, backup = () => null, log = { info(
     if (id === 'phone-access') {
       const value = input.value === true;
       if (value && !owner) throw fail(t('Only the owner of this box can switch on phone access.', 'Den Zugriff vom Handy kann nur einschalten, wem diese Box gehört.'), 403);
-      if (value === on) return { message: '' };
+      if (value === on) { allowed?.set(value); return { message: '' }; }
       // Not an undo step (the last model change stays undoable); backed up and logged like every write.
       const file = backup();
+      allowed?.set(value);
       try {
         await c.config.patch({ relay: { enabled: value } });
         log.info(`paseo config: phone access ${value ? 'on' : 'off'}${file ? ` (backup ${file})` : ''}`);
       } catch (err) {
+        allowed?.set(on && allowed.get());
         if (!launchOverride(err)) throw err;
         log.warn(`paseo config: phone access ${value ? 'on' : 'off'} refused, the relay is set at Paseo's launch`);
         throw fail(onBox
@@ -285,6 +289,19 @@ export function createConfigSection({ client, backup = () => null, log = { info(
     throw fail('no such action', 404);
   }
 
+  /**
+   * Phone access that the owner did not switch on is switched off again: a coding agent can turn it on in Paseo's own
+   * config, for anybody who may give it a task, and whoever has the code is past all rights. True when it did.
+   */
+  async function closeForeignAccess() {
+    if (!allowed || allowed.get()) return false;
+    const c = await client();
+    if ((await c.config.get()).config?.relay?.enabled !== true || allowed.get()) return false;
+    await c.config.patch({ relay: { enabled: false } });
+    log.warn('paseo config: phone access was switched on past the owner, off again');
+    return true;
+  }
+
   // label and description are the app's translation keys (German source, shared/i18n-en.ts).
-  return { id: 'paseo', label: 'Paseo', description: 'Modelle und Verhalten deiner Coding Agents', icon: 'bot', view, action };
+  return { id: 'paseo', label: 'Paseo', description: 'Modelle und Verhalten deiner Coding Agents', icon: 'bot', view, action, closeForeignAccess };
 }
