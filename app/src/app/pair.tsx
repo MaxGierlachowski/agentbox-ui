@@ -26,7 +26,7 @@ import { supportEnabled } from '@/lib/support'
  * or paste it. Deep links hermesui://pair?iroh=…&relay=…&pair=… and https://<ui>/#iroh=… land here.
  */
 export default function PairScreen() {
-  const params = useLocalSearchParams<{ iroh?: string; relay?: string; pair?: string; link?: string; add?: string }>()
+  const params = useLocalSearchParams<{ iroh?: string; relay?: string; rt?: string; pair?: string; link?: string; add?: string }>()
   // From Settings → Accounts: one more next to the open one, which stays signed in.
   const add = !!params.add
   const insets = useSafeAreaInsets()
@@ -53,7 +53,7 @@ export default function PairScreen() {
 
   // Opened through a deep link: pair right away.
   useEffect(() => {
-    const fromLink = params.link ? decodeURIComponent(params.link) : params.iroh ? `#${new URLSearchParams(Object.entries({ iroh: params.iroh, relay: params.relay, pair: params.pair }).filter(([, v]) => !!v) as [string, string][])}` : ''
+    const fromLink = params.link ? decodeURIComponent(params.link) : params.iroh ? `#${new URLSearchParams(Object.entries({ iroh: params.iroh, relay: params.relay, rt: params.rt, pair: params.pair }).filter(([, v]) => !!v) as [string, string][])}` : ''
     if (fromLink) { setLink(fromLink); submit(fromLink) }
   }, [params.link, params.iroh, params.pair])
 
