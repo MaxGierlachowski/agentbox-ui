@@ -39,5 +39,5 @@ const REQUESTS = new Set(['approval', 'clarify', 'permission'])
 export function targetUrl(item: Pick<InboxItem, 'id' | 'kind' | 'sessionId'> & Partial<Pick<InboxItem, 'source' | 'plugin' | 'pluginItem' | 'quick'>>): string {
   if (item.source === 'plugin' && item.plugin && item.pluginItem) return `#/plugin:${item.plugin}/${encodeURIComponent(item.pluginItem)}`
   if (item.sessionId) return `#/${REQUESTS.has(item.kind) ? 'inbox' : item.quick ? 'chat' : 'board'}/${encodeURIComponent(item.sessionId)}`
-  return item.kind === 'automation' ? `#/inbox/item/${encodeURIComponent(item.id)}` : '#/inbox'
+  return item.kind === 'automation' || item.kind === 'signin' ? `#/inbox/item/${encodeURIComponent(item.id)}` : '#/inbox'
 }
