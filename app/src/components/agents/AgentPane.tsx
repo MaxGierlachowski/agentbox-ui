@@ -24,6 +24,7 @@ import { buildAgentTree, countNodes, filterTree, initiallyFolded, pathTo, treeRo
 import { AgentCrumbs, AgentTreeRows, nodeInfo, rootState, type TreeDensity } from './AgentTree'
 
 const REL: Record<string, string> = { created: 'gestartet', steers: 'gesteuert', watches: 'beobachtet' }
+const relation = (agent: AgentInfo) => agent.via === 'workspace' ? t('beobachtet') : t(REL[agent.rel] || agent.rel || '')
 const FILTERS: { id: AgentFilter; label: string; tone?: 'warning' }[] = [
   { id: 'all', label: 'Alle' }, { id: 'active', label: 'Aktiv' }, { id: 'waiting', label: 'Wartet', tone: 'warning' }, { id: 'done', label: 'Fertig' },
 ]
@@ -40,7 +41,7 @@ function AgentRow({ a, onPress }: { a: AgentInfo; onPress: () => void }) {
         <Text className="text-touch font-medium" numberOfLines={1}>{a.title || a.id.slice(0, 8)}</Text>
         <View className="flex-row items-center gap-1.5">
           <View className={cn('h-1.5 w-1.5 rounded-full', st.dot)} />
-          <Text className={cn('text-xs text-muted-foreground', st.text)} numberOfLines={1}>{agentKindLabel(a)} · {agentStateLabel(a)} · {t(REL[a.rel] || a.rel || '')}{a.provider !== 'hermes' && a.account ? ` · ${a.account}` : ''}{a.updatedAt ? ` · ${relTime(Date.parse(a.updatedAt) / 1000)}` : ''}</Text>
+          <Text className={cn('text-xs text-muted-foreground', st.text)} numberOfLines={1}>{agentKindLabel(a)} · {agentStateLabel(a)} · {relation(a)}{a.provider !== 'hermes' && a.account ? ` · ${a.account}` : ''}{a.updatedAt ? ` · ${relTime(Date.parse(a.updatedAt) / 1000)}` : ''}</Text>
         </View>
         {a.state === 'background' && !!backgroundTaskText(a) && <Text className="text-xs text-muted-foreground" numberOfLines={2}>{t('Im Hintergrund')}: {backgroundTaskText(a)}</Text>}
         {!!a.goal && <Text className="text-xs text-muted-foreground" numberOfLines={2}>{t('Ziel')}: {a.goal}</Text>}
@@ -131,7 +132,7 @@ function DetailHead({ node, onOpen }: { node: TreeNode; onOpen: (n: TreeNode) =>
           {a ? (
             <>
               <Fact label={t('Agent')} value={`${agentKindLabel(a)}${a.provider !== 'hermes' && a.account ? ` · ${a.account}` : ''}`} />
-              <Fact label={t('Gestartet')} value={a.createdAt ? `${t(REL[a.rel] || a.rel || '')} · ${clock(ts(a.createdAt))}` : t(REL[a.rel] || a.rel || '')} />
+              <Fact label={t('Gestartet')} value={a.createdAt ? `${relation(a)} · ${clock(ts(a.createdAt))}` : relation(a)} />
               <Fact label={t('Modell')} value={a.model} />
               <Fact label={t('Ordner')} value={a.cwd} mono />
               <Fact label={t('Nachfolger von')} value={a.successorOf ? a.predecessorTitle || a.successorOf.slice(0, 8) : null} />

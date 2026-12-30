@@ -61,6 +61,7 @@ export class PaseoSource {
     this.api = api;
     this.conf = conf;
     this.paseo = new Paseo({ url: conf.url, opsLoopFile: conf.opsLoopFile, source: conf.source, mcp: conf.mcp, respond: conf.respond });
+    this.paseo.createWorkspaceCard = api.board?.createWorkspaceDraft;
     this.accounts = new Accounts({ command: conf.accountsCmd, paseoHome: conf.paseoHome });
     this.sessionAgents = new Map(); // sessionId -> Map<agentRef, link from mergeLink()>
     this.agentSessions = new Map(); // agentRef -> Set<sessionId>
@@ -152,7 +153,7 @@ export class PaseoSource {
     api.status(this.starting ? 'starting' : 'error', connectionText(api.lang(), state), this.why());
   }
 
-  status() { return { connected: this.paseo.connected, starting: this.starting, canRespond: this.paseo.canRespond, via: this.paseo.sourceLabel, mode: this.paseo.mode }; }
+  status() { return { connected: this.paseo.connected, starting: this.starting, canRespond: this.paseo.canRespond, via: this.paseo.sourceLabel, mode: this.paseo.mode, workspaces: this.paseo.daemonOk }; }
 
   // ---------- links from the transcript ----------
   linkAgent(sessionId, ref, rel, at, opts) {
@@ -231,7 +232,7 @@ export class PaseoSource {
     this.linksDirty = false;
     const knownIds = new Set();
     for (const refs of this.sessionAgents.values()) for (const ref of refs.keys()) if (FULL_ID.test(ref)) knownIds.add(ref);
-    this.links = extraLinks({ agents: this.paseo.agents, direct: (id) => this.directLinks(id), manual: this.api.board.attached(), isSession: this.api.knownSession, rootOf: this.api.rootOf, knownIds });
+    this.links = extraLinks({ agents: this.paseo.agents, direct: (id) => this.directLinks(id), workspaces: this.api.board.workspaces?.(), manual: this.api.board.attached(), isSession: this.api.knownSession, rootOf: this.api.rootOf, knownIds });
     this.agentRoots.clear();
     for (const [sid, m] of this.links.bySession) for (const aid of m.keys()) {
       if (!this.agentRoots.has(aid)) this.agentRoots.set(aid, new Set());
@@ -287,6 +288,7 @@ export class PaseoSource {
   /** The chat an agent belongs to: the one that started it, else one that steers it, else any. */
   chatOfAgent(agentId) {
     let best = null;
+    let workspaceCard = null;
     const detached = (sid) => !!this.api.board.detached(sid)?.[agentId];
     for (const sid of this.sessionsOfAgent(agentId)) {
       for (const [ref, link] of this.sessionAgents.get(sid) || []) {
@@ -297,16 +299,22 @@ export class PaseoSource {
     }
     for (const sid of this.agentRoots.get(agentId) || []) {
       const l = this.links.bySession.get(sid)?.get(agentId);
+      // A workspace observes the agent without taking its owner's inbox and push notifications.
+      if (l?.via === 'workspace') {
+        if (!detached(sid)) workspaceCard ??= sid;
+        continue;
+      }
       if (l && !detached(sid) && (!best || REL_RANK[l.rel] > REL_RANK[best.rel] || l.via === 'manual')) best = { sid, rel: l.rel };
     }
-    return best?.sid || null;
+    return best?.sid || workspaceCard;
   }
 
   onAgent(id) {
     const { paseo, api } = this;
     // New agents and changed labels can add or move links: rebuild, and update the cards before and after.
     const before = new Set(this.agentRoots.get(id) || []);
-    const sig = JSON.stringify(paseo.agents.get(id)?.labels || null);
+    const agent = paseo.agents.get(id);
+    const sig = JSON.stringify([agent?.labels, agent?.workspaceId]);
     if (this.labelSig.get(id) !== sig) { this.labelSig.set(id, sig); this.linksDirty = true; }
     api.cards.changed(new Set([...before, ...this.sessionsOfAgent(id)]));
     this.observeAgent(id);
@@ -318,6 +326,21 @@ export class PaseoSource {
   owns(agentId) { return FULL_ID.test(String(agentId || '')); }
   attach(_sessionId, agentId) { this.paseo.ensure(agentId); this.linksDirty = true; }
   linksChanged() { this.linksDirty = true; }
+  async workspaces() {
+    const { client, daemonOk } = this.paseo;
+    if (!daemonOk) throw new Error('Workspace listing requires a connection to the Paseo daemon');
+    const choices = [];
+    let cursor;
+    do {
+      const { entries, pageInfo } = await client.workspaces.list({ page: { limit: 200, cursor } });
+      for (const { id, name, projectDisplayName } of entries) {
+        choices.push({ id, title: name, project: projectDisplayName });
+      }
+      cursor = pageInfo.nextCursor;
+    } while (cursor);
+    return choices;
+  }
+
   attachable() {
     return [...this.paseo.agents.keys()].map((id) => this.paseo.view(id)).filter((a) => a.known && !a.archived)
       .sort((a, b) => Number(isBusyState(b.state)) - Number(isBusyState(a.state)) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')))

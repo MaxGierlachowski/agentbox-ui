@@ -81,3 +81,13 @@ test('server: POST /api/inbox/dismiss removes entries and updates /api/inbox + u
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('moving an inbox entry to its started chat updates clients without publishing another event', () => {
+  const inbox = new Inbox(mk());
+  inbox.add({ id: 'finished', sessionId: 'draft:release', kind: 'agent-done' });
+  const published = [];
+  inbox.on('item', (item, { publish = true } = {}) => { if (publish) published.push(item); });
+  inbox.update('finished', { sessionId: 'release' }, { publish: false });
+  assert.equal(inbox.get('finished').sessionId, 'release');
+  assert.equal(published.length, 0);
+});

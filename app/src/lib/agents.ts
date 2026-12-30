@@ -29,5 +29,5 @@ export const agentMatchNote = (m?: AgentMatch) => (m === 'time' ? t('zugeordnet 
 export const agentTimelinePath = (id: string) => `/api/agents/${encodeURIComponent(id)}/timeline`
 
 // Only these links get a note; `transcript` (the chat started the agent itself) and `successor` need none.
-const VIA: Partial<Record<AgentVia, string>> = { label: 'per Label verknüpft', manual: 'von Hand angehängt' }
+const VIA: Partial<Record<AgentVia, string>> = { workspace: 'über Workspace verknüpft', label: 'per Label verknüpft', manual: 'von Hand angehängt' }
 export const agentViaNote = (v?: AgentVia) => (v && VIA[v] ? t(VIA[v]!) : null)
