@@ -37,11 +37,14 @@ export class Board {
     const ext = (type.split('/')[1] || 'bin').split(';')[0].replace('mpeg', 'mp3').replace('x-m4a', 'm4a');
     const base = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const file = `${base}${name ? `-${name.replace(/[^\w.-]/g, '_').replace(/\.[^.]+$/, '')}` : ''}.${ext}`;
-    const dir = path.join(this.mediaDir, sessionKey.replace(/[^\w.-]/g, '_'));
+    const dir = path.join(this.mediaDir, this.mediaName(sessionKey));
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, file), Buffer.from(data, 'base64'));
     return `/api/media/${encodeURIComponent(path.basename(dir))}/${encodeURIComponent(file)}`;
   }
+
+  /** The directory of a chat's or draft's media. */
+  mediaName(sessionKey) { return sessionKey.replace(/[^\w.-]/g, '_'); }
 
   mediaPath(dir, file) {
     const p = path.join(this.mediaDir, dir, file);

@@ -11,6 +11,8 @@ export type Me = {
   role: string; roleName: string | null; adjusted: boolean
   rights: Right[]; projects: string[] | null
   source: 'box' | 'cloud'; hasPassword: boolean; team: Team
+  /** The device that asks, null in a browser. `confirmed: false`: from before the team, nobody has said it is theirs. */
+  device?: { id: string; name: string; confirmed: boolean } | null
 }
 
 let me: Me | null = null

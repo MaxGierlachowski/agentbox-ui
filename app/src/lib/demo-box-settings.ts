@@ -4,6 +4,8 @@ import { lang } from './i18n'
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
 const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
 const SOUL = () => L('# Who you are\nYou are Ace, the assistant of a small web agency.\n', '# Wer du bist\nDu bist Ace, der Assistent einer kleinen Webagentur.\n')
+/** Addresses with these words in them behave like it. */
+const tryRelay = (url: string) => (url.includes('down') ? 'unreachable' : url.includes('refused') ? 'refused' : 'ok')
 const ok = (label: string) => `${label}: healthy`
 
 export class DemoBoxSettings {
@@ -12,6 +14,7 @@ export class DemoBoxSettings {
   private markdown = SOUL()
   private rules = [L('Keep answers short and get to the point.', 'Antworte kurz und komm zum Punkt.')]
   private agents = ['default']
+  private relay: { url: string; token?: string } | null = null
   private runs = [
     { id: 'run-3', kind: 'apply', title: L('Download 2 projects', '2 Projekte laden'), status: 'running', startedAt: ago(1), finishedAt: null as string | null },
     { id: 'run-2', kind: 'apply', title: L('Install 4 tools', '4 Werkzeuge installieren'), status: 'succeeded', startedAt: ago(90), finishedAt: ago(88) },
@@ -41,6 +44,14 @@ export class DemoBoxSettings {
         { id: 'network.exposure', level: 'ok', message: 'Only sshd face the network (TCP)' },
         { id: 'runtime', level: 'ok', message: 'agentbox 0.1.0-rc.6' },
       ] })
+      case 'relay/settings': return json({ managed: false, url: this.relay?.url ?? null, hasToken: !!this.relay?.token, state: 'connected' })
+      case 'relay/check': return json({ result: tryRelay(String(input.url)) })
+      case 'relay/save': {
+        const relay = input.relay as { url: string; token?: string } | null
+        const result = relay ? tryRelay(relay.url) : 'ok'
+        if (result === 'ok') this.relay = relay && { ...relay, url: relay.url.includes('://') ? relay.url : `https://${relay.url}` }
+        return json({ result })
+      }
       case 'runs/list': return json(this.runs)
       case 'runs/cancel': this.runs = this.runs.map((r) => (r.id === input.id ? { ...r, status: 'cancelled', finishedAt: ago(0) } : r)); return json({ ok: true })
       case 'runs/events': return { status: 200, body: `event: message\ndata: ${JSON.stringify({ json: { type: 'provider.log', data: L('All 4 tools are installed.\n', 'Alle 4 Werkzeuge sind installiert.\n') } })}\n\n` }

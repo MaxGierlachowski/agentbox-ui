@@ -348,7 +348,7 @@ export async function createPluginHost({ cfg, broadcast, inbox, notify, gateway,
       }),
       push: (m) => notify({
         category: 'plugins', source: 'plugin', title: m.title, body: m.body,
-        tag: `plugin:${m.plugin}`, url: m.item ? `#/plugin:${m.plugin}/${encodeURIComponent(m.item)}` : `#/plugin:${m.plugin}`, ttl: 86400,
+        tag: `plugin:${m.plugin}`, url: m.item ? `#/plugin:${m.plugin}/${encodeURIComponent(m.item)}` : `#/plugin:${m.plugin}`, ttl: 86400, about: { kind: 'automation', plugin: m.plugin },
       }),
       // Every external action (approved or failed) leaves an entry: who, what, when.
       audit: (a) => inbox.add({

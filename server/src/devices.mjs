@@ -22,9 +22,9 @@ export const NAME_MAX = 60;
 // Never the MCP or system-bot tokens (they are tools, not the user), nor the proxy's user (the proxy owns devices).
 export const managesDevices = (auth) => auth.via === 'device' || auth.via === 'iroh' || auth.via === 'token';
 // Who may open access to this machine beyond its own login, e.g. pair the Paseo app (ADR 0054): whoever manages
-// devices, and in proxy mode the box's owner (the proxy's user without X-Agentbox-Member, i.e. no colleague sharing
-// the box). Never the MCP or system-bot tokens. `foreign`: a cookie request from another page (server.mjs foreignOrigin).
-export const ownsAccess = (auth, foreign = false) => !foreign && (managesDevices(auth) || (auth.via === 'proxy' && !auth.member));
+// devices, and in proxy mode the box's owner: on a box that knows its people (ADR 0053) the person with the role owner,
+// before that the proxy's user without X-Agentbox-Member, i.e. no colleague sharing the box. Never the MCP or system-bot tokens. `foreign`: a cookie request from another page (server.mjs foreignOrigin).
+export const ownsAccess = (auth, foreign = false) => !foreign && (managesDevices(auth) || (auth.via === 'proxy' && (auth.who ? auth.who.role === 'owner' : !auth.member)));
 const hash = (s) => crypto.createHash('sha256').update(s).digest('hex');
 const err = (message, status) => Object.assign(new Error(message), { status });
 

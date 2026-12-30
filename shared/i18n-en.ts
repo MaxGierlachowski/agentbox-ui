@@ -1,19 +1,25 @@
 // English translations of the UI strings. The German source strings are the keys (used by web and mobile).
 
 import { FINDER } from './i18n/finder.ts'
+import { PEOPLE } from './i18n/people.ts'
 import { PROGRAMS } from './i18n/programs.ts'
+import { RELAY } from './i18n/relay.ts'
 import { SETTINGS } from './i18n/settings.ts'
 import { SETUP } from './i18n/setup.ts'
 import { SUGGESTIONS } from './i18n/suggestions.ts'
+import { TEAM } from './i18n/team.ts'
 import { WORK } from './i18n/work.ts'
 
 export const EN: Record<string, string> = {
   ...FINDER,
+  ...PEOPLE,
   ...PROGRAMS,
+  ...RELAY,
   ...SETTINGS,
   ...SETUP,
   ...WORK,
   ...SUGGESTIONS,
+  ...TEAM,
   // Settings → Accounts (components/settings/AccountsSection.tsx)
   'Zwischen deinen Agentboxen wechseln': 'Switch between your Agentboxes',
   'Accounts': 'Accounts',

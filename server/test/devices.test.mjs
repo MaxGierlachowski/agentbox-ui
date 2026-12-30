@@ -147,6 +147,9 @@ test('who may open access beyond the login (ADR 0054): the user and the box owne
   assert.equal(ownsAccess({ via: 'proxy', user: 'owner', member: null }), true);
   // A colleague who shares the box (X-Agentbox-Member), the board tools' and the system bot's tokens: no.
   assert.equal(ownsAccess({ via: 'proxy', user: 'owner', member: 'Kim' }), false);
+  // A box that knows its people (ADR 0053): the role decides, not the rights; there is no X-Agentbox-Member then.
+  assert.equal(ownsAccess({ via: 'proxy', user: 'owner', who: { id: 'p1', role: 'owner' } }), true);
+  for (const role of ['admin', 'member', 'viewer', 'custom']) assert.equal(ownsAccess({ via: 'proxy', user: 'owner', who: { id: 'p2', role, rights: ['apps.manage', 'box.manage'] } }), false, role);
   for (const via of ['mcp', 'system-bot', 'notify']) assert.equal(ownsAccess({ via }), false, via);
   // A cookie request from another page: no, whoever it is.
   assert.equal(ownsAccess({ via: 'device' }, true), false);

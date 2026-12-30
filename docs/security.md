@@ -282,8 +282,8 @@ actions come from a backend module. What protects what:
 daemon's server id and public key; it does not expire and Paseo has no per-device revoke, so whoever has it controls
 the coding agents whenever phone access is on. Phone access (`relay.enabled`) is off unless switched on; switching
 it on and showing the code are for the backend's user only (`ownsAccess`: a paired device or the board token, in
-proxy mode the box's owner, never a colleague with `X-Agentbox-Member`, the MCP or system-bot token, or a cookie
-request from a foreign page); anyone may switch it off, which disconnects every phone at once. The link is fetched
+proxy mode the box's owner, never a colleague, whatever their rights, the MCP or system-bot token, or a cookie
+request from a foreign page); anyone who reaches the section may switch it off, which disconnects every phone at once. The link is fetched
 only by the explicit *Show code* action and travels only in that answer: never in `GET` of the section, a log line,
 an action message, the undo summary, the event stream or a stored cache.
 
@@ -327,6 +327,13 @@ loaded tool sets stay reduced); an external memory provider of the profile may s
 | Text in a task makes Ace advertise something harmful | The AI answers in a session without tools and can only pick an entry Agentbox has verified; answers with links, without two tasks as evidence or about anything else are dropped |
 | Something is installed without the owner | The backend can only read the box (fixed list in `src/box-read.mjs`); installing is the owner's tap in the normal dialog |
 | Somebody does not want to be watched | The first post comes a day before the first look and turns it off; so does Settings → Ace |
+
+## People of a box
+
+With `AGENTBOX_UI_MEMBERS=1` the proxy names the person of every request, and `server/src/access.mjs` decides about every
+route and live event ([ADR 0053](decisions/0053-people-and-rights.md)). A name in a message or a request body never counts.
+Rights limit what people do in the app. Whoever may write to Ace can ask him for things they may not do themselves: he is
+told their limits, and agentbox limits his tools while he works for them. Give the right to write only to people you trust.
 
 ## What is stored where
 

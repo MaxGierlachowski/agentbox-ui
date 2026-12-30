@@ -51,12 +51,12 @@ What Paseo 0.19.1 does (read in its code, tried against a throwaway daemon):
    change stays undoable.
 6. **Who may (shared boxes).** Switching on and showing the code: the backend's user (`ownsAccess` in
    `src/devices.mjs`): whoever may manage devices by ADR 0048 (a paired device, the board token), and in proxy mode
-   the proxy's user without `X-Agentbox-Member`, the box's owner. Refused: a colleague sharing the box (the proxy
-   names them with `X-Agentbox-Member`), the MCP and system-bot tokens, and cookie requests from a foreign page.
-   Switching *off* is open to everyone who reaches the section: it only closes access. ADR 0048's rule itself does
+   the box's owner: the person with the role `owner` on a box that knows its people (ADR 0053), else the proxy's
+   user without `X-Agentbox-Member`. Refused: a colleague sharing the box, whatever their rights, the MCP and system-bot tokens, and cookie requests from a foreign page.
+   Switching *off* is open to everyone who reaches the section: it only closes access
+   (with ADR 0053 that takes `apps.manage`, like the whole section). ADR 0048's rule itself does
    not fit unchanged: in proxy mode it refuses everyone, because devices belong to the proxy, while Paseo's pairing
-   has no other home on a box. The owner/colleague line is the only distinction the server has; it was used for
-   authorship so far and is a permission boundary now. A colleague with the code would keep access after leaving
+   has no other home on a box. A colleague with the code would keep access after leaving
    the box (no per-device revoke), which is why it stays with the owner.
 7. **Generic, small extensions of the section API (amends 0041):**
    - a control `{ kind: 'qr', value, qr: { size, bits } }`: shown under the row; the core keeps only an http(s)
@@ -75,9 +75,8 @@ What Paseo 0.19.1 does (read in its code, tried against a throwaway daemon):
   so that phone access stays off by default.
 - There is no revoke of one phone. Ending access for everyone is switching off; ending it for good needs a new daemon
   key pair, which Paseo does not offer here.
-- Rights per person (shared/rights.ts, enforced by the proposal for people and rights) are not checked here yet.
-  Once the server knows them, `owner` can become a right such as `box.manage`; the rule stays in one place
-  (`ownsAccess`, src/devices.mjs).
+- It is the role `owner`, not a right somebody can be given: the link reaches agents, terminals and files of the
+  whole box, past every right and project limit of ADR 0053. The rule is in one place (`ownsAccess`, src/devices.mjs).
 - Verified against Paseo 0.19.1 with a throwaway daemon (temporary `PASEO_HOME`, its own loopback port): the real
   backend in proxy mode switched the relay on, showed the code (the same link as the daemon's own offer), hid it,
   refused a colleague, and a colleague switched it off; no log line held the link.
