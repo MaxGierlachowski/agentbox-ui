@@ -72,6 +72,8 @@ export function loadConfig(argv = []) {
 
   // Connected boxes (ADR 0055): agentbox sets it on a box that has them switched on.
   const boxes = get('AGENTBOX_UI_BOXES', 'boxes', '') === '1';
+  // Ace answers them without a person, from released facts alone. Stays off until it was checked with a real model.
+  const boxesSelf = get('AGENTBOX_UI_BOXES_SELF', 'boxes-self', '') === '1';
 
   // Unknown modes are reported by the remote itself (status "error"), as before.
   let remote = get('AGENTBOX_UI_REMOTE', 'remote', 'off');
@@ -103,6 +105,7 @@ export function loadConfig(argv = []) {
     proxySecret,
     members,
     boxes,
+    boxesSelf,
     // Loopback only: remote access goes through the iroh gateway, a tunnel or a reverse proxy, never an open port.
     host,
     // URL prefix the browser sees (e.g. /hermes behind a proxy that strips it); '' = served at the root.
