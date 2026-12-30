@@ -11,7 +11,7 @@ export type Me = {
   role: string; roleName: string | null; adjusted: boolean
   rights: Right[]; projects: string[] | null
   source: 'box' | 'cloud'; hasPassword: boolean; team: Team
-  /** This device as the box knows it. `confirmed: false`: paired before there were people, so nobody said yet whose it is. */
+  /** The device that asks, null in a browser. `confirmed: false`: from before the team, nobody has said it is theirs. */
   device?: { id: string; name: string; confirmed: boolean } | null
 }
 
@@ -35,6 +35,14 @@ export const canChangeCard = (card: CardPeople) => !me || mayChangeCard(me, card
 export const canAnswer = (card: CardPeople) => !me || mayAnswer(me, card)
 export const canAssign = (card: CardPeople, to: string | null) => !me || mayAssign(me, card, to)
 export const canSeeProject = (project: string) => !me || seesProject(me, project)
+
+/** What I may do with one card; renders again when my rights change. */
+export function useCardRights(card: CardPeople | undefined) {
+  useMe()
+  return { change: canChangeCard(card ?? {}), answer: canAnswer(card ?? {}), take: canAssign(card ?? {}, me?.id ?? null), assign: can('cards.all'), write: can('cards.write') }
+}
+/** One of several rights, e.g. for what a whole area needs. */
+export const useCanAny = (rights: readonly Right[]) => { const who = useMe(); return !who || rights.some((r) => has(who, r)) }
 
 /** Only then names and pictures of people show: alone on a box everything looks as it always did. */
 export const severalPeople = () => !!me && me.team.people > 1

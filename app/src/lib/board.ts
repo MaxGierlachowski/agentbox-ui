@@ -2,14 +2,15 @@
 // from a snooze counts from its return, so it shows on top, like Gmail). Snoozed cards (ADR 0026) only with the
 // board's filter on; archived cards (ADR 0028, kept apart in the store) only with the filter "Archived" on, at
 // the end of their column, the latest archived first.
-import { COLUMNS, type Column, type Session } from '@shared/types'
+import { COLUMNS, type Column, type Session } from '../../../shared/types.ts'
+import { isOwnCard } from '../../../shared/rights.ts'
 
 const recent = (s: Session) => Math.max(s.updatedAt, s.returnedAt || 0)
 export const sortCards = (a: Session, b: Session) => (b.pending?.length || 0) - (a.pending?.length || 0) || recent(b) - recent(a)
 
-/** What the board shows (ADR 0038): one project's cards, and with a label filter only cards with one of those labels (OR). */
-export type BoardFilter = { project?: string; labels?: string[] }
-export const matchesFilter = (s: Session, f: BoardFilter = {}) => (!f.project || !s.project || s.project === f.project) && (!f.labels?.length || (!!s.label && f.labels.includes(s.label)))
+/** What the board shows (ADR 0038): one project's cards, with a label filter only cards with one of those labels (OR), with a person only the cards they created or are in charge of. */
+export type BoardFilter = { project?: string; labels?: string[]; person?: string | null }
+export const matchesFilter = (s: Session, f: BoardFilter = {}) => (!f.project || !s.project || s.project === f.project) && (!f.labels?.length || (!!s.label && f.labels.includes(s.label))) && (!f.person || isOwnCard(f.person, s))
 
 /**
  * `archived`: the archive's cards to show (filter on), or none. `counts` and `pending` count the board's own cards.

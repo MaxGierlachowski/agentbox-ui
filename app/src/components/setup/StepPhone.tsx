@@ -14,7 +14,7 @@ import { t } from '@/lib/i18n'
 import { Foot, Later, Loading, Problem, type StepProps } from './kit'
 
 /** The modules as QrCode reads them: one byte each, row by row. */
-function qr(link: string) {
+export function qr(link: string) {
   const { size, data } = encode(link, { ecc: 'M', border: 0 })
   return { size, bits: btoa(data.flat().map((on) => String.fromCharCode(on ? 1 : 0)).join('')) }
 }

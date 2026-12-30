@@ -3,7 +3,7 @@
 // (snooze, unsnooze, archive / restore) for cards and feed entries alike. The Hermes session always stays.
 import { useSyncExternalStore } from 'react'
 import { Pressable, View } from 'react-native'
-import { AlarmClock, AlarmClockOff, Archive, ArchiveRestore } from 'lucide-react-native'
+import { AlarmClock, AlarmClockOff, Archive, ArchiveRestore, UserRound } from 'lucide-react-native'
 import type { Session } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
@@ -13,6 +13,8 @@ import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { openSnooze } from '@/components/snooze/Snooze'
 import { archiveCard, archiveCards, isQuick, setPrefs, unsnooze, useStore } from '@/lib/store'
 import { atTime, t } from '@/lib/i18n'
+import { canChangeCard, useCardRights, useMe, useSeveralPeople } from '@/lib/me'
+import { openCardPeople } from '@/components/people/CardPeople'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 
@@ -41,7 +43,10 @@ export function ArchivedFilter({ count, compact, chat }: { count: number; compac
 }
 
 /** Done's header: archives the cards shown there in one call; the toast undoes it (no confirmation). */
-export function ArchiveAllButton({ cards, className }: { cards: Session[]; className?: string }) {
+/** … of them those I may archive. */
+export function ArchiveAllButton({ cards: shown, className }: { cards: Session[]; className?: string }) {
+  useMe()
+  const cards = shown.filter(canChangeCard)
   if (!cards.length) return null
   const label = t('Alle {n} Karten in Done archivieren', { n: cards.length })
   return (
@@ -62,12 +67,13 @@ export function ArchiveAllButton({ cards, className }: { cards: Session[]; class
 }
 
 /** On an archived card (filter on): the mark, and on a phone the way back right on it (the desktop has it on hover). */
-export function ArchivedBadge({ s }: { s: Pick<Session, 'id' | 'archivedAt'> }) {
+export function ArchivedBadge({ s }: { s: Pick<Session, 'id' | 'archivedAt' | 'createdBy' | 'assignee'> }) {
+  const { change } = useCardRights(s)
   if (!s.archivedAt) return null
   return (
     <View className="flex-row items-center gap-2">
       <Badge variant="muted" size="sm" className="self-start" testID="card-archived"><Icon as={Archive} size={D ? 12 : 13} tone="muted-foreground" /><Text>{t('Archiviert')}</Text></Badge>
-      {!D && (
+      {!D && change && (
         <Button variant="ghost" size="sm" className="-my-3 ml-auto" onPress={() => archiveCard(s.id, false)} testID={`restore-${s.id}`}>
           <Icon as={ArchiveRestore} size={16} tone="muted-foreground" /><Text className="text-dense">{t('Wiederherstellen')}</Text>
         </Button>
@@ -77,7 +83,7 @@ export function ArchivedBadge({ s }: { s: Pick<Session, 'id' | 'archivedAt'> }) 
 }
 
 // ---------- the long-press sheet (phone): one at a time, mounted once in the root layout ----------
-type Target = Pick<Session, 'id' | 'title' | 'snoozedUntil' | 'archivedAt'> & { label?: string }
+type Target = Pick<Session, 'id' | 'title' | 'snoozedUntil' | 'archivedAt' | 'createdBy' | 'assignee'> & { label?: string }
 let target: Target | null = null
 const listeners = new Set<() => void>()
 const setTarget = (x: Target | null) => { target = x; listeners.forEach((l) => l()) }
@@ -102,15 +108,18 @@ export function ItemActionsHost() {
   const id = (what: string) => `${item && isQuick(item.id) ? 'quick' : 'card'}-action-${what}`
   const archived = !!item?.archivedAt
   const snoozed = !!item?.snoozedUntil
+  const several = useSeveralPeople()
+  const { change } = useCardRights(item ?? undefined)
   return (
     <BottomSheet open={!!item} onClose={close}>
       {item && (
         <>
           <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground" numberOfLines={1}>{item.label || item.title || t('Ohne Titel')}</Text>
           {/* The snooze sheet with its picks, after this one has closed (one sheet at a time). */}
-          <Action icon={AlarmClock} label={snoozed ? t('Neu planen') : t('Snoozen bis …')} hint={snoozed ? atTime(item.snoozedUntil!) : undefined} onPress={() => { close(); setTimeout(() => openSnooze(item), 300) }} testID={id('snooze')} />
-          {snoozed && <Action icon={AlarmClockOff} label={t('Aufwecken')} onPress={() => { close(); unsnooze(item.id) }} testID={id('unsnooze')} />}
-          <Action icon={archived ? ArchiveRestore : Archive} label={archived ? t('Wiederherstellen') : t('Archivieren')} onPress={() => { close(); archiveCard(item.id, !archived) }} testID={id('archive')} />
+          {change && <Action icon={AlarmClock} label={snoozed ? t('Neu planen') : t('Snoozen bis …')} hint={snoozed ? atTime(item.snoozedUntil!) : undefined} onPress={() => { close(); setTimeout(() => openSnooze(item), 300) }} testID={id('snooze')} />}
+          {change && snoozed && <Action icon={AlarmClockOff} label={t('Aufwecken')} onPress={() => { close(); unsnooze(item.id) }} testID={id('unsnooze')} />}
+          {change && <Action icon={archived ? ArchiveRestore : Archive} label={archived ? t('Wiederherstellen') : t('Archivieren')} onPress={() => { close(); archiveCard(item.id, !archived) }} testID={id('archive')} />}
+          {several && <Action icon={UserRound} label={t('Zuständig und Verlauf')} onPress={() => { close(); setTimeout(() => openCardPeople(item.id), 300) }} testID={id('people')} />}
         </>
       )}
     </BottomSheet>

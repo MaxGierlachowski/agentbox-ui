@@ -8,6 +8,7 @@ import { SETTINGS } from './i18n/settings.ts'
 import { SETUP } from './i18n/setup.ts'
 import { SIGNIN } from './i18n/signin.ts'
 import { SUGGESTIONS } from './i18n/suggestions.ts'
+import { TEAM } from './i18n/team.ts'
 import { WORK } from './i18n/work.ts'
 
 export const EN: Record<string, string> = {
@@ -20,6 +21,7 @@ export const EN: Record<string, string> = {
   ...SIGNIN,
   ...WORK,
   ...SUGGESTIONS,
+  ...TEAM,
   // Settings → Accounts (components/settings/AccountsSection.tsx)
   'Zwischen deinen Agentboxen wechseln': 'Switch between your Agentboxes',
   'Accounts': 'Accounts',
