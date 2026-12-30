@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { EN } from '../../shared/i18n-en.ts'
+import { BOXES } from '../../shared/i18n/boxes.ts'
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
+
+test('the texts of connected boxes change no other text', () => {
+  for (const [de, en] of Object.entries(BOXES)) assert.equal(EN[de], en, de)
+  const others = read('../../shared/i18n-en.ts') + ['finder', 'people', 'programs', 'settings', 'setup', 'suggestions', 'team', 'work'].map((f) => read(`../../shared/i18n/${f}.ts`)).join('')
+  assert.deepEqual(Object.keys(BOXES).filter((de) => others.includes(`\n  '${de}':`) || others.includes(`\n  "${de}":`)), [])
+})
+
+test('no text uses a word people do not know, and every placeholder is in both languages', () => {
+  for (const [de, en] of Object.entries(BOXES)) {
+    assert.doesNotMatch(`${de} ${en}`, /hermes|iroh|token|rbac|permission|peer/i)
+    const names = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort()
+    assert.deepEqual(names(de), names(en), de)
+  }
+})
+
+test('every text the library uses is translated', () => {
+  const used = [...read('../src/lib/boxes.ts').matchAll(/\bt\('([^']+)'/g)].map((m) => m[1])
+  assert.ok(used.length > 15)
+  assert.deepEqual(used.filter((de) => !EN[de]), [])
+})

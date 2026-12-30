@@ -98,6 +98,8 @@ type State = {
   backend: Pick<Hello, 'version' | 'install'> | null
   /** Served by an Agentbox; known from the last visit or the page itself before the backend says hello. */
   onBox: boolean
+  /** The backend can be connected with other boxes (ADR 0055); otherwise the app shows nothing of it. */
+  boxes: boolean
   /** The "backend is older" hint was closed for this run of the app. */
   backendHintClosed: boolean
   /** Projects, labels and bot profiles (ADR 0038; GET /api/projects, SSE `places`); null until loaded or on an older backend. */
@@ -151,6 +153,7 @@ const BLANK = {
   newBuild: null,
   backend: null,
   onBox: false,
+  boxes: false,
   backendHintClosed: false,
   places: null,
   elsewhere: {},
@@ -283,7 +286,7 @@ function show(id: string) {
   const place = readCache<Pick<State, 'project' | 'labelFilter'>>('place')
   // Only a box serves its page behind its own login (`proxy`).
   const servedByBox = pageConfig?.auth === 'proxy' && state.accounts.find((a) => a.id === id)?.target.kind === 'origin'
-  set({ account: id, ...place?.data, onBox: readCache<boolean>('onBox')?.data ?? servedByBox })
+  set({ account: id, boxes: false, ...place?.data, onBox: readCache<boolean>('onBox')?.data ?? servedByBox })
   if (!state.hydrated) hydrate()
 }
 
@@ -1275,7 +1278,7 @@ export function connectEvents() {
         heartbeatMs = h.heartbeatMs || DEFAULT_HEARTBEAT_MS
         if (gate.hello(h.bootId)) resync()
         checkBuild(h.build)
-        set({ backend: { version: h.version, install: h.install }, onBox: h.install === 'agentbox' })
+        set({ backend: { version: h.version, install: h.install }, onBox: h.install === 'agentbox', boxes: h.boxes === true })
         writeCache('onBox', state.onBox)
         break
       }

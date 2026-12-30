@@ -1,4 +1,4 @@
-// Copy of agentbox packages/contract/src/rights.ts @ 1e989f96b30393def2127f0ad66baba530ad4906. Do not edit, run `node scripts/sync-rights.mjs`.
+// Copy of agentbox packages/contract/src/rights.ts @ d6f492901c629f67b566690c36f93d3c1402091e. Do not edit, run `node scripts/sync-rights.mjs`.
 /**
  * Who may do what on a box: the rights, the four fixed roles and the rules both servers and the app check
  * with (ADR 0025). agentbox-ui holds a copy as shared/rights.ts, so this file imports nothing.
@@ -16,7 +16,7 @@ export const RIGHT_GROUPS = {
   ],
   view: ["board.view", "files.view", "usage.view", "activity.view"],
   ace: ["ace.manage", "automations.manage", "plugins.use"],
-  connections: ["apps.manage", "code.manage", "ai.manage", "browser.use"],
+  connections: ["apps.manage", "code.manage", "ai.manage", "browser.use", "boxes.connect"],
   box: ["members.manage", "box.manage", "box.data"],
 } as const
 

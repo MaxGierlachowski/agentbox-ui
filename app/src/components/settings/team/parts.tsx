@@ -20,7 +20,7 @@ import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { useBotName } from '../SystemBotSection'
 import { SettingRow, SettingsGroup } from '../parts'
-import { GROUP_LABEL, onlyFor, RIGHT_TEXT, ROLE_TEXT, roleLabel } from './texts'
+import { GROUP_LABEL, onlyFor, RIGHT_TEXT, rightsIn, ROLE_TEXT, roleLabel } from './texts'
 
 /** Back to the section's list; a phone has the arrow of its screen. */
 export function BackTo({ label }: { label: string }) {
@@ -104,6 +104,7 @@ export function ProjectsChoice({ value, onChange }: { value: string[] | null; on
 export function RightsForm({ saved, ready = true, dirty, onSave, onCancel, above, extra }: { saved: readonly Right[]; ready?: boolean; dirty?: boolean; onSave: (rights: Right[]) => Promise<unknown>; onCancel: () => void; above?: ReactNode; extra?: ReactNode }) {
   const me = useMe()
   const bot = useBotName()
+  const boxes = useStore((s) => s.boxes)
   const [rights, setRights] = useState<Right[]>(() => completeRights(saved))
   const [busy, setBusy] = useState(false)
   const changed = dirty || rights.length !== saved.length || rights.some((r) => !saved.includes(r))
@@ -114,7 +115,7 @@ export function RightsForm({ saved, ready = true, dirty, onSave, onCancel, above
       {above}
       {(Object.keys(RIGHT_GROUPS) as RightGroup[]).map((group) => (
         <SettingsGroup key={group} title={t(GROUP_LABEL[group], { name: bot })} testID={`rights-${group}`}>
-          {RIGHT_GROUPS[group].map((right: Right) => {
+          {rightsIn(group, boxes).map((right) => {
             const mine = !me || can(me, right)
             const { label, hint } = RIGHT_TEXT[right]
             return (

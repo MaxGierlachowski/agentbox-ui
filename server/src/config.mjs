@@ -70,6 +70,9 @@ export function loadConfig(argv = []) {
   const members = get('AGENTBOX_UI_MEMBERS', 'members', '') === '1';
   if (members && auth !== 'proxy') throw new Error('AGENTBOX_UI_MEMBERS=1 needs AGENTBOX_UI_AUTH=proxy');
 
+  // Connected boxes (ADR 0055): agentbox sets it on a box that has them switched on.
+  const boxes = get('AGENTBOX_UI_BOXES', 'boxes', '') === '1';
+
   // Unknown modes are reported by the remote itself (status "error"), as before.
   let remote = get('AGENTBOX_UI_REMOTE', 'remote', 'off');
   if (auth === 'proxy' && remote !== 'off') {
@@ -99,6 +102,7 @@ export function loadConfig(argv = []) {
     auth,
     proxySecret,
     members,
+    boxes,
     // Loopback only: remote access goes through the iroh gateway, a tunnel or a reverse proxy, never an open port.
     host,
     // URL prefix the browser sees (e.g. /hermes behind a proxy that strips it); '' = served at the root.

@@ -18,7 +18,8 @@ const hello = [{ role: 'user', content: 'Hello' }, { role: 'assistant', content:
 const missing = (r, what) => assert.deepEqual([r.status, r.body], [409, { error: MISSING_RIGHT_TEXT, code: 'missing_right' }], what);
 
 let box;
-test.before(async () => { box = await startTeam({}, { sessions: [{ id: 'old', messages: hello }, { id: 'old2', messages: hello }] }); });
+// Connected boxes are on, so that their routes are checked too (off: boxes-switch.test.mjs).
+test.before(async () => { box = await startTeam({ AGENTBOX_UI_BOXES: '1' }, { sessions: [{ id: 'old', messages: hello }, { id: 'old2', messages: hello }] }); });
 test.after(() => box?.stop());
 
 /** A chat started by somebody, once its first message was sent. */

@@ -146,6 +146,8 @@ export type Session = CardPeople & {
   project?: string
   /** The card's label (ADR 0038), one at most: a Label id of its project. */
   label?: string
+  /** Ace waits here for the answer of a connected box (ADR 0055), the oldest open question; missing = none. */
+  asks?: { question: string; connection: string; box: string; person: string | null; since: number }
 }
 
 /** Colors a label can have: names of the theme's label palette (tailwind `label-<name>`). */

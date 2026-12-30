@@ -1,5 +1,6 @@
 // English translations of the UI strings. The German source strings are the keys (used by web and mobile).
 
+import { BOXES } from './i18n/boxes.ts'
 import { FINDER } from './i18n/finder.ts'
 import { PEOPLE } from './i18n/people.ts'
 import { PROGRAMS } from './i18n/programs.ts'
@@ -11,6 +12,7 @@ import { TEAM } from './i18n/team.ts'
 import { WORK } from './i18n/work.ts'
 
 export const EN: Record<string, string> = {
+  ...BOXES,
   ...FINDER,
   ...PEOPLE,
   ...PROGRAMS,
