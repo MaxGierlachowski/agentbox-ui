@@ -27,9 +27,60 @@ func argument(_ name: String) -> String? {
   return args[i + 1]
 }
 
+/// Two recognizers hear the same audio. SpeechTranscriber writes well, with punctuation, but reports only once a second;
+/// DictationTranscriber reports several times a second without punctuation. Shown is the first one's text, and
+/// after it the words that only the second has heard so far.
+@available(macOS 26.0, *)
+actor Draft {
+  private typealias Word = (middle: Double, text: String)
+  private var written = ""
+  private var writtenOpen = ""
+  private var writtenUntil = 0.0
+  private var heard: [Word] = []
+  private var heardOpen: [Word] = []
+
+  func write(_ text: AttributedString, isFinal: Bool) {
+    let plain = String(text.characters)
+    writtenUntil = text.runs.compactMap { $0.audioTimeRange?.end.seconds }.max() ?? writtenUntil
+    if isFinal { written += plain; writtenOpen = "" } else { writtenOpen = plain }
+    heard.removeAll { $0.middle < writtenUntil }
+    show()
+  }
+
+  func hear(_ text: AttributedString, isFinal: Bool) {
+    let words = text.runs.compactMap { run -> Word? in
+      guard let range = run.audioTimeRange else { return nil }
+      return (range.start.seconds + range.duration.seconds / 2, String(text[run.range].characters))
+    }
+    if isFinal { heard += words; heardOpen = [] } else { heardOpen = words }
+    show()
+  }
+
+  private func show() {
+    let ahead = (heard + heardOpen).filter { $0.middle >= writtenUntil }.map(\.text).joined()
+    let text = written + writtenOpen
+    let gap = text.isEmpty || ahead.isEmpty || text.last!.isWhitespace || ahead.first!.isWhitespace ? "" : " "
+    emit("text", ["text": text + gap + ahead])
+  }
+
+  /// The end: only the well written text, if there is one.
+  func close() {
+    if !(written + writtenOpen).isEmpty { heard = []; heardOpen = []; show() }
+  }
+}
+
+/// The quick recognizer, if its language is on this Mac already.
+@available(macOS 26.0, *)
+func quickRecognizer(_ locale: Locale) async -> DictationTranscriber? {
+  guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: locale) else { return nil }
+  let quick = DictationTranscriber(locale: locale, contentHints: [], transcriptionOptions: [], reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [.audioTimeRange])
+  _ = try? await AssetInventory.reserve(locale: locale)
+  return await AssetInventory.status(forModules: [quick]) == .installed ? quick : nil
+}
+
 @available(macOS 26.0, *)
 func dictate(locale: Locale, file: String?) async throws {
-  let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [])
+  let transcriber = SpeechTranscriber(locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults], attributeOptions: [.audioTimeRange])
   if await AssetInventory.status(forModules: [transcriber]) != .installed,
     let install = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
     // A moment where the language is on this Mac already and only new to this app; else a download.
@@ -38,17 +89,17 @@ func dictate(locale: Locale, file: String?) async throws {
     download.cancel()
     if case .success = await download.result { return emit("installed") }
   }
-  guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else { return emit("unavailable") }
+  let quick = await quickRecognizer(locale)
+  let modules: [any SpeechModule] = [transcriber] + (quick.map { [$0] } ?? [])
+  guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules) else { return emit("unavailable") }
 
   let (input, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
-  let analyzer = SpeechAnalyzer(modules: [transcriber], options: .init(priority: .userInitiated, modelRetention: .lingering))
-  let results = Task {
-    var final = ""
-    for try await result in transcriber.results {
-      let text = String(result.text.characters)
-      emit("text", ["text": final + text])
-      if result.isFinal { final += text }
-    }
+  let analyzer = SpeechAnalyzer(modules: modules, options: .init(priority: .userInitiated, modelRetention: .lingering))
+  let draft = Draft()
+  let written = Task { for try await result in transcriber.results { await draft.write(result.text, isFinal: result.isFinal) } }
+  let heard = Task {
+    guard let quick else { return }
+    for try await result in quick.results { await draft.hear(result.text, isFinal: result.isFinal) }
   }
 
   let engine = AVAudioEngine()
@@ -79,7 +130,9 @@ func dictate(locale: Locale, file: String?) async throws {
   }
   feed.finish()
   try await analyzer.finalizeAndFinishThroughEndOfInput()
-  try await results.value
+  try await written.value
+  try? await heard.value
+  await draft.close()
   emit("end")
 }
 

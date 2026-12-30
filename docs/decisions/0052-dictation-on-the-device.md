@@ -18,7 +18,7 @@ One order everywhere: the best recognizer that streams first, the box last.
 
 | Where | Recognizer |
 | --- | --- |
-| Mac app, macOS 26 and newer | Apple's `SpeechTranscriber`, on the Mac, in a helper process (`desktop-app/dictation/main.swift`, `src-tauri/src/dictation.rs`). Works with Siri and Dictation off. A language macOS does not have yet is downloaded by macOS while this one take goes another way |
+| Mac app, macOS 26 and newer | Apple's `SpeechTranscriber` (good text, one report a second) with `DictationTranscriber` for the words after it (several a second), on the Mac, in a helper process (`desktop-app/dictation/main.swift`, `src-tauri/src/dictation.rs`). Works with Siri and Dictation off. A language macOS does not have yet is downloaded by macOS while this one take goes another way |
 | iPhone | Apple's recognizer on the device where the language is there, else Apple's servers |
 | Android, Chrome, Edge, Safari, older macOS | the system's or browser's recognizer, as before |
 | Firefox, or a recognizer that refuses | the box (`app/src/lib/hermes-dictation.ts`) |
