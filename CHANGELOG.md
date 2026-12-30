@@ -13,6 +13,16 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   limited to projects only those. Cards know who created them and who is in charge, messages who wrote them, approvals who
   gave them; each card has a history. Read entries and notifications are per person
   ([ADR 0053](docs/decisions/0053-people-and-rights.md)).
+- **Sign in with mail and password.** The app opens with a sign-in instead of the pairing screen, at Agentbox Cloud or an own
+  server; QR code and link stay as a small side way. Invitations open a page to join with an own password, and devices from
+  before are asked once whose they are. Needs an Agentbox with members
+  ([ADR 0054](docs/decisions/0054-mail-and-password-first.md)).
+- **Who did what.** With several people on a box each card shows who is in charge of it, a chat names whoever wrote and who
+  allowed something, and *Person in charge and history* on a card tells the rest. The board filters by person, everybody
+  sees only what they may use, and a viewer watches without a message field. Alone on a box nothing changes. Try it with
+  `/demo?backend=99.0.0&team=1&as=member`.
+- **New device.** A sign in on a new device stands in the inbox of that person. *That was not me* removes the device and leads
+  to a new password.
 - **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
   switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
   other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the

@@ -7,6 +7,7 @@ import { router } from 'expo-router'
 import { DEFAULT_PROJECT } from '@shared/types'
 import { boxGet, boxPost, type AiStatus, type Onboarding, type SetupArea, type SetupId } from '@/lib/box-api'
 import { ApiError, currentTarget } from '@/lib/connection'
+import { can, useCanAny } from '@/lib/me'
 import { showNewColumn, useStore } from '@/lib/store'
 
 export type { SetupId }
@@ -17,6 +18,8 @@ export const SETUP_IDS: SetupId[] = ['ai', 'you', 'repos', 'accounts', 'toolkit'
  *  only, Ace thinks with an API key. */
 export type Setup = { areas: SetupArea[]; onboarding: Onboarding | null; aceNeedsKey: boolean }
 
+/** Whoever has none of these cannot see or do anything of the setup. */
+const RIGHTS = ['ace.manage', 'apps.manage', 'code.manage', 'ai.manage'] as const
 const NONE: SetupId[] = []
 let setup: Setup | null = null
 let cards = NONE
@@ -30,15 +33,19 @@ export const useSetup = () => useSyncExternalStore(subscribe, () => setup)
 export function useSetupCards() {
   const list = useSyncExternalStore(subscribe, () => cards)
   const shown = useStore((s) => s.project === DEFAULT_PROJECT && !s.labelFilter.length)
-  return shown ? list : NONE
+  return useCanAny(RIGHTS) && shown ? list : NONE
 }
 /** The same parts for Settings, whatever the board shows. */
-export const useOpenSetups = () => useSyncExternalStore(subscribe, () => cards)
+export function useOpenSetups() {
+  const list = useSyncExternalStore(subscribe, () => cards)
+  return useCanAny(RIGHTS) ? list : NONE
+}
 /** Opens a part's page (app/step/[id].tsx); `instead` of the one that is shown. */
 export const showSetup = (id: SetupId, instead?: boolean) => router[instead ? 'replace' : 'push'](`/step/${id}`)
 
 /** Null when the box has no such setup, or cannot be reached. */
 export async function loadSetup(): Promise<Setup | null> {
+  if (!RIGHTS.some(can)) return null
   // A box before this feature answers 404.
   const [areas, onboarding, aceNeedsKey] = await Promise.all([
     // Apps built before this break on parts they do not know, so the box names its newer ones only when asked for all.

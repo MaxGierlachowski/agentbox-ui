@@ -10,8 +10,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { PlatformShell } from '@/components/PlatformShell'
-import { bootstrap, openThread, pair, setTab, startDemo, toast, useStore } from '@/lib/store'
-import { openTarget, showNewChat } from '@/lib/nav'
+import { bootstrap, getState, openThread, pair, setTab, startDemo, toast, useStore } from '@/lib/store'
+import { openAccount, openTarget, showNewChat } from '@/lib/nav'
+import { loadAccounts } from '@/lib/connection'
+import { parsePairingLink } from '@shared/pairing'
+import { holdBoxLink } from '@/lib/box-link'
+import { holdInvitation } from '@/lib/join'
+import { serverHost } from '@/lib/signin'
 import { setSharedDraft } from '@/lib/share'
 import { afterTour } from '@/lib/tour'
 import { onNavigateRequest, registerServiceWorker, takeStartLink } from '@/lib/pwa'
@@ -29,8 +34,11 @@ import { WriteRequestHost } from '@/components/WriteRequests'
 import { SnoozeHost } from '@/components/snooze/Snooze'
 import { SetupHost } from '@/components/setup/SetupCards'
 import { ItemActionsHost } from '@/components/archive/Archive'
+import { CardPeopleHost } from '@/components/people/CardPeople'
 import { SuggestionSetupHost } from '@/components/chat/SuggestionPost'
 import { ErrorView } from '@/components/ErrorBoundary'
+import { BoxLinkHost } from '@/components/settings/boxes/BoxLinkHost'
+import { DeviceQuestion } from '@/components/signin/DeviceQuestion'
 import { AnalyticsConsent } from '@/components/AnalyticsConsent'
 import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
 
@@ -65,7 +73,22 @@ const navTheme = (dark: boolean) => {
 // Web: what the URL asked for (pwa.web.ts). A pairing link pairs at once; a route (a push notification)
 // and ?compose= wait until the app is connected.
 const startLink = takeStartLink()
-const pairFromLink = (link: string) => pair(link).then(() => router.replace('/')).catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'))
+const pairFromLink = async (link: string) => {
+  if (holdInvitation(link)) return router.replace('/join')
+  if (holdBoxLink(link)) return getState().auth === 'unknown' ? bootstrap() : undefined // BoxLinkHost goes on
+  // The page for links says why it cannot be opened; a notice above the sign-in form would soon be gone.
+  if (parsePairingLink(link)?.unknown) {
+    router.replace({ pathname: '/pair', params: { unknown: '1' } }) // the link may hold a key: not into the address
+    return getState().auth === 'unknown' ? bootstrap() : undefined
+  }
+  await pair(link).then(() => router.replace('/')).catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'))
+}
+/** An own agentbox's domain leads here: into its account, or to the sign-in page with the address filled in. */
+async function signInAt(server: string, started?: Promise<unknown>) {
+  const accounts = await loadAccounts()
+  const known = accounts.find((a) => a.server === serverHost(server))
+  if (known) { await started; await openAccount(known.id) } else router.replace({ pathname: '/signin', params: { server, ...(accounts.length && { add: '1' }) } })
+}
 // Expo Router keeps a URL's hash as a route param and writes it back: the route starts from a clean '/'.
 const openRoute = (route: string) => { if (Platform.OS === 'web') router.replace('/'); openTarget(route) }
 
@@ -77,11 +100,14 @@ export default function RootLayout() {
     AsyncStorage.getItem('hk_theme').then((v) => applyTheme(v === 'light' || v === 'dark' ? v : 'system'))
     if (DEMO_TOUR) demoTour()
     else if (startLink.pairLink) pairFromLink(startLink.pairLink)
-    else bootstrap()
+    else {
+      const started = bootstrap()
+      if (startLink.server) void signInAt(startLink.server, started)
+    }
     setupNotifications(false).catch(() => {})
     startKeepAlivePolicy()
     registerServiceWorker()
-    return onNavigateRequest(openRoute, pairFromLink)
+    return onNavigateRequest(openRoute, pairFromLink, signInAt)
   }, [])
   useEffect(watchSupportReplies, [])
   // Store app only, and only after the user agreed (lib/analytics.ts).
@@ -109,6 +135,8 @@ export default function RootLayout() {
                   400 ms; fade_from_bottom 210 ms instead of 400. iOS: 250 ms, swipe back from anywhere. */}
               <Stack screenOptions={{ headerShown: false, animation: 'ios_from_right', animationDuration: 250, gestureEnabled: true, fullScreenGestureEnabled: true, contentStyle: { backgroundColor: THEME[dark ? 'dark' : 'light'].background } }}>
                 <Stack.Screen name="index" />
+                <Stack.Screen name="signin" options={{ animation: 'fade' }} />
+                <Stack.Screen name="join" options={{ animation: 'fade', gestureEnabled: false }} />
                 <Stack.Screen name="pair" options={{ animation: 'fade' }} />
                 <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom' }} />
                 {/* Not 'modal': iOS makes that a page sheet, which KeyboardAvoider cannot measure (see there). */}
@@ -130,9 +158,12 @@ export default function RootLayout() {
               {/* Here, not on the home screen: the tablet's tabs and its settings screens open menus too. */}
               <MenuHost />
               <ItemActionsHost />
+              <CardPeopleHost />
               <SuggestionSetupHost />
               <SetupHost />
               <WriteRequestHost />
+              <DeviceQuestion />
+              <BoxLinkHost />
               <Toast />
               <NewVersionHint />
               <BackendVersionHint />

@@ -35,6 +35,7 @@ export const BOXES: Record<string, string> = {
   'Link zurückziehen': 'Withdraw link',
   'Link einer anderen Box einfügen': 'Paste the link of another box',
   'Die andere Person braucht dafür die neueste Version der App.': 'The other person needs the latest version of the app for this.',
+  'Melde dich zuerst bei deiner Agentbox an, dann geht es mit der Einladung weiter.': 'Sign in to your Agentbox first, then the invitation goes on.',
   'Code zum Scannen': 'Code to scan',
   'Sieht nach, von wem der Link ist …': 'Checking who the link is from …',
   'Oder nimm den Link mit einer deiner anderen Agentboxen an:': 'Or accept the link with another of your Agentboxes:',

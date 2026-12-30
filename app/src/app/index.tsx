@@ -5,7 +5,7 @@ import { FlashList } from '@shopify/flash-list'
 import { Redirect, router, type Href } from 'expo-router'
 import { demoArgHref } from '@/lib/demo-arg'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { Ellipsis, Plus, Search, Settings, WifiOff } from 'lucide-react-native'
+import { Ellipsis, LogIn, Plus, Search, Settings, WifiOff } from 'lucide-react-native'
 import { COLUMNS, type Session } from '@shared/types'
 import { BrandTile } from '@/components/BrandTile'
 import { ConnectionDot } from '@/components/ConnectionDot'
@@ -26,7 +26,8 @@ import { UpdateBanner, useUpdateBannerSpace } from '@/components/UpdateBanner'
 import { NoAiBanner } from '@/components/NoAiBanner'
 import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { badgeCount, bootstrap, exitDemo, loadSessions, prefetchThread, setPrefs, setTab, useStore, type Tab } from '@/lib/store'
-import { useTabs, type TabDef } from '@/lib/tabs'
+import { useTabs, useMayOpenTab, type TabDef } from '@/lib/tabs'
+import { useCan } from '@/lib/me'
 import { pluginTabHints, splitBottomBar } from '@/lib/bottom-bar'
 import { BottomSheet, SheetItem, SheetTitle } from '@/components/ui/bottom-sheet'
 import { PluginTab } from '@/components/plugins/PluginTab'
@@ -75,7 +76,7 @@ function Header() {
           </>}
         <ConnectionDot className="h-2 w-2" />
         {demo && (
-          <Pressable onPress={async () => { await exitDemo(); router.replace('/pair') }} accessibilityRole="button" accessibilityLabel={t('Demo beenden')} hitSlop={8} className="ml-1 shrink flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1">
+          <Pressable onPress={async () => { await exitDemo(); router.replace('/signin') }} accessibilityRole="button" accessibilityLabel={t('Demo beenden')} hitSlop={8} className="ml-1 shrink flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-1">
             <Text className="text-xs font-semibold text-primary">{t('Demo')}</Text>
             <Text className="shrink text-xs text-primary" numberOfLines={1}>· {t('beenden')}</Text>
           </Pressable>
@@ -225,6 +226,8 @@ function BottomBar() {
   const { main, more, plugins } = useMemo(() => splitBottomBar(tabs), [tabs])
   const home = more.filter((x) => !x.plugin)
   const hints = useMemo(() => pluginTabHints(plugins, Object.fromEntries(catalog.map((p) => [p.id, p.name]))), [plugins, catalog])
+  useMayOpenTab()
+  const managePlugins = useCan('apps.manage')
   const inMore = more.some((x) => x.id === tab)
   const pick = (id: Tab) => { haptic('select'); setSheet(false); setTab(id) }
   return (
@@ -237,8 +240,7 @@ function BottomBar() {
           {plugins.length > 0 && <><View className="my-1 h-px bg-border" /><SheetTitle>{t('Plugins')}</SheetTitle></>}
           {plugins.map((x) => <SheetItem key={x.id} icon={x.icon} label={x.label} hint={hints[x.id]} selected={tab === x.id} onPress={() => pick(x.id)} testID={`more-sheet-${x.id}`} />)}
         </ScrollView>
-        <View className="my-1 h-px bg-border" />
-        <SheetItem icon={Settings} label={t('Plugins verwalten')} quiet onPress={() => { setSheet(false); showSettings('plugins') }} testID="more-sheet-manage" />
+        {managePlugins && <><View className="my-1 h-px bg-border" /><SheetItem icon={Settings} label={t('Plugins verwalten')} quiet onPress={() => { setSheet(false); showSettings('plugins') }} testID="more-sheet-manage" /></>}
       </BottomSheet>
     </View>
   )
@@ -248,17 +250,18 @@ function BottomBar() {
 function Offline() {
   const auth = useStore((s) => s.auth)
   const error = useStore((s) => s.error)
+  const server = useStore((s) => s.accounts.find((a) => a.id === s.account)?.server)
+  const refused = auth === 'refused'
+  const signIn = () => router.push({ pathname: '/signin', params: { add: '1', ...(server && { server }) } })
   return (
     <View className="flex-1 items-center justify-center gap-4 p-8">
-      <Icon as={WifiOff} size={36} tone="muted-foreground" />
-      <Text className="text-center text-lg font-semibold">{auth === 'refused' ? t('Gerät nicht gekoppelt') : t('Backend nicht erreichbar')}</Text>
-      <Text className="text-center text-sm text-muted-foreground">
-        {auth === 'refused'
-          ? t('Dieses Gerät ist nicht (mehr) für das Backend freigegeben. Erzeuge auf dem Rechner einen neuen Kopplungscode (Fernzugriff → Gerät koppeln oder `agentbox-ui pair`) und scanne ihn.')
-          : error || ''}
+      <Icon as={refused ? LogIn : WifiOff} size={36} tone="muted-foreground" />
+      <Text className="text-center text-lg font-semibold">{refused ? t('Dieses Gerät ist abgemeldet') : t('Deine Agentbox antwortet gerade nicht')}</Text>
+      <Text className="max-w-[420px] text-center text-sm leading-5 text-muted-foreground">
+        {refused ? t('Jemand hat es aus der Agentbox entfernt, oder dein Zugang wurde beendet. Melde dich neu an.') : error || ''}
       </Text>
-      <Button onPress={() => bootstrap()}><Text>{t('Erneut verbinden')}</Text></Button>
-      <Button variant="outline" onPress={() => router.push({ pathname: '/pair', params: { add: '1' } })}><Text>{t('Neu koppeln')}</Text></Button>
+      <Button onPress={refused ? signIn : () => bootstrap()}><Text>{refused ? t('Neu anmelden') : t('Erneut verbinden')}</Text></Button>
+      <Button variant="outline" onPress={refused ? () => bootstrap() : signIn}><Text>{refused ? t('Erneut verbinden') : t('Neu anmelden')}</Text></Button>
       <OtherAccounts />
     </View>
   )
@@ -280,9 +283,10 @@ export default function Home() {
   const hydrated = useStore((s) => s.hydrated)
   const insets = useSafeAreaInsets()
   const updateBanner = useUpdateBannerSpace()
+  const create = useCan('cards.create')
   const layout = layoutFor(useWindowDimensions().width)
   if (auth === 'unknown') return <View className="flex-1 bg-background" />
-  if (auth === 'unpaired') return <Redirect href={(demoArgHref() ?? '/pair') as Href} />
+  if (auth === 'unpaired') return <Redirect href={(demoArgHref() ?? '/signin') as Href} />
   // With a cached board the app shows it at once, also while connecting or offline.
   const content = auth === 'ok' || (hydrated && (auth === 'connecting' || auth === 'offline'))
   if (layout === 'desktop' && content) {
@@ -324,7 +328,7 @@ export default function Home() {
       ) : auth === 'connecting' ? (
         <AceWaiting label={t('Verbinde mit deiner Agentbox …')} />
       ) : <Offline />}
-      {content && tab === 'board' && (
+      {content && create && tab === 'board' && (
         <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 + updateBanner }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
           <Icon as={Plus} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text>
         </Button>

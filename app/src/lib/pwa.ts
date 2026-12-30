@@ -4,8 +4,8 @@ import type { PushSettings } from '@shared/types'
 import type { StartLink } from './page-config'
 
 export const registerServiceWorker = async () => null
-export const takeStartLink = (): StartLink => ({ pairLink: null, route: null, compose: null, clean: '' })
-export const onNavigateRequest = (_fn: (route: string) => void, _onPairLink: (link: string) => void) => () => {}
+export const takeStartLink = (): StartLink => ({ pairLink: null, server: null, route: null, compose: null, clean: '' })
+export const onNavigateRequest = (_fn: (route: string) => void, _onPairLink: (link: string) => void, _onServer: (server: string) => void) => () => {}
 export type InstallState = 'installed' | 'prompt' | 'manual' | 'none'
 export const installState = (): InstallState => 'none'
 export const onInstallChange = (_l: () => void) => () => {}

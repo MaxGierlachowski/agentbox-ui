@@ -164,3 +164,21 @@ test.describe('phone', () => {
     }
   })
 })
+
+test('opening a link asks right away, from anywhere, and the address keeps nothing of it', async ({ page }) => {
+  for (const settings of ['', '&settings=boxes']) {
+    await page.goto(`/demo?backend=1.0.0&team=1&boxes=empty${settings}`)
+    await expect(page.getByTestId('tab-chat')).toBeVisible()
+    await page.evaluate((hash) => { location.hash = hash }, link('cfo').split('#')[1])
+    await expect(page.getByTestId('box-offer')).toContainText('CFO box')
+    expect(page.url()).not.toContain('key=')
+    await page.getByTestId('box-decline').click()
+    await expect(page.getByTestId('box-accept')).toHaveCount(0)
+  }
+})
+
+test('signed out, a link asks to sign in first', async ({ page }) => {
+  await page.goto(`/${link('cfo').slice(link('cfo').indexOf('#'))}`)
+  await expect(page.getByText('Melde dich zuerst bei deiner Agentbox an')).toBeVisible()
+  expect(page.url()).not.toContain('key=')
+})
