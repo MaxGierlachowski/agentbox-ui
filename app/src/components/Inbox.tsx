@@ -6,7 +6,7 @@ import { RefreshControl, ScrollView, View, Pressable } from 'react-native'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { showPluginItem, showThread } from '@/lib/nav'
-import { AlarmClock, Bot, Check, CheckCheck, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, ExternalLink, MessageSquareShare, RotateCcw, Puzzle, ShieldAlert, SquareTerminal, TriangleAlert, Webhook, X, type LucideIcon } from 'lucide-react-native'
+import { AlarmClock, Bot, Check, CheckCheck, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, ExternalLink, MessageSquareShare, RotateCcw, Puzzle, ShieldAlert, Smartphone, SquareTerminal, TriangleAlert, Webhook, X, type LucideIcon } from 'lucide-react-native'
 import type { InboxItem, InboxSource, OpenItem } from '@shared/types'
 import { groupKey, historyEntries, isAgentSource, isAutomation, isFailure, isRequest, matchesKind, matchesSource, sourceFilterFrom, type InboxGroup, type InboxKindFilter, type InboxSourceFilter } from '@shared/inbox-groups'
 import { Button, BUTTON_ICON } from '@/components/ui/button'
@@ -17,6 +17,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { EmptyBox } from '@/components/ui/empty'
 import { MEASURE, TabBar, usePage, type Page } from '@/components/ui/page'
 import { Markdown } from './Markdown'
+import { NewDevice } from './people/NewDevice'
 import { PendingPrompt } from './PendingPrompt'
 import { WriteCard } from './WriteRequests'
 import { useWriteRequests } from '@/lib/write-requests'
@@ -139,6 +140,7 @@ const ICON: Record<string, { icon: LucideIcon; tone: IconTone }> = {
   'agent-error': { icon: CircleX, tone: 'destructive' },
   'agent-limit': { icon: TriangleAlert, tone: 'destructive' },
   snooze: { icon: AlarmClock, tone: 'info-foreground' },
+  signin: { icon: Smartphone, tone: 'warning-foreground' },
 }
 const CHOICE: Record<string, string> = { once: 'einmal', session: 'für die Session', always: 'immer', deny: 'abgelehnt' }
 function resolutionText(it: InboxItem, who?: string) {
@@ -178,12 +180,14 @@ const HistoryRow = memo(function HistoryRow({ item, first, last, flash }: { item
   const who = usePerson(several ? item.resolution?.person : null)
   const res = resolutionText(item, who?.name)
   const agent = isAgentSource(item.source)
-  const title = agent ? item.agentTitle || item.title : item.title
+  const newDevice = item.device
+  const title = newDevice ? t('Neues Gerät: {name}', { name: newDevice.name }) : agent ? item.agentTitle || item.title : item.title
   const expired = item.helper?.expired
+  const more = expired || newDevice
   const row = (
     <Pressable
       onPress={() => { if (!item.read) markRead([item.id]); if (item.sessionId) showThread(item.sessionId) }}
-      className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', !expired && CARD_ROW, D ? 'py-2.5' : 'min-h-14 py-3', !expired && cardEdges(first, last), flash && 'bg-primary/5')}
+      className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', !more && CARD_ROW, D ? 'py-2.5' : 'min-h-14 py-3', !more && cardEdges(first, last), flash && 'bg-primary/5')}
     >
       <Icon as={icon} size={16} tone={tone} style={{ marginTop: 2 }} />
       <View className="min-w-0 flex-1">
@@ -193,22 +197,22 @@ const HistoryRow = memo(function HistoryRow({ item, first, last, flash }: { item
           <Text className="ml-auto text-meta tabular-nums text-muted-foreground">{TIME.format(item.at * 1000)}</Text>
           <View className={cn('h-1.5 w-1.5 rounded-full', item.read ? 'bg-transparent' : 'bg-primary')} />
         </View>
-        <Text className={cn('mt-0.5 text-muted-foreground', D ? 'text-xs' : 'text-dense')} numberOfLines={1}>
+        {!newDevice && <Text className={cn('mt-0.5 text-muted-foreground', D ? 'text-xs' : 'text-dense')} numberOfLines={1}>
           <Text className="text-foreground/70">{kindLabel(item.kind)}</Text>
           {agent && item.title && item.agentTitle && item.title !== item.agentTitle ? ` · ${t('aus „{chat}“', { chat: item.title })}` : ''}
           {res ? ` · ${res}` : ''}
-        </Text>
+        </Text>}
         {expired
           ? <Text className={cn('mt-0.5 text-muted-foreground/90', D ? 'text-xs' : 'text-dense')} style={MEASURED} numberOfLines={3}>{t('Hat gefragt: {question}', { question: item.helper!.question })}</Text>
-          : !!item.text && <Text className={cn('mt-0.5 text-muted-foreground/90', D ? 'text-xs' : 'text-dense')} style={MEASURED} numberOfLines={2}>{item.text}</Text>}
+          : !!item.text && <Text className={cn('mt-0.5 text-muted-foreground/90', D ? 'text-xs' : 'text-dense')} style={MEASURED} numberOfLines={2}>{newDevice ? t('Mit deiner Anmeldung kam ein Gerät dazu. Warst du das?') : item.text}</Text>}
       </View>
     </Pressable>
   )
-  if (!expired) return row
+  if (!more) return row
   return (
-    <View className={cn('overflow-hidden bg-card', CARD_ROW, cardEdges(first, last))} testID={`inbox-lapsed-${item.id}`}>
+    <View className={cn('overflow-hidden bg-card', CARD_ROW, cardEdges(first, last))} testID={`inbox-${expired ? 'lapsed' : 'device'}-${item.id}`}>
       {row}
-      <LapsedCall item={item} expired={expired} />
+      {expired ? <LapsedCall item={item} expired={expired} /> : <NewDevice item={{ ...item, device: newDevice! }} />}
     </View>
   )
 })

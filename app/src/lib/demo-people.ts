@@ -60,6 +60,7 @@ export class DemoPeople {
       })
       host.items.sort((a, b) => b.at - a.at)
     }
+    host.items.unshift({ id: 'signin:demo', kind: 'signin', source: 'agentbox', people: [this.id()], sessionId: null, title: 'iPhone', text: L('Signed in on a new device', 'Neues Gerät angemeldet'), device: { id: 'demo-new-phone', name: 'iPhone' }, at: now() - 200, read: false })
     const daily = sessions.get('demo-daily')
     if (daily) this.histories.set(daily.id, [{ at: daily.createdAt, by: { kind: 'automation', id: null, name: L('Daily report', 'Tagesbericht') }, action: 'created', target: null }])
     this.seed('demo-invoices', 'diana', 'column', 'done', now() - 80_000)

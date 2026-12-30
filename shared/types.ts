@@ -599,10 +599,10 @@ export type OpenItem = CardPeople & (
 )
 
 /** agent-*: an agent of a plugin source finished, failed, hit a usage limit (entries of older versions are migrated on load). */
-export type InboxKind = 'approval' | 'clarify' | 'permission' | 'done' | 'error' | 'agent-done' | 'agent-error' | 'agent-limit' | 'automation' | 'snooze'
+export type InboxKind = 'approval' | 'clarify' | 'permission' | 'done' | 'error' | 'agent-done' | 'agent-error' | 'agent-limit' | 'automation' | 'snooze' | 'signin'
 
-/** Where an inbox entry comes from: chats, agents (of a plugin source), or automations (cron runs, webhook runs, `POST /api/notify`, plugins). */
-export type InboxSource = 'hermes' | 'agent' | 'cron' | 'webhook' | 'notify' | 'plugin'
+/** Where an inbox entry comes from: chats, agents (of a plugin source), the box itself (somebody signed in on a new device), or automations (cron runs, webhook runs, `POST /api/notify`, plugins). */
+export type InboxSource = 'hermes' | 'agent' | 'cron' | 'webhook' | 'notify' | 'plugin' | 'agentbox'
 export const AUTOMATION_SOURCES: readonly InboxSource[] = ['cron', 'webhook', 'notify', 'plugin']
 
 /** One entry of the inbox history (backend data/inbox.json). */
@@ -618,6 +618,10 @@ export type InboxItem = CardPeople & {
   read: boolean
   agentId?: string
   agentTitle?: string
+  /** kind signin: the new device. */
+  device?: { id: string; name: string }
+  /** Only these people see the entry. */
+  people?: string[]
   /** source agent: the agent source's id and display name. */
   provider?: string
   providerLabel?: string

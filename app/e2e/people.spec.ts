@@ -90,6 +90,17 @@ test('a viewer only watches', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Senden' })).toHaveCount(0)
 })
 
+test('a new device that was not me goes, and a new password is next', async ({ page }) => {
+  await open(page, '&as=member')
+  await page.keyboard.press('Meta+i')
+  await expect(visible(page, 'inbox-device-signin:demo')).toContainText('Neues Gerät: iPhone')
+  await page.getByTestId('new-device-not-me').click()
+  await expect(visible(page, 'password-open')).toBeVisible()
+  await expect(page.getByText('iPhone ist abgemeldet. Leg jetzt ein neues Passwort fest.')).toBeVisible()
+  await page.keyboard.press('Meta+i')
+  await expect(page.getByTestId('inbox-device-signin:demo')).toHaveCount(0)
+})
+
 test('phone: the panel is a sheet, a viewer has no button for a new chat', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await open(page)

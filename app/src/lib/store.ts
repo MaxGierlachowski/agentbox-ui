@@ -1208,6 +1208,14 @@ export async function markRead(ids: string[] | 'all') {
     set((st) => ({ inbox: { ...st.inbox, unread: r.unread } }))
   } catch (err) { handle(err) }
 }
+/** Clears entries away; the list hears of it as `inbox-dismiss` too. */
+export async function dismissInbox(ids: string[]) {
+  try {
+    const { unread } = await api<{ unread: number }>('/api/inbox/dismiss', { method: 'POST', json: { ids } })
+    set((st) => ({ inbox: { ...st.inbox, unread, items: st.inbox.items.filter((x) => !ids.includes(x.id)) } }))
+    persistInbox()
+  } catch (err) { handle(err) }
+}
 /** A helper's approval ran out (ADR 0043): its question is asked once more, which leads to a new approval. */
 export async function askAgain(itemId: string) {
   try {
@@ -1233,10 +1241,10 @@ export const badgeCount = (st = state) => answerable(st, st.inbox.open).length +
 const KIND_LABEL: Record<string, string> = {
   approval: 'Freigabe nötig', clarify: 'Rückfrage von Ace', permission: 'Agent braucht eine Freigabe',
   done: 'Fertig', error: 'Fehler', 'agent-done': 'Agent fertig', 'agent-error': 'Agent mit Fehler', 'agent-limit': 'Agent hat ein Limit erreicht',
-  automation: 'Automation', snooze: 'Snooze vorbei',
+  automation: 'Automation', snooze: 'Snooze vorbei', signin: 'Neues Gerät',
 }
 export const kindLabel = (k: string) => t(KIND_LABEL[k] || k)
-const SOURCE_LABEL: Record<string, string> = { hermes: 'Ace', agent: 'Agents', cron: 'Cron', webhook: 'Webhook', notify: 'Notify', plugin: 'Plugin' }
+const SOURCE_LABEL: Record<string, string> = { hermes: 'Ace', agent: 'Agents', cron: 'Cron', webhook: 'Webhook', notify: 'Notify', plugin: 'Plugin', agentbox: 'Agentbox' }
 export const sourceLabel = (s: string) => SOURCE_LABEL[s] || s
 /** What a notification or toast says about an entry: automations by result and group, chats by kind. */
 export function inboxItemLabel(item: InboxItem) {
@@ -1422,7 +1430,7 @@ function onNewInboxItem(item: InboxItem) {
   if (appInBackground()) { if (wantsNotification(item)) notifyInboxItem(item, label, title); return }
   if ((item.kind === 'done' || item.kind === 'error') && item.sessionId && item.sessionId === state.openId) return
   const failed = item.kind.endsWith('error') || item.status === 'error'
-  toast(label, failed ? 'error' : item.kind === 'done' || item.kind === 'agent-done' || item.kind === 'automation' ? 'success' : 'info', item.sessionId, title, item.kind === 'automation' ? item.id : undefined)
+  toast(label, failed ? 'error' : item.kind === 'done' || item.kind === 'agent-done' || item.kind === 'automation' ? 'success' : 'info', item.sessionId, title, item.kind === 'automation' || item.kind === 'signin' ? item.id : undefined)
 }
 
 // Coming back to the foreground: one catch-up, and a new stream if the old one died or went quiet

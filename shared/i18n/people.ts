@@ -41,6 +41,14 @@ export const PEOPLE: Record<string, string> = {
   'Darauf antwortet, wer dafür zuständig ist.': 'Whoever is in charge answers this.',
   'Wartet auf andere': 'Waiting for others',
 
+  // a new device in the inbox
+  'Neues Gerät': 'New device',
+  'Neues Gerät: {name}': 'New device: {name}',
+  'Mit deiner Anmeldung kam ein Gerät dazu. Warst du das?': 'Somebody signed in as you on this device. Was it you?',
+  'Das war ich': 'That was me',
+  'Das war ich nicht': 'That was not me',
+  '{name} ist abgemeldet. Leg jetzt ein neues Passwort fest.': '{name} is signed out. Now set a new password.',
+
   // without a right
   'Du siehst hier zu': 'You are watching',
   'Das darf in diesem Team nur, {who}.': 'In this team only {who} may do this.',

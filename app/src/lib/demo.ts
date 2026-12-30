@@ -979,6 +979,12 @@ export class DemoBackend implements Backend {
       this.emitInbox()
       return reply(200, { ok: true })
     }
+    if (p === '/api/inbox/dismiss') {
+      const ids = body.ids as string[]
+      d.items = d.items.filter((x) => !ids.includes(x.id))
+      this.emitInbox()
+      return reply(200, { ok: true, removed: ids, unread: this.unread() })
+    }
     if (p === '/api/inbox/read') {
       const ids = body.ids as string[] | 'all'
       d.items = d.items.map((x) => (ids === 'all' || ids.includes(x.id) ? { ...x, read: true } : x))
