@@ -360,7 +360,7 @@ backend's configuration as fallback), `secret(key)`, `status(state, message)`, `
 
 | Extension point | Capability | What it does |
 |---|---|---|
-| `agents.register(source)` → unregister | `host.agents` | An **agent source** (`server/src/agent-sources.mjs`, its header lists the members): agents per chat (chips, Doing until nothing is pending), timelines, permissions answered from the inbox, open inbox items, inline thread items, the transcript scan on each poll (`store.toolRefs` with LIKE patterns as bound parameters), follow-up turns on their way (`wake`), image roots. Its id is the plugin id; clients get its `label`. |
+| `agents.register(source)` → unregister | `host.agents` | An **agent source** (`server/src/agent-sources.mjs`, its header lists the members): agents per chat (chips, Doing until nothing is pending), timelines, permissions answered from the inbox, open inbox items, inline thread items, the transcript scan on each poll (`store.toolRefs` with LIKE patterns as bound parameters), follow-up turns on their way (`wake`), image roots, and the subscription accounts its agents run on for Settings → Usage (`subscriptions()`, [features.md, Usage](features.md#usage)). Its id is the plugin id; clients get its `label`. |
 | `source.limits` | `host.limits` | `limitTextOf`, `pool()` / `poolAt()`, `decorate(agent)` (account), `canContinue()`, `continueAgent(id)`, `hermesText(block)`: usage limits of its agents (ADR 0021). Ignored without the capability. |
 | `library.register({ providers })` → unregister | `host.library` | Claude config dirs of the coding agents it runs, as Skills & MCPs targets (`providers()` in the shape of Paseo's `agents.providers`). |
 | `routes.alias(method, re, to)` → unregister | `host.agents` | An older path answered as a generic route while the plugin is on (`to(match)` returns the generic path). |
@@ -373,11 +373,16 @@ and an action button calls `POST /api/plugins/:id/checks/:check/:action`, answer
 (`{ message? }`; throw for an error).
 
 A host part can also add **Settings sections of its own** ([ADR 0041](decisions/0041-plugin-settings-sections-and-paseo-config.md)):
-`sections: [{ id, label, description, icon, view(lang), action(id, input, actor) }]` in the handle. While the plugin
-runs they appear in Settings after *Agents* (`ext:<plugin>:<id>`). `view` returns a `PluginSectionView`
-(`shared/plugins.ts`: an optional notice with one button, groups of rows whose control is a `switch`, a `select`
-with an optional `custom` entry, a `button` or a `text` value; `row.input` is sent along with the action);
-`action` gets `{ value?, label?, …row.input }` and returns `{ message?, view? }` (throw with `status` for an error).
+`sections: [{ id, label, description, icon, view(lang, who), action(id, input, actor, { lang, owner }) }]` in the
+handle. While the plugin runs they appear in Settings after *Agents* (`ext:<plugin>:<id>`). `view` returns a
+`PluginSectionView` (`shared/plugins.ts`: an optional notice with one button, groups of rows whose control is a
+`switch`, a `select` with an optional `custom` entry, a `button`, a `text` value or a `qr` code; `row.input` is sent
+along with the action); `action` gets `{ value?, label?, …row.input }` and returns `{ message?, view? }` (throw with
+`status` for an error; 401/403 reach the client as 409). `who.owner` / `owner` ([ADR 0054](decisions/0054-paseo-phone-pairing.md)):
+the backend's user asks (a paired device, the board token, or in proxy mode the box's owner), not a colleague
+sharing the box and not a tool's token; false when unknown. A `qr` control (`{ value: <http(s) link>, qr: { size,
+bits } }`, modules as `POST /api/pair` `qr`) shows the code with its link to copy or open; put it only into an
+action's answer when the link is a secret, never into `view`, and never into `message` (the core logs it).
 Label and description are translation keys of the app. Settings → Paseo (`config-section.mjs`) is the
 reference.
 

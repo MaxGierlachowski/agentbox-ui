@@ -6,6 +6,7 @@ import type { GestureResponderHandlers } from 'react-native'
 import type { Upload } from '@shared/types'
 import { blobToBase64 } from './upload.web'
 import { fromBrowserFiles, type Attached } from './attachments'
+import { fileDialog } from './file-dialog'
 
 export type DroppedImage = { uri: string; upload: Upload }
 export const isWebDesktop = typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine)').matches
@@ -13,7 +14,7 @@ export const isWebDesktop = typeof window !== 'undefined' && window.matchMedia?.
 const el = (ref: RefObject<unknown>) => ref.current as HTMLElement | null
 
 /** Enter sends, Shift+Enter is a new line, ⌘/Ctrl+Enter also sends; files (images and documents) by paste or drop. */
-export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => void; onAttach: (a: Attached) => void }) {
+export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => void; onAttach: (read: Promise<Attached>) => void }) {
   const latest = useRef(opts)
   latest.current = opts
   useEffect(() => {
@@ -25,19 +26,19 @@ export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => v
       e.preventDefault()
       latest.current.onSend()
     }
-    const onPaste = async (e: ClipboardEvent) => {
+    const onPaste = (e: ClipboardEvent) => {
       const files = e.clipboardData?.files
       if (!files?.length) return
       e.preventDefault()
-      latest.current.onAttach(await fromBrowserFiles(Array.from(files), blobToBase64))
+      latest.current.onAttach(fromBrowserFiles(Array.from(files), blobToBase64))
     }
     const onDragOver = (e: DragEvent) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); node.dataset.drop = '1' } }
     const onDragLeave = () => { delete node.dataset.drop }
-    const onDrop = async (e: DragEvent) => {
+    const onDrop = (e: DragEvent) => {
       delete node.dataset.drop
       if (!e.dataTransfer?.files.length) return
       e.preventDefault()
-      latest.current.onAttach(await fromBrowserFiles(Array.from(e.dataTransfer.files), blobToBase64))
+      latest.current.onAttach(fromBrowserFiles(Array.from(e.dataTransfer.files), blobToBase64))
     }
     node.addEventListener('keydown', onKey)
     node.addEventListener('paste', onPaste)
@@ -212,13 +213,4 @@ export function useFileDrop(ref: RefObject<unknown>, onFile: (f: File) => void):
 }
 
 /** A file dialog for one file (web and desktop). */
-export function pickFile(accept: string): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = accept
-    input.onchange = () => resolve(input.files?.[0] ?? null)
-    input.addEventListener('cancel', () => resolve(null))
-    input.click()
-  })
-}
+export const pickFile = async (accept: string): Promise<File | null> => (await fileDialog({ accept }))[0] ?? null

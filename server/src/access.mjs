@@ -144,6 +144,7 @@ export const ROUTES = [
   ['GET', '/api/hermes/profiles/:x/models', ACE],
   ['PUT', '/api/hermes/profiles/:x/model', 'ai.manage'],
   ['GET', '/api/usage', 'usage.view'],
+  ['GET', '/api/usage/limits', 'usage.view'],
   ['PUT', '/api/usage', 'ai.manage'],
   ['GET', '/api/automations', 'automations.manage'],
   ['POST', '/api/automations/:x', 'automations.manage'],

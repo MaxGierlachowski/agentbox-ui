@@ -30,6 +30,15 @@ function cleanControl(c) {
   }
   if (c.kind === 'button') return { kind: 'button', label: String(c.label || c.action).slice(0, 40), action: String(c.action), ...(c.tone === 'danger' ? { tone: 'danger' } : {}) };
   if (c.kind === 'text') return { kind: 'text', value: String(c.value ?? '').slice(0, 300), ...(c.mono ? { mono: true } : {}) };
+  if (c.kind === 'qr') {
+    // A link to scan (ADR 0054): only http(s), whole or not at all (a cut link pairs nothing), modules of a real QR size.
+    const value = String(c.value ?? '');
+    const size = Number(c.qr?.size);
+    const bits = String(c.qr?.bits ?? '');
+    if (value.length > 4000 || !/^https?:\/\/\S+$/.test(value)) return undefined;
+    if (!Number.isInteger(size) || size < 21 || size > 177 || !/^[A-Za-z0-9+/]+={0,2}$/.test(bits) || bits.length !== Math.ceil((size * size) / 3) * 4) return undefined;
+    return { kind: 'qr', value, qr: { size, bits } };
+  }
   return undefined;
 }
 function cleanSection(v) {
@@ -327,8 +336,10 @@ export function createPluginCore({ plugins, deps }) {
     };
   }
   // ---------- Settings sections of a host part (ADR 0041) ----------
-  // A running host part's handle may list `sections`: { id, label, description, icon, view(lang), action(id, input, actor) }.
-  // The app shows each as its own Settings section while the plugin runs; the view is declarative and checked here.
+  // A running host part's handle may list `sections`: { id, label, description, icon, view(lang, who), action(id, input,
+  // actor, { lang, owner }) }. The app shows each as its own Settings section while the plugin runs; the view is
+  // declarative and checked here. `who.owner` (ADR 0054): the request is the backend's user (server.mjs `owner`), not a
+  // tool's token and not a colleague sharing a box; false whenever the caller does not say.
   function sectionsOf(p) {
     const list = ['ok', 'setup'].includes(p.state) && Array.isArray(p.hostHandle?.sections) ? p.hostHandle.sections : [];
     return list.filter((x) => SECTION_ID.test(String(x?.id || '')) && typeof x.view === 'function').slice(0, 4).map((x) => ({
@@ -341,21 +352,21 @@ export function createPluginCore({ plugins, deps }) {
     if (!sec) throw fail('this plugin has no such settings section', 404);
     return { p, sec };
   }
-  async function sectionView(id, sid, lang) {
+  async function sectionView(id, sid, lang, owner) {
     const { p, sec } = section(id, sid);
-    return cleanSection(await withTimeout(Promise.resolve(sec.view(lang)), hookMs, `${p.id}.section.${sid}`, timers));
+    return cleanSection(await withTimeout(Promise.resolve(sec.view(lang, { owner })), hookMs, `${p.id}.section.${sid}`, timers));
   }
-  async function sectionAction(id, sid, actionId, body, actor, lang) {
+  async function sectionAction(id, sid, actionId, body, actor, lang, owner) {
     const { p, sec } = section(id, sid);
     if (!SECTION_ID.test(actionId) || typeof sec.action !== 'function') throw fail('no such action', 404);
     const input = body?.input && typeof body.input === 'object' && !Array.isArray(body.input) ? body.input : {};
     let r;
-    try { r = await withTimeout(Promise.resolve(sec.action(actionId, input, actor)), 2 * 60_000, `${p.id}.section.${sid}.${actionId}`, timers); } catch (err) {
+    try { r = await withTimeout(Promise.resolve(sec.action(actionId, input, actor, { lang, owner })), 2 * 60_000, `${p.id}.section.${sid}.${actionId}`, timers); } catch (err) {
       log('warn', id, `settings ${sid}: ${actionId}: ${err?.message || err}`);
       throw fail(String(err?.message || err), err?.status && err.status < 500 ? err.status : 502);
     }
     log('info', id, `settings ${sid}: ${actionId} by ${actor || 'unknown'}${r?.message ? ` (${String(r.message).slice(0, 200)})` : ''}`);
-    return { ok: true, ...(r?.message ? { message: String(r.message).slice(0, 300) } : {}), view: cleanSection(r?.view || await sec.view(lang)) };
+    return { ok: true, ...(r?.message ? { message: String(r.message).slice(0, 300) } : {}), view: cleanSection(r?.view || await sec.view(lang, { owner })) };
   }
   /** The status of each building block a host part reports (ADR 0033), with a fix the user can run. */
   function checksOf(p) {
@@ -1111,10 +1122,11 @@ export function createPluginCore({ plugins, deps }) {
    * @param {string} method
    * @param {string} path
    * @param {any} body
-   * @param {{ actor?: string | null, query?: URLSearchParams | null }} [opts]
+   * @param {{ actor?: string | null, query?: URLSearchParams | null, owner?: boolean }} [opts]  owner: the backend's user
+   *   asks, not a tool or a colleague (Settings sections, ADR 0054)
    * @returns {Promise<{ status: number, body: any }>}
    */
-  async function handle(method, path, body, { actor = null, query = null } = {}) {
+  async function handle(method, path, body, { actor = null, query = null, owner = false } = {}) {
     try {
       const v = Number(query?.get?.('v') || 0);
       if (v && v < VIEW_VERSION) throw fail(`this app understands plugin views up to version ${v}, the backend sends ${VIEW_VERSION}: update the app`, 426);
@@ -1134,8 +1146,8 @@ export function createPluginCore({ plugins, deps }) {
         return { status: 200, body: { logs: (logs.get(id) || []).map((e) => ({ ...e })) } };
       }
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/reload$/)) && method === 'POST') return { status: 200, body: await reload(seg(m[1]), actor) };
-      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/sections\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await sectionView(seg(m[1]), seg(m[2]), lang) };
-      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/sections\/([^/]+)\/actions\/([^/]+)$/)) && method === 'POST') return { status: 200, body: await sectionAction(seg(m[1]), seg(m[2]), seg(m[3]), body, actor, lang) };
+      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/sections\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await sectionView(seg(m[1]), seg(m[2]), lang, owner === true) };
+      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/sections\/([^/]+)\/actions\/([^/]+)$/)) && method === 'POST') return { status: 200, body: await sectionAction(seg(m[1]), seg(m[2]), seg(m[3]), body, actor, lang, owner === true) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/checks\/([^/]+)\/([^/]+)$/)) && method === 'POST') return { status: 200, body: await runCheck(seg(m[1]), seg(m[2]), seg(m[3]), actor) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/tabs\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await board(seg(m[1]), seg(m[2]), lang) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/tabs\/([^/]+)\/actions\/([^/]+)$/)) && method === 'POST') return await tabAction(seg(m[1]), seg(m[2]), seg(m[3]), body, actor, lang);

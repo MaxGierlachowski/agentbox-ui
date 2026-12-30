@@ -65,6 +65,8 @@ export const SIGNIN: Record<string, string> = {
   'Willkommen bei {team}': 'Welcome to {team}',
   '{name} hat dich eingeladen. Wähle, womit du dich künftig anmeldest.': '{name} invited you. Choose how you will sign in from now on.',
   'Wähle, womit du dich künftig anmeldest.': 'Choose how you will sign in from now on.',
+  'Eine Mailadresse, oder ein Benutzername aus mindestens zwei Buchstaben oder Ziffern ohne Leerzeichen.': 'An email address, or a username of at least two letters or digits without spaces.',
+  'Für Entwickler': 'For developers',
   'Mindestens {n} Zeichen.': 'At least {n} characters.',
   'Beitreten': 'Join',
   'Prüfe deine Angaben.': 'Check what you entered.',

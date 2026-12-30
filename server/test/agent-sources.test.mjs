@@ -87,7 +87,7 @@ describe('host parts of bundled plugins', () => {
     assert.ok(validateManifest({ ...manifest, host: '../x.mjs' }, 'hp', { privileged: true }).length);
   });
 
-  function core({ hostPart, enabled = true, granted = manifest.capabilities, source = 'bundled' }) {
+  function core({ hostPart, enabled = true, granted = manifest.capabilities, source = 'bundled', log = () => {} }) {
     const cfg = { plugins: { hp: { enabled, granted, settings: {} } } };
     const api = [];
     const c = createPluginCore({
@@ -96,7 +96,7 @@ describe('host parts of bundled plugins', () => {
         dev: false, config: { load: () => cfg, save: () => {} },
         secrets: { get: () => null, has: () => false, set: () => {} }, storage: () => ({}), broadcast: () => {},
         inbox: () => null, push: () => null, audit: () => null, hermes: { connected: () => false, chat: async () => ({}), call: async () => ({}) },
-        hash: (s) => s, token: () => 't', log: () => {},
+        hash: (s) => s, token: () => 't', log,
         hostApi: (id, ctx) => { api.push([id, ctx]); return { ...ctx, extra: true }; },
       },
     });
@@ -179,6 +179,50 @@ describe('host parts of bundled plugins', () => {
     const off = (await c.handle('GET', '/api/plugins', null)).body.plugins.find((p) => p.id === 'hp');
     assert.equal(off.sections, undefined);
     assert.notEqual((await c.handle('GET', '/api/plugins/hp/sections/cfg', null)).status, 200);
+    await c.stopAll();
+  });
+
+  test('a section\'s QR code and who asks (ADR 0054): a whole http(s) link with real modules, owner only when said', async () => {
+    const seen = [];
+    const bits = (size) => Buffer.alloc(size * size, 1).toString('base64');
+    const link = `https://app.example/#offer=${'x'.repeat(600)}`;
+    const hostPart = {
+      async start() {
+        return {
+          stop() {},
+          sections: [{
+            id: 'cfg', label: 'HP', description: '', icon: 'bot',
+            view: (lang, who) => { seen.push(['view', who]); return { groups: [{ id: 'g', rows: [{ id: 'none', label: 'N' }]}] }; },
+            action: async (id, input, actor, ctx) => {
+              seen.push(['action', ctx]);
+              return { message: 'code shown', view: { groups: [{ id: 'g', rows: [
+                { id: 'ok', label: 'OK', control: { kind: 'qr', value: link, qr: { size: 21, bits: bits(21) } } },
+                { id: 'js', label: 'JS', control: { kind: 'qr', value: 'javascript:alert(1)', qr: { size: 21, bits: bits(21) } } },
+                { id: 'short', label: 'Short', control: { kind: 'qr', value: link, qr: { size: 21, bits: bits(20) } } },
+                { id: 'big', label: 'Big', control: { kind: 'qr', value: link, qr: { size: 999, bits: bits(21) } } },
+              ] }] } };
+            },
+          }],
+        };
+      },
+    };
+    const logged = [];
+    const { c } = core({ hostPart, log: (...a) => logged.push(a.join(' ')) });
+    await c.startAll();
+    await c.handle('GET', '/api/plugins/hp/sections/cfg', null, {});
+    await c.handle('GET', '/api/plugins/hp/sections/cfg', null, { owner: true });
+    assert.deepEqual(seen.splice(0), [['view', { owner: false }], ['view', { owner: true }]]);
+    const r = await c.handle('POST', '/api/plugins/hp/sections/cfg/actions/show', { input: {} }, { actor: 'max', query: new URLSearchParams('lang=de'), owner: true });
+    assert.deepEqual(seen.splice(0), [['action', { lang: 'de', owner: true }]]);
+    const rows = r.body.view.groups[0].rows;
+    // Never cut: a link cut short would pair nothing.
+    assert.deepEqual(rows[0].control, { kind: 'qr', value: link, qr: { size: 21, bits: bits(21) } });
+    assert.deepEqual(rows.slice(1).map((x) => x.control), [undefined, undefined, undefined]);
+    await c.handle('POST', '/api/plugins/hp/sections/cfg/actions/show', { input: {} }, { actor: 'colleague', owner: 'yes' });
+    assert.deepEqual(seen.splice(0), [['action', { lang: 'en', owner: false }]]);
+    // Who did it and the action's message are logged, the view (with the link) is not.
+    assert.ok(logged.some((l) => /show by max \(code shown\)/.test(l)), logged.join('\n'));
+    assert.ok(!logged.join('\n').includes('offer='));
     await c.stopAll();
   });
 

@@ -46,7 +46,7 @@ supersedes it and says so.
 | [0038](0038-projects-and-labels.md) | Projects and labels: Hermes Projects of the main profile split the board (chats run in the project folder), one label per card, a label's bot profile gets the card by `delegate_task` through the agentbox-labels delegation backend | Accepted |
 | [0039](0039-updating-a-self-hosted-backend.md) | Updating a self-hosted backend: `agentbox-ui update` fast-forwards a git checkout to the newest published release, installs, builds, restarts (rollback on failure); a daily check puts new releases into the inbox; unattended updates through the OS scheduler | Accepted |
 | [0040](0040-agents-settings-profile-model-defaults.md) | Settings → Agents: the Hermes profiles and their default model | Accepted |
-| [0041](0041-plugin-settings-sections-and-paseo-config.md) | Plugins add Settings sections; Settings → Paseo writes Paseo's config through its API | Accepted |
+| [0041](0041-plugin-settings-sections-and-paseo-config.md) | Plugins add Settings sections; Settings → Paseo writes Paseo's config through its API | Accepted (amended by 0054) |
 | [0042](0042-agents-profile-lifecycle-and-soul.md) | Settings → Agents: create, rename, delete Hermes profiles and edit their SOUL | Accepted |
 | [0043](0043-ace-asks-a-hidden-helper.md) | Ace asks a hidden, read-only helper in another profile and picks the project of what he creates | Accepted |
 | [0044](0044-artifacts.md) | Artifacts: the files chats delivered, a persistent index of them, HTML and SVG in a sandbox | Accepted |
@@ -58,8 +58,9 @@ supersedes it and says so.
 | [0050](0050-ace-suggests-in-the-first-two-weeks.md) | Ace looks at the work for two weeks and suggests apps and skills; he only offers | Accepted |
 | [0051](0051-several-repositories-in-one-project.md) | A project can hold several repositories: join, split, and a note that tells the assistant about all of them | Accepted |
 | [0053](0053-people-and-rights.md) | The people of a box: a right for every route and live event, whose a card is, who did what | Accepted |
-| [0054](0054-mail-and-password-first.md) | The first screen is mail and password, at Agentbox Cloud or an own server; QR code and link are the side way | Accepted |
+| [0054](0054-paseo-phone-pairing.md) | Settings → Paseo pairs the Paseo phone app: phone access through Paseo's relay, the code on demand, only the owner | Proposed |
 | [0055](0055-connected-boxes.md) | Connected boxes: a question of another box is never an order, Ace answers alone only from what was released | Accepted, switched off |
+| [0056](0056-mail-and-password-first.md) | The first screen is mail and password, at Agentbox Cloud or an own server; QR code and link are the side way | Accepted |
 
 ## Adding a record
 

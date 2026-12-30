@@ -7,26 +7,40 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-**Backend changed.** Several people on one box need the Agentbox version with a team; without one everything stays as it is.
+**Backend changed.** Several people on one box need the Agentbox version with a team; without one everything stays as it is. The subscription limits also need the
+backend of this release; older ones hide the group.
 
-- **Rights on the box.** The backend checks for every request and every live event what the person may do, and shows people
-  limited to projects only those. Cards know who created them and who is in charge, messages who wrote them, approvals who
-  gave them; each card has a history. Read entries and notifications are per person
-  ([ADR 0053](docs/decisions/0053-people-and-rights.md)).
 - **Sign in with mail and password.** The app opens with a sign-in instead of the pairing screen, at Agentbox Cloud or an own
   server; QR code and link stay as a small side way. Invitations open a page to join with an own password, and devices from
   before are asked once whose they are. Needs an Agentbox with members
-  ([ADR 0054](docs/decisions/0054-mail-and-password-first.md)).
+  ([ADR 0056](docs/decisions/0056-mail-and-password-first.md)).
 - **Who did what.** With several people on a box each card shows who is in charge of it, a chat names whoever wrote and who
   allowed something, and *Person in charge and history* on a card tells the rest. The board filters by person, everybody
   sees only what they may use, and a viewer watches without a message field. Alone on a box nothing changes. Try it with
   `/demo?backend=99.0.0&team=1&as=member`.
+- **The relay of a Cloud box** stands under Settings → Connection, also in the browser. There is nothing to change.
 - **New device.** A sign in on a new device stands in the inbox of that person. *That was not me* removes the device and leads
   to a new password.
+- **Rights on the box.** The backend checks for every request and every live event what the person may do, and shows people
+  limited to projects only those. Cards know who created them and who is in charge, messages who wrote them, approvals who
+  gave them; each card has a history. Read entries and notifications are per person
+  ([ADR 0053](docs/decisions/0053-people-and-rights.md)).
+- **Subscription limits.** Settings → Usage starts with how much of each subscription is used: the 5-hour and the weekly
+  window (and a model's week) as a bar with the percent and when it resets ("Wird heute um 19:00 zurückgesetzt"), the plan
+  and who uses it. Hermes' own logins come from its `model.options`, the coding agents' Claude accounts from Paseo's
+  `paseo-claude-accounts`; one login that both use is shown once. Warning colours near the limit, the last reading with
+  its age when a read fails ([features.md](docs/features.md#usage), `GET /api/usage/limits`).
+- **The Paseo app on your phone.** Settings → Paseo pairs it with a QR code. *Phone access* is off until the owner of the box
+  switches it on, and switching it off disconnects every phone at once. A paired phone has full access to all agents,
+  terminals and files, past the rights of the people on the box; the connection runs through Paseo's relay
+  ([ADR 0054](docs/decisions/0054-paseo-phone-pairing.md)).
 - **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
   switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
   other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the
   whole recording every 2.5 seconds ([ADR 0052](docs/decisions/0052-dictation-on-the-device.md)).
+- **Attached files arrive in the Mac app.** The file dialog could close without the chosen file showing up and without a
+  word: WebKit may discard the dialog's input while it is open. It now stays in the page until the choice is made. A
+  dropped or pasted file that cannot be read says so too.
 
 ## 0.35.0 – 2026-12-29
 

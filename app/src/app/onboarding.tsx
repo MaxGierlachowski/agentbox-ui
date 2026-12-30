@@ -26,6 +26,7 @@ import { isDesktop, isMac } from '@/lib/desktop'
 import { haptic } from '@/lib/haptics'
 import { useDark } from '@/lib/use-dark'
 import { t } from '@/lib/i18n'
+import { useCan } from '@/lib/me'
 import { track } from '@/lib/analytics'
 
 type Bot = HermesSettings['systemBot']
@@ -58,12 +59,14 @@ export default function Onboarding() {
     return () => clearTimeout(slow)
   }, [connecting])
   useEffect(() => { AccessibilityInfo.isReduceMotionEnabled().then(setReduced).catch(() => setReduced(false)) }, [])
-  const steps = useMemo(() => STEPS.filter((s) => (s !== 'ace' || bot) && (s !== 'ready' || !setup)), [bot, setup])
+  // The last step hands Ace a first task.
+  const mayStart = useCan('cards.create')
+  const steps = useMemo(() => STEPS.filter((s) => (s !== 'ace' || bot) && (s !== 'ready' || (!setup && mayStart))), [bot, setup, mayStart])
   // Built once both are known: a new init would start the stage over.
   const init = useMemo<SceneInit | null>(() => (bot === undefined || reduced === undefined ? null : {
     steps, level: level.current, text: sceneText(bot?.name || 'Ace', t), reduced,
     insets: { top: insets.top, bottom: insets.bottom, left: TRAFFIC_LIGHTS },
-  }), [bot === undefined, reduced === undefined])
+  }), [bot === undefined, reduced === undefined, mayStart])
 
   // Only the step's name: where new users stop (docs/analytics.md).
   useEffect(() => { if (init) track('onboarding_step', { step: steps[at] }) }, [!!init, at])
@@ -93,7 +96,7 @@ export default function Onboarding() {
     try { await save() } catch (e) { toast(e instanceof Error ? e.message : String(e), 'error') }
     busy.current = false
     haptic('select')
-    if (setup && at === steps.length - 1) { backToSetup(false); return }
+    if (at === steps.length - 1) { if (setup) backToSetup(false); else finish(); return }
     setAt((i) => Math.min(i + 1, steps.length - 1))
     control.current?.advance()
   }

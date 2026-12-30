@@ -48,6 +48,7 @@ export function MediaImage({ url, onOpen }: { url: string; onOpen: (uri: string,
         source={{ uri }}
         style={{ width: IMG_W, maxWidth: '100%', aspectRatio: ratio, borderRadius: 10 }}
         contentFit="cover"
+        accessibilityLabel={t('Bild')}
         onError={(e) => { console.warn(`[agentbox-ui] image ${url}: ${e.error}`); setBroken(true) }}
         onLoad={(e) => {
           if (!e.source.width) return

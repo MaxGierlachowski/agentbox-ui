@@ -40,7 +40,7 @@ test('desktop: the list says what each device is; pairing shows a QR code and co
   await openDevices(page, '&devices=waiting')
   const list = page.getByTestId('settings-devices')
   await expect(list.getByTestId('device-demo-this')).toContainText('Dieses Gerät')
-  await expect(list.getByTestId('device-demo-phone')).toContainText('über iroh')
+  await expect(list.getByTestId('device-demo-phone')).toContainText('von unterwegs')
   await expect(list.getByTestId('device-demo-phone')).toContainText('zuletzt 5 min')
   await expect(list.getByTestId('device-demo-ipad')).toContainText('Läuft bald ab')
   // Sliding expiry: use extends the access, and the list says so.

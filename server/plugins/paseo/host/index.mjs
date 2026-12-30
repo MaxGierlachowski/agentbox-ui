@@ -98,11 +98,11 @@ export default {
     if (api.granted('host.agents')) {
       const { createConfigSection } = await import('../config-section.mjs');
       let own = null;
+      const quiet = { trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {}, child() { return quiet; } };
       const client = async () => {
         if (source.paseo.client && source.paseo.daemonOk) return source.paseo.client;
         if (own) return own;
         const { createPaseoClient } = await import('@getpaseo/client');
-        const quiet = { trace() {}, debug() {}, info() {}, warn() {}, error() {}, fatal() {}, child() { return quiet; } };
         const c = createPaseoClient({ url: conf.url, clientId: 'hermes-ui-settings', connectTimeoutMs: 8000, logger: quiet });
         try { await c.connect(); } catch (err) {
           api.log.warn(`paseo settings: ${conf.url}: ${err.message}`);
@@ -124,7 +124,27 @@ export default {
           return file;
         } catch (err) { api.log.warn(`paseo config: no backup of ${src} (${err.code || err.message})`); return null; }
       };
-      sections.push(createConfigSection({ client, backup, onBox: api.onBox, log: { info: (m) => api.log.info(m), warn: (m) => api.log.warn(m) } }));
+      // The pairing offer for Paseo's phone app (ADR 0054): `daemon.get_pairing_offer`, which the client's facade does
+      // not expose (0.15.0), so its DaemonClient, exported as `internal/daemon-client`, on a connection of its own for
+      // this one request. Quiet logger: the answer holds the link, a secret, and is never logged.
+      const pairing = async () => {
+        const { DaemonClient } = await import('@getpaseo/client/internal/daemon-client');
+        const d = new DaemonClient({ url: conf.url, clientId: 'hermes-ui-pairing', clientType: 'cli', connectTimeoutMs: 8000, logger: quiet });
+        try {
+          try { await d.connect(); } catch (err) {
+            api.log.warn(`paseo pairing: ${conf.url}: ${err.message}`);
+            throw Object.assign(new Error(connectionText(api.lang(), 'error')), { status: 503 });
+          }
+          const r = await d.getDaemonPairingOffer({ timeout: 15_000 });
+          return { url: typeof r?.url === 'string' ? r.url : '', relayEnabled: r?.relayEnabled === true };
+        } finally { await d.close().catch(() => {}); }
+      };
+      const { default: QRCode } = await import('qrcode');
+      const qr = (text) => {
+        const m = QRCode.create(text, { errorCorrectionLevel: 'M' }).modules;
+        return { size: m.size, bits: Buffer.from(m.data).toString('base64') };
+      };
+      sections.push(createConfigSection({ client, backup, onBox: api.onBox, pairing, qr, log: { info: (m) => api.log.info(m), warn: (m) => api.log.warn(m) } }));
       disposers.push(() => { const c = own; own = null; return c?.close?.(); });
     }
 

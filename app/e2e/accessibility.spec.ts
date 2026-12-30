@@ -56,3 +56,35 @@ test('phone: nothing hidden from screen readers', async ({ page }) => {
   await expect(page.getByTestId('tab-board')).toBeVisible()
   expect(await violations(page)).toEqual([])
 })
+
+test.describe('several people, on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+  const team = '/demo?backend=99.0.0&team=1'
+
+  test('the filter by person: the choice is said, and closing it has a name', async ({ page }) => {
+    await page.goto(`${team}&tab=board`)
+    await page.getByTestId('person-filter').filter({ visible: true }).click()
+    await expect(page.getByTestId('person-filter-me')).toBeVisible()
+    await expect(page.getByRole('menuitem', { name: 'Alle', exact: true })).toHaveAttribute('aria-current', 'true')
+    expect(await violations(page)).toEqual([])
+  })
+
+  test('inviting somebody who may do nearly everything: the warning is readable', async ({ page }) => {
+    await page.goto(`${team}&settings=members`)
+    await page.getByTestId('invite-open').click()
+    await expect(page.getByTestId('trust-note')).toBeVisible()
+    expect(await violations(page)).toEqual([])
+  })
+
+  test('a chat with a picture', async ({ page }) => {
+    await page.goto(`${team}&thread=demo-site`)
+    await expect(page.getByRole('img', { name: 'Bild', exact: true }).first()).toBeVisible()
+    expect(await violations(page)).toEqual([])
+  })
+})
+
+test('a chat beside the board: nothing hidden from screen readers', async ({ page }) => {
+  await page.goto('/demo?thread=demo-site')
+  await expect(page.getByRole('separator', { name: 'Breite ändern' })).toBeVisible()
+  expect(await violations(page)).toEqual([])
+})

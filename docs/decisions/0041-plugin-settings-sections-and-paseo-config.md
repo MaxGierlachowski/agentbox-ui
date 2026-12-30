@@ -1,6 +1,6 @@
 # 0041 – Plugins add Settings sections; Settings → Paseo writes Paseo's config through its API
 
-- Status: accepted
+- Status: accepted (amended by [0054](0054-paseo-phone-pairing.md): the relay is switched there, the pairing code shown on demand)
 - Date: 2026-12-22
 - Amends: [0002](0002-paseo-integration-read-only.md) (Paseo is no longer read-only: its config can be changed
   here), [0033](0033-paseo-as-a-bundled-plugin.md), the Paseo part of [0040](0040-agents-settings-profile-model-defaults.md#paseo)
