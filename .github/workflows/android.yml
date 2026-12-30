@@ -32,6 +32,8 @@ jobs:
       AGENTBOX_UI_LINK_HOST: ${{ vars.AGENTBOX_UI_LINK_HOST }}
       AGENTBOX_UI_LINK_PATH: ${{ vars.AGENTBOX_UI_LINK_PATH }}
       # Opt-in usage data of the store app (docs/analytics.md). Builds without the secret (forks) send nothing.
+      # Where the first screen signs in unless somebody enters another server (ADR 0054).
+      EXPO_PUBLIC_SIGNIN_SERVER: ${{ vars.SIGNIN_SERVER || 'app.agentbox.mxgi.io' }}
       EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
       EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
       # secrets cannot be used in `if:` directly

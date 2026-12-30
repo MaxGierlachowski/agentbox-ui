@@ -6,6 +6,7 @@ import { PROGRAMS } from './i18n/programs.ts'
 import { RELAY } from './i18n/relay.ts'
 import { SETTINGS } from './i18n/settings.ts'
 import { SETUP } from './i18n/setup.ts'
+import { SIGNIN } from './i18n/signin.ts'
 import { SUGGESTIONS } from './i18n/suggestions.ts'
 import { TEAM } from './i18n/team.ts'
 import { WORK } from './i18n/work.ts'
@@ -17,6 +18,7 @@ export const EN: Record<string, string> = {
   ...RELAY,
   ...SETTINGS,
   ...SETUP,
+  ...SIGNIN,
   ...WORK,
   ...SUGGESTIONS,
   ...TEAM,
@@ -37,7 +39,6 @@ export const EN: Record<string, string> = {
   'Account wechseln?': 'Switch account?',
   'Wechseln': 'Switch',
   'Name, z. B. Arbeit (optional)': 'Name, e.g. Work (optional)',
-  'Öffne auf der anderen Agentbox Einstellungen → Geräte, kopple ein neues Gerät und scanne den Code oder füge den Link hier ein.': 'On the other Agentbox, open Settings → Devices, pair a new device, then scan the code or paste the link here.',
   // Settings → Usage (components/settings/UsageSection.tsx)
   'Was dein Assistent zu festen Zeiten erledigt': 'What your assistant does at set times',
   'Alle {n} Minuten': 'Every {n} minutes',
@@ -146,11 +147,8 @@ export const EN: Record<string, string> = {
   'Cron/System': 'Cron/system',
   'Cron/System ausblenden': 'Hide cron/system',
   'Cron/System einblenden': 'Show cron/system',
-  'Das ist kein Kopplungslink (#iroh=…).': 'That is not a pairing link (#iroh=…).',
-  'Diese Oberfläche enthält keine Daten. Sie verbindet sich per iroh mit deinem Agentbox-Backend. Starte dort {cmd} (oder Fernzugriff → Gerät koppeln) und scanne den QR-Code – oder füge den Link hier ein.': 'This UI holds no data. It connects to your Agentbox backend over iroh. Run {cmd} there (or Remote access → Pair device) and scan the QR code – or paste the link here.',
   'Diese Session gehört zu „{src}“. Ace kann die Antwort auch dort posten. Trotzdem senden?': 'This session belongs to "{src}". Ace may also post the reply there. Send anyway?',
   'Dieses Gerät abmelden': 'Sign out this device',
-  'Dieses Gerät ist nicht (mehr) für das Backend freigegeben. Erzeuge auf dem Rechner einen neuen Kopplungscode (Fernzugriff → Gerät koppeln oder `agentbox-ui pair`) und scanne ihn.': 'This device is not (or no longer) allowed by the backend. Create a new pairing code on the host (Remote access → Pair device, or `agentbox-ui pair`) and scan it.',
   'Das Backend ist über iroh nicht erreichbar ({err}). Läuft es mit --remote iroh?': 'The backend is not reachable over iroh ({err}). Is it running with --remote iroh?',
   'Ein Gerät koppeln: QR-Code anzeigen und mit dem Handy scannen.': 'Pair a device: show a QR code and scan it with the phone.',
   'Einmal erlauben': 'Allow once',
@@ -168,8 +166,6 @@ export const EN: Record<string, string> = {
   'Gerät entfernen': 'Remove device',
   'Gerät gekoppelt': 'Device paired',
   'Gerät koppeln': 'Pair device',
-  'Gerät nicht gekoppelt': 'Device not paired',
-  'Gerät wird gekoppelt …': 'Pairing device …',
   'Hell/Dunkel': 'Light/dark',
   'Immer erlauben': 'Always allow',
   'In {app} öffnen': 'Open in {app}',
@@ -216,7 +212,6 @@ export const EN: Record<string, string> = {
   'Karte konnte nicht verschoben werden': 'Could not move the card',
   'Keine.': 'None.',
   'Kopieren': 'Copy',
-  'Kopplungslink einfügen': 'Paste pairing link',
   'Laufenden Turn stoppen': 'Stop the running turn',
   'Live mit Agentbox verbunden': 'Live, connected to Agentbox',
   'Live-Stream unterbrochen': 'Live stream interrupted',
@@ -398,9 +393,7 @@ export const EN: Record<string, string> = {
   'Keine Chats in dieser Spalte.': 'No chats in this column.',
   'Gib Ace die erste Aufgabe': 'Give Ace the first task',
   'Jeder Chat wird hier zu einer Karte. Du siehst, woran Ace arbeitet, wo eine Antwort von dir fehlt und was fertig ist.': 'Every chat becomes a card here. You see what Ace works on, where it needs an answer from you and what is done.',
-  'Backend nicht erreichbar': 'Backend not reachable',
   'Erneut verbinden': 'Reconnect',
-  'Neu koppeln': 'Pair again',
   'Worum geht es?': 'What is it about?',
   'Ideen zum Starten': 'Ideas to start with',
   'QR-Code scannen': 'Scan QR code',
@@ -432,7 +425,6 @@ export const EN: Record<string, string> = {
   'Noch nichts da.': 'Nothing here yet.',
   'Für den QR-Code braucht die App die Kamera.': 'The app needs the camera for the QR code.',
   'Kamera erlauben': 'Allow camera',
-  'QR-Code von „agentbox-ui pair“ in den Rahmen halten': 'Hold the QR code from "agentbox-ui pair" inside the frame',
   'Ohne Titel': 'Untitled',
   'Verbindung (iroh, nativ)': 'Connection (iroh, native)',
   'Pfad': 'Path',
@@ -478,12 +470,10 @@ export const EN: Record<string, string> = {
   'Android friert Apps im Hintergrund nach Sekunden ein. Eine dezente Daueranzeige hält die Verbindung offen, damit Antworten ankommen. „Immer“ kostet mehr Akku.': 'Android freezes background apps within seconds. A quiet ongoing notification keeps the connection open so replies arrive. "Always" costs more battery.',
   // Demo mode (mobile app)
   'Demo ansehen': 'Try the demo',
-  'Zeigt die App mit Beispieldaten, ohne Backend.': 'Shows the app with sample data, without a backend.',
-  'Ohne eigenes Backend: Beispieldaten, die das Gerät nie verlassen.': 'No backend needed: sample data that never leaves the device.',
   'Demo': 'Demo',
   'beenden': 'exit',
   'Demo beenden': 'Exit demo',
-  'Demo beenden und koppeln': 'Exit the demo and pair',
+  'Demo beenden und anmelden': 'Exit the demo and sign in',
   // Universal app: desktop layout, desktop app
   'Spalte automatisch': 'Column automatic',
   'Titel kopieren': 'Copy title',
@@ -493,7 +483,6 @@ export const EN: Record<string, string> = {
   'Breite ändern': 'Resize',
   'Backend auf diesem Rechner': 'Backend on this machine',
   'Lokal verbinden': 'Connect locally',
-  'Direkt über HTTP, ohne iroh. Das Backend muss diese Oberfläche per AGENTBOX_UI_CORS_ORIGINS zulassen; die Desktop-App ist immer zugelassen.': 'Plain HTTP, no iroh. The backend has to allow this page in AGENTBOX_UI_CORS_ORIGINS; the desktop app is always allowed.',
   'Eingebautes Backend starten': 'Start built-in backend',
   'Startet das Backend in dieser App (eigener Datenordner, Port 8799). Der Agent muss auf diesem Rechner schon laufen.': 'Runs the backend inside this app (own data folder, port 8799). The agent has to run on this machine already.',
   'Kamera nicht erlaubt': 'Camera not allowed',
@@ -1003,7 +992,6 @@ export const EN: Record<string, string> = {
   'Eigenes Fenster, Symbol auf dem Home-Bildschirm oder im Dock, Push bei geschlossenem Browser.': 'Own window, an icon on the home screen or in the dock, push with the browser closed.',
   'In Safari: Teilen → Zum Home-Bildschirm (iPhone, iPad) oder Ablage → Zum Dock hinzufügen (Mac).': 'In Safari: Share → Add to Home Screen (iPhone, iPad) or File → Add to Dock (Mac).',
   'Token falsch': 'Wrong token',
-  'Oder dieses Gerät mit einem anderen Agentbox-Backend über iroh koppeln: den Kopplungslink (#iroh=…) hier einfügen.': 'Or pair this device with another Agentbox backend over iroh: paste the pairing link (#iroh=…) here.',
   'Neue Version verfügbar': 'New version available',
   'Das Backend liefert eine neuere Oberfläche. Ungesendeter Text bleibt beim Neuladen erhalten.': 'The backend serves a newer interface. Unsent text is kept when you reload.',
   'Später': 'Later',

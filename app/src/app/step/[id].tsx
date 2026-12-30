@@ -19,7 +19,7 @@ export default function StepScreen() {
   const known = SETUP_IDS.includes(id)
   useLayer(true) // the board below leaves the keys alone
   useEffect(() => {
-    if (auth === 'unpaired' || auth === 'refused') router.replace('/pair')
+    if (auth === 'unpaired' || auth === 'refused') router.replace('/signin')
     // Not a box, or one from before these pages.
     else if (auth === 'ok') loadSetup().then((found) => { if (!known || !found?.onboarding) router.replace('/') })
   }, [auth, known])

@@ -20,13 +20,17 @@ test('start link: pairing fragment, notification route, compose', () => {
   assert.equal(pair.clean, '/agentbox-ui/app/')
 
   const route = parseStartLink('http://127.0.0.1:8787/hermes/#/inbox/item/abc')
-  assert.deepEqual(route, { pairLink: null, route: '#/inbox/item/abc', compose: null, clean: '/hermes/' })
+  assert.deepEqual(route, { pairLink: null, server: null, route: '#/inbox/item/abc', compose: null, clean: '/hermes/' })
+
+  const server = parseStartLink('https://user.github.io/agentbox-ui/app/#server=box.example.org')
+  assert.equal(server.server, 'box.example.org')
+  assert.equal(server.clean, '/agentbox-ui/app/')
 
   const compose = parseStartLink('http://127.0.0.1:8787/?compose=Summarise%20this&x=1')
   assert.equal(compose.compose, 'Summarise this')
   assert.equal(compose.clean, '/?x=1')
 
   const plain = parseStartLink('http://127.0.0.1:8787/thread/abc')
-  assert.deepEqual(plain, { pairLink: null, route: null, compose: null, clean: '/thread/abc' })
+  assert.deepEqual(plain, { pairLink: null, server: null, route: null, compose: null, clean: '/thread/abc' })
   assert.equal(parseStartLink('http://h/?compose=%20%20').compose, null)
 })
