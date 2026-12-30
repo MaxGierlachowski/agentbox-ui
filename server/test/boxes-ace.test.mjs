@@ -7,6 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import YAML from 'yaml';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/types.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createAce, wakesOf } from '../src/boxes/ace.mjs';
 import { draftPolicy, draftPrompt, readDraft } from '../src/boxes/draft.mjs';
@@ -359,6 +360,30 @@ test('the tools are there for chats and the background Ace, only where boxes are
   assert.match(await m.call('box_list', {}), /b1 \| CFO box \| Anna \| offline \| 19[\s\S]*q2 to CFO box \(open\): Which one\?/);
   assert.match(await m.call('box_ask', { box: 'b1', question: 'Which one?', card_id: 'card-1', other: 1 }), /Asked CFO box \(question q2\)/);
   assert.deepEqual(m.calls.at(-1), ['POST', '/api/boxes/ace', { box: 'b1', question: 'Which one?', card_id: 'card-1' }]);
+});
+
+test('switched on later, chats learn about the tools without a restart of the gateway', async () => {
+  let info = null;
+  const server = createMcpServer({ watchMs: 5, api: async () => { if (!info) throw new Error('not up yet'); return info; } });
+  const client = new Client({ name: 'test', version: '1.0.0' });
+  let told = 0;
+  client.setNotificationHandler(ToolListChangedNotificationSchema, () => { told++; });
+  const [a, b] = InMemoryTransport.createLinkedPair();
+  await Promise.all([server.connect(a), client.connect(b)]);
+  const names = async () => (await client.listTools()).tools.map((x) => x.name);
+  const toldNow = async (n) => { for (let i = 0; i < 200 && told < n; i++) await new Promise((r) => setTimeout(r, 5)); assert.equal(told, n); };
+  try {
+    assert.ok(!(await names()).includes('box_ask'));
+    info = { bot: false, boxes: true };
+    await toldNow(1);
+    assert.ok((await names()).includes('box_ask'));
+    info = null; // the backend restarts: nothing is taken away for that
+    await new Promise((r) => setTimeout(r, 30));
+    assert.ok((await names()).includes('box_ask'));
+    info = { bot: false, boxes: false };
+    await toldNow(2);
+    assert.ok(!(await names()).includes('box_ask'));
+  } finally { await client.close(); await server.close(); }
 });
 
 test('a run that failed on an answer comes again, but not when it already did something', () => {
