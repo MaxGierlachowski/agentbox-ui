@@ -45,7 +45,7 @@ export const showSetup = (id: SetupId, instead?: boolean) => router[instead ? 'r
 
 /** Null when the box has no such setup, or cannot be reached. */
 export async function loadSetup(): Promise<Setup | null> {
-  if (!RIGHTS.some(can)) return null
+  if (!RIGHTS.some((right) => can(right))) return null
   // A box before this feature answers 404.
   const [areas, onboarding, aceNeedsKey] = await Promise.all([
     // Apps built before this break on parts they do not know, so the box names its newer ones only when asked for all.
