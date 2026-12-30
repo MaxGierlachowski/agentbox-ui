@@ -105,6 +105,16 @@ test('releasing a fact, taking it back and undoing that', async ({ page }) => {
   await expect(released).toContainText('4210')
 })
 
+test('while Ace only suggests, the page does not promise that he answers alone', async ({ page }) => {
+  await open(page, 'connected', '&self=0')
+  await page.getByTestId('box-demo-box').click()
+  await expect(page.getByTestId('box-released')).toContainText('Was Ace für Vorschläge nutzt')
+  await page.getByTestId('fact-text').fill('Kostenstelle für IT Dienste: 4210')
+  await page.getByTestId('fact-text').press('Enter')
+  await expect(page.getByText('Freigegeben. Ace nutzt das für seine Vorschläge.')).toBeVisible()
+  await expect(page.getByText('selbst beantworten')).toHaveCount(0)
+})
+
 test('its name here, whose it is and who is in charge', async ({ page }) => {
   await open(page, 'connected')
   await page.getByTestId('box-demo-box').click()
@@ -115,7 +125,7 @@ test('its name here, whose it is and who is in charge', async ({ page }) => {
   await expect(page.getByTestId('relation-own')).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByTestId('box-contact')).toContainText('Dich')
   await page.getByTestId('box-contact').click()
-  await page.getByRole('menuitemcheckbox', { name: 'Jonas' }).or(page.getByText('Jonas', { exact: true })).first().click()
+  await page.getByRole('menuitem', { name: 'Jonas' }).click()
   await expect(page.getByTestId('box-contact')).not.toContainText('Dich')
 })
 

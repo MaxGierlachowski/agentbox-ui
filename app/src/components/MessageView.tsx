@@ -1,8 +1,8 @@
 import { memo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { showAgents } from '@/lib/nav'
-import { AlertTriangle, Archive, Bell, Bot, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
-import type { AgentChip, AgentNotice, Attachment, ThreadMessage } from '@shared/types'
+import { AlertTriangle, Archive, Bell, Bot, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, MessagesSquare, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
+import type { AgentChip, AgentNotice, Attachment, BoxNotice, ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
@@ -46,8 +46,8 @@ function ToolChip({ m }: { m: ThreadMessage }) {
   )
 }
 
-const EVENT_ICON: Record<string, LucideIcon> = { webhook: Webhook, cron: Clock, scheduled: Clock, process: Zap, delegation: Zap, limit: Hourglass, paseo: Bot }
-const EVENT_LABEL: Record<string, string> = { webhook: 'Webhook', cron: 'Cron', scheduled: 'Geplanter Lauf', process: 'Hintergrundprozess', delegation: 'Subagent', compaction: 'Kontext verdichtet', limit: 'Limit vorbei', paseo: 'Paseo-Agent' }
+const EVENT_ICON: Record<string, LucideIcon> = { webhook: Webhook, cron: Clock, scheduled: Clock, process: Zap, delegation: Zap, limit: Hourglass, paseo: Bot, box: MessagesSquare }
+const EVENT_LABEL: Record<string, string> = { webhook: 'Webhook', cron: 'Cron', scheduled: 'Geplanter Lauf', process: 'Hintergrundprozess', delegation: 'Subagent', compaction: 'Kontext verdichtet', limit: 'Limit vorbei', paseo: 'Paseo-Agent', box: 'Andere Boxen' }
 
 /** What happened to an agent, in the app's language (server/src/user-markers.mjs agentNotice). */
 function agentLine(a: AgentNotice) {
@@ -63,6 +63,19 @@ function agentLine(a: AgentNotice) {
   }
 }
 
+/** What came of a question to another box (server/src/boxes/ace.mjs). */
+function boxLine({ from, name, state, decision }: BoxNotice) {
+  const person = from || name
+  if (decision) return `${person}: ${decision === 'yes' ? t('Ja, bitte.') : t('Nein, bitte nicht.')}`
+  switch (state) {
+    case 'answered': return t('{name} hat geantwortet', { name: person })
+    case 'input': return t('{person} fragt zurück', { person })
+    case 'declined': return t('Abgelehnt von {person}', { person })
+    case 'expired': return `${name}: ${t('Abgelaufen@@box')}`
+    default: return `${name}: ${t('Beendet@@box')}`
+  }
+}
+
 function EventCard({ m }: { m: ThreadMessage }) {
   const [open, setOpen] = useState(false)
   const ev = m.event!
@@ -72,7 +85,7 @@ function EventCard({ m }: { m: ThreadMessage }) {
         <Icon as={EVENT_ICON[ev.source] || Bell} size={14} tone="muted-foreground" style={{ marginTop: 2 }} />
         <View className="flex-1">
           <Text className="text-meta text-muted-foreground" numberOfLines={1}>{t(EVENT_LABEL[ev.source] || 'Event')}{ev.route ? ` · ${ev.route}` : ''}{m.ts ? `  ·  ${clock(m.ts)}` : ''}</Text>
-          <Text className="mt-0.5 text-sm font-medium text-foreground/90" numberOfLines={ev.agents ? ev.agents.length * 2 : 2}>{ev.agents ? ev.agents.map(agentLine).join('\n') : ev.title}</Text>
+          <Text className="mt-0.5 text-sm font-medium text-foreground/90" numberOfLines={ev.agents ? ev.agents.length * 2 : 2}>{ev.agents ? ev.agents.map(agentLine).join('\n') : ev.box ? boxLine(ev.box) : ev.title}</Text>
         </View>
         {!!m.text && <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />}
       </Pressable>

@@ -178,12 +178,13 @@ export function AcceptDialog({ link: given, onAccepted, onConnected, onClose }: 
       testID="box-accept"
       footer={<>
         <Button variant="ghost" onPress={decline} disabled={busy} testID="box-decline"><Text>{t('Ablehnen@@box')}</Text></Button>
-        <Button onPress={accept} disabled={busy} testID="box-accept-connect">{busy && <Spinner />}<Text>{t('Verbinden')}</Text></Button>
+        <Button onPress={accept} disabled={busy} testID="box-accept-connect"><Text>{t('Verbinden')}</Text></Button>
       </>}
     >
       <Text className="text-sm text-muted-foreground" testID="box-offer">{t('{box} möchte deinem Ace Fragen stellen, und deiner kann zurückfragen.', { box: offer.name })}</Text>
       <WhoseBox value={relation} onChange={setRelation} />
       <Notice icon={Info} title={t('Noch nichts freigegeben. Ace fragt dich vor jeder Antwort.')} />
+      {busy && <Waits>{t('Verbindet …')}</Waits>}
       {problem}
     </DeviceDialog>
   )

@@ -31,7 +31,7 @@ export function pluginTabs(plugins: PluginInfo[]): TabDef[] {
 export function useTabs(): TabDef[] {
   const plugins = useStore((s) => s.plugins)
   const me = useMe()
-  return useMemo(() => [...BUILTIN, ...pluginTabs(plugins)].filter((x) => !x.right || can(x.right)), [plugins, me])
+  return useMemo(() => [...BUILTIN, ...pluginTabs(plugins)].filter((x) => !x.right || can(x.right, me)), [plugins, me])
 }
 
 const mayOpen = (id: Tab) => { const right = isPluginTab(id) ? 'plugins.use' : BUILTIN.find((x) => x.id === id)?.right; return !right || can(right) }

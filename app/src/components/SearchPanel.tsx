@@ -117,11 +117,11 @@ export function SearchPanel({ palette = false, onClose, onPick, onCommand }: { p
   const commands = useMemo(() => {
     const projects: Command[] = places ? [
       ...places.projects.filter((p) => p.id !== project).map((p) => ({ id: `project:${p.id}`, label: `${t('Projekt')}: ${p.id === DEFAULT_PROJECT ? t('Standard') : p.name}`, icon: FolderKanban })),
-      ...(can('projects.manage') ? [{ id: 'projects', label: t('Projekte & Labels verwalten'), icon: Tags }] : []),
+      ...(can('projects.manage', me) ? [{ id: 'projects', label: t('Projekte & Labels verwalten'), icon: Tags }] : []),
     ] : []
     const others: Command[] = accounts.filter((a) => a.id !== account).map((a) => ({ id: `account:${a.id}`, label: t('Zu {name} wechseln', { name: a.name }), icon: UsersRound }))
     // Only what I may open or do.
-    const main = PALETTE_COMMANDS.filter((c) => (c.id === 'new-chat' ? can('cards.create') : c.id === 'settings' || tabs.some((tb) => tb.id === c.id)))
+    const main = PALETTE_COMMANDS.filter((c) => (c.id === 'new-chat' ? can('cards.create', me) : c.id === 'settings' || tabs.some((tb) => tb.id === c.id)))
     return [...main.slice(0, -1), ...tabs.filter((tb) => tb.plugin).map((tb, i) => ({ id: tb.id, label: tb.label, icon: tb.icon, hint: i < 5 ? `⌘${i + 5}` : undefined })), ...projects, ...others, ...main.slice(-1)]
   }, [tabs, me, places, project, accounts, account])
   const recent = useMemo(() => (palette ? Object.values(sessions).filter((x) => !x.system).sort((x, y) => y.updatedAt - x.updatedAt).slice(0, 5) : []), [sessions, palette])

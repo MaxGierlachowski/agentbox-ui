@@ -1,4 +1,4 @@
-// Settings → Team → Connected boxes → one of them: what Ace may answer it himself, whose it is, and disconnecting.
+// Settings → Team → Connected boxes → one of them: what is released for it, whose it is, and disconnecting.
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { Check, Info, User, X } from 'lucide-react-native'
@@ -12,12 +12,12 @@ import { Icon } from '@/components/ui/icon'
 import { Input } from '@/components/ui/input'
 import { Notice } from '@/components/ui/notice'
 import { useBox } from '@/lib/box-api'
-import { boxChats, boxLinks, type BoxLink } from '@/lib/boxes'
+import { boxChats, boxLinks, releaseTexts, type BoxLink } from '@/lib/boxes'
 import { deviceDate } from '@/lib/devices'
 import { t } from '@/lib/i18n'
 import { useCan, useMe } from '@/lib/me'
 import { usePeople } from '@/lib/people'
-import { toast, toastAction } from '@/lib/store'
+import { toast, toastAction, useStore } from '@/lib/store'
 import type { TeamPerson } from '@/lib/team'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { OptionPicker } from '../OptionPicker'
@@ -29,6 +29,7 @@ import { problemText, tryChange, useBoxLinks, useConnectedBoxes, useMayRelease }
 import { RelationChoice } from './dialogs'
 
 function Released({ box }: { box: string }) {
+  const texts = releaseTexts(useStore((s) => s.boxesSelf))
   const [facts, setFacts] = useState<ReleasedFact[]>()
   const [error, setError] = useState('')
   const [text, setText] = useState('')
@@ -41,16 +42,16 @@ function Released({ box }: { box: string }) {
     const value = text.trim()
     if (!value || busy) return
     setBusy(true)
-    if (await tryChange(boxChats.release(box, value))) { setText(''); toast(t('Freigegeben. Ace darf das jetzt selbst beantworten.'), 'success'); await load() }
+    if (await tryChange(boxChats.release(box, value))) { setText(''); toast(texts.released, 'success'); await load() }
     setBusy(false)
   }
   const takeBack = async (fact: ReleasedFact) => {
     if (!await tryChange(boxChats.takeBack(box, fact.id))) return
     load()
-    toastAction(t('Zurückgenommen. Ace fragt dich wieder.'), 'info', { label: t('Rückgängig'), run: async () => { await tryChange(boxChats.release(box, fact.text)); load() } })
+    toastAction(texts.takenBack, 'info', { label: t('Rückgängig'), run: async () => { await tryChange(boxChats.release(box, fact.text)); load() } })
   }
   return (
-    <SettingsGroup title={t('Was Ace selbst beantworten darf')} description={t('Alles andere kommt zuerst zu dir. Entscheidungen immer.')} testID="box-released">
+    <SettingsGroup title={texts.title} description={texts.hint} testID="box-released">
       {!facts.length && <Text className="px-4 py-3.5 text-dense text-muted-foreground">{t('Noch nichts. Ace fragt dich vor jeder Antwort.')}</Text>}
       {facts.map((fact) => (
         <View key={fact.id} className="min-h-12 flex-row items-center gap-3 py-1.5 pl-4 pr-2" testID={`fact-${fact.id}`}>
@@ -61,7 +62,7 @@ function Released({ box }: { box: string }) {
       ))}
       {facts.length < FACT_LIMITS.facts && (
         <View className="flex-row items-center gap-2 p-2">
-          <Input value={text} onChangeText={setText} onSubmitEditing={release} maxLength={FACT_LIMITS.text} className="min-w-0 flex-1" placeholder={D ? t('Zum Beispiel: Kostenstelle für IT Dienste ist 4210') : t('Kostenstelle ist 4210')} accessibilityLabel={t('Was Ace selbst beantworten darf')} testID="fact-text" />
+          <Input value={text} onChangeText={setText} onSubmitEditing={release} maxLength={FACT_LIMITS.text} className="min-w-0 flex-1" placeholder={D ? t('Zum Beispiel: Kostenstelle für IT Dienste ist 4210') : t('Kostenstelle ist 4210')} accessibilityLabel={texts.title} testID="fact-text" />
           <Button variant="outline" onPress={release} disabled={!text.trim() || busy} testID="fact-release"><Text>{t('Freigeben@@box')}</Text></Button>
         </View>
       )}

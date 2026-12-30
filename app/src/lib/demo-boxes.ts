@@ -105,6 +105,7 @@ export class DemoBoxes {
   private message = (more: Partial<BoxMessage>): BoxMessage => ({ id: `demo-bm-${++this.count}`, at: now(), side: 'here', from: { kind: 'person', ...this.me() }, type: 'text', ...more })
   private question = (more: Partial<Kept>): Kept => ({
     id: `demo-bq-${++this.count}`, box: 'demo-box', direction: 'out', kind: 'question', state: 'open', text: '', at: now() - 120, messages: [],
+    from: { kind: 'ace', name: 'Ace' },
     card: { id: null, title: L('Set up server monitoring', 'Überwachung der Server einrichten') }, ...more,
   })
   private fact = (text: string): ReleasedFact => ({ id: `demo-fact-${++this.count}`, text, at: now(), by: this.me(), used: { times: 0, last: null } })
@@ -220,7 +221,7 @@ export class DemoBoxes {
     if (!this.may('cards.write')) return { status: 409, body: { code: MISSING_RIGHT, error: MISSING_RIGHT_TEXT } }
     if (box.state !== 'active') return refuse('ended')
     if (this.boxes().find((b) => b.id === box.id)!.left.out < 1) return refuse('limit')
-    const q = this.question({ box: box.id, text, kind, at: now(), card: card && !hideCard ? { id: card, title: '' } : null })
+    const q = this.question({ box: box.id, text, kind, at: now(), from: { kind: 'person', ...this.me() }, card: card && !hideCard ? { id: card, title: '' } : null })
     this.questions.push(q)
     this.changed(q)
     if (box.online) this.play(q)

@@ -71,6 +71,19 @@ export function questionState(q: Pick<BoxQuestion, 'state' | 'direction' | 'wait
   return { text: t('Wartet auf {name}', { name: box.person ?? box.name }), tone: 'warning' }
 }
 
+/** Texts around what is released. `self`: Ace answers alone from it (`useStore((s) => s.boxesSelf)`), else he only suggests. */
+export function releaseTexts(self: boolean) {
+  return self
+    ? {
+        title: t('Was Ace selbst beantworten darf'), hint: t('Alles andere kommt zuerst zu dir. Entscheidungen immer.'), option: t('Ace darf das künftig selbst beantworten'),
+        released: t('Freigegeben. Ace darf das jetzt selbst beantworten.'), takenBack: t('Zurückgenommen. Ace fragt dich wieder.'), sent: t('Gesendet. Nächstes Mal antwortet Ace selbst.'),
+      }
+    : {
+        title: t('Was Ace für Vorschläge nutzt'), hint: t('Jede Antwort kommt zuerst zu dir.'), option: t('Ace darf das künftig für Vorschläge nutzen'),
+        released: t('Freigegeben. Ace nutzt das für seine Vorschläge.'), takenBack: t('Zurückgenommen.'), sent: t('Gesendet. Ace nutzt das für seine nächsten Vorschläge.'),
+      }
+}
+
 /** Why connecting or asking did not work (`code` of the error), as a sentence with what to do next. */
 export function boxProblem(code: string, box = ''): string | null {
   switch (code) {

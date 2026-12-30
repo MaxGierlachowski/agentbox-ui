@@ -19,7 +19,7 @@ async function violations(page: Page) {
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 200)).join('\n')}`)
 }
 
-for (const [name, path] of [['board', '/demo'], ['chat tab', '/demo?tab=chat'], ['settings', `/demo?backend=${APP.version}&settings=about`], ['ace settings', '/demo?settings=bot'], ['setup', `/demo?backend=${APP.version}&setup=chat&intro=seen`], ['sign in', '/signin'], ['link', '/pair']]) for (const colorScheme of ['light', 'dark'] as const) {
+for (const [name, path] of [['board', '/demo'], ['chat tab', '/demo?tab=chat'], ['settings', `/demo?backend=${APP.version}&settings=about`], ['ace settings', '/demo?settings=bot'], ['connected boxes', '/demo?backend=1.0.0&team=1&boxes=connected&settings=boxes'], ['setup', `/demo?backend=${APP.version}&setup=chat&intro=seen`], ['sign in', '/signin'], ['link', '/pair']]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`${name}, ${colorScheme}: nothing hidden from screen readers, enough contrast`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
     await page.goto(path)

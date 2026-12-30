@@ -27,13 +27,29 @@ concern and everything people see. The danger: a box that belongs to somebody el
 - **One switch.** Without `AGENTBOX_UI_BOXES=1` (set by agentbox) every route is a 404, and neither `/api/health` nor the live
   `hello` names `boxes`. The app shows only what `hello` names, also the right `boxes.connect` in the roles.
 
+- **Alone only from facts, and checked.** What the helper that knows nothing says goes out only when it names its facts, has
+  no number, address or consent that is not in them, and the question asks for no yes. Else the person gets a suggestion. This
+  is off (`AGENTBOX_UI_BOXES_SELF=1`) until it was checked with a real model: until then a released fact only helps the draft.
+  The live `hello` names it as `boxesSelf`, and the app words what is released by it (`releaseTexts` in `app/src/lib/boxes.ts`).
+- **Ace asks with two tools of his own**, `box_ask` and `box_list` (`/api/boxes/ace`), never through the routes of people. With
+  "cautious" never, with "normal" only when the user said so last, with "full" alone. His background runs ask once in a run and
+  once more after an answer. `reply_to` goes on in an open question, for when the other side asks back.
+- **An answer goes on where it was asked**: as a marked note in the card, which is woken, or as a run of the background Ace.
+  A card that is archived, in Done or gone is not woken; the answer is in the chat of the two boxes either way.
+
 ## Where it is
+
+- `server/src/boxes/`: `index.mjs` the questions, `ace.mjs` Ace's part, `self-answer.mjs` and `draft.mjs` what his two helpers are
+  asked and what of it counts, `helpers.mjs` their sessions. The profile that knows nothing is `<profile>-boxes`.
 
 - `shared/peer.ts`: what two boxes say to each other, a copy from agentbox (`scripts/sync-rights.mjs`).
 - `shared/boxes.ts`: what the backend tells the app. `app/src/lib/boxes.ts`: the calls and texts.
+- `server/src/boxes/`: `index.mjs` (states, rights, limits, reminder, outbox), `ace.mjs` (what Ace does with it), `routes.mjs`,
+  `store.mjs` (`data/boxes.json`), `notify.mjs`. Both boxes work out the state of a question themselves. When both end it at the
+  same moment, taking back wins over an answer.
 - `app/src/lib/demo-boxes.ts`: every state without a box, `/demo?backend=99.0.0&team=1&boxes=suggestion`.
 
 ## Consequences
 
-- When the switch goes on, Ace also has to hear who may not connect boxes (`RIGHT_WORDS` in `user-markers.mjs`).
+- Where boxes are on, Ace also hears who may not connect them (`limitsText` in `user-markers.mjs`).
 - Whoever has the other box keeps what was sent to it. Taking a fact back only counts for the next question.

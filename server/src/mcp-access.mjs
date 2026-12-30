@@ -65,6 +65,9 @@ export const SCOPE = [
   ['DELETE', new RegExp(`^/api/sessions/${ID}/archive$`)],
   ['PUT', new RegExp(`^/api/(sessions|quick)/${ID}/snooze$`)],
   ['DELETE', new RegExp(`^/api/(sessions|quick)/${ID}/snooze$`)],
+  // Questions to connected boxes (src/boxes/ace.mjs, ADR 0055), a route of their own: never what people do there.
+  ['GET', /^\/api\/boxes\/ace$/],
+  ['POST', /^\/api\/boxes\/ace$/],
 ];
 
 /** Routes only the system bot's token reaches (ADR 0037): its local Hermes and Agentbox administration. */

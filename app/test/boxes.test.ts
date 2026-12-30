@@ -26,3 +26,10 @@ test('every text the library and the settings use is translated', () => {
   assert.ok(used.length > 15)
   assert.deepEqual(used.filter((de) => !EN[de]), [])
 })
+
+test('while Ace only suggests, no text about what is released promises that he answers alone', () => {
+  const suggests = read('../src/lib/boxes.ts').match(/export function releaseTexts[\s\S]*?\n    : \{([\s\S]*?)\n      \}/)![1]
+  const texts = [...suggests.matchAll(/\bt\('([^']+)'/g)].map((m) => m[1])
+  assert.equal(texts.length, 6)
+  for (const de of texts) assert.doesNotMatch(`${de} ${EN[de]}`, /selbst|antwortet|on his own|asks you/, de)
+})

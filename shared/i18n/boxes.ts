@@ -78,6 +78,14 @@ export const BOXES: Record<string, string> = {
   'Das wirkt sofort und auf beiden Boxen. Offene Fragen werden geschlossen. Zum Verbinden brauchst du danach eine neue Einladung.': 'It takes effect at once, on both boxes. Open questions are closed. To connect again you need a new invitation.',
   'Getrennt. Die andere Box kann nicht mehr fragen oder antworten.': 'Disconnected. The other box can no longer ask or answer.',
 
+  // The same while Ace only suggests and answers nothing alone
+  'Was Ace für Vorschläge nutzt': 'What Ace uses for suggestions',
+  'Jede Antwort kommt zuerst zu dir.': 'Every answer goes to you first.',
+  'Ace darf das künftig für Vorschläge nutzen': 'Ace may use this for suggestions from now on',
+  'Freigegeben. Ace nutzt das für seine Vorschläge.': 'Released. Ace uses this for his suggestions.',
+  'Zurückgenommen.': 'Taken back.',
+  'Gesendet. Ace nutzt das für seine nächsten Vorschläge.': 'Sent. Ace uses this for his next suggestions.',
+
   // The chat both boxes share
   'Dein Ace und du mit {person} und Ace auf {box}.': 'Your Ace and you with {person} and Ace on {box}.',
   'Einstellungen der Verbindung': 'Connection settings',
