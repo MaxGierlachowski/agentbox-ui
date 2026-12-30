@@ -27,7 +27,7 @@ import { ArchivedFilter, openItemActions } from '@/components/archive/Archive'
 import { BoxBar, BoxSwitch } from '@/components/boxes/BoxSwitch'
 import { BoxChat } from '@/components/boxes/BoxChat'
 import { useBox, useBoxes } from '@/lib/box-questions'
-import { BotAvatar, BotMessage, BotPostBody } from './BotPost'
+import { BotAvatar, BotMessage, BotPostBody, FEED_LEADING } from './BotPost'
 import { SuggestionPost } from './SuggestionPost'
 import { justSwiped, SwipeRate } from './SwipeRate'
 import { haptic } from '@/lib/haptics'
@@ -40,6 +40,7 @@ import { cn } from '@/lib/utils'
 import { shadow } from '@/lib/shadow'
 import { dayLabel, hm, relTime, t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
+import { useChatText } from '@/lib/chat-size'
 
 type Row = { key: string; kind: 'msg'; item: Item } | { key: string; kind: 'day'; ts: number }
 
@@ -95,6 +96,7 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
   // Desktop: the board's picks as a menu under the clock (ADR 0027).
   const snoozeMenu = () => snoozeButton.current?.measureInWindow((x, y, w, h) => snoozeFrom(item, { x: x + w, y: y + h, align: 'right' }))
   const ts = item.message.ts || item.createdAt
+  const chat = useChatText({ leading: FEED_LEADING })
   const body = (
     <Pressable
       testID={`quick-${item.id}`}
@@ -149,7 +151,7 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
           )}
         </View>
         {/* A post of the bot is never cut silently: collapsed, with "Mehr anzeigen" (0.12.0). */}
-        {!!item.message.text && (item.bot ? <BotMessage item={item} /> : <Text selectable={D} className={D ? 'text-sm leading-5' : 'text-touch leading-6'} numberOfLines={12}>{item.message.text}</Text>)}
+        {!!item.message.text && (item.bot ? <BotMessage item={item} /> : <Text selectable={D} style={chat} numberOfLines={12}>{item.message.text}</Text>)}
         {item.message.attachments.length > 0 && <Attachments atts={item.message.attachments} onImage={onImage} />}
         {!!item.bot && (item.bot.suggestion ? <SuggestionPost item={item} /> : <BotPostBody item={item} />)}
         <ThreadLine item={item} />

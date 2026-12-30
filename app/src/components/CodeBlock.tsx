@@ -36,7 +36,7 @@ const colorOf = (types: string[], p: Palette) => {
 
 const MONO = Platform.select({ ios: 'Menlo', android: 'monospace', default: 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace' })
 
-export const CodeBlock = memo(function CodeBlock({ code, language }: { code: string; language?: string }) {
+export const CodeBlock = memo(function CodeBlock({ code, language, size = isWebDesktop ? 13 : 12.5 }: { code: string; language?: string; size?: number }) {
   const { colorScheme } = useColorScheme()
   const dark = colorScheme === 'dark'
   const p = COLORS[dark ? 'dark' : 'light']
@@ -46,7 +46,7 @@ export const CodeBlock = memo(function CodeBlock({ code, language }: { code: str
   useEffect(() => { if (!hl) loadHighlighter().then(setHl, () => {}) }, [hl])
   const lines = useMemo(() => (hl ? hl.tokenize(text, language) : null), [hl, text, language])
   const body = (
-    <Text selectable style={{ fontFamily: MONO, fontSize: isWebDesktop ? 13 : 12.5, lineHeight: isWebDesktop ? 20 : 18, color: p.plain }}>
+    <Text selectable style={{ fontFamily: MONO, fontSize: size, lineHeight: Math.round(size * (isWebDesktop ? 1.54 : 1.44)), color: p.plain }}>
       {lines
         ? lines.map((line, i) => (
           <Text key={i}>
