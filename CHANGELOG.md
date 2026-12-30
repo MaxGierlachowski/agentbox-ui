@@ -23,6 +23,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
   other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the
   whole recording every 2.5 seconds ([ADR 0052](docs/decisions/0052-dictation-on-the-device.md)).
+- **Attached files arrive in the Mac app.** The file dialog could close without the chosen file showing up and without a
+  word: WebKit may discard the dialog's input while it is open. It now stays in the page until the choice is made. A
+  dropped or pasted file that cannot be read says so too.
 
 ## 0.35.0 – 2026-12-29
 
