@@ -1,4 +1,4 @@
-// Copy of agentbox packages/contract/src/rights.ts @ 43b282df67a9345fbc50b7189b6324bfae2dd485. Do not edit, run `node scripts/sync-rights.mjs`.
+// Copy of agentbox packages/contract/src/rights.ts @ 1e989f96b30393def2127f0ad66baba530ad4906. Do not edit, run `node scripts/sync-rights.mjs`.
 /**
  * Who may do what on a box: the rights, the four fixed roles and the rules both servers and the app check
  * with (ADR 0025). agentbox-ui holds a copy as shared/rights.ts, so this file imports nothing.
