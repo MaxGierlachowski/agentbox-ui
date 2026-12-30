@@ -167,3 +167,29 @@ test('a box that says late who I am: a viewer ends up without a message field', 
   await expect(visible(page, 'watching')).toBeVisible()
   await expect(page.getByPlaceholder('Antworten …')).toHaveCount(0)
 })
+
+test('without a mouse: filter by person, then see who is in charge of a card', async ({ page }) => {
+  await open(page)
+  const filter = visible(page, 'person-filter')
+  await filter.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: 'Alle' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Meine' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(filter).toHaveText(/Meine/)
+  await expect(filter).toBeFocused()
+
+  await card(page, WEEKLY).click()
+  const button = visible(page, 'thread-person')
+  await button.focus()
+  await page.keyboard.press('Enter')
+  const panel = page.getByTestId('card-people')
+  for (let i = 0; i < 12; i++) {
+    await expect(panel.locator(':focus')).toHaveCount(1)
+    await page.keyboard.press('Tab')
+  }
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await expect(button).toBeFocused()
+})
