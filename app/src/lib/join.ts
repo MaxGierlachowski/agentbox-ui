@@ -6,7 +6,7 @@ import { askWithKey } from './connection'
 import type { Connection, Device } from './signin'
 
 export type Offer = { kind: 'invite' | 'password'; team: string; name: string; email: string | null; invitedBy: string | null; expiresAt: string }
-export type JoinReason = 'expired' | 'used' | 'revoked' | 'renewed' | 'unknown' | 'wait' | 'taken' | 'form' | 'failed'
+export type JoinReason = 'expired' | 'used' | 'revoked' | 'renewed' | 'unknown' | 'wait' | 'taken' | 'other_person' | 'form' | 'failed'
 export class JoinError extends Error {
   readonly reason: JoinReason
   constructor(reason: JoinReason) { super(reason); this.reason = reason }

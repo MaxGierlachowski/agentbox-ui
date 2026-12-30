@@ -33,6 +33,7 @@ export function joinProblem(e: unknown): string {
     unknown: t('Dieser Link ist unvollständig oder gilt nicht mehr.'),
     wait: t('Zu viele Versuche. Warte eine Minute.'),
     taken: t('Damit meldet sich dort schon jemand an. Nimm eine andere Mail oder einen anderen Benutzernamen.'),
+    other_person: t('Dieses Gerät gehört dort schon jemand anderem. Wer es benutzt, kann es unter Einstellungen, Geräte entfernen.'),
     form: t('Prüfe deine Angaben.'),
     failed: t('Das hat nicht geklappt. Versuche es gleich noch einmal.'),
   }
