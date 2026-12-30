@@ -1071,7 +1071,7 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
       if (by) msg.by = by;
       if (p.threadContext) msg.threadContext = clip(p.threadContext, 6000);
       // Images, audio and documents Hermes stored for this turn are referenced by path in the text.
-      for (const f of p.files) msg.attachments.push(fileAttachment(f, id));
+      for (const f of p.files) msg.attachments.push(wasSent(f.path) ? fileAttachment(f, id) : { kind: 'file', name: f.name || path.basename(f.path) });
       const hasImage = p.files.some((f) => f.kind === 'image');
       for (let i = media.length - 1; i >= 0; i--) {
         if (r.id > media[i].afterMsgId) {
@@ -1144,6 +1144,18 @@ function fileAttachment(f, sessionId) {
   return { kind: f.kind, url: `/api/hermes-file?path=${encodeURIComponent(f.path)}` };
 }
 
+// Where files people send are stored: by us, and by Hermes for its other channels.
+const SENT_DIRS = [board.mediaDir, ...['image_cache', 'audio_cache', 'document_cache', 'cache/images', 'cache/audio', 'cache/documents'].map((d) => path.join(HERMES_HOME, d))];
+/**
+ * On a box with people a path in a user's message opens only what was sent to the box: the note about a file is
+ * text like any other, so typed it could name every file there is.
+ */
+function wasSent(file) {
+  if (!people) return true;
+  const f = real(file);
+  return !!f && SENT_DIRS.some((d) => f.startsWith(real(d) + path.sep));
+}
+
 // ---------- files a chat mentions ----------
 // Every path a session's transcript mentions (key as written → attached with MEDIA / by the user, i.e.
 // allowed outside the file roots). Rebuilt when the transcript grows.
@@ -1158,14 +1170,14 @@ function sessionRefs(id) {
   for (const r of store.messages(id)) {
     const text = String(r.content || '');
     if (r.role === 'user') {
-      for (const f of parseUserMessage(text, { kind: r.display_kind, meta: r.display_metadata }).files || []) if (f.path) keys.set(f.path, true);
+      for (const f of parseUserMessage(text, { kind: r.display_kind, meta: r.display_metadata }).files || []) if (f.path && wasSent(f.path)) keys.set(f.path, true);
     } else if (r.role === 'assistant') {
       const d = deliveredFiles(text);
       for (const p of [...d.media, ...d.previews]) keys.set(p, true);
       // Files its tool calls opened (desktop_preview) or wrote (write_file): artifacts of the chat (ADR 0044).
       for (const f of toolFiles(r.tool_calls)) if (!keys.has(f.key)) keys.set(f.key, false);
     }
-    // On a box with people a path somebody typed opens nothing: they could name any file of the box.
+    // A path somebody typed (wasSent).
     if (people && r.role === 'user') continue;
     for (const k of fileRefKeys(r.role === 'assistant' ? deliveredFiles(text).text : text)) if (!keys.has(k)) keys.set(k, false);
   }

@@ -46,7 +46,7 @@ export function limitsText(rights, projects) {
 // Our notes are ours alone: typed by a person, they could name somebody else. The same for the notes about files
 // (FILE_MARKERS below): what they name can be opened in the chat, wherever it lies.
 const NOT_TYPED = /\[(\/?)(?=\s*(?:(?:Agentbox|Hermes) UI\b|(?:The )?user sent |Image attached at:|voice message could not|Sprachnachricht konnte))/gi;
-export const ownWords = (text) => (typeof text === 'string' ? text.replace(NOT_TYPED, '($1') : text);
+export const ownWords = (text) => (text == null ? text : String(text).replace(NOT_TYPED, '($1'));
 const BOT_REPLY_RE = /^\[Agentbox UI: reply to [^\]\n]{1,60}, the system bot\]\n([\s\S]*?)\n\[\/Agentbox UI context\]\s*/;
 
 // Notices Hermes delivers as a user turn (display_kind, or the text prefix for older rows).
