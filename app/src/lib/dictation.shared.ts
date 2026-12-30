@@ -7,6 +7,8 @@ export type Dictation = {
   /** A speech recognizer exists here. */
   available: boolean
   listening: boolean
+  /** The Mac's own recognizer is ready: use it even after the WebView's failed. */
+  onDevice?: boolean
   /**
    * onText gets everything said in this session so far (final and still changing words).
    * onEnd runs once when the session is over, with the recognizer's error code if it failed.
@@ -23,5 +25,7 @@ export const speechLang = (() => {
   const base = deviceLocale.split('-u-')[0]
   return base.includes('-') ? base : lang === 'de' ? 'de-DE' : 'en-US'
 })()
+
+export { fluent } from './fluent'
 
 export const joinWords = (a: string, b: string) => (a && b ? `${a} ${b}` : a || b)

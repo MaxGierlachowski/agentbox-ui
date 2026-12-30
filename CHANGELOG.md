@@ -13,6 +13,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   limited to projects only those. Cards know who created them and who is in charge, messages who wrote them, approvals who
   gave them; each card has a history. Read entries and notifications are per person
   ([ADR 0053](docs/decisions/0053-people-and-rights.md)).
+- **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
+  switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
+  other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the
+  whole recording every 2.5 seconds ([ADR 0052](docs/decisions/0052-dictation-on-the-device.md)).
 
 ## 0.35.0 – 2026-12-29
 

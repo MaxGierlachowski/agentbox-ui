@@ -16,6 +16,8 @@ export type VoiceRecorder = {
   cancel(): Promise<void>
   /** The recording so far, while it runs (live dictation through Hermes); null where not possible. */
   snapshot(): Promise<Upload | null>
+  /** The running take as 16 kHz mono pieces of 100 ms (lib/phrases.ts); false where not possible. */
+  listen(onPiece: (piece: Float32Array) => void): Promise<boolean>
 }
 
 export function useVoiceRecorder(): VoiceRecorder {
@@ -46,5 +48,6 @@ export function useVoiceRecorder(): VoiceRecorder {
     },
     // expo-audio writes the file only when the take ends.
     async snapshot() { return null },
+    async listen() { return false },
   }
 }

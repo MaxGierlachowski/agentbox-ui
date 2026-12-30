@@ -13,7 +13,7 @@ export type { StartResult, VoiceRecorder } from './recorder'
 const TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus']
 const EXT: Record<string, string> = { 'audio/webm': 'webm', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'audio/mpeg': 'mp3', 'audio/wav': 'wav' }
 
-type Take = { rec: MediaRecorder; stream: MediaStream; chunks: Blob[]; started: number; done: Promise<Blob> }
+type Take = { rec: MediaRecorder; stream: MediaStream; chunks: Blob[]; started: number; done: Promise<Blob>; audio?: AudioContext }
 
 export function useVoiceRecorder(): VoiceRecorder {
   const take = useRef<Take | null>(null)
@@ -25,7 +25,7 @@ export function useVoiceRecorder(): VoiceRecorder {
     return () => clearInterval(timer)
   }, [started])
   // Unmounting mid-take (chat closed) must not leave the microphone on.
-  useEffect(() => () => { take.current?.stream.getTracks().forEach((t) => t.stop()) }, [])
+  useEffect(() => () => { take.current?.stream.getTracks().forEach((t) => t.stop()); take.current?.audio?.close() }, [])
 
   const finish = async (keep: boolean) => {
     const cur = take.current
@@ -35,6 +35,7 @@ export function useVoiceRecorder(): VoiceRecorder {
     if (cur.rec.state !== 'inactive') cur.rec.stop()
     const blob = await cur.done
     cur.stream.getTracks().forEach((t) => t.stop())
+    cur.audio?.close()
     return keep ? blob : null
   }
 
@@ -72,6 +73,25 @@ export function useVoiceRecorder(): VoiceRecorder {
       return { name: `voice.${EXT[type] || 'webm'}`, type, data: await blobToBase64(blob) }
     },
     async cancel() { await finish(false) },
+    async listen(onPiece) {
+      const cur = take.current
+      if (!cur || typeof AudioWorkletNode === 'undefined') return false
+      const audio = new AudioContext()
+      cur.audio = audio
+      try {
+        await audio.audioWorklet.addModule(new URL('dictation-worklet.js', document.baseURI).href)
+        const pcm = new AudioWorkletNode(audio, 'pcm', { numberOfOutputs: 0 })
+        pcm.port.onmessage = (e: MessageEvent<Float32Array>) => onPiece(e.data)
+        audio.createMediaStreamSource(cur.stream).connect(pcm)
+        await audio.resume()
+        return true
+      } catch (e) {
+        console.warn('[agentbox-ui] live audio:', e)
+        audio.close().catch(() => {})
+        cur.audio = undefined
+        return false
+      }
+    },
     // The chunks so far form a playable file (WebM, or fragmented MP4 in WebKit).
     async snapshot(): Promise<Upload | null> {
       const cur = take.current
