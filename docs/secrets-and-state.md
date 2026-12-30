@@ -18,6 +18,8 @@ cannot be recreated.
 | `data/system-bot.json` | Ace's queue, run log, action log, rules, posts' fingerprints, conversations on his posts (ADR 0034) | Ace starts without history and learned rules and conversations (his Hermes memory and skills stay in his profile); old actions can no longer be undone. |
 | `data/system-bot-token` | Ace's token for the board tools (loopback, limited by his autonomy) | A new one is made on the next start. |
 | `data/inbox.json` | inbox history (30 days) | History is empty; open requests come back from Hermes. |
+| `data/people.json` | the people of a box as agentbox described them last, what each has read and wants to hear about (ADR 0053) | Comes back with the next requests; everything is unread again. |
+| `data/cards.json` | who created a card and is in charge of it, who wrote which message, its history (ADR 0053) | Cards belong to nobody and have no history. |
 | `data/media/` | uploaded images and voice messages | Old messages show placeholders. |
 | `.env` | `AGENTBOX_UI_TOKEN` (local login) and your settings | A new token is generated; browsers sign in again. |
 | `app/.env` | app identity (id, name, hosts, team id, EAS id) | Rebuild from `.env.example`; the app id must stay the same. |

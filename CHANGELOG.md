@@ -7,6 +7,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Backend changed.** Several people on one box need the Agentbox version with a team; without one everything stays as it is.
+
+- **Rights on the box.** The backend checks for every request and every live event what the person may do, and shows people
+  limited to projects only those. Cards know who created them and who is in charge, messages who wrote them, approvals who
+  gave them; each card has a history. Read entries and notifications are per person
+  ([ADR 0053](docs/decisions/0053-people-and-rights.md)).
 - **Sign in with mail and password.** The app opens with a sign-in instead of the pairing screen, at Agentbox Cloud or an own
   server; QR code and link stay as a small side way. Invitations open a page to join with an own password, and devices from
   before are asked once whose they are. Needs an Agentbox with members

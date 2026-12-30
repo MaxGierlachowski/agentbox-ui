@@ -66,6 +66,10 @@ export function loadConfig(argv = []) {
   const proxySecret = envValue(process.env, 'AGENTBOX_UI_PROXY_SECRET') ?? envValue(fileEnv, 'AGENTBOX_UI_PROXY_SECRET') ?? '';
   if (auth === 'proxy' && proxySecret.length < 16) throw new Error('AGENTBOX_UI_AUTH=proxy needs AGENTBOX_UI_PROXY_SECRET (at least 16 characters)');
 
+  // A box with people: the proxy names the person of every request with their rights (docs/configuration.md "People").
+  const members = get('AGENTBOX_UI_MEMBERS', 'members', '') === '1';
+  if (members && auth !== 'proxy') throw new Error('AGENTBOX_UI_MEMBERS=1 needs AGENTBOX_UI_AUTH=proxy');
+
   // Unknown modes are reported by the remote itself (status "error"), as before.
   let remote = get('AGENTBOX_UI_REMOTE', 'remote', 'off');
   if (auth === 'proxy' && remote !== 'off') {
@@ -94,6 +98,7 @@ export function loadConfig(argv = []) {
     notifyToken: get('AGENTBOX_UI_NOTIFY_TOKEN', 'notify-token', ''),
     auth,
     proxySecret,
+    members,
     // Loopback only: remote access goes through the iroh gateway, a tunnel or a reverse proxy, never an open port.
     host,
     // URL prefix the browser sees (e.g. /hermes behind a proxy that strips it); '' = served at the root.
