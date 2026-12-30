@@ -98,6 +98,7 @@ jobs:
         working-directory: desktop-app
         env:
           AGENTBOX_UI_SWIFT_XCODE: /Applications/Xcode_26.3.app
+          EXPO_PUBLIC_SIGNIN_SERVER: ${{ vars.SIGNIN_SERVER || 'app.agentbox.mxgi.io' }}
       - name: DMG with the asset name agentbox's installer pins
         run: |
           v=$(node -p "require('./package.json').version")

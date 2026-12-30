@@ -7,6 +7,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **Sign in with mail and password.** The app opens with a sign-in instead of the pairing screen, at Agentbox Cloud or an own
+  server; QR code and link stay as a small side way. Invitations open a page to join with an own password, and devices from
+  before are asked once whose they are. Needs an Agentbox with members
+  ([ADR 0054](docs/decisions/0054-mail-and-password-first.md)).
 - **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
   switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
   other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the

@@ -4,8 +4,11 @@
 //
 // `base` is the path prefix the backend lives under behind a reverse proxy, e.g. /hermes on an agentbox:
 // the pairing call and every later API call then go to {base}/api/…. Without it nothing changes.
+//
+// An invitation to an agentbox is the same link with &invite=<code>&key=<one-time iroh secret key> instead of
+// `pair`: the key reaches nothing but joining, so the box stays closed for everybody else (agentbox ADR 0025).
 
-export type PairingLink = { endpointId: string; relayUrl?: string; relayToken?: string; code?: string; base?: string }
+export type PairingLink = { endpointId: string; relayUrl?: string; relayToken?: string; code?: string; base?: string; invite?: { code: string; key: string } }
 
 /** '/hermes/' → '/hermes'; anything that is not a plain absolute path → ''. */
 export function cleanBasePath(raw: unknown): string {
@@ -26,5 +29,7 @@ export function parsePairingLink(input: string): PairingLink | null {
   const endpointId = (params.get('iroh') || '').toLowerCase()
   if (!/^[0-9a-f]{64}$/.test(endpointId)) return null
   const base = cleanBasePath(params.get('base'))
-  return { endpointId, relayUrl: params.get('relay') || undefined, ...(params.get('rt') ? { relayToken: params.get('rt')! } : {}), code: params.get('pair') || undefined, ...(base ? { base } : {}) }
+  const [invite, key] = [params.get('invite'), params.get('key')?.toLowerCase()]
+  const invited = invite && key && /^[0-9a-f]{64}$/.test(key) ? { invite: { code: invite, key } } : {}
+  return { endpointId, relayUrl: params.get('relay') || undefined, ...(params.get('rt') ? { relayToken: params.get('rt')! } : {}), code: params.get('pair') || undefined, ...(base ? { base } : {}), ...invited }
 }

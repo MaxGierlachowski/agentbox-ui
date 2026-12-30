@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Platform, ScrollView, View } from 'react-native'
+import { ActivityIndicator, Platform, View } from 'react-native'
 import { Redirect, router, useLocalSearchParams } from 'expo-router'
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import * as Clipboard from 'expo-clipboard'
-import { ArrowLeft, ClipboardPaste, Laptop, LifeBuoy, LogIn, PlayCircle, QrCode } from 'lucide-react-native'
+import { ClipboardPaste, Laptop, LifeBuoy, LogIn, PlayCircle, QrCode } from 'lucide-react-native'
 import { parsePairingLink } from '@shared/pairing'
 import { bootstrap, connectLocal, pair, signInHere, startDemo, useStore } from '@/lib/store'
 import { pageConfig, startBuiltInBackend } from '@/lib/connection'
@@ -12,24 +11,24 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { OtherAccounts } from '@/components/settings/AccountsSection'
 import { ACCOUNT_NAME_MAX } from '@/lib/accounts'
-import { BrandTile } from '@/components/BrandTile'
+import { Page, Problem } from '@/components/signin/parts'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
-import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { t } from '@/lib/i18n'
+import { holdInvitation } from '@/lib/join'
 import { haptic } from '@/lib/haptics'
 import { afterConnect } from '@/lib/onboarding'
 import { supportEnabled } from '@/lib/support'
 
 /**
- * Pairing: scan the QR code of `agentbox-ui pair` (or Remote access → Pair device), open the link,
- * or paste it. Deep links hermesui://pair?iroh=…&relay=…&pair=… and https://<ui>/#iroh=… land here.
+ * The side way in: a QR code or link from another device (`agentbox-ui pair`, Settings → Devices), an invitation (goes
+ * on to /join), or a backend on this machine. Deep links hermesui://pair?iroh=…&relay=…&pair=… and https://<ui>/#iroh=…
+ * land here. A page that a backend serves signs in to that one here.
  */
 export default function PairScreen() {
   const params = useLocalSearchParams<{ iroh?: string; relay?: string; rt?: string; pair?: string; link?: string; add?: string }>()
   // From Settings → Accounts: one more next to the open one, which stays signed in.
   const add = !!params.add
-  const insets = useSafeAreaInsets()
   const auth = useStore((s) => s.auth)
   const storeError = useStore((s) => s.error)
   const [link, setLink] = useState('')
@@ -39,7 +38,8 @@ export default function PairScreen() {
 
   const submit = async (value: string) => {
     setError('')
-    if (!parsePairingLink(value)) { setError(t('Das ist kein Kopplungslink (#iroh=…).')); return }
+    if (holdInvitation(value)) { router.replace('/join'); return }
+    if (!parsePairingLink(value)) { setError(t('Das ist kein Link einer Agentbox.')); return }
     setBusy(true)
     try {
       await pair(value, name)
@@ -59,62 +59,40 @@ export default function PairScreen() {
 
   if (auth === 'ok' && !busy && !add && !params.iroh && !params.link) return <Redirect href="/" />
 
+  const here = !!pageConfig && !add
+  const back = () => (router.canGoBack() ? router.back() : router.replace(auth === 'ok' ? '/' : '/signin'))
   return (
-    <SafeAreaView className="flex-1 bg-background">
-      {add && (
-        <Button variant="ghost" size="icon" className="absolute left-2 z-10" style={{ top: insets.top + 8 }} disabled={busy} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityLabel={t('Zurück')} testID="pair-back"><Icon as={ArrowLeft} /></Button>
-      )}
-      <KeyboardAvoider className="flex-1">
-        <ScrollView contentContainerClassName="w-full max-w-[560px] flex-grow justify-center gap-6 self-center p-6" keyboardShouldPersistTaps="handled">
-          <View className="flex-row items-center gap-3">
-            <BrandTile size={48} />
-            <View>
-              <Text className="text-xl font-semibold">Agentbox</Text>
-              <Text className="text-sm text-muted-foreground">{busy ? t('Gerät wird gekoppelt …') : add ? t('Account hinzufügen') : pageConfig ? t('Anmelden') : t('Nicht verbunden')}</Text>
-            </View>
-          </View>
-          {pageConfig && !add && <SignInHere busy={busy} setBusy={setBusy} />}
-          <Text className="text-touch leading-6 text-muted-foreground">
-            {add ? t('Öffne auf der anderen Agentbox Einstellungen → Geräte, kopple ein neues Gerät und scanne den Code oder füge den Link hier ein.') : pageConfig ? t('Oder dieses Gerät mit einem anderen Agentbox-Backend über iroh koppeln: den Kopplungslink (#iroh=…) hier einfügen.') : t('Diese Oberfläche enthält keine Daten. Sie verbindet sich per iroh mit deinem Agentbox-Backend. Starte dort {cmd} (oder Fernzugriff → Gerät koppeln) und scanne den QR-Code – oder füge den Link hier ein.', { cmd: 'agentbox-ui pair' })}
-          </Text>
-          {Platform.OS !== 'web' && (
-            <Button size="lg" onPress={() => router.push('/scan')} disabled={busy}>
-              <Icon as={QrCode} tone="primary-foreground" />
-              <Text>{t('QR-Code scannen')}</Text>
-            </Button>
-          )}
-          <View className="gap-2">
-            {add && <Input value={name} onChangeText={setName} placeholder={t('Name, z. B. Arbeit (optional)')} maxLength={ACCOUNT_NAME_MAX} editable={!busy} accessibilityLabel={t('Name')} testID="pair-name" />}
-            <Input value={link} onChangeText={setLink} placeholder={t('Kopplungslink einfügen')} autoCapitalize="none" autoCorrect={false} editable={!busy} onSubmitEditing={() => submit(link)} />
-            <View className="flex-row gap-2">
-              <Button variant="outline" className="flex-1" disabled={busy} onPress={async () => { const v = await Clipboard.getStringAsync(); setLink(v); if (parsePairingLink(v)) submit(v) }}>
-                <Icon as={ClipboardPaste} size={18} />
-                <Text>{t('Einfügen')}</Text>
-              </Button>
-              <Button variant="secondary" className="flex-1" disabled={busy || !link.trim()} onPress={() => submit(link)}>
-                {busy ? <ActivityIndicator /> : <Text>{t('Verbinden')}</Text>}
-              </Button>
-            </View>
-            {!!(error || storeError) && <Text className="text-sm text-destructive">{error || storeError}</Text>}
-          </View>
-          {Platform.OS === 'web' && !pageConfig && <LocalBackend busy={busy} setBusy={setBusy} name={name} />}
+    <Page
+      title={here ? t('Anmelden') : t('QR-Code oder Link')}
+      text={here ? undefined : t('Hast du eine Einladung bekommen? Dann füge ihren Link hier ein. Oder öffne Agentbox auf einem Gerät, auf dem du schon angemeldet bist: Einstellungen, Geräte, neues Gerät.')}
+      onBack={here || busy ? undefined : back}
+      testID="pair-screen"
+      below={(
+        <View className="items-center gap-3">
           {!add && auth === 'unpaired' && <OtherAccounts />}
-          {!add && <View className="gap-2 border-t border-border pt-5">
-            <Button variant="ghost" disabled={busy} onPress={async () => { await startDemo(); router.replace('/') }} accessibilityHint={t('Zeigt die App mit Beispieldaten, ohne Backend.')}>
-              <Icon as={PlayCircle} size={18} />
-              <Text>{t('Demo ansehen')}</Text>
-            </Button>
-            <Text className="text-center text-xs text-muted-foreground">{t('Ohne eigenes Backend: Beispieldaten, die das Gerät nie verlassen.')}</Text>
-          </View>}
-          {supportEnabled && (
-            <Button variant="ghost" onPress={() => router.push('/support')} testID="pair-support">
-              <Icon as={LifeBuoy} size={18} />
-              <Text>{t('Hilfe beim Verbinden')}</Text>
-            </Button>
-          )}
-        </ScrollView>
-      </KeyboardAvoider>
-    </SafeAreaView>
+          <View className="flex-row flex-wrap justify-center gap-x-1">
+            {here && <Button variant="ghost" size="sm" className="h-11" disabled={busy} onPress={async () => { await startDemo(); router.replace('/') }} testID="signin-demo"><Icon as={PlayCircle} size={16} tone="muted-foreground" /><Text className="text-muted-foreground">{t('Demo ansehen')}</Text></Button>}
+            {supportEnabled && <Button variant="ghost" size="sm" className="h-11" onPress={() => router.push('/support')} testID="pair-support"><Icon as={LifeBuoy} size={16} tone="muted-foreground" /><Text className="text-muted-foreground">{t('Hilfe beim Verbinden')}</Text></Button>}
+          </View>
+        </View>
+      )}
+    >
+      {here && <SignInHere busy={busy} setBusy={setBusy} />}
+      {here && <Text className="text-sm leading-5 text-muted-foreground">{t('Oder öffne hier eine andere Agentbox mit einem Link:')}</Text>}
+      {Platform.OS !== 'web' && (
+        <Button size="lg" className="h-12" onPress={() => router.push('/scan')} disabled={busy}><Icon as={QrCode} tone="primary-foreground" /><Text>{t('QR-Code scannen')}</Text></Button>
+      )}
+      <View className="gap-3">
+        {add && <Input value={name} onChangeText={setName} placeholder={t('Name, z. B. Arbeit (optional)')} maxLength={ACCOUNT_NAME_MAX} editable={!busy} accessibilityLabel={t('Name')} testID="pair-name" />}
+        <Input className="min-h-12 px-3 text-base" value={link} onChangeText={setLink} placeholder={t('Link einfügen')} accessibilityLabel={t('Link')} autoCapitalize="none" autoCorrect={false} editable={!busy} onSubmitEditing={() => submit(link)} testID="pair-link" />
+        {!!(error || storeError) && <Problem>{error || storeError}</Problem>}
+        <View className="flex-row gap-2">
+          <Button variant="outline" className="h-11 flex-1" disabled={busy} onPress={async () => { const v = await Clipboard.getStringAsync(); setLink(v); if (parsePairingLink(v)) submit(v) }}><Icon as={ClipboardPaste} size={18} /><Text>{t('Einfügen')}</Text></Button>
+          <Button className="h-11 flex-1" disabled={busy || !link.trim()} onPress={() => submit(link)} testID="pair-submit">{busy ? <ActivityIndicator /> : <Text>{t('Verbinden')}</Text>}</Button>
+        </View>
+      </View>
+      {Platform.OS === 'web' && !pageConfig && <LocalBackend busy={busy} setBusy={setBusy} name={name} />}
+    </Page>
   )
 }
 
@@ -179,7 +157,7 @@ function LocalBackend({ busy, setBusy, name }: { busy: boolean; setBusy: (b: boo
       <Input value={token} onChangeText={setToken} placeholder="AGENTBOX_UI_TOKEN" secureTextEntry autoCapitalize="none" autoCorrect={false} editable={!busy} onSubmitEditing={submit} />
       <Button variant="secondary" disabled={busy || !url.trim() || !token.trim()} onPress={submit}><Text>{t('Lokal verbinden')}</Text></Button>
       {!!error && <Text className="text-sm text-destructive">{error}</Text>}
-      <Text className="text-xs text-muted-foreground">{t('Direkt über HTTP, ohne iroh. Das Backend muss diese Oberfläche per AGENTBOX_UI_CORS_ORIGINS zulassen; die Desktop-App ist immer zugelassen.')}</Text>
+      <Text className="text-xs text-muted-foreground">{t('Direkt auf diesem Rechner. Das Backend muss diese Oberfläche per AGENTBOX_UI_CORS_ORIGINS zulassen; die Desktop-App ist immer zugelassen.')}</Text>
     </View>
   )
 }

@@ -14,7 +14,8 @@ import { nativeDeviceName } from './device-name'
 
 /** Where the backend is. Native apps only reach it over iroh. */
 /** base: path prefix of the backend behind a reverse proxy (e.g. /hermes on an agentbox), see connection.ts. */
-export type Target = { kind?: 'iroh'; endpointId: string; relayUrl?: string; relayToken?: string; base?: string } | { kind: 'http'; baseUrl: string; token: string } | { kind: 'origin' }
+export type IrohTarget = { kind?: 'iroh'; endpointId: string; relayUrl?: string; relayToken?: string; base?: string }
+export type Target = IrohTarget | { kind: 'http'; baseUrl: string; token: string } | { kind: 'origin' }
 /** Only the web build can be served by a backend (transport.web.ts). */
 export const pageConfig = null as import('./page-config').PageConfig | null
 
@@ -41,6 +42,23 @@ export async function loadAccounts(): Promise<Account[]> {
 export const saveAccounts = (accounts: Account[]) => SecureStore.setItemAsync(ACCOUNTS_KEY, JSON.stringify(accounts))
 
 let openedWith: string | undefined
+/** A relay with an access key has to be named when the endpoint is made. */
+const ownRelay = (t: { relayUrl?: string; relayToken?: string }) => (t.relayToken ? { relayUrl: `${t.relayUrl},n0`, relayToken: t.relayToken } : {})
+
+/** This device's endpoint id: a box lets it in before the first connection (lib/signin.ts). */
+export async function deviceId(): Promise<string> {
+  const saved = await SecureStore.getItemAsync(SECRET_KEY)
+  const { endpointId, secretKey } = await IrohBackend.identity(saved)
+  if (secretKey !== saved) await SecureStore.setItemAsync(SECRET_KEY, secretKey)
+  return endpointId
+}
+
+/** Reaches a box with the one-time key of an invitation instead of this device's own. Ends the open connection; end this one with closeTransport. */
+export async function openWithKey(target: IrohTarget, key: string, timeoutMs: number): Promise<Backend> {
+  await IrohBackend.close()
+  openedWith = undefined
+  return IrohBackend.connect({ endpointId: target.endpointId, relayUrl: target.relayUrl }, { ...ownRelay(target), secretKey: key, timeoutMs, lazy: true })
+}
 
 /** Creates the endpoint (with the stored identity) and dials the gateway. */
 export async function openTransport(target: Target, timeoutMs: number): Promise<Backend> {
@@ -48,11 +66,10 @@ export async function openTransport(target: Target, timeoutMs: number): Promise<
   const gateway = { endpointId: target.endpointId, relayUrl: target.relayUrl }
   const t0 = Date.now()
   const secretKey = await SecureStore.getItemAsync(SECRET_KEY)
-  // A relay with an access key has to be named when the endpoint is made, which happens once: make it anew.
-  const relay = target.relayToken ? { relayUrl: `${target.relayUrl},n0`, relayToken: target.relayToken } : {}
-  if (relay.relayToken !== openedWith) await IrohBackend.close()
-  openedWith = relay.relayToken
-  const b = await IrohBackend.connect(gateway, { ...relay, secretKey, timeoutMs, lazy: true })
+  // The endpoint is made once: with another access key, anew.
+  if (target.relayToken !== openedWith) await IrohBackend.close()
+  openedWith = target.relayToken
+  const b = await IrohBackend.connect(gateway, { ...ownRelay(target), secretKey, timeoutMs, lazy: true })
   const t1 = Date.now()
   if (b.secretKey !== secretKey) await SecureStore.setItemAsync(SECRET_KEY, b.secretKey)
   // Dial now, but don't fail here: requests redial, and the board shows "offline" meanwhile.

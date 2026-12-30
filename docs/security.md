@@ -46,6 +46,13 @@ none of `X-Forwarded-For`, `X-Forwarded-Host`, `Cf-Connecting-Ip`, `Tailscale-Us
   nothing else: give it to scripts and other Hermes profiles that only report into the inbox. Notify
   bodies are limited to 64 KB; links must be `http`/`https`.
 
+### Signing in with a password
+
+The app sends login and password over HTTPS to the server shown on the screen (`src/lib/signin.ts`): no redirects, no
+cookies, nothing stored. The answer names the box; the server has let this device's iroh id in, so a stolen answer is of no
+use to another device. An invitation's one-time key stays in memory and reaches only the joining routes. See
+[ADR 0054](decisions/0054-mail-and-password-first.md).
+
 ### Pairing
 
 ```mermaid
