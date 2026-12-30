@@ -2327,6 +2327,7 @@ const boxHelp = boxHelpers({
     return reply;
   },
 });
+gateway.on('status', (up) => { if (up && boxes) boxHelp.tidy().catch((err) => console.warn(`boxes: ${err.message}`)); });
 const liveBoxes = () => (boxes?.list() || []).filter((b) => b.state === 'active');
 const personsOf = (ids) => ids.map((id) => people.active(id));
 const aceDeps = {

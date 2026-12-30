@@ -18,7 +18,7 @@ concern and everything people see. The danger: a box that belongs to somebody el
   Ace's memory along, a `/` at the start is a command). The one that drafts for a person reads memory, chats and the board;
   its text leaves the box only when somebody sends it.
   The chat of either helper is deleted once it answered (`session.mutate`, operation `delete`): the question and what
-  Ace noted about it would otherwise be in the download of the box.
+  Ace noted about it would otherwise be in the download of the box. What a crash left behind goes at the next start.
 - **What Ace may say alone starts empty.** A person releases a sentence at a time, for one connection. A decision always goes
   to a person, and no answer never counts as a yes.
 - **Whose question it is.** The person in charge of the connection answers, without them whoever may answer for all cards.

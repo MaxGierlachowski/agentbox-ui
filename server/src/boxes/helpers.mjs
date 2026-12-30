@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { PLUGIN_VERSION } from '../ace-consult.mjs';
 import { parseHermesYaml } from '../library/fsutil.mjs';
 import { draftPolicy } from './draft.mjs';
@@ -21,6 +22,7 @@ const TRIES = 4; // the gateway deletes no chat that is still ending
  */
 export function boxHelpers({ gateway, root, served, solo, consult, adopt, ask, name }) {
   const cwd = () => emptyFolder(path.join(root, 'empty-boxes'));
+  const startedAt = Date.now() / 1000;
   let creating = null;
 
   async function soloProfile() {
@@ -51,7 +53,26 @@ export function boxHelpers({ gateway, root, served, solo, consult, adopt, ask, n
     }
   }
 
+  /** Chats of helpers that were at work when this server or the gateway went away. */
+  function leftOver(home) {
+    const file = path.join(home, 'state.db');
+    if (!fs.existsSync(file)) return [];
+    const db = new DatabaseSync(file, { readOnly: true, timeout: 5000 });
+    try {
+      return db.prepare("SELECT id FROM sessions WHERE hidden = 1 AND title LIKE '% · another box · %' AND started_at < ?").all(startedAt).map((s) => s.id);
+    } finally { db.close(); }
+  }
+
   return {
+    async tidy() {
+      for (const { name: profile, home } of [served, solo]) {
+        for (const id of leftOver(home)) {
+          gateway.bindSession(id, profile);
+          await forget(id);
+        }
+      }
+    },
+
     async solo(prompt) {
       await soloProfile();
       const { id } = await gateway.createSession({ title: `${name()} · another box`, hidden: true, toolsets: [], cwd: cwd(), profile: solo.name, timeoutMs: SOLO_MS });
