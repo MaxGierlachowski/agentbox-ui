@@ -8,7 +8,7 @@ import { useNavigation } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { AlarmClock, Archive, ArchiveRestore, ArrowLeft, Check, Columns3, MessagesSquare, Undo2, X } from 'lucide-react-native'
 import { AgentsButton } from '@/components/agents/AgentTree'
-import { COLUMNS, type Column, type FileInfo, type OutgoingMessage, type AgentChip, type QuickChat, type ThreadMessage } from '@shared/types'
+import { COLUMNS, type CardHistory, type Column, type FileInfo, type OutgoingMessage, type AgentChip, type QuickChat, type ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { stripUpdates } from '@shared/item-chat'
 import { threadSummary } from '@shared/quick-chat'
@@ -42,6 +42,11 @@ import { atTime, clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { LabelButton } from '@/components/places/Places'
 import { DetailModeButton } from '@/components/DetailModeButton'
+import { PeopleButton, PeopleLine } from '@/components/people/CardPeople'
+import { Watching } from '@/components/people/Watching'
+import { answersBetween, timeOf } from '@/lib/answers'
+import { useAnswerText, useCardHistory } from '@/lib/card-history'
+import { useCardRights } from '@/lib/me'
 
 function ColumnSheet({ open, onClose, current, onPick }: { open: boolean; onClose: () => void; current: Column; onPick: (c: Column | 'auto') => void }) {
   return (
@@ -70,6 +75,11 @@ function RepliesLine({ n }: { n: number }) {
       <View className="h-px flex-1 bg-border" />
     </View>
   )
+}
+
+/** Who answered an approval or a question, where it was answered. */
+function AnswerLine({ entry }: { entry: CardHistory }) {
+  return <Text className="text-xs text-muted-foreground" testID="answer-line">{useAnswerText(entry)}</Text>
 }
 
 const NO_CHIPS: AgentChip[] = []
@@ -116,6 +126,8 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   const list = useRef<ThreadListHandle>(null)
   const archived = useStore((s) => !!sessionOf(s, sessionId)?.archivedAt)
   const ready = useTransitionDone(embedded)
+  const rights = useCardRights(session)
+  const history = useCardHistory(sessionId, session?.pending?.map((p) => p.promptId).join())
   const chips = session?.agents?.length ? session.agents : NO_CHIPS
   // A post of the system bot (ADR 0034): replies go to it; "continue as a normal chat" sends to Hermes instead.
   const botName = (session as QuickChat | undefined)?.bot?.name ?? null
@@ -138,12 +150,16 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
     // is a reply of the conversation (ADR 0034).
     const first = quick && !hasMoreOlder ? (botName ? 0 : messages.findIndex((m) => m.role === 'user')) : -1
     const replies = first >= 0 ? (botName ? messages.length - 1 : threadSummary(messages).replies) : 0
+    let next = Infinity
     for (let i = messages.length - 1; i >= 0; i--) {
+      const at = timeOf(messages, i)
+      for (const entry of answersBetween(history, at, next)) out.push({ key: `answer-${entry.at}-${entry.action}`, kind: 'answer', entry })
+      next = at
       if (i === first && replies) out.push({ key: 'replies', kind: 'replies', n: replies })
       out.push({ key: rowKey(messages[i]), kind: 'msg', m: messages[i] })
     }
     return out
-  }, [messages, streaming, session?.pending, quick, hasMoreOlder, botName])
+  }, [messages, streaming, session?.pending, quick, hasMoreOlder, botName, history])
 
   // Paging back through a long thread (lib/thread-window.ts).
   const older = useMemo<OlderPages>(() => ({ more: hasMoreOlder, loading: loadingOlder, load: (beforePrepend) => loadOlderMessages(sessionId, beforePrepend) }), [hasMoreOlder, loadingOlder, sessionId])
@@ -223,6 +239,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
                 <Text className="text-xs tabular-nums text-muted-foreground">{clock(session.createdAt)}</Text>
               </View>
             )}
+            {session && <PeopleLine s={session} />}
           </View>
         ) : (
           <View className="flex-1 flex-row items-center gap-2">
@@ -235,12 +252,12 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
         {/* The chat's artifacts (ADR 0044): the files it delivered, from the card's count; hidden at 0. */}
         {(session?.artifacts || 0) > 0 && <View className={embedded ? 'h-8 justify-center' : 'pr-1'}><ArtifactsButton count={session!.artifacts!} desktop={embedded} onPress={() => showArtifacts(sessionId)} /></View>}
         {/* Archive (Chat tab ADR 0026, board ADR 0028); drafts are deleted, not archived. */}
-        {session && !session.id.startsWith('local:') && !session.draft && (
+        {session && rights.change && !session.id.startsWith('local:') && !session.draft && (
           <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={() => archiveCard(sessionId, !archived)} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')} testID="thread-archive" {...({ dataSet: { tip: archived ? t('Wiederherstellen') : t('Archivieren') } } as object)}>
             <Icon as={archived ? ArchiveRestore : Archive} size={embedded ? 16 : 20} />
           </Button>
         )}
-        {session && !session.id.startsWith('local:') && (
+        {session && rights.change && !session.id.startsWith('local:') && (
           <View ref={snoozeButton} collapsable={false}>
             <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={snoozeMenu} accessibilityLabel={t('Snoozen')} testID="thread-snooze" {...({ dataSet: { tip: session.snoozedUntil ? t('Gesnoozt bis {when}', { when: atTime(session.snoozedUntil) }) : t('Snoozen') } } as object)}>
               <Icon as={AlarmClock} size={embedded ? 16 : 20} tone={session.snoozedUntil ? 'primary' : 'foreground'} />
@@ -248,8 +265,9 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
           </View>
         )}
         {/* The card's label (ADR 0038): board chats only, not drafts' local placeholders. */}
-        {!quick && session && !session.id.startsWith('local:') && <LabelButton sessionId={sessionId} labelId={session.label} embedded={embedded} />}
-        {!quick && (
+        {!quick && session && rights.change && !session.id.startsWith('local:') && <LabelButton sessionId={sessionId} labelId={session.label} embedded={embedded} />}
+        {!botName && session && !session.id.startsWith('local:') && <PeopleButton s={session} embedded={embedded} />}
+        {!quick && rights.change && (
           <View ref={columnButton} collapsable={false}>
             <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={columnMenu} accessibilityLabel={t('Spalte')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
           </View>
@@ -282,6 +300,8 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
                       ? <View className="opacity-90"><Markdown text={stripMediaTags(session?.itemChat ? stripUpdates(item.text) : item.text)} /></View>
                       : item.kind === 'replies'
                       ? <RepliesLine n={item.n} />
+                      : item.kind === 'answer'
+                      ? <AnswerLine entry={item.entry} />
                       : <View className="gap-3">{session?.pending.map((p) => <PendingPrompt key={p.promptId} sessionId={sessionId} prompt={p} />)}</View>}
                   footer={session?.initialPrompt && !messages.length ? <Text className="text-center text-sm text-muted-foreground">„{session.initialPrompt}“</Text> : undefined}
                   bottomInset={summary.state === 'hidden' ? 0 : SUMMARY_PILL_SPACE}
@@ -291,11 +311,11 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
               </FileOpenContext.Provider>
             </TransitionReady.Provider>
           )}
-          <SummaryPill state={summary.state} onPress={() => summary.run((text) => submit({ text, images: [], audio: null }))} />
+          {rights.write && <SummaryPill state={summary.state} onPress={() => summary.run((text) => submit({ text, images: [], audio: null }))} />}
         </View>
         <View className="bg-background">
           {session?.limit && !session.pending?.length && <LimitBanner limit={session.limit} className="mx-3 mt-2" />}
-          {!!botName && (
+          {!!botName && rights.write && (
             <View className="flex-row flex-wrap items-center gap-2 px-4 pt-2" testID="bot-reply-target">
               {!!session?.running && (
                 <View className="flex-row items-center gap-1.5" testID="bot-answering">
@@ -311,17 +331,17 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
               </Pressable>}
             </View>
           )}
-          {composerFooter}
-          <Composer
+          {rights.write && composerFooter}
+          {rights.write ? <Composer
             key={`${composerKey || sessionId}:${composerNonce}`}
             draftKey={composerKey || sessionId}
             autoFocus={embedded && !bare}
             // While the bot answers, the composer waits; there is nothing to stop on the user's side.
-            running={botName ? false : session?.running}
+            running={botName || !rights.change ? false : session?.running}
             onStop={() => interrupt(sessionId)}
             onSend={submit}
             placeholder={composerPlaceholder || (botName && !handoff ? t('{name} antworten …', { name: botName }) : undefined)}
-          />
+          /> : <Watching />}
         </View>
       </KeyboardAvoider>
       {!embedded && <ColumnSheet open={sheet} onClose={() => setSheet(false)} current={session?.column || 'new'} onPick={pickColumn} />}

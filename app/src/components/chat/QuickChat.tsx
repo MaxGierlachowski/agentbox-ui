@@ -29,6 +29,10 @@ import { SuggestionPost } from './SuggestionPost'
 import { justSwiped, SwipeRate } from './SwipeRate'
 import { haptic } from '@/lib/haptics'
 import { showThread } from '@/lib/nav'
+import { useCan, useCardRights, useSeveralPeople } from '@/lib/me'
+import { useOtherName, usePerson } from '@/lib/people'
+import { PersonAvatar } from '@/components/people/PersonAvatar'
+import { Watching } from '@/components/people/Watching'
 import { cn } from '@/lib/utils'
 import { shadow } from '@/lib/shadow'
 import { dayLabel, hm, relTime, t } from '@/lib/i18n'
@@ -77,6 +81,10 @@ function ThreadLine({ item }: { item: Item }) {
 }
 
 const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; open: boolean; onImage: (uri: string, source: string) => void }) {
+  const { change } = useCardRights(item)
+  const by = item.message.by ?? item.createdBy
+  const author = usePerson(useSeveralPeople() ? by : null)
+  const other = useOtherName(by)
   const local = item.id.startsWith('local:')
   const archived = !!item.archivedAt
   const snoozed = !!item.snoozedUntil
@@ -95,7 +103,7 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
       className={cn('w-full flex-row gap-3 rounded-lg border border-transparent px-2 py-2 web:transition-colors', open ? 'border-border bg-muted' : 'web:hover:bg-muted/50 active:bg-muted', local && 'opacity-70', (archived || snoozed) && !open && 'opacity-60')}
     >
       {/* Desktop: the row's actions on hover or focus (CSS in PlatformShell.web.tsx; always while archived or snoozed: the way back). */}
-      {D && !local && (
+      {D && !local && change && (
         <View {...({ dataSet: { hkRowAction: archived || snoozed ? 'on' : '' } } as object)} className="absolute right-2 top-1.5 z-10 flex-row rounded-md border border-border bg-popover" style={shadow('sm')}>
           {snoozed && (
             <Button variant="ghost" size="sm" onPress={() => unsnooze(item.id)} testID={`unsnooze-${item.id}`} accessibilityLabel={t('Aufwecken')}>
@@ -115,10 +123,10 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
           </Button>
         </View>
       )}
-      {item.bot ? <BotAvatar name={item.bot.name} size={D ? 36 : 32} /> : <ChatAvatar who="user" size={D ? 36 : 32} />}
+      {item.bot ? <BotAvatar name={item.bot.name} size={D ? 36 : 32} /> : author ? <PersonAvatar person={author} size={D ? 36 : 32} label="" /> : <ChatAvatar who="user" size={D ? 36 : 32} />}
       <View className="min-w-0 flex-1 gap-1" style={{ maxWidth: MEASURE }}>
         <View className="flex-row items-baseline gap-2">
-          <Text className="text-sm font-semibold">{item.bot ? item.bot.name : t('Du')}</Text>
+          <Text className="text-sm font-semibold">{item.bot ? item.bot.name : other ?? t('Du')}</Text>
           {/* The system bot (ADR 0032): marked as such, a question stands out from a report. */}
           {!!item.bot && <Badge variant={(item.bot.involve === 'ask' || item.bot.involve === 'propose') && !item.bot.state ? 'info' : 'muted'} size="sm" testID={`bot-badge-${item.id}`}><Text>{item.bot.involve === 'ask' ? t('Frage') : item.bot.involve === 'propose' ? t('Vorschlag') : item.bot.involve === 'release' ? t('Release') : t('System-Bot')}</Text></Badge>}
           {/* Back from a snooze it sits under another day: then with its own day. */}
@@ -126,12 +134,12 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
           <SnoozeBadge s={item} testID={snoozed ? `snoozed-${item.id}` : `returned-${item.id}`} />
           {archived && <Badge variant="muted" size="sm" testID={`archived-${item.id}`}><Icon as={Archive} size={11} tone="muted-foreground" /><Text>{t('Archiviert')}</Text></Badge>}
           {/* Phone: the way back right on the dimmed row (the desktop has it on the right edge). */}
-          {archived && !D && (
+          {archived && !D && change && (
             <Button variant="ghost" size="sm" className="-my-3 ml-auto" onPress={() => archiveQuick(item.id, false)} testID={`restore-${item.id}`}>
               <Icon as={ArchiveRestore} size={16} tone="muted-foreground" /><Text className="text-dense">{t('Wiederherstellen')}</Text>
             </Button>
           )}
-          {snoozed && !D && (
+          {snoozed && !D && change && (
             <Button variant="ghost" size="sm" className="-my-3 ml-auto" onPress={() => unsnooze(item.id)} testID={`unsnooze-${item.id}`}>
               <Icon as={AlarmClockOff} size={16} tone="muted-foreground" /><Text className="text-dense">{t('Aufwecken')}</Text>
             </Button>
@@ -162,6 +170,7 @@ function DayDivider({ ts }: { ts: number }) {
 const dayOf = (ts: number) => new Date(ts * 1000).toDateString()
 
 function QuickChatRoot() {
+  const create = useCan('cards.create')
   const quick = useStore((s) => s.quick)
   const showArchived = useStore((s) => s.showArchived)
   const showSnoozed = useStore((s) => s.showQuickSnoozed)
@@ -223,7 +232,7 @@ function QuickChatRoot() {
         </View>
         {/* The composer pads itself by 12 px; the rest lines it up with the page (PAGE_PAD). */}
         <View className="bg-background" style={{ paddingHorizontal: pad - 12 }}>
-          <Composer draftKey="quick-chat" placeholder={t('Nachricht an Ace …')} onSend={async (msg) => { if (!(await sendQuick(msg))) return false }} />
+          {create ? <Composer draftKey="quick-chat" placeholder={t('Nachricht an Ace …')} onSend={async (msg) => { if (!(await sendQuick(msg))) return false }} /> : <Watching />}
         </View>
       </KeyboardAvoider>
       <Lightbox uri={lightbox?.uri ?? null} source={lightbox?.source} onClose={() => setLightbox(null)} />

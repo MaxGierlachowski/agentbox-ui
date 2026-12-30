@@ -15,6 +15,8 @@ import { showSettings } from '@/lib/nav'
 import { haptic } from '@/lib/haptics'
 import { tourTarget } from '@/lib/tour'
 import { isWebDesktop as D } from '@/lib/web-input'
+import { useCan, useSeveralPeople } from '@/lib/me'
+import { PersonFilter } from '@/components/people/PersonFilter'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 
@@ -70,6 +72,7 @@ export function LabelPicker({ project, value, onChange }: { project: string; val
 
 /** Thread header: the card's label, changed from a menu (wide) or a sheet (phone). */
 export function LabelButton({ sessionId, labelId, embedded }: { sessionId: string; labelId?: string; embedded: boolean }) {
+  const manage = useCan('projects.manage')
   const labels = useProjectLabels()
   const current = useStore((s) => labelOf(s, labelId))
   const ref = useRef<ComponentRef<typeof View>>(null)
@@ -82,8 +85,7 @@ export function LabelButton({ sessionId, labelId, embedded }: { sessionId: strin
       { id: 'none', text: t('Kein Label'), checked: !labelId },
       '-',
       ...labels.map((l) => ({ id: l.id, text: l.profile ? `${l.name} · ${l.profile}` : l.name, checked: l.id === labelId })),
-      '-',
-      { id: 'manage', text: t('Labels verwalten …') },
+      ...(manage ? ['-' as const, { id: 'manage', text: t('Labels verwalten …') }] : []),
     ]
     ref.current?.measureInWindow((x, y, w, h) => openMenu(items, { x: x + w, y: y + h, align: 'right' }, (id) => (id === 'manage' ? showSettings('projects') : pick(id === 'none' ? null : id))))
   }
@@ -97,22 +99,24 @@ export function LabelButton({ sessionId, labelId, embedded }: { sessionId: strin
           <SheetTitle>{t('Label')}</SheetTitle>
           <SheetItem icon={Tag} label={t('Kein Label')} selected={!labelId} onPress={() => pick(null)} />
           {labels.map((l) => <SheetItem key={l.id} icon={l.profile ? Bot : Tag} label={l.name} hint={l.profile ? t('Bot {name}', { name: l.profile }) : undefined} selected={l.id === labelId} onPress={() => pick(l.id)} testID={`label-sheet-${l.name}`} />)}
-          <View className="my-1 h-px bg-border" />
-          <SheetItem icon={Settings2} label={t('Labels verwalten')} quiet onPress={() => { setSheet(false); showSettings('projects') }} />
+          {manage && <><View className="my-1 h-px bg-border" /><SheetItem icon={Settings2} label={t('Labels verwalten')} quiet onPress={() => { setSheet(false); showSettings('projects') }} /></>}
         </BottomSheet>
       )}
     </View>
   )
 }
 
-/** The board's label filter: one chip per label of the project (OR), and the way to manage them. */
+/** The board's filters: whose cards (several people), one chip per label of the project (OR), and the way to manage them. */
 export function LabelFilterBar({ className, inset = true }: { className?: string; inset?: boolean }) {
   const labels = useProjectLabels()
   const filter = useStore((s) => s.labelFilter)
-  if (!labels.length) return null
+  const several = useSeveralPeople()
+  const manage = useCan('projects.manage')
+  if (!labels.length && !several) return null
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} className={cn('grow-0', className)} contentContainerClassName={cn('items-center gap-1.5', inset ? 'px-4 py-1.5' : 'px-1')} testID="label-filter">
-      <Icon as={Tag} size={14} tone="muted-foreground" />
+      <PersonFilter />
+      {labels.length > 0 && <Icon as={Tag} size={14} tone="muted-foreground" />}
       {labels.map((l) => {
         const on = filter.includes(l.id)
         return (
@@ -133,9 +137,9 @@ export function LabelFilterBar({ className, inset = true }: { className?: string
       })}
       {filter.length > 0 && <Button variant="ghost" size="sm" onPress={() => setPrefs({ labelFilter: [] })} testID="label-filter-clear"><Text className="text-xs text-muted-foreground">{t('Alle')}</Text></Button>}
       {/* 44 px touch target on phones, so it never scrolls out of reach as the last item. */}
-      <Button variant="ghost" size={D ? 'icon-sm' : 'icon'} onPress={() => showSettings('projects')} accessibilityLabel={t('Labels verwalten')} testID="label-filter-manage" {...({ dataSet: { tip: t('Labels verwalten') } } as object)}>
+      {labels.length > 0 && manage && <Button variant="ghost" size={D ? 'icon-sm' : 'icon'} onPress={() => showSettings('projects')} accessibilityLabel={t('Labels verwalten')} testID="label-filter-manage" {...({ dataSet: { tip: t('Labels verwalten') } } as object)}>
         <Icon as={Settings2} size={D ? 14 : 18} tone="muted-foreground" />
-      </Button>
+      </Button>}
     </ScrollView>
   )
 }
@@ -151,6 +155,7 @@ export function ProjectSwitcher({ wide }: { wide: boolean }) {
   const target = (v: ComponentRef<typeof Pressable> | null) => { ref.current = v; tourTarget('project-switcher')(v) }
   const [sheet, setSheet] = useState(false)
   const { height } = useWindowDimensions()
+  const manage = useCan('projects.manage')
   if (!places) return null
   const current = places.projects.find((p) => p.id === project) || places.projects[0]
   const pick = (id: string) => { setSheet(false); haptic('select'); setPrefs({ project: id }) }
@@ -159,8 +164,7 @@ export function ProjectSwitcher({ wide }: { wide: boolean }) {
     const items: MenuItem[] = [
       { id: 'header', text: t('Projekte'), header: true },
       ...places.projects.map((p) => ({ id: p.id, text: projectName(p.name, p.id), checked: p.id === current?.id, detail: foldersText(p) })),
-      '-',
-      { id: 'manage', text: t('Projekte & Labels verwalten …') },
+      ...(manage ? ['-' as const, { id: 'manage', text: t('Projekte & Labels verwalten …') }] : []),
     ]
     ref.current?.measureInWindow((x, y, _w, h) => openMenu(items, { x, y: y + h + 4, width: 280 }, (id) => (id === 'manage' ? showSettings('projects') : pick(id))))
   }
@@ -184,8 +188,7 @@ export function ProjectSwitcher({ wide }: { wide: boolean }) {
           <ScrollView style={{ maxHeight: height * 0.6 }} accessibilityRole="menu">
             {places.projects.map((p) => <SheetItem key={p.id} icon={p.id === current?.id ? Check : FolderKanban} label={projectName(p.name, p.id)} hint={foldersText(p)} selected={p.id === current?.id} onPress={() => pick(p.id)} testID={`project-sheet-${p.name}`} />)}
           </ScrollView>
-          <View className="my-1 h-px bg-border" />
-          <SheetItem icon={Settings2} label={t('Projekte & Labels verwalten')} quiet onPress={() => { setSheet(false); showSettings('projects') }} testID="project-sheet-manage" />
+          {manage && <><View className="my-1 h-px bg-border" /><SheetItem icon={Settings2} label={t('Projekte & Labels verwalten')} quiet onPress={() => { setSheet(false); showSettings('projects') }} testID="project-sheet-manage" /></>}
         </BottomSheet>
       )}
     </View>
