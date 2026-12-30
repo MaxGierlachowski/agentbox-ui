@@ -73,7 +73,7 @@ jobs:
         working-directory: app
       - run: npm run web:export
         working-directory: app
-      - run: npm run test:ui -- --project=${{ matrix.browser }}
+      - run: npm run test:ui -- --project=${{ matrix.browser }} --workers=4
         working-directory: app
       # The release tarball (backend + web app) unpacks and serves / and /hermes/ offline.
       - if: matrix.browser == 'webkit'
@@ -95,5 +95,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/modules/expo-iroh/rust
+          # Pull requests read the cache of main; their own copies would push it out (10 GB per repository).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: rustup show active-toolchain   # installs the pinned toolchain from rust-toolchain.toml
       - run: cargo check --release --lib --locked
