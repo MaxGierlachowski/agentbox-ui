@@ -83,6 +83,12 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const [attachSheet, setAttachSheet] = useState(false)
   const { afterSheet, onDismiss } = useAfterSheet()
   const [busy, setBusy] = useState(false)
+  // Phones: the picker is open or its photos are still being read (seconds for large ones), shown as a tile.
+  const [picking, setPicking] = useState(false)
+  const whilePicking = async (run: () => Promise<void>) => {
+    setPicking(Platform.OS !== 'web')
+    try { await run() } finally { setPicking(false) }
+  }
   const rec = useVoiceRecorder()
   // Live dictation: the words appear in the field while they are spoken (like the Claude apps). Where
   // no speech recognizer works (Firefox, a refused service), the microphone records a voice message.
@@ -109,7 +115,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
   // onSend resolves to false when the message was not delivered (the caller already said why).
   const send = async (audio: Upload | null = null, secs = 0) => {
-    if (busy || (!text.trim() && !images.length && !files.length && !audio)) return
+    if (busy || picking || (!text.trim() && !images.length && !files.length && !audio)) return
     // Sending mid-sentence: what is in the field goes; the recognizer must not refill it afterwards.
     dictation.cancel()
     live.cancel()
@@ -196,16 +202,16 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     }
     if (a.refused.length) toast(t('{name} ist größer als {max} und wurde nicht angehängt', { name: a.refused.join(', '), max: formatBytes(MAX_FILE_BYTES) }), 'error')
   }
-  const attachFiles = async () => {
+  const attachFiles = () => whilePicking(async () => {
     try { addAttached(await pickFiles()) } catch (e) { toast(`${t('Datei nicht verfügbar')}: ${errText(e)}`, 'error') }
-  }
-  const addPhotos = async (source: 'library' | 'camera') => {
+  })
+  const addPhotos = (source: 'library' | 'camera') => whilePicking(async () => {
     try {
       const p = await pickImage(source)
       if (!p) setBlocked('camera')
       else if (p.length) setImages((x) => [...x, ...p].slice(0, 6))
     } catch (e) { toast(`${t('Bild nicht verfügbar')}: ${errText(e)}`, 'error') }
-  }
+  })
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
   useComposerKeys(box, { onSend: () => send(), onAttach: addAttached })
@@ -267,7 +273,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           {filled('bg-foreground', <Icon as={Square} size={12} color={c.background} fill={c.background} />)}
         </Pressable>
       ) : (
-        <Pressable accessibilityRole="button" disabled={!canSend || busy} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy) && 'opacity-40')} accessibilityLabel={t('Senden')}>
+        <Pressable accessibilityRole="button" disabled={!canSend || busy || picking} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy || picking) && 'opacity-40')} accessibilityLabel={t('Senden')}>
           {filled('bg-primary', busy ? <ActivityIndicator size="small" color="#fff" /> : <Icon as={ArrowUp} size={iconSize} tone="primary-foreground" />)}
         </Pressable>
       )}
@@ -278,7 +284,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       <Icon as={X} size={isWebDesktop ? 12 : 14} color={c.background} />
     </Pressable>
   )
-  const thumbs = (images.length > 0 || files.length > 0) && (
+  const thumbs = (images.length > 0 || files.length > 0 || picking) && (
     <ScrollView horizontal contentContainerClassName="gap-2 pt-2 pr-2">
       {images.map((img, i) => (
         <View key={img.uri}>
@@ -299,6 +305,11 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           {remove(t('Datei {name} entfernen', { name: f.upload.name || '' }), () => setFiles((x) => x.filter((y) => y.key !== f.key)))}
         </View>
       ))}
+      {picking && (
+        <View className="items-center justify-center rounded-lg bg-muted" style={{ width: 64, height: 64 }} accessibilityRole="progressbar" accessibilityLabel={t('Lädt …')}>
+          <ActivityIndicator size="small" color={c['muted-foreground']} />
+        </View>
+      )}
     </ScrollView>
   )
   const voiceRow = voice && <VoiceProgress voice={voice} onRetry={() => { const v = voice; setVoice(null); send(v.upload, v.secs) }} onDiscard={() => setVoice(null)} />
