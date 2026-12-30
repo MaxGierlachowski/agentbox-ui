@@ -44,9 +44,10 @@ export function parseCursor(raw) {
  * @param {URLSearchParams} q  limit, before, system=1, days (optional time window, 0 = none)
  * @param {object} ctx  store, systemSources, pinnedIds, excludeIds (never board cards: Chat-tab sessions, ADR 0022),
  *   drafts (already as cards), toCard, isEmptyShell; project + folders: only one project's cards (ADR 0038), the
- *   pinned ones and drafts by their card's `project`, the paged rows by their folder in SQL
+ *   pinned ones and drafts by their card's `project`, the paged rows by their folder in SQL; visible: the cards the
+ *   person may see
  */
-export function sessionPage(q, { store, systemSources, pinnedIds = [], excludeIds = [], drafts = [], toCard, isEmptyShell = () => false, project = null, folders = null, now = Date.now() / 1000 }) {
+export function sessionPage(q, { store, systemSources, pinnedIds = [], excludeIds = [], drafts = [], toCard, isEmptyShell = () => false, project = null, folders = null, visible = () => true, now = Date.now() / 1000 }) {
   const system = q.get('system') === '1';
   const rawLimit = Number(q.get('limit'));
   const limit = q.has('limit') && rawLimit > 0 ? Math.min(Math.floor(rawLimit), MAX_LIMIT) : (q.has('limit') ? DEFAULT_LIMIT : LEGACY_LIMIT);
@@ -55,7 +56,7 @@ export function sessionPage(q, { store, systemSources, pinnedIds = [], excludeId
   const before = parseCursor(q.get('before'));
   if (q.get('before') && !before) throw Object.assign(new Error('invalid cursor'), { status: 400 });
 
-  const keep = (c) => (system || !c.system) && (!project || c.project === project);
+  const keep = (c) => (system || !c.system) && (!project || c.project === project) && visible(c);
   const key = (r) => ({ ts: r.effective_at, id: r.id });
   const newer = (a, b) => a.ts > b.ts || (a.ts === b.ts && a.id > b.id);
   if (excludeIds.length) {

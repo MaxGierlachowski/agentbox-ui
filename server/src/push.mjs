@@ -64,8 +64,9 @@ const isNative = (sub) => sub.kind === 'fcm';
 const hostOf = (sub) => (isNative(sub) ? 'fcm' : new URL(sub.endpoint).host);
 
 export class Push {
-  constructor(dir, { subject, fcmServiceAccount = '', fetch, log = console.log } = {}) {
+  constructor(dir, { subject, fcmServiceAccount = '', fetch, log = console.log, holderOf = (deviceKey) => deviceKey } = {}) {
     this.dir = dir;
+    this.holderOf = holderOf; // whose a device is: with people somebody sees and changes the pushes of all their devices
     this.log = log;
     // Native app (Android): FCM, only with a service account of the app's Firebase project.
     this.fcm = null;
@@ -96,9 +97,11 @@ export class Push {
     fs.renameSync(tmp, this.file);
   }
 
-  /** Subscriptions of one device (without the keys). */
+  #sameHolder(a, b) { return this.holderOf(a) === this.holderOf(b); }
+
+  /** Subscriptions of one device, or of its person (without the keys). */
   forDevice(deviceKey) {
-    return this.subs.filter((s) => s.deviceKey === deviceKey).map(({ endpoint, settings, createdAt, deviceName }) => ({ endpoint, settings, createdAt, deviceName }));
+    return this.subs.filter((s) => this.#sameHolder(s.deviceKey, deviceKey)).map(({ endpoint, settings, createdAt, deviceName }) => ({ endpoint, settings, createdAt, deviceName }));
   }
 
   subscribe(deviceKey, deviceName, subscription, settings) {
@@ -113,7 +116,7 @@ export class Push {
   }
 
   updateSettings(deviceKey, endpoint, settings) {
-    const s = this.subs.find((x) => x.endpoint === endpoint && x.deviceKey === deviceKey);
+    const s = this.subs.find((x) => x.endpoint === endpoint && this.#sameHolder(x.deviceKey, deviceKey));
     if (!s) return null;
     s.settings = cleanSettings(settings, s.settings);
     this.save();
@@ -122,7 +125,7 @@ export class Push {
 
   unsubscribe(deviceKey, endpoint) {
     const before = this.subs.length;
-    this.subs = this.subs.filter((s) => !(s.endpoint === endpoint && s.deviceKey === deviceKey));
+    this.subs = this.subs.filter((s) => !(s.endpoint === endpoint && this.#sameHolder(s.deviceKey, deviceKey)));
     if (this.subs.length !== before) this.save();
   }
 
@@ -152,6 +155,15 @@ export class Push {
     if (this.subs.length !== before) { this.save(); this.log(`push: removed ${before - this.subs.length} subscription(s) of device ${deviceKey}`); }
   }
 
+  /** Somebody left the team: nothing reaches their devices any more. */
+  removeHolder(holder) {
+    const gone = this.subs.filter((s) => this.holderOf(s.deviceKey) === holder);
+    if (!gone.length) return;
+    this.subs = this.subs.filter((s) => !gone.includes(s));
+    this.save();
+    this.log(`push: removed ${gone.length} subscription(s) of ${holder}`);
+  }
+
   /** The UI reports whether it is visible; pushes to that device are skipped meanwhile (if it wants that). */
   setPresence(deviceKey, visible) { this.presence.set(deviceKey, { visible: !!visible, at: Date.now() }); }
   isVisible(deviceKey) {
@@ -162,14 +174,18 @@ export class Push {
   /**
    * ev: { category: 'approval'|'done'|'error'|'automations'|'automationErrors'|'notify'|'plugins'|'systemBot', urgent?, source: 'hermes'|'agent'|'cron'|'webhook'|'notify'|'plugin', title, body, url, tag, badge,
    *       actions?: [{ action, title }] (only offered where notification actions work, i.e. not on Apple) }
+   * evFor(ev, holder): the event for this person, null when it is not for them.
    */
-  async notify(ev, { only = null } = {}) {
+  async notify(ev, { only = null, evFor = (e) => e } = {}) {
     const targets = this.subs.filter((s) => (only ? s.endpoint === only
       : s.settings[ev.category] !== false
         && (ev.source !== 'agent' || s.settings.agents !== false)
         && !(s.settings.skipWhenVisible && this.isVisible(s.deviceKey))
         && !inQuietHours(s.settings)));
-    const results = await Promise.all(targets.map((s) => this.sendOne(s, ev)));
+    const results = await Promise.all(targets.map((s) => {
+      const mine = evFor(ev, this.holderOf(s.deviceKey));
+      return mine && this.sendOne(s, mine);
+    }));
     return results.filter(Boolean).length;
   }
 

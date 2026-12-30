@@ -57,6 +57,7 @@ supersedes it and says so.
 | [0049](0049-several-accounts-on-one-device.md) | Several accounts on one device: a list of backends, one open at a time, a cache space each | Accepted |
 | [0050](0050-ace-suggests-in-the-first-two-weeks.md) | Ace looks at the work for two weeks and suggests apps and skills; he only offers | Accepted |
 | [0051](0051-several-repositories-in-one-project.md) | A project can hold several repositories: join, split, and a note that tells the assistant about all of them | Accepted |
+| [0053](0053-people-and-rights.md) | The people of a box: a right for every route and live event, whose a card is, who did what | Accepted |
 
 ## Adding a record
 

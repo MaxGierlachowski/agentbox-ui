@@ -318,6 +318,13 @@ loaded tool sets stay reduced); an external memory provider of the profile may s
 | Something is installed without the owner | The backend can only read the box (fixed list in `src/box-read.mjs`); installing is the owner's tap in the normal dialog |
 | Somebody does not want to be watched | The first post comes a day before the first look and turns it off; so does Settings → Ace |
 
+## People of a box
+
+With `AGENTBOX_UI_MEMBERS=1` the proxy names the person of every request, and `server/src/access.mjs` decides about every
+route and live event ([ADR 0053](decisions/0053-people-and-rights.md)). A name in a message or a request body never counts.
+Rights limit what people do in the app. Whoever may write to Ace can ask him for things they may not do themselves: he is
+told their limits, and agentbox limits his tools while he works for them. Give the right to write only to people you trust.
+
 ## What is stored where
 
 | Location | Contents | Protection |
