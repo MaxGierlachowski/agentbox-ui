@@ -27,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -49,6 +50,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +69,7 @@ private val Done = Color(0xFF10B981)
 private val Danger = Color(0xFFFF6467)
 
 /**
- * Agentbox while parked (the car blocks this activity while driving): pairing, the chats in full,
+ * Agentbox while parked (the car blocks this activity while driving): signing in, the chats in full,
  * replies by keyboard, and the approvals that the briefing only reads out.
  */
 class SettingsActivity : ComponentActivity() {
@@ -93,12 +96,15 @@ private fun App(initialLink: String) {
   val ctx = LocalContext.current
   var open by remember { mutableStateOf(Vault.target(ctx)) }
   var adding by remember { mutableStateOf(false) }
+  var pairing by remember { mutableStateOf(false) }
   // A pairing link opened in the car adds its box, also next to others.
-  LaunchedEffect(initialLink) { if (Backend.parseLink(initialLink) != null) adding = true }
+  LaunchedEffect(initialLink) { if (Backend.parseLink(initialLink) != null) { adding = true; pairing = true } }
 
   val box = open
   if (box == null || adding) {
-    PairScreen(initialLink, onCancel = if (box == null) null else ({ adding = false })) { open = Vault.target(ctx); adding = false }
+    val done = { open = Vault.target(ctx); adding = false; pairing = false }
+    if (pairing) PairScreen(initialLink, onCancel = { pairing = false; adding = false }, onPaired = done)
+    else SignInScreen(onLink = { pairing = true }, onCancel = if (box == null) null else ({ adding = false }), onDone = done)
   } else {
     key(box) {
       ChatsScreen(
@@ -109,6 +115,65 @@ private fun App(initialLink: String) {
       )
     }
   }
+}
+
+/** Mail and password, as on the phone. A link from another device is the side way. */
+@Composable
+private fun SignInScreen(onLink: () -> Unit, onCancel: (() -> Unit)?, onDone: () -> Unit) {
+  val ctx = LocalContext.current
+  val scope = rememberCoroutineScope()
+  var login by remember { mutableStateOf("") }
+  var password by remember { mutableStateOf("") }
+  var server by remember { mutableStateOf(SignIn.CLOUD) }
+  var boxes by remember { mutableStateOf<List<CloudBox>>(emptyList()) }
+  var busy by remember { mutableStateOf(false) }
+  var error by remember { mutableStateOf<Int?>(null) }
+
+  fun attempt(block: suspend () -> Unit) = scope.launch {
+    busy = true
+    error = null
+    runCatching { block() }.onFailure { error = signInProblem(it) }
+    busy = false
+  }
+  fun signIn() = attempt {
+    val host = SignIn.host(server) ?: throw SignInException("address")
+    boxes = SignIn.signIn(ctx, host, login, password)
+    password = ""
+    if (boxes.isEmpty()) onDone()
+  }
+
+  Column(Modifier.width(900.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    if (boxes.isNotEmpty()) {
+      Title(stringResource(R.string.signin_boxes))
+      boxes.forEach { b ->
+        Action(if (b.ticket == null) stringResource(R.string.signin_box_later, b.name) else "${b.name} · ${b.team}", enabled = !busy && b.ticket != null) { attempt { SignIn.enter(ctx, b); onDone() } }
+      }
+      error?.let { Body(stringResource(it), Danger) }
+      Action(stringResource(R.string.back), enabled = !busy) { boxes = emptyList(); error = null }
+      return@Column
+    }
+    Title(stringResource(R.string.signin_title))
+    OutlinedTextField(login, { login = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.signin_login)) }, textStyle = MaterialTheme.typography.titleLarge, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+    OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.signin_password)) }, textStyle = MaterialTheme.typography.titleLarge, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+    OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.signin_server)) }, textStyle = MaterialTheme.typography.titleLarge, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+    error?.let { Body(stringResource(it), Danger) }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+      Action(stringResource(if (busy) R.string.signing_in else R.string.signin_button), primary = true, enabled = !busy && login.isNotBlank() && password.isNotEmpty()) { signIn() }
+      Action(stringResource(R.string.signin_link), enabled = !busy, onClick = onLink)
+      onCancel?.let { Action(stringResource(R.string.back), enabled = !busy, onClick = it) }
+    }
+  }
+}
+
+private fun signInProblem(e: Throwable) = when ((e as? SignInException)?.reason) {
+  "password" -> R.string.signin_wrong
+  "browser" -> R.string.signin_browser
+  "wait" -> R.string.signin_wait
+  "suspended" -> R.string.signin_suspended
+  "no_box" -> R.string.signin_no_box
+  "address" -> R.string.signin_address
+  "unreachable" -> R.string.offline
+  else -> R.string.signin_failed
 }
 
 @Composable

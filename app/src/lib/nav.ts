@@ -21,7 +21,7 @@ export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?:
 /** Settings' sections; components/settings/sections.tsx groups them. Agentbox Cloud links to them by id. */
 export const SETTINGS_SECTIONS = [
   'overview', 'bot', 'memory', 'automations', 'agents', 'usage', 'ai', 'code', 'apps', 'skills', 'browser',
-  'members', 'roles', 'activity', 'signin', 'profile',
+  'members', 'roles', 'activity', 'boxes', 'signin', 'profile',
   'general', 'accounts', 'board', 'projects', 'notifications', 'devices', 'connection', 'plugins', 'data', 'health', 'about',
 ] as const
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]
@@ -35,7 +35,7 @@ export const isSettingsSection = (s: unknown): s is SettingsSection => SETTINGS_
 export const sectionFromUrl = (s: unknown) => (s === 'cloud' ? 'overview' : isSettingsSection(s) ? s : undefined)
 /** `ext:<plugin>:<section>` → its parts. */
 export const pluginSectionOf = (s: PluginSettingsSection) => { const [, plugin, section] = s.split(':'); return { plugin, section } }
-/** Settings open in the wide layout: a section, one plugin's settings inside Plugins, or one item of a section (a person, a role). */
+/** Settings open in the wide layout: a section, one plugin's settings inside Plugins, or one item of a section (a person, a role, a connected box). */
 export type SettingsNav = { section: SettingsSection; plugin?: string; item?: string }
 const within = (section: SettingsSection, id?: string): SettingsNav => ({ section, ...(id ? { [section === 'plugins' ? 'plugin' : 'item']: id } : {}) })
 type Nav = { pane: Pane; overlay: 'search' | 'new' | null; settings: SettingsNav | null }

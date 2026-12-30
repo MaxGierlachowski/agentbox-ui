@@ -20,7 +20,8 @@ import { upsertAccount, type Account } from './accounts'
 import { webDeviceName } from './device-name'
 
 /** base: path prefix of the backend behind a reverse proxy (e.g. /hermes on an agentbox), see connection.ts. */
-export type Target = { kind?: 'iroh'; endpointId: string; relayUrl?: string; relayToken?: string; base?: string } | { kind: 'http'; baseUrl: string; token: string } | { kind: 'origin' }
+export type IrohTarget = { kind?: 'iroh'; endpointId: string; relayUrl?: string; relayToken?: string; base?: string }
+export type Target = IrohTarget | { kind: 'http'; baseUrl: string; token: string } | { kind: 'origin' }
 
 /** Set when a backend served this page (server/src/page.mjs); null for static copies and in the desktop app. */
 export const pageConfig: PageConfig | null = typeof document === 'undefined' || isDesktop ? null
@@ -211,11 +212,34 @@ export async function openTransport(target: Target, timeoutMs: number): Promise<
     const base = target.baseUrl.replace(/\/$/, '')
     return new HttpBackend(base, target.token, (u, i) => fetch(u, i), 'HTTP · 127.0.0.1', { endpointId: base })
   }
+  // A stable device id: the gateway's allow-list knows this device.
+  return openIroh(target, turn, timeoutMs, { persistIdentity: true })
+}
+
+/** Reaches a box with the one-time key of an invitation instead of this device's own. Ends the open connection; end this one with closeTransport. */
+export async function openWithKey(target: IrohTarget, key: string, timeoutMs: number): Promise<Backend> {
+  const turn = ++opens
+  await closeTransport()
+  return openIroh(target, turn, timeoutMs, { secretKey: key })
+}
+
+/** This device's endpoint id: a box lets it in before the first connection (lib/signin.ts). Making a client connects to no gateway. */
+export async function deviceId(): Promise<string> {
+  if (iroh) return iroh.endpointId
+  const { createIrohFetch } = await loadIrohFetch()
+  const client = await createIrohFetch({ endpointId: '0'.repeat(64), persistIdentity: true, connect: false })
+  await client.close().catch(() => {})
+  return client.endpointId
+}
+
+async function openIroh(target: IrohTarget, turn: number, timeoutMs: number, identity: { persistIdentity: true } | { secretKey: string }): Promise<Backend> {
   const { createIrohFetch } = await loadIrohFetch()
   const client = await createIrohFetch({
     backends: { [IROH_ORIGIN]: target.relayUrl ? { endpointId: target.endpointId, relayUrl: target.relayUrl } : target.endpointId },
     ...(target.relayToken && { relayUrl: [target.relayUrl, 'n0'], relayToken: target.relayToken }),
-    persistIdentity: true, // stable device id: the gateway's allow-list knows this device
+    ...identity,
+    // The first request dials, as on the phone: a gateway that has just let this device in may refuse it once more.
+    connect: false,
     connectTimeout: timeoutMs,
   })
   // Another account was opened meanwhile: two clients with one identity would fight over the relay.

@@ -32,6 +32,14 @@ object Backend {
     }
   }
 
+  val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".trim()
+
+  /** This car's own id: a box lets it in by it. Making the client connects to nothing. */
+  suspend fun deviceId(ctx: Context): String = client(ctx).endpointId()
+
+  /** Throws until the box lets this car in. */
+  suspend fun check(ctx: Context, target: Target) = call(ctx, target, "GET", "/api/sessions?limit=1", null)
+
   suspend fun api(ctx: Context, method: String, path: String, json: JSONObject? = null): JSONObject =
     call(ctx, Vault.target(ctx) ?: throw NotPaired(), method, path, json)
 
@@ -57,7 +65,7 @@ object Backend {
    */
   suspend fun pair(ctx: Context, linkOrId: String, typedCode: String) {
     val (target, code) = parseLink(linkOrId, typedCode) ?: throw IllegalArgumentException()
-    call(ctx, target, "POST", "/api/pair/redeem", JSONObject().put("code", code).put("name", "${Build.MANUFACTURER} ${Build.MODEL}".trim()))
+    call(ctx, target, "POST", "/api/pair/redeem", JSONObject().put("code", code).put("name", deviceName))
     open(ctx, target)
   }
 

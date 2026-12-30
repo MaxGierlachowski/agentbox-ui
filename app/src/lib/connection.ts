@@ -15,12 +15,12 @@ import { MISSING_RIGHT } from '@shared/rights'
 import { withBase } from './base-path'
 import { t } from './i18n'
 import {
-  activeTarget, closeTransport, deviceName, forgetTarget, isTransportError, libraryInfo, loadAccounts, openTransport,
-  pageConfig, rememberTarget, saveAccounts, savedTarget, startBuiltInBackend, type Target,
+  activeTarget, closeTransport, deviceId, deviceName, forgetTarget, isTransportError, libraryInfo, loadAccounts, openTransport, openWithKey,
+  pageConfig, rememberTarget, saveAccounts, savedTarget, startBuiltInBackend, type IrohTarget, type Target,
 } from './transport'
 
 export type { Target }
-export { deviceName, libraryInfo, loadAccounts, pageConfig, saveAccounts, startBuiltInBackend }
+export { deviceId, deviceName, libraryInfo, loadAccounts, pageConfig, saveAccounts, startBuiltInBackend }
 
 export class Unauthorized extends Error {}
 /** No backend connection yet (still connecting, or offline with cached content on screen). */
@@ -89,6 +89,15 @@ export async function connect(target: Target, timeoutMs = 20_000) {
   return backend
 }
 
+/** One request with the one-time key of an invitation, which reaches nothing but joining. No account may be open meanwhile. */
+export async function askWithKey(target: IrohTarget, key: string, path: string, json: unknown) {
+  try {
+    const box = withBase(await openWithKey(target, key, 20_000), cleanBasePath(target.base))
+    const res = await box.fetch(path, { method: 'POST', json, timeoutMs: 30_000 })
+    return { status: res.status, body: JSON.parse((await res.text()) || '{}') as unknown }
+  } finally { await closeTransport().catch(() => {}) }
+}
+
 export const rememberGateway = rememberTarget
 
 /** Forgets the paired backend. The device identity stays (pairing again keeps the same device id). */
@@ -109,12 +118,12 @@ export async function api<T = unknown>(path: string, init: { method?: string; js
   let body: unknown = {}
   try { body = text ? JSON.parse(text) : {} } catch { body = { error: text.slice(0, 200) } }
   if (!res.ok) {
-    const { error, code, json } = body as { error?: string; code?: string; json?: { code?: string; message?: string } } // `json`: an agentbox route (/api/box/…)
+    const { error, code, reason, json } = body as { error?: string; code?: string; /** Signing in. */ reason?: string; json?: { code?: string; message?: string } } // `json`: an agentbox route (/api/box/…)
     if ((code ?? json?.code) === MISSING_RIGHT) {
       missingRight()
       throw new ApiError(t('Das darfst du in diesem Team nicht. Frag, wer das Team verwaltet.'), res.status, MISSING_RIGHT)
     }
-    throw new ApiError(error || json?.message || `HTTP ${res.status}`, res.status, code ?? json?.code)
+    throw new ApiError(error || json?.message || `HTTP ${res.status}`, res.status, code ?? json?.code ?? reason)
   }
   return body as T
 }

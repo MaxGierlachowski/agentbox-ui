@@ -3,11 +3,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { violations } from './axe'
 import APP from '../version.json' with { type: 'json' }
 
-for (const [name, path] of [['board', '/demo'], ['chat tab', '/demo?tab=chat'], ['settings', `/demo?backend=${APP.version}&settings=about`], ['ace settings', '/demo?settings=bot'], ['setup', `/demo?backend=${APP.version}&setup=chat&intro=seen`]]) for (const colorScheme of ['light', 'dark'] as const) {
+for (const [name, path] of [['board', '/demo'], ['chat tab', '/demo?tab=chat'], ['settings', `/demo?backend=${APP.version}&settings=about`], ['ace settings', '/demo?settings=bot'], ['connected boxes', '/demo?backend=1.0.0&team=1&boxes=connected&settings=boxes'], ['setup', `/demo?backend=${APP.version}&setup=chat&intro=seen`], ['sign in', '/signin'], ['link', '/pair']]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`${name}, ${colorScheme}: nothing hidden from screen readers, enough contrast`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
     await page.goto(path)
-    await expect(page.getByTestId(name === 'setup' ? 'step-later' : 'tab-board').first()).toBeVisible()
+    await expect(page.getByTestId(name === 'setup' ? 'step-later' : name === 'sign in' ? 'signin-screen' : name === 'link' ? 'pair-screen' : 'tab-board').first()).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
     expect(await violations(page)).toEqual([])
   })

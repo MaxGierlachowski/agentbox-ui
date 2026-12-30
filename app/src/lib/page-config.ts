@@ -6,7 +6,8 @@
 //     means "served by a backend": the app then talks to that backend on its own origin (cookie auth).
 //     A static copy (GitHub Pages, the desktop app) has none and pairs over iroh or local HTTP.
 //   - The start link: what the URL asks for when the app opens — a pairing link (#iroh=…), a
-//     notification route (#/inbox/…, lib/notify-target.ts) or ?compose=<text> (a new chat, prefilled).
+//     notification route (#/inbox/…, lib/notify-target.ts), the address to sign in at (#server=…) or
+//     ?compose=<text> (a new chat, prefilled).
 
 /** '/hermes/' → '/hermes'; anything that is not a plain absolute path → '' (cleanBasePath of shared/pairing.ts). */
 function cleanBasePath(raw: unknown): string {
@@ -26,8 +27,10 @@ export function parsePageConfig(content: string | null | undefined): PageConfig 
 }
 
 export type StartLink = {
-  /** #iroh=…&relay=…&pair=…[&base=…]: pair with that backend. */
+  /** #iroh=…&relay=…&pair=…[&base=…]: pair with that backend. #box=…&at=…: an invitation from another box. */
   pairLink: string | null
+  /** #server=<host>: sign in there. The domain of a self-hosted agentbox leads here with it. */
+  server: string | null
   /** #/board/<id>, #/inbox/item/<id>, …: open that route once connected. */
   route: string | null
   /** ?compose=<text>: open a new chat with the composer prefilled (nothing is sent). */
@@ -39,10 +42,11 @@ export type StartLink = {
 export function parseStartLink(url: string): StartLink {
   const u = new URL(url)
   const hash = u.hash.slice(1)
-  const pairLink = /(^|&)iroh=[0-9a-fA-F]{64}/.test(hash) ? `#${hash}` : null
+  const pairLink = /(^|&)(iroh|at)=[0-9a-fA-F]{64}/.test(hash) ? `#${hash}` : null
+  const server = (!pairLink && new URLSearchParams(hash).get('server')) || null
   const route = !pairLink && hash.startsWith('/') ? `#${hash}` : null
   const compose = u.searchParams.get('compose')?.trim() || null
   u.searchParams.delete('compose')
   const search = u.searchParams.toString()
-  return { pairLink, route, compose, clean: `${u.pathname}${search ? `?${search}` : ''}${pairLink || route ? '' : u.hash}` }
+  return { pairLink, server, route, compose, clean: `${u.pathname}${search ? `?${search}` : ''}${pairLink || server || route ? '' : u.hash}` }
 }

@@ -90,6 +90,13 @@ const DID: Record<string, [string, string?]> = {
   'pair/redeem': ['hat das Gerät {target} gekoppelt', 'hat ein Gerät gekoppelt'],
   'system/update': ['hat die Box aktualisiert'],
   'system/updateStart': ['hat die Box auf {target} aktualisiert', 'hat die Box aktualisiert'],
+  'boxes/invite': ['hat eine andere Box eingeladen'],
+  'boxes/inviteRevoke': ['hat die Einladung für eine andere Box zurückgezogen'],
+  'boxes/inviteRestore': ['hat die Einladung für eine andere Box wiederhergestellt'],
+  'boxes/accept': ['hat die Einladung von {target} angenommen', 'hat die Einladung einer anderen Box angenommen'],
+  'boxes/confirm': ['hat die Box mit {target} verbunden', 'hat die Box mit einer anderen verbunden'],
+  'boxes/reject': ['hat die Verbindung mit {target} abgelehnt', 'hat die Verbindung mit einer anderen Box abgelehnt'],
+  'boxes/end': ['hat die Box von {target} getrennt', 'hat die Verbindung mit einer anderen Box getrennt'],
   'browser/open': ['hat {target} im Browser der Box geöffnet', 'hat den Browser der Box geöffnet'],
 }
 /** A newer box may log what this app has no words for. */
@@ -98,7 +105,7 @@ const CHANGED: Record<string, string> = {
   writes: 'hat eine Freigabe beantwortet', repos: 'hat Repositories geändert', clis: 'hat Anmeldungen für Code geändert', ssh: 'hat den Schlüssel für Code geändert',
   git: 'hat den Namen für Code geändert', soul: 'hat die Anweisungen für {name} geändert', profiles: 'hat Assistenten geändert', workflows: 'hat Automationen geändert',
   ai: 'hat KI Konten geändert', browser: 'hat den Browser der Box benutzt', devices: 'hat Geräte geändert', system: 'hat die Einstellungen der Box geändert',
-  onboarding: 'hat die Einrichtung geändert', signin: 'hat die Anmeldung von unterwegs geändert',
+  boxes: 'hat die verbundenen Boxen geändert', onboarding: 'hat die Einrichtung geändert', signin: 'hat die Anmeldung von unterwegs geändert',
 }
 export function didText({ action, target }: Pick<ActivityEntry, 'action' | 'target'>, assistant: string) {
   const [withTarget, without] = DID[action] ?? []

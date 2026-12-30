@@ -53,6 +53,9 @@ export class IrohBackend {
 
   static libraryInfo() { return Native.libraryInfo() }
 
+  /** The local endpoint's id and key. Making the endpoint connects to nobody, so the id is known before the first gateway. */
+  static identity(secretKey: string | null) { return Native.create(null, null, secretKey) }
+
   /**
    * Creates (once per process) the local endpoint with `secretKey` (keep it in the keystore; without
    * one a new identity is made) and dials the gateway. Resolves once connected or after `timeoutMs`.

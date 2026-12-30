@@ -1,5 +1,5 @@
 // Settings → Accounts (ADR 0049): the Agentboxes this device is signed in to. A tap switches; adding one opens the
-// pairing screen, renaming and removing only concern this device.
+// sign-in page, renaming and removing only concern this device.
 import { useState } from 'react'
 import { Platform, Pressable, View } from 'react-native'
 import { router } from 'expo-router'
@@ -43,11 +43,11 @@ export function AccountsSection() {
       <SettingsGroup>
         {demo ? (
           <SettingRow label={t('Demo-Modus')} description={t('Beispieldaten, kein Backend')}>
-            <Button variant="outline" size="sm" onPress={async () => { await exitDemo(); router.replace('/pair') }}><Text>{t('Demo beenden und koppeln')}</Text></Button>
+            <Button variant="outline" size="sm" onPress={async () => { await exitDemo(); router.replace('/signin') }}><Text>{t('Demo beenden und anmelden')}</Text></Button>
           </SettingRow>
         ) : (
           <SettingRow label={t('Account hinzufügen')} description={t('Verbinde eine weitere Agentbox. Die anderen Accounts bleiben angemeldet.')}>
-            <Button size="sm" onPress={async () => { if (await mayLeaveAccount()) router.push({ pathname: '/pair', params: { add: '1' } }) }} accessibilityLabel={t('Account hinzufügen')} testID="account-add">
+            <Button size="sm" onPress={async () => { if (await mayLeaveAccount()) router.push({ pathname: '/signin', params: { add: '1' } }) }} accessibilityLabel={t('Account hinzufügen')} testID="account-add">
               <Icon as={Plus} size={16} tone="primary-foreground" /><Text>{t('Hinzufügen')}</Text>
             </Button>
           </SettingRow>
