@@ -6,7 +6,7 @@ import { router } from 'expo-router'
 import { useColorScheme } from 'nativewind'
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import Constants from 'expo-constants'
-import { Bell, Blocks, CircleUserRound, DoorOpen, History, ShieldCheck, Users, BookOpen, Bot, BotMessageSquare, Box, Brain, ChartNoAxesColumn, FolderGit2, FolderKanban, Globe, HardDriveDownload, HeartPulse, Info, LayoutGrid, MonitorSmartphone, Network, Palette, Plug, Repeat, Sparkles, UsersRound, type LucideIcon } from 'lucide-react-native'
+import { Bell, Blocks, CircleUserRound, DoorOpen, History, ShieldCheck, Users, BookOpen, Bot, BotMessageSquare, Box, Brain, ChartNoAxesColumn, FolderGit2, FolderKanban, Globe, HardDriveDownload, HeartPulse, Info, LayoutGrid, Link2, MonitorSmartphone, Network, Palette, Plug, Repeat, Sparkles, UsersRound, type LucideIcon } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
@@ -60,6 +60,8 @@ import { CodeSection } from './work/CodeSection'
 import { SkillsSection } from './work/SkillsSection'
 import { DevicesSection } from './DevicesSection'
 import { ChangelogGroup } from './ChangelogGroup'
+import { BoxesSection } from './boxes/BoxesSection'
+import { BoxPage } from './boxes/BoxPage'
 import { ActivitySection } from './team/ActivitySection'
 import { MembersSection } from './team/MembersSection'
 import { NoAccess } from './team/parts'
@@ -82,6 +84,7 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   members: { label: 'Mitglieder', description: 'Wer deine Agentbox benutzen darf', icon: Users },
   roles: { label: 'Rollen', description: 'Was welche Rolle darf', icon: ShieldCheck },
   activity: { label: 'Aktivität', description: 'Wer was geändert hat', icon: History },
+  boxes: { label: 'Verbundene Boxen', description: 'Boxen, die deine fragen dürfen und die Ace fragen darf', icon: Link2 },
   signin: { label: 'Anmeldung von unterwegs', description: 'Mit Mail und Passwort anmelden, auch außerhalb deines Netzwerks', icon: DoorOpen },
   profile: { label: 'Mein Profil', description: 'Dein Name, deine Anmeldung und deine Geräte', icon: CircleUserRound },
   general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
@@ -128,6 +131,8 @@ const NEEDS: Partial<Record<BuiltinSettingsSection, Right>> = {
 }
 /** The right somebody lacks for a section; without a team nobody lacks one. */
 function missingFor(s: SettingsSection, me: Me | null) {
+  // Whoever answers questions can be in charge of a connected box.
+  if (s === 'boxes') return me && !can(me, 'boxes.connect') && !can(me, 'approvals.answer') ? 'boxes.connect' : undefined
   const right = isPluginSection(s) ? 'plugins.use' : NEEDS[s]
   return me && right && !can(me, right) ? right : undefined
 }
@@ -140,13 +145,14 @@ export function useSettingsSections(): SectionGroup[] {
   const plugins = useStore((st) => st.plugins)
   const onBox = useStore((st) => st.onBox)
   const me = useMe()
+  const boxes = useStore((st) => st.boxes)
   const bot = useBotName()
   const ext = plugins.filter((p) => p.enabled && p.state !== 'off').flatMap((p) => (p.sections || []).map((x) => `ext:${p.id}:${x.id}` as const))
   const groups: SectionGroup[] = [
     { title: bot, sections: ['bot', 'memory', 'automations', 'agents', 'usage'] },
     { title: t('Womit {name} arbeitet', { name: bot }), sections: [...(onBox ? ['ai', 'code', 'apps', 'skills', 'browser'] as const : []), ...ext] },
     // A hosted box is reached through Agentbox Cloud, there is nothing to set up for signing in.
-    { title: t('Team'), sections: me ? ['members', 'roles', 'activity', ...(me.team.cloud ? [] : ['signin'] as const), 'profile'] : [] },
+    { title: t('Team'), sections: [...(me ? ['members', 'roles', 'activity'] as const : []), ...(boxes ? ['boxes'] as const : []), ...(me ? [...(me.team.cloud ? [] : ['signin'] as const), 'profile'] as const : [])] },
     { title: t('Diese App'), sections: ['general', 'accounts', 'board', 'projects', 'notifications', 'devices'] },
     { title: t('Diese Box'), sections: ['connection', 'plugins', ...(onBox ? ['data', 'health'] as const : []), 'about'] },
   ]
@@ -419,8 +425,9 @@ export function SectionContent({ section, item }: { section: SettingsSection; it
   const meta = sectionMeta(section, bot)
   const { connected, waiting } = useConnectedOnce()
   if (waiting && section !== 'connection' && section !== 'accounts') return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
+  const boxes = useStore((s) => s.boxes)
   const missing = missingFor(section, me)
-  if (missing || (!me && TEAM_SECTIONS.includes(section))) {
+  if (missing || (!me && TEAM_SECTIONS.includes(section)) || (!boxes && section === 'boxes')) {
     return (
       <View className="gap-6" testID={`settings-section-${section}`}>
         {D && <SectionHead title={meta.label} description={meta.description} />}
@@ -435,6 +442,7 @@ export function SectionContent({ section, item }: { section: SettingsSection; it
       {section === 'members' && (item ? <PersonPage id={item} /> : <MembersSection />)}
       {section === 'roles' && (item ? <RolePage id={item} /> : <RolesSection />)}
       {section === 'activity' && <ActivitySection />}
+      {section === 'boxes' && (item ? <BoxPage id={item} /> : <BoxesSection />)}
       {section === 'signin' && <SignInSection />}
       {section === 'profile' && <ProfileSection />}
       {section === 'overview' && <Overview />}
