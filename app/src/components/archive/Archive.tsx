@@ -45,8 +45,8 @@ export function ArchivedFilter({ count, compact, chat }: { count: number; compac
 /** Done's header: archives the cards shown there in one call; the toast undoes it (no confirmation). */
 /** … of them those I may archive. */
 export function ArchiveAllButton({ cards: shown, className }: { cards: Session[]; className?: string }) {
-  useMe()
-  const cards = shown.filter(canChangeCard)
+  const me = useMe()
+  const cards = shown.filter((s) => canChangeCard(s, me))
   if (!cards.length) return null
   const label = t('Alle {n} Karten in Done archivieren', { n: cards.length })
   return (

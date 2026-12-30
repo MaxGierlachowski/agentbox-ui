@@ -1,6 +1,7 @@
 // Several people on one box (/demo?backend=…&team=1, &as=admin|member|viewer): who created a card and who is in charge
 // of it, names in chats and on approvals, the filter "Meine", and what somebody without a right does not see.
 import { expect, test, type Page } from '@playwright/test'
+import { selfHosted } from './self-hosted'
 
 const SITE = 'Landingpage-Build reparieren und deployen'
 const RELEASE = 'Release 1.4 vorbereiten'
@@ -118,4 +119,24 @@ test('one person: no names, no circles, no filter', async ({ page }) => {
   await page.goto('/demo?tab=board&backend=99.0.0')
   await expect(card(page, RELEASE)).toBeVisible()
   for (const id of ['person-filter', 'card-person', 'thread-person']) await expect(page.getByTestId(id)).toHaveCount(0)
+})
+
+// The demo knows me from the first frame, a real box says it later: what was drawn before has to follow.
+test('a box that says late who I am: a viewer ends up without a message field', async ({ page }) => {
+  await selfHosted(page)
+  const session = { id: 's1', title: IDEA, column: 'doing', running: true, updatedAt: Date.now() / 1000, createdAt: Date.now() / 1000, createdBy: 'mia', assignee: 'mia', messageCount: 1 }
+  const person = { id: 'jonas', name: 'Jonas', color: 'blue' }
+  let say = () => {}
+  const asked = new Promise<void>((resolve) => { say = resolve })
+  await page.route('**/api/sessions/s1*', (route) => route.fulfill({ json: { session, messages: [], hasMore: false } }))
+  await page.route('**/api/box/members/directory', (route) => route.fulfill({ json: { json: [{ ...person, gone: false }] } }))
+  await page.route('**/api/box/members/me', async (route) => {
+    await asked
+    await route.fulfill({ json: { json: { ...person, role: 'viewer', rights: ['board.view', 'files.view'], projects: null, team: { name: 'Team', people: 2, cloud: null } } } })
+  })
+  await page.goto('/thread/s1')
+  await expect(page.getByPlaceholder('Antworten …')).toBeVisible()
+  say()
+  await expect(visible(page, 'watching')).toBeVisible()
+  await expect(page.getByPlaceholder('Antworten …')).toHaveCount(0)
 })
