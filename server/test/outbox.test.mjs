@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Outbox } from '../src/outbox.mjs';
+import { Outbox, turnRefusal } from '../src/outbox.mjs';
 
 const fakeBoard = () => ({ data: {}, saves: 0, save() { this.saves++; } });
 const QUEUED = JSON.stringify({ _queued_prompt: true });
@@ -86,4 +86,19 @@ test('failed entries stay until retried or dismissed', () => {
   assert.equal(ob.get(e.id).status, 'failed');
   ob.remove(e.id);
   assert.equal(ob.list.length, 0);
+});
+
+test('a refused turn says why, for its own message only', () => {
+  const refusal = turnRefusal({ status: 'error', admission_id: 'a1', text: '⚠️ Hermes is not logged into Nous Portal.', error_surface: { layer: 'auth', code: 'auth_permanent' } });
+  assert.deepEqual(refusal, { admissionId: 'a1', reason: { code: 'auth', text: 'Agentbox is not logged into Nous Portal.' } });
+  assert.equal(turnRefusal({ status: 'complete', admission_id: 'a1', text: 'Hi' }), null);
+  const ob = new Outbox(fakeBoard());
+  const mine = waiting(ob, 's', 'A', { admissionId: 'a1' });
+  const other = waiting(ob, 's', 'B', { admissionId: 'a2' });
+  const failed = (id, seq) => ({ seq, admission_id: id, status: 'terminal', outcome: 'failed' });
+  ob.reconcile('s', [], [failed('a1', 101), failed('a2', 102)], false, 0, refusal);
+  assert.deepEqual(ob.get(mine.id).reason, refusal.reason);
+  assert.equal(ob.get(other.id).reason, undefined);
+  ob.reconcile('s', [], [failed('a1', 101)], false, 0);
+  assert.deepEqual(ob.get(mine.id).reason, refusal.reason, 'it stays after a restart');
 });

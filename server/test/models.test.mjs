@@ -92,17 +92,17 @@ test('GET /api/models answers 503 while the gateway is offline', async () => {
   } finally { await srv.stop(); }
 });
 
-test('model options are read from the gateway with a long timeout', async () => {
+test('model options ask for connected providers only, with a long timeout', async () => {
   const gateway = recordingGateway();
   await gateway.modelOptions();
-  assert.deepEqual(gateway.calls, [{ method: 'model.options', params: {}, timeoutMs: 60000 }]);
+  assert.deepEqual(gateway.calls, [{ method: 'model.options', params: { explicit_only: true }, timeoutMs: 60000 }]);
 });
 
 test('model options send no profile_id (the ticketed socket is bound to the profile; the gateway rejects unknown params)', async () => {
   const gateway = recordingGateway();
   gateway.profileId = '/home/u/.hermes/profiles/work';
   await gateway.modelOptions();
-  assert.deepEqual(gateway.calls, [{ method: 'model.options', params: {}, timeoutMs: 60000 }]);
+  assert.deepEqual(gateway.calls, [{ method: 'model.options', params: { explicit_only: true }, timeoutMs: 60000 }]);
 });
 
 test('one model.options answer serves every picker for 45 s, concurrent calls share it', async () => {

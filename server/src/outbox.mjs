@@ -8,6 +8,7 @@
 // the admission when there is one, and marks the message "lost" when nothing took it over.
 
 import { randomUUID } from 'node:crypto';
+import { productText } from './i18n.mjs';
 import { parseUserMessage } from './user-markers.mjs';
 
 // After a turn ended, Hermes starts the next queued turn and writes leftover corrections within seconds.
@@ -55,8 +56,9 @@ export class Outbox {
    * @param {{ id: number, content: string, display_kind?: string, display_metadata?: string, active?: number }[]} rows  user rows
    * @param {{ seq: number, admission_id: string, status: string, outcome?: string, text?: string }[]} admissions
    * @param {boolean} running  a turn is in flight for this session
+   * @param {{ admissionId: string, reason: { code: string, text: string } } | null} [refusal]  why the last turn failed
    */
-  reconcile(sessionId, rows, admissions, running, now = Date.now()) {
+  reconcile(sessionId, rows, admissions, running, now = Date.now(), refusal = null) {
     let changed = false;
     const set = (e, patch) => {
       for (const [k, v] of Object.entries(patch)) if (e[k] !== v) { e[k] = v; changed = true; }
@@ -93,7 +95,7 @@ export class Outbox {
           continue;
         }
         if (adm.status === 'terminal' && adm.outcome && adm.outcome !== 'completed') {
-          set(e, { status: 'lost', error: adm.outcome });
+          set(e, { status: 'lost', error: adm.outcome, ...(refusal?.admissionId === adm.admission_id ? { reason: refusal.reason } : {}) });
           continue;
         }
       }
@@ -107,6 +109,13 @@ export class Outbox {
     if (changed) this.board.save();
     return changed;
   }
+}
+
+/** Why Hermes refused a turn (a `message.complete` with an error card), or null. */
+export function turnRefusal(p) {
+  if (p?.status !== 'error' || !p.admission_id || !p.error_surface) return null;
+  const text = String(p.error || p.error_surface.message || p.text || '').replace(/^⚠️\s*/, '').trim();
+  return { admissionId: p.admission_id, reason: { code: p.error_surface.layer || 'unknown', text: productText(text).slice(0, 300) } };
 }
 
 export function queuedRow(row) {

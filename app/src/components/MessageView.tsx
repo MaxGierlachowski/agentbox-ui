@@ -20,7 +20,7 @@ import { agentIcon, agentKindLabel } from '@/lib/agents'
 import { BotAvatar, actionText } from './chat/BotPost'
 import { SuggestionPost } from './chat/SuggestionPost'
 import { Button } from '@/components/ui/button'
-import { outboxLabel } from '@/lib/outbox-label'
+import { outboxLabel, outboxReason } from '@/lib/outbox-label'
 import { toolLabel } from '@/lib/tool-label'
 
 // Desktop: hover reveals an assistant message's time (CSS for data-hk-msg / data-hk-ts in PlatformShell.web.tsx).
@@ -209,6 +209,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
   if (m.role === 'user') {
     const o = m.outbox
     const bad = o && (o.status === 'lost' || o.status === 'failed')
+    const reason = o && outboxReason(o)
     const reply = m.meta?.find((x) => x.kind === 'reply')
     const origin = m.meta?.find((x) => x.kind === 'origin')
     // A colleague who shares the box; the owner's own messages carry no name.
@@ -238,6 +239,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
             )}
           </View>
         )}
+        {!!reason && <Text className="mt-1 max-w-[85%] text-right text-meta text-muted-foreground" testID="outbox-reason">{t(reason)}</Text>}
       </View>
     )
   }
