@@ -112,7 +112,7 @@ export class DemoTeam {
     if (route === 'makeKey') this.door.key = { createdAt: at(0) }
     if (route === 'removeKey') this.door.key = null
     const result = (['name', 'unreachable', 'certificate', 'other'] as const).find((x) => this.door.domain?.startsWith(`${x}.`)) ?? 'ok'
-    const json = route === 'checkDoor' ? { result, message: result } : route === 'makeKey' ? { key: '0e'.repeat(32), endpointId: 'd0'.repeat(32), relay: null } : { ...this.door }
+    const json = route === 'checkDoor' ? { result, message: result } : route === 'makeKey' ? { key: '0e'.repeat(32), endpointId: 'd0'.repeat(32), relay: { url: 'https://relay.example.com', token: 'demo-relay-key' } } : { ...this.door }
     return { status: 200, body: { json } }
   }
 
