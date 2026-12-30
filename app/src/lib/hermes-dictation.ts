@@ -14,7 +14,7 @@ import { blobToBase64 } from './upload.web'
 
 export type LivePhase = 'idle' | 'listening' | 'finishing'
 
-const PAUSE_MS = 1000
+const PAUSE_MS = 1500
 const transcribe = async (audio: Upload) => (await api<{ text: string }>('/api/transcribe', { method: 'POST', json: audio, timeoutMs: 120_000 })).text
 const transcribePart = async (part: Float32Array[]) =>
   transcribe({ name: 'voice.wav', type: 'audio/wav', data: await blobToBase64(new Blob([wav(part)], { type: 'audio/wav' })) })
