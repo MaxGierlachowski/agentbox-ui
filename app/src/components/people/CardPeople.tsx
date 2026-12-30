@@ -3,7 +3,7 @@
 // a dialog in the wide layout, mounted once in app/_layout.tsx.
 import { useState, useSyncExternalStore } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
-import { Check, UserRound, UserRoundPlus } from 'lucide-react-native'
+import { Check, ChevronRight, UserRound, UserRoundPlus } from 'lucide-react-native'
 import type { CardHistory, Session } from '@shared/types'
 import { BottomSheet, SheetTitle } from '@/components/ui/bottom-sheet'
 import { Button } from '@/components/ui/button'
@@ -36,15 +36,30 @@ export function PeopleLine({ s }: { s: Session }) {
   return text ? <Text className="pl-4 text-xs text-muted-foreground" numberOfLines={1} testID="thread-people">{text}</Text> : null
 }
 
-/** In the chat's header: opens the panel. */
-export function PeopleButton({ s, embedded }: { s: Session; embedded: boolean }) {
+/** Phone: a line of its own under the chat's header, where a button would leave the title no room. Opens the panel. */
+export function PeopleBar({ s }: { s: Session }) {
+  const several = useSeveralPeople()
+  const assignee = usePerson(several ? s.assignee : null)
+  const text = useCardPeopleText(s) || t('Zuständig und Verlauf')
+  if (!several) return null
+  return (
+    <Pressable onPress={() => openCardPeople(s.id)} accessibilityRole="button" hitSlop={6} className="h-9 flex-row items-center gap-2 border-b border-border px-4 active:bg-accent" testID="thread-person">
+      {assignee ? <PersonAvatar person={assignee} size={18} label="" /> : <Icon as={UserRound} size={16} tone="muted-foreground" />}
+      <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{text}</Text>
+      <Icon as={ChevronRight} size={14} tone="muted-foreground" />
+    </Pressable>
+  )
+}
+
+/** Beside the board, in the chat's header: opens the panel. */
+export function PeopleButton({ s }: { s: Session }) {
   const several = useSeveralPeople()
   const assignee = usePerson(several ? s.assignee : null)
   if (!several) return null
   const label = t('Zuständig und Verlauf')
   return (
-    <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={() => openCardPeople(s.id)} accessibilityLabel={label} testID="thread-person" {...({ dataSet: { tip: label } } as object)}>
-      {assignee ? <PersonAvatar person={assignee} size={embedded ? 20 : 24} label="" /> : <Icon as={UserRound} size={embedded ? 16 : 20} />}
+    <Button variant="ghost" size="icon-sm" onPress={() => openCardPeople(s.id)} accessibilityLabel={label} testID="thread-person" {...({ dataSet: { tip: label } } as object)}>
+      {assignee ? <PersonAvatar person={assignee} size={20} label="" /> : <Icon as={UserRound} size={16} />}
     </Button>
   )
 }

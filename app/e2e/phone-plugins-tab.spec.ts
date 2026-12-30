@@ -60,8 +60,8 @@ test('phone: the More tab opens a sheet; picking a plugin opens it and closes th
 
   // Opened again: the open plugin is the checked row; the scrim closes the sheet without a change.
   await page.getByTestId('tab-more').tap()
-  await expect(sheet.getByTestId('more-sheet-plugin:example')).toHaveAttribute('aria-checked', 'true')
-  await expect(sheet.getByTestId('more-sheet-plugin:mails')).toHaveAttribute('aria-checked', 'false')
+  await expect(sheet.getByTestId('more-sheet-plugin:example')).toHaveAttribute('aria-current', 'true')
+  await expect(sheet.getByTestId('more-sheet-plugin:mails')).not.toHaveAttribute('aria-current', 'true')
   await page.getByTestId('more-sheet-scrim').tap({ position: { x: 195, y: 100 } })
   await expect(sheet).toBeHidden()
   await expect(page.getByTestId('tab-more')).toHaveAttribute('aria-selected', 'true')

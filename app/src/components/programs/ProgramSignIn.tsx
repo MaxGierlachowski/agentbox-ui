@@ -65,7 +65,7 @@ function Question({ name, question, onAnswer }: { name: string; question: NonNul
       {!options.length && <>
         <View className="flex-row items-center gap-2">
           <Input className="min-w-0 flex-1" value={value} onChangeText={setValue} onSubmitEditing={send} secureTextEntry={secret} autoCapitalize="none" autoCorrect={false} autoComplete="off" accessibilityLabel={text} testID="program-answer" />
-          <Button disabled={!value.trim()} onPress={send} testID="program-send"><Text>{t('Weiter')}</Text></Button>
+          <Button disabled={!value.trim()} onPress={send} testID="program-send"><Text>{t('Weiter@@tour')}</Text></Button>
         </View>
         {secret && <Text className="text-xs text-muted-foreground">{t('Geht nur an {name} auf deiner Agentbox und steht in keinem Chat.', { name })}</Text>}
       </>}

@@ -13,7 +13,7 @@ import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { SectionLabel } from '@/components/ui/section-label'
-import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { BottomSheet, menuChoice } from '@/components/ui/bottom-sheet'
 import { openMenu, type MenuItem } from '@/lib/menu'
 import { modelOptions, useStore } from '@/lib/store'
 import { modelName, pickerRows, usableOptions, withLiveModels, type PickerRow } from '@/lib/models'
@@ -118,7 +118,7 @@ export function ModelPicker({ options, value, onChange, wide, withDefault = true
                 disabled={r.kind === 'model' && r.limited}
                 onPress={() => { setSheet(false); onChange(r.value) }}
                 accessibilityRole="menuitem"
-                accessibilityState={{ disabled: r.kind === 'model' && r.limited, checked: value === r.value }}
+                {...menuChoice(value === r.value)}
                 className={cn('min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent', r.kind === 'model' && r.limited && 'opacity-50')}
               >
                 <View className="flex-1">

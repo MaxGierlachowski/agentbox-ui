@@ -44,11 +44,11 @@ const INVENTORY: Record<string, string[]> = {
   accounts: ['Demo'],
   board: ['Zeitraum', 'Cron- und System-Chats zeigen'],
   projects: ['Projekte', 'Labels'],
-  notifications: ['Test-Benachrichtigung', 'Push (Web Push)', 'Automationen: Meldungen', 'Automationen: Fehler', 'Nachrichten von Skripten (notify)', 'Plugins', 'Ace im Chat-Tab'],
+  notifications: ['Test-Benachrichtigung', 'Push (Web Push)', 'Automationen: Meldungen', 'Automationen: Fehler', 'Nachrichten von Skripten', 'Plugins', 'Ace im Chat-Tab'],
   devices: ['Gekoppelte Geräte', 'Koppeln'],
   connection: ['Pfad', 'Backend (Gateway)', 'Dieses Gerät', 'Gekoppelte Geräte', 'Kopplung'],
   plugins: ['Plugin installieren'],
-  about: ['Version', 'Lizenz', 'Laufzeit', 'Einführung', 'Box updaten', 'Automatisch updaten', 'Was ist neu', 'Tastenkürzel'],
+  about: ['Version', 'Lizenz', 'Einführung', 'Box updaten', 'Automatisch updaten', 'Was ist neu', 'Tastenkürzel'],
 }
 test('no setting got lost: every page is in the navigation with all its parts', async ({ page }) => {
   await page.goto(`/demo?backend=${APP.version}&places=1&bot=1&settings=overview`)
