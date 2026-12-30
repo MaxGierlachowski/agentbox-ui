@@ -22,7 +22,7 @@ import { t } from '@/lib/i18n'
  * deep link there opens that and goes home.
  */
 export default function SettingsScreen() {
-  const { section } = useLocalSearchParams<{ section?: string }>()
+  const { section, item } = useLocalSearchParams<{ section?: string; item?: string }>()
   const wide = layoutFor(useWindowDimensions().width) === 'desktop'
   const named = sectionFromUrl(section)
   const sec = named === 'overview' && !wide ? undefined : named // the list is the overview here
@@ -33,7 +33,7 @@ export default function SettingsScreen() {
   const bot = useBotName() // the bot's section shows its name (default "Ace")
   useEffect(() => {
     if (!wide) return
-    showSettings(sec)
+    showSettings(sec, item)
   }, [wide])
   if (wide) return <View className="flex-1 bg-background" />
 
@@ -41,7 +41,7 @@ export default function SettingsScreen() {
     <View className="flex-1 bg-background" testID={sec ? `settings-screen-${sec}` : 'settings-screen'}>
       <ScreenHeader title={sec ? sectionLabel(sec, bot) : t('Einstellungen')} onBack={closeSettings} />
       <ScrollView contentContainerClassName="mx-auto w-full max-w-content gap-6 p-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
-        {sec ? <SectionContent section={sec} /> : (
+        {sec ? <SectionContent section={sec} item={item} /> : (
           <View className="gap-6" testID="settings-sections">
             <BoxHead />
             <OpenSteps />

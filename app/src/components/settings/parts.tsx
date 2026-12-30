@@ -2,16 +2,18 @@
 // description on the left and the control on the right, a read-only value row, and the page head of a
 // section, and a phone screen's header. Desktop is dense (mouse); touch screens get the app's touch sizes and, for wide controls
 // (segments), the control under its label.
-import { Children, Fragment, isValidElement, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowLeft } from 'lucide-react-native'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
+import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { SectionLabel } from '@/components/ui/section-label'
 import { RowLabel } from '@/components/ui/row-label'
+import { toast } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -46,6 +48,34 @@ export function SettingRow({ label, description, children, stack, testID, classN
       </View>
       {children != null && <View className={cn(under ? 'self-stretch' : 'shrink-0 flex-row items-center gap-2')}><RowLabel.Provider value={typeof label === 'string' ? label : undefined}>{children}</RowLabel.Provider></View>}
     </View>
+  )
+}
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+/** A text field that saves on Enter or when it loses focus, and goes back to the saved value on Escape. `optional`: it may be emptied. */
+export function SaveInput({ value, onSave, optional, errorOf = messageOf, className, ...props }: Omit<ComponentProps<typeof Input>, 'value'> & { value: string; onSave: (v: string) => Promise<unknown>; optional?: boolean; errorOf?: (e: unknown) => string }) {
+  const [text, setText] = useState(value)
+  // Enter also takes the focus away: one change is saved once.
+  const saving = useRef<string>(undefined)
+  useEffect(() => setText(value), [value])
+  const save = () => {
+    const v = text.trim()
+    if (v === value || (!v && !optional)) { setText(value); return }
+    if (v === saving.current) return
+    saving.current = v
+    onSave(v).catch((e) => { toast(errorOf(e), 'error'); setText(value) }).finally(() => { saving.current = undefined })
+  }
+  return (
+    <Input
+      value={text}
+      onChangeText={setText}
+      onSubmitEditing={save}
+      onBlur={save}
+      onKeyPress={(e) => { if ((e.nativeEvent as { key?: string }).key === 'Escape') setText(value) }}
+      maxLength={60}
+      className={cn('min-h-9', className)}
+      {...props}
+    />
   )
 }
 

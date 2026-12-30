@@ -20,6 +20,7 @@ export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?:
 /** Settings' sections; components/settings/sections.tsx groups them. Agentbox Cloud links to them by id. */
 export const SETTINGS_SECTIONS = [
   'overview', 'bot', 'memory', 'automations', 'agents', 'usage', 'ai', 'code', 'apps', 'skills', 'browser',
+  'members', 'roles', 'activity', 'signin', 'profile',
   'general', 'accounts', 'board', 'projects', 'notifications', 'devices', 'connection', 'plugins', 'data', 'health', 'about',
 ] as const
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]
@@ -33,8 +34,9 @@ export const isSettingsSection = (s: unknown): s is SettingsSection => SETTINGS_
 export const sectionFromUrl = (s: unknown) => (s === 'cloud' ? 'overview' : isSettingsSection(s) ? s : undefined)
 /** `ext:<plugin>:<section>` → its parts. */
 export const pluginSectionOf = (s: PluginSettingsSection) => { const [, plugin, section] = s.split(':'); return { plugin, section } }
-/** Settings open in the wide layout: a section, or one plugin's settings inside Plugins. */
-export type SettingsNav = { section: SettingsSection; plugin?: string }
+/** Settings open in the wide layout: a section, one plugin's settings inside Plugins, or one item of a section (a person, a role). */
+export type SettingsNav = { section: SettingsSection; plugin?: string; item?: string }
+const within = (section: SettingsSection, id?: string): SettingsNav => ({ section, ...(id ? { [section === 'plugins' ? 'plugin' : 'item']: id } : {}) })
 type Nav = { pane: Pane; overlay: 'search' | 'new' | null; settings: SettingsNav | null }
 
 let nav: Nav = { pane: { kind: 'thread' }, overlay: null, settings: null }
@@ -50,11 +52,14 @@ export const isWide = () => layoutFor(Dimensions.get('window').width) === 'deskt
 
 // On the web the address of the home screen names what is open in Settings (/#settings/<section>), so a reload stays
 // there and the browser's back works (lib/settings-address.ts).
-export const settingsHash = (s: SettingsNav | null) => (s ? `settings/${s.section}${s.plugin ? `/${encodeURIComponent(s.plugin)}` : ''}` : '')
+export const settingsHash = (s: SettingsNav | null) => {
+  const id = s?.plugin ?? s?.item
+  return s ? `settings/${s.section}${id ? `/${encodeURIComponent(id)}` : ''}` : ''
+}
 export function parseSettingsHash(hash: unknown): SettingsNav | null {
-  const [area, section, plugin] = String(hash ?? '').split('/')
+  const [area, section, id] = String(hash ?? '').split('/')
   if (area !== 'settings' || !isSettingsSection(section)) return null
-  return { section, ...(plugin ? { plugin: decodeURIComponent(plugin) } : {}) }
+  return within(section, id && decodeURIComponent(id))
 }
 export const setSettingsNav = (settings: SettingsNav | null) => set({ settings })
 
@@ -132,16 +137,16 @@ export function showArtifactSource(sessionId: string, msgId: number) {
 /**
  * Settings: in the wide layout an area of the home screen under the same header as Board and Inbox
  * (components/desktop/DesktopHome.tsx), on a phone screens on the stack (/settings, /settings?section=…,
- * /settings/plugins/<id>). Without a section the phone shows the list of sections, which is its overview, the desktop the overview.
+ * /settings/plugins/<id>). `id`: a plugin, or the person or role of the section. Without a section the phone shows the list of sections, which is its overview, the desktop the overview.
  */
-export function showSettings(section?: SettingsSection, plugin?: string) {
+export function showSettings(section?: SettingsSection, id?: string) {
   if (isWide()) {
-    set({ settings: { section: section || 'overview', ...(plugin ? { plugin } : {}) }, overlay: null })
+    set({ settings: within(section || 'overview', id), overlay: null })
     toHome()
     return
   }
-  if (plugin) router.push({ pathname: '/settings/plugins/[id]', params: { id: plugin } })
-  else router.push(section && section !== 'overview' ? { pathname: '/settings', params: { section } } : '/settings')
+  if (section === 'plugins' && id) router.push({ pathname: '/settings/plugins/[id]', params: { id } })
+  else router.push(section && section !== 'overview' ? { pathname: '/settings', params: { section, ...(id ? { item: id } : {}) } } : '/settings')
 }
 /** A tab of the home screen (Board, Inbox, …); closes Settings in the wide layout. */
 export function showTab(tab: Parameters<typeof setTab>[0]) {
@@ -150,11 +155,11 @@ export function showTab(tab: Parameters<typeof setTab>[0]) {
 }
 export const showPluginSettings = (id: string) => showSettings('plugins', id)
 
-/** Back in Settings: one plugin's settings → the plugin list, a section → the board (wide) / the previous screen (phone). */
+/** Back in Settings: one plugin, person or role → its section, a section → the board (wide) / the previous screen (phone). */
 export function closeSettings() {
   if (isWide()) {
     const s = nav.settings
-    set({ settings: s?.plugin ? { section: s.section } : null })
+    set({ settings: s?.plugin || s?.item ? { section: s.section } : null })
     return
   }
   if (router.canGoBack()) router.back()

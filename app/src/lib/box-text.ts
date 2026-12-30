@@ -1,6 +1,29 @@
 // The box writes its error messages in English. These are the ones an owner can meet, with their German text;
 // {name} and {n} stand for what differs. A message that is not here is shown as it came.
 const GERMAN: Record<string, string> = {
+  // People, roles and signing in
+  'This person is not in the team.': 'Diese Person ist nicht im Team.',
+  'You cannot change this person.': 'Diese Person kannst du nicht ändern.',
+  'You cannot give rights or projects that you do not have.': 'Du kannst keine Rechte oder Projekte vergeben, die du selbst nicht hast.',
+  'This invitation does not exist.': 'Diese Einladung gibt es nicht mehr.',
+  'This invitation has no mail address.': 'Bei dieser Einladung steht keine Mail Adresse.',
+  'This link does not work any more.': 'Dieser Link geht nicht mehr. Erstelle einen neuen.',
+  'This role does not exist.': 'Diese Rolle gibt es nicht mehr.',
+  'The fixed roles stay as they are.': 'Die festen Rollen bleiben, wie sie sind.',
+  'You cannot change your own role.': 'Deine eigene Rolle kannst du nicht ändern.',
+  'This role cannot be deleted.': 'Diese Rolle kannst du nicht löschen.',
+  'Somebody still has this role. Choose another one for them.': 'Diese Rolle hat noch jemand. Wähle eine andere dafür.',
+  'Somebody else uses this address.': 'Diese Mail Adresse benutzt schon jemand.',
+  'Somebody else uses this username.': 'Diesen Benutzernamen gibt es schon.',
+  'Keep a mail address or a username to sign in with.': 'Du brauchst eine Mail Adresse oder einen Benutzernamen, um dich anzumelden.',
+  'Choose a mail address or a username first.': 'Trag zuerst eine Mail Adresse oder einen Benutzernamen ein.',
+  'Change this address in your Agentbox account.': 'Diese Mail Adresse änderst du in deinem Agentbox Konto.',
+  'Remove this person in the team of Agentbox Cloud.': 'Diese Person kommt aus deinem Agentbox Team. Nimm dort den Zugriff weg.',
+  'This person does not come from the Cloud team.': 'Diese Person kommt nicht aus deinem Agentbox Team.',
+  'On this box the owner of the Cloud team is the owner.': 'Auf dieser Box ist der Besitzer deines Agentbox Teams der Besitzer.',
+  'Choose somebody else.': 'Wähle jemand anderen.',
+  'The current password is wrong': 'Das aktuelle Passwort stimmt nicht.',
+  'Set up a mail server first.': 'Richte zuerst einen Mailserver ein.',
   // Claude account, API keys and model
   '{name} rejected this key. Check that you copied all of it.': '{name} hat diesen Schlüssel abgelehnt. Prüfe, ob du ihn ganz kopiert hast.',
   'The box could not reach {name}. Nothing was saved. Try again.': 'Deine Agentbox hat {name} nicht erreicht. Es wurde nichts gespeichert. Versuch es noch einmal.',

@@ -21,7 +21,7 @@ export function AiSection() {
     loadSetup()
   }
   const nothing = ai.hermes.source === 'none' && !ai.accounts.length && !ai.apiKeys.some((k) => k.set)
-  if (nothing) return <><SetupWidget id="ai" label={t('KI verbinden')} onChange={changed} /><Note>{safe}</Note></>
+  if (nothing) return <><SetupWidget id="ai" start label={t('KI verbinden')} onChange={changed} /><Note>{safe}</Note></>
   return (
     <>
       <ClaudeAccountsGroup ai={ai} onChange={changed} />

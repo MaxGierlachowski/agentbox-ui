@@ -15,10 +15,10 @@ import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingsGroup } from '../parts'
 
 /** Open while the part is not set up, else behind a row; it stays until its owner is through with it. `onChange`: the box
- *  knows something new about the part, also while the widget is still open. */
-export function SetupWidget({ id, label, onChange }: { id: SetupId; label: string; onChange: () => void }) {
+ *  knows something new about the part, also while the widget is still open. `start`: open, whatever the setup last said. */
+export function SetupWidget({ id, label, start, onChange }: { id: SetupId; label: string; start?: boolean; onChange: () => void }) {
   const area = useSetup()?.areas.find((a) => a.id === id)
-  const [open, setOpen] = useState<boolean>()
+  const [open, setOpen] = useState(start)
   useEffect(() => { if (area && open === undefined) setOpen(!area.done) }, [area, open])
   const now = area && JSON.stringify(area)
   const before = useRef(now)
