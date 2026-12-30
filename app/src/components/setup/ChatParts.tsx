@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { Spinner } from '@/components/ui/spinner'
 import { Text } from '@/components/ui/text'
+import { useChatText } from '@/lib/chat-size'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { RISE } from './kit'
@@ -46,12 +47,13 @@ export function Say({ text, live, onDone }: { text: string; live?: boolean; onDo
     })
     return () => { gone = true; clearInterval(timer) }
   }, [text])
+  const chat = useChatText({ leading: 1.6 })
   const typing = shown < words.length
-  return <Text className="text-touch leading-relaxed" aria-hidden={typing} selectable>{words.slice(0, shown).join('').split('**').map((part, i) => (i % 2 ? <Text key={i} className="text-touch font-semibold">{part}</Text> : part))}</Text>
+  return <Text style={chat} aria-hidden={typing} selectable>{words.slice(0, shown).join('').split('**').map((part, i) => (i % 2 ? <Text key={i} className="font-semibold">{part}</Text> : part))}</Text>
 }
 
 export const Mine = ({ text }: { text: string }) => (
-  <View className={cn('max-w-[85%] self-end rounded-2xl rounded-br-md bg-secondary px-4 py-2.5', RISE)}><Text className="text-touch" selectable>{text}</Text></View>
+  <View className={cn('max-w-[85%] self-end rounded-2xl rounded-br-md bg-secondary px-4 py-2.5', RISE)}><Text style={useChatText()} selectable>{text}</Text></View>
 )
 
 /** `short`: the same where the step's name stands above it. */

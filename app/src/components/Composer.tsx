@@ -23,6 +23,7 @@ import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { toast } from '@/lib/store'
 import { isWebDesktop, useComposerKeys, useFollowText } from '@/lib/web-input'
+import { useChatText } from '@/lib/chat-size'
 import { CameraCapture } from './CameraCapture'
 import { withSystemUi } from '@/lib/busy'
 import { PermissionNotice } from './PermissionNotice'
@@ -70,6 +71,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   /** What the field says, for what is offered around it. */
   onText?: (text: string) => void
 }) {
+  const chat = useChatText()
   // Unsent text per chat survives closing and reopening it, and a reload for a new UI build (lib/unsent).
   const [text, setTextState] = useState(initial?.text || (draftKey ? draftText(draftKey) : '') || '')
   const setText = (v: string) => { setTextState(v); if (draftKey) setDraft(draftKey, v) }
@@ -334,7 +336,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             multiline
             {...WEB_ROWS}
             autoFocus={autoFocus}
-            className="max-h-60 min-h-10 bg-transparent px-1.5 py-1.5 text-sm leading-5 text-foreground web:font-sans"
+            className="max-h-60 min-h-10 bg-transparent px-1.5 py-1.5 text-foreground web:font-sans"
+            style={chat}
           />
           <View className="flex-row items-center gap-0.5">
             {attach}
@@ -366,7 +369,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           multiline
           {...WEB_ROWS}
           autoFocus={autoFocus}
-          className="max-h-40 min-h-12 flex-1 py-3 text-touch text-foreground web:font-sans"
+          className="max-h-40 min-h-12 flex-1 py-3 text-foreground web:font-sans"
+          style={{ fontSize: chat.fontSize }}
           textAlignVertical="center"
         />
         {!canSend && camera_}

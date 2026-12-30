@@ -16,6 +16,7 @@ import { showTab, showThread } from '@/lib/nav'
 import { relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
+import { useChatText } from '@/lib/chat-size'
 
 const columnLabel = (c?: string) => COLUMNS.find((x) => x.id === c)?.label || c || ''
 
@@ -49,17 +50,21 @@ export function actionText(a: Pick<BotAction, 'kind' | 'column' | 'title'>) {
 /** Where a long post is cut in the feed (the whole text opens with "Mehr anzeigen"). */
 export const BOT_PREVIEW_CHARS = 280
 const BOT_PREVIEW_LINES = 4
+/** The feed's lines stand further apart on touch screens. */
+export const FEED_LEADING = D ? 1.4 : 1.6
 
 /** The post's text: short ones whole; long ones (or with details) collapsed with "Mehr anzeigen". */
 export function BotMessage({ item }: { item: QuickChat }) {
   const [open, setOpen] = useState(false)
+  const chat = useChatText({ leading: FEED_LEADING })
+  const small = useChatText({ leading: FEED_LEADING, smaller: D ? 2 : 1 })
   const text = item.message.text || ''
   const details = item.bot?.details || ''
   const long = text.length > BOT_PREVIEW_CHARS || text.split('\n').length > BOT_PREVIEW_LINES || !!details
   return (
     <View className="gap-1" testID={`bot-message-${item.id}`}>
-      <Text selectable={D} className={D ? 'text-sm leading-5' : 'text-touch leading-6'} numberOfLines={long && !open ? BOT_PREVIEW_LINES : undefined} testID={`bot-text-${item.id}`}>{text}</Text>
-      {open && !!details && <Text selectable={D} className={cn('text-muted-foreground', D ? 'text-xs leading-5' : 'text-sm leading-6')} testID={`bot-details-${item.id}`}>{details}</Text>}
+      <Text selectable={D} style={chat} numberOfLines={long && !open ? BOT_PREVIEW_LINES : undefined} testID={`bot-text-${item.id}`}>{text}</Text>
+      {open && !!details && <Text selectable={D} className="text-muted-foreground" style={small} testID={`bot-details-${item.id}`}>{details}</Text>}
       {!!item.bot?.heldAt && <Text className="text-label text-muted-foreground" testID={`bot-held-${item.id}`}>{t('Wegen des Tagesbudgets zurückgehalten seit {when}', { when: relTime(item.bot.heldAt / 1000) })}</Text>}
       {long && (
         <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" className="self-start" testID={`bot-more-${item.id}`}>

@@ -298,7 +298,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
                       ? <View testID="thread-highlight" className="-m-1.5 rounded-lg border border-warning/60 bg-warning/10 p-1.5"><MessageView m={item.m} sessionId={sessionId} chips={chips} onImage={openImage} /></View>
                       : <MessageView m={item.m} sessionId={sessionId} chips={chips} onImage={openImage} />
                     : item.kind === 'stream'
-                      ? <View className="opacity-90"><Markdown text={stripMediaTags(session?.itemChat ? stripUpdates(item.text) : item.text)} /></View>
+                      ? <View className="opacity-90"><Markdown chat text={stripMediaTags(session?.itemChat ? stripUpdates(item.text) : item.text)} /></View>
                       : item.kind === 'replies'
                       ? <RepliesLine n={item.n} />
                       : item.kind === 'answer'
