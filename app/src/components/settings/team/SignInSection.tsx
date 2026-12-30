@@ -1,7 +1,7 @@
 // Settings → Team → Signing in from anywhere, on a self-hosted box: the owner's domain that leads to the box, whether
 // it does, how to set that up, and the key of the sign in service for a box nobody can reach from outside.
 import { useState } from 'react'
-import { View } from 'react-native'
+import { Linking, View } from 'react-native'
 import { CircleCheck, Copy, TriangleAlert } from 'lucide-react-native'
 import { DeviceDialog } from '@/components/devices/DeviceDialog'
 import { Text } from '@/components/ui/text'
@@ -21,6 +21,8 @@ import { SettingRow, SettingsGroup } from '../parts'
 import { RelayGroup } from '../RelayGroup'
 import { Waiting } from '../work/SetupWidget'
 import { cleanDomain, GUIDES, guideConfig, isDomain, type Guide } from './door-guide'
+
+const SERVICE_GUIDE = 'https://github.com/MaxGierlachowski/agentbox/blob/main/docs/sign-in-service.md'
 
 const RESULT: Record<DoorResult, { title: string; hint: string }> = {
   ok: { title: 'Alles bereit', hint: 'Gib in der App {domain} als Server ein und melde dich mit Mail und Passwort an.' },
@@ -101,6 +103,13 @@ function KeyLine({ label, value }: { label: string; value: string }) {
   )
 }
 
+/** The settings of the service, ready for the .env file of its guide. */
+const serviceEnv = ({ key, endpointId, relay }: ServiceKey) => [
+  `BOX_ID=${endpointId}`, `BOX_KEY=${key}`,
+  ...(relay ? [`RELAY_URL=${relay.url}`] : []),
+  ...(relay?.token ? [`RELAY_TOKEN=${relay.token}`] : []),
+].join('\n')
+
 function ServiceGroup({ door, onSaved, reload }: { door: Door; onSaved: (door: Door) => void; reload: () => void }) {
   const [made, setMade] = useState<ServiceKey | null>(null)
   const make = async () => {
@@ -122,6 +131,9 @@ function ServiceGroup({ door, onSaved, reload }: { door: Door; onSaved: (door: D
             <Button size="sm" variant="outline" onPress={make} testID="key-make"><Text>{door.key ? t('Neuer Schlüssel') : t('Erstellen')}</Text></Button>
           </View>
         </SettingRow>
+        <View className="px-4 pb-4">
+          <Text className="text-sm text-muted-foreground underline" role="link" onPress={() => Linking.openURL(SERVICE_GUIDE)} testID="service-guide">{t('So richtest du den Dienst ein')}</Text>
+        </View>
       </SettingsGroup>
       <DeviceDialog open={!!made} onClose={() => setMade(null)} title={t('Schlüssel für den Anmeldedienst')} testID="key-dialog">
         <Text className="text-sm">{t('Du siehst den Schlüssel nur jetzt. Trag diese Angaben im Dienst ein.')}</Text>
@@ -130,7 +142,8 @@ function ServiceGroup({ door, onSaved, reload }: { door: Door; onSaved: (door: D
             <KeyLine label={t('Schlüssel')} value={made.key} />
             <KeyLine label={t('Kennung der Box')} value={made.endpointId} />
             {made.relay && <KeyLine label="Relay" value={made.relay.url} />}
-            <Button className="self-start" onPress={() => copyText(made.key)} testID="key-copy"><Icon as={Copy} size={16} tone="primary-foreground" /><Text>{t('Schlüssel kopieren')}</Text></Button>
+            {made.relay?.token && <KeyLine label={t('Zugangsschlüssel des Relays')} value={made.relay.token} />}
+            <Button className="self-start" onPress={() => copyText(serviceEnv(made))} testID="key-copy"><Icon as={Copy} size={16} tone="primary-foreground" /><Text>{t('Für die Datei .env kopieren')}</Text></Button>
           </>
         )}
       </DeviceDialog>
