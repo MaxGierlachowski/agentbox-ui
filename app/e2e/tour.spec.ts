@@ -78,13 +78,23 @@ test('the steps above the cards are as many as the cards', async ({ page }) => {
   await page.goto(`/demo?backend=${APP.version}&setup=1`)
   const left = page.getByTestId('setup-left')
   await expect(left).toHaveText('Noch 4 Schritte, bis Ace fertig eingerichtet ist')
-  for (const n of [3, 2, 1]) {
+  // What a step loads can push the button down in the middle of a click, so wait until it stands still.
+  const dismissFirst = async () => {
     await page.locator('[data-testid^="setup-card-"]').first().click()
-    await page.getByTestId('setup-dismiss').click()
+    const button = page.getByTestId('setup-dismiss')
+    const top = async () => (await button.boundingBox())?.y
+    await expect(async () => {
+      const before = await top()
+      await page.waitForTimeout(300)
+      expect(await top()).toBe(before)
+    }).toPass()
+    await button.click()
+  }
+  for (const n of [3, 2, 1]) {
+    await dismissFirst()
     await expect(left).toHaveText(n === 1 ? 'Noch 1 Schritt, bis Ace fertig eingerichtet ist' : `Noch ${n} Schritte, bis Ace fertig eingerichtet ist`)
   }
-  await page.locator('[data-testid^="setup-card-"]').first().click()
-  await page.getByTestId('setup-dismiss').click()
+  await dismissFirst()
   await expect(left).toHaveCount(0)
 })
 
