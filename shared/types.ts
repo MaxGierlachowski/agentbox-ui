@@ -275,7 +275,7 @@ export type Attachment = { kind: 'image'; url: string } | { kind: 'audio'; url: 
 
 // Sent while Hermes works, not in the transcript yet: sending → queued (Hermes' FIFO, next turn) → started →
 // gone once it is in the transcript; lost / failed → send again. id null = queued from another client.
-export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | 'queued' | 'started' | 'lost' | 'failed' | 'unknown'; mode?: string; error?: string }
+export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | 'queued' | 'started' | 'lost' | 'failed' | 'unknown'; mode?: string; error?: string; /** Why the turn was refused; `code` is the layer (auth, provider, …). */ reason?: { code: string; text: string } }
 
 /** One agent a notice in a chat is about (server/src/user-markers.mjs). */
 export type AgentNotice = { title: string; state: 'finished' | 'error' | 'limit' | 'canceled' | 'permission' | 'closed' | 'update'; detail?: string }

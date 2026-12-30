@@ -4,7 +4,7 @@
 // MessageView must not keep claiming "wird im laufenden Schritt gelesen" for a message that never arrived.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { outboxLabel, STEERED_LABEL, OUTBOX_LABEL } from '../src/lib/outbox-label.ts'
+import { outboxLabel, outboxReason, NOT_CONNECTED, STEERED_LABEL, OUTBOX_LABEL } from '../src/lib/outbox-label.ts'
 
 test('steered + still in flight: the steered label', () => {
   assert.equal(outboxLabel({ mode: 'steered', status: 'waiting' }), STEERED_LABEL)
@@ -28,4 +28,11 @@ test('an unknown non-steered status falls back to the raw status string', () => 
 test('a steer that timed out server-side (status "unknown"): a neutral label, not the steered or lost one', () => {
   assert.equal(outboxLabel({ mode: null, status: 'unknown' }), OUTBOX_LABEL.unknown)
   assert.notEqual(outboxLabel({ mode: null, status: 'unknown' }), STEERED_LABEL)
+})
+
+test('the reason of a message that was not worked on', () => {
+  assert.equal(outboxReason({ status: 'lost', reason: { code: 'auth', text: 'not logged in' } }), NOT_CONNECTED)
+  assert.equal(outboxReason({ status: 'lost', reason: { code: 'provider', text: 'Model not found' } }), 'Model not found')
+  assert.equal(outboxReason({ status: 'lost' }), null)
+  assert.equal(outboxReason({ status: 'waiting', reason: { code: 'auth', text: 'x' } }), null)
 })

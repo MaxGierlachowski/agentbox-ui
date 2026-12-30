@@ -19,7 +19,7 @@ import { CARD_RADIUS, CARD_SHELL, CardShell } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty'
 import { Notice } from '@/components/ui/notice'
 import { TabBar, gridColumns, pageFor, usePage } from '@/components/ui/page'
-import { BottomSheet, SheetItem, SheetTitle } from '@/components/ui/bottom-sheet'
+import { BottomSheet, SheetItem, SheetTitle, useAfterSheet } from '@/components/ui/bottom-sheet'
 import { Chip } from '@/components/library/parts'
 import { FilePreview } from '@/components/files/FilePreview'
 import { fileIcon } from '@/components/files/FileChip'
@@ -166,6 +166,7 @@ export function ArtifactsView({ session, embedded, wide, title, onBack, onWide, 
   const [scope, setScope] = useState<ArtifactScope>('delivered')
   const [preview, setPreview] = useState<string | null>(null)
   const [sheet, setSheet] = useState<Artifact | null>(null)
+  const { afterSheet, onDismiss } = useAfterSheet()
   const data = useArtifacts({ session, q, kind, scope })
   const list = useRef<FlatList<Artifact>>(null)
 
@@ -341,13 +342,13 @@ export function ArtifactsView({ session, embedded, wide, title, onBack, onWide, 
         nav={current ? { index: at, total: previewable.length, onPrev: () => setPreview(previewable[at - 1]?.id ?? preview), onNext: () => setPreview(previewable[at + 1]?.id ?? preview) } : undefined}
         onSource={current?.chats[0] ? () => source(current.chats[0]) : undefined}
       />
-      <BottomSheet open={!!sheet} onClose={() => setSheet(null)}>
+      <BottomSheet open={!!sheet} onClose={() => setSheet(null)} onDismiss={onDismiss}>
         {sheet && (
           <View testID="artifact-sheet">
             <SheetTitle>{sheet.name}</SheetTitle>
-            {sheet.file && <SheetItem icon={Eye} label={t('Vorschau')} onPress={() => { const a = sheet; setSheet(null); open(a) }} />}
+            {sheet.file && <SheetItem icon={Eye} label={t('Vorschau')} onPress={() => { const a = sheet; setSheet(null); afterSheet(() => open(a)) }} />}
             {sheet.chats[0] && <SheetItem icon={MessageSquareText} label={t('Im Chat öffnen')} hint={sheet.chats[0].title} onPress={() => { const c = sheet.chats[0]; setSheet(null); source(c) }} />}
-            {sheet.file && <SheetItem icon={Download} label={t('Herunterladen')} onPress={() => { const a = sheet; setSheet(null); download(a) }} />}
+            {sheet.file && <SheetItem icon={Download} label={t('Herunterladen')} onPress={() => { const a = sheet; setSheet(null); afterSheet(() => download(a)) }} />}
             <SheetItem icon={Copy} label={t('Pfad kopieren')} hint={sheet.path} onPress={() => { copyText(sheet.path); setSheet(null) }} />
           </View>
         )}
