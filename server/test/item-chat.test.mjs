@@ -111,6 +111,7 @@ test('first message: a hidden session for the item, the context goes along, the 
   assert.ok(sid);
   const create = gw.calls.filter((c) => c.method === 'session.create').at(-1);
   assert.equal(create.params.hidden, true);
+  assert.equal(create.params.title, undefined, 'a title could bring back an old session');
   const sent = gw.submitted().at(-1);
   assert.equal(sent.session_id, sid);
   assert.match(sent.text, /^Please help\n\n<<<agentbox-context\nCONTEXT of n1 first=true input=\{"draft":\{"to":"a@example.com"\}\}\nagentbox-context>>>$/);

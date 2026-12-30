@@ -43,6 +43,19 @@ test('a session of another profile: every call about it names that profile', asy
   } finally { close(g); await gw.close(); }
 });
 
+test('two sessions with one title never share a conversation: Hermes answers a known title with that session', async () => {
+  const { gw, connect } = await rig();
+  const g = await connect();
+  try {
+    const long = 'x'.repeat(100);
+    for (const title of ['Ace · rule check', 'Ace · rule check', long, long]) await g.createSession({ title, hidden: true });
+    const titles = gw.calls.filter((c) => c.method === 'session.create').map((c) => c.params.title);
+    assert.equal(new Set(titles).size, 4);
+    assert.match(titles[0], /^Ace · rule check · /);
+    assert.ok(titles.every((t) => t.length <= 100), 'Hermes takes 100 characters');
+  } finally { close(g); await gw.close(); }
+});
+
 test('without the profile Hermes refuses with permission_denied (4001); a client after a restart finds it via profileOf', async () => {
   const { gw, connect } = await rig();
   const first = await connect();
