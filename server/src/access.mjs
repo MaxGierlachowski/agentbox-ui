@@ -11,6 +11,7 @@
 import { allows, can, mayAnswer, mayChangeCard, seesProject } from '../../shared/rights.ts';
 
 const ACE = { any: ['ace.manage', 'ai.manage'] };
+const RELEASE = { any: ['approvals.answer', 'boxes.connect'] };
 export const ROUTES = [
   // for everybody in the team
   ['GET', '/api/health', 'everyone'],
@@ -70,6 +71,19 @@ export const ROUTES = [
   ['POST', '/api/inbox/dismiss', 'board.view'], // each entry on its own, in the route: cards.own, or it is for this person alone
   ['POST', '/api/inbox/:x/ask-again', 'approvals.answer', 'answer'],
   ['POST', '/api/notify', 'automations.manage'],
+
+  // connected boxes (ADR 0055). Whose question it is, and who is in charge of the connection: in the routes.
+  ['GET', '/api/boxes', 'board.view'],
+  ['GET', '/api/boxes/:x/questions', 'board.view'],
+  ['POST', '/api/boxes/:x/questions', 'cards.write'],
+  ['GET', '/api/boxes/questions/:x', 'board.view'],
+  ['POST', '/api/boxes/questions/:x/messages', 'cards.write'],
+  ['POST', '/api/boxes/questions/:x/answer', 'approvals.answer'],
+  ['POST', '/api/boxes/questions/:x/cancel', 'cards.write'],
+  ['GET', '/api/boxes/:x/released', RELEASE],
+  ['POST', '/api/boxes/:x/released', RELEASE],
+  ['PATCH', '/api/boxes/:x/released/:x', RELEASE],
+  ['DELETE', '/api/boxes/:x/released/:x', RELEASE],
 
   // files
   ['GET', '/api/artifacts', 'files.view'],
@@ -195,7 +209,7 @@ export const ROUTES = [
 export const OPEN_ROUTES = [
   ['POST', '/api/login'], ['POST', '/api/pair/redeem'], // off behind a proxy
   ['GET', '/api/plugins/:x/oauth/callback'], // a one-time state
-  ['POST', '/api/internal/members'], ['POST', '/api/internal/signin'], ['GET', '/api/internal/asking'], // the proxy secret, on this machine only
+  ['POST', '/api/internal/members'], ['POST', '/api/internal/signin'], ['GET', '/api/internal/asking'], ['POST', '/api/internal/boxes'], // the proxy secret, on this machine only
 ];
 
 const compile = (path) => new RegExp(`^${path.replace(/:(\w+)/g, (_, name) => (name === 'x' ? '[^/]+' : '([^/]+)'))}$`);
@@ -250,6 +264,6 @@ export const EVENTS = {
   gateway: 'everyone', remote: 'everyone', plugins: 'everyone', reload: 'id',
   session: 'id', quick: 'id', message: 'id', delta: 'id', removed: 'board.view', agents: 'board.view',
   'item-chat': 'plugins.use', plugin: 'plugins.use', library: 'apps.manage',
-  places: 'own', artifacts: 'own', inbox: 'own', 'inbox-item': 'own', 'inbox-read': 'own', 'inbox-dismiss': 'board.view', 'board-archive': 'own',
+  places: 'own', artifacts: 'own', inbox: 'own', 'inbox-item': 'own', 'inbox-read': 'own', 'inbox-dismiss': 'board.view', 'board-archive': 'own', boxes: 'own',
   pairing: 'nobody', devices: 'nobody',
 };

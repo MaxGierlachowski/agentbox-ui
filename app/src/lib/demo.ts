@@ -19,6 +19,7 @@ import { DemoPlaces } from './demo-places'
 import { DemoDevices } from './demo-devices'
 import { DemoBox } from './demo-box'
 import { DemoBoxSettings } from './demo-box-settings'
+import { DemoBoxes } from './demo-boxes'
 import { DemoTeam } from './demo-team'
 import { DemoPeople } from './demo-people'
 import { pageOf } from './thread-window'
@@ -559,6 +560,8 @@ export class DemoBackend implements Backend {
   /** The people of the box with ?team=…; null: a box from before the team. */
   readonly team: DemoTeam | null = null
   private people: DemoPeople | null = null
+  /** Connected boxes with ?boxes=…; null: a box that has them switched off. */
+  private boxes: DemoBoxes | null = null
   constructor(opts: { longThread?: number; board?: number; perf?: boolean; limits?: boolean; plugins?: boolean; enable?: string[]; quick?: boolean; models?: boolean; oauth?: string; snooze?: boolean; places?: boolean; bot?: boolean; botPaused?: boolean; botSuggest?: boolean; botHeld?: boolean; botHelper?: boolean; backend?: string; variants?: Record<string, string> } = {}) {
     this.devices = new DemoDevices((event, data) => this.emit(event, data), opts.variants?.devices)
     this.data = build()
@@ -566,6 +569,7 @@ export class DemoBackend implements Backend {
     this.boxVariant = opts.variants?.update
     this.box = new DemoBox(opts.variants?.setup)
     if (opts.variants?.team) this.team = new DemoTeam(opts.variants.as, opts.variants.team === 'cloud')
+    if (opts.variants?.boxes) this.boxes = new DemoBoxes(opts.variants.boxes, () => this.team?.actor() ?? null, (event) => this.emit('boxes', event), (ms, fn) => this.later(ms, fn))
     this.models = opts.models !== false
     if (opts.quick !== false) addQuick(this.data)
     if (opts.limits) addLimits(this.data)
@@ -736,7 +740,7 @@ export class DemoBackend implements Backend {
   }
   private hello() {
     const about = this.backend === 'old' ? {} : { version: this.backend, install: 'agentbox' }
-    this.emit('hello', { bootId: 'demo', build: null, heartbeatMs: 15000, ...about })
+    this.emit('hello', { bootId: 'demo', build: null, heartbeatMs: 15000, ...about, ...(this.boxes ? { boxes: true } : {}) })
   }
   events(_path: string, onEvent: (event: string, data: string) => void, onState?: (open: boolean) => void) {
     this.listeners.add(onEvent)
@@ -795,6 +799,8 @@ export class DemoBackend implements Backend {
     // An agentbox box (/demo?backend=…): one newer release; "updating" takes a few seconds.
     if (p === '/api/box/update' && this.backend) return this.boxVariant === 'old' ? reply(404, { error: 'not found' }) : reply(200, { json: this.boxUpdate() })
     if (p === '/api/box/cloud' && this.backend) return reply(200, { json: this.team && !this.team.cloud ? null : DEMO_CLOUD })
+    const boxesReply = this.boxes?.handle(method, p, body, params)
+    if (boxesReply) return reply(boxesReply.status, boxesReply.body)
     const boxReply = this.backend && (this.team?.handle(p, body, params) ?? this.box.handle(p, body, params) ?? this.boxSettings.handle(p, body))
     if (boxReply) return reply(boxReply.status, boxReply.body)
     if (p === '/api/box/ai') return reply(200, { json: { connected: true } })
@@ -993,7 +999,7 @@ export class DemoBackend implements Backend {
       this.emitInbox()
       return reply(200, {})
     }
-    if (p === '/api/inbox') return reply(200, { open: this.withPeople(d.open), items: this.withPeople(d.items), unread: this.unread(), agentSources: this.agentSources() })
+    if (p === '/api/inbox') return reply(200, { open: this.withPeople(d.open), items: this.withPeople(d.items), unread: this.unread(), agentSources: this.agentSources(), ...(this.boxes ? { boxes: this.boxes.inbox() } : {}) })
     // Hermes Kanban counts (Heute view): fixed demo numbers.
     if (p === '/api/kanban/stats') return reply(200, { stats: { running: 3, blocked: 1, todo: 5, triage: 0, done: 42 } })
     // Heute's own running/blocked tasks by title: fixed demo titles.

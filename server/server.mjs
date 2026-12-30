@@ -778,7 +778,7 @@ function cardById(id) {
 // How this backend gets updates: agentbox runs it behind its proxy, a git checkout updates with
 // `agentbox-ui update` (ADR 0039), anything else (tarball, desktop app) through its installer.
 const install = cfg.auth === 'proxy' ? 'agentbox' : isGitCheckout(ROOT) ? 'git' : 'other';
-const sse = new LiveStream({ build: cfg.ui ? buildReader(WEB_DIST) : () => null, about: { version: installedVersion(PKG), install } });
+const sse = new LiveStream({ build: cfg.ui ? buildReader(WEB_DIST) : () => null, about: { version: installedVersion(PKG), install, ...(cfg.boxes && { boxes: true }) } });
 function broadcast(event, data) { sse.broadcast(event, data, (person, d) => eventFor(person, event, d)); }
 // A board card as `session`; a Chat-tab session as `quick`, with its thread line, never on the board (ADR 0022).
 // An item's own chat (ADR 0046) as `item-chat`: only the item's detail shows it (clients that do not know the event ignore it).
@@ -3199,9 +3199,12 @@ const server = http.createServer(async (req, res) => {
 
     if (cors(req, res) && req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
 
+    // Connected boxes (ADR 0055): switched off, it is as if there were none.
+    if (!cfg.boxes && /^\/api\/(internal\/)?boxes(\/|$)/.test(p)) return send(res, 404, { error: 'not found' });
+
     // ---- proxy mode: sign-in and pairing belong to the proxy; health answers on direct loopback ----
     if (cfg.auth === 'proxy') {
-      if (p === '/api/health' && isLocal(req)) return send(res, 200, { ok: true, gateway: gateway.connected });
+      if (p === '/api/health' && isLocal(req)) return send(res, 200, { ok: true, gateway: gateway.connected, ...(cfg.boxes && { boxes: true }) });
       if (p === '/api/login' || p === '/api/pair/redeem') return send(res, 403, { error: 'Sign-in and pairing are handled by the proxy (AGENTBOX_UI_AUTH=proxy)' });
     }
 
@@ -3568,7 +3571,7 @@ const server = http.createServer(async (req, res) => {
       ], who?.id ?? null);
       return;
     }
-    if (p === '/api/health') return send(res, 200, { ok: true, gateway: gateway.connected, origin: gateway.origin, bootId: sse.bootId, build: sse.build() });
+    if (p === '/api/health') return send(res, 200, { ok: true, gateway: gateway.connected, origin: gateway.origin, bootId: sse.bootId, build: sse.build(), ...(cfg.boxes && { boxes: true }) });
 
     let m;
     if ((m = p.match(/^\/api\/media\/([^/]+)\/([^/]+)$/))) {

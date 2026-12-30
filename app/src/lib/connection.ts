@@ -123,7 +123,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; js
       missingRight()
       throw new ApiError(t('Das darfst du in diesem Team nicht. Frag, wer das Team verwaltet.'), res.status, MISSING_RIGHT)
     }
-    throw new ApiError(error || json?.message || `HTTP ${res.status}`, res.status, code ?? reason)
+    throw new ApiError(error || json?.message || `HTTP ${res.status}`, res.status, code ?? json?.code ?? reason)
   }
   return body as T
 }
