@@ -11,9 +11,10 @@ import { useColorScheme } from 'nativewind'
 import { MAX_FILE_BYTES, MAX_FILES, type OutgoingMessage, type Upload } from '@shared/types'
 import { formatBytes } from '@shared/file-refs'
 import { pickFiles } from '@/lib/attach'
+import { imageUpload } from '@/lib/image-upload'
 import type { Attached, PickedFile } from '@/lib/attachments'
 import { fileIcon } from './files/FileChip'
-import { BottomSheet } from './ui/bottom-sheet'
+import { BottomSheet, useAfterSheet } from './ui/bottom-sheet'
 import { Icon } from '@/components/ui/icon'
 import { Text } from '@/components/ui/text'
 import { THEME } from '@/lib/theme'
@@ -21,7 +22,7 @@ import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { toast } from '@/lib/store'
-import { isWebDesktop, useComposerKeys } from '@/lib/web-input'
+import { isWebDesktop, useComposerKeys, useFollowText } from '@/lib/web-input'
 import { CameraCapture } from './CameraCapture'
 import { withSystemUi } from '@/lib/busy'
 import { PermissionNotice } from './PermissionNotice'
@@ -31,13 +32,14 @@ import { composerId, draftText, dropComposer, reportComposer, setDraft } from '@
 
 export type Picked = { uri: string; upload: Upload }
 
-export async function pickImage(source: 'library' | 'camera'): Promise<Picked[]> {
+/** null: the camera is not allowed. The photo library needs no permission, the system's picker hands over only what was chosen. */
+export async function pickImage(source: 'library' | 'camera'): Promise<Picked[] | null> {
   const perm = source === 'camera' ? await ImagePicker.requestCameraPermissionsAsync() : { granted: true }
-  if (!perm.granted) return []
+  if (!perm.granted) return null
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], base64: true, quality: 0.75, allowsMultipleSelection: source === 'library', selectionLimit: 4 }
   const r = await withSystemUi(() => (source === 'camera' ? ImagePicker.launchCameraAsync(opts) : ImagePicker.launchImageLibraryAsync(opts)))
   if (r.canceled) return []
-  return r.assets.filter((a) => a.base64).map((a) => ({ uri: a.uri, upload: { name: a.fileName || 'image.jpg', type: a.mimeType || 'image/jpeg', data: a.base64! } }))
+  return r.assets.filter((a) => a.base64).map((a) => ({ uri: a.uri, upload: imageUpload(a.fileName, a.mimeType, a.base64!) }))
 }
 
 export { fileUpload }
@@ -79,7 +81,14 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const [files, setFiles] = useState<PickedFile[]>([])
   // Phones: "attach" asks photo or file (a sheet); the desktop opens one file dialog for both.
   const [attachSheet, setAttachSheet] = useState(false)
+  const { afterSheet, onDismiss } = useAfterSheet()
   const [busy, setBusy] = useState(false)
+  // Phones: the picker is open or its photos are still being read (seconds for large ones), shown as a tile.
+  const [picking, setPicking] = useState(false)
+  const whilePicking = async (run: () => Promise<void>) => {
+    setPicking(Platform.OS !== 'web')
+    try { await run() } finally { setPicking(false) }
+  }
   const rec = useVoiceRecorder()
   // Live dictation: the words appear in the field while they are spoken (like the Claude apps). Where
   // no speech recognizer works (Firefox, a refused service), the microphone records a voice message.
@@ -106,7 +115,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
   // onSend resolves to false when the message was not delivered (the caller already said why).
   const send = async (audio: Upload | null = null, secs = 0) => {
-    if (busy || (!text.trim() && !images.length && !files.length && !audio)) return
+    if (busy || picking || (!text.trim() && !images.length && !files.length && !audio)) return
     // Sending mid-sentence: what is in the field goes; the recognizer must not refill it afterwards.
     dictation.cancel()
     live.cancel()
@@ -193,13 +202,20 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     }
     if (a.refused.length) toast(t('{name} ist größer als {max} und wurde nicht angehängt', { name: a.refused.join(', '), max: formatBytes(MAX_FILE_BYTES) }), 'error')
   }
-  const attachFiles = async () => {
+  const attachFiles = () => whilePicking(async () => {
     try { addAttached(await pickFiles()) } catch (e) { toast(`${t('Datei nicht verfügbar')}: ${errText(e)}`, 'error') }
-  }
-  const attachPhotos = async () => { const p = await pickImage('library'); if (p.length) setImages((x) => [...x, ...p].slice(0, 6)) }
+  })
+  const addPhotos = (source: 'library' | 'camera') => whilePicking(async () => {
+    try {
+      const p = await pickImage(source)
+      if (!p) setBlocked('camera')
+      else if (p.length) setImages((x) => [...x, ...p].slice(0, 6))
+    } catch (e) { toast(`${t('Bild nicht verfügbar')}: ${errText(e)}`, 'error') }
+  })
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
   useComposerKeys(box, { onSend: () => send(), onAttach: addAttached })
+  useFollowText(box, listening, text)
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
   const round = cn('items-center justify-center rounded-full', BTN)
@@ -212,27 +228,23 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     </Pressable>
   )
   const sheetRow = (icon: typeof Paperclip, label: string, onPress: () => void) => (
-    <Pressable onPress={() => { setAttachSheet(false); onPress() }} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent" accessibilityRole="button">
+    <Pressable onPress={() => { setAttachSheet(false); afterSheet(onPress) }} className="min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent" accessibilityRole="button">
       <Icon as={icon} size={20} tone="muted-foreground" />
       <Text className="flex-1 text-touch">{label}</Text>
     </Pressable>
   )
   const attachChoice = !isWebDesktop && (
-    <BottomSheet open={attachSheet} onClose={() => setAttachSheet(false)}>
+    <BottomSheet open={attachSheet} onClose={() => setAttachSheet(false)} onDismiss={onDismiss}>
       <Text className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('Anhängen')}</Text>
-      {sheetRow(ImagePlus, t('Foto oder Bild'), attachPhotos)}
+      {sheetRow(ImagePlus, t('Foto oder Bild'), () => addPhotos('library'))}
       {sheetRow(FileUp, t('Datei (PDF, Dokument …)'), attachFiles)}
     </BottomSheet>
   )
   const camera_ = (
     <Pressable accessibilityRole="button"
       disabled={listening}
-      onPress={async () => {
-        // Desktop / web: the live camera preview; phones: the system camera.
-        if (Platform.OS === 'web') { setCamera(true); return }
-        const p = await pickImage('camera')
-        if (p.length) setImages((x) => [...x, ...p].slice(0, 6))
-      }}
+      // Desktop / web: the live camera preview; phones: the system camera.
+      onPress={() => (Platform.OS === 'web' ? setCamera(true) : addPhotos('camera'))}
       className={cn(round, ghost)}
       accessibilityLabel={t('Foto aufnehmen')}
     >
@@ -245,7 +257,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const actions = (
     <>
       <Pressable accessibilityRole="button"
-        onPress={canDictate ? toggleDictation : toggleLive}
+        onPress={(canDictate || dictation.onDevice) && live.phase === 'idle' ? toggleDictation : toggleLive}
         disabled={voice?.phase === 'sending'}
         className={cn(round, listening ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')}
         accessibilityLabel={listening ? t('Diktat beenden') : t('Diktieren')}
@@ -262,7 +274,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           {filled('bg-foreground', <Icon as={Square} size={12} color={c.background} fill={c.background} />)}
         </Pressable>
       ) : (
-        <Pressable accessibilityRole="button" disabled={!canSend || busy} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy) && 'opacity-40')} accessibilityLabel={t('Senden')}>
+        <Pressable accessibilityRole="button" disabled={!canSend || busy || picking} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy || picking) && 'opacity-40')} accessibilityLabel={t('Senden')}>
           {filled('bg-primary', busy ? <ActivityIndicator size="small" color="#fff" /> : <Icon as={ArrowUp} size={iconSize} tone="primary-foreground" />)}
         </Pressable>
       )}
@@ -273,7 +285,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       <Icon as={X} size={isWebDesktop ? 12 : 14} color={c.background} />
     </Pressable>
   )
-  const thumbs = (images.length > 0 || files.length > 0) && (
+  const thumbs = (images.length > 0 || files.length > 0 || picking) && (
     <ScrollView horizontal contentContainerClassName="gap-2 pt-2 pr-2">
       {images.map((img, i) => (
         <View key={img.uri}>
@@ -294,6 +306,11 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           {remove(t('Datei {name} entfernen', { name: f.upload.name || '' }), () => setFiles((x) => x.filter((y) => y.key !== f.key)))}
         </View>
       ))}
+      {picking && (
+        <View className="items-center justify-center rounded-lg bg-muted" style={{ width: 64, height: 64 }} accessibilityRole="progressbar" accessibilityLabel={t('Lädt …')}>
+          <ActivityIndicator size="small" color={c['muted-foreground']} />
+        </View>
+      )}
     </ScrollView>
   )
   const voiceRow = voice && <VoiceProgress voice={voice} onRetry={() => { const v = voice; setVoice(null); send(v.upload, v.secs) }} onDiscard={() => setVoice(null)} />

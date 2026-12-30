@@ -20,7 +20,15 @@ export const OUTBOX_LABEL: Record<string, string> = {
 // message is "being read in the running step" when it never arrived.
 export const STEERED_LABEL = 'gesendet · wird im laufenden Schritt gelesen'
 
-export type OutboxLike = { mode?: string | null; status: string }
+export const NOT_CONNECTED = 'Der KI-Account für dieses Modell ist nicht verbunden. Verbinde ihn in den Einstellungen oder starte einen neuen Chat mit einem anderen Modell.'
+
+export type OutboxLike = { mode?: string | null; status: string; reason?: { code: string; text: string } }
+
+/** Why the message was not worked on, or null: sending it again to a model without an account fails again. */
+export function outboxReason(o: OutboxLike): string | null {
+  if (o.status !== 'lost' || !o.reason) return null
+  return o.reason.code === 'auth' ? NOT_CONNECTED : o.reason.text || null
+}
 
 export function outboxLabel(o: OutboxLike): string {
   const lostOrFailed = o.status === 'lost' || o.status === 'failed'

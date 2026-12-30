@@ -162,6 +162,9 @@ open "src-tauri/target/release/bundle/dmg/"
   esbuild into `src-tauri/resources/server/agentbox-ui.mjs` and copies the running Node binary to
   `src-tauri/binaries/node-<target>`. Both are build output (git-ignored).
 - `npm run dev` runs the shell against the Expo web dev server (`npm --prefix ../app run web`, port 8081).
+- `npm run sidecar` also compiles the dictation helper (`dictation/main.swift`,
+  [ADR 0052](decisions/0052-dictation-on-the-device.md)) and needs Xcode 26 or newer for it; `AGENTBOX_UI_SWIFT_XCODE`
+  names one that is not the default. `AGENTBOX_UI_DICTATION_FILE=<audio file>` lets it listen to a file instead of the microphone.
 - The Node binary needs the JIT entitlement under the hardened runtime (`src-tauri/Entitlements.plist`);
   without it the sidecar dies at start with "Failed to reserve virtual memory for CodeRange".
 - `scripts/sign-adhoc.sh` re-signs the bundle ad hoc with a stable identity and builds the DMG (see

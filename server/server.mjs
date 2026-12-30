@@ -50,7 +50,7 @@ import { readUsage } from './src/usage.mjs';
 import { SubscriptionLimits } from './src/subscriptions.mjs';
 import { listProfiles, profileContents, profileHome, profileHomes, PROFILE_NAME } from './src/hermes-profiles.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
-import { Outbox, queuedRow } from './src/outbox.mjs';
+import { Outbox, queuedRow, turnRefusal } from './src/outbox.mjs';
 import { callsOf, callSummary } from './src/tool-calls.mjs';
 import { HermesAgents } from './src/hermes-agents.mjs';
 import { agentColumn, agentsBusy, isBusyState, sortAgents } from './src/agent-column.mjs';
@@ -484,7 +484,9 @@ function toCard(row) {
   else if (row.last_activity_description) activity = row.last_activity_description;
   const ic = itemChatOf(row.id);
   // An item's own chat (ADR 0046): its first prompt carries the item's context; its answers may hold update blocks.
-  const prompt = cleanPrompt(ic ? splitContext(row.first_prompt || '').text : row.first_prompt);
+  // Until the first message is in the transcript (or when it never got there) the outbox has it.
+  const first = row.first_prompt || outbox.forSession(row.id)[0]?.text || '';
+  const prompt = cleanPrompt(ic ? splitContext(first).text : first);
   if (ic && activity.startsWith('💬')) activity = `💬 ${clip(stripUpdates(deliveredFiles(row.last_assistant || '').text), 180)}`;
   const running = autoColumn === 'doing' || ((!!agentNote || wake || !!limit) && column === 'doing');
   // Snoozed or archived (ADR 0026, 0028): new activity brings the card / feed entry back before its time.
@@ -734,6 +736,8 @@ gateway.on('event', (ev) => {
     case 'message.complete':
       lv.running = false; lv.activity = p.error ? `⚠️ ${clip(p.error, 160)}` : '';
       lv.error = p.error ? { at: Date.now(), text: clip(p.error, 300) } : null;
+      lv.refusal = turnRefusal(p);
+      reconcileOutbox(id);
       lv.retryLimit = null;
       // Hermes' own credentials all hit a limit (it rotates within its pool and retries before a turn
       // fails); a turn without one ends it. Stored: the gateway does not replay it after a restart.
@@ -969,7 +973,7 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
     // as they will in the transcript.
     const p = parseUserMessage(e.text);
     const { text, context } = ic ? splitContext(p.text) : { text: p.text, context: null };
-    out.push({ ...(context ? { context: clip(context, 20000) } : {}), role: 'user', text, meta: p.meta, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error } });
+    out.push({ ...(context ? { context: clip(context, 20000) } : {}), role: 'user', text, meta: p.meta, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error, ...(e.reason ? { reason: e.reason } : {}) } });
   }
   // Waiting in Hermes' FIFO from another client (Slack, desktop app): shown, not editable here.
   const mine = new Set(entries.map((e) => e.admissionId).filter(Boolean));
@@ -1213,7 +1217,7 @@ function reconcileOutbox(id) {
   const open = outbox.forSession(id);
   if (!open.length) return false;
   const since = Math.min(...open.map((e) => e.afterMsgId ?? 0));
-  const changed = outbox.reconcile(id, store.userRowsSince(id, since), store.admissions(id), sessionRunning(id));
+  const changed = outbox.reconcile(id, store.userRowsSince(id, since), store.admissions(id), sessionRunning(id), Date.now(), live.get(id)?.refusal);
   if (changed) broadcast('reload', { id, final: false });
   return changed;
 }
@@ -1732,8 +1736,8 @@ function observeCard(card) {
   // A turn that failed before its first step (no AI connected) stores nothing and reports no error: only its
   // message stays in the outbox.
   reconcileOutbox(card.id);
-  const unanswered = outbox.forSession(card.id).some((e) => e.error === 'failed' && (e.afterMsgId ?? 0) >= (row?.last_msg_id ?? 0));
-  const error = lv?.error && Date.now() - lv.error.at < 120000 ? lv.error.text : unanswered ? t('unanswered') : '';
+  const unanswered = outbox.forSession(card.id).find((e) => e.error === 'failed' && (e.afterMsgId ?? 0) >= (row?.last_msg_id ?? 0));
+  const error = lv?.error && Date.now() - lv.error.at < 120000 ? lv.error.text : unanswered ? unanswered.reason?.text || t('unanswered') : '';
   const failed = !!error;
   // An item's chat (ADR 0046): the entry opens the item; the push names only the plugin (no sender, no subject).
   const ic = card.itemChat ? itemChatOf(card.id) : null;
