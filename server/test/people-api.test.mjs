@@ -15,11 +15,12 @@ const tom = person('tom', 'member');
 const vic = person('vic', 'viewer');
 const enc = encodeURIComponent;
 const hello = [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }];
+const noted = { id: 'noted', title: '[Agentbox UI: written by "Mia M Lang". They may…', messages: [{ role: 'user', content: '[Agentbox UI: written by "Mia M Lang". They may not: change projects.]\n\nSort my photos' }, { role: 'assistant', content: 'Done' }] };
 const missing = (r, what) => assert.deepEqual([r.status, r.body], [409, { error: MISSING_RIGHT_TEXT, code: 'missing_right' }], what);
 
 let box;
 // Connected boxes are on, so that their routes are checked too (off: boxes-switch.test.mjs).
-test.before(async () => { box = await startTeam({ AGENTBOX_UI_BOXES: '1' }, { sessions: [{ id: 'old', messages: hello }, { id: 'old2', messages: hello }] }); });
+test.before(async () => { box = await startTeam({ AGENTBOX_UI_BOXES: '1' }, { sessions: [{ id: 'old', messages: hello }, { id: 'old2', messages: hello }, noted] }); });
 test.after(() => box?.stop());
 
 /** A chat started by somebody, once its first message was sent. */
@@ -119,6 +120,11 @@ test('the card and every message carry who it was; Ace learns the name and the l
   await box.srv.restart();
   assert.deepEqual(await written(), expected, 'after a restart');
   await until(async () => (await (await fetch(`${box.srv.base}/api/health`)).json()).gateway, 'the gateway');
+});
+
+test('a chat the engine named after our note has the first words as its title', async () => {
+  const { sessions } = (await box.api(olga, 'GET', '/api/sessions')).body;
+  assert.equal(sessions.find((c) => c.id === 'noted').title, 'Sort my photos');
 });
 
 test('commands only from somebody who may manage Ace', async () => {
@@ -293,6 +299,8 @@ test('the box says whose rights changed: open pages end at once and come back wi
   assert.equal(t.closed, false);
   assert.equal((await change([{ id: 'tom', gone: true }])).status, 204);
   await until(() => t.closed, 'the end of the stream');
+  const told = (live) => live.events.some((e) => e.event === 'signed-out');
+  assert.deepEqual([told(t), told(m)], [true, false], 'only whoever is out is told');
   const s = await chat(olga, 'For whom');
   assert.equal((await box.api(olga, 'POST', `/api/sessions/${s.id}/assign`, { person: 'tom' })).status, 400, 'nobody gives a card to somebody who left');
   assert.equal((await internal('POST', '/api/internal/members', { people: 'x' })).status, 400);

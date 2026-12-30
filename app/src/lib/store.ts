@@ -1338,6 +1338,7 @@ export function connectEvents() {
         break
       }
       case 'ping': break
+      case 'signed-out': stopEvents(); handle(new Unauthorized('unauthorized')); break
       case 'session':
         if ((d as Session).system && !state.system && !state.sessions[d.id]) return
         upsert(d)
