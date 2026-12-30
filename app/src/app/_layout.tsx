@@ -10,9 +10,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { PlatformShell } from '@/components/PlatformShell'
-import { bootstrap, openThread, pair, setTab, startDemo, toast, useStore } from '@/lib/store'
+import { bootstrap, getState, openThread, pair, setTab, startDemo, toast, useStore } from '@/lib/store'
 import { openAccount, openTarget, showNewChat } from '@/lib/nav'
 import { loadAccounts } from '@/lib/connection'
+import { parsePairingLink } from '@shared/pairing'
 import { holdInvitation } from '@/lib/join'
 import { serverHost } from '@/lib/signin'
 import { setSharedDraft } from '@/lib/share'
@@ -70,7 +71,15 @@ const navTheme = (dark: boolean) => {
 // Web: what the URL asked for (pwa.web.ts). A pairing link pairs at once; a route (a push notification)
 // and ?compose= wait until the app is connected.
 const startLink = takeStartLink()
-const pairFromLink = (link: string) => holdInvitation(link) ? router.replace('/join') : pair(link).then(() => router.replace('/')).catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'))
+const pairFromLink = async (link: string) => {
+  if (holdInvitation(link)) return router.replace('/join')
+  // The page for links says why it cannot be opened; a notice above the sign-in form would soon be gone.
+  if (parsePairingLink(link)?.unknown) {
+    router.replace({ pathname: '/pair', params: { unknown: '1' } }) // the link may hold a key: not into the address
+    return getState().auth === 'unknown' ? bootstrap() : undefined
+  }
+  await pair(link).then(() => router.replace('/')).catch((e) => toast(e instanceof Error ? e.message : String(e), 'error'))
+}
 /** An own agentbox's domain leads here: into its account, or to the sign-in page with the address filled in. */
 async function signInAt(server: string, started?: Promise<unknown>) {
   const accounts = await loadAccounts()

@@ -193,6 +193,14 @@ test('an invitation pasted as a link works too', async ({ page }) => {
   await expect(page.getByTestId('join-screen')).toBeVisible()
 })
 
+test('a link of a kind this version does not know says so instead of asking for a password', async ({ page }) => {
+  await world(page)
+  await page.goto(`/#iroh=${'b'.repeat(64)}&later=1`)
+  await expect(page.getByTestId('pair-screen')).toContainText('die App kennt ihn noch nicht')
+  expect(page.url()).not.toContain('later')
+  await expect(page.getByTestId('signin-password')).toHaveCount(0)
+})
+
 test('a link for a new password leads to signing in with it', async ({ page }) => {
   const w = await world(page)
   w.offer = { ...w.offer, kind: 'password', name: 'Ada' }

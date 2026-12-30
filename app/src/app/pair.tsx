@@ -4,7 +4,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router'
 import * as Clipboard from 'expo-clipboard'
 import { ClipboardPaste, Laptop, LifeBuoy, LogIn, PlayCircle, QrCode } from 'lucide-react-native'
 import { parsePairingLink } from '@shared/pairing'
-import { bootstrap, connectLocal, pair, signInHere, startDemo, useStore } from '@/lib/store'
+import { bootstrap, connectLocal, pair, signInHere, startDemo, unknownLink, useStore } from '@/lib/store'
 import { pageConfig, startBuiltInBackend } from '@/lib/connection'
 import { isDesktop } from '@/lib/desktop'
 import { Button } from '@/components/ui/button'
@@ -26,7 +26,7 @@ import { supportEnabled } from '@/lib/support'
  * land here. A page that a backend serves signs in to that one here.
  */
 export default function PairScreen() {
-  const params = useLocalSearchParams<{ iroh?: string; relay?: string; rt?: string; pair?: string; link?: string; add?: string }>()
+  const params = useLocalSearchParams<{ iroh?: string; relay?: string; rt?: string; pair?: string; link?: string; unknown?: string; add?: string }>()
   // From Settings → Accounts: one more next to the open one, which stays signed in.
   const add = !!params.add
   const auth = useStore((s) => s.auth)
@@ -53,11 +53,11 @@ export default function PairScreen() {
 
   // Opened through a deep link: pair right away.
   useEffect(() => {
-    const fromLink = params.link ? decodeURIComponent(params.link) : params.iroh ? `#${new URLSearchParams(Object.entries({ iroh: params.iroh, relay: params.relay, rt: params.rt, pair: params.pair }).filter(([, v]) => !!v) as [string, string][])}` : ''
-    if (fromLink) { setLink(fromLink); submit(fromLink) }
-  }, [params.link, params.iroh, params.pair])
+    const fromLink = params.link ? decodeURIComponent(params.link) : params.iroh ? `#${new URLSearchParams(Object.entries(params).filter(([k, v]) => v && !['link', 'unknown', 'add', '#'].includes(k)) as [string, string][])}` : ''
+    if (fromLink) { setLink(fromLink); submit(fromLink) } else if (params.unknown) setError(unknownLink())
+  }, [params.link, params.iroh, params.pair, params.unknown])
 
-  if (auth === 'ok' && !busy && !add && !params.iroh && !params.link) return <Redirect href="/" />
+  if (auth === 'ok' && !busy && !add && !params.iroh && !params.link && !params.unknown) return <Redirect href="/" />
 
   const here = !!pageConfig && !add
   const back = () => (router.canGoBack() ? router.back() : router.replace(auth === 'ok' ? '/' : '/signin'))

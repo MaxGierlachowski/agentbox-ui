@@ -57,4 +57,7 @@ test('a link is an invitation only with a code and a whole key', () => {
   const link = `https://app.example.org/#iroh=${'a'.repeat(64)}&base=/hermes&invite=abc&key=`
   assert.deepEqual(parsePairingLink(link + 'E'.repeat(64))?.invite, { code: 'abc', key: 'e'.repeat(64) })
   assert.equal(parsePairingLink(`${link}123`)?.invite, undefined)
+  assert.equal(parsePairingLink(`${link}123`)?.unknown, true)
+  assert.equal(parsePairingLink(`#iroh=${'a'.repeat(64)}&later=1`)?.unknown, true)
+  assert.equal(parsePairingLink(`#iroh=${'a'.repeat(64)}&relay=https://r.example`)?.unknown, undefined)
 })

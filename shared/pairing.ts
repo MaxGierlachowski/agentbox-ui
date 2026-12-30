@@ -7,8 +7,12 @@
 //
 // An invitation to an agentbox is the same link with &invite=<code>&key=<one-time iroh secret key> instead of
 // `pair`: the key reaches nothing but joining, so the box stays closed for everybody else (agentbox ADR 0025).
+//
+// `unknown`: it asks for something this version does not know, or a part of it is missing. Never connect with it.
 
-export type PairingLink = { endpointId: string; relayUrl?: string; relayToken?: string; code?: string; base?: string; invite?: { code: string; key: string } }
+export type PairingLink = { endpointId: string; relayUrl?: string; relayToken?: string; code?: string; base?: string; invite?: { code: string; key: string }; unknown?: true }
+
+const PLAIN = ['iroh', 'relay', 'rt', 'base']
 
 /** '/hermes/' → '/hermes'; anything that is not a plain absolute path → ''. */
 export function cleanBasePath(raw: unknown): string {
@@ -31,5 +35,6 @@ export function parsePairingLink(input: string): PairingLink | null {
   const base = cleanBasePath(params.get('base'))
   const [invite, key] = [params.get('invite'), params.get('key')?.toLowerCase()]
   const invited = invite && key && /^[0-9a-f]{64}$/.test(key) ? { invite: { code: invite, key } } : {}
-  return { endpointId, relayUrl: params.get('relay') || undefined, ...(params.get('rt') ? { relayToken: params.get('rt')! } : {}), code: params.get('pair') || undefined, ...(base ? { base } : {}), ...invited }
+  const unknown = !params.get('pair') && !invited.invite && [...params.keys()].some((k) => !PLAIN.includes(k))
+  return { endpointId, relayUrl: params.get('relay') || undefined, ...(params.get('rt') ? { relayToken: params.get('rt')! } : {}), code: params.get('pair') || undefined, ...(base ? { base } : {}), ...invited, ...(unknown ? { unknown } : {}) }
 }

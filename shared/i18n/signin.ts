@@ -55,6 +55,7 @@ export const SIGNIN: Record<string, string> = {
   'Hast du eine Einladung bekommen? Dann füge ihren Link hier ein. Oder öffne Agentbox auf einem Gerät, auf dem du schon angemeldet bist: Einstellungen, Geräte, neues Gerät.': 'Did you get an invitation? Paste its link here. Or open Agentbox on a device where you are signed in: Settings, Devices, new device.',
   'Oder öffne hier eine andere Agentbox mit einem Link:': 'Or open another Agentbox here with a link:',
   'Link einfügen': 'Paste the link',
+  'Dieser Link ist unvollständig, oder die App kennt ihn noch nicht. Kopiere ihn noch einmal ganz oder aktualisiere die App.': 'This link is incomplete, or the app does not know it yet. Copy all of it again, or update the app.',
   'Das ist kein Link einer Agentbox.': 'That is not a link from an Agentbox.',
   'Das ist kein Code einer Agentbox.': 'That is not a code from an Agentbox.',
   'Halte den QR-Code in den Rahmen': 'Hold the QR code inside the frame',

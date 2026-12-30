@@ -417,6 +417,8 @@ export async function bootstrap() {
   }
 }
 
+export const unknownLink = () => t('Dieser Link ist unvollständig, oder die App kennt ihn noch nicht. Kopiere ihn noch einmal ganz oder aktualisiere die App.')
+
 /**
  * Pairs with a link (#iroh=…&relay=…&pair=…[&base=…]): connects, redeems the one-time code, remembers the
  * gateway. With base (an agentbox: base=/hermes) the code is redeemed at {base}/api/pair/redeem, which
@@ -425,6 +427,7 @@ export async function bootstrap() {
 export async function pair(link: string, name?: string) {
   const p = parsePairingLink(link)
   if (!p) throw new Error(t('Das ist kein Link einer Agentbox.'))
+  if (p.unknown) throw new Error(unknownLink())
   if (state.demo) await exitDemo()
   const gateway: Target = { endpointId: p.endpointId, relayUrl: p.relayUrl, ...(p.relayToken ? { relayToken: p.relayToken } : {}), ...(p.base ? { base: p.base } : {}) }
   let person: { name: string } | undefined // only a box with a team says who the device belongs to now
