@@ -306,7 +306,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
         </View>
       ))}
       {picking && (
-        <View className="h-16 w-16 items-center justify-center rounded-lg bg-muted" accessibilityRole="progressbar" accessibilityLabel={t('Lädt …')}>
+        <View className="items-center justify-center rounded-lg bg-muted" style={{ width: 64, height: 64 }} accessibilityRole="progressbar" accessibilityLabel={t('Lädt …')}>
           <ActivityIndicator size="small" color={c['muted-foreground']} />
         </View>
       )}
