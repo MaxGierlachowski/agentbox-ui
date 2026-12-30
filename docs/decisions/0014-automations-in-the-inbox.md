@@ -63,7 +63,7 @@ Hermes keeps several records of a cron run (`$HERMES_HOME/cron/`), checked again
    group: a repeat counter, the newer time, unread again, one push. A job that fails every 5 minutes is
    one entry, not hundreds.
 7. **`POST /api/notify`** (and `agentbox-ui notify`) is the way for scripts and other Hermes profiles on the
-   same machine: `{title, text?, group?, level?, sessionId?, url?}`, at most 64 KB, the board token or a
+   same machine: `{title, text?, group?, level?, sessionId?, url?, section?}`, at most 64 KB, the board token or a
    notify-only token (`AGENTBOX_UI_NOTIFY_TOKEN`) that can call nothing else. Source `notify`, level
    `error` counts as a failure.
 8. **Continuing in a cron or webhook chat works:** Hermes' gateway (`tui_gateway`, `session.resume` +

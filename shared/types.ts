@@ -650,6 +650,8 @@ export type InboxItem = CardPeople & {
   body?: string
   /** notify only: a link the caller attached (http/https). */
   link?: string
+  /** notify only: the section of the settings where one does something about it; a tap opens that. */
+  section?: string
   /** cron only: the Hermes job id. */
   jobId?: string
   /** The same error again (same group, same text): folded into this entry instead of a new one. */

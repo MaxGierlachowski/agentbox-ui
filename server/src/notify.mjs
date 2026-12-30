@@ -6,6 +6,8 @@ import crypto from 'node:crypto';
 
 export const NOTIFY_MAX_BYTES = 64 * 1024;
 const LEVELS = ['info', 'warn', 'error'];
+/** A section of the app's settings (app/src/lib/nav.ts); one the app does not know opens the entry instead. */
+const SECTION_RE = /^[a-z]{1,40}$/;
 const SESSION_RE = /^[\w.:-]{1,200}$/;
 
 const bad = (msg) => Object.assign(new Error(msg), { status: 400 });
@@ -18,12 +20,12 @@ export function previewText(s, n = 300) {
 }
 
 /**
- * @param {unknown} body  parsed JSON: { title, text?, group?, level?, sessionId?, url?, people? }
+ * @param {unknown} body  parsed JSON: { title, text?, group?, level?, sessionId?, url?, section?, people? }
  * @returns the inbox entry (without read/at, which Inbox.add() sets). Throws with .status 400 when invalid.
  */
 export function parseNotify(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw bad('body must be a JSON object');
-  const { title, text = '', group, level = 'info', sessionId, url, people } = body;
+  const { title, text = '', group, level = 'info', sessionId, url, section, people } = body;
   if (typeof title !== 'string' || !title.trim()) throw bad('title is required');
   if (title.length > 200) throw bad('title is longer than 200 characters');
   if (typeof text !== 'string') throw bad('text must be a string');
@@ -31,6 +33,7 @@ export function parseNotify(body) {
   if (group != null && (typeof group !== 'string' || group.length > 80)) throw bad('group must be a string of at most 80 characters');
   if (!LEVELS.includes(level)) throw bad(`level must be one of ${LEVELS.join(', ')}`);
   if (sessionId != null && sessionId !== '' && (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId))) throw bad('sessionId is not a valid session id');
+  if (section != null && !(typeof section === 'string' && SECTION_RE.test(section))) throw bad('section is not a section of the settings');
   if (people != null && !(Array.isArray(people) && people.length <= 200 && people.every((x) => typeof x === 'string'))) throw bad('people must be a list of ids');
   let link;
   if (url != null && url !== '') {
@@ -52,6 +55,7 @@ export function parseNotify(body) {
     text: previewText(body_),
     body: body_,
     ...(link ? { link } : {}),
+    ...(section ? { section } : {}),
     sessionId: sessionId || null,
     ...(people ? { people } : {}),
   };
