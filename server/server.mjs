@@ -1502,7 +1502,7 @@ async function startSession({ title, text, images = [], audio = null, files = []
 
 // A chat that is only created (New Task): it starts when the user sends it. Also what plugins get
 // (ctx.hermes.chat), so text built from outside content reaches an agent only after the user saw it.
-function createWorkspaceDraft(source, choice, project = DEFAULT_PROJECT) {
+function createWorkspaceDraft(source, choice, project = DEFAULT_PROJECT, by = null) {
   for (const [id, linked] of Object.entries(board.data.workspaces)) {
     const draft = board.data.drafts[id];
     if (draft && (draft.project || DEFAULT_PROJECT) === project && linked.provider === source.id && linked.id === choice.id) return draftCard(draft);
@@ -1510,7 +1510,7 @@ function createWorkspaceDraft(source, choice, project = DEFAULT_PROJECT) {
   const workspace = { ...choice, provider: source.id };
   const title = choice.title || choice.project;
   const text = source.label + ' · ' + title + ' (' + choice.id + ')';
-  return createDraft({ workspace, title, text, project });
+  return createDraft({ workspace, title, text, project, by });
 }
 
 function createDraft({ workspace, title = '', text = '', test = false, images = [], audio = null, files = [], model, provider, project = DEFAULT_PROJECT, label = null, by = null }) {
@@ -4272,7 +4272,7 @@ const server = http.createServer(async (req, res) => {
       if (!body) return send(res, 200, { workspaces });
       const choice = workspaces.find((item) => item.id === body.workspaceId);
       if (!choice) return send(res, 404, { error: 'Workspace not found' });
-      return send(res, 200, { session: createWorkspaceDraft(source, choice, body.project || DEFAULT_PROJECT) });
+      return send(res, 200, { session: createWorkspaceDraft(source, choice, projectFor(who, body.project), by) });
     }
 
     if (p === '/api/models' && req.method === 'GET') {
@@ -4295,6 +4295,7 @@ const server = http.createServer(async (req, res) => {
       const requested = decodeURIComponent(m[1]);
       const started = board.data.started[requested]?.id;
       const id = started && board.data.workspaces[started] ? started : requested;
+      if (id !== requested && !sees(who, id)) return send(res, 404, { error: 'not found' });
       if (toolToken && itemChatOf(id)) return send(res, 404, { error: 'not found' }); // an item's own chat (ADR 0046)
       if (id.startsWith('draft:')) {
         const d = board.data.drafts[id];

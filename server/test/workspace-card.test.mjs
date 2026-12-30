@@ -226,3 +226,30 @@ test('a live socket cannot make a failed agent sync ready', async (context) => {
   assert.equal(paseo.connected, false);
   assert.equal(paseo.daemonOk, false);
 });
+
+test('workspace drafts respect team access and keep their creator when started', async (context) => {
+  const { person, startTeam, until } = await import('./helpers/team.mjs');
+  const box = await startTeam({
+    AGENTBOX_UI_PASEO: '',
+    NODE_OPTIONS: '--import=' + new URL('./helpers/fake-paseo-client-hook.mjs', import.meta.url).href,
+  });
+  context.after(() => box.stop());
+  const owner = person('owner', 'owner');
+  const creator = person('creator', 'admin');
+  const limited = person('limited', 'admin', { projects: ['other'] });
+  const enabled = await box.api(owner, 'PUT', '/api/plugins/paseo', {
+    enabled: true, consent: ['host.agents', 'host.limits', 'host.library', 'host.hermes'], settings: { source: 'daemon' },
+  });
+  assert.equal(enabled.status, 200);
+  const route = '/api/agent-workspaces';
+  const choice = { provider: 'paseo', workspaceId: 'release' };
+  const list = (who) => box.api(who, 'GET', route + '?provider=paseo');
+  assert.equal((await list(limited)).status, 409);
+  assert.equal((await box.api(limited, 'POST', route, choice)).status, 409);
+  await until(async () => (await list(creator)).status === 200, 'workspace list');
+  const draft = (await box.api(creator, 'POST', route, choice)).body.session;
+  assert.equal(draft.createdBy, creator.id);
+  const started = await box.api(owner, 'POST', '/api/sessions/' + encodeURIComponent(draft.id) + '/messages', { text: 'Review' });
+  assert.equal(started.body.session.createdBy, creator.id);
+  assert.equal((await box.api(limited, 'GET', '/api/sessions/' + encodeURIComponent(draft.id))).status, 404);
+});

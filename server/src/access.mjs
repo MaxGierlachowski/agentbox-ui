@@ -58,6 +58,8 @@ export const ROUTES = [
   ['DELETE', '/api/quick/:card/snooze', 'board.view', 'change'],
   ['POST', '/api/transcribe', { any: ['cards.create', 'cards.write'] }],
   ['GET', '/api/models', { any: ['cards.create', 'ai.manage', 'ace.manage'] }],
+  ['GET', '/api/agent-workspaces', { all: ['cards.create', 'cards.all'] }, 'change'],
+  ['POST', '/api/agent-workspaces', { all: ['cards.create', 'cards.all'] }, 'change'],
   ['GET', '/api/agents', 'cards.all', 'change'], // agents outside every chat
   ['GET', '/api/agents/:agent/timeline', 'board.view', 'see'],
   ['POST', '/api/agents/:agent/permissions/:x', 'approvals.answer', 'answer'],

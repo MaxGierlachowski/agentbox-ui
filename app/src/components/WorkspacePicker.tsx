@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { PanelsTopLeft } from 'lucide-react-native'
 import { BottomSheet, SheetItem, SheetTitle } from '@/components/ui/bottom-sheet'
+import { can, useMe } from '@/lib/me'
 import { openMenu } from '@/lib/menu'
 import { confirm } from '@/lib/confirm'
 import { unsentState } from '@/lib/unsent'
@@ -29,6 +30,8 @@ type Props = { edited: boolean; project: string; wide?: boolean }
 
 export function WorkspacePicker(props: Props) {
   const sources = useStore((state) => state.inbox.agentSources)
+  const who = useMe()
+  if (who && (who.projects !== null || !can('cards.all', who) || !can('cards.create', who))) return null
   return <>{sources.filter((source) => source.workspaces).map((source) => (
     <WorkspaceButton key={source.id} {...props} provider={source.id} label={source.label} />
   ))}</>
