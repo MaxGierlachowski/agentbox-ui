@@ -2,6 +2,7 @@
 import { useMemo } from 'react'
 import type { LabelColor } from '@shared/types'
 import type { BoardFilter } from './board'
+import { useMe, useSeveralPeople } from './me'
 import { useStore } from './store'
 
 export { foldersText, shortPath } from './short-path'
@@ -10,7 +11,11 @@ export { foldersText, shortPath } from './short-path'
 export function useBoardFilter(): BoardFilter {
   const project = useStore((s) => s.project)
   const labels = useStore((s) => s.labelFilter)
-  return useMemo(() => ({ project, labels }), [project, labels])
+  const chosen = useStore((s) => s.personFilter)
+  const me = useMe()
+  // Alone on the box there is no way to see or change this filter, so it does not count.
+  const person = !useSeveralPeople() ? null : chosen === 'me' ? me!.id : chosen
+  return useMemo(() => ({ project, labels, person }), [project, labels, person])
 }
 
 // Whole class names, so Tailwind finds them: the dot, and the chip's tint (theme tokens --label-<color>, global.css).

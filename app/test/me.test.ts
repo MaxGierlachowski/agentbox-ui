@@ -11,7 +11,7 @@ const as = (role: FixedRole, more: Partial<Me> = {}): Me => ({
 afterEach(() => setMe(null))
 
 test('without a team everything is allowed, as before', () => {
-  assert.ok(RIGHTS.every(can))
+  assert.ok(RIGHTS.every((right) => can(right)))
   assert.ok(canChangeCard({}) && canAnswer({}) && canAssign({}, 'x') && canSeeProject('x'))
   assert.equal(severalPeople(), false)
 })
@@ -20,7 +20,7 @@ test('a member works on own cards and changes no settings', () => {
   setMe(as('member'))
   assert.equal(can('cards.create'), true)
   assert.equal(can('ai.manage'), false)
-  assert.deepEqual([{ createdBy: 'jonas' }, { assignee: 'jonas' }, { createdBy: 'max' }].map(canChangeCard), [true, true, false])
+  assert.deepEqual([{ createdBy: 'jonas' }, { assignee: 'jonas' }, { createdBy: 'max' }].map((card) => canChangeCard(card)), [true, true, false])
   assert.equal(canAnswer({ createdBy: 'max' }), false)
   assert.equal(canAssign({ createdBy: 'max' }, 'jonas'), true)
 })

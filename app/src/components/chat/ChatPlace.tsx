@@ -14,6 +14,7 @@ import { t } from '@/lib/i18n'
 import { openMenu } from '@/lib/menu'
 import { foldersText } from '@/lib/places'
 import { createChat, createLabel, setPrefs, toast, useStore } from '@/lib/store'
+import { useCan } from '@/lib/me'
 import { cn } from '@/lib/utils'
 
 /** The choice for one new chat; starts at the board's project with Ace. */
@@ -59,11 +60,14 @@ type Option = { id: string; text: string; detail?: string }
 
 export function ChatPlace({ place, wide }: { place: ReturnType<typeof useChatPlace>; wide: boolean }) {
   const { places, project, bot } = place
+  const manage = useCan('projects.manage')
   // An older backend has one board and one assistant.
   if (!places) return null
   const projects = places.projects.map((p) => ({ id: p.id, text: projectName(p.name, p.id), detail: p.id === DEFAULT_PROJECT ? t('Für alles ohne Repo') : foldersText(p) }))
   // Where labels cannot hand over to a bot, only Ace takes chats.
-  const bots = ['error', 'other-backend'].includes(places.handoff.status) ? [] : places.profiles
+  // A bot without a label in this project gets one, which is part of managing projects.
+  const hasLabel = (profile: string) => places.labels.some((l) => l.project === project && l.profile === profile)
+  const bots = ['error', 'other-backend'].includes(places.handoff.status) ? [] : places.profiles.filter((p) => manage || hasLabel(p))
   const assistants = [{ id: '', text: 'Ace', detail: t('Der Assistent, mit dem du sprichst') }, ...bots.map((name) => ({ id: name, text: name, detail: t('Ace gibt die Aufgabe weiter') }))]
   return (
     <View className={cn('flex-row', wide ? 'flex-wrap gap-x-4 gap-y-2' : 'gap-3')}>

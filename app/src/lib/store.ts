@@ -12,11 +12,12 @@ import { clearCache, initCache, readCache, setCacheSpace, trimMessages, writeCac
 import { appInBackground, notifyInboxItem, syncRemotePush } from './notify'
 import { wantsNotification } from './push-settings'
 import { atTime, lang, t } from './i18n'
+import { canAnswer, canChangeCard } from './me'
 import { track as trackEvent } from './analytics'
 import { agentTimelinePath } from './agents'
 import { isAgentSource, upgradeInboxItem } from '@shared/inbox-groups'
 import { deadline, makeTrack, patient } from './sync'
-import { forgetPeople, loadMe, loadPeople, showPeople } from './people'
+import { forgetPeople, isForMe, loadMe, loadPeople, showPeople } from './people'
 import { emitDevicesEvent } from './devices'
 import { disableWebPush } from './pwa'
 import { emitLibraryEvent } from './library-events'
@@ -108,6 +109,8 @@ type State = {
   project: string
   /** The board's label filter (per device): cards with any of these labels (OR); empty = every card. */
   labelFilter: string[]
+  /** The board's person filter (per device): 'me', somebody's id, or null for every card. */
+  personFilter: string | null
   /** Hermes Kanban task counts (Heute view, GET /api/kanban/stats): null until loaded, or CLI off/failed. */
   kanban: KanbanStats
   /** Active cron jobs for the Heute "routines" row (GET /api/kanban/routines): null until loaded. */
@@ -156,6 +159,7 @@ const BLANK = {
   elsewhere: {},
   project: DEFAULT_PROJECT,
   labelFilter: [],
+  personFilter: null,
   kanban: null,
   routines: null,
   kanbanActive: null,
@@ -280,7 +284,7 @@ async function enter(target: Target, name?: string) {
 function show(id: string) {
   setCacheSpace(id)
   showPeople()
-  const place = readCache<Pick<State, 'project' | 'labelFilter'>>('place')
+  const place = readCache<Pick<State, 'project' | 'labelFilter' | 'personFilter'>>('place')
   // Only a box serves its page behind its own login (`proxy`).
   const servedByBox = pageConfig?.auth === 'proxy' && state.accounts.find((a) => a.id === id)?.target.kind === 'origin'
   set({ account: id, ...place?.data, onBox: readCache<boolean>('onBox')?.data ?? servedByBox })
@@ -587,12 +591,12 @@ export function showNewColumn() {
 
 let columnChosen = false
 /** Project and label filter belong to an account: back there, they are as they were (show). */
-const savePlace = () => writeCache('place', { project: state.project, labelFilter: state.labelFilter })
+const savePlace = () => writeCache('place', { project: state.project, labelFilter: state.labelFilter, personFilter: state.personFilter })
 function savePrefs() {
   if (state.account) savePlace()
   return AsyncStorage.setItem('hk_prefs', JSON.stringify({ window: state.days, system: state.system, column: state.column, showSnoozed: state.showSnoozed, showArchived: state.showArchived, showQuickSnoozed: state.showQuickSnoozed, showBoardArchived: state.showBoardArchived, project: state.project, labelFilter: state.labelFilter }))
 }
-export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'column' | 'showSnoozed' | 'showArchived' | 'showQuickSnoozed' | 'showBoardArchived' | 'project' | 'labelFilter'>>) {
+export async function setPrefs(patch: Partial<Pick<State, 'days' | 'system' | 'column' | 'showSnoozed' | 'showArchived' | 'showQuickSnoozed' | 'showBoardArchived' | 'project' | 'labelFilter' | 'personFilter'>>) {
   if (patch.column) columnChosen = true
   // Another project: its own cards, and the label filter starts empty (labels belong to one project).
   const otherProject = patch.project != null && patch.project !== state.project
@@ -826,7 +830,8 @@ export async function openThread(id: string | null, opts: { highlight?: number }
   loadedThread = null
   set({ openId: id, messages: id && cached ? withPending(id, cached) : [], loadingThread: !!id && !cached, hasMoreOlder: false, loadingOlder: false, highlight, streaming: state.streaming?.id === id ? state.streaming : null })
   // A card back from a snooze is "back" until it is opened (ADR 0026).
-  if (id && sessionOf(state, id)?.returnedAt) unsnooze(id, { quiet: true })
+  const card = id ? sessionOf(state, id) : undefined
+  if (id && card?.returnedAt && canChangeCard(card)) unsnooze(id, { quiet: true })
   // Only a thread without a cached copy shows the progress bar (and the pane's spinner) while it loads.
   if (id) await refreshThread(id, !!cached, highlight?.msgId)
 }
@@ -966,6 +971,16 @@ export async function respond(id: string, body: { promptId: string; choice?: str
     loadInbox(true)
     return true
   } catch (err) { handle(err); refreshThread(id, true); return false }
+}
+
+/** Puts somebody in charge of a card or feed entry, or nobody (null). */
+export async function assignCard(id: string, person: string | null) {
+  try {
+    const res = await api<{ session: Session; item?: QuickChat }>(`/api/sessions/${encodeURIComponent(id)}/assign`, { method: 'POST', json: { person } })
+    if (res.item) putQuick(res.item)
+    else upsert(res.session)
+    return true
+  } catch (err) { handle(err); return false }
 }
 
 export async function interrupt(id: string) {
@@ -1210,6 +1225,14 @@ export async function markRead(ids: string[] | 'all') {
     set((st) => ({ inbox: { ...st.inbox, unread: r.unread } }))
   } catch (err) { handle(err) }
 }
+/** Clears entries away; the list hears of it as `inbox-dismiss` too. */
+export async function dismissInbox(ids: string[]) {
+  try {
+    const { unread } = await api<{ unread: number }>('/api/inbox/dismiss', { method: 'POST', json: { ids } })
+    set((st) => ({ inbox: { ...st.inbox, unread, items: st.inbox.items.filter((x) => !ids.includes(x.id)) } }))
+    persistInbox()
+  } catch (err) { handle(err) }
+}
 /** A helper's approval ran out (ADR 0043): its question is asked once more, which leads to a new approval. */
 export async function askAgain(itemId: string) {
   try {
@@ -1228,15 +1251,17 @@ export async function respondAgentPermission(agentId: string, requestId: string,
     return true
   } catch (err) { handle(err); loadInbox(true); return false }
 }
-export const badgeCount = (st = state) => st.inbox.open.length + st.inbox.unread
+/** Open requests I may answer: the others wait for somebody else. The card itself, when it is loaded, is newer. */
+export const answerable = (st: State, open: OpenItem[]) => open.filter((o) => canAnswer((o.sessionId && sessionOf(st, o.sessionId)) || o))
+export const badgeCount = (st = state) => answerable(st, st.inbox.open).length + st.inbox.unread
 
 const KIND_LABEL: Record<string, string> = {
   approval: 'Freigabe nötig', clarify: 'Rückfrage von Ace', permission: 'Agent braucht eine Freigabe',
   done: 'Fertig', error: 'Fehler', 'agent-done': 'Agent fertig', 'agent-error': 'Agent mit Fehler', 'agent-limit': 'Agent hat ein Limit erreicht',
-  automation: 'Automation', snooze: 'Snooze vorbei',
+  automation: 'Automation', snooze: 'Snooze vorbei', signin: 'Neues Gerät',
 }
 export const kindLabel = (k: string) => t(KIND_LABEL[k] || k)
-const SOURCE_LABEL: Record<string, string> = { hermes: 'Ace', agent: 'Agents', cron: 'Cron', webhook: 'Webhook', notify: 'Notify', plugin: 'Plugin' }
+const SOURCE_LABEL: Record<string, string> = { hermes: 'Ace', agent: 'Agents', cron: 'Cron', webhook: 'Webhook', notify: 'Notify', plugin: 'Plugin', agentbox: 'Agentbox' }
 export const sourceLabel = (s: string) => SOURCE_LABEL[s] || s
 /** What a notification or toast says about an entry: automations by result and group, chats by kind. */
 export function inboxItemLabel(item: InboxItem) {
@@ -1416,12 +1441,13 @@ export function dismissNewBuild() {
 
 /** In the foreground: an in-app toast; in the background: a local system notification. */
 function onNewInboxItem(item: InboxItem) {
+  if (item.sessionId && !isForMe(sessionOf(state, item.sessionId) ?? item)) return
   const { label, title } = inboxItemLabel(item)
   // The automation switches (Settings) apply to system notifications; the in-app toast always shows.
   if (appInBackground()) { if (wantsNotification(item)) notifyInboxItem(item, label, title); return }
   if ((item.kind === 'done' || item.kind === 'error') && item.sessionId && item.sessionId === state.openId) return
   const failed = item.kind.endsWith('error') || item.status === 'error'
-  toast(label, failed ? 'error' : item.kind === 'done' || item.kind === 'agent-done' || item.kind === 'automation' ? 'success' : 'info', item.sessionId, title, item.kind === 'automation' ? item.id : undefined)
+  toast(label, failed ? 'error' : item.kind === 'done' || item.kind === 'agent-done' || item.kind === 'automation' ? 'success' : 'info', item.sessionId, title, item.kind === 'automation' || item.kind === 'signin' ? item.id : undefined)
 }
 
 // Coming back to the foreground: one catch-up, and a new stream if the old one died or went quiet

@@ -36,6 +36,8 @@ export class DemoPlaces {
     return { status: 200, body: this.places }
   }
 
+  labelName = (id: string) => this.places.labels.find((l) => l.id === id)?.name ?? null
+
   /** The new chat's project and label (POST /api/sessions). */
   forNew(body: Record<string, unknown>): Partial<Session> {
     const project = typeof body.project === 'string' ? body.project : DEFAULT_PROJECT
