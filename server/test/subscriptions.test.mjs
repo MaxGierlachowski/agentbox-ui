@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { cleanReason, hermesSubscriptions, mergeSubscriptions, sourceSubscriptions, SubscriptionLimits, windowOf } from '../src/subscriptions.mjs';
+import { cleanReason, hermesSubscriptions, mergeSubscriptions, publicView, reasonCode, sourceSubscriptions, SubscriptionLimits, windowOf } from '../src/subscriptions.mjs';
 import { Accounts, ownerFingerprint, readOwner, subscriptionsFromList } from '../plugins/paseo/host/accounts.mjs';
 import { HermesPool } from '../src/hermes-pool.mjs';
 
@@ -139,6 +139,25 @@ test('cleanReason: short, one line, no token-like strings', () => {
   assert.equal(cleanReason('a'.repeat(400)).length <= 160, true);
 });
 
+test('reasonCode: what the sources say, as the few things a person can do something with', () => {
+  const codes = {
+    login: ['Not logged in', 'Login expired; open Claude Code on this account to refresh it', 'Login rejected (401)', 'OAuth token expired; run claude /login'],
+    busy: ['Rate limited by Claude.', 'Login rejected (429)'],
+    timeout: ['timed out'],
+    unknown: ['the command failed', 'ENOENT: /home/dev/.claude-main'],
+  };
+  for (const [code, reasons] of Object.entries(codes)) for (const r of reasons) assert.equal(reasonCode(r), code, r);
+  assert.equal(reasonCode(null), null);
+});
+
+test('publicView: account names only for people who may manage accounts, raw reasons for nobody', () => {
+  const items = sourceSubscriptions({ id: 'paseo', label: 'Paseo' }, { at: 2, error: null, accounts: subscriptionsFromList(paseoList) });
+  assert.deepEqual(publicView(items, [], { names: true }).items.map((i) => i.account), ['Claude', 'Claude (Research)']);
+  const view = publicView(items, []);
+  assert.deepEqual(view.items.map((i) => [i.key, i.account, i.reason]), [['anthropic:0', null, null], ['anthropic:1', null, 'login']]);
+  assert.ok(!/Research|claude \/login/.test(JSON.stringify(view)));
+});
+
 test('SubscriptionLimits: reads each source once per ttl, keeps the last reading when one fails, names a source that never answered', async () => {
   let clock = 1_000_000;
   let hermesCalls = 0;
@@ -158,7 +177,7 @@ test('SubscriptionLimits: reads each source once per ttl, keeps the last reading
   assert.equal(a.items.length, 2);
   assert.deepEqual(a.items[0].usedBy.map((u) => u.id), ['hermes', 'paseo']);
   assert.ok(!('owner' in a.items[0]) && !('profiles' in a.items[0]));
-  assert.deepEqual(a.problems, [{ source: 'other', label: 'Other', reason: 'daemon down' }]);
+  assert.deepEqual(a.problems, [{ source: 'other', label: 'Other', reason: 'unknown' }]);
   clock += 60_000;
   await lim.view();
   assert.equal(hermesCalls, 1); // within the ttl
@@ -169,7 +188,7 @@ test('SubscriptionLimits: reads each source once per ttl, keeps the last reading
   assert.equal(paseoCalls, 2);
   assert.equal(c.items.length, 2); // Hermes' last reading stays (merged with Paseo's fresh one)
   const onlyHermes = new SubscriptionLimits({ hermes: async () => { throw new Error('gateway not connected'); }, now: () => clock });
-  assert.deepEqual((await onlyHermes.view()).problems, [{ source: 'hermes', label: null, reason: 'gateway not connected' }]);
+  assert.deepEqual((await onlyHermes.view()).problems, [{ source: 'hermes', label: null, reason: 'unknown' }]);
 });
 
 test('SubscriptionLimits: a Hermes read that is still pending is asked again soon', async () => {

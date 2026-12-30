@@ -5,7 +5,7 @@
 // backend without the route.
 import { useEffect, useState } from 'react'
 import { View } from 'react-native'
-import type { Subscription, SubscriptionUser, SubscriptionWindow, SubscriptionsView } from '@shared/types'
+import type { Subscription, SubscriptionReason, SubscriptionUser, SubscriptionWindow, SubscriptionsView } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Badge } from '@/components/ui/badge'
 import { TONE_TEXT, type Tone } from '@/components/ui/tone'
@@ -55,6 +55,13 @@ export function userName(u: Pick<SubscriptionUser, 'id' | 'label'>) {
   return u.id === 'hermes' ? t('Chats & {name}', { name: botName() }) : t('Coding Agents ({name})', { name: u.label || u.id })
 }
 
+function reasonText(reason: SubscriptionReason | null) {
+  if (reason === 'login') return t('Die Anmeldung gilt nicht mehr. Der Account muss neu verbunden werden.')
+  if (reason === 'busy') return t('Der Anbieter gibt den Stand gerade nicht heraus. Später klappt es wieder.')
+  if (reason === 'timeout') return t('Die Abfrage hat zu lange gedauert.')
+  return t('Der Stand lässt sich gerade nicht abrufen.')
+}
+
 /** How old a reading is: "5 min", "2 h", else the date and time. */
 function age(at: number, now = Date.now()) {
   const min = Math.max(1, Math.round((now - at) / 60_000))
@@ -95,9 +102,9 @@ function SubscriptionBlock({ s }: { s: Subscription }) {
         <Text className="text-xs text-muted-foreground">{t('Genutzt von {who}', { who: users })}</Text>
       </View>
       {s.windows.map((w) => <LimitBar key={`${w.kind}:${w.model || w.label}`} w={w} />)}
-      {!s.windows.length && <Text className={cn('text-xs', TONE_TEXT.warning)}>{t('Nicht lesbar: {reason}', { reason: s.reason || t('unbekannt') })}</Text>}
+      {!s.windows.length && <Text className={cn('text-xs', TONE_TEXT.warning)}>{reasonText(s.reason)}</Text>}
       {!!s.windows.length && s.stale && !!s.at && (
-        <Text className="text-xs text-muted-foreground" testID="usage-limit-stale">{s.reason ? t('Stand {age}. Neuer Wert nicht lesbar: {reason}', { age: age(s.at), reason: s.reason }) : t('Stand {age}', { age: age(s.at) })}</Text>
+        <Text className="text-xs text-muted-foreground" testID="usage-limit-stale">{s.reason ? t('Stand {age}. {reason}', { age: age(s.at), reason: reasonText(s.reason) }) : t('Stand {age}', { age: age(s.at) })}</Text>
       )}
     </View>
   )
@@ -139,7 +146,7 @@ export function SubscriptionLimits() {
     <SettingsGroup title={t('Abo-Limits')} description={t('Wie viel der Nutzungsfenster deiner Abos verbraucht ist.')} testID="usage-limits">
       {view.items.map((s) => <SubscriptionBlock key={s.key} s={s} />)}
       {view.problems.map((p) => (
-        <SettingRow key={p.source} label={userName({ id: p.source, label: p.label })} description={t('Nicht lesbar: {reason}', { reason: p.reason })} />
+        <SettingRow key={p.source} label={userName({ id: p.source, label: p.label })} description={reasonText(p.reason)} />
       ))}
     </SettingsGroup>
   )

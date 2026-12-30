@@ -3746,7 +3746,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/usage/limits' && req.method === 'GET') {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });
-      try { return send(res, 200, await subscriptionLimits.view()); } catch (err) { return send(res, 500, { error: clip(err.message, 200) }); }
+      try { return send(res, 200, await subscriptionLimits.view({ names: !who || can(who, 'ai.manage') })); } catch (err) { return send(res, 500, { error: clip(err.message, 200) }); }
     }
     if (p === '/api/usage' && req.method === 'PUT') {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });

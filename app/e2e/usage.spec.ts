@@ -34,8 +34,8 @@ test('the subscription limits come first: percent used, reset in words, who uses
   const calm = main.getByText('50 % genutzt')
   expect(await near.evaluate((el) => getComputedStyle(el).color)).not.toBe(await calm.evaluate((el) => getComputedStyle(el).color))
   // A reading that could not be renewed keeps its age; a login that cannot be read says why.
-  await expect(page.getByTestId('usage-limit-openai-codex:0')).toContainText('Stand vor 25 min. Neuer Wert nicht lesbar: Rate limited')
-  await expect(page.getByTestId('usage-limit-anthropic:night')).toContainText('Nicht lesbar: OAuth token expired')
+  await expect(page.getByTestId('usage-limit-openai-codex:0')).toContainText('Stand vor 25 min. Der Anbieter gibt den Stand gerade nicht heraus')
+  await expect(page.getByTestId('usage-limit-anthropic:night')).toContainText('Die Anmeldung gilt nicht mehr')
   // The group stands above the token figures.
   const box = await limits.boundingBox()
   const month = await page.getByTestId('usage-month').boundingBox()
@@ -73,10 +73,10 @@ test('nothing connected, or a backend without the route: no limits group, the re
   await expect(page.getByTestId('usage-empty')).toBeVisible()
   await expect(page.getByTestId('usage-limits')).toHaveCount(0)
   // A source that could not be read and has nothing older: one short line, not a broken page.
-  limits = { items: [], problems: [{ source: 'paseo', label: 'Paseo', reason: 'the command failed' }] }
+  limits = { items: [], problems: [{ source: 'paseo', label: 'Paseo', reason: 'unknown' }] }
   await page.reload()
   await expect(page.getByTestId('usage-limits')).toContainText('Coding Agents (Paseo)')
-  await expect(page.getByTestId('usage-limits')).toContainText('Nicht lesbar: the command failed')
+  await expect(page.getByTestId('usage-limits')).toContainText('Der Stand lässt sich gerade nicht abrufen')
   await expect(page.getByTestId('usage-empty')).toBeVisible()
   await backend.close()
 })

@@ -557,7 +557,8 @@ A subscription both use is shown once when that is certain: Hermes writes a one-
 (`oauthAccount`). Without a match both stay, each naming who uses it. Logins without windows (API keys, pay per use) and
 OpenRouter's key quota are left out. Each source is read at most every 2 minutes and only while the page is open (the
 usage endpoints rate-limit). A read that fails keeps the last reading with its age ("Stand vor 25 min …"); a source that
-never answered gets one line with the reason; with nothing connected the group is not shown, and an older backend (404)
+never answered gets one line with the reason in plain words (the backend sends a code, never the raw error). What the
+accounts are called is only for people who may manage AI accounts (`ai.manage`); with nothing connected the group is not shown, and an older backend (404)
 hides it too. No token, e-mail or config path reaches the app or the logs. Try it with `/demo?settings=usage`.
 
 **Settings → Usage** then shows what the assistant used in the last 7 or 30 days: the total, the split into chats, automations

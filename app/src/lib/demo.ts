@@ -307,11 +307,11 @@ function demoLimits(): SubscriptionsView {
         { kind: 'session', label: 'Session', usedPct: 92, resetsAt: session - hour },
         { kind: 'weekly', label: 'Weekly', usedPct: 81, resetsAt: week - 26 * hour },
       ] },
-      { key: 'openai-codex:0', provider: 'openai-codex', name: 'ChatGPT', plan: null, account: null, usedBy: [hermes], at: T - 25 * 60e3, stale: true, reason: 'Rate limited; retry after in 2m', windows: [
+      { key: 'openai-codex:0', provider: 'openai-codex', name: 'ChatGPT', plan: null, account: null, usedBy: [hermes], at: T - 25 * 60e3, stale: true, reason: 'busy', windows: [
         { kind: 'session', label: 'Session', usedPct: 12, resetsAt: session + hour },
         { kind: 'weekly', label: 'Weekly', usedPct: 64, resetsAt: week + 30 * hour },
       ] },
-      { key: 'anthropic:night', provider: 'anthropic', name: 'Claude', plan: null, account: 'Claude (Night shift)', usedBy: [paseo], at: T, stale: false, reason: 'OAuth token expired; run claude /login', windows: [] },
+      { key: 'anthropic:night', provider: 'anthropic', name: 'Claude', plan: null, account: 'Claude (Night shift)', usedBy: [paseo], at: T, stale: false, reason: 'login', windows: [] },
     ],
     problems: [],
   }

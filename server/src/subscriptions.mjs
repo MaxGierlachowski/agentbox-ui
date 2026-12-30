@@ -35,6 +35,15 @@ export function cleanReason(v) {
   return s ? s.slice(0, 160) : null;
 }
 
+/** What a reason means for a person; the app has the words (shared/types.ts SubscriptionReason). The raw text stays here. */
+export function reasonCode(reason) {
+  if (!reason) return null;
+  if (/rate.?limit|\b429\b/i.test(reason)) return 'busy';
+  if (/expired|rejected|log(ged)? ?in|oauth|unauthori[sz]ed|\b40[13]\b/i.test(reason)) return 'login';
+  if (/time(d)? ?out/i.test(reason)) return 'timeout';
+  return 'unknown';
+}
+
 /**
  * One usage window in the app's terms: `kind` session (5 hours), weekly, model (a model family's week, `model`
  * its name) or other (`label` as the provider names it). Paseo's ids (five_hour, weekly, weekly_model_fable,
@@ -135,14 +144,14 @@ export function mergeSubscriptions(hermes, agents) {
   return out;
 }
 
-/** The view for the app: no owners, no profile names; a stable key per entry. */
-export function publicView(items, problems, pending = false) {
+/** The view for the app: no owners, no profile names, reasons as codes; account names only with `names`. */
+export function publicView(items, problems, { pending = false, names = false } = {}) {
   return {
     items: items.map((it, i) => ({
-      key: `${it.provider}:${it.account || it.owner || i}`, provider: it.provider, name: it.name, plan: it.plan, account: it.account,
-      usedBy: it.usedBy, windows: it.windows, at: it.at, stale: !!it.stale, reason: it.reason,
+      key: `${it.provider}:${i}`, provider: it.provider, name: it.name, plan: it.plan, account: names ? it.account : null,
+      usedBy: it.usedBy, windows: it.windows, at: it.at, stale: !!it.stale, reason: reasonCode(it.reason),
     })),
-    problems,
+    problems: problems.map((p) => ({ ...p, reason: reasonCode(p.reason) })),
     ...(pending ? { pending: true } : {}),
   };
 }
@@ -179,7 +188,8 @@ export class SubscriptionLimits {
     return c;
   }
 
-  async view() {
+  /** `names`: whoever asks may see what the accounts are called. */
+  async view({ names = false } = {}) {
     const problems = [];
     const hermes = await this.read('hermes', async () => hermesSubscriptions(await this.hermes(), { owners: this.owners, now: this.now() }));
     let hermesItems = hermes.value?.items || [];
@@ -198,6 +208,6 @@ export class SubscriptionLimits {
       if (answer.error && !items.length) problems.push({ source: src.id, label: src.label, reason: cleanReason(answer.error) });
       agentItems.push(...items);
     }
-    return publicView(mergeSubscriptions(hermesItems, agentItems), problems, !!hermes.value?.pending && !hermes.error);
+    return publicView(mergeSubscriptions(hermesItems, agentItems), problems, { names, pending: !!hermes.value?.pending && !hermes.error });
   }
 }

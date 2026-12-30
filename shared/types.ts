@@ -689,11 +689,13 @@ export type UsageView = { /** Missing on a backend before 0.26.0. */ month?: Spe
 /** One usage window: `kind` session (5 hours), weekly, model (one model family's week, `model` its name) or other
  *  (`label` as the provider names it); `usedPct` 0–100; `resetsAt` ms, null when unknown. */
 export type SubscriptionWindow = { kind: 'session' | 'weekly' | 'model' | 'other'; label: string; model?: string; usedPct: number; resetsAt: number | null }
+/** Why a reading failed: the login no longer counts, the provider allows no reading right now, it took too long, anything else. */
+export type SubscriptionReason = 'login' | 'busy' | 'timeout' | 'unknown'
 /** Who uses a subscription: `hermes` (the chats and Ace) or an agent source by its id and label (`paseo`). */
 export type SubscriptionUser = { id: string; label: string | null }
 /** A subscription the box is signed in to. `name`: the product (Claude, ChatGPT, …); `account`: the account's own
- *  label when known; `at` (ms): when it was read; `stale`: the last good reading, the newest read failed
+ *  label when known, null for people who may not manage accounts; `at` (ms): when it was read; `stale`: the last good reading, the newest read failed
  *  (`reason`); a subscription without windows says why in `reason` (a login that expired). */
-export type Subscription = { key: string; provider: string; name: string; plan: string | null; account: string | null; usedBy: SubscriptionUser[]; windows: SubscriptionWindow[]; at: number | null; stale: boolean; reason: string | null }
+export type Subscription = { key: string; provider: string; name: string; plan: string | null; account: string | null; usedBy: SubscriptionUser[]; windows: SubscriptionWindow[]; at: number | null; stale: boolean; reason: SubscriptionReason | null }
 /** `problems`: sources that could not be read and have nothing older to show; `pending`: a source is still reading, ask again in a few seconds. */
-export type SubscriptionsView = { items: Subscription[]; problems: { source: string; label: string | null; reason: string }[]; pending?: boolean }
+export type SubscriptionsView = { items: Subscription[]; problems: { source: string; label: string | null; reason: SubscriptionReason }[]; pending?: boolean }
