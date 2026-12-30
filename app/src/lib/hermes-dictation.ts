@@ -4,7 +4,7 @@
 // part is transcribed once, only the part being spoken again and again, and after each request the box gets a longer
 // break than the request took. On stop only the rest is left; a short take is transcribed once more as a whole.
 // Phones have no audio while recording (expo-audio): there the text arrives when the take ends.
-import { useRef, useState } from 'react'
+import { useInsertionEffect, useRef, useState } from 'react'
 import type { Upload } from '@shared/types'
 import { api } from './connection'
 import { joinWords } from './dictation.shared'
@@ -24,6 +24,8 @@ type Job = {
   alive: boolean
   /** null: no live audio here, the recording so far is sent instead. */
   phrases: Phrases | null
+  /** How many pieces of the open part the last request had. */
+  heard: number
   /** The text of the finished parts. */
   done: string
   /** A finished part on its way. */
@@ -43,6 +45,9 @@ export function useHermesDictation(rec: VoiceRecorder) {
     return j
   }
 
+  // Closing the chat ends it; a hidden tab keeps its composer and only stops the microphone.
+  useInsertionEffect(() => () => { end() }, [])
+
   const finishPart = async (j: Job, part: Float32Array[]) => {
     try { j.done = joinWords(j.done, await transcribePart(part)) } catch { j.failed = true }
   }
@@ -53,10 +58,13 @@ export function useHermesDictation(rec: VoiceRecorder) {
     if (part) {
       j.part = finishPart(j, part)
       await j.part
+      j.heard = 0
       if (j.alive) onText(j.done)
       return
     }
     const open = j.phrases?.current()
+    if (open?.length === j.heard) return
+    j.heard = open?.length ?? 0
     const recorded = j.phrases ? null : await rec.snapshot()
     const text = open ? await transcribePart(open) : recorded && (await transcribe(recorded))
     if (j.alive && text) onText(joinWords(j.done, text))
@@ -85,7 +93,7 @@ export function useHermesDictation(rec: VoiceRecorder) {
     async start(onText: (text: string) => void): Promise<StartResult> {
       if ((await rec.start()) === 'denied') return 'denied'
       const phrases = new Phrases()
-      const j: Job = { alive: true, phrases: (await rec.listen((piece) => phrases.push(piece))) ? phrases : null, done: '' }
+      const j: Job = { alive: true, phrases: (await rec.listen((piece) => phrases.push(piece))) ? phrases : null, heard: 0, done: '' }
       job.current = j
       setPhase('listening')
       follow(j, onText)
