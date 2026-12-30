@@ -423,9 +423,9 @@ export function SectionContent({ section, item }: { section: SettingsSection; it
   const me = useMe()
   const bot = useBotName()
   const meta = sectionMeta(section, bot)
+  const boxes = useStore((s) => s.boxes)
   const { connected, waiting } = useConnectedOnce()
   if (waiting && section !== 'connection' && section !== 'accounts') return <Text className="text-sm text-muted-foreground">{t('Lädt …')}</Text>
-  const boxes = useStore((s) => s.boxes)
   const missing = missingFor(section, me)
   if (missing || (!me && TEAM_SECTIONS.includes(section)) || (!boxes && section === 'boxes')) {
     return (

@@ -75,7 +75,10 @@ const navTheme = (dark: boolean) => {
 const startLink = takeStartLink()
 const pairFromLink = async (link: string) => {
   if (holdInvitation(link)) return router.replace('/join')
-  if (holdBoxLink(link)) return getState().auth === 'unknown' ? bootstrap() : undefined // BoxLinkHost goes on
+  if (holdBoxLink(link)) { // BoxLinkHost goes on
+    router.replace('/') // else Expo Router writes the link with its key back into the address
+    return getState().auth === 'unknown' ? bootstrap() : undefined
+  }
   // The page for links says why it cannot be opened; a notice above the sign-in form would soon be gone.
   if (parsePairingLink(link)?.unknown) {
     router.replace({ pathname: '/pair', params: { unknown: '1' } }) // the link may hold a key: not into the address

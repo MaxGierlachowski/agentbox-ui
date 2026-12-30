@@ -190,5 +190,6 @@ test('opening a link asks right away, from anywhere, and the address keeps nothi
 test('signed out, a link asks to sign in first', async ({ page }) => {
   await page.goto(`/${link('cfo').slice(link('cfo').indexOf('#'))}`)
   await expect(page.getByText('Melde dich zuerst bei deiner Agentbox an')).toBeVisible()
+  await page.waitForTimeout(500) // Expo Router writes the address once more after the start
   expect(page.url()).not.toContain('key=')
 })
