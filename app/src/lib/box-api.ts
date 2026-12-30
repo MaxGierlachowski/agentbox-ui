@@ -70,6 +70,10 @@ export type GuideItem =
   | { id: string; kind: 'tool' | 'panel' }
 export type Guide = { items: GuideItem[]; busy: boolean; restarting: boolean }
 
+/** The way in from outside. `away`: the own relay does not work, the box uses the public ones for now. */
+export type RelaySettings = { managed: boolean; url: string | null; hasToken: boolean; state: 'connected' | 'connecting' | 'away' }
+export type RelayCheck = 'ok' | 'unreachable' | 'refused'
+
 const query = (input?: object) => (input ? `?data=${encodeURIComponent(JSON.stringify({ json: input }))}` : '')
 export const boxGet = <T>(route: string, input?: object) => api<{ json: T }>(`/api/box/${route}${query(input)}`).then((r) => r.json)
 /** A change; installs, sign ins and tests on the box may take a while. */
