@@ -120,7 +120,7 @@ const devices = new Devices(cfg.dataDir);
 // Open requests per paired device: removing a device ends its streams at once (ADR 0048).
 const deviceConns = new DeviceConnections();
 const inbox = new Inbox(cfg.dataDir, cfg.inbox);
-// The people of a box (ADR 0052), null when there is only one; whose the cards are is empty then.
+// The people of a box (ADR 0053), null when there is only one; whose the cards are is empty then.
 const people = cfg.members ? new People(cfg.dataDir) : null;
 const cardPeople = new CardPeople(cfg.dataDir);
 people?.prune((id) => inbox.has(id));
@@ -264,7 +264,7 @@ outbox.onDelivered = (e, rowId) => cardPeople.wrote(e.sessionId, rowId, e.by);
 const gateway = new HermesGateway({ hermesHome: HERMES_HOME });
 const projects = new Projects({ home: HERMES_HOME, call: (method, params) => gateway.call(method, params) });
 
-// ---------- people (ADR 0052, src/access.mjs) ----------
+// ---------- people (ADR 0053, src/access.mjs) ----------
 // `who` is the person of a request, null when there is only one (or for Ace's tools): then everything is allowed.
 const asker = new AsyncLocalStorage(); // the person behind a request that goes through a plugin
 const missingRight = () => Object.assign(new Error(MISSING_RIGHT_TEXT), { status: MISSING_RIGHT_STATUS, code: MISSING_RIGHT });
@@ -280,7 +280,7 @@ function placeOf(id) {
   const ic = itemChatOf(id);
   if (ic) return { plugin: ic.plugin, ...cardPeople.of(id) };
   const root = rootOf(id); // an agent's own session belongs to the chat that started it
-  const row = store.getSession(root);
+  const row = store.folderOf(root);
   return row ? { ...placeFields(root, row.cwd), ...cardPeople.of(root) } : undefined;
 }
 function placeOfAgent(id) {
@@ -341,9 +341,11 @@ const namesWriter = (who) => !!who && (who.role !== 'owner' || people.several())
 // Whose words the running turn of a chat works on. A message that waits for its own turn does not count yet.
 const turns = new Map(); // sessionId -> Set of ids
 function joinTurn(id, who, { running }) {
-  const now = running ? turns.get(id) || new Set([cardPeople.lastWriter(id)]) : new Set();
-  now.add(who?.id);
-  turns.set(id, now);
+  // What Ace sends on his own account is still for whoever he works for right now.
+  const ids = who ? [who.id] : people ? askingPeople() : [];
+  if (!who) cardPeople.sentFor(id, ids);
+  const before = running ? turns.get(id) || [cardPeople.lastWriter(id)] : [];
+  turns.set(id, new Set([...before, ...ids]));
 }
 /** The turn is over: the next one works on what waited. */
 function nextTurn(id) {
@@ -1240,7 +1242,7 @@ artifacts.on('change', (ids) => {
 });
 
 // ---------- sending ----------
-// `who`: the person who writes (ADR 0052); `author`: only their name, from a proxy that knows no people.
+// `who`: the person who writes (ADR 0053); `author`: only their name, from a proxy that knows no people.
 async function sendPrompt(id, { text = '', images = [], audio = null, files = [], author = null, who = null }) {
   const row = store.getSession(id);
   const afterMsgId = row?.last_msg_id || 0;
@@ -1650,15 +1652,15 @@ function helperView(sid) {
 }
 
 const concerns = (who, item) => people.concerns(who, item, placeOf(item.sessionId) ?? null);
-/** An entry as this person sees it. */
-const itemFor = (who, item) => ({ ...item, read: people.isRead(who, item) });
+/** An entry as this person sees it; whose its card is tells the app whether they may answer. */
+const itemFor = (who, item) => ({ ...item, ...cardPeople.of(item.sessionId), read: people.isRead(who, item) });
 /** What the inbox shows: every entry, or this person's. */
 const seesItem = (who) => (who ? (x) => inboxVisible(x) && concerns(who, x) : inboxVisible);
 const unreadFor = (who) => (who ? inbox.list({ limit: Infinity, visible: seesItem(who) }).filter((x) => !people.isRead(who, x)).length : inbox.unread(inboxVisible));
 const inboxView = (who) => ({ open: openItems(who), unread: unreadFor(who), agentSources: agentSources.infos() });
 
 function openItems(who = null) {
-  if (who) return openItems().filter((x) => concerns(who, x));
+  if (who) return openItems().filter((x) => concerns(who, x)).map((x) => ({ ...x, ...cardPeople.of(x.sessionId) }));
   const out = [];
   for (const [sid, lv] of live) {
     if (!lv.prompts?.size) continue;
@@ -1818,7 +1820,8 @@ plugins = await createPluginHost({
       if (asker.getStore()) cardPeople.created(id, byOf(asker.getStore()));
       return id;
     },
-    send: async (id, { display, context, images = [], audio = null, files = [] }) => {
+    send: async (id, { display: typed, context, images = [], audio = null, files = [] }) => {
+      const display = asker.getStore() ? ownWords(typed) : typed;
       const bad = checkFiles(files);
       if (bad) throw Object.assign(new Error(bad.message), { status: bad.status });
       let sent;
@@ -3234,7 +3237,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 201, { ok: true, id: item.id });
     }
 
-    // ---- agentbox on this machine: whose rights changed, and who is behind what Ace does right now (ADR 0052) ----
+    // ---- agentbox on this machine: whose rights changed, and who is behind what Ace does right now (ADR 0053) ----
     if (p.startsWith('/api/internal/')) {
       if (!fromBox(req)) return send(res, 404, { error: 'not found' });
       if (p === '/api/internal/asking' && req.method === 'GET') return send(res, 200, { people: askingPeople() });
@@ -3332,7 +3335,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/plugins' && who && !allows(who, { any: ['plugins.use', 'apps.manage'] })) return send(res, 200, { plugins: [], viewVersion: 1, enabled: false });
     if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return asker.run(who, () => plugins.http(req, res, { url, path: p, actor, send }));
 
-    // ---- what a person wants to hear about: their own cards, or all of them (ADR 0052) ----
+    // ---- what a person wants to hear about: their own cards, or all of them (ADR 0053) ----
     if (p === '/api/people/prefs') {
       if (!who) return send(res, 404, { error: 'not found' });
       if (req.method === 'POST') {
@@ -4217,7 +4220,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { session: card });
     }
 
-    // ---- who is in charge of a card, and what happened to it (ADR 0052) ----
+    // ---- who is in charge of a card, and what happened to it (ADR 0053) ----
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/assign$/)) && req.method === 'POST') {
       const id = decodeURIComponent(m[1]);
       const { person = null } = await readJson(req);
@@ -4345,7 +4348,8 @@ const server = http.createServer(async (req, res) => {
   } catch (err) {
     if (err.code === MISSING_RIGHT) return send(res, err.status, { error: err.message, code: err.code });
     console.error(req.method, p, err);
-    return send(res, err.status || 500, { error: err.message });
+    // The apps sign people out on a 403; "built in, cannot be changed" is not that.
+    return send(res, people && err.status === 403 ? 409 : err.status || 500, { error: err.message });
   }
 });
 

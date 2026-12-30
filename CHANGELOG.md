@@ -5,6 +5,15 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.** Several people on one box need the Agentbox version with a team; without one everything stays as it is.
+
+- **Rights on the box.** The backend checks for every request and every live event what the person may do, and shows people
+  limited to projects only those. Cards know who created them and who is in charge, messages who wrote them, approvals who
+  gave them; each card has a history. Read entries and notifications are per person
+  ([ADR 0053](docs/decisions/0053-people-and-rights.md)).
+
 ## 0.35.0 – 2026-12-29
 
 **Backend changed.** The box says how far its update is, and whether something works on it, from Agentbox 0.1.0-rc.19.

@@ -7,7 +7,7 @@ const MAX_ENTRIES = 300;
 export class CardPeople {
   constructor(dir, { now = () => Date.now() / 1000 } = {}) {
     this.now = now;
-    this.file = jsonFile(path.join(dir, 'cards.json'), { people: {}, by: {}, history: {} });
+    this.file = jsonFile(path.join(dir, 'cards.json'), { people: {}, by: {}, history: {}, sentFor: {} });
     this.data = this.file.data;
   }
 
@@ -58,6 +58,12 @@ export class CardPeople {
     this.file.save();
   }
   writerOf(id, rowId) { return this.data.by[id]?.[rowId]; }
-  writers(id) { return [...new Set(Object.values(this.data.by[id] || {}))]; }
+  /** Ace wrote it with his tools while he worked for these people: what comes of it is theirs too. */
+  sentFor(id, ids) {
+    if (!ids.length) return;
+    this.data.sentFor[id] = [...new Set([...(this.data.sentFor[id] || []), ...ids])];
+    this.file.save();
+  }
+  writers(id) { return [...new Set([...Object.values(this.data.by[id] || {}), ...(this.data.sentFor[id] || [])])]; }
   lastWriter(id) { return Object.entries(this.data.by[id] || {}).sort((a, b) => b[0] - a[0])[0]?.[1]; }
 }

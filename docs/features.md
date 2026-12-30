@@ -109,6 +109,13 @@ Two ways to split work ([ADR 0038](decisions/0038-projects-and-labels.md)).
   plugin and sets `delegation.backend` in the profile's `config.yaml`. If you chose another delegation backend,
   it is left alone and Settings says so.
 
+## People
+
+On an agentbox with a team every card shows who created it and who is in charge of it, every message who wrote it, and
+approvals who gave them. People see, move and answer what their role allows; somebody limited to projects sees only those.
+Notifications go to the person in charge, or to everybody who may take care of it when there is none; each person can
+choose to hear about everything. Without a team nothing of this shows ([ADR 0053](decisions/0053-people-and-rights.md)).
+
 ## Snooze (board)
 
 Like Gmail's snooze, for cards you want to take up later ([ADR 0026](decisions/0026-snooze-and-archive.md)).

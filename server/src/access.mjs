@@ -1,4 +1,4 @@
-// What people may do here (docs/decisions/0052-people-and-rights.md): one table over every route and every live event.
+// What people may do here (docs/decisions/0053-people-and-rights.md): one table over every route and every live event.
 // Only on a box with people (AGENTBOX_UI_MEMBERS=1); without it there is one person, who may do everything. A route
 // that is not in the table is a 404 for people, and test/access.test.mjs fails.
 //
