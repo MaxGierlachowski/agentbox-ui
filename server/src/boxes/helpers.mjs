@@ -1,5 +1,6 @@
 // The two hidden helpers of Ace for connected boxes (ADR 0055), as sessions of the gateway: the one that knows only the
 // released facts (self-answer.mjs) and the one that reads and suggests (draft.mjs). Both work in an empty folder.
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { PLUGIN_VERSION } from '../ace-consult.mjs';
@@ -35,11 +36,14 @@ export function boxHelpers({ gateway, root, served, solo, consult, adopt, ask, n
   }
 
   /** Questions of other boxes and what he noted about them stay out of earlier chats and of the download of the box. */
-  async function forget(id, profile) {
+  async function forget(id) {
     for (let i = 0; i < TRIES; i++) {
       try {
-        await gateway.call('session.close', { session_id: id }).catch(() => {});
-        return await gateway.call('session.delete', { session_id: id, profile });
+        const { revision, execution_generation: generation } = await gateway.call('session.resume', { session_id: id, omit_messages: true });
+        return await gateway.call('session.mutate', {
+          session_id: id, request_id: randomUUID(), operation: 'delete', payload: {},
+          expected_revision: revision, expected_generation: generation,
+        });
       } catch (err) {
         if (i === TRIES - 1) return console.warn(`boxes: a chat of a helper stays: ${err.message}`);
         await new Promise((r) => setTimeout(r, 1000 * (i + 1)));
@@ -52,7 +56,7 @@ export function boxHelpers({ gateway, root, served, solo, consult, adopt, ask, n
       await soloProfile();
       const { id } = await gateway.createSession({ title: `${name()} · another box`, hidden: true, toolsets: [], cwd: cwd(), profile: solo.name, timeoutMs: SOLO_MS });
       adopt(id, solo.name);
-      try { return await ask(id, prompt, SOLO_MS); } finally { void forget(id, solo.name); }
+      try { return await ask(id, prompt, SOLO_MS); } finally { void forget(id); }
     },
 
     async reader(prompt) {
@@ -68,7 +72,7 @@ export function boxHelpers({ gateway, root, served, solo, consult, adopt, ask, n
         return reply;
       } finally {
         await consult.stop(id, reply != null).catch(() => {});
-        void forget(id, served.name);
+        void forget(id);
       }
     },
   };

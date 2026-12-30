@@ -35,8 +35,17 @@ const handlers = {
   'profiles.create': (p) => { fs.mkdirSync(path.join(homeOf(p.name), 'memories'), { recursive: true }); fs.writeFileSync(path.join(homeOf(p.name), 'SOUL.md'), p.soul || ''); return { ok: true, name: p.name }; },
   'plugin.agentbox-consult.arm': ({ session_id: id, policy }) => { sessions.get(id).policy = policy; return { ok: true, version: 1, session_id: id }; },
   'plugin.agentbox-consult.close': ({ session_id: id }) => { sessions.get(id).closed = true; return { ok: true }; },
-  'session.close': () => ({ ok: true }),
-  'session.delete': ({ session_id: id, profile }) => { const s = sessions.get(id); assert.equal(homeOf(profile), homeOf(s.params.profile)); row(homeOf(profile), 'DELETE FROM messages WHERE session_id = ?', id); row(homeOf(profile), 'DELETE FROM sessions WHERE id = ?', id); s.deleted = true; return { deleted: id }; },
+  'session.resume': ({ session_id: id }) => ({ session_id: id, revision: 3, execution_generation: 2 }),
+  'session.mutate': ({ session_id: id, request_id: request, profile, ...change }) => {
+    assert.ok(request);
+    assert.equal(homeOf(profile), homeOf(sessions.get(id).params.profile));
+    assert.deepEqual(change, { operation: 'delete', payload: {}, expected_revision: 3, expected_generation: 2 }); // the real gateway refuses anything else
+    const s = sessions.get(id);
+    row(homeOf(s.params.profile), 'DELETE FROM messages WHERE session_id = ?', id);
+    row(homeOf(s.params.profile), 'DELETE FROM sessions WHERE id = ?', id);
+    s.deleted = true;
+    return { session_id: id };
+  },
   'session.create': async (p) => {
     const id = `${p.profile || 'default'}-${++n}`;
     const db = path.join(homeOf(p.profile), 'state.db');
