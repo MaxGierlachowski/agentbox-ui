@@ -16,7 +16,7 @@ import { PermissionNotice } from '@/components/PermissionNotice'
 import { getBackend, libraryInfo, type ConnectionPath } from '@/lib/connection'
 import { registerRemotePush, setupNotifications, testNotification } from '@/lib/notify'
 import { keepAliveMode, setKeepAliveMode, type KeepAliveMode } from '@/lib/keepalive'
-import { exitDemo, getState, setPrefs, unpair, useStore } from '@/lib/store'
+import { checkTranscription, exitDemo, getState, setHostDictation, setPrefs, unpair, useStore } from '@/lib/store'
 import { setCarMode, setHostSpeech, useCarMode, useHostSpeech } from '@/lib/car-mode'
 import { toast } from '@/lib/store'
 import { applyTheme } from '@/lib/theme-mode'
@@ -70,7 +70,7 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   apps: { label: 'Apps und Dienste', description: 'Mail, Kalender und andere Werkzeuge für Ace', icon: Plug },
   skills: { label: 'Fähigkeiten', description: 'Was Ace gut kann', icon: BookOpen },
   browser: { label: 'Browser Anmeldungen', description: 'Seiten, auf denen Ace angemeldet arbeiten darf', icon: Globe },
-  general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
+  general: { label: 'Allgemein', description: 'Darstellung und Spracheingabe', icon: Palette },
   // Settings → Accounts (ADR 0049): the Agentboxes this device is signed in to.
   accounts: { label: 'Accounts', description: 'Zwischen deinen Agentboxen wechseln', icon: UsersRound },
   board: { label: 'Board', description: 'Welche Chats das Board zeigt', icon: LayoutGrid },
@@ -129,6 +129,13 @@ type Theme = 'system' | 'light' | 'dark'
 function GeneralSection() {
   const car = useCarMode()
   const host = useHostSpeech()
+  const gateway = useStore((state) => state.gateway)
+  const transcription = useStore((state) => state.transcription)
+  const hostDictation = useStore((state) => state.preferHostDictation)
+  useEffect(() => { if (gateway) checkTranscription() }, [gateway])
+  const canTranscribe = gateway && transcription === true
+  const unavailable = hostDictation && (!gateway || transcription === false)
+  const browser = Platform.OS === 'web' && !isDesktop
   const save = (saved: boolean) => { if (!saved) toast(t('Diese Einstellung gilt nur bis zum Neuladen.'), 'error') }
   const { colorScheme } = useColorScheme()
   const [theme, setTheme] = useState<Theme>('system')
@@ -136,31 +143,43 @@ function GeneralSection() {
   const detailMode = useDetailMode()
   const { width } = useWindowDimensions()
   return (
-    <SettingsGroup title={t('Darstellung')}>
-      <SettingRow label={t('Erscheinungsbild')} description={theme === 'system' ? t('Folgt dem System (gerade {mode})', { mode: colorScheme === 'dark' ? t('Dunkel') : t('Hell') }) : undefined} stack testID="setting-theme">
-        <Segmented
-          fit
-          value={theme}
-          options={[{ id: 'system', label: t('System') }, { id: 'light', label: t('Hell') }, { id: 'dark', label: t('Dunkel') }]}
-          onChange={(v) => { setTheme(v); applyTheme(v); AsyncStorage.setItem('hk_theme', v) }}
-        />
-      </SettingRow>
-      {Platform.OS === 'web' && !isDesktop && (
-        <SettingRow label={t('Fahrzeugmodus')} description={t('Größere Schrift und Tasten in diesem Browser. Bitte nur im geparkten Auto bedienen.')}>
-          <Switch testID="car-mode" value={car} onValueChange={(next) => save(setCarMode(next))} />
+    <>
+      <SettingsGroup title={t('Darstellung')}>
+        <SettingRow label={t('Erscheinungsbild')} description={theme === 'system' ? t('Folgt dem System (gerade {mode})', { mode: colorScheme === 'dark' ? t('Dunkel') : t('Hell') }) : undefined} stack testID="setting-theme">
+          <Segmented
+            fit
+            value={theme}
+            options={[{ id: 'system', label: t('System') }, { id: 'light', label: t('Hell') }, { id: 'dark', label: t('Dunkel') }]}
+            onChange={(v) => { setTheme(v); applyTheme(v); AsyncStorage.setItem('hk_theme', v) }}
+          />
         </SettingRow>
-      )}
-      {car && <SettingRow label={t('Stimme der Agentbox verwenden')} description={t('Die Agentbox liest auch dann vor, wenn der Browser eine eigene Stimme hat.')}>
-        <Switch value={host} onValueChange={(next) => save(setHostSpeech(next))} />
-      </SettingRow>}
-      {/* How a chat or an item opens next to the board (ADR 0045); the same choice as the detail header's menu. */}
-      {layoutFor(width) === 'desktop' && (
-        <SettingRow label={t('Details öffnen')} description={t('Chats und Einträge seitlich, als Pop-over oder im Vollbild. Gilt für dieses Gerät.')} stack testID="setting-detail-mode">
-          <Segmented fit value={detailMode} options={DETAIL_MODES.map((m) => ({ id: m, label: detailModeLabel(m) }))} onChange={(v) => setDetailMode(v)} />
-        </SettingRow>
-      )}
-      <InstallRow />
-    </SettingsGroup>
+        {browser && (
+          <SettingRow label={t('Fahrzeugmodus')} description={t('Größere Schrift und Tasten in diesem Browser. Bitte nur im geparkten Auto bedienen.')}>
+            <Switch testID="car-mode" value={car} onValueChange={(next) => save(setCarMode(next))} />
+          </SettingRow>
+        )}
+        {/* How a chat or an item opens next to the board (ADR 0045); the same choice as the detail header's menu. */}
+        {layoutFor(width) === 'desktop' && (
+          <SettingRow label={t('Details öffnen')} description={t('Chats und Einträge seitlich, als Pop-over oder im Vollbild. Gilt für dieses Gerät.')} stack testID="setting-detail-mode">
+            <Segmented fit value={detailMode} options={DETAIL_MODES.map((m) => ({ id: m, label: detailModeLabel(m) }))} onChange={(v) => setDetailMode(v)} />
+          </SettingRow>
+        )}
+        <InstallRow />
+      </SettingsGroup>
+      {(car || canTranscribe || unavailable) && <SettingsGroup title={t('Sprachein- und -ausgabe')}>
+        {canTranscribe && <SettingRow label={t('Diktat')} stack description={t('Bei Ausfällen übernimmt die Agentbox. „Immer Agentbox“ nutzt sofort den dort eingerichteten Dienst. Je nach Dienst erhält ein Cloud-Anbieter die Aufnahme.')}>
+          <Segmented fit value={hostDictation ? 'host' : 'device'}
+            options={[{ id: 'device', label: browser ? t('Zuerst Browser') : t('Zuerst Gerät') }, { id: 'host', label: t('Immer Agentbox') }]}
+            onChange={(value) => setHostDictation(value === 'host')} />
+        </SettingRow>}
+        {unavailable && <SettingRow label={t('Diktat')} stack description={t('Die Agentbox kann gerade nicht transkribieren.')}>
+          <Button variant="outline" onPress={() => setHostDictation(false)}><Text>{browser ? t('Browser verwenden') : t('Gerät verwenden')}</Text></Button>
+        </SettingRow>}
+        {car && <SettingRow label={t('Mit der Agentbox vorlesen')} description={t('Je nach Einstellung erhält ein Cloud-Dienst den Text. Ist die Stimme nicht verfügbar, liest der Browser lokal vor.')}>
+          <Switch testID="host-speech" value={host} onValueChange={(next) => save(setHostSpeech(next))} />
+        </SettingRow>}
+      </SettingsGroup>}
+    </>
   )
 }
 

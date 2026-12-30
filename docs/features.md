@@ -16,7 +16,18 @@ fails, retry it, discard the recording or explicitly send it as audio.
 
 Read aloud plays one finished reply. Tap again to stop. Switching to another reply, starting
 the microphone or hiding the page stops playback. Everyone nearby may hear the reply.
-The browser uses a matching local voice or [speech on the host](configuration.md#local-speech).
+The browser uses a matching local voice by default. To use the voice configured in Hermes,
+turn on **Read aloud with Agentbox** under Settings → General → Voice while Car mode is on.
+[Check the provider](configuration.md#voice) before enabling it. A cloud service may receive the text.
+
+### Dictation
+
+Under Settings → General → Voice, **Browser first** (or **Device first** in the app) uses the
+built-in recognizer. If it cannot start, Agentbox transcribes the recording as before.
+Choose **Always Agentbox** to use the configured transcription service from the start.
+This choice appears when the connected gateway reports transcription support. It stays on
+this device and works with Car mode on or off. If the service goes offline, you can
+switch back to the browser or device in General.
 
 ### Board
 

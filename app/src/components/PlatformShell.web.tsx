@@ -4,11 +4,10 @@
 // in the default browser (desktop shell). Keyboard shortcuts and native menu actions are handled by
 // DesktopHome, where the state they act on lives.
 import { useEffect, type ReactNode } from 'react'
-import { badgeCount, useStore } from '@/lib/store'
+import { badgeCount, HOST_DICTATION_KEY, restoreHostDictation, setTab, useStore } from '@/lib/store'
 import { interceptExternalLinks, isDesktop, onShellEvent, setBadge } from '@/lib/desktop'
 import { startUpdateChecks } from '@/lib/desktop-update'
 import { setupNotifications } from '@/lib/notify'
-import { setTab } from '@/lib/store'
 import { openTarget } from '@/lib/nav'
 import { setupTooltips } from '@/lib/tooltip'
 
@@ -92,6 +91,13 @@ ${isDesktop ? 'html { cursor: default; } a, [role="button"], [role="tab"] { curs
 export function PlatformShell({ children }: { children: ReactNode }) {
   const badge = useStore((s) => badgeCount(s))
   const auth = useStore((s) => s.auth)
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if (event.storageArea === localStorage && (event.key === HOST_DICTATION_KEY || event.key === null)) restoreHostDictation(event.newValue)
+    }
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [])
   // Desktop app: ask for notifications once there is something to notify about (first connection);
   // macOS shows its dialog only the first time, later calls just read the decision.
   useEffect(() => { if (isDesktop && auth === 'ok') setupNotifications(true).catch(() => {}) }, [auth === 'ok'])

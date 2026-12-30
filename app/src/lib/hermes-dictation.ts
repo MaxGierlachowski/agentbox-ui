@@ -1,5 +1,5 @@
-// Live dictation through Hermes' own speech to text, for devices whose recognizer is missing or switched
-// off (Firefox, macOS with Dictation off): the recording so far goes to POST /api/transcribe every few
+// Live dictation through Hermes' own speech to text, by choice or when the device recognizer fails.
+// During dictation, the recording so far goes to POST /api/transcribe every few
 // seconds and its text replaces what was shown; on stop the whole take is transcribed once more.
 // Phones have no snapshots (expo-audio): there the text arrives when the take ends.
 import { useInsertionEffect, useRef, useState } from 'react'

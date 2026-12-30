@@ -40,6 +40,8 @@ type State = {
   error: string | null
   sessions: Record<string, Session>
   gateway: boolean
+  preferHostDictation: boolean
+  transcription: boolean | null
   live: boolean
   /** Optional time window in days, 0 = none: the newest chats, older ones page in while scrolling. */
   days: number
@@ -127,6 +129,7 @@ const NO_ARCHIVE: BoardArchive = { items: {}, count: 0, loaded: false }
 const BLANK = {
   sessions: {},
   gateway: false,
+  transcription: null,
   live: false,
   boardArchive: NO_ARCHIVE,
   nextCursor: null,
@@ -164,6 +167,7 @@ const BLANK = {
 let state: State = {
   ...BLANK,
   auth: 'unknown',
+  preferHostDictation: false,
   accounts: [],
   account: null,
   error: null,
@@ -194,6 +198,44 @@ export const subscribe = (l: () => void) => { listeners.add(l); return () => { l
  */
 export function useStore<T>(select: (s: State) => T): T {
   return useSyncExternalStore(subscribe, () => select(state))
+}
+
+export const HOST_DICTATION_KEY = 'hk_host_dictation'
+export function restoreHostDictation(value: string | null) {
+  const preferred = value === '1'
+  if (state.preferHostDictation === preferred) return
+  set({ preferHostDictation: preferred })
+  if (preferred && state.auth === 'ok') checkTranscription()
+}
+const dictationReady = AsyncStorage.getItem(HOST_DICTATION_KEY).then(restoreHostDictation).catch(() => {})
+
+// A status check can enumerate host audio devices. Ask on opening General and once on
+// connection for clients that chose host dictation, never for each composer.
+let transcriptionCheck = 0
+export function checkTranscription() {
+  const backend = getBackend()
+  if (!backend || !state.gateway) return
+  const check = ++transcriptionCheck
+  const current = () => check === transcriptionCheck && backend === getBackend() && state.gateway
+  const probe = async (retry: boolean) => {
+    if (!current()) return
+    try {
+      const result = await api<{ available: boolean }>('/api/transcribe')
+      if (current()) set({ transcription: result?.available === true })
+    } catch (error) {
+      if (!current()) return
+      if (retry && (isNetworkError(error) || (error instanceof ApiError && error.status >= 500))) {
+        setTimeout(() => probe(false), 1000)
+      } else set({ transcription: false })
+    }
+  }
+  probe(true)
+}
+
+export async function setHostDictation(preferHostDictation: boolean) {
+  set({ preferHostDictation })
+  try { await AsyncStorage.setItem(HOST_DICTATION_KEY, preferHostDictation ? '1' : '0') }
+  catch { toast(t('Diese Einstellung gilt nur bis zum Neuladen.'), 'error') }
 }
 
 /** A tap opens `sessionId`'s chat, else `itemId`'s inbox entry (an automation without a chat). `action`: a button (e.g. Undo). */
@@ -467,7 +509,7 @@ export async function exitDemo() {
 
 /** What may stay in a browser after signing out: how the app looks, and the accounts of other boxes. Everything else
  *  the app keeps is the box's, so a new key goes unless it is named here. */
-const STAYS = ['hk_car_mode', 'hk_car_speech_host', 'hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hermes-ui.target', 'hermes-ui.accounts']
+const STAYS = ['hk_car_mode', 'hk_car_tts', HOST_DICTATION_KEY, 'hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hermes-ui.target', 'hermes-ui.accounts']
 
 /** Ends this browser's session on the box that serves the page; nothing of the box stays behind in the browser. */
 export async function signOut() {
@@ -491,7 +533,8 @@ export async function unpair() {
 async function start() {
   const t0 = Date.now()
   // The Chat tab's feed with the board: a push or link to one of its chats must know it is one (ADR 0022).
-  await Promise.all([loadSessions(true), loadQuick(true), loadPlaces()])
+  await Promise.all([loadSessions(true), loadQuick(true), loadPlaces(), dictationReady])
+  if (state.preferHostDictation) checkTranscription()
   if (state.showBoardArchived) loadBoardArchive(true)
   mark('sessions')
   console.log(`[agentbox-ui] board loaded in ${Date.now() - t0} ms (${Object.keys(state.sessions).length} sessions)`)
@@ -1289,7 +1332,12 @@ export function connectEvents() {
       case 'quick': putQuick(d as QuickChat); break
       // A plugin item's own chat changed (ADR 0046): its card for the item's detail, never on the board.
       case 'item-chat': upsert(d as Session); break
-      case 'gateway': set({ gateway: d.connected }); break
+      case 'gateway': {
+        const reconnecting = !state.gateway && d.connected
+        set({ gateway: d.connected, ...(!d.connected && { transcription: null }) })
+        if (reconnecting && state.preferHostDictation) checkTranscription()
+        break
+      }
       // Skills or MCP servers changed (an edit here, an agent, a hand edit): the library tab refetches.
       case 'library': emitLibraryEvent(d); break
       // Settings → Devices (ADR 0048): the list, a pairing code that was redeemed or cancelled, remote access.

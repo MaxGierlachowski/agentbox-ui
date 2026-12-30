@@ -23,7 +23,7 @@ import { THEME } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
-import { carOffline, toast, useCarOffline } from '@/lib/store'
+import { carOffline, toast, useCarOffline, useStore } from '@/lib/store'
 import { isWebDesktop, useComposerKeys } from '@/lib/web-input'
 import { CameraCapture } from './CameraCapture'
 import { withSystemUi } from '@/lib/busy'
@@ -95,8 +95,9 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   useEffect(() => () => retry.current?.abort(), [])
   const [busy, setBusy] = useState(false)
   const rec = useVoiceRecorder()
-  // Live dictation: the words appear in the field while they are spoken (like the Claude apps). Where
-  // no speech recognizer works (Firefox, a refused service), the microphone records a voice message.
+  // A slow status check or a disconnected gateway must never switch a recording to the device.
+  const dictationMode = useStore((state) => !state.preferHostDictation ? 'auto'
+    : state.gateway && state.transcription !== false ? 'host' : 'unavailable')
   const dictation = useDictation()
   const [canDictate, setCanDictate] = useState(dictation.available && !recognizerFailed)
   // Otherwise Hermes' own speech to text fills the field (lib/hermes-dictation.ts).
@@ -220,8 +221,14 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
 
   const toggleMic = async () => {
     stopReading()
+    if (!listening && dictationMode === 'unavailable') {
+      toast(t('Diktat über die Agentbox ist nicht verfügbar. Prüfe die Einstellungen unter Allgemein.'), 'error')
+      return
+    }
     if (newChat && !listening) setStarting(true)
-    try { await (canDictate ? toggleDictation() : toggleLive()) }
+    // A preference change must never redirect Stop to a different recorder.
+    const useDevice = dictation.listening || (!listening && canDictate && dictationMode === 'auto')
+    try { await (useDevice ? toggleDictation() : toggleLive()) }
     finally { setStarting(false) }
   }
   const retryTake = async () => {

@@ -8,7 +8,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 ## Unreleased
 
 - Web: Car mode enlarges the app in this browser. Dictate and review a new chat before sending,
-  or read an assistant reply aloud with a local browser voice or optional local MP3 engine.
+  or read a reply aloud with a local browser voice or the voice configured in Hermes.
+- Settings → General → Voice lets you use the transcription service configured in Hermes
+  for every dictation. The device or browser still goes first by default.
 
 ## 0.35.0 – 2026-12-29
 

@@ -1,3 +1,4 @@
+import { fakeSpeech } from './fake-speech'
 import { expect, test, type Page } from '@playwright/test'
 
 const display = { width: 773, height: 601 }
@@ -16,6 +17,9 @@ for (const viewport of [display, desktop]) {
       await expect(toggle).toHaveAttribute('aria-checked', 'false')
       await toggle.click()
       await expect(toggle).toHaveAttribute('aria-checked', 'true')
+      await expect(page.getByRole('tab', { name: 'Browser first' })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('tab', { name: 'Always Agentbox' })).toBeVisible()
+      await expect(page.getByRole('switch', { name: 'Read aloud with Agentbox' })).toHaveAttribute('aria-checked', 'false')
       await page.goto('/demo?places=1')
       await expect(page.getByRole('tab', { name: /^Waiting/ })).toHaveAttribute('aria-selected', 'true')
       await capture(page, 'board')
@@ -119,4 +123,43 @@ test('switching modes keeps an ordinary desktop draft', async ({ page }) => {
   await page.getByTestId('car-mode').click()
   await page.getByRole('button', { name: 'Neuer Chat', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Nachricht' })).toHaveValue('Bericht prüfen')
+})
+
+test('voice settings persist and always using Agentbox skips a working browser recognizer', async ({ page }) => {
+  await page.setViewportSize(display)
+  await fakeSpeech(page, 'works')
+  await page.goto('/demo?settings=general')
+  await page.getByTestId('car-mode').click()
+  await page.getByRole('tab', { name: 'Immer Agentbox' }).click()
+  await page.getByTestId('host-speech').click()
+  await page.goto('/demo?settings=general')
+  await expect(page.getByTestId('host-speech')).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('tab', { name: 'Immer Agentbox' })).toHaveAttribute('aria-selected', 'true')
+  await page.getByTestId('host-speech').scrollIntoViewIfNeeded()
+  await capture(page, 'voice-settings')
+  await page.goto('/demo')
+  await page.getByRole('button', { name: 'Neuer Chat', exact: true }).click()
+  await page.getByRole('button', { name: 'Diktieren', exact: true }).click()
+  await page.getByRole('button', { name: 'Diktat beenden', exact: true }).click()
+  await expect(page.getByRole('textbox', { name: 'Nachricht' })).toHaveValue(/^(Bitte fass den Bericht kurz zusammen|Please summarise the report briefly)$/)
+  expect(await page.evaluate(() => '__starts' in window)).toBe(false)
+  await page.goto('/demo?settings=general')
+  await page.getByRole('tab', { name: 'Zuerst Browser' }).click()
+  await page.goto('/demo')
+  await page.getByRole('button', { name: 'Neuer Chat', exact: true }).click()
+  await page.getByRole('button', { name: 'Diktieren', exact: true }).click()
+  await expect.poll(() => page.evaluate(() => '__starts' in window)).toBe(true)
+})
+
+test('dictation choice follows changes from another tab', async ({ page, context }) => {
+  await page.goto('/demo?settings=general')
+  const other = await context.newPage()
+  await other.goto('/demo?settings=general')
+  const host = page.getByRole('tab', { name: 'Immer Agentbox' })
+  await expect(host).toHaveAttribute('aria-selected', 'false')
+  await other.getByRole('tab', { name: 'Immer Agentbox' }).click()
+  await expect(host).toHaveAttribute('aria-selected', 'true')
+  await other.getByRole('tab', { name: 'Zuerst Browser' }).click()
+  await expect(host).toHaveAttribute('aria-selected', 'false')
+  await other.close()
 })

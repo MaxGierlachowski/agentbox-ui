@@ -217,7 +217,7 @@ test('host playback uses one player and recovers from a blocked first play', asy
   await page.setViewportSize({ width: 773, height: 601 })
   await page.addInitScript(() => {
     localStorage.setItem('hk_car_mode', '1')
-    localStorage.setItem('hk_car_speech_host', '1')
+    localStorage.setItem('hk_car_tts', '1')
     let players = 0
     let blocked = true
     class Player {
@@ -304,4 +304,112 @@ test('a browser update restores the previous new chat draft for the active accou
   await liveBoard(page)
   await page.getByText('Neuer Chat', { exact: true }).first().click()
   await expect(page.locator('textarea:visible')).toHaveValue('Bitte prüfen')
+})
+
+test('dictation offers the configured service only when available', async ({ page }) => {
+  await fakeSpeech(page, 'works')
+  let available = true
+  await page.route('**/api/transcribe', (route) => route.fulfill({ json: { available } }))
+  await liveBoard(page)
+  const general = async () => {
+    await page.getByTestId('header-settings').click()
+    await page.getByTestId('settings-nav-general').click()
+    await expect(page.getByTestId('setting-theme')).toBeVisible()
+  }
+  await general()
+  const host = page.getByRole('tab', { name: 'Immer Agentbox' })
+  await expect(page.getByRole('tab', { name: 'Zuerst Browser' })).toHaveAttribute('aria-selected', 'true')
+  await host.click()
+  await page.reload()
+  await expect(host).toHaveAttribute('aria-selected', 'true')
+  available = false
+  const checked = page.waitForResponse('**/api/transcribe')
+  await page.reload()
+  await checked
+  await expect(page.getByTestId('setting-theme')).toBeVisible()
+  await expect(host).toHaveCount(0)
+  // The chosen service disappeared. Switching back to the device takes an explicit tap.
+  await page.getByRole('button', { name: 'Browser verwenden' }).click()
+  expect(await page.evaluate(() => localStorage.getItem('hk_host_dictation'))).toBe('0')
+})
+
+test('read aloud keeps text local by default and falls back when host speech is unavailable', async ({ page }) => {
+  await page.setViewportSize({ width: 773, height: 601 })
+  await page.addInitScript(() => {
+    localStorage.setItem('hk_car_mode', '1')
+    const enabled = localStorage.getItem('hk_car_tts') === '1'
+    Object.defineProperty(window, 'SpeechSynthesisUtterance', { value: class {} })
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+      getVoices: () => [{ lang: 'de-DE', localService: enabled }],
+      speak: () => { document.title = 'local' },
+      cancel: () => {},
+    } })
+  })
+  const server = await liveBoard(page)
+  await page.route('**/api/sessions/s1', (route) => route.fulfill({ json: {
+    session: { id: 's1', title: server.title, column: 'waiting', pending: [], source: 'kanban', agents: [] },
+    messages: [{ id: 1, role: 'assistant', text: 'Der Bericht ist fertig.' }],
+  } }))
+  let attempts = 0
+  await page.route('**/api/sessions/s1/speech', (route) => {
+    attempts++
+    return attempts === 1 ? route.fulfill({ status: 503 }) : route.fulfill({ contentType: 'audio/ogg', body: 'undecodable' })
+  })
+  const read = async () => {
+    await page.getByText(server.title).first().click()
+    await page.getByText('Vorlesen', { exact: true }).click()
+  }
+  await read()
+  await expect(page.getByText('Keine Stimme verfügbar')).toBeVisible()
+  expect(attempts).toBe(0)
+  await page.evaluate(() => localStorage.setItem('hk_car_tts', '1'))
+  await page.goto(backend!.origin)
+  await read()
+  await expect(page).toHaveTitle('local')
+  expect(attempts).toBe(1)
+  await page.goto(backend!.origin)
+  await read()
+  await expect(page).toHaveTitle('local')
+  expect(attempts).toBe(2)
+})
+
+test('always using Agentbox never starts browser recognition during a slow status check', async ({ page }) => {
+  await fakeSpeech(page, 'works')
+  await page.addInitScript(() => localStorage.setItem('hk_host_dictation', '1'))
+  let finish!: () => void
+  const hold = new Promise<void>((resolve) => { finish = resolve })
+  await page.route('**/api/transcribe', async (route) => {
+    if (route.request().method() === 'GET') {
+      await hold
+      return route.fulfill({ json: { available: true } })
+    }
+    await route.fulfill({ json: { text: 'Bericht prüfen' } })
+  })
+  const server = await liveBoard(page)
+  await page.route('**/api/sessions/s1', (route) => route.fulfill({ json: {
+    session: { id: 's1', title: server.title, column: 'waiting', pending: [], source: 'kanban', agents: [] }, messages: [],
+  } }))
+  await page.getByText(server.title).first().click()
+  await page.getByRole('button', { name: 'Diktieren', exact: true }).click()
+  finish()
+  await page.getByRole('button', { name: 'Diktat beenden', exact: true }).click()
+  expect(await page.evaluate(() => '__starts' in window)).toBe(false)
+  await expect(page.locator('textarea:visible')).toHaveValue('Bericht prüfen')
+  backend!.send('gateway', { connected: false })
+  await expect(page.getByTestId('connection-text').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Diktieren', exact: true }).click()
+  await expect(page.getByText('Diktat über die Agentbox ist nicht verfügbar. Prüfe die Einstellungen unter Allgemein.')).toBeVisible()
+  expect(await page.evaluate(() => '__starts' in window)).toBe(false)
+})
+
+test('dictation recovers from a temporary provider status failure', async ({ page }) => {
+  let checks = 0
+  await page.route('**/api/transcribe', (route) => ++checks === 1
+    ? route.fulfill({ status: 503 })
+    : route.fulfill({ json: { available: true } }))
+  await liveBoard(page)
+  await page.getByTestId('header-settings').click()
+  await page.getByTestId('settings-nav-general').click()
+  await expect(page.getByRole('tab', { name: 'Immer Agentbox' })).toBeVisible()
+  expect(checks).toBe(2)
 })

@@ -21,7 +21,6 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `AGENTBOX_UI_URL` | `--ui-url` | – | Public URL of the web app (e.g. `https://<user>.github.io/agentbox-ui/app/`), used in iroh pairing links. |
 | `AGENTBOX_UI_CORS_ORIGINS` | `--cors-origins` | – | Extra origins (comma separated) whose pages may call the API with the token (Bearer, no cookies). The desktop app's `tauri://localhost` is always allowed. |
 | `AGENTBOX_UI_REMOTE` | `--remote` | `off` | `off` \| `iroh` \| `tailscale-funnel` \| `tailscale-serve` \| `cloudflare`. Always `off` in proxy mode. |
-| `AGENTBOX_UI_SPEECH` | `--speech` | off | Executable for [local speech](#local-speech) in Car mode. |
 | `AGENTBOX_UI_LANG` | `--lang` | `en` | Language of server-generated texts (`en`, `de`). The app follows the language of the browser or the system. |
 | `AGENTBOX_UI_DATA_DIR` | `--data-dir` | `./data` | Everything Agentbox keeps: `board.json` (columns, drafts, links, snoozes, archive), `quick-chat.json` (Chat tab, archive, snoozes), `inbox.json`, `automations.json`, `media/`, paired devices, tunnel state, VAPID keys and push subscriptions. Moving it moves the board. |
 | `AGENTBOX_UI_IMAGE_ROOTS` | `--image-roots` | – | Extra directories (separated by `:`) whose images transcripts may show. Always allowed: Hermes' image cache; while the Paseo plugin is on also `PASEO_HOME` and Paseo's `paseo-attachments-*` temp dirs. |
@@ -214,23 +213,22 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.hermes-ui.plis
 `server/examples/io.github.hermes-ui.plist` shows the shape of the plist. Checks, restart and removal:
 [self-hosting.md](self-hosting.md#macos-launchagent).
 
-## Local speech
+## Voice
 
-Car mode first looks for a local browser voice. For browsers without one, set
-`AGENTBOX_UI_SPEECH` to the absolute path of a trusted local executable and restart the backend.
-A browser can also select **Use the Agentbox voice** in Settings → General.
+**Read aloud with Agentbox** uses the provider and voice configured under `tts` in Hermes.
+The backend uses its existing gateway connection, with no extra executable or credentials.
+The browser requests one excerpt of a saved assistant reply at a time and may fetch the
+next excerpt during playback. The backend checks access, looks up the text, skips code
+and link destinations, and sends the excerpt to `POST /api/audio/speak`. It returns
+the decoded audio with caching disabled. If the host cannot supply the first excerpt,
+the browser tries a matching local voice. A backend without Hermes can use browser speech.
 
-The program receives one argument (`en` or `de`), reads a UTF-8 excerpt from standard input
-and writes audio-only MP3 to standard output. It runs under the backend account. Use an offline
-engine that neither logs nor saves the text. For example, with eSpeak NG and LAME installed,
-make this script executable and point the setting at it.
+**Always Agentbox** uses the speech-to-text service configured in Hermes, such as Whisper.
+The backend checks `stt_available` through the gateway before offering this choice.
+The web and desktop apps send snapshots during dictation. All clients send the recording
+for transcription when you stop. The result goes into the editable message field.
 
-```sh
-#!/bin/sh
-espeak-ng --stdin --stdout -v "$1" | lame - -
-```
-
-The authenticated browser requests one excerpt of a saved assistant answer at a time.
-The server looks up the answer, skips code and link destinations, and returns `audio/mpeg`
-with caching disabled. Each process has 25 seconds and 2 MB of output. At most two run at once.
-No voice, model or paid service comes bundled with the app.
+Both choices stay on this client across accounts. Check each account's provider settings.
+A local provider can process text or recordings on the host. A cloud provider may receive
+the excerpts or audio and may charge for use. The browser or device recognizer can also
+use its own online service.

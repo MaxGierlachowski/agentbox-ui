@@ -1,47 +1,33 @@
-import { spawn } from 'node:child_process';
-
-// The filter may run a pipeline. Limit the whole group to one excerpt and one deadline.
-const grouped = process.platform !== 'win32';
+// Limit concurrent requests and the data URL before decoding it. Hermes chooses the format.
 let active = 0;
-export async function synthesize(executable, language, text, signal) {
+const maxBytes = 2_000_000;
+const maxEnvelope = 4 * Math.ceil(maxBytes / 3) + 4096;
+
+export async function synthesize(gateway, text, signal) {
   signal.throwIfAborted();
   if (active >= 2) throw new Error('busy');
   active++;
   try {
-    const child = spawn(executable, [language], { stdio: ['pipe', 'pipe', 'ignore'], detached: grouped });
-    const output = [];
+    const response = await gateway.speak(text, AbortSignal.any([signal, AbortSignal.timeout(110_000)]));
+    if (!response.ok) {
+      await response.body?.cancel();
+      if (response.status === 404) return null;
+      throw new Error('speech failed');
+    }
+    const chunks = [];
     let size = 0;
-    await new Promise((resolve, reject) => {
-      const finish = (error) => {
-        clearTimeout(timer);
-        signal.removeEventListener('abort', stop);
-        if (error) reject(error);
-        else resolve();
-      };
-      const stop = () => {
-        try {
-          if (grouped && child.pid) process.kill(-child.pid, 'SIGKILL');
-          else child.kill('SIGKILL');
-        } catch { /* already exited */ }
-        child.stdout.destroy();
-        child.stdin.destroy();
-        finish(new Error('speech stopped'));
-      };
-      const timer = setTimeout(stop, 25000);
-      signal.addEventListener('abort', stop, { once: true });
-      child.once('error', finish);
-      child.stdin.once('error', stop);
-      child.stdout.once('error', stop);
-      child.stdout.on('data', (data) => {
-        size += data.length;
-        if (size > 2_000_000) stop();
-        else output.push(data);
-      });
-      child.once('close', (code) => finish(code === 0 ? null : new Error('speech failed')));
-      child.stdin.end(text);
-    });
-    const audio = Buffer.concat(output);
-    if (audio.toString('ascii', 0, 3) !== 'ID3' && !(audio[0] === 255 && (audio[1] & 224) === 224)) throw new Error('expected MP3');
-    return audio;
+    for await (const chunk of response.body) {
+      size += chunk.length;
+      if (size > maxEnvelope) throw new Error('speech response too large');
+      chunks.push(chunk);
+    }
+    const result = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    const url = result?.data_url;
+    const prefix = typeof url === 'string' && /^data:(audio\/(?:mpeg|ogg|wav|flac));base64,/.exec(url);
+    if (!prefix || result.ok === false || (result.mime_type && result.mime_type !== prefix[1])) throw new Error('expected audio');
+    const encoded = url.slice(prefix[0].length);
+    const audio = Buffer.from(encoded, 'base64');
+    if (!audio.length || audio.length > maxBytes || audio.toString('base64') !== encoded) throw new Error('invalid audio');
+    return { type: prefix[1], audio };
   } finally { active--; }
 }

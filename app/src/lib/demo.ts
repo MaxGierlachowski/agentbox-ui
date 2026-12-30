@@ -805,6 +805,7 @@ export class DemoBackend implements Backend {
       return reply(200, { items, nextCursor: null, profile: { id: 'default', label: 'Default' }, gateway: true })
     }
     // Live dictation through Hermes: the demo's speech to text always hears the same sentence.
+    if (p === '/api/transcribe' && method === 'GET') return reply(200, { available: true })
     if (p === '/api/transcribe' && method === 'POST') return reply(200, { text: L('Bitte fass den Bericht kurz zusammen', 'Please summarise the report briefly') })
     if (p === '/api/quick' && method === 'POST') {
       const id = `demo-q-${this.nextId++}`

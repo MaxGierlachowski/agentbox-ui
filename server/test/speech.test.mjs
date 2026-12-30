@@ -1,14 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
+import { fakeGateway } from './helpers/fake-gateway.mjs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { startServer } from './helpers/server.mjs';
 
 test('speech requires a signed-in reader, a saved assistant message and an existing excerpt', async () => {
   const token = randomUUID();
-  const server = await startServer({ AGENTBOX_UI_TOKEN: token, AGENTBOX_UI_SPEECH: '' }, {
+  const server = await startServer({ AGENTBOX_UI_TOKEN: token }, {
     sessions: [{ id: 'report', messages: [{ role: 'user', content: 'Check the report' }, { role: 'assistant', content: 'The report is ready.' }] }],
   });
   const request = (message, chunk, authenticated = true) => fetch(server.base + '/api/sessions/report/speech', {
@@ -23,49 +22,76 @@ test('speech requires a signed-in reader, a saved assistant message and an exist
   } finally { await server.stop(); }
 });
 
-test('host speech passes only the selected prose to the local engine and forbids caching', async (context) => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'speech-'));
-  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const engine = path.join(dir, 'voice');
-  fs.writeFileSync(engine, `#!/usr/bin/env node
-const input = require('node:fs').readFileSync(0, 'utf8');
-if (input !== 'Open the summary.' || process.argv.slice(2).join() !== 'en') process.exit(1);
-process.stdout.write('ID3');
-`, { mode: 0o755 });
+test('the gateway gets only the selected prose and chooses the voice and format', async (context) => {
   const token = randomUUID();
-  const server = await startServer({ AGENTBOX_UI_TOKEN: token, AGENTBOX_UI_SPEECH: engine }, {
+  const headers = { Authorization: 'Bearer ' + token };
+  let started;
+  let status = 200;
+  const audio = { ok: true, mime_type: 'audio/ogg', data_url: 'data:audio/ogg;base64,T2dnUw==' };
+  let result = audio;
+  const calls = [];
+  const server = await startServer({ AGENTBOX_UI_TOKEN: token }, {
     sessions: [{ id: 'report', messages: [{ role: 'user', content: 'Check the report' }, { role: 'assistant', content: 'The report is ready. Open [the summary](https://example.com).' }] }],
+    home: (dir) => {
+      started = fakeGateway(path.join(dir, 'hermes'), {
+        speak: (body, req, res) => {
+          calls.push({ body, method: req.method, ticket: !!req.headers['x-hermes-gateway-ticket'] });
+          res.writeHead(status);
+          res.end(JSON.stringify(result));
+        },
+      });
+    },
   });
-  try {
-    const response = await fetch(server.base + '/api/sessions/report/speech', {
-      method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({ message: 2, chunk: 1, language: 'de', text: 'Ignored' }),
-    });
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('content-type'), 'audio/mpeg');
-    assert.match(response.headers.get('cache-control'), /no-store/);
-    assert.equal(await response.text(), 'ID3');
-  } finally { await server.stop(); }
+  const gateway = await started;
+  context.after(async () => { await gateway.close(); await server.stop(); });
+  const request = () => fetch(server.base + '/api/sessions/report/speech', {
+    method: 'POST', headers, body: JSON.stringify({ message: 2, chunk: 1, language: 'de', text: 'Ignored', voice: 'ignored' }),
+  });
+  const response = await request();
+  assert.equal(response.status, 200);
+  assert.deepEqual(calls, [{ body: { text: 'Open the summary.' }, method: 'POST', ticket: true }]);
+  assert.equal(response.headers.get('content-type'), 'audio/ogg');
+  assert.match(response.headers.get('cache-control'), /no-store/);
+  assert.equal(await response.text(), 'OggS');
+  for (result of [
+    { ...audio, ok: false }, { data_url: 'data:text/html;base64,T2dnUw==' },
+    { data_url: 'data:audio/wav;base64,!bad' }, { data_url: 'data:audio/mpeg;base64,' + 'A'.repeat(2_800_000) },
+  ]) assert.equal((await request()).status, 502);
+  status = 500;
+  result = { error: 'provider details' };
+  const error = await request();
+  assert.equal(error.status, 502);
+  assert.doesNotMatch(await error.text(), /provider details/);
+  status = 404;
+  assert.equal((await request()).status, 503);
 });
 
-test('cancelling synthesis also stops children of a local filter', { skip: process.platform === 'win32' }, async (context) => {
-  const { synthesize } = await import('../src/speech.mjs');
-  const { setTimeout: wait } = await import('node:timers/promises');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'speech-'));
-  context.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const engine = path.join(dir, 'voice');
-  const marker = path.join(dir, 'finished');
-  fs.writeFileSync(engine, `#!/bin/sh
-cd "$(dirname "$0")" || exit 1
-(sleep 0.4 && touch finished) &
-touch ready
-wait
-`, { mode: 0o755 });
-  const control = new AbortController();
-  const result = assert.rejects(synthesize(engine, 'en', 'Test', control.signal));
-  for (let attempt = 0; attempt < 100 && !fs.existsSync(path.join(dir, 'ready')); attempt++) await wait(10);
-  assert.ok(fs.existsSync(path.join(dir, 'ready')));
-  control.abort();
-  await result;
-  await wait(600);
-  assert.ok(!fs.existsSync(marker));
+test('dictation availability checks transcription independently of host audio hardware', async (context) => {
+  const token = randomUUID();
+  const headers = { Authorization: 'Bearer ' + token };
+  let started;
+  let transcription = true;
+  const server = await startServer({ AGENTBOX_UI_TOKEN: token }, {
+    sessions: [],
+    home: (dir) => {
+      started = fakeGateway(path.join(dir, 'hermes'), {
+        handlers: { 'voice.toggle': ({ action }) => {
+          if (transcription === null) throw new Error('temporarily unavailable');
+          return { stt_available: action === 'status' && transcription, audio_available: false };
+        } },
+      });
+    },
+  });
+  const gateway = await started;
+  context.after(async () => { await gateway.close(); await server.stop(); });
+  const deadline = Date.now() + 10000;
+  while (!(await (await fetch(server.base + '/api/health', { headers })).json()).gateway && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  const available = async () => (await fetch(server.base + '/api/transcribe', { headers })).json();
+  assert.deepEqual(await available(), { available: true });
+  transcription = false;
+  assert.deepEqual(await available(), { available: false });
+  transcription = null;
+  assert.equal((await fetch(server.base + '/api/transcribe', { headers })).status, 503);
 });
