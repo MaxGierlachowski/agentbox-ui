@@ -82,7 +82,7 @@ export const TEAM: Record<string, string> = {
   'Danach schaltest du einzelne Rechte an oder aus.': 'Then switch single rights on or off.',
   '{people}. Änderungen gelten sofort für alle mit dieser Rolle.': '{people}. Changes apply at once to everybody with this role.',
   'Rolle löschen': 'Delete role',
-  '{people} mit dieser Rolle. Welche bekommen sie stattdessen?': '{people} with this role. Which one do they get instead?',
+  '{people} mit dieser Rolle. Welche Rolle gilt stattdessen?': '{people} with this role. Which role applies instead?',
 
   // Members and invitations
   'Mitglieder': 'Members',

@@ -113,13 +113,15 @@ function ServiceGroup({ door, onSaved, reload }: { door: Door; onSaved: (door: D
     if (next) onSaved(next)
   }
   return (
-    <SettingsGroup title={t('Wenn deine Box von außen nicht erreichbar ist')} testID="door-service">
-      <SettingRow label={t('Schlüssel für den Anmeldedienst')} description={door.key ? t('Erstellt am {date}', { date: deviceDate(Date.parse(door.key.createdAt)) }) : t('Der Dienst läuft auf einem anderen Server von dir und reicht nur die Anmeldung weiter.')} stack>
-        <View className="flex-row gap-2">
-          {door.key && <Button size="sm" variant="ghost" onPress={remove} testID="key-remove"><Text className="text-destructive">{t('Entfernen')}</Text></Button>}
-          <Button size="sm" variant="outline" onPress={make} testID="key-make"><Text>{door.key ? t('Neuer Schlüssel') : t('Erstellen')}</Text></Button>
-        </View>
-      </SettingRow>
+    <>
+      <SettingsGroup title={t('Wenn deine Box von außen nicht erreichbar ist')} testID="door-service">
+        <SettingRow label={t('Schlüssel für den Anmeldedienst')} description={door.key ? t('Erstellt am {date}', { date: deviceDate(Date.parse(door.key.createdAt)) }) : t('Der Dienst läuft auf einem anderen Server von dir und reicht nur die Anmeldung weiter.')} stack>
+          <View className="flex-row gap-2">
+            {door.key && <Button size="sm" variant="ghost" onPress={remove} testID="key-remove"><Text className="text-destructive">{t('Entfernen')}</Text></Button>}
+            <Button size="sm" variant="outline" onPress={make} testID="key-make"><Text>{door.key ? t('Neuer Schlüssel') : t('Erstellen')}</Text></Button>
+          </View>
+        </SettingRow>
+      </SettingsGroup>
       <DeviceDialog open={!!made} onClose={() => setMade(null)} title={t('Schlüssel für den Anmeldedienst')} testID="key-dialog">
         <Text className="text-sm">{t('Du siehst den Schlüssel nur jetzt. Trag diese Angaben im Dienst ein.')}</Text>
         {made && (
@@ -131,7 +133,7 @@ function ServiceGroup({ door, onSaved, reload }: { door: Door; onSaved: (door: D
           </>
         )}
       </DeviceDialog>
-    </SettingsGroup>
+    </>
   )
 }
 

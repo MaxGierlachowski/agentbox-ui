@@ -158,7 +158,7 @@ export function RolePage({ id }: { id: string }) {
         extra={!fresh && <Button variant="destructive" onPress={askRemove} testID="role-remove"><Text>{t('Rolle löschen')}</Text></Button>}
       />
       <DeviceDialog open={replacing} onClose={() => setReplacing(false)} title={t('Rolle löschen')} testID="role-replace">
-        <Text className="text-sm">{t('{people} mit dieser Rolle. Welche bekommen sie stattdessen?', { people: usedText(saved?.used ?? 0) })}</Text>
+        <Text className="text-sm">{t('{people} mit dieser Rolle. Welche Rolle gilt stattdessen?', { people: usedText(saved?.used ?? 0) })}</Text>
         <RoleChoice roles={offered.filter((r) => r.id !== id)} value={instead} onChange={setInstead} />
         <Button variant="destructive" className="self-start" onPress={() => remove(instead)} testID="role-replace-yes"><Text>{t('Löschen')}</Text></Button>
       </DeviceDialog>
