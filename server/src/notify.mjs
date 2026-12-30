@@ -18,12 +18,12 @@ export function previewText(s, n = 300) {
 }
 
 /**
- * @param {unknown} body  parsed JSON: { title, text?, group?, level?, sessionId?, url? }
+ * @param {unknown} body  parsed JSON: { title, text?, group?, level?, sessionId?, url?, people? }
  * @returns the inbox entry (without read/at, which Inbox.add() sets). Throws with .status 400 when invalid.
  */
 export function parseNotify(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) throw bad('body must be a JSON object');
-  const { title, text = '', group, level = 'info', sessionId, url } = body;
+  const { title, text = '', group, level = 'info', sessionId, url, people } = body;
   if (typeof title !== 'string' || !title.trim()) throw bad('title is required');
   if (title.length > 200) throw bad('title is longer than 200 characters');
   if (typeof text !== 'string') throw bad('text must be a string');
@@ -31,6 +31,7 @@ export function parseNotify(body) {
   if (group != null && (typeof group !== 'string' || group.length > 80)) throw bad('group must be a string of at most 80 characters');
   if (!LEVELS.includes(level)) throw bad(`level must be one of ${LEVELS.join(', ')}`);
   if (sessionId != null && sessionId !== '' && (typeof sessionId !== 'string' || !SESSION_RE.test(sessionId))) throw bad('sessionId is not a valid session id');
+  if (people != null && !(Array.isArray(people) && people.length <= 200 && people.every((x) => typeof x === 'string'))) throw bad('people must be a list of ids');
   let link;
   if (url != null && url !== '') {
     if (typeof url !== 'string' || url.length > 2000) throw bad('url must be a string of at most 2000 characters');
@@ -52,6 +53,7 @@ export function parseNotify(body) {
     body: body_,
     ...(link ? { link } : {}),
     sessionId: sessionId || null,
+    ...(people ? { people } : {}),
   };
 }
 
