@@ -66,19 +66,20 @@ export function useDictation(): Dictation {
       })
       if (session.current !== mac) return 'listening' // cancelled meanwhile
       if (started === 'listening') { setListening(true); return started }
-      session.current = null
-      if (started === 'denied') return started
+      if (started === 'denied') { session.current = null; return started }
 
-      if (!Recognizer) throw new Error('Speech recognition is not available here')
+      if (!Recognizer) { session.current = null; throw new Error('Speech recognition is not available here') }
       // Ask for the microphone first: a refusal here is the user's, an error from the recognizer
       // afterwards means its service is not usable (the composer then records a voice message).
       try {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
         stream.getTracks().forEach((t) => t.stop())
       } catch (e) {
+        session.current = null
         if (e instanceof Error && /NotAllowed|Permission|denied|Security/i.test(`${e.name} ${e.message}`)) return 'denied'
         throw e
       }
+      if (session.current !== mac) return 'listening'
       const rec = new Recognizer()
       rec.lang = navigator.language || speechLang
       rec.continuous = true
