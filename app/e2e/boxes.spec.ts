@@ -112,6 +112,13 @@ test('a card says whom it waits for, and its question leads to the thread and ba
   await expect(page.getByTestId('card-question')).toBeVisible()
 })
 
+test('the gear of the chat opens the settings of this connection', async ({ page }) => {
+  await open(page, 'answered', '&tab=chat')
+  await page.getByTestId('chat-with-demo-box').click()
+  await page.getByTestId('box-settings').click()
+  await expect(page.getByTestId('settings-section-boxes')).toContainText('CFO box')
+})
+
 test('taking a question back asks first', async ({ page }) => {
   await open(page, 'waiting', '&tab=chat')
   await page.getByTestId('chat-with-demo-box').click()
