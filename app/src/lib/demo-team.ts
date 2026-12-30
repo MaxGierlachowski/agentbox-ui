@@ -196,7 +196,7 @@ export class DemoTeam {
         const p = managed()
         if (!p) return notYours
         p.status = input.suspended ? 'suspended' : 'active'
-        this.log(input.suspended ? route : 'members/unsuspend', p.name)
+        this.log(input.suspended ? route : 'unsuspend', p.name)
         return this.show(p)
       }
       case 'remove': {
