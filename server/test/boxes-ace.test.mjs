@@ -41,7 +41,7 @@ function world({ question = incoming(), facts = FACTS, ...deps } = {}) {
     write: (...args) => { w.calls.push(['write', ...args]); return outgoing(); },
   };
   w.ace = createAce(w.boxes, {
-    name: () => 'Ace', autonomy: () => 'full', alone: true, log: () => {},
+    name: () => 'Ace', autonomy: () => 'full', alone: true, log: () => {}, ready: async () => {}, connected: () => true,
     solo: async (p) => { w.prompts.push(['solo', p]); return json({ answer: 'It is 4210.', facts: [1] }); },
     reader: async (p) => { w.prompts.push(['reader', p]); return json({ answer: 'I think it is 4210.' }); },
     asking: () => ['max'], may: () => true, readsAll: () => true, turnOf: () => ({ people: ['max'], byUser: true }),
@@ -71,6 +71,35 @@ test('nothing released, a decision, or switched off: straight to the person', as
     assert.equal(w.did('answer').length, 0);
     assert.deepEqual(w.prompts.map(([who]) => who), ['reader'], 'the helper that answers alone is not even asked');
   }
+});
+
+test('a question that comes while his gateway still starts waits for it', async () => {
+  let up;
+  const w = world({ ready: () => new Promise((r) => { up = r; }) });
+  w.ace.onQuestion(w.question);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual([w.prompts, w.did('suggest')], [[], []]);
+  up();
+  await settled(w);
+  assert.equal(w.did('answer').length, 1);
+});
+
+test('the gateway goes away while he works: he tries again, "found nothing" is not what happened', async () => {
+  let connected = true;
+  let broken = 1;
+  const reader = async () => { if (broken-- > 0) { connected = false; throw new Error('gateway connection closed'); } return json({ answer: 'I think it is 4210.' }); };
+  const w = world({ facts: [], reader, connected: () => connected, ready: async () => { connected = true; } });
+  w.ace.onQuestion(w.question);
+  await settled(w);
+  assert.deepEqual(w.did('suggest').map(([, , d]) => d.text), ['I think it is 4210.']);
+});
+
+test('a gateway that never comes back: the person gets the question without a suggestion', async () => {
+  const gone = async () => { throw new Error('not connected'); };
+  const w = world({ ready: gone, solo: gone, reader: gone, connected: () => false });
+  w.ace.onQuestion(w.question);
+  await settled(w);
+  assert.deepEqual(w.did('suggest'), [['suggest', 'q1', {}]]);
 });
 
 test('an answer that is not taken any more becomes a suggestion', async () => {

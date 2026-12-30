@@ -2307,6 +2307,8 @@ const aceDeps = {
   get alone() { return cfg.boxesSelf && settings.systemBot.enabled; },
   host: os.hostname(),
   log: (line) => console.warn(line),
+  ready: async () => settings.systemBot.enabled && gateway.whenConnected(180e3),
+  connected: () => gateway.connected,
   solo: boxHelp.solo,
   // Switched off he looks at nothing: the question goes to its person without a suggestion.
   reader: async (prompt) => (settings.systemBot.enabled ? boxHelp.reader(prompt) : null),
