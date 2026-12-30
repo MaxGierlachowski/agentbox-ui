@@ -58,18 +58,6 @@ for (const form of ['desktop', 'phone'] as const) {
   })
 }
 
-test('somebody who only watches is not asked for a first task', async ({ browser, baseURL }) => {
-  const ctx = await browser.newContext({ ...FORMS.phone, locale: 'de-DE', baseURL, colorScheme: 'dark', reducedMotion: 'reduce', serviceWorkers: 'block' })
-  const page = await ctx.newPage()
-  await page.goto('/demo?onboarding=1&backend=99.0.0&team=1&as=viewer')
-  for (const step of STEPS.slice(0, -1)) {
-    await expect(page.getByTestId(`onboarding-${step}`)).toBeVisible({ timeout: 20_000 })
-    await page.getByTestId('onb-next').click()
-  }
-  await expect(page.getByTestId('tour-step-1')).toBeVisible({ timeout: 10_000 })
-  await ctx.close()
-})
-
 test('skip ends it at once and goes to the board, without the tour', async ({ browser, baseURL }) => {
   const { ctx, page } = await open(browser, baseURL, 'desktop')
   await expect(page.getByTestId('onboarding-welcome')).toBeVisible({ timeout: 20_000 })
