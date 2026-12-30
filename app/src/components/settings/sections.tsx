@@ -33,6 +33,7 @@ import type { PluginInfo } from '@shared/plugins'
 import { pluginIcon } from '@/lib/plugins'
 import { PluginSection } from './PluginSection'
 import { DETAIL_MODES, setDetailMode, useDetailMode } from '@/lib/detail-mode'
+import { CHAT_SIZES, DEFAULT_CHAT_SIZE, setChatSize, useChatSize, useChatText } from '@/lib/chat-size'
 import { detailModeLabel } from '@/components/DetailModeButton'
 import { t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -163,6 +164,23 @@ export function useSettingsSections(): SectionGroup[] {
 
 type Theme = 'system' | 'light' | 'dark'
 
+function ChatSizeRow() {
+  const size = useChatSize()
+  const chat = useChatText()
+  return (
+    <SettingRow label={t('Schriftgröße im Chat')} description={t('Standard ist {n}. Gilt nur für dieses Gerät.', { n: DEFAULT_CHAT_SIZE })} stack="always" testID="setting-chat-size">
+      <View className="gap-3">
+        <View className={D ? 'self-start' : undefined}>
+          <Segmented fit value={String(size)} options={CHAT_SIZES.map((n) => ({ id: String(n), label: String(n), testID: `chat-size-${n}` }))} onChange={(v) => setChatSize(Number(v))} />
+        </View>
+        <View className="max-w-full self-start rounded-2xl border border-border/60 bg-muted px-3.5 py-2">
+          <Text style={chat} testID="chat-size-sample">{t('So groß sind die Nachrichten in deinen Chats.')}</Text>
+        </View>
+      </View>
+    </SettingRow>
+  )
+}
+
 function GeneralSection() {
   const { colorScheme } = useColorScheme()
   const [theme, setTheme] = useState<Theme>('system')
@@ -179,6 +197,7 @@ function GeneralSection() {
           onChange={(v) => { setTheme(v); applyTheme(v); AsyncStorage.setItem('hk_theme', v) }}
         />
       </SettingRow>
+      <ChatSizeRow />
       {/* How a chat or an item opens next to the board (ADR 0045); the same choice as the detail header's menu. */}
       {layoutFor(width) === 'desktop' && (
         <SettingRow label={t('Details öffnen')} description={t('Chats und Einträge seitlich, als Pop-over oder im Vollbild. Gilt für dieses Gerät.')} stack testID="setting-detail-mode">

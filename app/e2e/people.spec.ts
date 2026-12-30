@@ -23,16 +23,16 @@ async function openSite(page: Page) {
 
 test('a card shows who is in charge; its panel changes that and keeps the history', async ({ page }) => {
   await open(page)
-  await expect(page.getByRole('img', { name: 'Erstellt von Diana, zuständig Jonas' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Erstellt von Nele, zuständig Jonas' })).toBeVisible()
   await card(page, RELEASE).click()
-  await expect(visible(page, 'thread-people')).toHaveText('Erstellt von Diana, zuständig Jonas')
+  await expect(visible(page, 'thread-people')).toHaveText('Erstellt von Nele, zuständig Jonas')
   await visible(page, 'thread-person').click()
   await expect(page.getByTestId('assign-person_lea')).toHaveCount(0)
   await page.getByTestId('assign-person_mara').click()
   await expect(page.getByTestId('card-history-entry').first()).toContainText('Mara hat die Karte übernommen')
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('card-people')).toHaveCount(0)
-  await expect(visible(page, 'thread-people')).toHaveText('Erstellt von Diana, zuständig Mara')
+  await expect(visible(page, 'thread-people')).toHaveText('Erstellt von Nele, zuständig Mara')
 })
 
 test('the filter shows my cards or somebody else\'s', async ({ page }) => {
@@ -50,8 +50,8 @@ test('the filter shows my cards or somebody else\'s', async ({ page }) => {
 test('a chat names the others, not me, and says who allowed something', async ({ page }) => {
   await open(page)
   await openSite(page)
-  await expect(visible(page, 'message-author')).toHaveText(['Diana'])
-  await expect(visible(page, 'answer-line')).toHaveText(/^Erlaubt von Diana, \d\d:\d\d$/)
+  await expect(visible(page, 'message-author')).toHaveText(['Nele'])
+  await expect(visible(page, 'answer-line')).toHaveText(/^Erlaubt von Nele, \d\d:\d\d$/)
   await page.getByRole('button', { name: 'Einmal erlauben' }).click()
   await expect(visible(page, 'answer-line').filter({ hasText: /^Erlaubt von Mara, \d\d:\d\d$/ })).toHaveCount(1)
 })
@@ -66,7 +66,7 @@ test('a member answers and moves only own cards and may take a free one', async 
   await card(page, RELEASE).click()
   await expect(page.getByRole('button', { name: /Ja, rebasen/ })).toBeVisible()
   await openSite(page)
-  await expect(visible(page, 'prompt-waits')).toHaveText('Darauf antwortet Diana.')
+  await expect(visible(page, 'prompt-waits')).toHaveText('Darauf antwortet Nele.')
   await expect(page.getByRole('button', { name: 'Einmal erlauben' })).toHaveCount(0)
 })
 
@@ -166,4 +166,45 @@ test('a box that says late who I am: a viewer ends up without a message field', 
   say()
   await expect(visible(page, 'watching')).toBeVisible()
   await expect(page.getByPlaceholder('Antworten …')).toHaveCount(0)
+})
+
+test('without a mouse: filter by person, then see who is in charge of a card', async ({ page }) => {
+  await open(page)
+  const filter = visible(page, 'person-filter')
+  await filter.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('menuitem', { name: 'Alle' })).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(page.getByRole('menuitem', { name: 'Meine' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(filter).toHaveText(/Meine/)
+  await expect(filter).toBeFocused()
+
+  await card(page, WEEKLY).click()
+  const button = visible(page, 'thread-person')
+  await button.focus()
+  await page.keyboard.press('Enter')
+  const panel = page.getByTestId('card-people')
+  for (let i = 0; i < 12; i++) {
+    await expect(panel.locator(':focus')).toHaveCount(1)
+    await page.keyboard.press('Tab')
+  }
+  await page.keyboard.press('Escape')
+  await expect(panel).toHaveCount(0)
+  await expect(button).toBeFocused()
+})
+
+// From then on their devices do not reach the box, so without a word the board would stay there and "reconnect" forever.
+test('somebody who was suspended or removed is led to the sign-in at once', async ({ page }) => {
+  await selfHosted(page)
+  let say = () => {}
+  const out = new Promise<void>((resolve) => { say = resolve })
+  await page.route('**/api/events', async (route) => {
+    await out
+    await route.fulfill({ contentType: 'text/event-stream', body: 'event: signed-out\ndata: {}\n\n' })
+  })
+  await page.goto('/')
+  await expect(visible(page, 'header-settings')).toBeVisible()
+  say()
+  await expect(page).toHaveURL(/\/login\/$/)
 })

@@ -14,11 +14,11 @@ import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { isWebDesktop } from '@/lib/web-input'
+import { useChatMono, useChatText } from '@/lib/chat-size'
 import { BUTTON_ICON } from '@/components/ui/button'
 
 const D = isWebDesktop
 const SIZE = D ? 'sm' : 'default'
-const BODY = D ? 'text-sm' : 'text-touch'
 
 const stripRecommended = (c: string) => c.replace(/\s*\((recommended|empfohlen)\)\s*$/i, '').trim()
 const APPROVAL_LABEL: Record<string, string> = { once: t('Einmal erlauben'), session: t('Für diese Session'), always: t('Immer erlauben'), deny: t('Ablehnen') }
@@ -46,6 +46,8 @@ function Shell({ p, children }: { p: P; children: React.ReactNode }) {
 
 /** `people`: those of the card, for one that is not loaded. An open Hermes approval or clarify prompt, answerable in place (thread and inbox). */
 export function PendingPrompt({ sessionId, prompt: p, people }: { sessionId: string; prompt: P; people?: CardPeople }) {
+  const chat = useChatText()
+  const mono = useChatMono()
   const [busy, setBusy] = useState(false)
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<string[]>([])
@@ -61,8 +63,8 @@ export function PendingPrompt({ sessionId, prompt: p, people }: { sessionId: str
   if (p.kind === 'approval') {
     return (
       <Shell p={p}>
-        {!!p.description && <Text className={BODY}>{p.description}</Text>}
-        {!!p.command && <Text selectable className="rounded-md border border-border bg-background/80 p-2 font-mono text-xs">{p.command}</Text>}
+        {!!p.description && <Text style={chat}>{p.description}</Text>}
+        {!!p.command && <Text selectable className="rounded-md border border-border bg-background/80 p-2 font-mono" style={mono}>{p.command}</Text>}
         {/* Desktop: the buttons in one row like the web UI; phone: stacked full-width touch targets. */}
         {waits || <View className={isWebDesktop ? 'flex-row flex-wrap items-center gap-2' : 'gap-3'}>
           {p.choices.filter((c) => c !== 'deny').map((c, i) => (
@@ -80,10 +82,10 @@ export function PendingPrompt({ sessionId, prompt: p, people }: { sessionId: str
     )
   }
   const choices = p.choices.map((c) => ({ raw: c, label: stripRecommended(c), recommended: c !== stripRecommended(c) }))
-  if (waits) return <Shell p={p}><Text selectable className={BODY}>{p.question}</Text>{waits}</Shell>
+  if (waits) return <Shell p={p}><Text selectable style={chat}>{p.question}</Text>{waits}</Shell>
   return (
     <Shell p={p}>
-      <Text selectable className={BODY}>{p.question}</Text>
+      <Text selectable style={chat}>{p.question}</Text>
       {choices.length > 0 && (p.multiSelect ? (
         <View className="gap-1.5">
           {choices.map((c) => {

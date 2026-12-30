@@ -20,7 +20,7 @@ test('a message without a time counts as the one before it', () => {
 
 test('the board filter keeps the cards somebody created or is in charge of', () => {
   const card = (id: string, createdBy?: string, assignee?: string) => ({ id, column: 'new', updatedAt: 1, createdBy, assignee }) as Session
-  const cards = { a: card('a', 'mara', 'diana'), b: card('b', 'diana', 'mara'), c: card('c', 'diana', 'diana'), d: card('d') }
+  const cards = { a: card('a', 'mara', 'nele'), b: card('b', 'nele', 'mara'), c: card('c', 'nele', 'nele'), d: card('d') }
   const shown = (person: string | null) => groupSessions(cards, false, null, { person }).lists.new.map((s) => s.id).sort().join('')
-  assert.deepEqual([shown('mara'), shown('diana'), shown(null)], ['ab', 'abc', 'abcd'])
+  assert.deepEqual([shown('mara'), shown('nele'), shown(null)], ['ab', 'abc', 'abcd'])
 })

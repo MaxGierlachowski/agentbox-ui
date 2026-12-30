@@ -19,16 +19,16 @@ type Host = {
 
 /** [card, created by, in charge, who wrote its messages (in turn; default: the creator)] */
 const CARDS: [string, string, string | null, string[]?][] = [
-  ['demo-site', 'mara', 'diana', ['mara', 'diana']],
-  ['demo-release', 'diana', 'jonas'],
+  ['demo-site', 'mara', 'nele', ['mara', 'nele']],
+  ['demo-release', 'nele', 'jonas'],
   ['demo-research', 'mara', 'mara'],
   ['demo-logs', 'jonas', 'jonas'],
-  ['demo-weekly', 'diana', 'mara'],
+  ['demo-weekly', 'nele', 'mara'],
   ['demo-idea', 'jonas', null],
-  ['demo-invoices', 'lea', 'diana'],
+  ['demo-invoices', 'lea', 'nele'],
   [DEMO_FILES_SESSION, 'mara', 'mara'],
   ['demo-q-tokio', 'mara', 'mara'],
-  ['demo-q-regex', 'diana', 'diana'],
+  ['demo-q-regex', 'nele', 'nele'],
   ['demo-q-branch', 'jonas', 'jonas', ['jonas', 'jonas', 'mara']],
   ['demo-q-summary', 'mara', 'mara'],
 ]
@@ -53,17 +53,17 @@ export class DemoPeople {
     const site = sessions.get('demo-site')
     if (site) {
       const at = site.updatedAt - 2500
-      this.seed('demo-site', 'diana', 'approved', 'once', at)
+      this.seed('demo-site', 'nele', 'approved', 'once', at)
       host.items.push({
         id: 'demo-i-answered', kind: 'approval', source: 'hermes', sessionId: 'demo-site', title: site.title, text: 'npm install -D @astrojs/cloudflare', at, read: true,
-        resolution: { at, by: 'ui', choice: 'once', person: 'person_diana' },
+        resolution: { at, by: 'ui', choice: 'once', person: 'person_nele' },
       })
       host.items.sort((a, b) => b.at - a.at)
     }
     host.items.unshift({ id: 'signin:demo', kind: 'signin', source: 'agentbox', people: [this.id()], sessionId: null, title: 'iPhone', text: L('Signed in on a new device', 'Neues Gerät angemeldet'), device: { id: 'demo-new-phone', name: 'iPhone' }, at: now() - 200, read: false })
     const daily = sessions.get('demo-daily')
     if (daily) this.histories.set(daily.id, [{ at: daily.createdAt, by: { kind: 'automation', id: null, name: L('Daily report', 'Tagesbericht') }, action: 'created', target: null }])
-    this.seed('demo-invoices', 'diana', 'column', 'done', now() - 80_000)
+    this.seed('demo-invoices', 'nele', 'column', 'done', now() - 80_000)
   }
 
   private me = (): Actor => this.team.actor()

@@ -91,10 +91,10 @@ test('one person: own rights, back to the role, suspending and removing', async 
 
 test('a device nobody has confirmed is marked and can be removed', async ({ page }) => {
   await open(page, 'members')
-  await page.getByTestId('member-person_diana').click()
-  await expect(page.getByTestId('device-unconfirmed-diana-laptop')).toBeVisible()
+  await page.getByTestId('member-person_nele').click()
+  await expect(page.getByTestId('device-unconfirmed-nele-laptop')).toBeVisible()
   await page.getByRole('button', { name: '„MacBook“ entfernen' }).click()
-  await expect(page.getByTestId('person-device-diana-laptop')).toHaveCount(0)
+  await expect(page.getByTestId('person-device-nele-laptop')).toHaveCount(0)
 })
 
 test('somebody from the Cloud team is removed there, not here', async ({ page }) => {
@@ -134,11 +134,11 @@ test('an own role: created from a fixed one, and deleted with a replacement', as
 
 test('the activity in sentences, for everybody and for one person', async ({ page }) => {
   const section = await open(page, 'activity')
-  await expect(section).toContainText('Diana hat Linear eingerichtet')
+  await expect(section).toContainText('Nele hat Linear eingerichtet')
   await expect(section).toContainText('nicht mehr dabei')
   await page.getByTestId('activity-person').click()
   await page.getByRole('menuitem', { name: 'Jonas' }).or(page.getByRole('option', { name: 'Jonas' })).first().click()
-  await expect(section).not.toContainText('Diana hat')
+  await expect(section).not.toContainText('Nele hat')
   await expect(section).toContainText('Jonas hat sich angemeldet')
 })
 
