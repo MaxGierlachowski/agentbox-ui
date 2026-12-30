@@ -23,16 +23,16 @@ async function openSite(page: Page) {
 
 test('a card shows who is in charge; its panel changes that and keeps the history', async ({ page }) => {
   await open(page)
-  await expect(page.getByRole('img', { name: 'Erstellt von Diana, zuständig Jonas' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'Erstellt von Nele, zuständig Jonas' })).toBeVisible()
   await card(page, RELEASE).click()
-  await expect(visible(page, 'thread-people')).toHaveText('Erstellt von Diana, zuständig Jonas')
+  await expect(visible(page, 'thread-people')).toHaveText('Erstellt von Nele, zuständig Jonas')
   await visible(page, 'thread-person').click()
   await expect(page.getByTestId('assign-person_lea')).toHaveCount(0)
   await page.getByTestId('assign-person_mara').click()
   await expect(page.getByTestId('card-history-entry').first()).toContainText('Mara hat die Karte übernommen')
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('card-people')).toHaveCount(0)
-  await expect(visible(page, 'thread-people')).toHaveText('Erstellt von Diana, zuständig Mara')
+  await expect(visible(page, 'thread-people')).toHaveText('Erstellt von Nele, zuständig Mara')
 })
 
 test('the filter shows my cards or somebody else\'s', async ({ page }) => {
@@ -50,8 +50,8 @@ test('the filter shows my cards or somebody else\'s', async ({ page }) => {
 test('a chat names the others, not me, and says who allowed something', async ({ page }) => {
   await open(page)
   await openSite(page)
-  await expect(visible(page, 'message-author')).toHaveText(['Diana'])
-  await expect(visible(page, 'answer-line')).toHaveText(/^Erlaubt von Diana, \d\d:\d\d$/)
+  await expect(visible(page, 'message-author')).toHaveText(['Nele'])
+  await expect(visible(page, 'answer-line')).toHaveText(/^Erlaubt von Nele, \d\d:\d\d$/)
   await page.getByRole('button', { name: 'Einmal erlauben' }).click()
   await expect(visible(page, 'answer-line').filter({ hasText: /^Erlaubt von Mara, \d\d:\d\d$/ })).toHaveCount(1)
 })
@@ -66,7 +66,7 @@ test('a member answers and moves only own cards and may take a free one', async 
   await card(page, RELEASE).click()
   await expect(page.getByRole('button', { name: /Ja, rebasen/ })).toBeVisible()
   await openSite(page)
-  await expect(visible(page, 'prompt-waits')).toHaveText('Darauf antwortet Diana.')
+  await expect(visible(page, 'prompt-waits')).toHaveText('Darauf antwortet Nele.')
   await expect(page.getByRole('button', { name: 'Einmal erlauben' })).toHaveCount(0)
 })
 

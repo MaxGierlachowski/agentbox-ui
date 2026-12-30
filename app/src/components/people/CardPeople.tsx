@@ -30,7 +30,7 @@ export function CardAvatar({ s }: { s: Session }) {
   return assignee ? <PersonAvatar person={assignee} size={D ? 18 : 20} label={text} testID="card-person" /> : null
 }
 
-/** Under the title of an open chat: "Erstellt von Mara, zuständig Diana". */
+/** Under the title of an open chat: "Erstellt von Mara, zuständig Nele". */
 export function PeopleLine({ s }: { s: Session }) {
   const text = useCardPeopleText(s)
   return text ? <Text className="pl-4 text-xs text-muted-foreground" numberOfLines={1} testID="thread-people">{text}</Text> : null
