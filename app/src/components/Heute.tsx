@@ -24,6 +24,7 @@ import { scheduleText } from '@/lib/schedule'
 import { rateBotPost, setInboxView, useStore } from '@/lib/store'
 import { LOCALE, atTime, dayLabel, relTime, t } from '@/lib/i18n'
 import { showSettings, showThread } from '@/lib/nav'
+import { useCan } from '@/lib/me'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 
@@ -132,10 +133,11 @@ function KanbanCounts() {
 /** One active automation (Hermes cron job): purpose (its own name), schedule, next run, whether the last run
  *  failed. A tap opens Settings → Automations to pause, run or delete it. */
 function AutomationRow({ item }: { item: Routine }) {
+  const manage = useCan('automations.manage')
   const failed = !!item.lastStatus && item.lastStatus !== 'ok'
   const nextRun = item.nextRunAt ? atTime(Date.parse(item.nextRunAt) / 1000) : null
   return (
-    <Row onPress={() => showSettings('automations')} testID={`heute-automation-${item.id}`}>
+    <Row onPress={manage ? () => showSettings('automations') : undefined} testID={`heute-automation-${item.id}`}>
       <Icon as={Repeat} size={14} tone="muted-foreground" />
       <View className="min-w-0 flex-1">
         <Text className="text-dense" numberOfLines={1}>{item.purpose}</Text>
@@ -151,7 +153,8 @@ function AutomationRow({ item }: { item: Routine }) {
 /** Every active (enabled, not paused) automation, generic over any Hermes cron job. */
 function AutomationsSection() {
   const routines = useStore((s) => s.routines)
-  if (routines === null) return null
+  const manage = useCan('automations.manage')
+  if (routines === null || (!routines.length && !manage)) return null
   return (
     <View>
       <SectionLabel label={t('Automationen')} count={routines.length} />
