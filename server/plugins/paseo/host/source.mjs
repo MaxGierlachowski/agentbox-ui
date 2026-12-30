@@ -425,7 +425,7 @@ export class PaseoSource {
       if (!item) continue;
       const tell = () => {
         const open = (paseo.view(id).pendingPermissions || []).find((x) => x.id === p.id);
-        if (open) api.notify({ category: 'approval', title, body: this.question(open), tag: `perm:${p.id}`, url, ttl: 3600 });
+        if (open) api.notify({ category: 'approval', title, body: this.question(open), tag: `perm:${p.id}`, url, ttl: 3600, about: item });
       };
       if (PRIVATE_TOOL.test(p.name || '')) tell();
       else this.after(ACE_ANSWERS_MS, tell);
@@ -442,7 +442,7 @@ export class PaseoSource {
       const kind = v.state === 'error' ? (limit ? 'limit' : 'error') : (v.state === 'finished' || v.state === 'idle') ? 'done' : null;
       if (kind && !this.isQuiet(id, sid)) {
         const item = api.inbox.add({ ...base, id: `agent-${kind}:${id}:${v.updatedAt || Date.now()}`, kind: `agent-${kind}`, text: truncate(v.lastError || v.goal || '', 300) });
-        if (item) api.notify({ category: kind === 'done' ? 'done' : 'error', title, body: this.text(kind), tag: `agent:${id}`, url, ttl: 86400 });
+        if (item) api.notify({ category: kind === 'done' ? 'done' : 'error', title, body: this.text(kind), tag: `agent:${id}`, url, ttl: 86400, about: item });
       }
     }
     if (changed) api.inbox.changed();

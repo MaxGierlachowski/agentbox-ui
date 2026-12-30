@@ -9,10 +9,12 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { usePartOf } from '@/components/setup/parts'
-import { useBox } from '@/lib/box-api'
+import { useBox, type SetupId } from '@/lib/box-api'
 import { isDefaultName } from '@/lib/accounts'
 import { showSetup, useOpenSetups } from '@/lib/box-setup'
 import { openExternal } from '@/lib/desktop'
+import { useMe } from '@/lib/me'
+import { can, type Right } from '@shared/rights'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { relTime, t } from '@/lib/i18n'
@@ -57,9 +59,17 @@ export function BoxHead() {
   )
 }
 
+/** What a part of the setup needs; the others are for everybody. */
+const NEEDS: Partial<Record<SetupId, Right>> = { ai: 'ai.manage', repos: 'code.manage', accounts: 'code.manage', toolkit: 'apps.manage', soul: 'ace.manage', routines: 'automations.manage', browser: 'browser.use' }
+/** The parts of the setup that are open and that one may do. */
+export function useMySetups() {
+  const me = useMe()
+  return useOpenSetups().filter((id) => { const right = NEEDS[id]; return !me || !right || can(me, right) })
+}
+
 /** The same parts as the cards on the board; each opens its own page. */
 export function OpenSteps() {
-  const open = useOpenSetups()
+  const open = useMySetups()
   const partOf = usePartOf()
   if (!open.length) return null
   return (

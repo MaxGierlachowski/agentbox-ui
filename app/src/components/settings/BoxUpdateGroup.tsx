@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Text } from '@/components/ui/text'
 import { loadBoxUpdate, setAutoUpdate, startBoxUpdate, useBoxUpdate } from '@/lib/box-update'
+import { useCan } from '@/lib/me'
 import { copyText } from '@/lib/clipboard'
 import { t } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
@@ -15,7 +16,8 @@ import { stageText } from '../BackendVersionHint'
 import { InfoRow, SettingRow, SettingsGroup } from './parts'
 
 export function BoxUpdateGroup() {
-  const onBox = useStore((s) => s.backend?.install === 'agentbox')
+  const allowed = useCan('box.manage')
+  const onBox = useStore((s) => s.backend?.install === 'agentbox') && allowed
   const { box: state, error } = useBoxUpdate()
   useEffect(() => { if (onBox) loadBoxUpdate() }, [onBox])
   if (!onBox || !state) return null

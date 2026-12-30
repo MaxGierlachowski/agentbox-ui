@@ -14,7 +14,7 @@ export type NativeHead = { id: number; status: number; headers: HeaderPairs }
 
 type ExpoIrohNative = {
   libraryInfo(): string
-  create(relayUrl: string | null, secretKey: string | null): Promise<{ endpointId: string; secretKey: string }>
+  create(relayUrl: string | null, relayToken: string | null, secretKey: string | null): Promise<{ endpointId: string; secretKey: string }>
   endpointId(): string | null
   relayProblem(): string | null
   connectionInfo(remote: string): string | null

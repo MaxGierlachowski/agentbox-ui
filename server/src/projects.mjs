@@ -92,6 +92,12 @@ export class Projects {
     return { in: this.get(id)?.folders || [] };
   }
 
+  /** The same for several projects: a first cut, the card's own project decides. */
+  filterAll(ids) {
+    if (ids.includes(DEFAULT_PROJECT)) return { notIn: this.list().filter((p) => !ids.includes(p.id)).flatMap((p) => p.folders) };
+    return { in: this.list().filter((p) => ids.includes(p.id)).flatMap((p) => p.folders) };
+  }
+
   /** Where a chat of this project starts (null: the default working directory). */
   cwdFor(id) {
     if (!id || id === DEFAULT_PROJECT) return null;

@@ -18,7 +18,7 @@ export class LiveStream {
     this.about = about; // { version, install }: lets an app see that this backend is older than itself
     this.heartbeatMs = heartbeatMs;
     this.build = build;
-    this.clients = new Set();
+    this.clients = new Map(); // response -> the person's id, null without people
     this.timer = setInterval(() => this.broadcast('ping', { ts: Date.now() }), heartbeatMs);
     this.timer.unref?.();
   }
@@ -28,31 +28,42 @@ export class LiveStream {
   }
 
   /** Turns the response into an event stream: hello, then the initial [event, data] pairs, then live events. */
-  attach(req, res, initial = []) {
+  attach(req, res, initial = [], person = null) {
     // X-Accel-Buffering: tunnels must not buffer the stream.
     res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store, no-transform', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     req.socket?.setKeepAlive?.(true, this.heartbeatMs);
     // retry: how long a browser waits before it reconnects on its own after the stream ends.
     res.write(`retry: 2000\n${frame('hello', this.hello())}`);
     for (const [event, data] of initial) res.write(frame(event, data));
-    this.clients.add(res);
+    this.clients.set(res, person);
     const drop = () => this.clients.delete(res);
     req.on('close', drop);
     res.on('close', drop);
     res.on('error', drop);
   }
 
-  broadcast(event, data) {
-    const text = frame(event, data);
-    for (const res of this.clients) {
+  /** `dataFor(person, data)`: what a client of this person gets, undefined for nothing. */
+  broadcast(event, data, dataFor = (_person, d) => d) {
+    const frames = new Map(); // the clients of one person get the same
+    for (const [res, person] of this.clients) {
       if (res.destroyed || res.writableEnded) { this.clients.delete(res); continue; }
-      try { res.write(text); } catch { this.clients.delete(res); }
+      if (!frames.has(person)) {
+        const mine = person === null ? data : dataFor(person, data);
+        frames.set(person, mine === undefined ? null : frame(event, mine));
+      }
+      const text = frames.get(person);
+      if (text) try { res.write(text); } catch { this.clients.delete(res); }
     }
+  }
+
+  /** Ends the streams of these people; their apps connect again, with the rights they have by then. */
+  end(people) {
+    for (const [res, person] of this.clients) if (people.includes(person)) { this.clients.delete(res); res.end(); }
   }
 
   close() {
     clearInterval(this.timer);
-    for (const res of this.clients) { try { res.end(); } catch { /* gone */ } }
+    for (const res of this.clients.keys()) { try { res.end(); } catch { /* gone */ } }
     this.clients.clear();
   }
 }

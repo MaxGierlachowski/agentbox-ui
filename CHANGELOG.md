@@ -7,8 +7,13 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-**Backend changed.** The subscription limits need the backend of this release; older ones hide the group.
+**Backend changed.** Several people on one box need the Agentbox version with a team; without one everything stays as it is. The subscription limits also need the
+backend of this release; older ones hide the group.
 
+- **Rights on the box.** The backend checks for every request and every live event what the person may do, and shows people
+  limited to projects only those. Cards know who created them and who is in charge, messages who wrote them, approvals who
+  gave them; each card has a history. Read entries and notifications are per person
+  ([ADR 0053](docs/decisions/0053-people-and-rights.md)).
 - **Subscription limits.** Settings → Usage starts with how much of each subscription is used: the 5-hour and the weekly
   window (and a model's week) as a bar with the percent and when it resets ("Wird heute um 19:00 zurückgesetzt"), the plan
   and who uses it. Hermes' own logins come from its `model.options`, the coding agents' Claude accounts from Paseo's
