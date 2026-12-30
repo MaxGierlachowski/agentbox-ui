@@ -73,7 +73,7 @@ export class People {
   /** What was there before somebody came is not new to them; the owner keeps what they had not read. */
   isRead(who, item) {
     if (item.read || this.data.read[who.id]?.includes(item.id)) return true;
-    return who.role !== 'owner' && item.at < (this.get(who.id)?.since ?? 0);
+    return who.role !== 'owner' && !item.people && item.at < (this.get(who.id)?.since ?? 0);
   }
 
   markRead(who, items) {

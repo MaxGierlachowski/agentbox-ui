@@ -40,7 +40,7 @@ import { extractUpdates, splitContext, stripUpdates, wrapContext } from '../shar
 import { ArtifactIndex, KINDS as ARTIFACT_KINDS, deliveredFiles, toolFiles } from './src/artifacts.mjs';
 import { Inbox } from './src/inbox.mjs';
 import { Push } from './src/push.mjs';
-import { parseNotify, readNotifyBody } from './src/notify.mjs';
+import { parseNotify, parseSignin, readNotifyBody } from './src/notify.mjs';
 import { cachedModelOptions, modelChoice, pickerOptions } from './src/models.mjs';
 import { Automations } from './src/automations.mjs';
 import { authorNote, BOT_REPLY_CLOSE, BOT_REPLY_OPEN, limitsText, ownWords, parseUserMessage, previewOf } from './src/user-markers.mjs';
@@ -1656,6 +1656,8 @@ const concerns = (who, item) => people.concerns(who, item, placeOf(item.sessionI
 const itemFor = (who, item) => ({ ...item, ...cardPeople.of(item.sessionId), read: people.isRead(who, item) });
 /** What the inbox shows: every entry, or this person's. */
 const seesItem = (who) => (who ? (x) => inboxVisible(x) && concerns(who, x) : inboxVisible);
+// The board tools (chats, Ace) do not see items' own chats (ADR 0046) nor who signed in where; the user does.
+const toolSees = (x) => inboxVisible(x) && !x.itemChat && x.kind !== 'signin';
 const unreadFor = (who) => (who ? inbox.list({ limit: Infinity, visible: seesItem(who) }).filter((x) => !people.isRead(who, x)).length : inbox.unread(inboxVisible));
 const inboxView = (who) => ({ open: openItems(who), unread: unreadFor(who), agentSources: agentSources.infos() });
 
@@ -2384,7 +2386,7 @@ function publishInboxItem(item) {
   if (!item?.id || item.resolution || publishedInbox.has(item.id)) return;
   publishedInbox.add(item.id);
   if (publishedInbox.size > 3000) publishedInbox.delete(publishedInbox.values().next().value);
-  if (item.group === 'Agentbox') return; // the backend's own notes
+  if (item.group === 'Agentbox' || item.kind === 'signin') return; // the backend's own notes, and what is for one person alone
   const sid = item.sessionId || null;
   if (item.helper || item.itemChat || (sid && (systemBot?.isOwn(sid) || isBotPost(sid) || itemChatOf(sid)))) return; // an item's chat: no events for Ace (ADR 0046)
   const type = INBOX_TYPES[item.kind] || 'inbox';
@@ -3241,6 +3243,13 @@ const server = http.createServer(async (req, res) => {
     if (p.startsWith('/api/internal/')) {
       if (!fromBox(req)) return send(res, 404, { error: 'not found' });
       if (p === '/api/internal/asking' && req.method === 'GET') return send(res, 200, { people: askingPeople() });
+      // Somebody signed in on a new device: only they hear about it. Not /api/notify, whose token Ace can read.
+      if (p === '/api/internal/signin' && req.method === 'POST') {
+        const item = inbox.add({ ...parseSignin(await readJson(req)), text: t('nSignin') });
+        if (item) notify({ about: item, category: 'signin', source: 'agentbox', urgent: true, title: item.text, body: item.title, tag: item.id, url: `#/inbox/item/${encodeURIComponent(item.id)}`, ttl: 86400 });
+        res.writeHead(204);
+        return res.end();
+      }
       if (p !== '/api/internal/members' || req.method !== 'POST') return send(res, 404, { error: 'not found' });
       const { people: changed } = await readJson(req);
       if (!Array.isArray(changed) || !changed.every((x) => typeof x?.id === 'string')) return send(res, 400, { error: 'people: a list of { id, gone }' });
@@ -3442,8 +3451,7 @@ const server = http.createServer(async (req, res) => {
     // ---- inbox ----
     if (p === '/api/inbox' && req.method === 'GET') {
       const before = Number(url.searchParams.get('before')) || Infinity;
-      // The board tools (chats, Ace) do not see items' own chats (ADR 0046); the user does.
-      const seen = toolToken ? (x) => inboxVisible(x) && !x.itemChat : seesItem(who);
+      const seen = toolToken ? toolSees : seesItem(who);
       if (who) return send(res, 200, { ...inboxView(who), items: inbox.list({ before, limit: 300, visible: seen }).map((x) => itemFor(who, x)) });
       return send(res, 200, { open: toolToken ? openItems().filter((x) => !x.itemChat) : openItems(), items: inbox.list({ before, limit: 300, visible: seen }), unread: inbox.unread(seen), agentSources: agentSources.infos() });
     }
@@ -3486,7 +3494,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/inbox/dismiss' && req.method === 'POST') {
       const { ids } = await readJson(req);
       // An approval of a helper that ran out is the user's to clear away, not an agent's (nor Ace's).
-      const mayGo = (x) => seesItem(who)(x) && (!x.sessionId || mayChange(who, x.sessionId)) && !(toolToken && x.helper?.expired && !x.helper.expired.asked);
+      const mayGo = toolToken ? (x) => toolSees(x) && !(x.helper?.expired && !x.helper.expired.asked)
+        : (x) => seesItem(who)(x) && (!who || x.people?.includes(who.id) || (can(who, 'cards.own') && (!x.sessionId || mayChange(who, x.sessionId))));
       const removed = inbox.dismiss(ids === 'all' ? 'all' : Array.isArray(ids) ? ids.map(String) : [], mayGo);
       if (who && !removed.length && Array.isArray(ids) && ids.some((id) => inbox.has(id))) throw missingRight();
       broadcast('inbox-dismiss', { ids: removed });

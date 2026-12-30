@@ -34,7 +34,7 @@ node agentbox-ui/bin/agentbox-ui.mjs serve
 - **People (`AGENTBOX_UI_MEMBERS=1`).** The box has several people with rights
   ([ADR 0053](decisions/0053-people-and-rights.md)). Every request then needs `X-Agentbox-Actor` (`encodeActor` in
   `shared/rights.ts`), otherwise `401`; `X-Agentbox-Member` is ignored. The proxy must strip it from clients. agentbox
-  itself calls `POST /api/internal/members` and `GET /api/internal/asking` on direct loopback with the proxy secret.
+  itself calls `POST /api/internal/members`, `POST /api/internal/signin` and `GET /api/internal/asking` on direct loopback with the proxy secret.
 - **Scripts (`POST /api/notify`).** With `AGENTBOX_UI_NOTIFY_TOKEN` set, scripts on the same machine call
   `http://127.0.0.1:8787/api/notify` (or `agentbox-ui notify`) with that token. It is accepted only on
   direct loopback, never through the proxy, and opens nothing else.

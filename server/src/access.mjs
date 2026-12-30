@@ -67,7 +67,7 @@ export const ROUTES = [
   // inbox
   ['GET', '/api/inbox', 'board.view'],
   ['POST', '/api/inbox/read', 'board.view'],
-  ['POST', '/api/inbox/dismiss', 'cards.own'], // each entry on its own, in the route
+  ['POST', '/api/inbox/dismiss', 'board.view'], // each entry on its own, in the route: cards.own, or it is for this person alone
   ['POST', '/api/inbox/:x/ask-again', 'approvals.answer', 'answer'],
   ['POST', '/api/notify', 'automations.manage'],
 
@@ -194,7 +194,7 @@ export const ROUTES = [
 export const OPEN_ROUTES = [
   ['POST', '/api/login'], ['POST', '/api/pair/redeem'], // off behind a proxy
   ['GET', '/api/plugins/:x/oauth/callback'], // a one-time state
-  ['POST', '/api/internal/members'], ['GET', '/api/internal/asking'], // the proxy secret, on this machine only
+  ['POST', '/api/internal/members'], ['POST', '/api/internal/signin'], ['GET', '/api/internal/asking'], // the proxy secret, on this machine only
 ];
 
 const compile = (path) => new RegExp(`^${path.replace(/:(\w+)/g, (_, name) => (name === 'x' ? '[^/]+' : '([^/]+)'))}$`);

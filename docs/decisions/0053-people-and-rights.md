@@ -36,8 +36,11 @@ still one person, and nothing may change for them.
   person, dismissing is for all.
 - **When rights change** agentbox calls `POST /api/internal/members`: live streams of these people end and the apps come
   back with the new rights. Pushes to somebody who left are forgotten. `GET /api/internal/asking` tells agentbox whose
-  words Ace works on right now, so his tools can be limited to what all of them may do. Both take the proxy secret on
-  direct loopback and are a 404 for everybody else.
+  words Ace works on right now, so his tools can be limited to what all of them may do.
+- **A new device.** agentbox reports a sign in with `POST /api/internal/signin { person, device: { id, name }, at? }`. The
+  inbox entry (`kind: "signin"`) and its push are for this person alone; Ace's tools cannot see, dismiss or make one.
+  "That was not me" is the app's: `devices/revoke { id: device.id }` on the box.
+- The three internal routes take the proxy secret on direct loopback and are a 404 for everybody else.
 - **Kept** in `data/people.json` (people, what they read and want to hear about) and `data/cards.json` (whose a card is,
   writers, history: the last 300 entries of a card).
 

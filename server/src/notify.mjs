@@ -57,6 +57,19 @@ export function parseNotify(body) {
   };
 }
 
+/**
+ * POST /api/internal/signin: somebody signed in on a new device. { person, device: { id, name }, at? } from agentbox,
+ * `device.id` is what the app removes it by (devices/revoke). The entry is for this person alone.
+ */
+export function parseSignin(body) {
+  const { person, device, at = Date.now() / 1000 } = body || {};
+  if (![person, device?.id, device?.name].every((x) => typeof x === 'string' && x && x.length <= 200)) throw bad('person and device { id, name } are required');
+  if (!Number.isFinite(at)) throw bad('at must be a time in seconds');
+  // The id goes to everybody when an entry is dismissed: it must not name the device.
+  const id = crypto.createHash('sha256').update(`${device.id}:${at}`).digest('hex').slice(0, 24);
+  return { id: `signin:${id}`, kind: 'signin', source: 'agentbox', people: [person], sessionId: null, title: previewText(device.name, 80), device: { id: device.id, name: device.name }, at };
+}
+
 /** Reads a request body of at most NOTIFY_MAX_BYTES as JSON (413 when larger, 400 when not JSON). */
 export async function readNotifyBody(req) {
   const declared = Number(req.headers['content-length']);

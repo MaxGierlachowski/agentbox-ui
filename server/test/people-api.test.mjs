@@ -208,6 +208,36 @@ test('read is each person\'s own, on open pages too', async () => {
   for (const s of [a, o, m]) s.stop();
 });
 
+test('a new device: only its person hears of it, and nobody can make one up or clear it away', async () => {
+  const { internal } = box;
+  const body = { person: 'vic', device: { id: 'dev-9', name: 'iPhone' }, at: 1767119520 };
+  const live = await box.listen(olga);
+  assert.equal((await internal('POST', '/api/internal/signin', body)).status, 204);
+  assert.equal((await internal('POST', '/api/internal/signin', body)).status, 204, 'twice is once');
+  const seen = async (who) => (await box.api(who, 'GET', '/api/inbox')).body.items.filter((x) => x.kind === 'signin');
+  const [item] = await seen(vic);
+  assert.equal((await seen(vic)).length, 1);
+  assert.deepEqual([item.title, item.device, item.at, item.read], ['iPhone', body.device, body.at, false]);
+  assert.deepEqual([await seen(olga), await seen(adam)], [[], []]);
+  const token = fs.readFileSync(path.join(box.srv.dataDir, 'mcp-token'), 'utf8').trim();
+  const tool = { authorization: `Bearer ${token}` };
+  assert.ok(!(await (await internal('GET', '/api/inbox', undefined, tool)).text()).includes('iPhone'));
+  assert.deepEqual((await (await internal('POST', '/api/inbox/dismiss', { ids: [item.id] }, tool)).json()).removed, []);
+  missing(await box.api(olga, 'POST', '/api/inbox/dismiss', { ids: [item.id] }));
+
+  for (const headers of [{}, tool, { 'X-Agentbox-Proxy-Secret': 'wrong' }, { ...headersOf(olga), 'x-forwarded-for': '203.0.113.9' }]) {
+    assert.equal((await internal('POST', '/api/internal/signin', body, headers)).status, 404);
+  }
+  assert.equal((await internal('POST', '/api/internal/signin', { person: 'vic' })).status, 400);
+  const forged = await box.api(adam, 'POST', '/api/notify', { title: 'New device', kind: 'signin', source: 'agentbox', people: ['vic'], device: body.device });
+  const made = (await box.api(vic, 'GET', '/api/inbox')).body.items.find((x) => x.id === forged.body.id);
+  assert.deepEqual([made.kind, made.source, made.device], ['automation', 'notify', undefined]);
+
+  assert.deepEqual((await box.api(vic, 'POST', '/api/inbox/dismiss', { ids: [item.id] })).body.removed, [item.id], 'also without a right about cards');
+  assert.ok(!JSON.stringify(live.events).includes('iPhone') && !JSON.stringify(live.events).includes('dev-9'));
+  live.stop();
+});
+
 test('preferences of a person', async () => {
   assert.deepEqual((await box.api(mia, 'GET', '/api/people/prefs')).body, { notify: 'mine' });
   assert.deepEqual((await box.api(olga, 'GET', '/api/people/prefs')).body, { notify: 'all' });

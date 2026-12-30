@@ -70,6 +70,9 @@ test('a push goes to the people it is about, on their own devices', async () => 
     await api(olga, 'POST', '/api/notify', { title: 'For whoever manages automations', group: 'x' });
     assert.deepEqual(await got(2), ['old-', 'olga']);
 
+    await internal('POST', '/api/internal/signin', { person: 'mia', device: { id: 'new', name: 'iPad' } });
+    assert.deepEqual(await got(1), ['mia-'], 'a new sign in');
+
     // Nobody sees or changes the devices of somebody else, and one who left hears nothing any more.
     const theirs = `fcm:${TOKENS.tom}${'y'.repeat(40)}`;
     assert.ok(!JSON.stringify((await api(mia, 'GET', '/api/push')).body).includes(theirs));
