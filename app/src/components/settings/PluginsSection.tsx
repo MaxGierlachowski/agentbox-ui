@@ -12,7 +12,7 @@ import { Icon } from '@/components/ui/icon'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { EmptyBox } from '@/components/ui/empty'
-import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { BottomSheet, useAfterSheet } from '@/components/ui/bottom-sheet'
 import { STATE_COLOR, STATE_LABEL, useConsent } from '@/components/plugins/PluginSettings'
 import { pluginDescription, pluginIcon, reloadPlugin, removePlugin, updatePlugin } from '@/lib/plugins'
 import { openMenu } from '@/lib/menu'
@@ -59,6 +59,7 @@ function actions(p: PluginInfo): { id: Action; text: string; destructive?: boole
 function PluginRow({ p, onAction, onToggle }: { p: PluginInfo; onAction: (a: Action) => void; onToggle: (on: boolean) => void }) {
   const more = useRef<ComponentRef<typeof View>>(null)
   const [sheet, setSheet] = useState(false)
+  const { afterSheet, onDismiss } = useAfterSheet()
   const openMore = () => {
     if (!D) { setSheet(true); return }
     more.current?.measureInWindow((x, y, w, h) => {
@@ -89,10 +90,10 @@ function PluginRow({ p, onAction, onToggle }: { p: PluginInfo; onAction: (a: Act
         </View>
       </View>
       {!D && (
-        <BottomSheet open={sheet} onClose={() => setSheet(false)}>
+        <BottomSheet open={sheet} onClose={() => setSheet(false)} onDismiss={onDismiss}>
           <Text className="px-1 pb-2 text-sm font-semibold">{p.name}</Text>
           {actions(p).map((a) => (
-            <Pressable key={a.id} onPress={() => { setSheet(false); onAction(a.id) }} className="min-h-12 justify-center rounded-lg px-1 active:bg-accent" accessibilityRole="button">
+            <Pressable key={a.id} onPress={() => { setSheet(false); afterSheet(() => onAction(a.id)) }} className="min-h-12 justify-center rounded-lg px-1 active:bg-accent" accessibilityRole="button">
               <Text className={cn('text-touch', a.destructive && 'text-destructive')}>{a.text}</Text>
             </Pressable>
           ))}

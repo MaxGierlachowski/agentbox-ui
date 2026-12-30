@@ -135,7 +135,7 @@ test('through the server: model.options of each profile names that profile; a wr
     // Every model.options call names the profile it is about (the served one: none).
     const calls = g.calls.filter((c) => c.method === 'model.options').map((c) => c.params.profile ?? null);
     assert.ok(calls.includes('support') && calls.includes('default-ace'));
-    assert.ok(g.calls.filter((c) => c.method === 'model.options').every((c) => Object.keys(c.params).every((k) => k === 'profile')));
+    assert.ok(g.calls.filter((c) => c.method === 'model.options').every((c) => Object.keys(c.params).every((k) => ['profile', 'explicit_only'].includes(k)) && c.params.explicit_only === true));
     // An unserved profile: the gateway refuses, the row gets a 502 (no picker list, custom id only).
     assert.equal((await api('/api/hermes/profiles/default-mat/models')).status, 502);
     assert.equal((await api('/api/hermes/profiles/..%2Fx/models')).status, 404);

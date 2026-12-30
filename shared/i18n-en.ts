@@ -219,6 +219,7 @@ export const EN: Record<string, string> = {
   'von Ace nicht bearbeitet': 'Ace did not work on this',
   'Ace hat noch keine KI und kann nicht antworten.': 'Ace has no AI yet and cannot answer.',
   'KI verbinden': 'Connect an AI',
+  'Der KI-Account für dieses Modell ist nicht verbunden. Verbinde ihn in den Einstellungen oder starte einen neuen Chat mit einem anderen Modell.': 'The AI account for this model is not connected. Connect it in the settings or start a new chat with another model.',
   'gesendet · wird im laufenden Schritt gelesen': 'sent · read in the running step',
   'ungewiss · wird mit dem Verlauf abgeglichen': 'unclear · being matched against the history',
   'wird übernommen …': 'being taken over …',

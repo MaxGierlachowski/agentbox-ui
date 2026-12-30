@@ -117,7 +117,9 @@ A manual column is stored in `data/board.json`. Done sticks until the user write
 A message sent while a turn runs does not reach `state.db` until its own turn starts (Hermes queues
 it). The backend keeps such messages in an outbox in `board.json`, so every device shows them as
 "waiting" until Hermes takes them over. If nothing takes a message over, it is marked as not
-delivered, with "send again" and "discard".
+delivered, with "send again" and "discard". When Hermes refused the turn before its first step
+(e.g. the chat's model has no account), the entry carries the `reason` from `message.complete` and the
+thread shows it.
 
 ### Message parsing
 
