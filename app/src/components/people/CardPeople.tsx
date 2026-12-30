@@ -1,7 +1,7 @@
 // Who created a card and who is in charge of it (several people on the box only): the circle on the card, the button in
 // the chat's header, and the panel behind it with "in charge" and the card's history. One panel, a sheet on a phone and
 // a dialog in the wide layout, mounted once in app/_layout.tsx.
-import { useState, useSyncExternalStore } from 'react'
+import { useRef, useState, useSyncExternalStore, type ComponentRef } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { Check, ChevronRight, UserRound, UserRoundPlus } from 'lucide-react-native'
 import type { CardHistory, Session } from '@shared/types'
@@ -19,7 +19,7 @@ import { useCardPeopleText, usePeople, usePerson } from '@/lib/people'
 import { shadow } from '@/lib/shadow'
 import { assignCard, sessionOf, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
-import { isWebDesktop as D, useKeydown } from '@/lib/web-input'
+import { isWebDesktop as D, useKeyboardInside, useKeydown } from '@/lib/web-input'
 import { PersonAvatar } from './PersonAvatar'
 
 /** On a card: the circle of whoever is in charge, with both names for the pointer and the screen reader. */
@@ -153,14 +153,16 @@ export function CardPeopleHost() {
   const wide = isWide()
   const open = !!s
   const close = () => setOpenId(null)
+  const box = useRef<ComponentRef<typeof View>>(null)
   useLayer(open && wide)
+  useKeyboardInside(box, open && wide)
   useKeydown((e) => { if (open && wide && e.key === 'Escape') { e.preventDefault(); close() } })
   if (!wide) return <BottomSheet open={open} onClose={close} testID="card-people">{s && <PeoplePanel key={s.id} s={s} />}</BottomSheet>
   if (!s) return null
   return (
     <View className="absolute inset-0 z-50 items-center justify-center">
       <Pressable {...({ dataSet: { hkAnim: 'overlay' } } as object)} className={OVERLAY} onPress={close} accessibilityRole="none" />
-      <View {...({ dataSet: { hkAnim: 'dialog' } } as object)} className={cn(DIALOG, 'w-[420px] max-w-full')} style={shadow('lg')} testID="card-people">
+      <View ref={box} role="dialog" aria-label={t('Zuständig und Verlauf')} {...({ dataSet: { hkAnim: 'dialog' } } as object)} className={cn(DIALOG, 'w-[420px] max-w-full')} style={shadow('lg')} testID="card-people">
         <DialogHeader title={t('Zuständig und Verlauf')} subtitle={s.title || t('Ohne Titel')} onClose={close} />
         <View className="p-3"><PeoplePanel key={s.id} s={s} /></View>
       </View>
