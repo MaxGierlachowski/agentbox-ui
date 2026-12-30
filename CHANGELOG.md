@@ -19,6 +19,9 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   limited to projects only those. Cards know who created them and who is in charge, messages who wrote them, approvals who
   gave them; each card has a history. Read entries and notifications are per person
   ([ADR 0053](docs/decisions/0053-people-and-rights.md)).
+- **What somebody types opens nothing.** With several people on a box, a path or a file note typed into a message no longer
+  makes that file readable in the chat, a file is accepted only with its content, and a coding agent can be linked only by
+  somebody who may change it where it is. Answers, reasons and notices always carry the name of whoever wrote them.
 - **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
   switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
   other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the

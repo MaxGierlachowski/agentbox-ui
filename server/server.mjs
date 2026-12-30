@@ -1165,6 +1165,8 @@ function sessionRefs(id) {
       // Files its tool calls opened (desktop_preview) or wrote (write_file): artifacts of the chat (ADR 0044).
       for (const f of toolFiles(r.tool_calls)) if (!keys.has(f.key)) keys.set(f.key, false);
     }
+    // On a box with people a path somebody typed opens nothing: they could name any file of the box.
+    if (people && r.role === 'user') continue;
     for (const k of fileRefKeys(r.role === 'assistant' ? deliveredFiles(text).text : text)) if (!keys.has(k)) keys.set(k, false);
   }
   if (sessionRefCache.size > 200) sessionRefCache.delete(sessionRefCache.keys().next().value);
@@ -3233,7 +3235,12 @@ const server = http.createServer(async (req, res) => {
       const by = notifyOk ? 'notify-token' : who && who.via !== 'mcp' && who.via !== BOT_ACTOR ? cfg.auth : null;
       if (!by) return send(res, 401, { error: 'unauthorized' });
       need(who?.who, 'automations.manage');
-      const item = inbox.add(parseNotify(await readNotifyBody(req)));
+      const entry = parseNotify(await readNotifyBody(req));
+      if (who?.who) {
+        if (entry.sessionId && !sees(who.who, entry.sessionId)) return send(res, 404, { error: 'not found' });
+        entry.group = who.who.name; // a person writes in their own name, not in that of a script
+      }
+      const item = inbox.add(entry);
       notifyAutomation(item);
       console.log(`notify: "${item.group}" (${item.level}) via ${by}`);
       return send(res, 201, { ok: true, id: item.id });
@@ -3514,7 +3521,7 @@ const server = http.createServer(async (req, res) => {
       if (!['allow', 'deny'].includes(decision)) return send(res, 400, { error: 'decision must be allow or deny' });
       const src = agentSources.owner(agentId);
       if (!src?.respondPermission) return send(res, 404, { error: 'not found' });
-      const result = await src.respondPermission(agentId, rid, decision, decision === 'deny' ? String(message || '').slice(0, 500) || undefined : undefined, actor);
+      const result = await src.respondPermission(agentId, rid, decision, decision === 'deny' ? String((who ? ownWords(message) : message) || '').slice(0, 500) || undefined : undefined, actor);
       const asked = inbox.get(`perm:${rid}`);
       if (who && asked?.resolution) inbox.update(asked.id, { resolution: { ...asked.resolution, person: who.id } });
       if (asked?.sessionId) cardPeople.note(asked.sessionId, by, decision === 'allow' ? 'approved' : 'denied', decision === 'allow' ? 'once' : null);
@@ -4268,6 +4275,8 @@ const server = http.createServer(async (req, res) => {
       const agentId = req.method === 'POST' ? String((await readJson(req)).agentId || '').toLowerCase() : m[2];
       const src = agentSources.owner(agentId);
       if (!src) return send(res, 400, { error: 'agentId must be the full id of an agent of a source' });
+      // Attached, it can be read in this chat: only one the person may change where it is now.
+      if (who && req.method === 'POST' && !RULES.change(who, placeOfAgent(agentId) ?? null)) return send(res, 404, { error: 'not found' });
       const attached = (board.data.attached[id] ||= {});
       const detached = (board.data.detached[id] ||= {});
       if (req.method === 'POST') { attached[agentId] = { at: Date.now() }; delete detached[agentId]; src.attach?.(id, agentId); }
@@ -4302,7 +4311,10 @@ const server = http.createServer(async (req, res) => {
 
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/respond$/)) && req.method === 'POST') {
       const id = decodeURIComponent(m[1]);
-      const { promptId, choice, answer, answers } = await readJson(req);
+      const body = await readJson(req);
+      const { promptId, choice } = body;
+      const answer = who ? ownWords(body.answer) : body.answer;
+      const answers = who && Array.isArray(body.answers) ? body.answers.map(ownWords) : body.answers;
       const lv = getLive(id);
       const pr = lv.prompts.get(promptId);
       if (!pr) return send(res, 409, { error: t('promptGone') });
