@@ -24,6 +24,10 @@
 //   threadItem(row, calls, seen)               the inline item for one tool row, or null
 //   imageRoots(), imageTempPrefixes()          where images of its timelines may come from
 //   limits: { limitTextOf(agent), pool(), poolAt(), canContinue(), continueAgent(id, text), hermesText(block) }
+//   subscriptions()                            async: the subscription accounts its agents run on, for Settings → Usage
+//                                              (src/subscriptions.mjs): { at, error, accounts: [{ id, label, plan, owner,
+//                                              reason, windows: [{ id, label, usedPct, resetsAt }] }] }, null = none;
+//                                              owner: Hermes' claude_owner_fp of the same login, to show it once
 //   stop()                                     called when it is unregistered
 
 import { EventEmitter } from 'node:events';

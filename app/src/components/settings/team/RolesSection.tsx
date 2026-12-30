@@ -14,6 +14,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { boxPost, tryBox, useBox } from '@/lib/box-api'
 import { confirm } from '@/lib/confirm'
 import { t } from '@/lib/i18n'
+import { useStore } from '@/lib/store'
 import { useMe } from '@/lib/me'
 import { closeSettings, showSettings } from '@/lib/nav'
 import { toast } from '@/lib/store'
@@ -24,7 +25,7 @@ import { SettingRow, SettingsGroup } from '../parts'
 import { useBotName } from '../SystemBotSection'
 import { Waiting } from '../work/SetupWidget'
 import { BackTo, RightsForm, RoleChoice, rolesToGive } from './parts'
-import { GROUP_LABEL, RIGHT_TEXT, ROLE_TEXT, roleLabel } from './texts'
+import { GROUP_LABEL, RIGHT_TEXT, rightsIn, ROLE_TEXT, roleLabel } from './texts'
 
 const usedText = (n: number) => (n === 0 ? t('Hat noch niemand') : n === 1 ? t('1 Person') : t('{n} Personen', { n }))
 
@@ -42,6 +43,7 @@ function Mark({ role, right }: { role: TeamRole; right: Right }) {
 /** Desktop: all four side by side. Touch: one at a time. */
 function FixedRoles({ roles }: { roles: TeamRole[] }) {
   const bot = useBotName()
+  const boxes = useStore((s) => s.boxes)
   const [shown, setShown] = useState('member')
   const columns = D ? roles : roles.filter((r) => r.id === shown)
   const cell = D ? 'w-[76px] items-center' : 'w-20 items-center'
@@ -63,7 +65,7 @@ function FixedRoles({ roles }: { roles: TeamRole[] }) {
         {(Object.keys(RIGHT_GROUPS) as RightGroup[]).map((group) => (
           <View key={group}>
             <Text className="bg-muted/50 px-4 py-1.5 text-meta font-medium text-muted-foreground">{t(GROUP_LABEL[group], { name: bot })}</Text>
-            {RIGHT_GROUPS[group].map((right: Right) => (
+            {rightsIn(group, boxes).map((right) => (
               <View key={right} className={cn('flex-row items-center border-t border-border px-4', D ? 'min-h-8 py-1' : 'min-h-11 py-2')}>
                 <Text className={cn('min-w-0 flex-1 pr-3', D ? 'text-dense' : 'text-sm')}>{t(RIGHT_TEXT[right].label, { name: bot })}</Text>
                 {columns.map((r) => <View key={r.id} className={cell}><Mark role={r} right={right} /></View>)}

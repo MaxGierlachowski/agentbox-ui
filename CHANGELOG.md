@@ -7,7 +7,8 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-**Backend changed.** Several people on one box need the Agentbox version with a team; without one everything stays as it is.
+**Backend changed.** Several people on one box need the Agentbox version with a team; without one everything stays as it is. The subscription limits also need the
+backend of this release; older ones hide the group.
 
 - **Sign in with mail and password.** The app opens with a sign-in instead of the pairing screen, at Agentbox Cloud or an own
   server; QR code and link stay as a small side way. Invitations open a page to join with an own password, and devices from
@@ -17,6 +18,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   allowed something, and *Person in charge and history* on a card tells the rest. The board filters by person, everybody
   sees only what they may use, and a viewer watches without a message field. Alone on a box nothing changes. Try it with
   `/demo?backend=99.0.0&team=1&as=member`.
+- **The relay of a Cloud box** stands under Settings → Connection, also in the browser. There is nothing to change.
 - **New device.** A sign in on a new device stands in the inbox of that person. *That was not me* removes the device and leads
   to a new password.
 - **Rights on the box.** The backend checks for every request and every live event what the person may do, and shows people
@@ -28,6 +30,18 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   under Settings → General → Voice. Car mode has a larger Read aloud button.
 - Settings → General → Voice lets you use the transcription service configured in Hermes
   for every dictation. The device or browser still goes first by default.
+- **Subscription limits.** Settings → Usage starts with how much of each subscription is used: the 5-hour and the weekly
+  window (and a model's week) as a bar with the percent and when it resets ("Wird heute um 19:00 zurückgesetzt"), the plan
+  and who uses it. Hermes' own logins come from its `model.options`, the coding agents' Claude accounts from Paseo's
+  `paseo-claude-accounts`; one login that both use is shown once. Warning colours near the limit, the last reading with
+  its age when a read fails ([features.md](docs/features.md#usage), `GET /api/usage/limits`).
+- **The Paseo app on your phone.** Settings → Paseo pairs it with a QR code. *Phone access* is off until the owner of the box
+  switches it on, and switching it off disconnects every phone at once. A paired phone has full access to all agents,
+  terminals and files, past the rights of the people on the box; the connection runs through Paseo's relay
+  ([ADR 0054](docs/decisions/0054-paseo-phone-pairing.md)).
+- **What somebody types opens nothing.** With several people on a box, a path or a file note typed into a message no longer
+  makes that file readable in the chat, a file is accepted only with its content, and a coding agent can be linked only by
+  somebody who may change it where it is. Answers, reasons and notices always carry the name of whoever wrote them.
 - **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
   switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
   other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the

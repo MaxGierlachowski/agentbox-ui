@@ -60,7 +60,7 @@ export default function JoinScreen() {
     case 'look': return <View className="flex-1 bg-background"><AceWaiting now label={t('Einladung wird geöffnet …')} /></View>
     case 'connecting': return <View className="flex-1 bg-background"><AceWaiting now label={t('Agentbox wird geöffnet …')} /></View>
     case 'gone':
-      return <Page title={t('Das geht so nicht mehr')} text={step.text} testID="join-gone"><Button size="lg" onPress={leave} testID="join-leave"><Text>{t('Weiter')}</Text></Button></Page>
+      return <Page title={t('Das geht so nicht mehr')} text={step.text} testID="join-gone"><Button size="lg" onPress={leave} testID="join-leave"><Text>{t('Weiter@@tour')}</Text></Button></Page>
     case 'unreachable':
       return (
         <Page title={t('Fast geschafft')} text={t('Du gehörst jetzt zum Team, aber {name} antwortet gerade nicht.', { name: step.box.name })} testID="join-unreachable">
@@ -104,7 +104,9 @@ function JoinForm({ offer, onLeave, onGone, onJoined }: { offer: Offer; onLeave:
   const [password, setPassword] = useState('')
   const loginField = useRef<ComponentRef<typeof TextInput>>(null)
   const passwordField = useRef<ComponentRef<typeof TextInput>>(null)
-  const ready = !!name.trim() && isLogin(login.trim().toLowerCase()) && password.length >= MIN_PASSWORD
+  const [left, setLeft] = useState(false)
+  const loginOk = isLogin(login.trim().toLowerCase())
+  const ready = !!name.trim() && loginOk && password.length >= MIN_PASSWORD
   const { busy, error, submit } = useSubmit(async () => {
     const { server } = await redeemInvitation({ name: name.trim(), login: login.trim().toLowerCase(), password, device: await thisDevice() })
     onJoined(server ?? undefined)
@@ -118,7 +120,7 @@ function JoinForm({ offer, onLeave, onGone, onJoined }: { offer: Offer; onLeave:
     >
       <View className="gap-5" accessibilityRole={'form' as 'none'}>
         <Field label={t('Dein Name')} value={name} onChangeText={setName} editable={!busy} maxLength={80} autoComplete="name" textContentType="name" returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => loginField.current?.focus()} testID="join-name" />
-        <LoginField ref={loginField} value={login} onChangeText={setLogin} editable={!busy} onSubmitEditing={() => passwordField.current?.focus()} testID="join-login" />
+        <LoginField ref={loginField} value={login} onChangeText={setLogin} onBlur={() => setLeft(true)} note={left && login.trim() && !loginOk ? t('Eine Mailadresse, oder ein Benutzername aus mindestens zwei Buchstaben oder Ziffern ohne Leerzeichen.') : undefined} editable={!busy} onSubmitEditing={() => passwordField.current?.focus()} testID="join-login" />
         <PasswordField fresh ref={passwordField} value={password} onChangeText={setPassword} editable={!busy} onSubmitEditing={() => ready && submit()} note={t('Mindestens {n} Zeichen.', { n: MIN_PASSWORD })} testID="join-password" />
         {!!error && <Problem>{error}</Problem>}
         <Button size="lg" className="h-12" onPress={submit} disabled={busy || !ready} testID="join-submit">{busy ? <ActivityIndicator color="#fff" /> : <Text>{t('Beitreten')}</Text>}</Button>

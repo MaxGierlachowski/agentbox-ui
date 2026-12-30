@@ -23,7 +23,7 @@ export const THEME = {
     "success": "#10b981",
     "success-foreground": "#047857",
     "warning": "#f59e0b",
-    "warning-foreground": "#b45309",
+    "warning-foreground": "#af5109",
     "info": "#6366f1",
     "info-foreground": "#4338ca",
     "neutral": "#a1a1aa",

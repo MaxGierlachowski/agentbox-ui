@@ -45,7 +45,7 @@ export function expiryOf(d: Device, now = Date.now()): 'expired' | 'soon' | 'ok'
 
 /** How a device reaches the backend, in words. */
 export function viaLabel(d: Device) {
-  const how = d.via === 'iroh' ? t('über iroh') : d.via === 'pairing' ? t('über den Tunnel') : d.via === 'token' ? t('mit dem Token angemeldet') : d.via
+  const how = d.via === 'iroh' ? t('von unterwegs') : d.via === 'pairing' ? t('über den Tunnel') : d.via === 'token' ? t('mit dem Token angemeldet') : d.via
   return d.remote ? how : `${how} · ${t('lokal')}`
 }
 

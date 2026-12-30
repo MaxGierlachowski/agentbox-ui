@@ -140,7 +140,7 @@ function SplitHandle({ onResize, onEnd }: { onResize: (dx: number) => void; onEn
   const ref = useRef<ComponentRef<typeof View>>(null)
   const pan = useSplitResize(ref, onResize, onEnd)
   return (
-    <View ref={ref} {...pan} hitSlop={D ? undefined : 12} className={cn('items-center justify-center bg-transparent web:cursor-col-resize web:hover:bg-primary/20', D ? 'w-[5px]' : 'w-3 web:touch-none')} accessibilityLabel={t('Breite ändern')}>
+    <View ref={ref} {...pan} hitSlop={D ? undefined : 12} className={cn('items-center justify-center bg-transparent web:cursor-col-resize web:hover:bg-primary/20', D ? 'w-[5px]' : 'w-3 web:touch-none')} role="separator" accessibilityLabel={t('Breite ändern')}>
       <View className="h-full w-px bg-border" />
       {/* Touch: a grip to see and to grab. */}
       {!D && <View className="absolute h-10 w-1 rounded-full bg-muted-foreground/40" />}

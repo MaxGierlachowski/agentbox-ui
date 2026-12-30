@@ -361,7 +361,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     <ScrollView horizontal contentContainerClassName="gap-2 pt-2 pr-2">
       {images.map((img, i) => (
         <View key={img.uri}>
-          <Image source={{ uri: img.uri }} style={{ width: 64, height: 64, borderRadius: 8 }} contentFit="cover" />
+          <Image source={{ uri: img.uri }} style={{ width: 64, height: 64, borderRadius: 8 }} contentFit="cover" accessibilityLabel={t('Bild')} />
           {remove(t('Bild entfernen'), () => setImages((x) => x.filter((_, j) => j !== i)))}
         </View>
       ))}

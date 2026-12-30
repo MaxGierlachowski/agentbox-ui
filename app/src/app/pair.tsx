@@ -35,6 +35,7 @@ export default function PairScreen() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [local, setLocal] = useState(false)
 
   const submit = async (value: string) => {
     setError('')
@@ -91,7 +92,9 @@ export default function PairScreen() {
           <Button className="h-11 flex-1" disabled={busy || !link.trim()} onPress={() => submit(link)} testID="pair-submit">{busy ? <ActivityIndicator /> : <Text>{t('Verbinden')}</Text>}</Button>
         </View>
       </View>
-      {Platform.OS === 'web' && !pageConfig && <LocalBackend busy={busy} setBusy={setBusy} name={name} />}
+      {Platform.OS === 'web' && !pageConfig && (local
+        ? <LocalBackend busy={busy} setBusy={setBusy} name={name} />
+        : <Button variant="ghost" size="sm" className="self-start" onPress={() => setLocal(true)} testID="pair-local"><Icon as={Laptop} size={16} tone="muted-foreground" /><Text className="text-muted-foreground">{t('Für Entwickler')}</Text></Button>)}
     </Page>
   )
 }

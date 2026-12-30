@@ -59,6 +59,7 @@ supersedes it and says so.
 | [0051](0051-several-repositories-in-one-project.md) | A project can hold several repositories: join, split, and a note that tells the assistant about all of them | Accepted |
 | [0053](0053-people-and-rights.md) | The people of a box: a right for every route and live event, whose a card is, who did what | Accepted |
 | [0054](0054-paseo-phone-pairing.md) | Settings → Paseo pairs the Paseo phone app: phone access through Paseo's relay, the code on demand, only the owner | Proposed |
+| [0055](0055-connected-boxes.md) | Connected boxes: a question of another box is never an order, Ace answers alone only from what was released | Accepted, switched off |
 | [0056](0056-mail-and-password-first.md) | The first screen is mail and password, at Agentbox Cloud or an own server; QR code and link are the side way | Accepted |
 
 ## Adding a record

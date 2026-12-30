@@ -115,6 +115,33 @@ test('phone: the panel is a sheet, a viewer has no button for a new chat', async
   await expect(page.getByRole('button', { name: 'Neuer Chat' }).filter({ visible: true })).toHaveCount(0)
 })
 
+test('phone: the people stand under the header, the title keeps its room', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/demo?backend=99.0.0&team=1&thread=demo-site')
+  await expect(visible(page, 'thread-person')).toContainText(/Erstellt von .+, zuständig .+/)
+  const title = await page.getByText(SITE, { exact: true }).filter({ visible: true }).first().boundingBox()
+  expect(title!.width).toBeGreaterThan(30)
+})
+
+test('introduction for a viewer: ends without offering a task', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/demo?onboarding=1&bot=1&backend=99.0.0&team=1&as=viewer')
+  for (const step of ['welcome', 'how', 'ace', 'labels', 'notifications']) {
+    await expect(page.getByTestId(`onboarding-${step}`)).toBeVisible({ timeout: 20_000 })
+    await page.getByTestId('onb-next').click()
+  }
+  await expect(card(page, RELEASE)).toBeVisible()
+})
+
+test('settings of a member: no word about the technology underneath', async ({ page }) => {
+  for (const section of ['connection', 'devices', 'about', 'notifications']) {
+    await page.goto(`/demo?backend=99.0.0&team=1&as=member&settings=${section}`)
+    const shown = visible(page, `settings-section-${section}`)
+    await expect(shown).toBeVisible()
+    expect.soft(await shown.innerText(), section).not.toMatch(/iroh|wasm|react-native|\/api\/|level error/i)
+  }
+})
+
 test('one person: no names, no circles, no filter', async ({ page }) => {
   await page.goto('/demo?tab=board&backend=99.0.0')
   await expect(card(page, RELEASE)).toBeVisible()

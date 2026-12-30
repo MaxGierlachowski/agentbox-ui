@@ -173,6 +173,37 @@ test('an invitation: name, login and password, then onto the board as this perso
   expect(w.keys.app).toEqual(new Set(['own']))
 })
 
+test('joining says what is wrong with a login once the field is left', async ({ page }) => {
+  await world(page)
+  await page.goto(`/${invitation}`)
+  const problem = page.getByText(/ohne Leerzeichen/)
+  await page.getByTestId('join-login').fill('Tim Müller')
+  await expect(problem).toHaveCount(0)
+  await page.getByTestId('join-password').click()
+  await expect(problem).toBeVisible()
+  await page.getByTestId('join-login').fill('tim')
+  await expect(problem).toHaveCount(0)
+})
+
+test('the page for links: a backend on this machine is a way for developers, folded', async ({ page }) => {
+  await world(page)
+  await page.goto('/pair')
+  await expect(page.getByTestId('pair-link')).toBeVisible()
+  expect(await page.locator('body').innerText()).not.toMatch(/token|cors|backend/i)
+  await page.getByTestId('pair-local').click()
+  await expect(page.getByPlaceholder('http://127.0.0.1:8787')).toBeVisible()
+})
+
+test.describe('in English', () => {
+  test.use({ locale: 'en-GB' })
+  test('a link that no longer works leads on with "Next"', async ({ page }) => {
+    const w = await world(page)
+    w.join = { status: 410, reason: 'used' }
+    await page.goto(`/${invitation}`)
+    await expect(page.getByTestId('join-leave')).toHaveText('Next')
+  })
+})
+
 test('a used invitation says so, and the account from before opens again', async ({ page }) => {
   const w = await world(page)
   await connected(page)

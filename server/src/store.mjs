@@ -110,6 +110,11 @@ export class Store {
       ORDER BY ${EFFECTIVE} DESC, s.id DESC`).all(JSON.stringify(ids));
   }
 
+  /** Any session has this title, archived and hidden ones too. */
+  titleTaken(title) {
+    return !!this.db.prepare('SELECT 1 FROM sessions WHERE title = ?').get(title);
+  }
+
   getSession(id) {
     return this.db.prepare(`SELECT ${SESSION_COLS}, ${this.cwd} AS cwd, ${CARD_FACTS} FROM sessions s WHERE s.id = ?`).get(id);
   }

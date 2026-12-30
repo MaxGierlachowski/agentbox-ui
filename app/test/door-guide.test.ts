@@ -12,6 +12,7 @@ test('the guide passes on the name of the domain and skips TLS only towards the 
   const lan = { lan: 'https://192.168.1.50:8443', local: 'http://127.0.0.1:8080' }
   assert.match(guideConfig('caddy', 'box.example.com', lan), /header_up Host \{hostport\}[\s\S]*tls_insecure_skip_verify/)
   assert.doesNotMatch(guideConfig('caddy', 'box.example.com', { ...lan, lan: null }), /tls_insecure/)
-  assert.match(guideConfig('nginx', 'box.example.com', lan), /proxy_set_header Host \$host;/)
+  // Written out: with $host, whoever sends another name would get all of the box.
+  assert.match(guideConfig('nginx', 'box.example.com', lan), /proxy_set_header Host box\.example\.com;/)
   assert.equal(guideConfig('cloudflare', 'box.example.com', lan), lan.local)
 })
