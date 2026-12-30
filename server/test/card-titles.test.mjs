@@ -45,6 +45,14 @@ test('at the same time', async () => {
   for (const [i, c] of cards.entries()) await only(c.id, `words ${i + 1}`);
 });
 
+test('the title "Bot Chat", which Hermes keeps for one chat of its own', async () => {
+  const [a, b] = [await create(max, 'Bot Chat', 'words of max'), await create(anna, 'Bot Chat', 'words of anna')];
+  assert.notEqual(a.id, b.id);
+  await only(a.id, 'words of max');
+  await only(b.id, 'words of anna');
+  assert.deepEqual(box.gw.calls.filter((c) => c.method === 'session.create' && !c.params.hidden && c.params.title), [], 'no card is created with a title');
+});
+
 test('the old card is archived, or its id is the title', async () => {
   const old = await create(max, 'Taxes', 'old words');
   assert.equal((await box.api(max, 'PUT', `/api/sessions/${old.id}/archive`)).status, 200);

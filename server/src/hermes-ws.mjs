@@ -208,8 +208,8 @@ export class HermesGateway extends EventEmitter {
    * `cwd`: the session's working directory (a project's folder, ADR 0038); else the home directory.
    * `toolsets`: an explicit list of toolsets for the session; `[]` = no tools at all, no MCP servers either
    * (Hermes: an explicitly empty list means zero toolsets, gateway/session_policy.py _resolve_toolsets).
-   * `title`: Hermes answers a create with a known title with that old session, so it
-   * always gets a random end. For hidden sessions; a card is named once it exists (nameCard in server.mjs).
+   * `title`: for sessions nobody sees. Hermes answers a create with a known title (or a session's id as the title) with
+   * that old session, so it always gets a random end. What people see is named afterwards (nameSession in server.mjs).
    * `timeoutMs`: the first session of a profile after a gateway start can take longer than a plain call.
    */
   async createSession({ title, model, provider, profile, hidden = false, toolsets, cwd, timeoutMs } = {}) {
