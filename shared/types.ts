@@ -178,7 +178,7 @@ export const DEFAULT_PROJECT = 'default'
 export type QuickChat = Session & {
   quick: true
   /** author 'system-bot': a post of the system bot (Ace, ADR 0032); its message is what it wrote. */
-  message: { text: string; ts: number; attachments: Attachment[]; outbox?: OutboxState; author?: 'system-bot' }
+  message: { text: string; ts: number; attachments: Attachment[]; outbox?: OutboxState; by?: string; author?: 'system-bot' }
   /** A post of the system bot: its name, what it wants, the card, the proposal, what it did (with undo). */
   bot?: BotPost
   replies: number
@@ -582,8 +582,8 @@ export type AgentPermission = {
 
 export type BotHelperRequest = { recipient: string; question: string }
 
-/** Something that needs the user now (derived live by the backend). */
-export type OpenItem =
+/** Something that needs the user now (derived live by the backend); `CardPeople`: those of its card. */
+export type OpenItem = CardPeople & (
   | { key: string; source: 'hermes'; kind: 'approval' | 'clarify'; sessionId: string; title: string; at: number; prompt: PendingPrompt; quick?: boolean
       /** ADR 0043: asked by a hidden helper of the system bot; its session cannot be opened. */
       helper?: BotHelperRequest
@@ -596,6 +596,7 @@ export type OpenItem =
       canRespond: boolean
       quick?: boolean
     }
+)
 
 /** agent-*: an agent of a plugin source finished, failed, hit a usage limit (entries of older versions are migrated on load). */
 export type InboxKind = 'approval' | 'clarify' | 'permission' | 'done' | 'error' | 'agent-done' | 'agent-error' | 'agent-limit' | 'automation' | 'snooze'
@@ -605,7 +606,8 @@ export type InboxSource = 'hermes' | 'agent' | 'cron' | 'webhook' | 'notify' | '
 export const AUTOMATION_SOURCES: readonly InboxSource[] = ['cron', 'webhook', 'notify', 'plugin']
 
 /** One entry of the inbox history (backend data/inbox.json). */
-export type InboxItem = {
+/** `CardPeople`: those of its card. */
+export type InboxItem = CardPeople & {
   id: string
   kind: InboxKind
   source: InboxSource

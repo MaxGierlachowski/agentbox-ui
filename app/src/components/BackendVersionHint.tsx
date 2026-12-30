@@ -14,6 +14,7 @@ import { copyText } from '@/lib/clipboard'
 import { openExternal } from '@/lib/desktop'
 import { updateNotice, useAppUpdate } from '@/lib/desktop-update'
 import { t } from '@/lib/i18n'
+import { useCan } from '@/lib/me'
 import { showSettings } from '@/lib/nav'
 import { closeBackendHint, useStore } from '@/lib/store'
 import { Floating } from './NewVersionHint'
@@ -27,7 +28,8 @@ export function useBackendHint(): 'command' | 'old' | 'offer' | 'running' | null
   const backend = useStore((s) => s.backend)
   const closed = useStore((s) => s.backendHintClosed)
   const { box } = useBoxUpdate()
-  if (!backend || closed) return null
+  const update = useCan('box.manage')
+  if (!backend || closed || !update) return null
   if (box && box !== 'old' && box.running) return 'running'
   if (!backendBehind(APP.version, backend.version)) return null
   // An older backend says nothing about how it is installed: agentbox is the common case.
@@ -39,7 +41,8 @@ export function useBackendHint(): 'command' | 'old' | 'offer' | 'running' | null
 /** Asks the box while its update runs or is due, and starts it when the user already wanted it and nothing works there. */
 function useFollowApp() {
   const account = useStore((s) => s.account)
-  const behind = useStore((s) => !!s.backend && (s.backend.install || 'agentbox') === 'agentbox' && backendBehind(APP.version, s.backend.version))
+  const update = useCan('box.manage')
+  const behind = useStore((s) => !!s.backend && (s.backend.install || 'agentbox') === 'agentbox' && backendBehind(APP.version, s.backend.version)) && update
   const { box } = useBoxUpdate()
   const state = box === 'old' ? null : box
   const running = !!state?.running

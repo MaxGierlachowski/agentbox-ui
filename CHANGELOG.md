@@ -7,6 +7,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **Who did what.** With several people on a box each card shows who is in charge of it, a chat names whoever wrote and who
+  allowed something, and *Person in charge and history* on a card tells the rest. The board filters by person, everybody
+  sees only what they may use, and a viewer watches without a message field. Alone on a box nothing changes. Try it with
+  `/demo?backend=99.0.0&team=1&as=member`.
 - **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
   switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
   other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the
