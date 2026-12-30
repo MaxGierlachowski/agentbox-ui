@@ -133,6 +133,12 @@ test('my profile: name, and a password that needs the current one', async ({ pag
   await page.getByTestId('profile-name').fill('Mara B.')
   await page.getByTestId('profile-name').press('Enter')
   await expect(page.getByTestId('profile-head')).toContainText('Mara B.')
+  await page.getByTestId('settings-nav-members').click()
+  await page.getByTestId('team-name').fill('Atelier')
+  await page.getByTestId('team-name').press('Enter')
+  await page.getByTestId('settings-nav-activity').click()
+  await expect(page.getByText('hat das Team in Atelier umbenannt')).toHaveCount(1) // saved once, though Enter also leaves the field
+  await page.getByTestId('settings-nav-profile').click()
   await page.getByTestId('password-open').click()
   await page.getByTestId('password-current').fill('wrong')
   await page.getByTestId('password-next').fill('a long new password')

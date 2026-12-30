@@ -2,7 +2,7 @@
 // description on the left and the control on the right, a read-only value row, and the page head of a
 // section, and a phone screen's header. Desktop is dense (mouse); touch screens get the app's touch sizes and, for wide controls
 // (segments), the control under its label.
-import { Children, Fragment, isValidElement, useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import { Children, Fragment, isValidElement, useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowLeft } from 'lucide-react-native'
@@ -55,11 +55,15 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 /** A text field that saves on Enter or when it loses focus, and goes back to the saved value on Escape. `optional`: it may be emptied. */
 export function SaveInput({ value, onSave, optional, errorOf = messageOf, className, ...props }: Omit<ComponentProps<typeof Input>, 'value'> & { value: string; onSave: (v: string) => Promise<unknown>; optional?: boolean; errorOf?: (e: unknown) => string }) {
   const [text, setText] = useState(value)
+  // Enter also takes the focus away: one change is saved once.
+  const saving = useRef<string>(undefined)
   useEffect(() => setText(value), [value])
   const save = () => {
     const v = text.trim()
     if (v === value || (!v && !optional)) { setText(value); return }
-    onSave(v).catch((e) => { toast(errorOf(e), 'error'); setText(value) })
+    if (v === saving.current) return
+    saving.current = v
+    onSave(v).catch((e) => { toast(errorOf(e), 'error'); setText(value) }).finally(() => { saving.current = undefined })
   }
   return (
     <Input
