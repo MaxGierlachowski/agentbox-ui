@@ -1,10 +1,12 @@
 // A Settings section a running plugin adds (ADR 0041), e.g. Settings → Paseo: the plugin sends a declarative view
-// (shared/plugins.ts PluginSectionView: groups of rows with a switch, a select with a "custom …" entry, a button or
-// a value), the app renders it with Settings' own building blocks (SettingsGroup, SettingRow, Switch, the picker's
-// menu on wide screens and a bottom sheet on a phone) and posts the row's action; the answer is the view afresh.
+// (shared/plugins.ts PluginSectionView: groups of rows with a switch, a select with a "custom …" entry, a button, a
+// value or a QR code to scan with its link), the app renders it with Settings' own building blocks (SettingsGroup,
+// SettingRow, Switch, the picker's menu on wide screens and a bottom sheet on a phone, the pairing QR code) and posts
+// the row's action; the answer is the view afresh. A QR code (ADR 0054) only ever comes in such an answer: it is
+// kept in this component's state and gone with the next load, nothing stores it.
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
-import { Check, ChevronDown, Info } from 'lucide-react-native'
+import { Check, ChevronDown, Copy, ExternalLink, Info } from 'lucide-react-native'
 import type { PluginSectionView, SectionControl, SectionRow } from '@shared/plugins'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
@@ -16,6 +18,9 @@ import { Notice } from '@/components/ui/notice'
 import { Spinner } from '@/components/ui/spinner'
 import { SectionLabel } from '@/components/ui/section-label'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { QrCode } from '@/components/devices/QrCode'
+import { copyText } from '@/lib/clipboard'
+import { openExternal } from '@/lib/desktop'
 import { openMenu, type MenuItem } from '@/lib/menu'
 import { loadPluginSection, runSectionAction } from '@/lib/plugins'
 import { t } from '@/lib/i18n'
@@ -28,6 +33,25 @@ const CUSTOM = '\u0000custom'
 const RELOAD_MS = 2000
 const RELOADS = 10
 type Select = Extract<SectionControl, { kind: 'select' }>
+type Qr = Extract<SectionControl, { kind: 'qr' }>
+
+/** A code to scan (e.g. the Paseo app's pairing), and its link to copy or open for whoever reads this on the phone itself. */
+function QrControl({ c, label, testID }: { c: Qr; label: string; testID: string }) {
+  const { width } = useWindowDimensions()
+  const size = D ? 200 : Math.min(240, width - 96)
+  return (
+    <View className={cn('gap-3', D ? 'flex-row items-start' : 'items-center')} testID={testID}>
+      <QrCode qr={c.qr} size={size} label={label} testID={`${testID}-code`} />
+      <View className={cn('gap-2', D ? 'min-w-0 flex-1' : 'self-stretch')}>
+        <Text selectable className="rounded-lg bg-muted px-3 py-2 font-mono text-xs text-muted-foreground" numberOfLines={3} testID={`${testID}-link`}>{c.value}</Text>
+        <View className={cn('flex-row flex-wrap gap-2', !D && 'justify-center')}>
+          <Button variant="outline" size="sm" onPress={() => copyText(c.value)} testID={`${testID}-copy`}><Icon as={Copy} size={16} /><Text>{t('Link kopieren')}</Text></Button>
+          <Button variant="outline" size="sm" onPress={() => { openExternal(c.value) }} testID={`${testID}-open`}><Icon as={ExternalLink} size={16} /><Text>{t('Link öffnen')}</Text></Button>
+        </View>
+      </View>
+    </View>
+  )
+}
 
 function SelectControl({ c, onPick, testID, label }: { c: Select; onPick: (value: string) => void; testID: string; label: string }) {
   const trigger = useRef<ComponentRef<typeof Pressable>>(null)
@@ -103,10 +127,11 @@ function Row({ row, run, busy }: { row: SectionRow; run: (action: string, input:
   )
   return (
     <View testID={testID}>
-      <SettingRow label={label} description={row.description} stack={c?.kind === 'select'}>
+      <SettingRow label={label} description={row.description} stack={c?.kind === 'qr' ? 'always' : c?.kind === 'select'}>
         {c?.kind === 'switch' && <Switch value={c.value} disabled={busy || c.disabled} onValueChange={(v) => run(c.action, input({ value: v }))} accessibilityLabel={row.label} testID={`${testID}-switch`} />}
         {c?.kind === 'select' && <SelectControl c={c} label={row.label} testID={`${testID}-select`} onPick={(v) => (v === CUSTOM ? setCustom(true) : v !== c.value && run(c.action, input({ value: v })))} />}
         {c?.kind === 'button' && <Button size="sm" variant={c.tone === 'danger' ? 'ghost' : 'outline'} disabled={busy} onPress={() => run(c.action, input({}))} testID={`${testID}-button`}><Text className={cn(c.tone === 'danger' && 'text-destructive')}>{c.label}</Text></Button>}
+        {c?.kind === 'qr' && <QrControl c={c} label={row.label} testID={`${testID}-qr`} />}
         {c?.kind === 'text' && <Text selectable className={cn('max-w-72 text-right text-muted-foreground', c.mono ? 'font-mono text-xs' : D ? 'text-dense' : 'text-sm')} numberOfLines={2}>{c.value}</Text>}
       </SettingRow>
       {custom && c?.kind === 'select' && <CustomValue c={c} testID={`${testID}-custom`} onCancel={() => setCustom(false)} onSave={(value, l) => { setCustom(false); run(c.action, input({ value, ...(l ? { label: l } : {}) })) }} />}

@@ -1,4 +1,4 @@
-# 0054 – The app opens with mail and password
+# 0056 – The app opens with mail and password
 
 - Status: accepted
 - Date: 2026-12-30

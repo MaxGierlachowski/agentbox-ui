@@ -48,7 +48,7 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
   resume, run now and delete call the agent CLI (`src/hermes-admin.mjs`). New ones are made in a chat, examples fill one in.
 - **Memory (Settings → Memory):** the entries of the served profile's `memories/USER.md` and `MEMORY.md`: correct, add and
   delete, within the limits of its `config.yaml` (`src/memory.mjs`). A chat reads them when it starts.
-- **Signing in ([ADR 0054](decisions/0054-mail-and-password-first.md)):** mail or username and password, at Agentbox Cloud or an own server; with several boxes you choose one, accounts with a second factor confirm a code in the browser. An invitation link or QR code asks for a name and a password and opens the box as that person. Devices from before the team are asked once whose they are.
+- **Signing in ([ADR 0056](decisions/0056-mail-and-password-first.md)):** mail or username and password, at Agentbox Cloud or an own server; with several boxes you choose one, accounts with a second factor confirm a code in the browser. An invitation link or QR code asks for a name and a password and opens the box as that person. Devices from before the team are asked once whose they are.
 - **Accounts (Settings → Accounts, [ADR 0049](decisions/0049-several-accounts-on-one-device.md)):** several Agentboxes on one device. Add one by signing in or with a link, switch with a tap (or from the ⌘K palette), rename and remove. Each account keeps its own cached board, project and label filter; a tap on an Android push opens the account it came from.
 - **Devices (Settings → Devices, [ADR 0048](decisions/0048-device-management-from-paired-devices.md)):** every paired device with its name, *This device*, how it connects (iroh, tunnel, token), last seen, paired on (and by which device), valid until; devices that expire within 14 days and expired ones are marked. The list updates live. **Pair a new device** from the phone, the web app or the desktop app: a QR code (dark on white, also in dark mode), *Copy link*, *Share* (the share sheet on phones), a countdown, *New code* after expiry and *Cancel*; when the other device redeems the code the view switches to *paired* by itself. **Rename** (1 to 60 characters), **remove** a device (its connections end at once) and **remove all other devices**, each after a confirmation that names what goes; removing this device ends on the sign-in page. Without remote access, with `AGENTBOX_UI_PAIRING=host`, behind a proxy or with an older backend the section says why it cannot pair and what to do. Demo: `/demo?settings=devices` (a made-up tablet redeems the code), `&devices=old|host|proxy|off|offline` for the other states.
 - **Team (Settings → Team, on a box that knows its people):** *Members* (inviting by link or QR code, open invitations,
@@ -644,7 +644,14 @@ connection, no Paseo package loaded, no chips, inbox filter, push switch, librar
   providers on/off, the **default model** per provider (Paseo's catalog for it, or a custom model ID with a label),
   the custom models (`additionalModels`) with remove, and the agent switches (stop idle runtimes, resume on start,
   archive after merge). Written through Paseo's own config API, applied live, with a backup of `config.json` and
-  undo; relay, credentials and launch options stay in Paseo.
+  undo; credentials and launch options stay in Paseo.
+- **Paseo app on your phone** (in Settings → Paseo; [ADR 0054](decisions/0054-paseo-phone-pairing.md)): *Phone
+  access* switches Paseo's relay (relay.paseo.sh, end-to-end encrypted) on or off, off by default. While it is on,
+  *Show code* shows the QR code to scan with the Paseo app, with the link to copy or open on the phone itself, and
+  *Hide code* hides it again; the code never appears without that click. Switching off disconnects every phone at
+  once; the code stays the same, so a phone that has it connects again once access is back on. On a shared box only
+  the owner can switch it on or see the code. A box still started with `PASEO_RELAY_ENABLED` says it needs an update
+  first.
 
   ![Settings → Paseo](images/paseo-settings/chromium/paseo-settings-desktop-light.png)
 

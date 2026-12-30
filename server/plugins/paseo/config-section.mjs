@@ -1,8 +1,8 @@
 // Settings → Paseo (ADR 0041): the Paseo plugin's own Settings section. Reads the daemon's config and its provider
 // catalog through Paseo's own client API (@getpaseo/client `config.get`, `providers.snapshot`) and writes only
 // through `config.patch` — the same call Paseo's app uses for its settings; the daemon validates, merges and
-// applies it live. Never Paseo's config.json by hand, never credentials: `env`, `options`, auth and relay
-// settings are neither shown with their values nor written.
+// applies it live. Never Paseo's config.json by hand, never credentials: `env`, `options` and auth settings are
+// neither shown with their values nor written; of the relay only `relay.enabled` (ADR 0054).
 //
 //   per provider    on/off (`providers.<id>.enabled`)
 //   default model   the provider's catalog (models Paseo lists for it) plus custom model ids; the default is an
@@ -10,7 +10,13 @@
 //                   model only gets the flag). Entries already there (e.g. one added by hand) are kept.
 //   custom models   the `additionalModels` entries, each removable
 //   agents          idleRuntimeCleanup, resumeOnStartup, autoArchiveAfterMerge (switches)
-//   read-only       relay, MCP injection, Paseo plugins, the provider options' keys
+//   phone app       phone access (`relay.enabled`) and, on an explicit action only, the pairing code (ADR 0054)
+//   read-only       MCP injection, Paseo plugins, the provider options' keys
+//
+// The pairing link (the daemon's server id and public key: whoever has it controls the coding agents, it does not
+// expire) is a secret. It is fetched only by the action `show-code` and goes only into that action's answer: never
+// into view(), a message, the undo summary or a log line. Phone access is switched on only by the owner (`who.owner`,
+// ADR 0054); switching it off is open to everyone who reaches the section.
 //
 // Before each write the daemon's config.json is copied into the plugin's data dir (`backup`, index.mjs: last 10
 // kept); the last change can be undone (the fields it changed, as they were). No Node imports here: the demo
@@ -24,6 +30,8 @@ const SWITCHES = ['idleRuntimeCleanup', 'resumeOnStartup', 'autoArchiveAfterMerg
 const PASEO_DEFAULT = '';
 
 const fail = (message, status = 400) => Object.assign(new Error(message), { status });
+/** Paseo refuses `relay.enabled` when its launch set it (PASEO_RELAY_ENABLED, --relay / --no-relay). */
+const launchOverride = (err) => /launch override|PASEO_RELAY_ENABLED/.test(String(err?.message || ''));
 const L = (lang) => (en, de) => (lang === 'de' ? de : en);
 const statusText = (status, t) => (status === 'ready' ? '' : status === 'loading' ? t('Loading …', 'Lädt …') : t('not available', 'nicht verfügbar'));
 const plainModels = (list) => (Array.isArray(list) ? list : []).filter((m) => m && typeof m.id === 'string').map((m) => ({ ...m }));
@@ -35,8 +43,11 @@ const plainModels = (list) => (Array.isArray(list) ? list : []).filter((m) => m 
  * @param {{ info: Function, warn: Function }} [o.log]
  * @param {() => number} [o.now]
  * @param {boolean} [o.onBox]  an Agentbox: no technical names, and its Claude accounts stay under "AI account"
+ * @param {() => Promise<{ url: string, relayEnabled: boolean }>} [o.pairing]  the daemon's pairing offer
+ *   (`daemon.get_pairing_offer`); url is empty while the relay is off. Without it there is no phone group.
+ * @param {(text: string) => { size: number, bits: string }} [o.qr]  QR modules of a text (as POST /api/pair `qr`)
  */
-export function createConfigSection({ client, backup = () => null, log = { info() {}, warn() {} }, now = Date.now, onBox = false }) {
+export function createConfigSection({ client, backup = () => null, log = { info() {}, warn() {} }, now = Date.now, onBox = false, pairing = null, qr = null }) {
   let last = null; // { summary, at, undo: patch }
 
   async function read(c) {
@@ -75,7 +86,38 @@ export function createConfigSection({ client, backup = () => null, log = { info(
     return shown.sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
   }
 
-  async function view(lang) {
+  /**
+   * The Paseo app on a phone (ADR 0054): phone access on or off, and while it is on a button for the code. `offer`
+   * (the pairing link) is given only by the action `show-code`: GET of the section never carries it.
+   */
+  function phoneGroup(config, t, owner, offer) {
+    const on = config.relay?.enabled === true;
+    const rows = [{
+      id: 'phone-access', label: t('Phone access', 'Zugriff vom Handy'),
+      description: [
+        t('Lets the Paseo app on your phone reach the coding agents here. The connection goes through Paseo\'s relay (relay.paseo.sh), end-to-end encrypted. Anyone who has the code can control your coding agents.', 'Damit erreicht die Paseo-App auf deinem Handy die Coding Agents hier. Die Verbindung läuft über Paseos Relay (relay.paseo.sh), Ende-zu-Ende-verschlüsselt. Wer den Code hat, kann deine Coding Agents steuern.'),
+        on ? t('Switching it off disconnects every phone at once. The code stays the same: a phone that has it connects again once phone access is back on.', 'Ausschalten trennt sofort jedes verbundene Handy. Der Code bleibt derselbe: Ein Handy, das ihn hat, verbindet sich wieder, sobald der Zugriff wieder an ist.') : '',
+        !owner && !on ? t('Only the owner of this box can switch it on.', 'Einschalten kann nur, wem diese Box gehört.') : '',
+      ].filter(Boolean).join(' '),
+      ...(on ? { badge: { text: t('on', 'an'), tone: 'warning' } } : {}),
+      control: { kind: 'switch', value: on, action: 'phone-access', ...(!owner && !on ? { disabled: true } : {}) },
+    }];
+    if (on && owner && pairing) {
+      if (offer) {
+        rows.push({
+          id: 'phone-code', label: t('Scan with the Paseo app', 'Mit der Paseo-App scannen'),
+          description: t('Install the Paseo app on your phone, open it and scan this code. Reading this on the phone itself? Copy or open the link instead.', 'Installiere die Paseo-App auf deinem Handy, öffne sie und scanne diesen Code. Liest du das auf dem Handy selbst? Dann kopiere oder öffne den Link.'),
+          control: { kind: 'qr', value: offer.url, qr: offer.qr },
+        });
+        rows.push({ id: 'phone-hide', label: t('Done pairing?', 'Fertig gekoppelt?'), description: t('Hide the code again.', 'Verbirg den Code wieder.'), control: { kind: 'button', label: t('Hide code', 'Code verbergen'), action: 'hide-code' } });
+      } else {
+        rows.push({ id: 'phone-show', label: t('Pairing code', 'Kopplungscode'), description: t('Show it only while you pair a phone.', 'Zeig ihn nur, während du ein Handy koppelst.'), control: { kind: 'button', label: t('Show code', 'Code zeigen'), action: 'show-code' } });
+      }
+    }
+    return { id: 'phone', title: t('Paseo app on your phone', 'Paseo-App auf dem Handy'), rows };
+  }
+
+  async function view(lang, who = {}, offer = null) {
     const t = L(lang);
     const c = await client();
     const { config, entries } = await read(c);
@@ -128,8 +170,8 @@ export function createConfigSection({ client, backup = () => null, log = { info(
         { id: 'autoArchiveAfterMerge', label: t('Archive an agent after its merge', 'Agent nach seinem Merge archivieren'), description: 'daemon.autoArchiveAfterMerge' },
       ].map(({ description, ...r }) => ({ ...r, ...(onBox ? {} : { description }), control: { kind: 'switch', value: config[r.id] === true, action: 'switch' }, input: { key: r.id } })),
     });
+    if (pairing) groups.push(phoneGroup(config, t, who.owner === true, offer));
     const ro = [
-      { id: 'relay', label: t('Relay (remote access)', 'Relay (Fernzugriff)'), value: config.relay?.enabled ? t('on', 'an') : t('off', 'aus') },
       { id: 'mcp', label: t('Paseo tools in agents', 'Paseo-Werkzeuge in Agents'), value: config.mcp?.injectIntoAgents === false ? t('off', 'aus') : t('on', 'an') },
       { id: 'plugins', label: t('Paseo plugins', 'Paseo-Plugins'), value: config.pluginsEnabled === false ? t('off', 'aus') : Object.keys(config.plugins || {}).join(', ') || '—' },
       ...list.filter((p) => p.optionKeys.length).map((p) => ({ id: `options:${p.id}`, label: t(`${p.label}: options`, `${p.label}: Optionen`), value: p.optionKeys.join(', ') })),
@@ -144,12 +186,54 @@ export function createConfigSection({ client, backup = () => null, log = { info(
       text: onBox ? t('Applies right away.', 'Gilt sofort.') : [t('Applied live by the daemon.', 'Vom Daemon sofort übernommen.'), last.backup ? t(`Backup: ${last.backup}`, `Sicherung: ${last.backup}`) : ''].filter(Boolean).join(' '),
       ...(last.undo ? { button: { label: t('Undo', 'Rückgängig'), action: 'undo' } } : {}),
     } : undefined;
-    return { ...(notice ? { notice } : {}), ...(loading ? { loading } : {}), groups };
+    // A view with the code is not asked for again (that would drop the code): `loading` stays out of it.
+    return { ...(notice ? { notice } : {}), ...(loading && !offer ? { loading } : {}), groups };
   }
 
-  async function action(id, input) {
+  /** The phone group's actions (ADR 0054). The pairing link goes into the answer's view only. */
+  async function phone(id, input, c, config, t, owner) {
+    if (!pairing) throw fail('no such action', 404);
+    const on = config.relay?.enabled === true;
+    if (id === 'phone-access') {
+      const value = input.value === true;
+      if (value && !owner) throw fail(t('Only the owner of this box can switch on phone access.', 'Den Zugriff vom Handy kann nur einschalten, wem diese Box gehört.'), 403);
+      if (value === on) return { message: '' };
+      // Not an undo step (the last model change stays undoable); backed up and logged like every write.
+      const file = backup();
+      try {
+        await c.config.patch({ relay: { enabled: value } });
+        log.info(`paseo config: phone access ${value ? 'on' : 'off'}${file ? ` (backup ${file})` : ''}`);
+      } catch (err) {
+        if (!launchOverride(err)) throw err;
+        log.warn(`paseo config: phone access ${value ? 'on' : 'off'} refused, the relay is set at Paseo's launch`);
+        throw fail(onBox
+          ? t('This box needs an update before phone access can be switched here.', 'Diese Box braucht erst ein Update, dann lässt sich der Zugriff vom Handy hier schalten.')
+          : t('Paseo was started with the relay set (PASEO_RELAY_ENABLED or --relay / --no-relay). Start it without that to switch phone access here.', 'Paseo wurde mit fest eingestelltem Relay gestartet (PASEO_RELAY_ENABLED oder --relay / --no-relay). Starte es ohne, dann lässt sich der Zugriff vom Handy hier schalten.'), 409);
+      }
+      return { message: value ? t('Phone access on', 'Zugriff vom Handy an') : t('Phone access off', 'Zugriff vom Handy aus') };
+    }
+    if (id === 'show-code') {
+      if (!owner) throw fail(t('Only the owner of this box can see the pairing code.', 'Den Kopplungscode sieht nur, wem diese Box gehört.'), 403);
+      if (!on) throw fail(t('Phone access is off.', 'Der Zugriff vom Handy ist aus.'), 409);
+      const offer = await pairing();
+      const url = typeof offer?.url === 'string' ? offer.url : '';
+      if (!url) throw fail(t('Paseo has no code right now: phone access is not on yet.', 'Paseo hat gerade keinen Code: Der Zugriff vom Handy ist noch nicht an.'), 409);
+      if (!qr) throw fail('no QR code here', 501);
+      // Logged by the core as "show-code by <who> (pairing code shown)": who looked, never what.
+      return { message: t('Pairing code shown', 'Kopplungscode angezeigt'), offer: { url, qr: qr(url) } };
+    }
+    if (id === 'hide-code') return { message: '' };
+    throw fail('no such action', 404);
+  }
+
+  async function action(id, input, actor, ctx = {}) {
     const c = await client();
     const { config, entries } = await read(c); // fresh, right before the write
+    if (id === 'phone-access' || id === 'show-code' || id === 'hide-code') {
+      const lang = ctx.lang === 'de' ? 'de' : 'en';
+      const r = await phone(id, input, c, config, L(lang), ctx.owner === true);
+      return { ...(r.message ? { message: r.message } : {}), view: await view(lang, { owner: ctx.owner === true }, r.offer || null) };
+    }
     const conf = config.providers || {};
     const provider = String(input.provider || '');
     const known = () => {

@@ -27,7 +27,7 @@ stay unchanged.
   path to the gateway and uses the relay only until then (measured on a LAN: 3–4 ms RTT direct).
 - **Stable identity.** The device's iroh secret key lives in the platform keystore (`expo-secure-store`:
   Android Keystore / iOS Keychain), so the gateway's allow-list keeps recognising the device.
-- **Signing in** ([ADR 0054](decisions/0054-mail-and-password-first.md)): the first screen asks for mail or username and
+- **Signing in** ([ADR 0056](decisions/0056-mail-and-password-first.md)): the first screen asks for mail or username and
   password, at Agentbox Cloud or an own server. The server lets the device in by its iroh id and answers how to reach the
   box (`src/lib/signin.ts`). `EXPO_PUBLIC_SIGNIN_SERVER` presets the server of a build; without it the field starts empty.
 - **Same pairing links** on every platform: scan the QR code of `agentbox-ui pair`, open

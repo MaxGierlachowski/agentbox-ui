@@ -924,6 +924,7 @@ export const EN: Record<string, string> = {
   'Dieses Backend liefert keinen QR-Code, nur den Link.': 'This backend sends no QR code, only the link.',
   'Noch {time} gültig': 'Valid for {time}',
   'Link kopieren': 'Copy link',
+  'Link öffnen': 'Open link',
   'Teilen': 'Share',
   '„{name}“ ist jetzt verbunden.': '"{name}" is now connected.',
   'Deine anderen Geräte bekommen dazu eine Meldung in der Inbox.': 'Your other devices get a note about it in the inbox.',
