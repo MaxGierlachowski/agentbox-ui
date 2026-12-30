@@ -12,7 +12,7 @@
 import { SseParser } from './sse.ts'
 import type { Install } from './backend-version.ts'
 
-export type Hello = { bootId: string; build: string | null; heartbeatMs: number; ts?: number; version?: string; install?: Install; boxes?: boolean }
+export type Hello = { bootId: string; build: string | null; heartbeatMs: number; ts?: number; version?: string; install?: Install; boxes?: boolean; boxesSelf?: boolean }
 
 export const BACKOFF_MS = [1000, 2000, 5000, 10_000, 15_000]
 /** Heartbeat of a backend that sends no hello (older versions): pings were invisible SSE comments. */

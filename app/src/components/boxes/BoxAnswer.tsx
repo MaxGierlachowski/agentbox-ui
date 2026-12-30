@@ -12,7 +12,8 @@ import { Text } from '@/components/ui/text'
 import { answerBox, writeToBox } from '@/lib/box-actions'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
-import { toast } from '@/lib/store'
+import { releaseTexts } from '@/lib/boxes'
+import { toast, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { AceWorking } from './AceWorking'
@@ -61,6 +62,7 @@ function Answer({ q, box }: { q: BoxQuestion; box: ConnectedBox | undefined }) {
   const [asking, setAsking] = useState(false)
   const [release, setRelease] = useState(false)
   const [busy, setBusy] = useState(false)
+  const releases = releaseTexts(useStore((st) => st.boxesSelf))
   const run = async (send: () => Promise<boolean>, done: string) => {
     haptic('success')
     setBusy(true)
@@ -113,14 +115,14 @@ function Answer({ q, box }: { q: BoxQuestion; box: ConnectedBox | undefined }) {
       {!!fact && (
         <View className="gap-1">
           <View className="flex-row items-center gap-2">
-            <Switch value={release} onValueChange={setRelease} accessibilityLabel={t('Ace darf das künftig selbst beantworten')} testID="box-release" />
-            <Pressable onPress={() => setRelease(!release)} focusable={false} className={cn('min-w-0 flex-1 justify-center', !D && 'min-h-11')}><Text className={D ? 'text-dense' : 'text-sm'}>{t('Ace darf das künftig selbst beantworten')}</Text></Pressable>
+            <Switch value={release} onValueChange={setRelease} accessibilityLabel={releases.option} testID="box-release" />
+            <Pressable onPress={() => setRelease(!release)} focusable={false} className={cn('min-w-0 flex-1 justify-center', !D && 'min-h-11')}><Text className={D ? 'text-dense' : 'text-sm'}>{releases.option}</Text></Pressable>
           </View>
           {release && <Text className="pl-10 text-xs text-muted-foreground" testID="box-fact">{fact}</Text>}
         </View>
       )}
       <Row>
-        <Button size={SIZE} disabled={busy || !said} onPress={() => answer({ action: 'send', text: said, ...(release && fact ? { release: fact } : {}) }, release && fact ? t('Gesendet. Nächstes Mal antwortet Ace selbst.') : t('An {name} gesendet', { name }))}><Text>{t('Senden')}</Text></Button>
+        <Button size={SIZE} disabled={busy || !said} onPress={() => answer({ action: 'send', text: said, ...(release && fact ? { release: fact } : {}) }, release && fact ? releases.sent : t('An {name} gesendet', { name }))}><Text>{t('Senden')}</Text></Button>
         {!editing && <Button size={SIZE} variant="outline" disabled={busy} onPress={() => setEditing(true)}><Text>{t('Ändern@@box')}</Text></Button>}
         {decline}
       </Row>

@@ -36,6 +36,7 @@ export function botAllowed(method, p, autonomy, body = null, ctx = {}) {
   if (method === 'GET') return null;
   if (autonomy === 'full') return null;
   if (p === '/api/consults' && autonomy === 'normal') return ctx.userAsked ? null : 'asking a helper on your own needs autonomy "full": propose it to the user as an action (do "consult")';
+  if (p === '/api/boxes/ace' && autonomy === 'normal') return ctx.userAsked ? null : 'asking another box on your own needs autonomy "full": propose it to the user in a post';
   if (autonomy === 'normal') {
     if (admin) return ctx.userAsked ? null : 'changing the agent with autonomy "normal" needs the user\'s word: propose it as an action';
     if (NORMAL.some(([m, re]) => m === method && re.test(p))) {
