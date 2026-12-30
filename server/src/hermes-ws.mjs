@@ -239,8 +239,10 @@ export class HermesGateway extends EventEmitter {
   // `profile` (a profile name) and rejects unknown fields such as `profile_id` with invalid_params.
   // `profile` given (Settings → Agents, ADR 0040): that sibling profile's inventory; the gateway routes a request
   // to a sibling only when it names it, so this call names it every time.
+  // `explicit_only`: only providers the user connected (a subscription or an API key). Without it Hermes also lists
+  // logins it merely finds, e.g. its own Nous guest account, whose models refuse every message.
   async modelOptions(profile) {
-    return this.call('model.options', profile ? { profile } : {}, 60000);
+    return this.call('model.options', { explicit_only: true, ...(profile ? { profile } : {}) }, 60000);
   }
 
   // Subscribes this socket to the session's live events; the snapshot carries pending prompts.
