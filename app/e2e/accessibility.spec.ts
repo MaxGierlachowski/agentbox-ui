@@ -19,11 +19,11 @@ async function violations(page: Page) {
   return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 200)).join('\n')}`)
 }
 
-for (const [name, path] of [['board', '/demo'], ['chat tab', '/demo?tab=chat'], ['settings', `/demo?backend=${APP.version}&settings=about`], ['ace settings', '/demo?settings=bot'], ['setup', `/demo?backend=${APP.version}&setup=chat&intro=seen`]]) for (const colorScheme of ['light', 'dark'] as const) {
+for (const [name, path] of [['board', '/demo'], ['chat tab', '/demo?tab=chat'], ['settings', `/demo?backend=${APP.version}&settings=about`], ['ace settings', '/demo?settings=bot'], ['setup', `/demo?backend=${APP.version}&setup=chat&intro=seen`], ['sign in', '/signin'], ['link', '/pair']]) for (const colorScheme of ['light', 'dark'] as const) {
   test(`${name}, ${colorScheme}: nothing hidden from screen readers, enough contrast`, async ({ page }) => {
     await page.emulateMedia({ colorScheme })
     await page.goto(path)
-    await expect(page.getByTestId(name === 'setup' ? 'step-later' : 'tab-board').first()).toBeVisible()
+    await expect(page.getByTestId(name === 'setup' ? 'step-later' : name === 'sign in' ? 'signin-screen' : name === 'link' ? 'pair-screen' : 'tab-board').first()).toBeVisible()
     await expect(page.locator('html')).toHaveAttribute('lang', 'de')
     expect(await violations(page)).toEqual([])
   })

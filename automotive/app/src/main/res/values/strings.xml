@@ -12,8 +12,8 @@
   <string name="state_doing">Running</string>
   <string name="state_done">Done</string>
   <string name="state_new">New</string>
-  <string name="pair_needed">Pair this car with your Agentbox while parked</string>
-  <string name="pair_action">Pair</string>
+  <string name="pair_needed">Sign in to your Agentbox while parked</string>
+  <string name="pair_action">Sign in</string>
   <string name="offline">Your Agentbox is not reachable right now</string>
 
   <!-- Spoken -->
@@ -35,6 +35,22 @@
   <string name="nothing_selected">Start the briefing or pick a chat first.</string>
 
   <!-- Settings activity (parked) -->
+  <string name="signin_title">Sign in to your Agentbox</string>
+  <string name="signin_login">Email or username</string>
+  <string name="signin_password">Password</string>
+  <string name="signin_server">Server</string>
+  <string name="signin_button">Sign in</string>
+  <string name="signing_in">Signing in…</string>
+  <string name="signin_link">Use a link</string>
+  <string name="signin_boxes">Which Agentbox?</string>
+  <string name="signin_box_later">%1$s is still being set up</string>
+  <string name="signin_wrong">The email or password is not right.</string>
+  <string name="signin_browser">This account signs in in the browser. Open Agentbox on your phone, pair a device under Settings, Devices, and use its link here.</string>
+  <string name="signin_wait">Too many tries. Wait a few minutes.</string>
+  <string name="signin_suspended">Your access is suspended right now. Ask whoever manages the team.</string>
+  <string name="signin_no_box">There is no Agentbox with this account yet. If you were invited to a single Agentbox, enter its address under Server.</string>
+  <string name="signin_address">That is not an address. It looks like this, for example: box.example.org</string>
+  <string name="signin_failed">That did not work. Try again in a moment.</string>
   <string name="pair_title">Pair with your Agentbox</string>
   <string name="pair_help">In Agentbox Setup open Devices, pair a device, and copy the link here. Or enter the box id and the 8 character code.</string>
   <string name="pair_link">Pairing link or box id</string>

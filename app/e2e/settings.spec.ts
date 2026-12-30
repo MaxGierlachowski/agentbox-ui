@@ -79,14 +79,14 @@ test('what this device keeps stays after a reload: appearance, period, system ch
   await expect(page.getByTestId('setting-days').getByRole('tab', { name: '30 Tage' })).toHaveAttribute('aria-selected', 'true')
 })
 
-test('the board leads to the projects, forgetting the connection to the pairing screen', async ({ page }) => {
+test('the board leads to the projects, forgetting the connection to the sign-in page', async ({ page }) => {
   await page.goto('/demo?places=1')
   await page.getByTestId('project-switcher').filter({ visible: true }).click()
   await page.getByText('Projekte & Labels verwalten').click()
   await expect(page.getByTestId('settings-section-projects')).toBeVisible()
   await page.getByTestId('settings-nav-connection').click()
-  await page.getByText('Demo beenden und koppeln').click()
-  await expect(page).toHaveURL(/pair/)
+  await page.getByText('Demo beenden und anmelden').click()
+  await expect(page).toHaveURL(/signin/)
 })
 
 test('desktop: Settings keep the app header; sections on the left; Esc and the tabs leave them', async ({ page }) => {

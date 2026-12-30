@@ -6,6 +6,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { DEFAULT_PROJECT, type AgentInfo, type MemoryChange, type MemoryView, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type Automation, type AutomationOp, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SpendMonth, type SubscriptionsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage, type UsageView } from '@shared/types'
 import type { PluginInfo, PluginList } from '@shared/plugins'
 import { parsePairingLink } from '@shared/pairing'
+import type { Connection } from './signin'
 import { activeTarget, api, ApiError, clearMedia, connect, currentTarget, deviceName, disconnect, forgetGateway, getBackend, isNetworkError, loadAccounts, pageConfig, pruneMedia, rememberGateway, saveAccounts, setDemoBackend, Superseded, Unauthorized, type Target } from './connection'
 import { accountId, cleanName, upsertAccount, type Account } from './accounts'
 import { clearCache, initCache, readCache, setCacheSpace, trimMessages, writeCache } from './cache'
@@ -333,6 +334,14 @@ export async function removeAccount(id: string) {
   await bootstrap()
 }
 
+/** Closes the open account while an invitation's key is the one connection there may be; `bootstrap` opens it again. */
+export async function pauseAccount() {
+  if (state.demo) await exitDemo()
+  await loadPrefs()
+  leave()
+  set({ auth: 'connecting', error: null })
+}
+
 /** Without a sign-in of its own: the backend has to answer before it is remembered. */
 const reachable = () => api('/api/sessions?limit=1')
 
@@ -408,6 +417,8 @@ export async function bootstrap() {
   }
 }
 
+export const unknownLink = () => t('Dieser Link ist unvollständig, oder die App kennt ihn noch nicht. Kopiere ihn noch einmal ganz oder aktualisiere die App.')
+
 /**
  * Pairs with a link (#iroh=…&relay=…&pair=…[&base=…]): connects, redeems the one-time code, remembers the
  * gateway. With base (an agentbox: base=/hermes) the code is redeemed at {base}/api/pair/redeem, which
@@ -415,24 +426,30 @@ export async function bootstrap() {
  */
 export async function pair(link: string, name?: string) {
   const p = parsePairingLink(link)
-  if (!p) throw new Error(t('Das ist kein Kopplungslink (#iroh=…).'))
+  if (!p) throw new Error(t('Das ist kein Link einer Agentbox.'))
+  if (p.unknown) throw new Error(unknownLink())
   if (state.demo) await exitDemo()
   const gateway: Target = { endpointId: p.endpointId, relayUrl: p.relayUrl, ...(p.relayToken ? { relayToken: p.relayToken } : {}), ...(p.base ? { base: p.base } : {}) }
-  await addAccount(gateway, name, () => (p.code
-    ? api('/api/pair/redeem', { method: 'POST', json: { code: p.code, name: deviceName() }, timeoutMs: 30_000 })
-    : reachable()))
-  toast(t('Gerät gekoppelt'), 'success')
+  let person: { name: string } | undefined // only a box with a team says who the device belongs to now
+  await addAccount(gateway, name, async () => {
+    if (p.code) ({ person } = await api<{ person?: { name: string } }>('/api/pair/redeem', { method: 'POST', json: { code: p.code, name: deviceName() }, timeoutMs: 30_000 }))
+    else await reachable()
+  })
+  toast(person ? t('Angemeldet als {name}', person) : t('Gerät gekoppelt'), 'success')
   trackEvent('server_paired')
 }
 
-/** How to reach a box that has just let this device in (agentbox: signing in with mail and password, joining a team). */
-export type Connection = { name: string; endpointId: string; base: string; relay: { url: string } | null }
-
-/** Opens a box that already knows this device. Its door reloads for a moment after letting somebody in: that is waited for. */
-export async function connectBox(box: Connection, name = box.name) {
+/** Opens a box that already knows this device (it signed in, or joined). Its door reloads for a moment after letting
+ *  somebody in: that is waited for. `server`: where to sign in to it, if there is such a place. */
+export async function connectBox(box: Connection, server?: string) {
   if (state.demo) await exitDemo()
-  const target: Target = { endpointId: box.endpointId, base: box.base, ...(box.relay ? { relayUrl: box.relay.url } : {}) }
-  await addAccount(target, name, () => patient(reachable, (e) => e instanceof Superseded || (e instanceof ApiError && e.status < 500)))
+  const target: Target = { endpointId: box.endpointId, base: box.base, ...(box.relay && { relayUrl: box.relay.url, ...(box.relay.token && { relayToken: box.relay.token }) }) }
+  const known = (await loadAccounts()).some((a) => a.id === accountId(target))
+  await addAccount(target, known ? undefined : box.name, () => patient(reachable, (e) => e instanceof Superseded || (e instanceof ApiError && e.status < 500)))
+  if (!server) return
+  const accounts = state.accounts.map((a) => (a.id === state.account ? { ...a, server } : a))
+  set({ accounts })
+  await saveAccounts(accounts)
 }
 
 /** Desktop / web: a backend on this machine, reached over plain HTTP with its token (no iroh). */
@@ -475,7 +492,7 @@ export async function exitDemo() {
 
 /** What may stay in a browser after signing out: how the app looks, and the accounts of other boxes. Everything else
  *  the app keeps is the box's, so a new key goes unless it is named here. */
-const STAYS = ['hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hermes-ui.target', 'hermes-ui.accounts']
+const STAYS = ['hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hk_signin_server', 'hermes-ui.target', 'hermes-ui.accounts']
 
 /** Ends this browser's session on the box that serves the page; nothing of the box stays behind in the browser. */
 export async function signOut() {
