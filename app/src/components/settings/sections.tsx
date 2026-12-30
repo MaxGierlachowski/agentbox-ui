@@ -303,7 +303,7 @@ function useConnectionPath() {
 }
 
 function ConnectionSection() {
-  const team = !!useMe()
+  const me = useMe()
   const demo = useStore((s) => s.demo)
   const path = useConnectionPath()
   const b = getBackend()
@@ -319,8 +319,8 @@ function ConnectionSection() {
         <InfoRow label={t('Dieses Gerät')} value={b?.endpointId || '–'} mono />
         {!!b?.relayProblem() && <InfoRow label={t('Relay-Problem')} value={b.relayProblem()!} />}
       </SettingsGroup>
-      {/* With a team it is part of signing in from anywhere. */}
-      {!team && <RelayGroup />}
+      {/* With a team of its own it is part of signing in from anywhere. */}
+      {(!me || me.team.cloud) && <RelayGroup />}
       <SettingsGroup title={t('Geräte')}>
         <SettingRow label={t('Gekoppelte Geräte')} description={t('Neues Gerät koppeln, Geräte umbenennen oder entfernen')}>
           <Button variant="outline" size="sm" onPress={() => showSettings('devices')} testID="connection-open-devices"><Text>{t('Öffnen')}</Text></Button>

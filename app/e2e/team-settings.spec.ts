@@ -109,6 +109,13 @@ test('somebody from the Cloud team is removed there, not here', async ({ page })
   await expect(page.getByTestId('person-as-in-cloud')).toHaveCount(0)
 })
 
+test('a box of the Cloud shows its relay but lets nobody change it', async ({ page }) => {
+  await open(page, 'connection', 'team=cloud')
+  await expect(page.getByTestId('relay-status')).toContainText('Relay von Agentbox')
+  await expect(page.getByTestId('relay-status')).toContainText('Verbunden')
+  await expect(page.getByTestId('relay-edit')).toHaveCount(0)
+})
+
 test('an own role: created from a fixed one, and deleted with a replacement', async ({ page }) => {
   await open(page, 'roles')
   await expect(page.getByTestId('fixed-roles')).toContainText('nur eigene')
