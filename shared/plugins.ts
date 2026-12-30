@@ -197,6 +197,12 @@ export type SectionControl =
     }
   | { kind: 'button'; label: string; action: string; tone?: 'default' | 'danger' }
   | { kind: 'text'; value: string; mono?: boolean }
+  /**
+   * A QR code to scan, under the row (ADR 0054): `qr` its modules (as POST /api/pair `qr`), `value` the http(s)
+   * link it encodes, shown to copy or open (on the phone itself there is nothing to scan with). Only in a view an
+   * action answered with, never in GET …/sections/:id; an app that does not know the kind shows the row without it.
+   */
+  | { kind: 'qr'; value: string; qr: { size: number; bits: string } }
 export type SectionRow = {
   id: string
   label: string

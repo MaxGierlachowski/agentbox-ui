@@ -15,6 +15,8 @@ import { NO_TARGETS } from '@/lib/library'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
+import { fileDialog } from '@/lib/file-dialog'
+import { blobToBase64 } from '@/lib/upload.web'
 import { Field, Panel, TargetPicker, useWide } from './parts'
 import { CodeInput } from './SkillEditor'
 
@@ -22,22 +24,12 @@ type Source = 'paste' | 'upload' | 'git' | 'registry'
 const MAX_UPLOAD = 10 * 1024 * 1024
 
 /** Web: a file dialog for a folder (webkitdirectory) or a .zip, read as base64. */
-function pickFiles(folder: boolean): Promise<{ files?: { path: string; base64: string }[]; zip?: string; label: string } | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    if (folder) input.setAttribute('webkitdirectory', '')
-    else input.accept = '.zip,application/zip'
-    input.onchange = async () => {
-      const list = [...(input.files ?? [])]
-      if (!list.length) return resolve(null)
-      if (list.reduce((n, f) => n + f.size, 0) > MAX_UPLOAD) { resolve({ label: t('Zu groß (max. 10 MB)') }); return }
-      const b64 = (f: File) => f.arrayBuffer().then((buf) => { let s = ''; const u = new Uint8Array(buf); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s) })
-      if (!folder) resolve({ zip: await b64(list[0]), label: list[0].name })
-      else resolve({ files: await Promise.all(list.map(async (f) => ({ path: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name, base64: await b64(f) }))), label: `${list.length} ${t('Dateien')}` })
-    }
-    input.click()
-  })
+async function pickFiles(folder: boolean): Promise<{ files?: { path: string; base64: string }[]; zip?: string; label: string } | null> {
+  const list = await fileDialog(folder ? { folder } : { accept: '.zip,application/zip' })
+  if (!list.length) return null
+  if (list.reduce((n, f) => n + f.size, 0) > MAX_UPLOAD) return { label: t('Zu groß (max. 10 MB)') }
+  if (!folder) return { zip: await blobToBase64(list[0]), label: list[0].name }
+  return { files: await Promise.all(list.map(async (f) => ({ path: f.webkitRelativePath || f.name, base64: await blobToBase64(f) }))), label: `${list.length} ${t('Dateien')}` }
 }
 
 export function ImportDialog({ onClose }: { onClose: () => void }) {

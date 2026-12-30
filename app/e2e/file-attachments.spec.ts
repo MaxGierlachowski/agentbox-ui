@@ -105,6 +105,38 @@ test('desktop: a file over 25 MB is refused with a toast, nothing is attached', 
   await expect(page.getByTestId('composer-file')).toHaveCount(0)
 })
 
+test('desktop: the new chat attaches a file; its input stays in the page while the dialog is open', async ({ page }) => {
+  await page.clock.setFixedTime(FIXED)
+  await page.goto('/demo')
+  await page.getByRole('button', { name: 'Neuer Chat' }).filter({ visible: true }).first().click()
+  const open = async () => {
+    const chooser = page.waitForEvent('filechooser')
+    await page.getByLabel('Anhängen').filter({ visible: true }).click()
+    return chooser
+  }
+  const fc = await open()
+  // WebKit may garbage-collect a loose input and then drops the choice without any event (lib/file-dialog.ts).
+  await expect(page.locator('input[type=file]')).toHaveCount(1)
+  await fc.setFiles(OFFER)
+  await expect(page.getByTestId('composer-file')).toContainText('Angebot Q1 2027.pdf')
+  await expect(page.locator('input[type=file]')).toHaveCount(0)
+
+  // A file that cannot be read says so, from the dialog and when dropped.
+  await page.evaluate(() => { FileReader.prototype.readAsDataURL = () => { throw new Error('nicht lesbar') } })
+  await (await open()).setFiles({ ...OFFER, name: 'kaputt.pdf' })
+  const failed = page.getByText('Datei nicht verfügbar: nicht lesbar')
+  await expect(failed).toHaveCount(1)
+  // On top of the new chat's backdrop: what lies at its place is the notice itself.
+  expect(await failed.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) })).toBe(true)
+  await page.getByPlaceholder('Worum geht es?').evaluate((el) => {
+    const dt = new DataTransfer()
+    dt.items.add(new File(['x'], 'kaputt.txt', { type: 'text/plain' }))
+    el.dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }))
+  })
+  await expect(failed).toHaveCount(2)
+  await expect(page.getByTestId('composer-file')).toHaveCount(1)
+})
+
 test('phone: "attach" offers photo or file; the file goes as a card and opens the preview', async ({ browser }, info) => {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, locale: 'de-DE', timezoneId: 'Europe/Berlin', baseURL: info.project.use.baseURL, serviceWorkers: 'block' })
   const page = await ctx.newPage()

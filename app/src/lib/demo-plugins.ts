@@ -306,7 +306,8 @@ export function createDemoPlugins(opts: {
         }
         return r
       }
-      return core.handle(method, path, body, { actor: 'Demo', query })
+      // The demo's visitor is the box's owner (Settings sections, ADR 0054).
+      return core.handle(method, path, body, { actor: 'Demo', query, owner: true })
     }
   }
 }

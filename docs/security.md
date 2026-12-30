@@ -151,6 +151,7 @@ removing a device is how access ends early. A renewal broadcasts `devices`, so t
 | Tailscale (`tailscale-*` modes) | Metadata; TLS or WireGuard ends on your own machine | Content |
 | Web push services (Apple, Google, Mozilla) | Delivery metadata; the payload is encrypted for the browser | – |
 | FCM (Android app, optional) | Chat title and kind, the deep link and badge count: FCM messages are not end-to-end encrypted | Chat content |
+| Paseo's relay (relay.paseo.sh), only while *Phone access* is on in Settings → Paseo | The daemon's server id, IP addresses, timing and size of traffic | Content: Paseo's relay traffic is end-to-end encrypted between the Paseo app and the daemon |
 
 Run your own relay with `IROH_RELAY_URL` to keep metadata off public relays
 ([self-hosting.md](self-hosting.md#own-iroh-relay)).
@@ -276,6 +277,15 @@ actions come from a backend module. What protects what:
 | Mail content steering an agent | The Mails plugin reads and writes the mailbox only through its own provider connection (today the Gmail API with the OAuth tokens above); Hermes never touches the mailbox and has no tool, MCP server or plugin for it ([ADR 0025](decisions/0025-mails-provider-only.md)). The AI work is one completion without tools (`ctx.hermes.complete` → the gateway's `llm.oneshot`, capability `hermes.llm`) on the thread the plugin hands over, between markers and declared as untrusted data; the answer is parsed as JSON data and nothing in it is run. Agentbox holds no model keys. The Google provider never calls delete, trash, spam or "mark as read". Mailbox changes without approval are only reversible ones (`effect: internal`): archive / unarchive (remove or add `INBOX`) and adding or removing the user's own labels (never system labels). Labels come only from the mailbox's own list (model output outside it is dropped), and the plugin removes only labels it set itself. Drafts to addresses outside the thread are flagged; sending needs the setting and an approval of the exact text. |
 | Bypassing authentication | All plugin routes sit behind the same gate as the rest of `/api` (token, device cookie, iroh allow-list, or the proxy in proxy mode). Plugins cannot add routes of their own. |
 | A crashing plugin | Hook errors are caught (502, logged), hooks time out (30 s, actions 180 s), timers go through `ctx.every` / `ctx.after`, which catch. The rest of the backend keeps running. |
+
+**Paseo's phone pairing** ([ADR 0054](decisions/0054-paseo-phone-pairing.md)). The pairing link holds the
+daemon's server id and public key; it does not expire and Paseo has no per-device revoke, so whoever has it controls
+the coding agents whenever phone access is on. Phone access (`relay.enabled`) is off unless switched on; switching
+it on and showing the code are for the backend's user only (`ownsAccess`: a paired device or the board token, in
+proxy mode the box's owner, never a colleague, whatever their rights, the MCP or system-bot token, or a cookie
+request from a foreign page); anyone who reaches the section may switch it off, which disconnects every phone at once. The link is fetched
+only by the explicit *Show code* action and travels only in that answer: never in `GET` of the section, a log line,
+an action message, the undo summary, the event stream or a stored cache.
 
 Known limits: any paired device or proxy user can approve an external action and install a plugin
 (there are no per-device scopes yet); bundled and installed plugins run in the backend process with its
