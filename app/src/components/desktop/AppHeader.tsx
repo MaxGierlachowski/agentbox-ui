@@ -71,7 +71,7 @@ export function AppHeader({ page }: { page?: boolean }) {
         <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox</Text>
         <ConnectionDot className="h-1.5 w-1.5" />
         {demo && (
-          <Pressable accessibilityRole="button" onPress={async () => { await exitDemo(); router.replace('/pair') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
+          <Pressable accessibilityRole="button" onPress={async () => { await exitDemo(); router.replace('/signin') }} className="flex-row items-center gap-1 rounded-full bg-primary/15 px-2.5 py-0.5">
             <Text className="text-xs font-medium text-primary">Demo</Text><Icon as={X} size={12} tone="primary" />
           </Pressable>
         )}

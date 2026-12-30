@@ -27,6 +27,9 @@ stay unchanged.
   path to the gateway and uses the relay only until then (measured on a LAN: 3–4 ms RTT direct).
 - **Stable identity.** The device's iroh secret key lives in the platform keystore (`expo-secure-store`:
   Android Keystore / iOS Keychain), so the gateway's allow-list keeps recognising the device.
+- **Signing in** ([ADR 0056](decisions/0056-mail-and-password-first.md)): the first screen asks for mail or username and
+  password, at Agentbox Cloud or an own server. The server lets the device in by its iroh id and answers how to reach the
+  box (`src/lib/signin.ts`). `EXPO_PUBLIC_SIGNIN_SERVER` presets the server of a build; without it the field starts empty.
 - **Same pairing links** on every platform: scan the QR code of `agentbox-ui pair`, open
   `hermesui://pair?iroh=…&relay=…&pair=…`, open the `https://<ui>/#iroh=…` link, or paste it.
 - **Shared code.** Types, the SSE parser, pairing links, media-tag rules and the English texts come
@@ -36,6 +39,7 @@ stay unchanged.
 
 | Area | Status |
 |---|---|
+| Signing in with mail and password, choosing a box, the way over the browser, joining by invitation | ✅ |
 | Pairing: QR scan, deep link, pasted link; identity in the keystore | ✅ |
 | Board: the columns as a swipe pager (tabs follow the finger, counts, last column remembered), live status dots, Paseo chips, pull to refresh, live via SSE | ✅ |
 | Thread: Markdown, streaming replies, tool chips, event cards, inline Paseo cards, images with pinch-zoom lightbox, audio | ✅ |
@@ -47,7 +51,7 @@ stay unchanged.
 | Cache: board, inbox, newest messages per chat, Paseo transcripts and images on the device; shown at once, refreshed in the background (progress bar), last state offline | ✅ |
 | Notifications while the app runs; in the background via a keep-alive foreground service (Android) | ✅ |
 | Push with the app closed (FCM) | prepared, needs a Firebase project (below) |
-| Demo mode: "Try the demo" on the pairing screen, sample data with streamed replies, no backend | ✅ |
+| Demo mode: "Try the demo" on the first screen, sample data with streamed replies, no backend | ✅ |
 | iOS | Swift module + XCFramework; the app runs in the simulator (pairing, board, threads, direct path 2 ms). No device / TestFlight build (needs an Apple account) |
 
 ## Build (Android)
@@ -145,7 +149,7 @@ In the browser:
 - **Install:** Settings → General → *Install app* (Chrome's prompt, or Safari's Add to Home Screen hint).
 - **Push:** Settings → Notifications → *Push (Web Push)*. On iOS only for the app installed to the home
   screen. No keep-alive and no FCM: an open tab gets live events, a closed one Web Push.
-- **Start links:** `#iroh=…` pairs, `#/…` opens a route, `?compose=<text>` opens a new chat prefilled.
+- **Start links:** `#iroh=…` pairs, or joins with an invitation (`&invite=…&key=…`), `#server=<host>` signs in there, `#/…` opens a route, `?compose=<text>` opens a new chat prefilled.
 - **New version:** a tab on the backend's origin shows "New version available" when the backend serves a
   newer build; unsent text in the composers survives the reload.
 - Not in the browser: the QR scanner (scan with the phone's camera app instead), the share sheet,
@@ -157,17 +161,17 @@ In the browser:
 Chat-tab thread as long); both are paged like the server, 60 messages per window. All parameters:
 `app/src/app/demo.tsx`.
 
-"Try the demo" on the pairing screen starts the app without a backend. `src/lib/demo.ts` stands in for
+"Try the demo" on the first screen starts the app without a backend. `src/lib/demo.ts` stands in for
 the iroh connection: it answers the same API paths and sends the same live events, from made-up sample
 data in English or German (board with all columns, a thread with tool calls, an image and a Paseo
 agent, an approval and a question in the inbox, search). Sending a message plays a streamed reply,
 answering an approval continues the chat. Nothing is stored in the keystore and nothing leaves the
-device; "Demo · exit" in the header (or Settings) returns to pairing. App reviewers use it
+device; "Demo · exit" in the header (or Settings) returns to signing in. App reviewers use it
 ([`store/review-notes.md`](../store/review-notes.md)), and the store screenshots come from it.
 
 ## Support chat
 
-Settings → About → Support, "Help with connecting" on the pairing screen and the support page on GitHub Pages
+Settings → About → Support, "Help" on the first screen and the support page on GitHub Pages
 (`/app/support/`) open a chat with the developer (`src/app/support.tsx`, `src/lib/support.ts`). The app talks
 directly to the public client API of an API inbox on a self-hosted Chatwoot (the client is in `@mxgi/app-kit`); the
 backend is not involved, so it also helps people who cannot connect.

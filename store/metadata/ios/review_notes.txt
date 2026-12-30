@@ -1,9 +1,9 @@
 WHAT THE APP IS
-Agentbox is an unofficial, open-source (MIT) mobile client for Hermes Agent, an AI agent that people run on their own computer. It is not affiliated with Nous Research, the makers of Hermes Agent. The app has no accounts, and apart from an optional support chat the developer runs no server: each user runs the open-source agentbox-ui backend on their own computer next to Hermes Agent. The app pairs with that backend once by scanning a QR code and then connects end-to-end encrypted over iroh (peer-to-peer QUIC, directly or through a relay that only forwards encrypted traffic).
+Agentbox is an unofficial, open-source (MIT) mobile client for Hermes Agent, an AI agent that people run on their own computer. It is not affiliated with Nous Research, the makers of Hermes Agent. Each user runs the open-source agentbox-ui backend on their own computer, or has an account for a hosted one (Agentbox Cloud). The app signs in with email and password, or with a QR code from another device, and then connects end-to-end encrypted over iroh (peer-to-peer QUIC, directly or through a relay that only forwards encrypted traffic).
 
 HOW TO REVIEW: USE THE BUILT-IN DEMO (no login, no backend)
-1. Open the app. The first screen is the pairing screen ("Not connected", with "Scan QR code" and a field for a pairing link).
-2. Tap "Try the demo" at the bottom of that screen.
+1. Open the app. The first screen asks for email and password.
+2. Tap "Try the demo" at the bottom of that screen. No account is needed.
 3. The app now runs exactly as with a real backend, but on sample data generated on the device. Nothing is sent anywhere, unless you write to the support chat.
 
 What the demo shows:
@@ -14,11 +14,11 @@ What the demo shows:
 - Sending: type a message in any chat (or start one with the "New chat" button) and send it. The chat moves to Doing, a reply streams in word by word, then the chat moves to Waiting and a "Reply ready" entry appears in the Inbox.
 - Coding agents: chips on the first card open read-only agent transcripts.
 - Search (magnifier icon) and Settings (gear icon): theme, board options, notifications.
-- The "Demo · exit" badge in the header (or Settings → "Exit the demo and pair") returns to the pairing screen.
+- The "Demo · exit" badge in the header (or Settings) returns to the first screen.
 The demo follows the device language (English or German).
 
 A REAL SETUP (for reference)
-Install the agentbox-ui backend on the computer that runs Hermes Agent, start it with remote access over iroh and run "agentbox-ui pair". The app scans the QR code; from then on the backend admits only this paired device. Guide: https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/self-hosting.md
+Install the agentbox-ui backend on the computer that runs Hermes Agent, start it with remote access over iroh and invite people by link. Whoever joins chooses a password and signs in with it in the app; from then on the backend admits this device. Accounts are not created or sold in the app. Guide: https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/self-hosting.md
 
 PERMISSIONS, ALL ASKED ONLY WHEN THE FEATURE IS USED
 - Camera: scan the pairing QR code; take a photo to attach to a chat.
@@ -32,4 +32,4 @@ ENCRYPTION
 The app contains standard encryption (TLS 1.3 / QUIC via rustls inside the open-source iroh library) to protect the connection to the user's own backend. ITSAppUsesNonExemptEncryption is set accordingly.
 
 DEMO MODE INSTEAD OF A DEMO ACCOUNT (Guideline 2.1)
-Because every user connects to a backend on their own computer, there is no shared server and no account we could give you, and we cannot expose a personal machine for review. Instead the app has a fully featured, built-in demo mode that is available to everyone from the first screen and shows every screen and interaction of the app. We kindly ask you to approve the demo mode in lieu of a demo account.
+Every user connects to a backend of their own with private data, so an account would show a personal machine. Instead the app has a fully featured, built-in demo mode that is available to everyone from the first screen and shows every screen and interaction of the app. We kindly ask you to approve the demo mode in lieu of a demo account.

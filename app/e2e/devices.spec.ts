@@ -160,7 +160,7 @@ test('degrades: older backend, host-only pairing, proxy mode, remote access off 
   await expect(page.getByTestId('devices-pair')).toBeDisabled()
 })
 
-test('phone: Devices from the Settings list; pairing in the bottom sheet; removing this device ends on the pairing screen', async ({ browser, baseURL }) => {
+test('phone: Devices from the Settings list; pairing in the bottom sheet; removing this device ends on the sign-in page', async ({ browser, baseURL }) => {
   const { ctx, page } = await phone(browser, baseURL)
   await page.goto('/demo?settings=devices')
   await expect(page.getByTestId('settings-screen-devices')).toBeVisible()
@@ -179,7 +179,7 @@ test('phone: Devices from the Settings list; pairing in the bottom sheet; removi
   await expect(dialog).toContainText('Dieses Gerät entfernen?')
   await expect(dialog).toContainText('das Gerät, das du gerade benutzt')
   await page.getByTestId('device-confirm-yes').click()
-  await expect(page).toHaveURL(/\/pair/)
+  await expect(page).toHaveURL(/\/signin/)
   await ctx.close()
 })
 

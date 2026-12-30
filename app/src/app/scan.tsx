@@ -5,13 +5,14 @@ import { CameraView, useCameraPermissions } from 'expo-camera'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { X } from 'lucide-react-native'
 import { parsePairingLink } from '@shared/pairing'
+import { holdInvitation } from '@/lib/join'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 
-/** Native QR scanner for pairing links; hands the link to /pair. */
+/** Native QR scanner for pairing links; hands the link to /pair, an invitation to /join. */
 export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions()
   const [hint, setHint] = useState('')
@@ -35,9 +36,10 @@ export default function ScanScreen() {
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={({ data }) => {
           if (done.current) return
-          if (!parsePairingLink(data)) { setHint(t('Das ist kein Kopplungslink (#iroh=…).')); return }
+          if (!parsePairingLink(data)) { setHint(t('Das ist kein Code einer Agentbox.')); return }
           done.current = true
           haptic('success')
+          if (holdInvitation(data)) { router.replace('/join'); return }
           router.replace({ pathname: '/pair', params: { link: encodeURIComponent(data) } })
         }}
       />
@@ -47,7 +49,7 @@ export default function ScanScreen() {
         </Button>
         <View className="items-center gap-2 pb-8">
           <View className="h-64 w-64 rounded-3xl border-2 border-white/80" />
-          <Text className="mt-4 text-center text-white">{hint || t('QR-Code von „agentbox-ui pair“ in den Rahmen halten')}</Text>
+          <Text className="mt-4 text-center text-white">{hint || t('Halte den QR-Code in den Rahmen')}</Text>
         </View>
       </SafeAreaView>
     </View>

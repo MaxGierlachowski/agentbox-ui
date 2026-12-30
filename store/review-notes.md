@@ -3,7 +3,7 @@
 Texts for the reviewers of both stores. The fenced blocks (and the notes file) are meant to be pasted as they are.
 
 - **App Store Connect:** App → version → *App Review Information* → *Notes* (limit 4000 characters).
-  *Sign-in required*: **off** (there is no sign-in). Contact: Maximilian Gierlachowski, play-store@alias.mxgi.io.
+  *Sign-in required*: **off** (the demo needs none; have a test account with a box ready in case Apple asks for one). Contact: Maximilian Gierlachowski, play-store@alias.mxgi.io.
 - **Play Console:** *Policy → App content → App access* → "All or some functionality in my app is
   restricted" → *Add instructions* (see below).
 
@@ -27,7 +27,7 @@ Subject: Approval of a built-in demo mode instead of a demo account (Guideline 2
 
 Hello App Review team,
 
-our app Agentbox (bundle ID {{IOS_BUNDLE_ID}}) is an open-source client for a self-hosted AI agent. Every user runs the backend on their own computer and pairs the app with it by QR code; there are no user accounts and no central server, so we cannot provide a demo account or a reachable test backend without exposing a private computer.
+our app Agentbox (bundle ID {{IOS_BUNDLE_ID}}) is an open-source client for a self-hosted AI agent. Every user signs in to a backend of their own, on their own computer or hosted for them, with their private data. A demo account would expose a private machine.
 
 The app therefore includes a built-in demo mode, reachable from the first screen via "Try the demo", without login or network access. It shows every screen and feature of the app (board, threads with streamed replies, approvals, questions, inbox, search, settings) on sample data generated on the device.
 
@@ -46,13 +46,13 @@ Play Console → *App content → App access* → **All or some functionality in
 | Field | Value |
 |---|---|
 | Name of the instruction | `Demo mode (no login needed)` |
-| Username / Password | leave empty (there is no login) |
+| Username / Password | leave empty (the demo needs no login) |
 | "Any other information required to access your app" | the block below |
 | "Allow Android to use the credentials … for performance and app compatibility testing" | not applicable (no credentials) |
 
 <!-- field: play.app-access max=500 -->
 ```text
-No account exists. Users pair the app by QR code with a backend on their own computer. To review without a backend, tap "Try the demo" on the first screen: board, chats with streamed replies, approvals, questions, inbox and settings run on sample data on the device. "Demo · exit" in the header returns to pairing. Self-hosting guide: https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/self-hosting.md
+Users sign in to a backend of their own. To review without an account, tap "Try the demo" on the first screen: board, chats with streamed replies, approvals, questions, inbox and settings run on sample data on the device. "Demo · exit" in the header returns to the sign-in. Self-hosting guide: https://github.com/MaxGierlachowski/agentbox-ui/blob/main/docs/self-hosting.md
 ```
 
 The Play field's limit is not documented in one place; the text is kept under 500 characters to be safe.
