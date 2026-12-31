@@ -101,7 +101,7 @@ export function createTools({ vault, activity, conf, toolsFile, lockFile = BROWS
       const password = b.generate_password === true ? generatePassword({ length: b.length, symbols: b.symbols !== false }) : given;
       return logged({ client, action: 'update', item: await titleOf(ref) || ref, ref, reason }, async () => {
         const r = await vault.updateLogin(ref, { title: str(b.title, 200, 'title'), username: str(b.username, 300, 'username'), email: str(b.email, 300, 'email'), password, reason });
-        return { ok: true, item_id: ref, changed: r.changed, ...(password ? { password: b.generate_password ? 'a new one was generated (not shown); Proton keeps the previous one in the item\'s history' : 'stored as given; Proton keeps the previous one in the item\'s history', next: 'Fill it into the "new password" fields with pass_fill_login (purpose sign_up).' } : {}) };
+        return { ok: true, item_id: ref, changed: r.changed, ...(password ? { password: b.generate_password ? 'a new one was generated (not shown)' : 'stored as given (not shown)', previous: 'Proton Pass may keep the previous password in the item\'s history; for changes made with an access token that is not verified, so do not rely on it.', next: 'Fill it into the "new password" fields with pass_fill_login (purpose sign_up).' } : {}) };
       });
     },
 

@@ -11,7 +11,8 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 - **Proton Pass for agents.** A new plugin, switched off until the owner switches it on, connects a Proton Pass vault with an
   access token. Agents search it, save new accounts with generated passwords, change passwords and type logins and
-  one-time codes into the shared browser without seeing them, only on the login's exact website. Reading a secret in
+  one-time codes into the shared browser without seeing them, only on the login's exact website. Whether Proton keeps
+  the old password in the item's history after a change by a token is not verified yet. Reading a secret in
   plain text is a separate switch, off by default; off means no tool returns a value into the chat, but an agent with a
   terminal can still get at values (through commands with secrets, on by default, or the vault's session). Every use is in Settings → Proton Pass with the agent's reason.
   The default profile gets the tools; other profiles and the coding agents only when chosen. Only the owner of the

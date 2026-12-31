@@ -74,7 +74,15 @@ downloaded and its hash checked, never run against an account):
    whoever can start the wrapper already runs commands. The wrapper asks the door for the values (`resolve`, while the
    owner allows it; default on), puts them only into the child's environment and masks them in its output. A command
    that prints a value transformed is not caught: masking prevents accidents, not intent.
-8. **Changing a password**: Proton's item history keeps the old one; the answer tells the agent so. The new value
+8. **Changing a password** overwrites the item's password. Proton Pass keeps earlier versions of an item in its
+   history, but whether that holds for changes made with an access token is **not verified** (see the end of this
+   record), so the tool, its answer, the skill and the setting say "may keep", and agents are told not to rely on
+   it and to ask the user first when losing the old password would hurt. If it turns out not to hold: the owner
+   finds out by changing one test login through an agent and opening its history in Proton Pass; then they switch
+   *Agents dürfen speichern und ändern* off, or keep it on only for new accounts and change existing passwords
+   themselves. A password that was lost that way is recovered with the website's own "forgot password". A later
+   version can save the new password as a new item instead of overwriting (the old one stays until the owner
+   deletes it); this record does not do that, because it doubles items in every normal change. The new value
    stands in `pass-cli`'s argv for the moment it runs (point 4 of Context); this is documented, not hidden.
 9. **Who gets the tools.** Hermes profiles the owner names (default: only the default profile), written like the
    Paseo plugin's setup (ownership recorded, a `.bak` once, the user's own entries and skills left alone and reported).

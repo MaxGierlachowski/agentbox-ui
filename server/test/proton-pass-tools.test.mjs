@@ -112,7 +112,7 @@ describe('vault tools: switches, reasons, the lock', () => {
     assert.match(ok.password, /generated \(not shown\)/);
   });
 
-  test('update with a generated password: nothing of it in the answer; Proton keeps the old one', async () => {
+  test('update with a generated password: nothing of it in the answer, and no promise that the old one is kept', async () => {
     const r = rig();
     const res = await r.call('update', { item_id: 's1/i1', generate_password: true, reason: 'rotate the password' });
     assert.deepEqual(res.changed, ['password']);
@@ -120,7 +120,8 @@ describe('vault tools: switches, reasons, the lock', () => {
     assert.notEqual(now, MARKER);
     assert.ok(!JSON.stringify(res).includes(now));
     assert.deepEqual(r.w.get().items.s1[0].history, [{ field: 'password', old: MARKER }]);
-    assert.match(res.password, /history/);
+    assert.doesNotMatch(res.password, /history/);
+    assert.match(res.previous, /may keep.*not verified.*do not rely/);
   });
 
   test('read-only vault: a clear refusal', async () => {

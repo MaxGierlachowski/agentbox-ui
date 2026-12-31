@@ -55,7 +55,7 @@ export const TOOLS = [
   },
   {
     name: 'pass_update_login',
-    description: 'Change a login: title, username, email, or the password (a newly generated one with generate_password, or a given one). Proton Pass keeps the previous version in the item\'s history (the owner sees it in Proton Pass). Returns what changed, never a value.',
+    description: 'Change a login: title, username, email, or the password (a newly generated one with generate_password, or a given one). Proton Pass may keep the previous version in the item\'s history, but that is not verified for changes made with an access token: treat the old password as gone, and if it must not be lost, ask the user first. Returns what changed, never a value.',
     inputSchema: {
       type: 'object', required: ['item_id', 'reason'],
       properties: {

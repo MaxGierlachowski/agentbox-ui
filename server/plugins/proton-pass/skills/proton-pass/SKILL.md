@@ -24,7 +24,9 @@ see the Proton token or the vault's session, and you should almost never see a s
    email; the password is generated) BEFORE you press "Sign up", then `pass_fill_login` with `purpose: sign_up`,
    which fills the new password and its confirmation. If the sign-up fails, the item still holds what you used.
 4. **Generate passwords.** Never invent one yourself. Changing a password: `pass_update_login` with
-   `generate_password: true` first, then fill it (`purpose: sign_up`) into the "new password" fields.
+   `generate_password: true` first, then fill it (`purpose: sign_up`) into the "new password" fields. Do not count
+   on getting the old password back: whether Proton Pass keeps it in the item's history for changes made by an
+   access token is not verified. If losing it would hurt (the site may not take the new one), ask the user first.
 5. **Give a real reason.** Every tool that touches a secret takes `reason`: one honest sentence the owner reads
    later ("Sign in to billing.example.com to download the March invoice"). Never a secret in it.
 6. **Commands that need secrets** (deploys, database tools, API calls): use the wrapper `pass_status` names as
