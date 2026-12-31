@@ -1,4 +1,4 @@
-// node --test: the setup of the owner's own program (src/lib/program-setup.ts, ADR 0030 of agentbox) and its texts.
+// node --test: the setup of the owner's own program (src/lib/program-setup.ts, ADR 0031 of agentbox) and its texts.
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'

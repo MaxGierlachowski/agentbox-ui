@@ -153,7 +153,7 @@ export class DemoBox {
     change: (id, patch) => { Object.assign(this.flows.get(id)!, patch); return this.readFlow(id)! },
   })
 
-  /** `programs`: `old` is a box from before ADR 0030 (only npm, no setup, no terminal). */
+  /** `programs`: `old` is a box from before ADR 0031 (only npm, no setup, no terminal). */
   constructor(setup?: string, programs?: string) {
     this.programs.old = programs === 'old'
     this.refuses = this.silent = setup === 'hiccup'

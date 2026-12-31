@@ -1,4 +1,4 @@
-// The terminal of a running sign in (agentbox: programs/screen and programs/type, ADR 0030), for when the box reads the
+// The terminal of a running sign in (agentbox: programs/screen and programs/type, ADR 0031), for when the box reads the
 // program's questions wrong. Only the owner sees it; what was typed as secret shows as •••.
 import { useEffect, useState } from 'react'
 import { ScrollView, View } from 'react-native'

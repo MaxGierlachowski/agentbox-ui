@@ -8,7 +8,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 ## Unreleased
 
 **Backend changed.** Programs of your own from other places than npm, their setup and their terminal need the agentbox
-release after v0.1.0-rc.23 (ADR 0030 of agentbox); on an older box *Eigenes Programm* keeps npm alone and shows none of it.
+release v0.1.0-rc.24 or later (ADR 0031 of agentbox); on an older box *Eigenes Programm* keeps npm alone and shows none of it.
 
 - **Any program of your own.** Settings → Skills → Programs → *Eigenes Programm* takes what the instructions of a program
   say: an npm or PyPI name, an install line such as `curl -fsSL https://… | bash`, the address of a download or a page on

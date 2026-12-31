@@ -1,9 +1,9 @@
-// The setup of the owner's own program (agentbox: programs/configure, ADR 0030) as the panel edits it, and who sees what.
+// The setup of the owner's own program (agentbox: programs/configure, ADR 0031) as the panel edits it, and who sees what.
 // Only type imports: unit-tested with node --test (app/test/program-setup.test.ts).
 import type { Me } from './me'
 import type { FoundProgram, Program, ProgramSetup } from './programs'
 
-/** Adding a program, setting one up and typing into it are the owner's alone (ADR 0030). Without a team everybody is. */
+/** Adding a program, setting one up and typing into it are the owner's alone (ADR 0031). Without a team everybody is. */
 export const isOwner = (who: Pick<Me, 'role'> | null) => !who || who.role === 'owner'
 /** The box knows setups, the terminal and other sources than npm: it sends `setup` with every program. */
 export const knowsSetup = (programs: readonly Program[] | undefined) => !!programs?.some((p) => p.setup !== undefined)

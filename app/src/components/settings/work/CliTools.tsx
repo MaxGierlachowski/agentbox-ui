@@ -65,7 +65,7 @@ export function CliTools() {
     await tryBox(apply({ add: [], remove: [id] }))
   }
   const chosen = list.find((p) => p.id === open)
-  // A box with ADR 0030 takes more than npm: it sends the setup of each program along.
+  // A box with ADR 0031 takes more than npm: it sends the setup of each program along.
   const anySource = knowsSetup(programs.data)
   // Services first: they are what somebody looks for here.
   const offered = hits.filter((h) => !clis.includes(h.id)).sort((a, b) => Number(b.needsAuth) - Number(a.needsAuth))

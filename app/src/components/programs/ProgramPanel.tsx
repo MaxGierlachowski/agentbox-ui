@@ -25,7 +25,7 @@ import { ProgramTerminal } from './ProgramTerminal'
 export function ProgramPanel({ program, onClose, onChange, onUpdate, onRemove }: { program: Program; onClose: () => void; onChange: () => Promise<void>; onUpdate: () => void; onRemove: () => Promise<void> }) {
   const { id, name, summary, trust, version, newVersion, signIn: account, setup } = program
   const owner = isOwner(useMe())
-  // A box from before ADR 0030 leaves `setup` out: the sign in command is typed here, and there is no terminal.
+  // A box from before ADR 0031 leaves `setup` out: the sign in command is typed here, and there is no terminal.
   const older = setup === undefined
   const [command, setCommand] = useState(account?.command ?? '')
   const [terminal, setTerminal] = useState(false)

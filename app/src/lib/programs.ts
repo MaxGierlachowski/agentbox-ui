@@ -1,4 +1,4 @@
-// The command line programs on the box and their sign in (agentbox: programs/*, ADR 0024 and 0030). The box runs the sign in
+// The command line programs on the box and their sign in (agentbox: programs/*, ADR 0024 and 0031). The box runs the sign in
 // and tells what the program shows: a page, a code or a question. The owner's own programs (from npm, PyPI, a download or an
 // install script) also have a setup of their own: what signs them in, what checks them, their settings and their secrets.
 import type { LoginFlow } from './box-api'
@@ -17,7 +17,7 @@ export type ProgramSetup = { command: string; check: string | null; /** Ends the
 
 export type Program = {
   id: string; name: string; summary: string; trust: Trust
-  /** Boxes before 0030 leave it out. */
+  /** Boxes before ADR 0031 leave it out. */
   source?: ProgramSource
   /** What Ace and the agents type. */
   command?: string | null
@@ -35,14 +35,14 @@ export type Program = {
   } | null
   /** A sign in that is under way. */
   flow: LoginFlow | null
-  /** The owner's own program: its setup. Null: Agentbox knows the program. Left out by boxes before ADR 0030. */
+  /** The owner's own program: its setup. Null: Agentbox knows the program. Left out by boxes before ADR 0031. */
   setup?: ProgramSetup | null
 }
 
 /** A program before it is installed. Nothing of it ran; files and scripts were only fetched for their checksum. */
 export type FoundProgram = {
   id: string; name: string; summary: string
-  /** Boxes before ADR 0030 only know npm and leave it out. */
+  /** Boxes before ADR 0031 only know npm and leave it out. */
   source?: Exclude<ProgramSource, 'host'>
   /** Null: the file or the script tells none. */
   version: string | null

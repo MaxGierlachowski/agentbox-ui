@@ -1,4 +1,4 @@
-// The setup of the owner's own program (ADR 0030): what signs it in, what checks it, its settings and its secrets, and
+// The setup of the owner's own program (ADR 0031): what signs it in, what checks it, its settings and its secrets, and
 // whether the box signs it in again by itself. Secrets are only ever written: the box answers with their names alone.
 import { useState } from 'react'
 import { View } from 'react-native'

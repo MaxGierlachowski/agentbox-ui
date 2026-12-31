@@ -1,5 +1,5 @@
 // A program Agentbox does not offer: its name, the line from its instructions or the address of its download, a look at
-// what exactly would be fetched (checksum, warning), and the owner's yes. Nothing runs before that yes (ADR 0030).
+// what exactly would be fetched (checksum, warning), and the owner's yes. Nothing runs before that yes (ADR 0031).
 import { useState } from 'react'
 import { View } from 'react-native'
 import { TriangleAlert } from 'lucide-react-native'
@@ -18,7 +18,7 @@ import { guessesCommand, isCommandName, otherWarning, pageAddress } from '@/lib/
 import { sourceLabel, type FoundProgram } from '@/lib/programs'
 import { ProgramDialog } from './ProgramDialog'
 
-/** `anySource`: the box takes more than npm (ADR 0030); an older one only finds npm packages. */
+/** `anySource`: the box takes more than npm (ADR 0031); an older one only finds npm packages. */
 export function OwnProgram({ anySource, onClose, onAdd }: { anySource: boolean; onClose: () => void; onAdd: (found: FoundProgram) => Promise<void> }) {
   const [text, setText] = useState('')
   const [found, setFound] = useState<FoundProgram>()

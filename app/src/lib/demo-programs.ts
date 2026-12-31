@@ -42,7 +42,7 @@ export class DemoPrograms {
   private found = new Map<string, FoundProgram>([[SURGE.id, SURGE]])
   private setups = new Map<string, ProgramSetup>()
   private terms = new Map<string, Term>()
-  /** A box from before ADR 0030: npm alone, no setup, no terminal (404). */
+  /** A box from before ADR 0031: npm alone, no setup, no terminal (404). */
   old = false
   constructor(box: Box) { this.box = box }
 
