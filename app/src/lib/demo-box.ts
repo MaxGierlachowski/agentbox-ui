@@ -153,7 +153,9 @@ export class DemoBox {
     change: (id, patch) => { Object.assign(this.flows.get(id)!, patch); return this.readFlow(id)! },
   })
 
-  constructor(setup?: string) {
+  /** `programs`: `old` is a box from before ADR 0030 (only npm, no setup, no terminal). */
+  constructor(setup?: string, programs?: string) {
+    this.programs.old = programs === 'old'
     this.refuses = this.silent = setup === 'hiccup'
     const fresh = setup === 'chat' || setup === 'key' || setup === 'hiccup'
     // 'notrust': a box from before trusted connections, which sends no `trusted`.
@@ -298,6 +300,7 @@ export class DemoBox {
     const o = this.onboarding
     const route = path.replace('/api/box/', '')
     const found = this.finder.handle(route, input) ?? this.programs.handle(route, input)
+    if (found === 'missing') return { status: 404, body: { json: { code: 'NOT_FOUND', message: 'Not found' } } }
     if (found) return typeof found === 'string' ? bad(found) : json(found.json)
     switch (path.replace('/api/box/', '')) {
       case 'setup': return json(this.areas())
