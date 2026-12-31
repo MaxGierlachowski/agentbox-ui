@@ -162,7 +162,6 @@ function AgentRow({ profile, options, onChanged, onWrite }: { profile: AgentProf
     <View className="gap-0.5">
       {!!said.description && <Text className="text-xs text-muted-foreground" numberOfLines={2}>{said.description}</Text>}
       {!!meta && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{meta}</Text>}
-      {profile.kind === 'ace' && <Text className="text-xs text-muted-foreground">{t('Dasselbe Modell wie unter {name}', { name: botName() })}</Text>}
     </View>
   )
   const current: Model = profile.model

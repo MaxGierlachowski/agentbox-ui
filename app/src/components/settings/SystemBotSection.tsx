@@ -7,7 +7,7 @@
 import { useEffect, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { ChevronRight, Eye, Lock, PauseCircle, Plus, Trash2, Undo2, X } from 'lucide-react-native'
-import type { BotBuiltinRule, BotEventKind, BotLogEntry, BotRule, BotSkill, HermesSettings, ModelOptions, SystemBotStatus } from '@shared/types'
+import type { AgentProfile, BotBuiltinRule, BotEventKind, BotLogEntry, BotRule, BotSkill, HermesSettings, ModelOptions, SystemBotStatus } from '@shared/types'
 import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
@@ -18,7 +18,7 @@ import { Badge } from '@/components/ui/badge'
 import { Notice } from '@/components/ui/notice'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { actionText } from '@/components/chat/BotPost'
-import { dismissBotMigrationNote, dropPendingBotPost, loadBotSettings, readBotSkill, removeBotMemory, removeBotRule, removeBotSkill, saveBotRules, showPendingBotPost, toggleBotSkill, undoBotAction, useStore } from '@/lib/store'
+import { dismissBotMigrationNote, dropPendingBotPost, loadAgentProfiles, loadBotSettings, readBotSkill, removeBotMemory, removeBotRule, removeBotSkill, saveBotRules, setAgentModel, showPendingBotPost, toggleBotSkill, undoBotAction, useStore } from '@/lib/store'
 import { QUIET } from '@/lib/ace-rules'
 import { saveBot, setBotStatus, useBotSettings } from '@/lib/bot-settings'
 import { AceSuggestionsGroup } from './AceSuggestionsGroup'
@@ -26,7 +26,7 @@ import { BotDataSources } from './BotDataSources'
 import { BotProjectPicker, ConsultRow } from './BotConsults'
 import { confirm } from '@/lib/confirm'
 import { Markdown } from '@/components/Markdown'
-import { DEFAULT_MODEL, decodeChoice, encodeChoice } from '@/lib/models'
+import { DEFAULT_MODEL, decodeChoice, encodeChoice, modelName } from '@/lib/models'
 import { lang, relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { showSettings } from '@/lib/nav'
@@ -148,6 +148,31 @@ function SkillRow({ skill, onToggle, onRemove }: { skill: BotSkill; onToggle: (v
   )
 }
 
+/**
+ * On a box: the model of his chats, the served profile's own (the same value as its row under Agents). It is not
+ * his model in the background: each is set on its own.
+ */
+function ChatsModelRow({ name, options }: { name: string; options: ModelOptions }) {
+  const [row, setRow] = useState<AgentProfile | null>(null)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    loadAgentProfiles().then((v) => setRow(v.profiles.find((p) => p.name === v.served) ?? null), (e) => setError(String(e?.message || e)))
+  }, [])
+  if (!row && !error) return null
+  const pick = (v: string) => {
+    const c = decodeChoice(v)
+    if (!row || !c || (c.model === row.model?.model && (c.provider || null) === (row.model?.provider || null))) return
+    setError('')
+    setAgentModel(row.name, { model: c.model, provider: c.provider || null })
+      .then((r) => setRow(r.profiles.find((p) => p.name === r.served) ?? null), (e) => setError(String(e?.message || e)))
+  }
+  return (
+    <SettingRow label={t('Modell in Chats')} description={error ? <Text className="text-xs text-destructive" testID="bot-chats-model-error">{error}</Text> : t('Wenn du mit {name} chattest', { name })} stack testID="bot-chats-model">
+      {!!row && <ModelPicker wide={D} options={options} value={row.model ? encodeChoice({ provider: row.model.provider || '', model: row.model.model }) : ''} onChange={pick} withDefault={false} fallbackLabel={row.model ? modelName(row.model.model) : t('kein Modell gesetzt')} testID="bot-chats-model-picker" label={t('Modell in Chats')} />}
+    </SettingRow>
+  )
+}
+
 export function SystemBotSection() {
   const { view, error } = useBotSettings()
   const [rule, setRule] = useState('')
@@ -206,10 +231,11 @@ export function SystemBotSection() {
           : t('Hier landen Karten, Entwürfe, Chats und Fragen von {name}, wenn er kein anderes Projekt nennt', { name: bot.name })}>
           <BotProjectPicker value={bot.project} missing={!!status.projectMissing} onChange={(project) => setBot({ project })} />
         </SettingRow>}
+        {models && onBox && <ChatsModelRow name={bot.name} options={models as ModelOptions} />}
         {models && (
-          <SettingRow label={t('Modell von {name}', { name: bot.name })} description={(
+          <SettingRow label={onBox ? t('Modell im Hintergrund') : t('Modell von {name}', { name: bot.name })} description={(
             <View className="gap-0.5">
-              <Text className="text-xs text-muted-foreground">{onBox ? t('Gilt in allen Chats und im Hintergrund') : status.profile.mode === 'profile' ? t('Steht in seinem Profil ({profile}); Standard = das Modell deines Profils', { profile: status.profile.name }) : t('Für seine Läufe; Standard = das Modell des Gateways')}</Text>
+              <Text className="text-xs text-muted-foreground">{onBox ? t('Wenn er auf Board, Agents und Inbox achtet; unabhängig vom Modell in Chats') : status.profile.mode === 'profile' ? t('Steht in seinem Profil ({profile}); Standard = das Modell deines Profils', { profile: status.profile.name }) : t('Für seine Läufe; Standard = das Modell des Gateways')}</Text>
               {/* Settings → Agents (ADR 0040) edits the same value, next to the other profiles' models. */}
               {status.profile.mode === 'profile' && (
                 <Pressable onPress={() => showSettings('agents')} accessibilityRole="link" testID="bot-model-agents-link">
@@ -218,10 +244,10 @@ export function SystemBotSection() {
               )}
             </View>
           )} stack>
-            <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.systemBot)} onChange={pick('systemBot')} withDefault={!onBox} fallbackLabel={view.settings.models.systemBot?.model} />
+            <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.systemBot)} onChange={pick('systemBot')} withDefault={!onBox} fallbackLabel={view.settings.models.systemBot?.model} testID="bot-model-picker" />
           </SettingRow>
         )}
-        {/* On a box chats take Ace's model; one set here before stays visible, so it can be taken back. */}
+        {/* On a box chats take the served profile's model (the row above); one set here before stays visible, so it can be taken back. */}
         {models && (!onBox || !!view.settings.models.chat) && (
           <SettingRow label={t('Modell für neue Chats')} description={t('Neue Chats ohne eigene Wahl, auf dem Board und im Chat-Tab')} stack>
             <ModelPicker wide={D} options={models as ModelOptions} value={modelValue(view.settings.models.chat)} onChange={pick('chat')} fallbackLabel={view.settings.models.chat?.model} />

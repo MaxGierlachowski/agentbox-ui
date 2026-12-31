@@ -118,6 +118,13 @@ export class DemoAgents {
     return null
   }
 
+  /** Settings → Ace set his model in the background: his row (null = the chats' model, copied once, as on a box). */
+  setAce(m: { model: string; provider?: string | null } | null) {
+    const ace = this.list.find((x) => x.kind === 'ace')
+    const main = this.list.find((x) => x.kind === 'main')
+    if (ace) ace.model = m ? { model: m.model, provider: m.provider || null } : main?.model ? { ...main.model } : null
+  }
+
   /** The answer to an /api/hermes/profiles request, or null when it is none of them. `onAce`: Ace's model changed. */
   handle(method: string, p: string, body: Record<string, unknown>, onAce: (m: { model: string; provider: string } | null) => void): { status: number; body: unknown } | null {
     if (p === '/api/hermes/profiles' && method === 'GET') return { status: 200, body: this.view() }
