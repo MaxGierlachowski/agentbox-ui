@@ -20,6 +20,7 @@ and on a box agentbox v0.1.0-rc.22, which no longer overwrites the model in the 
   chats, Sonnet in the background): Settings → Ace and Settings → Agents set each on its own, and changing one never changes
   the other. Replaces *One model for Ace* from 0.34.0.
 - **Fixed:** a message that started a skill shows the command as it was typed, no longer parts of the skill's text.
+- **Artifacts on a phone:** the "Delivered / All files" switch no longer collapses under the list.
 - **Fixed:** on a phone, Settings → Ace → Datenquellen no longer runs off the right edge: the choice *Aus | Nur lesen* moves
   below the buttons when they do not fit. Long labels of such choices take two lines instead of overflowing.
 
