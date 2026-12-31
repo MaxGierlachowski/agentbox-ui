@@ -368,6 +368,9 @@ test.describe('Programs', () => {
   })
 
   test('the setup of an own program: commands, settings, secrets that are never shown, and renewing', async ({ page }) => {
+    // About 50 steps over a dialog with a blurred backdrop: headless WebKit paints that blur in software, takes
+    // about 20 s alone and ran into the 30 s limit with a busy runner (nothing hangs; the clicks answer in ms).
+    test.setTimeout(60_000)
     dialogs(page)
     await open(page, 'skills')
     await page.getByTestId('tool-own').click()
@@ -419,6 +422,7 @@ test.describe('Programs', () => {
   })
 
   test('where the questions are misread, the terminal of the sign in answers them, a secret as •••', async ({ page }) => {
+    test.setTimeout(60_000)   // as long as the setup above (26 s in WebKit on CI)
     dialogs(page)
     await open(page, 'skills')
     await page.getByTestId('tool-own').click()
