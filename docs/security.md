@@ -294,6 +294,50 @@ request from a foreign page); anyone who reaches the section may switch it off, 
 only by the explicit *Show code* action and travels only in that answer: never in `GET` of the section, a log line,
 an action message, the undo summary, the event stream or a stored cache.
 
+**Proton Pass** ([ADR 0058](decisions/0058-proton-pass-plugin.md)). The plugin gives agents logins from the vault an
+access token grants. What it does:
+
+- Only the box's owner connects it, changes its settings, switches it on or runs its setup (manifest `ownerOnly`,
+  409 `owner_only` for colleagues and tokens of tools); anyone who may manage plugins can switch it off.
+- The token is a write-only plugin secret. It reaches pass-cli only in the environment of `login`, never argv or any
+  other command. pass-cli (2.8.2, downloaded only from proton.me and used only when its SHA-256 matches the hash in
+  the code, or a path the owner set) runs with its own minimal environment and its session in
+  `data/plugins/proton-pass/session/` (0700). Changing or removing the token, or switching the plugin off, logs that
+  session out and deletes its files.
+- Agents reach the vault only through the plugin's loopback door (its own token, 0600, only `POST /v1/<tool>`; no
+  `Origin`, forwarding headers or foreign `Host`). The board's, the MCP and the system bot's tokens do not work
+  there, and the door's token does not work on the main port. The MCP server agents start holds neither Proton's
+  token nor a session.
+- Values do not come back from the tools: search answers metadata, create and update answer ids, filling answers
+  which fields took a value. Reading in plain text is a switch, off by default (the tool is not listed while off).
+  Every tool that touches a secret needs a reason, sent to Proton and kept in a local activity log (no values) that
+  only the owner sees. Errors of pass-cli, which can quote input, are reduced to a fixed text; the log gets the first
+  lines with every value of that call, and anything that looks like a token, replaced. No delete tool.
+- Filling: exact origin of one of the item's websites (no subdomains or lookalikes), https only (http only on
+  loopback), checked on the tab, the frame and inside the page in the same step as the write; refused while a person
+  holds the browser (`browser.lock`); the DevTools address is loopback only; top frame only.
+- The MCP entry goes only into the profiles the owner names (default: the default profile; never Ace's own profile or
+  the one that answers other boxes) and into Claude Code / Codex configs only with a separate switch (default off).
+  Switching off removes exactly those entries.
+
+What it does **not** protect, said plainly:
+
+- **The vault granted to the token is the real boundary.** Agents run as the same Unix user as the backend. An agent
+  with a terminal can in principle read the plugin's data dir (the pass-cli session, the door's token), call the door
+  itself, or read a filled field back from the page with its own browser tools. The controls above keep values out of
+  chats, logs, answers and the model provider by default; they do not stop an agent (or a prompt injection driving
+  one) that sets out to get them. Give the token **a vault of its own for agents**, with only what they need, the
+  role viewer where they need not write, and revoke the token in Proton Pass if in doubt.
+- **A password change passes through argv.** `pass-cli item update` (2.8.2) takes values only as `--field
+  password=…`; for the moment it runs the new value is in `/proc/<pid>/cmdline`, readable by processes of the same
+  user and, unless `/proc` is mounted with `hidepid`, of other users. New logins never do (stdin template, or a
+  password pass-cli generates itself).
+- **Running commands with secrets** (a switch, default on) masks the values in the command's output; a command that
+  prints a value encoded, split or reversed is not caught. The values are in the child's environment, readable by
+  the same user while it runs.
+- **Reading switched on** puts the value into the chat history and sends it to the model provider.
+- The local activity log is best effort; Proton's audit log of the token is the authoritative record.
+
 Known limits: any paired device or proxy user can approve an external action and install a plugin
 (there are no per-device scopes yet); bundled and installed plugins run in the backend process with its
 permissions; packages are not signed (the user decides by source).
@@ -357,6 +401,7 @@ told their limits, and agentbox limits his tools while he works for them. Give t
 | `data/plugins/secrets.json` | Secret plugin settings (write-only in the UI) | `0600` |
 | `data/plugins/oauth.json` | OAuth tokens of plugins with the `oauth` capability (access, refresh, expiry, the account's name); never sent to a client | `0600` |
 | `data/plugins/<id>/` | A plugin's own storage (e.g. the Mails plugin's thread cache, with retention) | `0600`, directory `0700` |
+| `data/plugins/proton-pass/` | pass-cli (`bin/`), its session (`session/`, `home/`), the door's token (`tool-token`) and address (`tools.json`), the activity log (no values), what it set up where (`managed.json`), a hash of the access token (`state.json`) | `0600`, directories `0700` |
 | `data/plugin-packages/` | Installed plugins' code (`<id>/<sha256>/`), `installed.json` (source, version, time), `.staging/` (checked, not yet confirmed; wiped on start) | `0600`, directories `0700` |
 | `data/artifacts/<profile>.db` | The artifact index: paths, kinds, sizes, chat ids and titles, the first 64 KB of text files (search); rebuilt when deleted | `0600`, directory `0700` |
 | `data/system-bot.json` | Ace's state: log, posts, rules, his questions to helpers with context and answers (the latest 100) | `0600` |
@@ -368,7 +413,9 @@ told their limits, and agentbox limits his tools while he works for them. Give t
 
 The backend writes to `$HERMES_HOME` (and to Claude Code's and Codex's config) only through the Skills & MCPs
 library, on your action: one MCP server entry, `skills.disabled`, skill folders; atomically with a `.bak`,
-never `auth.json`, token stores or `.credentials.json` (see [Library](#library-skills-and-mcp-servers)).
+never `auth.json`, token stores or `.credentials.json` (see [Library](#library-skills-and-mcp-servers)). Bundled
+plugins' host parts write their own entries the same way when switched on (Paseo: Hermes profiles; Proton Pass: the
+profiles the owner names and, only with its switch, Claude Code / Codex) and remove exactly those when switched off.
 Backups and moving to a new machine:
 [secrets-and-state.md](secrets-and-state.md).
 

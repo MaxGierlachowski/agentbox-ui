@@ -61,6 +61,7 @@ supersedes it and says so.
 | [0054](0054-paseo-phone-pairing.md) | Settings → Paseo pairs the Paseo phone app: phone access through Paseo's relay, the code on demand, only the owner | Proposed |
 | [0055](0055-connected-boxes.md) | Connected boxes: a question of another box is never an order, Ace answers alone only from what was released | Accepted |
 | [0056](0056-mail-and-password-first.md) | The first screen is mail and password, at Agentbox Cloud or an own server; QR code and link are the side way | Accepted |
+| [0058](0058-proton-pass-plugin.md) | Proton Pass: agents use a vault through Proton's pinned CLI in the backend and fill logins into the browser without seeing them; owner only | Proposed |
 
 ## Adding a record
 

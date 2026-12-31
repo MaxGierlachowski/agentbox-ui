@@ -14,6 +14,12 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   runs in that chat. Skills in the folder `shortcuts` come first. What a command only answers (`/status`, `/usage`)
   stands above the message field. Needs the right to manage Ace on a box with several people.
 - **Fixed:** a message that started a skill shows the command as it was typed, no longer parts of the skill's text.
+- **Proton Pass for agents.** A new plugin (off until the owner switches it on) connects a Proton Pass vault with an
+  access token. Agents search it, save new accounts with generated passwords, change passwords and type logins and
+  one-time codes into the shared browser without seeing them, only on the login's exact website. Reading a secret in
+  plain text is a separate switch, off by default. Every use is in Settings → Proton Pass with the agent's reason.
+  The default profile gets the tools; other profiles and the coding agents only when chosen. Only the owner of the
+  box can connect it. Best with a vault of its own for agents ([ADR 0058](docs/decisions/0058-proton-pass-plugin.md)).
 
 ## 0.37.0 – 2026-12-31
 

@@ -340,7 +340,7 @@ not possible (`prepare()` should refuse them too).
 
 A plugin **shipped with Agentbox** may add to the host itself: agents on the board, usage limits, library
 targets, setup in Hermes. That code runs with the backend's rights, so it is never available to installed
-plugins: `validateManifest` refuses `host`, `host.*` capabilities and `consentNote` in a package, and the core
+plugins: `validateManifest` refuses `host`, `host.*` capabilities, `consentNote` and `ownerOnly` in a package, and the core
 never starts a host part of an installed plugin. The sandbox above is unchanged.
 
 ```json
@@ -363,6 +363,7 @@ backend's configuration as fallback), `secret(key)`, `status(state, message)`, `
 | `agents.register(source)` → unregister | `host.agents` | An **agent source** (`server/src/agent-sources.mjs`, its header lists the members): agents per chat (chips, Doing until nothing is pending), timelines, permissions answered from the inbox, open inbox items, inline thread items, the transcript scan on each poll (`store.toolRefs` with LIKE patterns as bound parameters), follow-up turns on their way (`wake`), image roots, and the subscription accounts its agents run on for Settings → Usage (`subscriptions()`, [features.md, Usage](features.md#usage)). Its id is the plugin id; clients get its `label`. |
 | `source.limits` | `host.limits` | `limitTextOf`, `pool()` / `poolAt()`, `decorate(agent)` (account), `canContinue()`, `continueAgent(id)`, `hermesText(block)`: usage limits of its agents (ADR 0021). Ignored without the capability. |
 | `library.register({ providers })` → unregister | `host.library` | Claude config dirs of the coding agents it runs, as Skills & MCPs targets (`providers()` in the shape of Paseo's `agents.providers`). |
+| `library.targets()` | `host.library` | The coding agents' config dirs (Claude Code, Codex, and what other plugins registered) as library targets, for a host part that writes an MCP server of its own there with `src/library/mcp.mjs` `writeServer` on the owner's opt-in (Proton Pass, [ADR 0058](decisions/0058-proton-pass-plugin.md)). |
 | `routes.alias(method, re, to)` → unregister | `host.agents` | An older path answered as a generic route while the plugin is on (`to(match)` returns the generic path). |
 | `hermes.reloadMcp()` | `host.hermes` | Ask Hermes to load changed MCP servers. Writing Hermes' configs is the plugin's own code (`host.hermes` is the user's consent to it). |
 | `inbox.*`, `notify(ev)`, `cards.changed(ids)`, `sourcesChanged()`, `limitsChanged()`, `rootOf`, `sessionTitle`, `board.attached()/detached(sid)`, `lang()` | with the above | Inbox entries are stored as `source: 'agent'` with the plugin as `provider`; while it is off they are hidden. |
@@ -389,6 +390,32 @@ reference.
 The bundled Paseo plugin (`server/plugins/paseo/`) is the reference: `host/source.mjs` (its agent source),
 `host/hermes-setup.mjs` (per-profile setup with ownership), `host/paseo-setup.mjs` (checks in Paseo).
 
+**Owner only.** A bundled plugin whose manifest says `"ownerOnly": true` is the box owner's alone: `PUT
+/api/plugins/:id` (settings, secrets, switching on), check fixes, section actions and reload answer 409 with
+`code: "owner_only"` unless the request is the owner's (`ownsAccess`, as for sections above). A body that only
+switches it off (`{ "enabled": false }`) is allowed for everyone who may manage plugins. The app keeps such a
+plugin's settings in view (they are how it is connected) and says who may change them.
+
+### Proton Pass ([ADR 0058](decisions/0058-proton-pass-plugin.md))
+
+`server/plugins/proton-pass/` gives agents logins from a Proton Pass vault without handing them the vault:
+
+| File | What it does |
+|---|---|
+| `host/index.mjs` | Start and stop, the checks (pass-cli, signed in, vaults with their role, setup per place), the activity section, a changed or removed token ending the old session. |
+| `host/install.mjs` | pass-cli 2.8.2, pinned by URL and SHA-256 per platform; "Set up" downloads and checks it. |
+| `host/vault.mjs` | pass-cli as a separate program: its own environment and session dir, one login at a time, re-login on expiry, reasons for agent tokens, errors scrubbed (the CLI quotes input). |
+| `host/tool-server.mjs` | The agents' door: `127.0.0.1:<free port>`, its own token (`tool-token`), only `POST /v1/<tool>`; `tools.json` tells callers where it is. |
+| `host/tools.mjs` | What each tool may do (switches, reasons, the browser lock), the activity log entries. |
+| `host/fill.mjs`, `host/origins.mjs` | Filling over the DevTools protocol: exact origin, https (http on loopback), checked three times, isolated world, native setter and events, top frame only. |
+| `host/mcp.mjs` | The stdio MCP server Hermes (or a coding agent) starts; holds no token of Proton's. `pass_reveal` is listed only while reading is allowed. |
+| `host/run.mjs` | `run.mjs --reason … --env NAME=pass://vault/item/field -- command`: values into the child's environment, output masked. |
+| `host/setup.mjs` | The MCP entry and the skill in the chosen Hermes profiles and, on opt-in, the coding agents' configs; ownership like Paseo's setup. |
+| `skills/proton-pass/SKILL.md` | How agents use it. |
+
+Its tests run against a fake pass-cli (`server/test/fixtures/fake-pass-cli.mjs`, modelled on 2.8.2) and, for
+filling, a headless Chromium of the test's own (`server/test/proton-pass-*.test.mjs`).
+
 ### Tests
 
 - `server/test/plugins.test.mjs`: the host over HTTP with the example plugin, and the core with
@@ -405,6 +432,8 @@ The bundled Paseo plugin (`server/plugins/paseo/`) is the reference: `host/sourc
   (the Paseo plugin on a real backend: off loads nothing of it, on / off at runtime),
   `server/test/paseo-hermes-setup.test.mjs` (its Hermes setup against a fake Hermes home) and
   `app/e2e/paseo-plugin.spec.ts`.
+- `server/test/proton-pass-*.test.mjs`: the Proton Pass plugin (vault, tools and door, filling in a headless
+  Chromium, setup and undo, the real backend end to end) against a fake pass-cli.
 - `server/test/plane.test.mjs` and `app/e2e/plane.spec.ts`: the Plane plugin against its fake Plane
   (`demo.mjs`'s `createFakePlane`), on the server and in the clients.
 
@@ -423,7 +452,10 @@ answers the plugin's calls to those hosts (Plane's fake instance on `plane.examp
 timelines, open, items, libraryTargets }`), which `app/src/lib/demo.ts` merges into the chats, threads, inbox
 and Skills & MCPs while the plugin runs and takes out again when it is switched off (live, like the backend's
 `session`, `agents`, `inbox` and `library` events); `checks({ L })` are the building blocks on its settings
-page (`PluginInfo.checks`; a check's action flips it to ok). Paseo is off by default, as on a backend:
+page (`PluginInfo.checks`; a check's action flips it to ok), `checks({ L, secret })`, `sections({ secret })` and
+`status({ L, secret })` also work without an agent source (Proton Pass: `/demo?proton-pass=on` connected,
+`/demo?proton-pass=setup` switched on without a token; a variant with `enabled: true` switches the plugin on).
+Paseo is off by default, as on a backend:
 `/demo?paseo=on` or Settings → Plugins switches it on. Open it with `/demo?tab=plugin:<id>` (and `&open=<item>` for a detail);
 `/demo?plugins=off` is the demo without plugins (`/demo?plugins=off&paseo=on`: with Paseo as the only one). Fictional data only (`@example.com`). Installing is
 simulated in the demo: any ZIP or https URL stages the fictional plugin *Lesezeichen* (a second install is
