@@ -7,8 +7,19 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-**Backend changed.** An older backend has no menu; what is typed goes out as before. Ace's two models need this backend too.
+- Car mode enlarges the web app. Dictate and review a new chat before sending.
+- Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
+  under Settings → General → Voice. Car mode has a larger Read aloud button.
+- Settings → General → Voice lets you use the transcription service configured in Hermes
+  for every dictation. The device or browser still goes first by default.
 
+## 0.38.0 – 2026-12-31
+
+**Backend changed.** An older backend has no menu; what is typed goes out as before. Ace's two models need this backend too,
+and on a box agentbox v0.1.0-rc.22, which no longer overwrites the model in the background.
+
+- **Cards from Paseo workspaces.** An existing Paseo workspace can be turned into a linked card draft.
+- **Choices from scripts.** A script can offer up to three answers on a post of Ace and read the decision.
 - **Skills and commands behind "/".** Typing `/` in a chat lists the skills and commands this chat can run, each with a
   short description, and filters while you type. A picked entry takes further words (`/wrap-up only the open tasks`) and
   runs in that chat. Skills in the folder `shortcuts` come first. What a command only answers (`/status`, `/usage`)
@@ -19,11 +30,6 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 - **Fixed:** a message that started a skill shows the command as it was typed, no longer parts of the skill's text.
 - **Fixed:** on a phone, Settings → Ace → Datenquellen no longer runs off the right edge: the choice *Aus | Nur lesen* moves
   below the buttons when they do not fit. Long labels of such choices take two lines instead of overflowing.
-- Car mode enlarges the web app. Dictate and review a new chat before sending.
-- Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
-  under Settings → General → Voice. Car mode has a larger Read aloud button.
-- Settings → General → Voice lets you use the transcription service configured in Hermes
-  for every dictation. The device or browser still goes first by default.
 
 ## 0.37.0 – 2026-12-31
 
