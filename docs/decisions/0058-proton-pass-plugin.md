@@ -55,7 +55,10 @@ downloaded and its hash checked, never run against an account):
 5. **Tools.** `pass_status`, `pass_search` (metadata only), `pass_create_login` (a generated password by default),
    `pass_update_login` (a new generated or given password; websites cannot be changed), `pass_browser_tabs`,
    `pass_fill_login`, `pass_fill_totp`, and `pass_reveal` only while the owner switched reading on (default off; the
-   tool is not even listed while off). No delete tool. Every tool that touches a secret needs a `reason`, passed to
+   tool is not even listed while off). Reading off means that no tool returns a value into the chat, not that agents
+   cannot get at values: an agent with a terminal can, through the command wrapper (point 7, which may write a value
+   to a file or print it encoded) or by calling the door's `resolve` itself with the tool token, while running commands
+   is allowed (default on), and through the session files in any case (see Consequences). No delete tool. Every tool that touches a secret needs a `reason`, passed to
    Proton and kept in the local activity log (time, caller, action, item title, reason, origin; never a value),
    shown to the owner in Settings → Proton Pass. Writing has a switch of its own (default on).
 6. **Filling** (`host/fill.mjs`) goes over the DevTools protocol of the shared Chrome (a loopback-only setting,

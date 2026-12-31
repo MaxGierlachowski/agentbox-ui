@@ -314,7 +314,8 @@ access token grants. What it does:
   there, and the door's token does not work on the main port. The MCP server agents start holds neither Proton's
   token nor a session.
 - Values do not come back from the tools: search answers metadata, create and update answer ids, filling answers
-  which fields took a value. Reading in plain text is a switch, off by default (the tool is not listed while off).
+  which fields took a value. Reading in plain text is a switch, off by default (the tool is not listed while off);
+  off means only that no tool returns a value into the chat (see below for what an agent with a terminal can still do).
   Every tool that touches a secret needs a reason, sent to Proton and kept in a local activity log (no values) that
   only the owner sees. Errors of pass-cli, which can quote input, are reduced to a fixed text; the log gets the first
   lines with every value of that call, and anything that looks like a token, replaced. No delete tool.
@@ -329,7 +330,11 @@ What it does **not** protect, said plainly:
 
 - **The vault granted to the token is the real boundary.** Agents run as the same Unix user as the backend. An agent
   with a terminal can in principle read the plugin's data dir (the pass-cli session, the door's token), call the door
-  itself, or read a filled field back from the page with its own browser tools. The controls above keep values out of
+  itself, or read a filled field back from the page with its own browser tools. Switching reading off does not change
+  that: while running commands with secrets is allowed (default on), the door's `resolve` tool hands values to
+  whoever holds the tool token, the wrapper is meant for exactly that, and a command it starts can write a value to a
+  file or print it base64-encoded, which the masking does not catch. Switch running commands off as well if agents
+  should only fill; the session files stay reachable either way. The controls above keep values out of
   chats, logs, answers and the model provider by default; they do not stop an agent (or a prompt injection driving
   one) that sets out to get them. Give the token **a vault of its own for agents**, with only what they need, the
   role viewer where they need not write, and revoke the token in Proton Pass if in doubt.
