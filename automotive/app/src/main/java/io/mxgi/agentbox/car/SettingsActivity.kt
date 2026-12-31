@@ -201,14 +201,15 @@ private fun QrScreen(active: Boolean, onOther: () -> Unit, onCancel: (() -> Unit
   }
   // Side by side on a wide screen, the code above the words on a narrow (portrait) one.
   BoxWithConstraints(Modifier.fillMaxSize()) {
-    if (maxWidth >= 1100.dp) {
+    val room = maxWidth
+    if (room >= 1100.dp) {
       Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(56.dp), verticalAlignment = Alignment.CenterVertically) {
         qr(440.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(24.dp)) { words() }
       }
     } else {
       Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-        qr(minOf(maxWidth, 440.dp))
+        qr(minOf(room, 440.dp))
         words()
       }
     }
