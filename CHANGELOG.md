@@ -5,10 +5,13 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.38.0 – 2026-12-31
 
-**Backend changed.** An older backend has no menu; what is typed goes out as before. Ace's two models need this backend too.
+**Backend changed.** An older backend has no menu; what is typed goes out as before. Ace's two models need this backend too,
+and on a box agentbox v0.1.0-rc.22, which no longer overwrites the model in the background.
 
+- **Cards from Paseo workspaces.** An existing Paseo workspace can be turned into a linked card draft.
+- **Choices from scripts.** A script can offer up to three answers on a post of Ace and read the decision.
 - **Skills and commands behind "/".** Typing `/` in a chat lists the skills and commands this chat can run, each with a
   short description, and filters while you type. A picked entry takes further words (`/wrap-up only the open tasks`) and
   runs in that chat. Skills in the folder `shortcuts` come first. What a command only answers (`/status`, `/usage`)
