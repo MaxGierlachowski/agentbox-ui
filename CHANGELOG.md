@@ -5,6 +5,14 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.** Needs the next agentbox release (`ai/setConnectionTrust`); on an older box the switch is not shown.
+
+- **Private connections without asking.** Under Skills & MCPs → MCP servers the owner can switch *Ohne Rückfrage* on for one
+  private claude.ai connection. The coding agents then use it without asking first, also to change or delete something
+  there; every other connection, and any added later, still asks. It counts at once, also for agents already running.
+
 ## 0.38.0 – 2026-12-31
 
 **Backend changed.** An older backend has no menu; what is typed goes out as before. Ace's two models need this backend too,
