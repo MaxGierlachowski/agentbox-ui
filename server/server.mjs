@@ -36,6 +36,9 @@ import { ACTOR_HEADER, MISSING_RIGHT, MISSING_RIGHT_STATUS, MISSING_RIGHT_TEXT, 
 import { EVENTS, RULES, isCommand, routeOf, seesPlace, verdict } from './src/access.mjs';
 import { People } from './src/people.mjs';
 import { CardPeople } from './src/card-people.mjs';
+import { Boxes } from './src/boxes/index.mjs';
+import { createAce, wakesOf } from './src/boxes/ace.mjs';
+import { handleBoxes } from './src/boxes/routes.mjs';
 import { extractUpdates, splitContext, stripUpdates, wrapContext } from '../shared/item-chat.ts';
 import { ArtifactIndex, KINDS as ARTIFACT_KINDS, deliveredFiles, toolFiles } from './src/artifacts.mjs';
 import { Inbox } from './src/inbox.mjs';
@@ -74,6 +77,7 @@ import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError 
 import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
 import { AceSuggestions } from './src/ace-suggestions.mjs';
 import { boxReader } from './src/box-read.mjs';
+import { boxHelpers } from './src/boxes/helpers.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
 import { relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
@@ -335,7 +339,7 @@ const byAutomation = () => (people ? { kind: 'automation', id: null, name: 'Agen
 function noteOf(who) {
   if (!who || (who.role === 'owner' && !people.several())) return '';
   const names = who.projects?.map((id) => (id === DEFAULT_PROJECT ? 'Default' : projects.get(id)?.name)).filter(Boolean);
-  return limitsText(who.rights, names || null);
+  return limitsText(who.rights, names || null, { boxes: cfg.boxes });
 }
 const namesWriter = (who) => !!who && (who.role !== 'owner' || people.several());
 
@@ -377,11 +381,14 @@ function eventFor(personId, event, data) {
     case 'places': return placesView(who);
     case 'artifacts': return { ...data, ids: data.ids.filter((id) => sees(who, id)) };
     case 'inbox': return inboxView(who);
+    case 'boxes': return boxes.event(who, data);
     case 'inbox-item': return concerns(who, data) ? itemFor(who, data) : undefined;
     case 'board-archive': return { count: archives.count(board, only(who)) };
     default: return undefined;
   }
 }
+
+let boxes = null; // the questions of connected boxes, null while that is switched off
 
 // ---------- live state from gateway events ----------
 const live = new Map(); // sessionId -> { running, activity, prompts: Map<prompt_id, prompt>, generation, at }
@@ -602,6 +609,7 @@ function toCard(row) {
   const ac = agentColumn({ autoColumn, column, overridden: !!overridden, pending: pending.length, system: SYSTEM_SOURCES.has(row.source), agents, limit, wake, t });
   column = ac.column;
   const agentNote = ac.note;
+  const asks = boxes?.asksOf(row.id);
   let activity = '';
   if (pending.length) {
     const p = pending[0];
@@ -650,6 +658,7 @@ function toCard(row) {
     ...(artifacts.countFor(row.id) ? { artifacts: artifacts.countFor(row.id) } : {}),
     ...placeFields(row.id, row.cwd),
     ...cardPeople.of(row.id),
+    ...(asks ? { asks } : {}),
   };
 }
 
@@ -778,7 +787,7 @@ function cardById(id) {
 // How this backend gets updates: agentbox runs it behind its proxy, a git checkout updates with
 // `agentbox-ui update` (ADR 0039), anything else (tarball, desktop app) through its installer.
 const install = cfg.auth === 'proxy' ? 'agentbox' : isGitCheckout(ROOT) ? 'git' : 'other';
-const sse = new LiveStream({ build: cfg.ui ? buildReader(WEB_DIST) : () => null, about: { version: installedVersion(PKG), install, ...(cfg.boxes && { boxes: true }) } });
+const sse = new LiveStream({ build: cfg.ui ? buildReader(WEB_DIST) : () => null, about: { version: installedVersion(PKG), install, ...(cfg.boxes && { boxes: true, ...(cfg.boxesSelf && { boxesSelf: true }) }) } });
 function broadcast(event, data) { sse.broadcast(event, data, (person, d) => eventFor(person, event, d)); }
 // A board card as `session`; a Chat-tab session as `quick`, with its thread line, never on the board (ADR 0022).
 // An item's own chat (ADR 0046) as `item-chat`: only the item's detail shows it (clients that do not know the event ignore it).
@@ -835,7 +844,7 @@ gateway.on('event', (ev) => {
   if (ev.type === 'sessions.changed') { poll(); return; }
   if (!id) return;
   // A hidden helper of the system bot (ADR 0043): its approvals reach the user, nothing else of it shows anywhere.
-  if (consults?.owns(id)) { consultGatewayEvent(id, ev); return; }
+  if (consults?.owns(id) && !botWaiters.has(id)) { consultGatewayEvent(id, ev); return; }
   // The system bot's own runs: never a card, never in the inbox; their reply goes to the bot (ADR 0032).
   if (systemBot?.isOwn(id) || botWaiters.has(id)) { botGatewayEvent(id, ev); return; }
   const lv = getLive(id);
@@ -1704,7 +1713,7 @@ const seesItem = (who) => (who ? (x) => inboxVisible(x) && concerns(who, x) : in
 // The board tools (chats, Ace) do not see items' own chats (ADR 0046) nor who signed in where; the user does.
 const toolSees = (x) => inboxVisible(x) && !x.itemChat && x.kind !== 'signin';
 const unreadFor = (who) => (who ? inbox.list({ limit: Infinity, visible: seesItem(who) }).filter((x) => !people.isRead(who, x)).length : inbox.unread(inboxVisible));
-const inboxView = (who) => ({ open: openItems(who), unread: unreadFor(who), agentSources: agentSources.infos() });
+const inboxView = (who) => ({ open: openItems(who), unread: unreadFor(who), agentSources: agentSources.infos(), ...(boxes && who ? { boxes: boxes.inbox(who) } : {}) });
 
 function openItems(who = null) {
   if (who) return openItems().filter((x) => concerns(who, x)).map((x) => ({ ...x, ...cardPeople.of(x.sessionId) }));
@@ -1721,7 +1730,7 @@ function openItems(who = null) {
   out.push(...agentSources.openItems());
   return out.sort((a, b) => b.at - a.at);
 }
-const badgeCount = (who = null) => openItems(who).length + unreadFor(who);
+const badgeCount = (who = null) => openItems(who).length + unreadFor(who) + (boxes && who ? boxes.count(who) : 0);
 let inboxTimer = null;
 function pushInbox() {
   clearTimeout(inboxTimer);
@@ -1738,6 +1747,27 @@ function notify({ about = { right: 'box.manage' }, ...ev }) {
     return who && concerns(who, about) ? { ...e, badge: badgeCount(who) } : null;
   };
   push.notify(people ? ev : { ...ev, badge: badgeCount() }, people ? { evFor } : {}).catch((err) => console.warn('push', err.message));
+}
+
+// ---------- connected boxes (ADR 0055, src/boxes/) ----------
+/** agentbox on this machine: with our secret, and without X-Agentbox-Via it is no request of a person. */
+const callBox = (route, body) => fetch(`${cfg.boxUrl}/api/internal/${route}`, {
+  method: body ? 'POST' : 'GET', headers: { 'X-Agentbox-Proxy-Secret': cfg.proxySecret, 'Content-Type': 'application/json' },
+  ...(body ? { body: JSON.stringify(body) } : {}), signal: AbortSignal.timeout(10000),
+});
+boxes = cfg.boxes ? new Boxes({
+  dir: cfg.dataDir, people, sees, notify, aceName: () => settings.systemBot.name,
+  titleOf: (id) => cardById(id)?.title ?? null,
+  send: async (message) => (await callBox('boxes/send', message)).status,
+  changed: ({ question, card }) => { broadcast('boxes', { question }); pushInbox(); if (card) pushCard(card); },
+}) : null;
+/** The connections as agentbox knows them; it also sends every change. */
+async function readBoxes() {
+  try {
+    const answer = await callBox('boxes');
+    if (!answer.ok) throw new Error(`agentbox answered ${answer.status}`);
+    boxes.news({ connections: (await answer.json()).connections });
+  } catch { setTimeout(readBoxes, 5000).unref(); }
 }
 
 // Automations (cron runs, webhook runs, POST /api/notify): one push per entry, under the switch of its
@@ -1931,7 +1961,7 @@ function observeCard(card) {
     columnSeen.set(card.id, card.column);
     if (prevCol && prevCol !== card.column) publishColumn(card, prevCol);
   }
-  const busy = card.running || card.pending.length > 0 || agentsBusy(card.agents) || !!card.limit;
+  const busy = card.running || card.pending.length > 0 || agentsBusy(card.agents) || !!card.limit || !!card.asks;
   const was = busyState.get(card.id);
   busyState.set(card.id, busy);
   if (!was || busy) return;
@@ -2097,9 +2127,9 @@ async function botJudge(prompt, what = 'rule check') {
 }
 
 /** Waits for the final reply of the bot's session `id` (null on timeout or error). */
-function botReply(id) {
+function botReply(id, ms = BOT_RUN_TIMEOUT) {
   return new Promise((resolve) => {
-    const timer = setTimeout(() => { botWaiters.delete(id); resolve(null); }, BOT_RUN_TIMEOUT);
+    const timer = setTimeout(() => { botWaiters.delete(id); resolve(null); }, ms);
     timer.unref?.();
     botWaiters.set(id, { text: '', resolve: (v) => { clearTimeout(timer); botWaiters.delete(id); resolve(v); } });
   });
@@ -2128,7 +2158,7 @@ async function botTalk({ sessionId, prompt, transcript, about, title, model, pro
   const name = settings.systemBot.name;
   const history = sessionId ? (helper ? transcript : transcript.slice(0, -1)).map((m) => `${m.role === 'bot' ? name : 'User'}: ${m.text}`).join('\n\n') : '';
   const text = sessionId
-    ? buildConversationPrompt({ name, autonomy: settings.systemBot.autonomy, post: about.post, context: { ...about.context, conversationSoFar: clip(history, 6000) }, rules: systemBot.data.rules, text: helper ? prompt : transcript.at(-1)?.text, helper, sources: botSources(), helpers: helperRecipients(), projects: botProjects() })
+    ? buildConversationPrompt({ name, autonomy: settings.systemBot.autonomy, post: about.post, context: { ...about.context, conversationSoFar: clip(history, 6000) }, rules: systemBot.data.rules, text: helper ? prompt : transcript.at(-1)?.text, helper, sources: botSources(), helpers: helperRecipients(), boxes: liveBoxes(), projects: botProjects() })
     : prompt;
   const reply = botReply(id);
   try { await gateway.submit(id, { text }); } catch (err) { botWaiters.get(id)?.resolve(null); throw err; }
@@ -2281,12 +2311,71 @@ const consultIo = {
   },
 };
 
+// ---------- Ace and connected boxes (ADR 0055, src/boxes/ace.mjs) ----------
+const boxesProfile = botProfileName(PROFILE, 'boxes');
+const boxHelp = boxHelpers({
+  gateway,
+  root: hermesRoot(HERMES_HOME),
+  served: { name: PROFILE, home: HERMES_HOME },
+  solo: { name: boxesProfile, home: path.join(hermesRoot(HERMES_HOME), 'profiles', boxesProfile) },
+  consult: consultIo,
+  adopt: (id, profile) => consults.adopt(id, profile),
+  name: () => settings.systemBot.name,
+  ask: async (id, text, ms) => {
+    const reply = botReply(id, ms);
+    try { await gateway.submit(id, { text }); } catch (err) { botWaiters.get(id)?.resolve(null); throw err; }
+    return reply;
+  },
+});
+const liveBoxes = () => (boxes?.list() || []).filter((b) => b.state === 'active');
+const personsOf = (ids) => ids.map((id) => people.active(id));
+const aceDeps = {
+  name: () => settings.systemBot.name,
+  autonomy: () => settings.systemBot.autonomy,
+  get alone() { return cfg.boxesSelf && settings.systemBot.enabled; },
+  host: os.hostname(),
+  log: (line) => console.warn(line),
+  ready: async () => settings.systemBot.enabled && gateway.whenConnected(180e3),
+  connected: () => gateway.connected,
+  solo: boxHelp.solo,
+  // Switched off he looks at nothing: the question goes to its person without a suggestion.
+  reader: async (prompt) => (settings.systemBot.enabled ? boxHelp.reader(prompt) : null),
+  asking: askingPeople,
+  may: (ids) => personsOf(ids).every((who) => who && can(who, 'cards.write')),
+  readsAll: (ids) => personsOf(ids).every((who) => who && can(who, 'cards.all')),
+  acted: (runs) => systemBot.data.actions.some((a) => runs.includes(a.runId)),
+  /** A card that can go on, and that all of `ids` see. */
+  card: (id, ids = []) => {
+    const card = isBotPost(id) || String(id).startsWith('draft:') ? null : cardById(id);
+    if (!card || card.archivedAt || board.data.overrides[card.id]?.column === 'done') return null;
+    return personsOf(ids).every((who) => who && sees(who, card.id)) ? { id: card.id, title: card.title } : null;
+  },
+  runningChats: () => [...live].filter(([id, lv]) => lv.running && !systemBot.isOwn(id)).map(([id]) => id),
+  // The last thing written there: a message of the user, or a note of ours, another box or Ace.
+  turnOf: (id) => {
+    const last = threadMessages(id).findLast((m) => m.role === 'user' || m.role === 'event');
+    const byAce = botSent.get(id) && last?.ts * 1000 >= botSent.get(id);
+    return { people: [...(turns.get(id) || [cardPeople.lastWriter(id)])].filter(Boolean), byUser: last?.role === 'user' && !byAce };
+  },
+  wakeCard: async (id, text, ids) => {
+    const lv = getLive(id);
+    const busy = sessionRunning(id);
+    await gateway.submit(id, { text });
+    cardPeople.sentFor(id, ids);
+    turns.set(id, new Set([...(busy ? turns.get(id) || [cardPeople.lastWriter(id)] : []), ...ids]));
+    if (!busy) Object.assign(lv, { running: true, activity: t('started') });
+    lv.at = Date.now();
+    pushCard(id);
+  },
+  wakeBot: (q) => systemBot.wake({ id: `box-${q.id}-${q.state}`, type: 'box.answer', kind: 'consult', source: 'box', key: `consult:box:${q.id}`, consultId: `box:${q.id}`, cardId: null, title: clip(q.text, 120), text: q.state, actor: null, at: Date.now() }),
+};
+
 /** What a run sees: the card (column, override, agents, the last messages) and a signature of its state. */
 async function botContext(key, evs) {
   const cardId = evs.map((e) => e.cardId).find(Boolean);
   const context = { profile: PROFILE, now: new Date().toISOString() };
   const consultId = evs.map((e) => e.consultId).find(Boolean);
-  if (consultId) context.consult = consults.context(consultId);
+  if (consultId) context.consult = systemBot.consultsOf().context(consultId);
   let sig;
   let title;
   if (cardId && !isBotPost(cardId)) {
@@ -2493,8 +2582,9 @@ systemBot = new SystemBot(cfg.dataDir, {
   sources: () => botSources(),
   fresh: ({ cardId, since, keepDone }) => botResolved(cardId, since, { keepDone }),
   judgeRule: (prompt) => botJudge(prompt),
-  consults: () => consults,
+  consults: () => (boxes ? wakesOf(() => consults, boxes.ace) : consults),
   helpers: () => helperRecipients(),
+  boxes: () => liveBoxes(),
   projects: () => botProjects(),
   withdraw: (postId, reason) => botWithdrawPost(postId, reason),
   // Runs paused after gateway refusals in a row: one inbox entry per streak (the note is in Settings → Ace).
@@ -2528,6 +2618,7 @@ if (install === 'agentbox') {
 }
 consults = new Consults(systemBot, consultIo);
 consults.restore();
+if (boxes) boxes.ace = createAce(boxes.forAce(), aceDeps);
 let consultsStarted = false;
 gateway.on('status', (up) => {
   if (!up) return;
@@ -3302,6 +3393,7 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(204);
         return res.end();
       }
+      if (p === '/api/internal/boxes' && req.method === 'POST') return send(res, 200, boxes.news(await readJson(req)));
       if (p !== '/api/internal/members' || req.method !== 'POST') return send(res, 404, { error: 'not found' });
       const { people: changed } = await readJson(req);
       if (!Array.isArray(changed) || !changed.every((x) => typeof x?.id === 'string')) return send(res, 400, { error: 'people: a list of { id, gone }' });
@@ -3309,7 +3401,8 @@ const server = http.createServer(async (req, res) => {
         people.changed(x);
         if (x.gone) push?.removeHolder(x.id);
       }
-      sse.end(changed.map((x) => x.id));
+      boxes?.peopleChanged();
+      sse.end(changed);
       res.writeHead(204);
       return res.end();
     }
@@ -3368,7 +3461,7 @@ const server = http.createServer(async (req, res) => {
     // The tools' tokens (chats and the system bot) never count as a person at the board.
     const toolToken = auth.via === 'mcp' || auth.via === BOT_ACTOR;
     // Who is asking, for the MCP server's tool list: the bot gets its Hermes administration tools too.
-    if (p === '/api/mcp/info' && req.method === 'GET') return send(res, 200, { bot: auth.via === BOT_ACTOR, profile: PROFILE });
+    if (p === '/api/mcp/info' && req.method === 'GET') return send(res, 200, { bot: auth.via === BOT_ACTOR, profile: PROFILE, boxes: cfg.boxes });
     // ---- Ace asks a hidden helper (ADR 0043): his token only; autonomy was checked above, limits are in ask() ----
     if (p === '/api/consults') {
       if (auth.via !== BOT_ACTOR) return send(res, 403, { error: 'only the system bot asks helpers' });
@@ -3395,6 +3488,12 @@ const server = http.createServer(async (req, res) => {
     if (toolToken && /^\/api\/plugins\/[^/]+\/items\/[^/]+\/chat$/.test(p)) return send(res, 403, { error: 'an item\'s chat is written to from its item, by people' });
     if (p === '/api/plugins' && who && !allows(who, { any: ['plugins.use', 'apps.manage'] })) return send(res, 200, { plugins: [], viewVersion: 1, enabled: false });
     if (p === '/api/plugins' || p.startsWith('/api/plugins/')) return asker.run(who, () => plugins.http(req, res, { url, path: p, actor, owner: ownsAccess(auth, foreignOrigin(req, auth)), send }));
+
+    // ---- connected boxes (ADR 0055) ----
+    if (p === '/api/boxes' || p.startsWith('/api/boxes/')) {
+      const run = toolToken ? { bot: auth.via === BOT_ACTOR, running: auth.via === BOT_ACTOR ? systemBot.running : null } : null;
+      return await handleBoxes(boxes, { req, res, p, url, who, run, send, readJson });
+    }
 
     // ---- what a person wants to hear about: their own cards, or all of them (ADR 0053) ----
     if (p === '/api/people/prefs') {
@@ -4434,6 +4533,7 @@ server.listen(PORT, HOST, () => {
   artifacts.start();
   // Snoozes that fell due while the backend was down end now; then one timer for the next (ADR 0026).
   snoozes.start();
+  if (boxes) { boxes.start(); readBoxes(); }
   if (library) { library.on('change', (d) => broadcast('library', d)); library.start(); }
   plugins.startAll().catch((err) => console.error('plugins', err));
   // Labels (ADR 0038): links of cards that are gone, and the delegation backend for bot labels.

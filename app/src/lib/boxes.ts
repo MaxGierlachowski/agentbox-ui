@@ -48,6 +48,7 @@ const send = <T>(path: string, json: object, method = 'POST') => api<T>(path, { 
 export const boxChats = {
   list: () => api<{ boxes: ConnectedBox[] }>('/api/boxes').then((r) => r.boxes),
   questions: (box: string, before?: number) => api<BoxQuestions>(`${at(box)}/questions${before ? `?before=${before}` : ''}`),
+  ofCard: (card: string) => api<{ questions: BoxQuestion[] }>(`/api/boxes/questions?card=${encodeURIComponent(card)}`).then((r) => r.questions),
   question: (id: string) => api<{ question: BoxQuestion }>(question(id)).then((r) => r.question),
   ask: (box: string, ask: AskBox) => send<{ question: BoxQuestion }>(`${at(box)}/questions`, ask).then((r) => r.question),
   write: (id: string, text: string) => send<{ question: BoxQuestion }>(`${question(id)}/messages`, { text }).then((r) => r.question),
@@ -60,15 +61,29 @@ export const boxChats = {
 }
 
 export type BoxTone = 'info' | 'warning' | 'success' | 'neutral'
-/** Where a question is, in two or three words. `person`: who is in charge over there. */
-export function questionState(q: Pick<BoxQuestion, 'state' | 'direction' | 'waitsFor' | 'disconnected'>, box: { name: string; person: string | null }): { text: string; tone: BoxTone } {
+/** Where a question is, in two or three words. `person`: who is in charge over there, `contact`: here. */
+export function questionState(q: Pick<BoxQuestion, 'state' | 'direction' | 'waitsFor' | 'disconnected' | 'forMe'>, box: { name: string; person: string | null; contact?: { name: string } | null }): { text: string; tone: BoxTone } {
   if (q.state === 'answered') return { text: t('Beantwortet@@box'), tone: 'success' }
   if (q.state === 'declined') return { text: t('Abgelehnt@@box'), tone: 'neutral' }
   if (q.state === 'expired') return { text: t('Abgelaufen@@box'), tone: 'neutral' }
   if (q.state === 'cancelled') return { text: q.disconnected ? t('Beendet@@box') : t('Zurückgezogen@@box'), tone: 'neutral' }
   if (q.state === 'working') return { text: t('Ace prüft'), tone: 'info' }
-  if (q.waitsFor === 'here') return { text: t('Wartet auf dich@@box'), tone: 'warning' }
+  if (q.forMe) return { text: t('Wartet auf dich@@box'), tone: 'warning' }
+  if (q.waitsFor === 'here') return { text: q.direction === 'in' && box.contact ? t('Wartet auf {name}', { name: box.contact.name }) : t('Wartet auf eine Antwort@@box'), tone: 'warning' }
   return { text: t('Wartet auf {name}', { name: box.person ?? box.name }), tone: 'warning' }
+}
+
+/** Texts around what is released. `self`: Ace answers alone from it (`useStore((s) => s.boxesSelf)`), else he only suggests. */
+export function releaseTexts(self: boolean) {
+  return self
+    ? {
+        title: t('Was Ace selbst beantworten darf'), hint: t('Alles andere kommt zuerst zu dir. Entscheidungen immer.'), option: t('Ace darf das künftig selbst beantworten'),
+        released: t('Freigegeben. Ace darf das jetzt selbst beantworten.'), takenBack: t('Zurückgenommen. Ace fragt dich wieder.'), sent: t('Gesendet. Nächstes Mal antwortet Ace selbst.'),
+      }
+    : {
+        title: t('Was Ace für Vorschläge nutzt'), hint: t('Jede Antwort kommt zuerst zu dir.'), option: t('Ace darf das künftig für Vorschläge nutzen'),
+        released: t('Freigegeben. Ace nutzt das für seine Vorschläge.'), takenBack: t('Zurückgenommen.'), sent: t('Gesendet. Ace nutzt das für seine nächsten Vorschläge.'),
+      }
 }
 
 /** Why connecting or asking did not work (`code` of the error), as a sentence with what to do next. */

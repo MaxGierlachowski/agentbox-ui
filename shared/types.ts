@@ -1,4 +1,5 @@
 import type { CardPeople } from './rights.ts'
+import type { QuestionState } from './peer.ts'
 
 export type Column = 'new' | 'doing' | 'waiting' | 'done'
 export const COLUMNS: { id: Column; label: string }[] = [
@@ -310,7 +311,7 @@ export type ThreadMessage = {
   /** Local files this message mentions that may be opened (file chips in the text, tool output). */
   files?: FileInfo[]
   /** source 'system-bot': a message of the system bot (title = its name), with what it did in that turn. */
-  event?: { source: string; route?: string; title: string; actions?: BotAction[]; agents?: AgentNotice[] }
+  event?: { source: string; route?: string; title: string; actions?: BotAction[]; agents?: AgentNotice[]; box?: BoxNotice }
   meta?: { kind: 'reply' | 'origin' | 'label' | 'author'; text: string }[]
   steer?: boolean
   threadContext?: string
@@ -320,6 +321,9 @@ export type ThreadMessage = {
   // An agent started / messaged at this point of the chat (role 'agent'); live state comes from the session's agent chips.
   agent?: { action: 'create' | 'message' | 'archive' | 'permission'; ref: string; agentId: string | null; title?: string | null; account?: string | null; text?: string; provider?: AgentProvider; providerLabel?: string; kind?: string | null }
 }
+
+/** What came of a question to a connected box, in the card that asked (server/src/boxes/ace.mjs). */
+export type BoxNotice = { name: string; from: string; state: QuestionState; decision?: 'yes' | 'no' }
 
 export type RemoteState = {
   mode: string

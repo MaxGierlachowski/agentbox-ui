@@ -5,12 +5,13 @@
 //   #/inbox/<session>        the inbox and the chat (an approval or a question of that chat)
 //   #/inbox/item/<entry id>  the inbox at that entry, expanded (an automation without a chat)
 //   #/inbox, #/board         the tab
+//   #/boxes/<connection>/<question>  a question of a connected box in its chat (ADR 0055)
 //   #/plugin:<id>            a plugin's tab; #/plugin:<id>/<item> one of its items (detail)
 // `item/` is checked before the session: an entry id never ends up opened as a chat.
 // No runtime imports: node --test runs this file as it is (app/test/notify-target.test.ts).
 import type { InboxItem } from '@shared/types'
 
-export type NotifyTarget = { tab: 'board' | 'chat' | 'inbox' | `plugin:${string}`; sessionId: string | null; itemId: string | null; pluginItem?: string | null }
+export type NotifyTarget = { tab: 'board' | 'chat' | 'inbox' | `plugin:${string}`; sessionId: string | null; itemId: string | null; pluginItem?: string | null; box?: { id: string; question: string | null } }
 
 const decode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 
@@ -22,6 +23,8 @@ export function parseTarget(url: string | null | undefined): NotifyTarget | null
   const route = url.slice(at + 2).split('?')[0]
   const pm = route.match(/^(plugin:[a-z][a-z0-9-]{0,39}(?:\.[a-z][a-z0-9-]{0,39})?)(?:\/(.*))?$/)
   if (pm) return { tab: pm[1] as `plugin:${string}`, sessionId: null, itemId: null, pluginItem: pm[2] ? decode(pm[2]) || null : null }
+  const bm = route.match(/^boxes\/([^/]+)(?:\/(.+))?$/)
+  if (bm) return { tab: 'chat', sessionId: null, itemId: null, box: { id: decode(bm[1]), question: bm[2] ? decode(bm[2]) : null } }
   const m = route.match(/^(board|chat|inbox)(?:\/(.*))?$/)
   if (!m) return null
   const tab = m[1] as NotifyTarget['tab']
@@ -41,3 +44,6 @@ export function targetUrl(item: Pick<InboxItem, 'id' | 'kind' | 'sessionId'> & P
   if (item.sessionId) return `#/${REQUESTS.has(item.kind) ? 'inbox' : item.quick ? 'chat' : 'board'}/${encodeURIComponent(item.sessionId)}`
   return item.kind === 'automation' || item.kind === 'signin' ? `#/inbox/item/${encodeURIComponent(item.id)}` : '#/inbox'
 }
+
+/** The route of a question of a connected box, the same the backend puts into its pushes. */
+export const questionUrl = (box: string, question: string) => `#/boxes/${encodeURIComponent(box)}/${encodeURIComponent(question)}`

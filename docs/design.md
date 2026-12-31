@@ -90,7 +90,7 @@ with a light and a dark theme.
   alternates `cv11` and `ss01`; monospace for code, paths and tool chips.
 - **App:** the platform's system font, so text scales with the OS settings; monospace for code.
 - **Sizes:** dense on desktop. On touch screens no text is below 11 px and every input field uses
-  16 px.
+  16 px (the message field follows the chat size).
 - **App type scale** (`app/tailwind.config.js`), besides Tailwind's `xs` 12, `sm` 14 and `base` 16:
 
   | Class | Size | Used for |
@@ -102,6 +102,9 @@ with a light and a dark theme.
 
   They set the size only (line heights stay with the element), and `cn()` knows them
   (`app/src/lib/utils.ts`). Use them instead of `text-[11px]`, `text-[13px]` and the like.
+- **Chat text** has its own size, chosen per device in Settings → General (`app/src/lib/chat-size.ts`): 15 px with a
+  mouse and 16 px on touch screens, three steps down and three up. Take `useChatText()` for what somebody says in a
+  chat, `useChatMono()` for commands and tool output (never below 11 px) and `<Markdown chat>` for replies.
 - Long URLs and code wrap anywhere; wide tables scroll inside themselves. Nothing may make a thread
   wider than the screen.
 

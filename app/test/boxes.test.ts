@@ -20,8 +20,16 @@ test('no text uses a word people do not know, and every placeholder is in both l
   }
 })
 
-test('every text the library uses is translated', () => {
-  const used = [...read('../src/lib/boxes.ts').matchAll(/\bt\('([^']+)'/g)].map((m) => m[1])
+test('every text the library and the settings use is translated', () => {
+  const pages = ['BoxesSection.tsx', 'BoxPage.tsx', 'BoxLinkHost.tsx', 'dialogs.tsx', 'data.ts'].map((f) => `../src/components/settings/boxes/${f}`)
+  const used = [...['../src/lib/boxes.ts', ...pages].map(read).join('').matchAll(/\bt\('([^']+)'/g)].map((m) => m[1])
   assert.ok(used.length > 15)
   assert.deepEqual(used.filter((de) => !EN[de]), [])
+})
+
+test('while Ace only suggests, no text about what is released promises that he answers alone', () => {
+  const suggests = read('../src/lib/boxes.ts').match(/export function releaseTexts[\s\S]*?\n    : \{([\s\S]*?)\n      \}/)![1]
+  const texts = [...suggests.matchAll(/\bt\('([^']+)'/g)].map((m) => m[1])
+  assert.equal(texts.length, 6)
+  for (const de of texts) assert.doesNotMatch(`${de} ${EN[de]}`, /selbst|antwortet|on his own|asks you/, de)
 })

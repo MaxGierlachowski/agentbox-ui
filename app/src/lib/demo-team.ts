@@ -18,7 +18,7 @@ type Refusal = { error: string }
 type Reply = { status: number; body: unknown }
 
 /** Who the demo is, by the name of the role in the address. */
-const AS: Record<string, string> = { owner: 'person_mara', admin: 'person_diana', member: 'person_jonas', viewer: 'person_mia' }
+const AS: Record<string, string> = { owner: 'person_mara', admin: 'person_nele', member: 'person_jonas', viewer: 'person_mia' }
 /** Everybody on the box may ask for these. */
 const FOR_ALL = ['me', 'updateMe', 'setPassword', 'directory', 'team']
 
@@ -35,10 +35,10 @@ export class DemoTeam {
   private door: Door = { domain: null, targets: { lan: 'https://192.168.1.50:8443', local: 'http://127.0.0.1:8080' }, key: null }
   private invites: (Omit<Invite, 'roleName' | 'expired'>)[] = [
     { id: 'invite_tom', name: 'Tom', email: 'tom@example.com', role: 'member', projects: null, invitedBy: 'Mara', createdAt: at(-DAY), expiresAt: at(6 * DAY) },
-    { id: 'invite_eva', name: 'Eva', email: null, role: 'viewer', projects: null, invitedBy: 'Diana', createdAt: at(-9 * DAY), expiresAt: at(-2 * DAY) },
+    { id: 'invite_eva', name: 'Eva', email: null, role: 'viewer', projects: null, invitedBy: 'Nele', createdAt: at(-9 * DAY), expiresAt: at(-2 * DAY) },
   ]
   private devices: Record<string, BoxDevice[]> = {
-    person_diana: [device('diana-phone', 'iPhone', 5 * 60_000), device('diana-laptop', 'MacBook', 2 * DAY, false)],
+    person_nele: [device('nele-phone', 'iPhone', 5 * 60_000), device('nele-laptop', 'MacBook', 2 * DAY, false)],
     person_jonas: [device('jonas-phone', 'Pixel 8', 26 * HOUR)],
   }
   private activity: ActivityEntry[]
@@ -51,7 +51,7 @@ export class DemoTeam {
     const fromCloud = cloud ? { source: 'cloud' as const, hasPassword: false, password: null } : {}
     this.people = [
       person('mara', 'Mara', 'violet', 'owner', { lastSeenAt: at(0), createdAt: at(-90 * DAY), ...fromCloud }),
-      person('diana', 'Diana', 'teal', 'admin', { lastSeenAt: at(-5 * 60_000), ...fromCloud }),
+      person('nele', 'Nele', 'teal', 'admin', { lastSeenAt: at(-5 * 60_000), ...fromCloud }),
       person('jonas', 'Jonas', 'amber', 'member', { projects: [DEFAULT_PROJECT, 'demo-p-bunny'], lastSeenAt: at(-26 * HOUR), ...fromCloud, setHere: cloud }),
       person('mia', 'Mia', 'pink', 'viewer', { email: null, username: 'mia', lastSeenAt: at(-6 * DAY) }),
       person('noah', 'Noah', 'green', 'role_support', { own: completeRights(['cards.write', 'files.view']), status: 'suspended', lastSeenAt: at(-20 * DAY) }),
@@ -61,14 +61,14 @@ export class DemoTeam {
     const ace = { kind: 'ace' as const, id: null, name: 'Ace' }
     const box = { kind: 'system' as const, id: null, name: 'Agentbox' }
     const past: [ActivityEntry['by'], string, string | null, number][] = [
-      [by('diana'), 'toolkit/apply', 'Linear', 2 * HOUR],
+      [by('nele'), 'toolkit/apply', 'Linear', 2 * HOUR],
       [by('jonas'), 'auth/login', null, 3 * HOUR],
       [by('mara'), 'members/invite', 'Tom', DAY],
-      [by('diana'), 'members/update', 'Jonas', DAY + HOUR],
+      [by('nele'), 'members/update', 'Jonas', DAY + HOUR],
       [ace, 'workflows/start', L('Morning overview', 'Morgenüberblick'), 2 * DAY],
       [by('mara'), 'members/suspend', 'Noah', 3 * DAY],
       [box, 'system/updateStart', '0.1.0-rc.6', 4 * DAY],
-      [by('diana'), 'repos/clone', 'mara/webshop', 5 * DAY],
+      [by('nele'), 'repos/clone', 'mara/webshop', 5 * DAY],
       [by('mara'), 'members/remove', 'Lea', 8 * DAY],
       [by('lea'), 'soul/saveRules', null, 9 * DAY],
       [by('mara'), 'ai/setHermesModel', 'claude-opus-5-6', 12 * DAY],

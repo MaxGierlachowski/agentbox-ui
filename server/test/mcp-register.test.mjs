@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
 import { DISCOVERY_FILE, ensureEntries, hermesHomes, hermesRoot, readDiscovery, selfEntry, SERVER_NAME, writeDiscovery } from '../src/mcp-register.mjs';
+import { BOXES_MARKER } from '../src/hermes-profiles.mjs';
 import { ensureMcpToken, mcpAllowed, mcpBodyError, readMcpToken } from '../src/mcp-access.mjs';
 import { startServer } from './helpers/server.mjs';
 
@@ -42,6 +43,13 @@ function world() {
   fs.writeFileSync(path.join(work, 'config.yaml'), WORK);
   return { root, home, work, research };
 }
+
+test('the profile of the helper for other boxes gets nothing, it must stay empty', () => {
+  const w = world();
+  fs.writeFileSync(path.join(w.work, BOXES_MARKER), '{}');
+  assert.deepEqual(hermesHomes(w.home), [w.home, w.research]);
+});
+
 const ensure = (w) => ensureEntries({ homes: hermesHomes(w.home), entryFor: (home) => selfEntry({ node: '/usr/bin/node', bin: BIN, home }) });
 const read = (home) => fs.readFileSync(path.join(home, 'config.yaml'), 'utf8');
 const servers = (home) => (YAML.parse(read(home)) || {}).mcp_servers; // a file mid-write parses as null

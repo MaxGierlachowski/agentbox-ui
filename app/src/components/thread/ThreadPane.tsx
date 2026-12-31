@@ -42,6 +42,7 @@ import { atTime, clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { LabelButton } from '@/components/places/Places'
 import { DetailModeButton } from '@/components/DetailModeButton'
+import { askedBetween, CardQuestion, useCardQuestions } from '@/components/boxes/CardQuestions'
 import { PeopleBar, PeopleButton, PeopleLine } from '@/components/people/CardPeople'
 import { Watching } from '@/components/people/Watching'
 import { answersBetween, timeOf } from '@/lib/answers'
@@ -127,6 +128,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   const archived = useStore((s) => !!sessionOf(s, sessionId)?.archivedAt)
   const ready = useTransitionDone(embedded)
   const rights = useCardRights(session)
+  const asked = useCardQuestions(sessionId)
   const history = useCardHistory(sessionId, session?.pending?.map((p) => p.promptId).join())
   const chips = session?.agents?.length ? session.agents : NO_CHIPS
   // A post of the system bot (ADR 0034): replies go to it; "continue as a normal chat" sends to Hermes instead.
@@ -153,13 +155,14 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
     let next = Infinity
     for (let i = messages.length - 1; i >= 0; i--) {
       const at = timeOf(messages, i)
+      for (const q of askedBetween(asked, at, next)) out.push({ key: `question-${q.id}`, kind: 'question', q })
       for (const entry of answersBetween(history, at, next)) out.push({ key: `answer-${entry.at}-${entry.action}`, kind: 'answer', entry })
       next = at
       if (i === first && replies) out.push({ key: 'replies', kind: 'replies', n: replies })
       out.push({ key: rowKey(messages[i]), kind: 'msg', m: messages[i] })
     }
     return out
-  }, [messages, streaming, session?.pending, quick, hasMoreOlder, botName, history])
+  }, [messages, streaming, session?.pending, quick, hasMoreOlder, botName, history, asked])
 
   // Paging back through a long thread (lib/thread-window.ts).
   const older = useMemo<OlderPages>(() => ({ more: hasMoreOlder, loading: loadingOlder, load: (beforePrepend) => loadOlderMessages(sessionId, beforePrepend) }), [hasMoreOlder, loadingOlder, sessionId])
@@ -298,11 +301,13 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
                       ? <View testID="thread-highlight" className="-m-1.5 rounded-lg border border-warning/60 bg-warning/10 p-1.5"><MessageView m={item.m} sessionId={sessionId} chips={chips} onImage={openImage} /></View>
                       : <MessageView m={item.m} sessionId={sessionId} chips={chips} onImage={openImage} />
                     : item.kind === 'stream'
-                      ? <View className="opacity-90"><Markdown text={stripMediaTags(session?.itemChat ? stripUpdates(item.text) : item.text)} /></View>
+                      ? <View className="opacity-90"><Markdown chat text={stripMediaTags(session?.itemChat ? stripUpdates(item.text) : item.text)} /></View>
                       : item.kind === 'replies'
                       ? <RepliesLine n={item.n} />
                       : item.kind === 'answer'
                       ? <AnswerLine entry={item.entry} />
+                      : item.kind === 'question'
+                      ? <CardQuestion q={item.q} />
                       : <View className="gap-3">{session?.pending.map((p) => <PendingPrompt key={p.promptId} sessionId={sessionId} prompt={p} />)}</View>}
                   footer={session?.initialPrompt && !messages.length ? <Text className="text-center text-sm text-muted-foreground">„{session.initialPrompt}“</Text> : undefined}
                   bottomInset={summary.state === 'hidden' ? 0 : SUMMARY_PILL_SPACE}

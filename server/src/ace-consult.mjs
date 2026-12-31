@@ -151,6 +151,11 @@ export class Consults {
   bySession(sid) { return this.list.find((c) => c.sessionId === sid) || null; }
   owns(sid) { return !!sid && this.bot.data.consultSessions.some((s) => s.id === sid); }
   profileOf(sid) { return this.bot.data.consultSessions.find((s) => s.id === sid)?.profile || null; }
+  /** A hidden session in `profile`, never shown anywhere: a helper's, or one that works on another box's question (src/boxes). */
+  adopt(id, profile) {
+    this.bot.data.consultSessions = [{ id, profile }, ...this.bot.data.consultSessions].slice(0, SESSIONS_KEEP);
+    this.save();
+  }
   open() { return this.list.filter((c) => OPEN.has(c.status)); }
   today() { const day = new Date(this.now).toDateString(); return this.list.filter((c) => c.status !== 'refused' && new Date(c.at).toDateString() === day).length; }
 
@@ -235,9 +240,8 @@ export class Consults {
     // A title of its own: Hermes answers a create with a known title with that session (and its old turns).
     const id = await this.io.create({ title: `${this.bot.name} · helper · ${c.id}`, profile: c.profile, toolsets, ...(c.cwd ? { cwd: c.cwd } : {}) });
     if (!id || this.owns(id) || this.bot.isOwn(id)) throw Object.assign(new Error('Agentbox did not open a session of its own for the helper'), { boundary: true });
-    this.bot.data.consultSessions = [{ id, profile: c.profile }, ...this.bot.data.consultSessions].slice(0, SESSIONS_KEEP);
     c.sessionId = id;
-    this.save();
+    this.adopt(id, c.profile);
     const armed = await boundary(`read-only was not confirmed in ${c.profile}`, () => this.io.arm(id, { ...policy, asker: this.bot.name, question: line(c.question, 300) }));
     if (armed?.ok !== true || armed.version !== PLUGIN_VERSION || armed.session_id !== id) throw Object.assign(new Error(`read-only was not confirmed in ${c.profile}`), { boundary: true });
     if (c.status !== 'starting') return; // ended meanwhile

@@ -257,6 +257,32 @@ function messageLine(m, max) {
   return `${head}\n${body}${extra.length ? `\n${extra.join(' ')}` : ''}`;
 }
 
+/** Connected boxes (server/src/boxes/ace.mjs, ADR 0055): listed to chats and to the bot, on a box that has them on. */
+export const BOX_TOOLS = [
+  {
+    name: 'box_list',
+    description: 'The Agentboxes of other people the user connected, whether they can be reached, how many questions are left today, and your open questions to them.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { title: 'List connected boxes', readOnlyHint: true },
+  },
+  {
+    name: 'box_ask',
+    description: 'Ask a connected box when a fact or a decision is missing that only somebody over there has. Only when the user wants it, unless your autonomy is "full". It leaves this box and another person reads it: write what a stranger needs to understand it, never passwords, keys or anything private. Returns at once; the answer comes back later by itself, into the card.',
+    inputSchema: {
+      type: 'object',
+      required: ['box', 'question'],
+      properties: {
+        box: { type: 'string', description: 'Id or name of the box, from box_list.' },
+        question: { type: 'string', description: 'One complete question; they know nothing of this chat.' },
+        kind: { type: 'string', enum: ['question', 'decision'], description: '"decision" when you need a yes or a no from a person. Default: question.' },
+        card_id: { type: 'string', description: 'The card you are working in: the answer continues there.' },
+        reply_to: { type: 'string', description: 'Id of an open question of yours: goes on in it, for example when they asked back.' },
+      },
+    },
+    annotations: { title: 'Ask a connected box', destructiveHint: false, openWorldHint: true },
+  },
+];
+
 /**
  * The system bot's local Hermes administration (ADR 0037): listed only to the bot's token (GET /api/mcp/info),
  * reached only with it (BOT_SCOPE in mcp-access.mjs). Every change is logged by the backend with before/after and
@@ -575,6 +601,16 @@ export async function runTool(name, args, api) {
       const r = await api('GET', '/api/consults');
       return `${r.recipients.length} profile(s) you can ask. Fields: name | description\n${r.recipients.map((x) => `${x.name}${x.name === r.default ? ' (default)' : ''} | ${one(x.description || x.title || '-', 200)}`).join('\n')}\nOpen questions: ${r.open.map((x) => `${x.id} to ${x.profile} (${x.status}): ${one(x.question, 120)}`).join('; ') || 'none'}\nLeft: ${r.left.today} today, ${r.left.parallel} at the same time.`;
     }
+    case 'box_list': {
+      const r = await api('GET', '/api/boxes/ace');
+      if (!r.boxes.length) return 'No connected boxes. The user connects one in Settings.';
+      return `${r.boxes.length} connected box(es). Fields: id | name | person | reachable | questions left today\n${r.boxes.map((x) => `${x.id} | ${one(x.name, 80)} | ${one(x.person || '-', 80)} | ${x.outdated ? 'needs an update first' : x.online === false ? 'offline' : 'yes'} | ${x.left}`).join('\n')}\nOpen questions: ${r.open.map((x) => `${x.id} to ${one(x.box, 80)} (${x.state}): ${one(x.question, 120)}`).join('; ') || 'none'}`;
+    }
+    case 'box_ask': {
+      const text = (key) => (args[key] ? { [key]: String(args[key]) } : {});
+      const r = await api('POST', '/api/boxes/ace', { box: str(args.box, 'box'), question: str(args.question, 'question'), ...text('kind'), ...text('card_id'), ...text('reply_to') });
+      return `Asked ${r.box} (question ${r.id}). ${r.next}`;
+    }
     case 'agentbox_settings': {
       if (!args.op || args.op === 'get') {
         const r = await api('GET', `/api/admin/agentbox/settings${args.key ? `?key=${enc(String(args.key))}` : ''}`);
@@ -605,15 +641,32 @@ export async function runTool(name, args, api) {
   }
 }
 
-/** The MCP server over `api`. */
-export function createMcpServer({ api, version = '0.0.0' }) {
-  const server = new Server({ name: 'agentbox-ui', version }, { capabilities: { tools: {} }, instructions: INSTRUCTIONS });
-  // The bot's token gets its Hermes administration tools too (asked once; a backend that is not up yet: later).
-  let bot = null;
+/** The MCP server over `api`. `watchMs`: how often it looks whether its tools changed, and then tells the client. */
+export function createMcpServer({ api, version = '0.0.0', watchMs = 0 }) {
+  const server = new Server({ name: 'agentbox-ui', version }, { capabilities: { tools: { listChanged: true } }, instructions: INSTRUCTIONS });
+  // The bot's token gets its Hermes administration tools too, a box with connected boxes theirs. A backend that is not
+  // up right now changes nothing.
+  let info = {};
+  let listed = null;
+  const look = async () => {
+    info = await api('GET', '/api/mcp/info').catch(() => info);
+    return `${!!info.boxes} ${!!info.bot}`;
+  };
   server.setRequestHandler(ListToolsRequestSchema, async () => {
-    if (bot === null) { try { bot = !!(await api('GET', '/api/mcp/info')).bot; } catch { return { tools: TOOLS }; } }
-    return { tools: bot ? [...TOOLS, ...ADMIN_TOOLS] : TOOLS };
+    listed = await look();
+    return { tools: [...TOOLS, ...(info.boxes ? BOX_TOOLS : []), ...(info.bot ? ADMIN_TOOLS : [])] };
   });
+  if (watchMs) {
+    const timer = setInterval(async () => {
+      if (listed === null) return;
+      const now = await look();
+      if (now === listed) return;
+      listed = now;
+      await server.sendToolListChanged().catch(() => {});
+    }, watchMs);
+    timer.unref();
+    server.onclose = () => clearInterval(timer);
+  }
   server.setRequestHandler(CallToolRequestSchema, async (req) => {
     const { name, arguments: args } = req.params;
     try {
@@ -651,6 +704,6 @@ export function backendApi({ target, fetchImpl = fetch }) {
 
 /** `agentbox-ui mcp`: stdio until the client closes. */
 export async function runStdio({ target, version }) {
-  const server = createMcpServer({ api: backendApi({ target }), version });
+  const server = createMcpServer({ api: backendApi({ target }), version, watchMs: 15e3 });
   await server.connect(new StdioServerTransport());
 }

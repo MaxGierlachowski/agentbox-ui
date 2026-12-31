@@ -11,16 +11,17 @@ import { confirm } from './confirm'
 import { t } from './i18n'
 import { unsentState } from './unsent'
 import { parseTarget, type NotifyTarget } from './notify-target'
+import { showBox } from './box-questions'
 
 export type Layout = 'phone' | 'tablet' | 'desktop'
 /** Breakpoints (window width in dp/px): tablet = two columns side by side, desktop = four + split. */
 export const layoutFor = (width: number): Layout => (width >= 1024 ? 'desktop' : width >= 700 ? 'tablet' : 'phone')
 
-export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?: boolean } | { kind: 'artifacts'; wide?: boolean } | { kind: 'plugin'; plugin: string; item: string }
+export type Pane = { kind: 'thread' } | { kind: 'agents'; agent?: string; wide?: boolean } | { kind: 'artifacts'; wide?: boolean } | { kind: 'plugin'; plugin: string; item: string } | { kind: 'question'; id: string }
 /** Settings' sections; components/settings/sections.tsx groups them. Agentbox Cloud links to them by id. */
 export const SETTINGS_SECTIONS = [
   'overview', 'bot', 'memory', 'automations', 'agents', 'usage', 'ai', 'code', 'apps', 'skills', 'browser',
-  'members', 'roles', 'activity', 'signin', 'profile',
+  'members', 'roles', 'activity', 'boxes', 'signin', 'profile',
   'general', 'accounts', 'board', 'projects', 'notifications', 'devices', 'connection', 'plugins', 'data', 'health', 'about',
 ] as const
 export type BuiltinSettingsSection = (typeof SETTINGS_SECTIONS)[number]
@@ -34,7 +35,7 @@ export const isSettingsSection = (s: unknown): s is SettingsSection => SETTINGS_
 export const sectionFromUrl = (s: unknown) => (s === 'cloud' ? 'overview' : isSettingsSection(s) ? s : undefined)
 /** `ext:<plugin>:<section>` → its parts. */
 export const pluginSectionOf = (s: PluginSettingsSection) => { const [, plugin, section] = s.split(':'); return { plugin, section } }
-/** Settings open in the wide layout: a section, one plugin's settings inside Plugins, or one item of a section (a person, a role). */
+/** Settings open in the wide layout: a section, one plugin's settings inside Plugins, or one item of a section (a person, a role, a connected box). */
 export type SettingsNav = { section: SettingsSection; plugin?: string; item?: string }
 const within = (section: SettingsSection, id?: string): SettingsNav => ({ section, ...(id ? { [section === 'plugins' ? 'plugin' : 'item']: id } : {}) })
 type Nav = { pane: Pane; overlay: 'search' | 'new' | null; settings: SettingsNav | null }
@@ -103,6 +104,7 @@ export function showThread(id: string, opts: { replace?: boolean; highlight?: nu
   // A plugin item's own chat (ADR 0046) lives in the item's detail: an inbox entry, a toast or a push opens the item.
   const ic = itemChatTarget(id)
   if (ic) { showTab(`plugin:${ic.plugin}`); showPluginItem(ic.plugin, ic.item); return }
+  if (isQuick(id)) showBox(null)
   if (isQuick(id) && getState().tab !== 'chat') showTab('chat')
   openThread(id, { highlight: opts.highlight })
   if (isWide()) {
@@ -222,6 +224,35 @@ export function closePluginItem() {
   else router.replace('/')
 }
 
+/** The Chat tab with the chat of a connected box, or with Ace's (null). */
+export function showBoxChat(box: string | null) {
+  // What is open beside it belongs to the other chat.
+  if (nav.pane.kind === 'question') set({ pane: { kind: 'thread' } })
+  if (box && isQuick(getState().openId)) openThread(null)
+  showBox(box)
+  if (getState().tab !== 'chat') showTab('chat')
+}
+/** A question of a connected box, in the box's chat: in the split pane (wide) or as a screen (phone). */
+export function showQuestion(box: string, id: string) {
+  showBoxChat(box)
+  if (isWide()) {
+    set({ pane: { kind: 'question', id }, overlay: null, settings: null })
+    toHome()
+    return
+  }
+  router.push({ pathname: '/question/[id]', params: { id } })
+}
+export function closeQuestion() {
+  if (isWide()) { set({ pane: { kind: 'thread' } }); return }
+  if (router.canGoBack()) router.back()
+  else router.replace('/')
+}
+/** The card a question came from. A board card does not show on the Chat tab. */
+export function showCardOf(id: string) {
+  if (!isQuick(id) && getState().tab === 'chat') showTab('board')
+  showThread(id)
+}
+
 /** The inbox at one entry (expanded, scrolled to, marked read); on a phone the screens above the home screen close. */
 export function showInboxItem(id: string) {
   if (nav.settings) set({ settings: null })
@@ -250,6 +281,11 @@ export function openTarget(target: NotifyTarget | string | null | undefined) {
     return true
   }
   if (to.itemId) { showInboxItem(to.itemId); return true }
+  if (to.box) {
+    if (to.box.question) showQuestion(to.box.id, to.box.question)
+    else showBoxChat(to.box.id)
+    return true
+  }
   if (to.tab.startsWith('plugin:')) {
     showTab(to.tab)
     const plugin = to.tab.slice(7).split('.')[0]

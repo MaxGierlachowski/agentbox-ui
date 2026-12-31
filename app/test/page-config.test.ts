@@ -19,6 +19,10 @@ test('start link: pairing fragment, notification route, compose', () => {
   assert.equal(pair.route, null)
   assert.equal(pair.clean, '/agentbox-ui/app/')
 
+  const box = parseStartLink(`https://user.github.io/agentbox-ui/app/#box=abc&at=${ID}&key=${ID}`)
+  assert.equal(box.pairLink, `#box=abc&at=${ID}&key=${ID}`)
+  assert.equal(box.clean, '/agentbox-ui/app/')
+
   const route = parseStartLink('http://127.0.0.1:8787/hermes/#/inbox/item/abc')
   assert.deepEqual(route, { pairLink: null, server: null, route: '#/inbox/item/abc', compose: null, clean: '/hermes/' })
 

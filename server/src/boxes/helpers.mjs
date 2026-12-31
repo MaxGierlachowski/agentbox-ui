@@ -1,0 +1,58 @@
+// The two hidden helpers of Ace for connected boxes (ADR 0055), as sessions of the gateway: the one that knows only the
+// released facts (self-answer.mjs) and the one that reads and suggests (draft.mjs). Both work in an empty folder.
+import fs from 'node:fs';
+import path from 'node:path';
+import { PLUGIN_VERSION } from '../ace-consult.mjs';
+import { parseHermesYaml } from '../library/fsutil.mjs';
+import { draftPolicy } from './draft.mjs';
+import { BOXES_SOUL, emptyFolder, emptyHome } from './self-answer.mjs';
+
+const SOLO_MS = 90e3;
+const READER_MS = 180e3;
+
+/**
+ * @param {object} io
+ *   gateway · root: the Hermes home of all profiles · served: { name, home } · solo: { name, home }, the empty profile
+ *   consult: how a session gets its read-only policy (`consultIo` in server.mjs)
+ *   adopt(id, profile): the session is ours and never shown
+ *   ask(id, text, ms) → the final reply of the hidden session `id`, null when none came in time · name()
+ */
+export function boxHelpers({ gateway, root, served, solo, consult, adopt, ask, name }) {
+  const cwd = () => emptyFolder(path.join(root, 'empty-boxes'));
+  let creating = null;
+
+  async function soloProfile() {
+    if (!fs.existsSync(solo.home)) {
+      creating ||= gateway.call('profiles.create', { name: solo.name, no_alias: true, no_skills: true, description: `Answers other boxes for ${name()}, from released facts alone`, soul: BOXES_SOUL }, 180000)
+        .then(() => emptyHome(solo.home, served.home, { created: true })).finally(() => { creating = null; });
+      await creating;
+    }
+    emptyHome(solo.home, served.home);
+    if (await gateway.serves(solo.home)) return;
+    await gateway.rescanProfiles();
+    if (!(await gateway.serves(solo.home))) throw new Error('the gateway does not serve the profile for other boxes');
+  }
+
+  return {
+    async solo(prompt) {
+      await soloProfile();
+      const { id } = await gateway.createSession({ title: `${name()} · another box`, hidden: true, toolsets: [], cwd: cwd(), profile: solo.name, timeoutMs: SOLO_MS });
+      adopt(id, solo.name);
+      return ask(id, prompt, SOLO_MS);
+    },
+
+    async reader(prompt) {
+      const { policy, toolsets } = draftPolicy(parseHermesYaml(fs.readFileSync(path.join(served.home, 'config.yaml'), 'utf8')));
+      await consult.ready(served.name, served.home);
+      const id = await consult.create({ title: `${name()} · another box · suggestion`, profile: served.name, toolsets, cwd: cwd() });
+      adopt(id, served.name);
+      let reply = null;
+      try {
+        const armed = await consult.arm(id, { ...policy, asker: name(), question: 'a question of another box' });
+        if (armed?.ok !== true || armed.version !== PLUGIN_VERSION || armed.session_id !== id) throw new Error('read-only was not confirmed');
+        reply = await ask(id, prompt, READER_MS);
+        return reply;
+      } finally { await consult.stop(id, reply != null).catch(() => {}); }
+    },
+  };
+}

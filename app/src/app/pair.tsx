@@ -15,6 +15,7 @@ import { Page, Problem } from '@/components/signin/parts'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { t } from '@/lib/i18n'
+import { holdBoxLink } from '@/lib/box-link'
 import { holdInvitation } from '@/lib/join'
 import { haptic } from '@/lib/haptics'
 import { afterConnect } from '@/lib/onboarding'
@@ -40,6 +41,7 @@ export default function PairScreen() {
   const submit = async (value: string) => {
     setError('')
     if (holdInvitation(value)) { router.replace('/join'); return }
+    if (holdBoxLink(value)) return
     if (!parsePairingLink(value)) { setError(t('Das ist kein Link einer Agentbox.')); return }
     setBusy(true)
     try {

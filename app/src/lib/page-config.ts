@@ -27,7 +27,7 @@ export function parsePageConfig(content: string | null | undefined): PageConfig 
 }
 
 export type StartLink = {
-  /** #iroh=…&relay=…&pair=…[&base=…]: pair with that backend. */
+  /** #iroh=…&relay=…&pair=…[&base=…]: pair with that backend. #box=…&at=…: an invitation from another box. */
   pairLink: string | null
   /** #server=<host>: sign in there. The domain of a self-hosted agentbox leads here with it. */
   server: string | null
@@ -42,7 +42,7 @@ export type StartLink = {
 export function parseStartLink(url: string): StartLink {
   const u = new URL(url)
   const hash = u.hash.slice(1)
-  const pairLink = /(^|&)iroh=[0-9a-fA-F]{64}/.test(hash) ? `#${hash}` : null
+  const pairLink = /(^|&)(iroh|at)=[0-9a-fA-F]{64}/.test(hash) ? `#${hash}` : null
   const server = (!pairLink && new URLSearchParams(hash).get('server')) || null
   const route = !pairLink && hash.startsWith('/') ? `#${hash}` : null
   const compose = u.searchParams.get('compose')?.trim() || null
