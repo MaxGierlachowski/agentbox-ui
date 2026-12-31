@@ -34,6 +34,14 @@ link to the car over iroh; the car redeems it like a typed link.**
    the box with the car's own stable iroh identity), stores the box under the phone's name for it, and answers
    `{ok: true}` or `{ok: false, error: secret|link|pair, detail}`.
 
+**Timing.** The car redeems within a second or two of the minting, often before the box's gateway re-read its access
+file (agentbox: systemd path unit, then SIGHUP; agentbox-ui: SIGHUP after 300 ms). Until then the gateway closes the
+car's connection ("not allowed", when the box has devices) or answers 403 (only a closed path, when it has none); the
+request never reaches the box, so the code stays unused. The car tries those again for about 10 s (`Backend.redeem`,
+15 s per attempt), never a 401 (wrong, used or expired code). If a connection broke after the box may have taken the
+code, a following 401 is checked against whether the box lets the car in. The iroh client dials anew by itself after a
+closed connection. All of it stays well inside the phone's 60 s wait.
+
 **Why this way.** No new service: the relay is iroh's, the hand-over is end-to-end encrypted QUIC between car and phone,
 the minting is the box's own pairing. It works for Agentbox Cloud, an own agentbox and a standalone agentbox-ui alike,
 and needs no change in the agentbox repo. The car gets its own device (own identity, revocable in Devices), not a copy

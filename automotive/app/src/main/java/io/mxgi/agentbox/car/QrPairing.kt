@@ -74,7 +74,8 @@ object QrPairing {
           return Outcome.Failed("link")
         }
         onPairing(box)
-        val problem = runCatching { Backend.pair(ctx, link, "", box) }.exceptionOrNull()
+        // About 10 s for the box's gateway to open its pairing window; the phone waits 60 s for the answer.
+        val problem = runCatching { Backend.pair(ctx, link, "", box, patienceMs = 10_000) }.exceptionOrNull()
         runCatching { handover.answer(if (problem == null) answer(null) else answer("pair", detail(problem))) }
         return if (problem == null) Outcome.Paired(box) else Outcome.Failed(detail(problem))
       } finally {
@@ -88,7 +89,7 @@ object QrPairing {
 
   /** For the phone's error text: never the link or the code. */
   private fun detail(e: Throwable) = when (e) {
-    is NotPaired -> "HTTP 401"
+    is NotPaired -> "HTTP ${e.status}"
     is ApiException -> "HTTP ${e.status}"
     else -> "unreachable"
   }
