@@ -16,6 +16,12 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.39.0', date: '2026-12-31',
+    settings: [
+      ['Skills & MCPs → MCP-Server: Mit „Ohne Rückfrage“ nutzen die Coding Agents eine private claude.ai Verbindung, ohne vorher zu fragen. Alle anderen fragen weiter.', 'Skills & MCPs → MCP servers: with "Without asking" the coding agents use one private claude.ai connection without asking first. All others still ask.'],
+    ],
+  },
+  {
     version: '0.38.0', date: '2026-12-31',
     added: [
       ['Tippe / im Chat: Du siehst die Skills und Befehle dieses Chats und startest sie direkt.', 'Type / in a chat to see its skills and commands and run them right there.'],
