@@ -1,7 +1,7 @@
 // Demo mode (app/src/lib/demo-plugins.ts): the Proton Pass plugin's settings page without a vault. Off by default
 // like on a backend; /demo?proton-pass=on shows it connected, /demo?proton-pass=setup switched on without a token.
 // Fictional data only: no token, no pass-cli, no browser.
-import { errorLabel, commandLabel } from './host/labels.mjs';
+import { errorLabel, commandLabel } from './labels.mjs';
 
 const connected = (secret) => !!secret('token');
 

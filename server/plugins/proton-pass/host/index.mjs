@@ -14,7 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { errorLabel, commandLabel } from './labels.mjs';
+import { errorLabel, commandLabel } from '../labels.mjs';
 
 export const normalizeToken = (raw) => {
   let s = String(raw || '').trim();
