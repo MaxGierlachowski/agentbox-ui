@@ -77,6 +77,7 @@ if (a === 'login') {
   const m = /^pst_([^:]*)::(.+)$/.exec(t);
   if (!m || m[1].length !== 64) die(`Failed to parse personal access token "${t}"`, `must have exactly 64 characters after 'pst_'`);
   const tok = server.tokens[t];
+  if (server.loginError) die('Could not log in', server.loginError);
   if (!tok || tok.revoked) die('Could not log in', 'This personal access token is invalid, expired or has been deleted.');
   await sleep(server.loginDelayMs || 0);
   fs.mkdirSync(sessDir, { recursive: true, mode: 0o700 });

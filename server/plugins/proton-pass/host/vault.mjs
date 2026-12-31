@@ -30,6 +30,7 @@ const TEXTS = {
   no_cli: 'pass-cli is not set up: the owner presses Set up in Settings → Plugins → Proton Pass.',
   bad_token: 'The access token is not valid (it looks incomplete). Paste the whole token (pst_…::…) again.',
   revoked: 'The access token is invalid, expired or was deleted in Proton Pass. Create a new one and enter it in the settings.',
+  login_failed: 'Signing in to Proton Pass failed for an unknown reason. See the plugin\'s log (Settings → Plugins → Proton Pass → Logs and errors), then press Check again.',
   offline: 'Proton Pass cannot be reached from the box right now (offline?). Try again later.',
   read_only: 'This vault is read only for the token (role viewer). The owner gives the token the role Editor for it (see the plugin settings).',
   reason: 'Proton needs a reason for this (agent token).',
@@ -165,7 +166,9 @@ export class Vault {
         const code = classify(r.err);
         this.log.warn(`login failed (${code}): ${scrub(r.err, [token])}`);
         this.loggedIn = false;
-        throw fail(code === 'failed' || code === 'expired' ? 'revoked' : code);
+        // Only a refusal recognised as such means a new token; anything else (a full disk, a broken CLI, an error
+        // text Proton changed) is unknown and says so.
+        throw fail(code === 'failed' || code === 'expired' ? 'login_failed' : code);
       }
       this.loggedIn = true;
       this.loginAt = this.now();

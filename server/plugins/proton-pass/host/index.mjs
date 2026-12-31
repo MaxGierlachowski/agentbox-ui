@@ -149,7 +149,7 @@ export default {
         if (check === 'signin' && action === 'retry') {
           vault.forgetLogin();
           await refresh();
-          if (look.state !== 'ok') throw Object.assign(new Error(look.text || statusLine(look, T)), { status: 409 });
+          if (look.state !== 'ok') throw Object.assign(new Error(statusLine(look, T)), { status: 409 });
           return { message: T('Connected', 'Verbunden') };
         }
         throw Object.assign(new Error('nothing to do'), { status: 409 });
@@ -169,12 +169,21 @@ export default {
   },
 };
 
+// Why the vault cannot be used, for the owner in their language (vault.mjs has the English for agents and the log).
+const LOOK_TEXTS = {
+  login_failed: ['Signing in to Proton Pass failed for an unknown reason. See the plugin\'s log (Logs and errors below), then press Check again.', 'Die Anmeldung bei Proton Pass ist aus unbekanntem Grund fehlgeschlagen. Sieh im Log des Plugins nach (unten: Logs und Fehler) und prüfe dann erneut.'],
+  revoked: ['The access token is invalid, expired or was deleted in Proton Pass. Create a new one and enter it below.', 'Das Zugriffstoken ist ungültig, abgelaufen oder wurde in Proton Pass gelöscht. Erstelle ein neues und trag es unten ein.'],
+  bad_token: ['The access token is not valid (it looks incomplete). Paste the whole token (pst_…::…) again.', 'Das Zugriffstoken ist nicht gültig (es sieht unvollständig aus). Füge das ganze Token (pst_…::…) noch einmal ein.'],
+  offline: ['Proton Pass cannot be reached from the box right now (offline?). Press Check again later.', 'Proton Pass ist von der Box aus gerade nicht erreichbar (offline?). Prüfe später erneut.'],
+};
+const lookText = (look, T) => (LOOK_TEXTS[look.code] ? T(...LOOK_TEXTS[look.code]) : look.text);
+
 function statusLine(look, T) {
   if (look.state === 'ok') return T(`Connected: ${look.tokenName || 'access token'} · ${look.vaults.length} vault${look.vaults.length === 1 ? '' : 's'}`, `Verbunden: ${look.tokenName || 'Zugriffstoken'} · ${look.vaults.length} ${look.vaults.length === 1 ? 'Tresor' : 'Tresore'}`);
   if (look.state === 'no_token') return T('Not connected: enter an access token below.', 'Nicht verbunden: unten ein Zugriffstoken eintragen.');
   if (look.state === 'no_cli') return T('pass-cli is missing: press Set up under Status.', 'pass-cli fehlt: unter Status auf Einrichten tippen.');
   if (look.state === 'pending') return T('Checking the vault …', 'Prüfe den Tresor …');
-  return look.text || T('The vault cannot be reached.', 'Der Tresor ist nicht erreichbar.');
+  return lookText(look, T) || T('The vault cannot be reached.', 'Der Tresor ist nicht erreichbar.');
 }
 
 function signinCheck(look, T) {
@@ -183,7 +192,7 @@ function signinCheck(look, T) {
   if (look.state === 'pending') return { ...base, state: 'pending', detail: T('checking …', 'prüfe …'), action: null };
   if (look.state === 'no_token') return { ...base, state: 'off', detail: T('no access token yet', 'noch kein Zugriffstoken'), action: null };
   if (look.state === 'no_cli') return { ...base, state: 'off', detail: T('needs pass-cli first', 'braucht zuerst pass-cli'), action: null };
-  return { ...base, state: 'error', detail: look.text, action: { id: 'retry', label: T('Check again', 'Erneut prüfen') } };
+  return { ...base, state: 'error', detail: lookText(look, T), action: { id: 'retry', label: T('Check again', 'Erneut prüfen') } };
 }
 
 function actionLabel(a, T) {

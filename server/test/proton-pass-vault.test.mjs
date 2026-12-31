@@ -93,6 +93,17 @@ describe('vault: login and session', () => {
     assert.ok(w.calls().filter((c) => c.argv[0] === 'login').length <= 2);
   });
 
+  test('a sign-in that fails for an unknown reason says so and points to the log, not to a new token', async () => {
+    const w = world();
+    const { v, lines } = vaultFor(w);
+    w.set((s) => { s.loginError = 'thread main panicked at keyring: No space left on device (os error 28)'; });
+    await assert.rejects(v.status(), (e) => e.code === 'login_failed' && /unknown reason/.test(e.message) && /log/.test(e.message) && !/Create a new one/.test(e.message));
+    assert.ok(lines.some((l) => /login failed \(failed\)/.test(l) && /No space left/.test(l)), 'the cause is in the plugin log');
+    // A refusal recognised as such still asks for a new token.
+    w.set((s) => { s.loginError = null; s.tokens[TOKEN_A].revoked = true; });
+    await assert.rejects(v.status(), (e) => e.code === 'revoked');
+  });
+
   test('a revoked token, a malformed token and offline give clear texts without the token', async () => {
     const w = world();
     const revoked = vaultFor(w);
@@ -236,13 +247,13 @@ describe('host part: the token', () => {
     assert.equal(normalizeToken(`PROTON_PASS_PERSONAL_ACCESS_TOKEN='${TOKEN_A}'`), TOKEN_A);
   });
 
-  function fakeApi(w, { token, settings = {} } = {}) {
+  function fakeApi(w, { token, settings = {}, lang = 'en' } = {}) {
     const logs = [];
     const statuses = [];
     return {
       logs, statuses,
       api: {
-        dataDir: w.dataDir, lang: () => 'en', settings: () => ({ cliPath: FAKE_CLI, ...settings }), secret: (k) => (k === 'token' ? token : null),
+        dataDir: w.dataDir, lang: () => lang, settings: () => ({ cliPath: FAKE_CLI, ...settings }), secret: (k) => (k === 'token' ? token : null),
         log: { info: (m) => logs.push(`info ${m}`), warn: (m) => logs.push(`warn ${m}`) },
         status: (s, line) => statuses.push([s, line]), changed: () => {}, granted: () => false, env: () => null,
       },
@@ -291,6 +302,22 @@ describe('host part: the token', () => {
     assert.equal(w.get().logouts, 1);
     assert.ok(!fs.existsSync(path.join(w.dataDir, 'session')));
     assert.ok(!fs.existsSync(path.join(w.dataDir, 'tools.json')), 'the agents\' door is closed');
+  });
+
+  test('checks: an unknown sign-in failure is its own text (German too), with "Check again"', async () => {
+    const w = world();
+    w.set((s) => { s.loginError = 'something Proton never said before'; });
+    for (const [lang, re] of [['en', /failed for an unknown reason.*log/], ['de', /aus unbekanntem Grund fehlgeschlagen.*Log/]]) {
+      const a = fakeApi(w, { token: TOKEN_A, lang });
+      const h = await host.start(a.api);
+      await settle(h, a.statuses);
+      const signin = h.checks().find((c) => c.id === 'signin');
+      assert.equal(signin.state, 'error');
+      assert.match(signin.detail, re);
+      assert.doesNotMatch(signin.detail, /neues|new one/);
+      assert.equal(signin.action.id, 'retry');
+      await h.stop('disabled');
+    }
   });
 
   test('checks: read-only vault with what to do; revoked token with "Check again"', async () => {
