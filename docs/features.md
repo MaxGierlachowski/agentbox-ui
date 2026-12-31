@@ -460,7 +460,9 @@ connectors. Decision and details: [ADR 0016](decisions/0016-library-skills-and-m
   ([configuration.md](configuration.md#library-skills--mcps)).
 - **Private connections:** on a box, the MCP segment also lists what the coding agents bring along from the owner's
   claude.ai account (`ai/connections` of the box), each with its state and *from your claude.ai account*. Only listed;
-  the switch is in Settings → AI account and counts for agents that start afterwards.
+  the switch is in Settings → AI account and counts for agents that start afterwards. The owner can set one to
+  *Ohne Rückfrage* (`ai/setConnectionTrust`, only shown when `ai/connections` returns `trusted`): the agents then use it
+  without asking, which the list says in plain words; the others keep asking.
 - **One card per skill or server** with the targets it is on (amber = a different version, struck
   through = off), a status dot when its copies disagree, and a switch for all of them. Segmented
   control *Skills | MCP servers*, search, filters by target, *out of sync* and on / off. Grid on wide

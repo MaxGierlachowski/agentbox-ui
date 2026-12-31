@@ -270,7 +270,7 @@ export function ArtifactsView({ session, embedded, wide, title, onBack, onWide, 
       {grid ? (
         <View className="flex-row flex-wrap items-center gap-2">{search}{scopes}</View>
       ) : (
-        <><View className="flex-row">{search}</View>{scopes}</>
+        <><View className="flex-row">{search}</View><View className="flex-row">{scopes}</View></>
       )}
       {chips}
     </TabBar>

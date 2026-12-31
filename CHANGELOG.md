@@ -7,6 +7,11 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Backend changed.** Needs the next agentbox release (`ai/setConnectionTrust`); on an older box the switch is not shown.
+
+- **Private connections without asking.** Under Skills & MCPs → MCP servers the owner can switch *Ohne Rückfrage* on for one
+  private claude.ai connection. The coding agents then use it without asking first, also to change or delete something
+  there; every other connection, and any added later, still asks. It counts at once, also for agents already running.
 - Car mode enlarges the web app. Dictate and review a new chat before sending.
 - Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
   under Settings → General → Voice. Car mode has a larger Read aloud button.
@@ -28,6 +33,7 @@ and on a box agentbox v0.1.0-rc.22, which no longer overwrites the model in the 
   chats, Sonnet in the background): Settings → Ace and Settings → Agents set each on its own, and changing one never changes
   the other. Replaces *One model for Ace* from 0.34.0.
 - **Fixed:** a message that started a skill shows the command as it was typed, no longer parts of the skill's text.
+- **Artifacts on a phone:** the "Delivered / All files" switch no longer collapses under the list.
 - **Fixed:** on a phone, Settings → Ace → Datenquellen no longer runs off the right edge: the choice *Aus | Nur lesen* moves
   below the buttons when they do not fit. Long labels of such choices take two lines instead of overflowing.
 
