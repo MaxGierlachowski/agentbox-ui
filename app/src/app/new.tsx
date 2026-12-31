@@ -10,6 +10,7 @@ import { ChatPlace, useChatPlace } from '@/components/chat/ChatPlace'
 import { Ideas } from '@/components/chat/Ideas'
 import { Composer, fileUpload, type Picked } from '@/components/Composer'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
+import { WorkspacePicker } from '@/components/WorkspacePicker'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { LabelPicker } from '@/components/places/Places'
 import { toast } from '@/lib/store'
@@ -50,6 +51,7 @@ export default function NewChat() {
       </View>
       {!create ? <NotAllowed who={t('wer Karten anlegen darf')} /> : <><ScrollView className="flex-1" contentContainerClassName="gap-3 p-4" keyboardShouldPersistTaps="handled">
         <ChatPlace place={place} wide={false} />
+        <WorkspacePicker project={place.project} edited={!!text || !!initial || !!place.label || !!place.bot || model !== DEFAULT_MODEL} />
         {models && <ModelPicker wide={false} options={models} value={model} onChange={setModel} />}
         <LabelPicker project={place.project} value={place.label} onChange={place.pickLabel} />
       </ScrollView>

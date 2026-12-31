@@ -18,7 +18,7 @@
 export const SESSION_LABELS = ['origin_ref', 'hermes_chat_id', 'hermes_session_id', 'hermes_parent_session_id'];
 export const PREDECESSOR_LABEL = 'predecessor';
 export const PARENT_LABELS = ['parent_agent', 'paseo.parent-agent-id'];
-export const VIA_RANK = { manual: 4, label: 3, transcript: 2, successor: 1, parent: 1 };
+export const VIA_RANK = { workspace: 0, manual: 4, label: 3, transcript: 2, successor: 1, parent: 1 };
 const RANK = { created: 3, steers: 2, watches: 1 };
 
 // A full agent id or a prefix of at least 6 hex characters (like `paseo ls` prints).
@@ -77,8 +77,13 @@ const better = (a, b) => !b || RANK[a.rel] > RANK[b.rel] || (RANK[a.rel] === RAN
  * @returns {{ bySession: Map<string, Map<string, { rel: string, via: string, successorOf: string|null }>>, predecessors: Map<string, string>, parents: Map<string, string>, missing: Set<string> }}
  *   predecessors / parents: agent id -> resolved predecessor / parent id; missing: predecessor and parent ids not loaded yet (load them, then rebuild)
  */
-export function extraLinks({ agents, direct, manual = {}, isSession = () => true, rootOf = (id) => id, knownIds = [], maxDepth = 20 }) {
+export function extraLinks({ agents, direct, workspaces = {}, manual = {}, isSession = () => true, rootOf = (id) => id, knownIds = [], maxDepth = 20 }) {
   const ids = new Set([...agents.keys(), ...knownIds]);
+  const cardsByWorkspace = new Map();
+  for (const [card, workspace] of Object.entries(workspaces)) {
+    if (!cardsByWorkspace.has(workspace.id)) cardsByWorkspace.set(workspace.id, []);
+    cardsByWorkspace.get(workspace.id).push(card);
+  }
   const manualOf = new Map(); // agentId -> [sessionId]
   for (const [sid, list] of Object.entries(manual)) for (const aid of Object.keys(list || {})) {
     if (!manualOf.has(aid)) manualOf.set(aid, []);
@@ -146,7 +151,10 @@ export function extraLinks({ agents, direct, manual = {}, isSession = () => true
   };
   const bySession = new Map();
   for (const id of new Set([...agents.keys(), ...manualOf.keys()])) {
-    for (const l of all(id)) {
+    // Workspace membership is direct. A parent or predecessor can belong to a different workspace.
+    const membership = (cardsByWorkspace.get(agents.get(id)?.workspaceId) || [])
+      .map((sessionId) => ({ sessionId, rel: 'created', via: 'workspace' }));
+    for (const l of [...all(id), ...membership]) {
       const entry = { rel: l.rel, via: l.via, successorOf: l.successorOf ?? predOf(id) ?? null };
       if (!bySession.has(l.sessionId)) bySession.set(l.sessionId, new Map());
       const m = bySession.get(l.sessionId);

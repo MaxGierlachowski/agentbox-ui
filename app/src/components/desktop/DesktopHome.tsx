@@ -21,6 +21,7 @@ import { OfflineBanner, SyncBar } from '@/components/SyncBar'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { SearchPanel } from '@/components/SearchPanel'
 import { Composer } from '@/components/Composer'
+import { WorkspacePicker } from '@/components/WorkspacePicker'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { DEFAULT_MODEL, decodeChoice } from '@/lib/models'
 import { ThreadPane } from '@/components/thread/ThreadPane'
@@ -77,8 +78,9 @@ function NewChatDialog() {
     // The web UI's dialog: popover surface, hairline ring, 16 px padding, title 16 px medium.
     <View {...anim('dialog')} className={cn(DIALOG, 'w-[576px] max-w-full')} style={shadow('lg')}>
       <DialogHeader title={t('Neuer Chat')} onClose={() => setOverlay(null)} />
-      <View className={cn('px-4 pt-3', !D && 'pb-3')}>
+      <View className={cn('gap-2 px-4 pt-3', !D && 'pb-3')}>
         <ChatPlace place={place} wide />
+        <WorkspacePicker wide project={place.project} edited={!!text || !!initial || !!place.label || !!place.bot || model !== DEFAULT_MODEL} />
       </View>
       <Composer
         autoFocus

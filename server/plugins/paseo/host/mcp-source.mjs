@@ -8,6 +8,7 @@
 // It subscribes to the resource paseo://agents; on notifications/resources/updated it reads the resource
 // again. Archived agents (not in that list) come from paseo_get_agent, transcripts from paseo_read_timeline.
 
+import { z } from 'zod';
 import { EventEmitter } from 'node:events';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -31,6 +32,7 @@ export function fromSummary(s) {
     lastError: s.lastError ?? null,
     labels: { ...(s.labels || {}), ...(s.account && !s.labels?.account ? { account: s.account } : {}) },
     model: s.model ?? null,
+    workspaceId: s.workspaceId ?? null,
     cwd: s.cwd ?? null,
     updatedAt: s.updatedAt ?? null,
     createdAt: s.createdAt ?? null,
@@ -68,19 +70,40 @@ export class McpSource extends EventEmitter {
         else delete env.PASEO_MCP_READONLY;
         return new StdioClientTransport({ command: cmd, args, env, stderr: 'ignore' });
       })();
-    const client = new Client({ name: 'hermes-ui', version: this.version });
+    const client = new Client({ name: 'hermes-ui', version: this.version }, this.createWorkspaceCard ? {
+      capabilities: { experimental: { 'agentbox/workspaceCard': {} } },
+    } : {});
+    if (this.createWorkspaceCard) {
+      client.setRequestHandler(z.object({
+        method: z.literal('agentbox/workspaceCard'),
+        params: z.object({ id: z.string().min(1), title: z.string(), project: z.string() }),
+      }), ({ params }) => {
+        this.createWorkspaceCard(params);
+        return {};
+      });
+    }
     client.setNotificationHandler(ResourceUpdatedNotificationSchema, () => this.scheduleRefresh());
     client.setNotificationHandler(ResourceListChangedNotificationSchema, () => this.scheduleRefresh());
     await client.connect(transport);
     this.client = client;
-    transport.onclose = () => { this.connected = false; this.emit('closed'); };
+    this.transport = transport;
+    client.onclose = () => { this.connected = false; this.emit('closed'); };
+    // A restarted HTTP listener loses its sessions. Reopen and subscribe from scratch.
+    if (this.url) client.onerror = () => {
+      if (this.connected) void this.close();
+    };
   }
 
   async connect() {
     await this.open();
-    await this.refresh();
-    await this.client.subscribeResource({ uri: AGENTS_URI });
-    this.connected = true;
+    try {
+      await this.refresh();
+      await this.client.subscribeResource({ uri: AGENTS_URI });
+      this.connected = true;
+    } catch (error) {
+      await this.close();
+      throw error;
+    }
   }
 
   scheduleRefresh() {
@@ -127,7 +150,24 @@ export class McpSource extends EventEmitter {
     return jsonOf(textOf(res));
   }
 
-  async close() { try { await this.client?.close(); } catch { /* gone */ } }
+  async close() {
+    clearTimeout(this.timer);
+    this.connected = false;
+    const transport = this.transport;
+    this.transport = null;
+    if (!transport) return;
+    if (this.url) {
+      let timeout;
+      try {
+        await Promise.race([
+          transport.terminateSession(),
+          new Promise((resolve) => { timeout = setTimeout(resolve, 2000); }),
+        ]);
+      } catch { /* the server may already have dropped the session */ }
+      finally { clearTimeout(timeout); }
+    }
+    try { await this.client.close(); } catch { /* gone */ }
+  }
 }
 
 // "[12:01:09] USER: …" / "AGENT: …" / "TOOL Bash (completed) error=…" / "TODO: [x] a | [ ] b" / "ERROR: …" / "WARN: …"
