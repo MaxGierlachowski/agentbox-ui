@@ -5,6 +5,11 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Fixed:** the chat of a connected box appears with all its questions at once. Before, its open question showed first
+  and moved down when the older ones came in, so a tap right after opening the chat could open the wrong question or none.
+
 ## 0.39.0 – 2026-12-31
 
 The backend of this repository is unchanged. The new switch needs agentbox v0.1.0-rc.23 on a box (`ai/setConnectionTrust`);

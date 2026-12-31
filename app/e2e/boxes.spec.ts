@@ -91,6 +91,21 @@ test('a decision: only the person in charge sees the note, and asks back', async
   await expect(block).toHaveCount(0)
 })
 
+test('a box\'s chat appears with all its questions: the one being tapped does not move away', async ({ page }) => {
+  await open(page, 'decision', '&tab=chat')
+  // The inbox knows only the open question; the answered one comes with the chat's page, above it.
+  await page.evaluate(() => {
+    const seen = new MutationObserver(() => {
+      const n = document.querySelectorAll('[data-testid^="question-demo-"]').length
+      if (n) { document.body.dataset.firstRows = String(n); seen.disconnect() }
+    })
+    seen.observe(document.body, { subtree: true, childList: true })
+  })
+  await page.getByTestId('chat-with-demo-box').click()
+  await expect(question(page)).toHaveCount(2)
+  await expect(page.locator('body')).toHaveAttribute('data-first-rows', '2')
+})
+
 test('who may not answer sees no suggestion and no note', async ({ page }) => {
   for (const [state, secret] of [['suggestion', '4210'], ['decision', '1.800']]) {
     await open(page, state, '&as=viewer&tab=chat')

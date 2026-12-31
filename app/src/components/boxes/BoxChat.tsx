@@ -1,6 +1,6 @@
 // The chat with a connected box: its questions, the oldest on top, and the field to ask something. A question opens
 // beside it (BoxThread).
-import { memo, useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { MessagesSquare, WifiOff } from 'lucide-react-native'
 import type { BoxQuestion, ConnectedBox } from '@shared/boxes'
@@ -74,7 +74,11 @@ export function BoxChat({ box }: { box: ConnectedBox }) {
   const mayAsk = useCan('cards.write')
   const { pad } = usePage()
   const list = useRef<ThreadListHandle>(null)
-  useEffect(() => { loadChat(box.id) }, [box.id])
+  // Until its page is there, the store only has the questions the inbox knows: shown, the older ones would come in
+  // above them and move the question under the finger. Without a page (no connection), what is known.
+  const [tried, setTried] = useState<string | null>(null)
+  useEffect(() => { loadChat(box.id).finally(() => setTried(box.id)) }, [box.id])
+  const loading = !page && tried !== box.id
   // ThreadList wants the newest row first, it sits right above the field.
   const rows = useMemo(() => chatOf(all, box.id, page).reverse().map((q) => ({ key: q.id, kind: 'question', q })), [all, page, box.id])
   const older = useMemo<OlderPages>(() => ({ more: !!page?.more, loading: !!page?.loading, load: (beforePrepend) => loadOlder(box.id, beforePrepend) }), [page, box.id])
@@ -82,7 +86,7 @@ export function BoxChat({ box }: { box: ConnectedBox }) {
   return (
     <KeyboardAvoider className="flex-1" enabled={!D} onShow={() => list.current?.scrollToNewest()}>
       <View className="min-h-0 flex-1" testID="box-chat">
-        {rows.length || !page
+        {loading ? null : rows.length || !page
           ? <ThreadList ref={list} rows={rows} padX={pad} older={older} renderRow={({ q }) => <QuestionRow q={q} box={box} open={openId === q.id} />} />
           : <EmptyState icon={MessagesSquare} title={t('Noch keine Fragen')} text={t('Wenn Ace etwas von {box} braucht, erscheint seine Frage hier. Du kannst auch selbst fragen.', { box: box.name })} testID="box-empty" />}
       </View>
