@@ -30,6 +30,19 @@
   <string name="ready">Ace ist fertig: %1$s. Es liegt in deinem Briefing.</string>
   <string name="nothing_selected">Starte zuerst das Briefing oder wähle einen Chat.</string>
 
+  <!-- Koppeln per QR-Code (ADR 0057) -->
+  <string name="qr_title">Mit dem Telefon verbinden</string>
+  <string name="qr_steps">1. Scanne diesen Code mit der Kamera deines Telefons oder der Agentbox-App.\n2. Wähle dort deine Agentbox und tippe auf Koppeln.\nDas Auto meldet sich dann von selbst an.</string>
+  <string name="qr_changes">Zu deiner Sicherheit wechselt der Code alle paar Minuten.</string>
+  <string name="qr_other">Anders anmelden</string>
+  <string name="qr_loading">Code wird erstellt…</string>
+  <string name="qr_offline_short">Keine Verbindung</string>
+  <string name="qr_offline">Das Auto ist offline. Der Code erscheint, sobald es Verbindung hat.</string>
+  <string name="qr_pairing">Melde an…</string>
+  <string name="qr_pairing_box">Melde bei %1$s an…</string>
+  <string name="qr_pairing_wait">Einen Moment…</string>
+  <string name="qr_failed">Das hat nicht geklappt. Scanne den neuen Code noch einmal mit dem Telefon.</string>
+
   <string name="signin_title">An deiner Agentbox anmelden</string>
   <string name="signin_login">Mail oder Benutzername</string>
   <string name="signin_password">Passwort</string>

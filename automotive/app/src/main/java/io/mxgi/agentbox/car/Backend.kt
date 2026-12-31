@@ -61,12 +61,13 @@ object Backend {
 
   /**
    * Pairs with a link from Agentbox Setup (…#iroh=<id>&relay=…&pair=<code>&base=/hermes), or with a
-   * box id and code typed by hand (then the agentbox defaults: n0 relays, base /hermes).
+   * box id and code typed by hand (then the agentbox defaults: n0 relays, base /hermes). `name`: what the
+   * phone calls the box, when it handed the link over (QrPairing).
    */
-  suspend fun pair(ctx: Context, linkOrId: String, typedCode: String) {
+  suspend fun pair(ctx: Context, linkOrId: String, typedCode: String, name: String? = null) {
     val (target, code) = parseLink(linkOrId, typedCode) ?: throw IllegalArgumentException()
     call(ctx, target, "POST", "/api/pair/redeem", JSONObject().put("code", code).put("name", deviceName))
-    open(ctx, target)
+    open(ctx, target.copy(name = name))
   }
 
   fun open(ctx: Context, target: Target) {

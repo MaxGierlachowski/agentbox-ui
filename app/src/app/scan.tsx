@@ -7,6 +7,7 @@ import { X } from 'lucide-react-native'
 import { parsePairingLink } from '@shared/pairing'
 import { readBoxLink } from '@shared/peer'
 import { holdBoxLink } from '@/lib/box-link'
+import { holdCarLink } from '@/lib/car-hold'
 import { holdInvitation } from '@/lib/join'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
@@ -14,7 +15,7 @@ import { Icon } from '@/components/ui/icon'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 
-/** Native QR scanner for pairing links; hands the link to /pair, an invitation to /join, the link of another box to the settings. */
+/** Native QR scanner for pairing links; hands the link to /pair, an invitation to /join, a car's code to /car, the link of another box to the settings. */
 export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions()
   const [hint, setHint] = useState('')
@@ -38,6 +39,7 @@ export default function ScanScreen() {
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={({ data }) => {
           if (done.current) return
+          if (holdCarLink(data)) { done.current = true; haptic('success'); router.replace('/car'); return }
           const box = !!readBoxLink(data)
           if (!box && !parsePairingLink(data)) { setHint(t('Das ist kein Code einer Agentbox.')); return }
           done.current = true

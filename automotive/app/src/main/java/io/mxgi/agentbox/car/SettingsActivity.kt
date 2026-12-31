@@ -8,11 +8,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,14 +49,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Colors of the Doop design (Agentbox canvas, feature/android-automotive).
@@ -74,15 +84,27 @@ private val Danger = Color(0xFFFF6467)
  */
 class SettingsActivity : ComponentActivity() {
   private var link by mutableStateOf("")
+  /** On screen: only then the QR code listens (ADR 0057). */
+  private var started by mutableStateOf(false)
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     link = intent?.dataString.orEmpty()
     setContent {
       MaterialTheme(colorScheme = darkColorScheme(background = Stage, surface = Surface, primary = Primary)) {
-        Box(Modifier.fillMaxSize().background(Stage).padding(horizontal = 48.dp, vertical = 32.dp)) { App(link) }
+        Box(Modifier.fillMaxSize().background(Stage).padding(horizontal = 48.dp, vertical = 32.dp)) { App(link, started) }
       }
     }
+  }
+
+  override fun onStart() {
+    super.onStart()
+    started = true
+  }
+
+  override fun onStop() {
+    started = false
+    super.onStop()
   }
 
   override fun onNewIntent(intent: Intent) {
@@ -91,20 +113,26 @@ class SettingsActivity : ComponentActivity() {
   }
 }
 
+/** How a box gets added: the QR code for the phone first; mail and password or a link are the quiet other ways. */
+private enum class Way { Qr, SignIn, Link }
+
 @Composable
-private fun App(initialLink: String) {
+private fun App(initialLink: String, started: Boolean) {
   val ctx = LocalContext.current
   var open by remember { mutableStateOf(Vault.target(ctx)) }
   var adding by remember { mutableStateOf(false) }
-  var pairing by remember { mutableStateOf(false) }
+  var way by remember { mutableStateOf(Way.Qr) }
   // A pairing link opened in the car adds its box, also next to others.
-  LaunchedEffect(initialLink) { if (Backend.parseLink(initialLink) != null) { adding = true; pairing = true } }
+  LaunchedEffect(initialLink) { if (Backend.parseLink(initialLink) != null) { adding = true; way = Way.Link } }
 
   val box = open
   if (box == null || adding) {
-    val done = { open = Vault.target(ctx); adding = false; pairing = false }
-    if (pairing) PairScreen(initialLink, onCancel = { pairing = false; adding = false }, onPaired = done)
-    else SignInScreen(onLink = { pairing = true }, onCancel = if (box == null) null else ({ adding = false }), onDone = done)
+    val done = { open = Vault.target(ctx); adding = false; way = Way.Qr }
+    when (way) {
+      Way.Qr -> QrScreen(active = started, onOther = { way = Way.SignIn }, onCancel = if (box == null) null else ({ adding = false }), onPaired = done)
+      Way.SignIn -> SignInScreen(onLink = { way = Way.Link }, onCancel = { way = Way.Qr }, onDone = done)
+      Way.Link -> PairScreen(initialLink, onCancel = { way = Way.Qr }, onPaired = done)
+    }
   } else {
     key(box) {
       ChatsScreen(
@@ -117,9 +145,93 @@ private fun App(initialLink: String) {
   }
 }
 
+/**
+ * The QR code for the phone (ADR 0057): the phone app scans it, the user picks the box there and taps "Koppeln", and
+ * the car is signed in. It listens only while this screen is shown, and a new code comes every few minutes.
+ */
+@Composable
+private fun QrScreen(active: Boolean, onOther: () -> Unit, onCancel: (() -> Unit)?, onPaired: () -> Unit) {
+  val ctx = LocalContext.current
+  var code by remember { mutableStateOf<QrPairing.Code?>(null) }
+  var pairingWith by remember { mutableStateOf<String?>(null) }
+  var busy by remember { mutableStateOf(false) }
+  var offline by remember { mutableStateOf(false) }
+  var failed by remember { mutableStateOf(false) }
+
+  LaunchedEffect(active) {
+    if (!active) return@LaunchedEffect
+    while (true) {
+      code = null
+      val next = runCatching { QrPairing.open() }.getOrNull()
+      offline = next == null
+      if (next == null) { delay(5_000); continue }
+      try {
+        code = next
+        val outcome = QrPairing.await(ctx, next) { box -> pairingWith = box; busy = true }
+        busy = false
+        if (outcome is QrPairing.Outcome.Paired) { onPaired(); return@LaunchedEffect }
+        failed = outcome is QrPairing.Outcome.Failed
+      } finally {
+        QrPairing.close(next)
+      }
+    }
+  }
+
+  val qr: @Composable (Dp) -> Unit = { side ->
+    Box(Modifier.size(side).clip(RoundedCornerShape(28.dp)).background(if (code == null || busy) Surface else Color.White), contentAlignment = Alignment.Center) {
+      val shown = code
+      if (shown != null && !busy) Qr(shown.link, side - 48.dp)
+      else Text(stringResource(if (busy) R.string.qr_pairing_wait else if (offline) R.string.qr_offline_short else R.string.qr_loading), fontSize = 24.sp, color = Muted, modifier = Modifier.padding(32.dp))
+    }
+  }
+  val words: @Composable () -> Unit = {
+    Title(stringResource(R.string.qr_title))
+    when {
+      busy -> Body(pairingWith?.let { stringResource(R.string.qr_pairing_box, it) } ?: stringResource(R.string.qr_pairing), Color.White)
+      offline -> Body(stringResource(R.string.qr_offline), Danger)
+      else -> {
+        Body(stringResource(R.string.qr_steps), Color.White)
+        if (failed) Body(stringResource(R.string.qr_failed), Danger) else Body(stringResource(R.string.qr_changes), Muted)
+      }
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+      Action(stringResource(R.string.qr_other), enabled = !busy, onClick = onOther)
+      onCancel?.let { Action(stringResource(R.string.back), enabled = !busy, onClick = it) }
+    }
+  }
+  // Side by side on a wide screen, the code above the words on a narrow (portrait) one.
+  BoxWithConstraints(Modifier.fillMaxSize()) {
+    if (maxWidth >= 1100.dp) {
+      Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(56.dp), verticalAlignment = Alignment.CenterVertically) {
+        qr(440.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(24.dp)) { words() }
+      }
+    } else {
+      Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        qr(minOf(maxWidth, 440.dp))
+        words()
+      }
+    }
+  }
+}
+
+/** Black modules on white with a quiet zone, drawn as they are (no image). */
+@Composable
+private fun Qr(text: String, size: Dp) {
+  val matrix = remember(text) {
+    QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.M))
+  }
+  Canvas(Modifier.size(size)) {
+    val cell = this.size.width / matrix.width
+    for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
+      if (matrix.get(x, y)) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+    }
+  }
+}
+
 /** Mail and password, as on the phone. A link from another device is the side way. */
 @Composable
-private fun SignInScreen(onLink: () -> Unit, onCancel: (() -> Unit)?, onDone: () -> Unit) {
+private fun SignInScreen(onLink: () -> Unit, onCancel: () -> Unit, onDone: () -> Unit) {
   val ctx = LocalContext.current
   val scope = rememberCoroutineScope()
   var login by remember { mutableStateOf("") }
@@ -160,7 +272,7 @@ private fun SignInScreen(onLink: () -> Unit, onCancel: (() -> Unit)?, onDone: ()
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
       Action(stringResource(if (busy) R.string.signing_in else R.string.signin_button), primary = true, enabled = !busy && login.isNotBlank() && password.isNotEmpty()) { signIn() }
       Action(stringResource(R.string.signin_link), enabled = !busy, onClick = onLink)
-      onCancel?.let { Action(stringResource(R.string.back), enabled = !busy, onClick = it) }
+      Action(stringResource(R.string.back), enabled = !busy, onClick = onCancel)
     }
   }
 }
@@ -177,7 +289,7 @@ private fun signInProblem(e: Throwable) = when ((e as? SignInException)?.reason)
 }
 
 @Composable
-private fun PairScreen(initialLink: String, onCancel: (() -> Unit)?, onPaired: () -> Unit) {
+private fun PairScreen(initialLink: String, onCancel: () -> Unit, onPaired: () -> Unit) {
   val ctx = LocalContext.current
   val scope = rememberCoroutineScope()
   var link by remember(initialLink) { mutableStateOf(initialLink) }
@@ -203,7 +315,7 @@ private fun PairScreen(initialLink: String, onCancel: (() -> Unit)?, onPaired: (
     error?.let { Body(it, Danger) }
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
       Action(stringResource(if (busy) R.string.pairing else R.string.pair_button), primary = true, enabled = !busy) { pair() }
-      onCancel?.let { Action(stringResource(R.string.back), enabled = !busy, onClick = it) }
+      Action(stringResource(R.string.back), enabled = !busy, onClick = onCancel)
     }
   }
 }
@@ -251,7 +363,7 @@ private fun AccountsRow(box: Target, onSwitch: (Target) -> Unit, onAdd: () -> Un
   val boxes = Vault.targets(LocalContext.current)
   Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
     if (boxes.size > 1) {
-      boxes.forEach { b -> Action(b.endpointId.take(8), primary = b.isSameBox(box)) { if (!b.isSameBox(box)) onSwitch(b) } }
+      boxes.forEach { b -> Action(b.label, primary = b.isSameBox(box)) { if (!b.isSameBox(box)) onSwitch(b) } }
     }
     Action(stringResource(R.string.account_add), onClick = onAdd)
   }

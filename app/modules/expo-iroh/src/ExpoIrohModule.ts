@@ -26,6 +26,8 @@ type ExpoIrohNative = {
   cancel(id: number): void
   download(req: NativeRequest, dest: string): Promise<{ status: number; headers: HeaderPairs }>
   close(): Promise<void>
+  /** Sends one message to the iroh endpoint `remote` (a car showing its QR code) and resolves with its answer. */
+  handOver?(remote: string, relay: string | null, message: string, timeoutMs: number): Promise<string>
   /** Android only: foreground service that keeps the process (and connection) alive in the background. */
   startKeepAlive?(title: string, text: string): boolean
   updateKeepAlive?(title: string, text: string): void

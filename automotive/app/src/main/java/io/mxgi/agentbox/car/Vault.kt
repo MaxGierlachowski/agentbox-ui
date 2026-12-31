@@ -12,9 +12,13 @@ import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** The paired box: its iroh endpoint id, optional relay URL and the path prefix (/hermes on an agentbox). */
-data class Target(val endpointId: String, val relay: String?, val base: String) {
+/**
+ * The paired box: its iroh endpoint id, optional relay URL and the path prefix (/hermes on an agentbox). `name` is what
+ * the phone or the sign-in called it, only for telling boxes apart (null when it came by link).
+ */
+data class Target(val endpointId: String, val relay: String?, val base: String, val name: String? = null) {
   fun isSameBox(other: Target?) = endpointId == other?.endpointId && base == other.base
+  val label get() = name ?: endpointId.take(8)
 }
 
 /**
@@ -42,9 +46,10 @@ object Vault {
     return if (open == null || all.any { it.isSameBox(open) }) all else all + open
   }
 
-  /** Opens a box and keeps it in the list. */
-  fun open(ctx: Context, t: Target) {
+  /** Opens a box and keeps it in the list (with the name it had, if it comes without one now). */
+  fun open(ctx: Context, target: Target) {
     val all = targets(ctx)
+    val t = target.copy(name = target.name ?: all.firstOrNull { it.isSameBox(target) }?.name)
     save(ctx, if (all.any { it.isSameBox(t) }) all.map { if (it.isSameBox(t)) t else it } else all + t, t)
   }
 
@@ -57,9 +62,9 @@ object Vault {
   private fun save(ctx: Context, all: List<Target>, open: Target?) =
     prefs(ctx).edit().putString("targets", JSONArray(all.map(::json)).toString()).putString("target", open?.let { json(it).toString() }).apply()
 
-  private fun json(t: Target) = JSONObject().put("endpointId", t.endpointId).put("relay", t.relay ?: "").put("base", t.base)
+  private fun json(t: Target) = JSONObject().put("endpointId", t.endpointId).put("relay", t.relay ?: "").put("base", t.base).put("name", t.name ?: "")
 
-  private fun parse(j: JSONObject) = Target(j.getString("endpointId"), j.optString("relay").ifEmpty { null }, j.optString("base"))
+  private fun parse(j: JSONObject) = Target(j.getString("endpointId"), j.optString("relay").ifEmpty { null }, j.optString("base"), j.optString("name").ifEmpty { null })
 
   private fun key(): SecretKey {
     val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
