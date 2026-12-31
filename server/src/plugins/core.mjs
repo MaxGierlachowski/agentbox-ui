@@ -1090,7 +1090,7 @@ export function createPluginCore({ plugins, deps }) {
     return true;
   }
 
-  async function reload(id, actor, owner = true) {
+  async function reload(id, actor, owner = false) {
     const p = reg.get(id);
     if (!p || !visible(p)) throw fail('plugin not found', 404);
     ownerGate(p, owner);
@@ -1211,7 +1211,8 @@ export function createPluginCore({ plugins, deps }) {
     info: (id) => (reg.has(id) ? info(reg.get(id)) : null),
     add,
     remove,
-    reload: (id, actor) => reload(id, actor),
+    /** No caller in the backend today; a caller that is not the owner gets owner_only for an ownerOnly plugin. */
+    reload: (id, actor, { owner = false } = {}) => reload(id, actor, owner === true),
     oauthCallback,
     chatStarted,
     chatSeen,

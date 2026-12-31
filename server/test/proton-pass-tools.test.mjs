@@ -337,6 +337,7 @@ describe('owner only (plugin core)', () => {
       assert.notEqual(r.status, 200, p);
     }
     assert.equal((await core.handle('POST', '/api/plugins/proton-pass/reload', {}, { actor: 'colleague', owner: false })).body.code, 'owner_only');
+    await assert.rejects(core.reload('proton-pass', 'tool'), /only the owner/, 'the exported reload is not the owner by default');
     const off = await put({ enabled: false }, false);
     assert.equal(off.status, 200);
     assert.equal(off.body.ownerOnly, true);
