@@ -1,6 +1,6 @@
 # 0058 – Proton Pass: a vault for agents through Proton's CLI, filled into the browser without the agent seeing it
 
-- Status: Proposed
+- Status: Proposed. The plugin ships marked experimental until it has been tried with a real Proton account.
 - Date: 2026-12-31
 - Amends: [0031](0031-board-tools-for-chats.md) (another bundled plugin may write its own MCP server into the coding
   agents' configs, on the owner's opt-in), [0033](0033-paseo-as-a-bundled-plugin.md) (a host part may write Claude

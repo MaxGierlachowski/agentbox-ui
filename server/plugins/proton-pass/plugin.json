@@ -3,7 +3,7 @@
   "name": "Proton Pass",
   "version": "1.0.0",
   "apiVersion": 1,
-  "description": "Logins from a Proton Pass vault for your agents: they search it, save new accounts with generated passwords, change passwords, type logins and one-time codes into the shared browser without seeing them, and run commands with secrets as environment variables. The owner connects a vault with an access token; Proton's own CLI (pass-cli, a pinned version checked by its hash) does the vault work inside the backend, the agents get tools that never hold the token. Every use is logged with the agent's reason.",
+  "description": "Experimental, not yet tried with a real Proton account. Logins from a Proton Pass vault for your agents: they search it, save new accounts with generated passwords, change passwords, type logins and one-time codes into the shared browser without seeing them, and run commands with secrets as environment variables. The owner connects a vault with an access token; Proton's own CLI (pass-cli, a pinned version checked by its hash) does the vault work inside the backend, the agents get tools that never hold the token. Every use is logged with the agent's reason.",
   "icon": "key-round",
   "capabilities": ["host.hermes", "host.library"],
   "host": "host/index.mjs",

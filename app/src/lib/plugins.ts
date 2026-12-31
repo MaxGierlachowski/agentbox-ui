@@ -57,7 +57,7 @@ const OWN_CAPS: Record<string, Record<string, string>> = {
 /** Bundled plugins in plain words; the manifest's own text is for "Details". */
 const PLAIN: Record<string, string> = {
   paseo: 'Zeigt deine Coding Agents neben den Chats, sagt dir, wenn sie fertig sind, und lässt dich ihre Fragen beantworten.',
-  'proton-pass': 'Gibt deinen Agents Logins aus einem Proton-Pass-Tresor: suchen, neue Konten mit erzeugten Passwörtern speichern und Logins in den Browser eintragen, ohne sie zu sehen. Jeder Zugriff steht mit Begründung im Verlauf.',
+  'proton-pass': 'Experimentell, noch nicht mit einem echten Proton-Konto ausprobiert. Gibt deinen Agents Logins aus einem Proton-Pass-Tresor: suchen, neue Konten mit erzeugten Passwörtern speichern und Logins in den Browser eintragen, ohne sie zu sehen. Jeder Zugriff steht mit Begründung im Verlauf.',
 }
 
 /** A refusal of an owner-only plugin (ADR 0058) in the app's words; anything else as the backend said it. */

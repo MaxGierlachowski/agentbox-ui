@@ -9,7 +9,8 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 **Backend changed.** An older backend has no Proton Pass plugin.
 
-- **Proton Pass for agents.** A new plugin, switched off until the owner switches it on, connects a Proton Pass vault with an
+- **Proton Pass for agents (experimental).** A new plugin, experimental until it has been tried with a real Proton
+  account and switched off until the owner switches it on, connects a Proton Pass vault with an
   access token. Agents search it, save new accounts with generated passwords, change passwords and type logins and
   one-time codes into the shared browser without seeing them, only on the login's exact website. Whether Proton keeps
   the old password in the item's history after a change by a token is not verified yet. Reading a secret in
