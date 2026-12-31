@@ -35,7 +35,7 @@ test('usage: the total, what it went to and what used the most, for 7 or 30 days
 
 /** Every settings page of 0.30.0 with what it offers: a rebuilt panel must not lose one (what each does: the spec of its page). */
 const INVENTORY: Record<string, string[]> = {
-  bot: ['einschalten', 'Selbstständigkeit', 'Modell von Ace',  'Datenquellen', 'Worauf Ace achtet', 'Grenzen', 'Fragen an andere Agents', 'Profil und Gedächtnis', 'Skills von Ace', 'Grundregeln (eingebaut)', 'Regeln für Meldungen', 'Was Ace getan hat', 'Log'],
+  bot: ['einschalten', 'Selbstständigkeit', 'Modell in Chats', 'Modell im Hintergrund', 'Datenquellen', 'Worauf Ace achtet', 'Grenzen', 'Fragen an andere Agents', 'Profil und Gedächtnis', 'Skills von Ace', 'Grundregeln (eingebaut)', 'Regeln für Meldungen', 'Was Ace getan hat', 'Log'],
   memory: ['Über dich', 'Notizen', 'Hinzufügen'],
   automations: ['Morgenüberblick', 'Neue Automation'],
   agents: ['Profile', 'Neues Profil'],

@@ -5,14 +5,16 @@
 // own; the unused profile (no model list) still takes a custom id. With SHOTS_DIR set, the last test writes
 // $SHOTS_DIR/agents-<form>-<scheme>-<engine>.png (desktop 1440×900, phone 390×844, light and dark) plus the board.
 import { expect, test, type Browser, type Page } from '@playwright/test'
+import APP from '../version.json' with { type: 'json' }
 
 const FIXED = new Date('2026-12-01T10:00:00+01:00')
 const row = (page: Page, name: string) => page.getByTestId(`agent-row-${name}`)
 const picker = (page: Page, name: string) => page.getByTestId(`agent-model-${name}`).locator('visible=true')
 
-async function openAgents(page: Page) {
+/** `box`: served by a box (the demo's hello says so), where Settings → Ace shows the chats' model too. */
+async function openAgents(page: Page, box = false) {
   await page.clock.setFixedTime(FIXED)
-  await page.goto('/demo?bot=1')
+  await page.goto(box ? `/demo?bot=1&backend=${APP.version}` : '/demo?bot=1')
   await page.getByTestId('header-settings').click()
   await page.getByTestId('settings-nav-agents').click()
   await expect(page.getByTestId('settings-section-agents')).toBeVisible()
@@ -63,7 +65,7 @@ test('a custom model id the list does not show', async ({ page }) => {
 })
 
 test('Ace\'s row is the same value as his model in the background in Settings → Ace; the chats keep theirs', async ({ page }) => {
-  await openAgents(page)
+  await openAgents(page, true)
   await picker(page, 'default-ace').click()
   await page.getByRole('menuitem', { name: 'Claude Haiku 5.5' }).click()
   await expect(picker(page, 'default-ace')).toHaveText('Claude Haiku 5.5')
