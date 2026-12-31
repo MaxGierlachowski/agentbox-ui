@@ -195,6 +195,9 @@ export const SETTINGS: Record<string, string> = {
   'Technische Details': 'Technical details',
   'Braucht noch deine Zustimmung.': 'Still needs your consent.',
   'Verbindet …': 'Connecting …',
-  'Gilt in allen Chats und im Hintergrund': 'Used in every chat and in the background',
+  'Modell in Chats': 'Model in chats',
+  'Wenn du mit {name} chattest': 'When you chat with {name}',
+  'Modell im Hintergrund': 'Model in the background',
+  'Wenn er auf Board, Agents und Inbox achtet; unabhängig vom Modell in Chats': 'When he watches the board, agents and inbox; independent of the model in chats',
   'Modelle und Verhalten deiner Coding Agents': 'Models and behaviour of your coding agents',
 }

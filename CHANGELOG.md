@@ -5,6 +5,16 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed** for the first point.
+
+- **Two models for Ace.** On a box his chats and his work in the background each have their own model again (e.g. Opus in
+  chats, Sonnet in the background): Settings → Ace and Settings → Agents set each on its own, and changing one never changes
+  the other. Replaces *One model for Ace* from 0.34.0.
+- **Fixed:** on a phone, Settings → Ace → Datenquellen no longer runs off the right edge: the choice *Aus | Nur lesen* moves
+  below the buttons when they do not fit. Long labels of such choices take two lines instead of overflowing.
+
 ## 0.37.0 – 2026-12-31
 
 **Backend changed.** Needs agentbox v0.1.0-rc.21, which switches connected boxes on; on an older box everything stays as it is.

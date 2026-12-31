@@ -1,8 +1,8 @@
 // Settings → Agents (ADR 0040) against the demo backend (lib/demo-agents.ts): one row per Hermes profile with its
 // kind, a line about it and its default model. The picker lists THAT profile's models (the main one includes
 // claude-opus-5-6), has no "Standard" row and ends with "Eigene Modell-ID …"; a pick is written, read back and
-// can be undone; Ace's row is the same value as the model in Settings → Ace; the unused profile (no model list)
-// still takes a custom id. With SHOTS_DIR set, the last test writes
+// can be undone; Ace's row is the same value as his model in the background in Settings → Ace, the chats' row its
+// own; the unused profile (no model list) still takes a custom id. With SHOTS_DIR set, the last test writes
 // $SHOTS_DIR/agents-<form>-<scheme>-<engine>.png (desktop 1440×900, phone 390×844, light and dark) plus the board.
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
@@ -62,14 +62,30 @@ test('a custom model id the list does not show', async ({ page }) => {
   await expect(picker(page, 'scratch')).toHaveText('Claude Haiku 5.5')
 })
 
-test('Ace\'s row is the same value as Settings → Ace', async ({ page }) => {
+test('Ace\'s row is the same value as his model in the background in Settings → Ace; the chats keep theirs', async ({ page }) => {
   await openAgents(page)
   await picker(page, 'default-ace').click()
-  await page.getByRole('menuitem', { name: 'Claude Opus 5.6' }).click()
-  await expect(picker(page, 'default-ace')).toHaveText('Claude Opus 5.6')
+  await page.getByRole('menuitem', { name: 'Claude Haiku 5.5' }).click()
+  await expect(picker(page, 'default-ace')).toHaveText('Claude Haiku 5.5')
+  await expect(picker(page, 'default')).toHaveText('Claude Opus 5.6')
   await page.getByTestId('settings-nav-bot').click()
   await expect(page.getByTestId('settings-section-bot')).toBeVisible()
-  await expect(page.getByRole('combobox', { name: 'Modell' }).first()).toHaveText('Claude Opus 5.6')
+  const background = page.getByTestId('bot-model-picker').locator('visible=true')
+  const chats = page.getByTestId('bot-chats-model-picker').locator('visible=true')
+  await expect(background).toHaveText('Claude Haiku 5.5')
+  await expect(chats).toHaveText('Claude Opus 5.6')
+  // Changed on Ace's page, each on its own: the other one and the rows under Agents follow only their own.
+  await chats.click()
+  await page.getByRole('menuitem', { name: 'Claude Sonnet 5.6' }).click()
+  await expect(chats).toHaveText('Claude Sonnet 5.6')
+  await expect(background).toHaveText('Claude Haiku 5.5')
+  await background.click()
+  await page.getByRole('menuitem', { name: 'Claude Opus 5.6' }).click()
+  await expect(background).toHaveText('Claude Opus 5.6')
+  await expect(chats).toHaveText('Claude Sonnet 5.6')
+  await page.getByTestId('settings-nav-agents').click()
+  await expect(picker(page, 'default')).toHaveText('Claude Sonnet 5.6')
+  await expect(picker(page, 'default-ace')).toHaveText('Claude Opus 5.6')
 })
 
 async function phone(browser: Browser, baseURL: string | undefined, colorScheme: 'light' | 'dark' = 'light') {
