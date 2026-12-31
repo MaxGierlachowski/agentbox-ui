@@ -14,6 +14,7 @@ import { bootstrap, getState, openThread, pair, setTab, startDemo, toast, useSto
 import { openAccount, openTarget, showNewChat } from '@/lib/nav'
 import { loadAccounts } from '@/lib/connection'
 import { parsePairingLink } from '@shared/pairing'
+import { holdBoxLink } from '@/lib/box-link'
 import { holdInvitation } from '@/lib/join'
 import { serverHost } from '@/lib/signin'
 import { setSharedDraft } from '@/lib/share'
@@ -27,6 +28,7 @@ import { THEME } from '@/lib/theme'
 import { applyTheme } from '@/lib/theme-mode'
 import { NewVersionHint } from '@/components/NewVersionHint'
 import { BackendVersionHint } from '@/components/BackendVersionHint'
+import { BoxesHost } from '@/components/boxes/BoxesHost'
 import { Toast } from '@/components/Toast'
 import { MenuHost } from '@/components/MenuHost'
 import { WriteRequestHost } from '@/components/WriteRequests'
@@ -36,6 +38,7 @@ import { ItemActionsHost } from '@/components/archive/Archive'
 import { CardPeopleHost } from '@/components/people/CardPeople'
 import { SuggestionSetupHost } from '@/components/chat/SuggestionPost'
 import { ErrorView } from '@/components/ErrorBoundary'
+import { BoxLinkHost } from '@/components/settings/boxes/BoxLinkHost'
 import { DeviceQuestion } from '@/components/signin/DeviceQuestion'
 import { AnalyticsConsent } from '@/components/AnalyticsConsent'
 import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
@@ -73,6 +76,10 @@ const navTheme = (dark: boolean) => {
 const startLink = takeStartLink()
 const pairFromLink = async (link: string) => {
   if (holdInvitation(link)) return router.replace('/join')
+  if (holdBoxLink(link)) { // BoxLinkHost goes on
+    router.replace('/') // else Expo Router writes the link with its key back into the address
+    return getState().auth === 'unknown' ? bootstrap() : undefined
+  }
   // The page for links says why it cannot be opened; a notice above the sign-in form would soon be gone.
   if (parsePairingLink(link)?.unknown) {
     router.replace({ pathname: '/pair', params: { unknown: '1' } }) // the link may hold a key: not into the address
@@ -143,6 +150,7 @@ export default function RootLayout() {
                 <Stack.Screen name="settings/plugins/[id]" />
                 <Stack.Screen name="support" />
                 <Stack.Screen name="search" options={{ animation: 'fade' }} />
+                <Stack.Screen name="question/[id]" />
                 <Stack.Screen name="agents/[id]" />
                 <Stack.Screen name="artifacts/[id]" />
                 <Stack.Screen name="plugin/[id]/[item]" />
@@ -158,8 +166,10 @@ export default function RootLayout() {
               <CardPeopleHost />
               <SuggestionSetupHost />
               <SetupHost />
+              <BoxesHost />
               <WriteRequestHost />
               <DeviceQuestion />
+              <BoxLinkHost />
               <Toast />
               <NewVersionHint />
               <BackendVersionHint />

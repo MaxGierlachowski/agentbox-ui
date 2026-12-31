@@ -105,7 +105,7 @@ function Usage({ view }: { view: UsageView }) {
   return (
     <>
       <SettingsGroup testID="usage-total">
-        <SettingRow label={t('Gesamt')} description={origin(view.prices)}><Amount sum={view.total} /></SettingRow>
+        <SettingRow label={t('Gesamt')} description={origin(view.prices)} stack><Amount sum={view.total} /></SettingRow>
         {view.groups.map((g) => <SettingRow key={`${g.kind}:${g.name || ''}`} label={kindLabel(g, view.ace)}><Amount sum={g} /></SettingRow>)}
       </SettingsGroup>
       <SettingsGroup title={t('Am meisten verbraucht')} description={t('War ein Chat im Zeitraum aktiv, zählt alles seit seinem Start.')} testID="usage-top">

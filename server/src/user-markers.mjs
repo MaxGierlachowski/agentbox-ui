@@ -28,15 +28,21 @@ const AUTHOR = '\\[Agentbox UI: written by "([^"\\]\\n]{1,60})"[^\\]\\n]*\\]\\s*
 const AUTHOR_RE = new RegExp(`^${AUTHOR}`);
 // Several waiting messages become one turn: the names of the later ones stay readable.
 const LATER_AUTHOR_RE = new RegExp(`(?<=\\n)${AUTHOR}`, 'g');
+/** What others wrote, inside a prompt: JSON, and no "@", because "@file:" in a message makes the agent read that file. */
+export const asData = (value) => JSON.stringify(value, null, 1).replace(/@/g, '\\u0040');
+// The answer of a connected box, in the card whose question it was (boxes/ace.mjs).
+const BOX_ANSWER_RE = /^\[Agentbox UI: answer from another box\]\n(\{.*\})\n[\s\S]*\[\/Agentbox UI context\]\s*$/;
+/** `data`: { box, from, state, decision, question, text }. It says to the agent what it is, and people see only the text. */
+export const boxAnswerNote = (data, what) => `[Agentbox UI: answer from another box]\n${JSON.stringify(data).replace(/@/g, '\\u0040')}\n${what}\n[/Agentbox UI context]`;
 const RIGHT_WORDS = {
   'cards.create': 'start new tasks', 'cards.all': 'change the tasks of others', 'approvals.answer': 'approve anything', 'projects.manage': 'change projects and labels',
   'files.view': 'see files', 'usage.view': 'see usage and costs', 'activity.view': 'see the activity log', 'ace.manage': "change Ace's rules, memory, skills or assistants",
   'automations.manage': 'change automations', 'plugins.use': 'use plugins such as mail', 'apps.manage': 'connect or change apps, skills and programs', 'code.manage': 'change code accounts and repositories',
-  'ai.manage': 'change AI accounts and models', 'browser.use': 'use the browser of the box', 'members.manage': 'change people, roles or invitations', 'box.manage': 'change settings of the box', 'box.data': 'download or restore the data of the box',
+  'ai.manage': 'change AI accounts and models', 'browser.use': 'use the browser of the box', 'boxes.connect': 'connect other boxes', 'members.manage': 'change people, roles or invitations', 'box.manage': 'change settings of the box', 'box.data': 'download or restore the data of the box',
 };
 /** What somebody may not do, for Ace; empty when they may do everything. `projects`: the names of theirs, null for all. */
-export function limitsText(rights, projects) {
-  const missing = Object.keys(RIGHT_WORDS).filter((r) => !rights.includes(r)).map((r) => RIGHT_WORDS[r]);
+export function limitsText(rights, projects, { boxes = false } = {}) {
+  const missing = Object.keys(RIGHT_WORDS).filter((r) => !rights.includes(r) && (boxes || r !== 'boxes.connect')).map((r) => RIGHT_WORDS[r]);
   return [
     missing.length && `They may not: ${missing.join('; ')}.`,
     projects && `They may only see and work on: ${projects.join(', ') || 'no project'}.`,
@@ -138,6 +144,12 @@ export function parseUserMessage(content, { kind = null, meta = null } = {}) {
   if (delivery) {
     const body = t.slice(delivery[0].length).trim();
     return { ...out, type: 'event', text: body, event: { source: delivery[1].toLowerCase(), route: delivery[2].trim(), title: titleOf(body) || delivery[2].trim() } };
+  }
+
+  const boxAnswer = t.match(BOX_ANSWER_RE);
+  if (boxAnswer) {
+    const { box, from, state, decision, text } = parseMeta(boxAnswer[1]);
+    return { ...out, type: 'event', text: text || '', event: { source: 'box', title: [from, box].filter(Boolean).join(', '), box: { name: box, from, state, ...(decision && { decision }) } } };
   }
 
   t = t.replace(SENDER_RE, '');

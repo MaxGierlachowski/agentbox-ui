@@ -25,7 +25,7 @@ export function useCardHistory(id: string, version: unknown): CardHistory[] {
 /** Somebody's name as it is today; as it was then when nobody knows the id any more. */
 const nameNow = (people: Record<string, Person>, by: CardHistory['by']) => (by.id && people[by.id]?.name) || by.name
 
-/** "Erlaubt von Diana, 14:32", for the chat and the inbox. */
+/** "Erlaubt von Nele, 14:32", for the chat and the inbox. */
 export function answerText(action: CardHistory['action'], name: string, at: number) {
   const values = { name, time: hm(at) }
   return action === 'approved' ? t('Erlaubt von {name}, {time}', values) : action === 'denied' ? t('Abgelehnt von {name}, {time}', values) : t('Beantwortet von {name}, {time}', values)

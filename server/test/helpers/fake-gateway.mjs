@@ -204,13 +204,23 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
   });
   await new Promise((r) => control.listen(sockPath, r));
 
+  // Every open connection, also one that is still in its handshake: close() waits for all of them.
+  const open = new Set();
+  let closing = false;
+  for (const srv of [server, control]) srv.on('connection', (c) => {
+    if (closing) return c.destroy();
+    open.add(c);
+    c.on('close', () => open.delete(c));
+  });
+
   return {
     calls,
     uploads,
     submitted: () => calls.filter((c) => c.method === 'prompt.submit').map((c) => c.params),
     emit: (params) => { for (const s of sockets) if (!s.destroyed) s.write(frame(JSON.stringify({ jsonrpc: '2.0', method: 'event', params }))); },
     close: async () => {
-      for (const s of sockets) s.destroy();
+      closing = true;
+      for (const c of open) c.destroy();
       await new Promise((r) => server.close(r));
       await new Promise((r) => control.close(r));
     },

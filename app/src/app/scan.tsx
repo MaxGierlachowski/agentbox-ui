@@ -5,6 +5,8 @@ import { CameraView, useCameraPermissions } from 'expo-camera'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { X } from 'lucide-react-native'
 import { parsePairingLink } from '@shared/pairing'
+import { readBoxLink } from '@shared/peer'
+import { holdBoxLink } from '@/lib/box-link'
 import { holdInvitation } from '@/lib/join'
 import { Button } from '@/components/ui/button'
 import { Text } from '@/components/ui/text'
@@ -12,7 +14,7 @@ import { Icon } from '@/components/ui/icon'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 
-/** Native QR scanner for pairing links; hands the link to /pair, an invitation to /join. */
+/** Native QR scanner for pairing links; hands the link to /pair, an invitation to /join, the link of another box to the settings. */
 export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions()
   const [hint, setHint] = useState('')
@@ -36,9 +38,12 @@ export default function ScanScreen() {
         barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
         onBarcodeScanned={({ data }) => {
           if (done.current) return
-          if (!parsePairingLink(data)) { setHint(t('Das ist kein Code einer Agentbox.')); return }
+          const box = !!readBoxLink(data)
+          if (!box && !parsePairingLink(data)) { setHint(t('Das ist kein Code einer Agentbox.')); return }
           done.current = true
           haptic('success')
+          // iOS shows no dialog while this screen is still closing.
+          if (box) { router.back(); setTimeout(() => holdBoxLink(data), 600); return }
           if (holdInvitation(data)) { router.replace('/join'); return }
           router.replace({ pathname: '/pair', params: { link: encodeURIComponent(data) } })
         }}

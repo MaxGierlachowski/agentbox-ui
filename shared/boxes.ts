@@ -61,6 +61,10 @@ export type BoxQuestion = {
   direction: 'out' | 'in'
   kind: 'question' | 'decision'
   state: QuestionState
+  /** Who asked; `id` only for people of this box. */
+  from: { kind: 'ace' | 'person'; name: string; id?: string }
+  /** Only `out`: `waiting` until the other box has it, `failed` when it did not take it (then `state` is `cancelled`). */
+  delivery?: 'waiting' | 'delivered' | 'failed'
   /** The connection ended while it was open: then `state` is `cancelled`. */
   disconnected?: boolean
   /** The question itself. */
@@ -85,6 +89,8 @@ export type BoxQuestion = {
 
 /** GET /api/boxes/:id/questions?before=<at>&limit=50, newest first. GET /api/boxes/questions/:id → `{ question }`. */
 export type BoxQuestions = { questions: BoxQuestion[]; more: boolean }
+
+/** GET /api/boxes/questions?card=<session id> → `{ questions }`: all of that card, newest first, at most 50. */
 
 /** POST /api/boxes/:id/questions → `{ question }`. `card`: its title goes along unless `hideCard`. */
 export type AskBox = { text: string; kind?: BoxQuestion['kind']; card?: string; hideCard?: boolean }

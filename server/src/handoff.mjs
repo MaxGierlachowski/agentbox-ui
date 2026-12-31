@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
+import { isBoxesHome } from './hermes-profiles.mjs';
 import { parseHermesDoc } from './library/fsutil.mjs';
 
 export const PLUGIN = 'agentbox-labels';
@@ -113,5 +114,5 @@ export async function ensureHandoff({ home, profiles, run, src = PLUGIN_SRC, ret
 export function botProfiles(root, hidden = []) {
   let names = [];
   try { names = fs.readdirSync(path.join(root, 'profiles'), { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => d.name); } catch { return []; }
-  return names.filter((n) => !hidden.includes(n) && fs.existsSync(path.join(root, 'profiles', n, 'config.yaml'))).sort();
+  return names.filter((n) => !hidden.includes(n) && !isBoxesHome(path.join(root, 'profiles', n)) && fs.existsSync(path.join(root, 'profiles', n, 'config.yaml'))).sort();
 }

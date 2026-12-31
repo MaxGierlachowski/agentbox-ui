@@ -27,6 +27,7 @@ import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { carOffline, toast, useCarOffline, useStore } from '@/lib/store'
 import { isWebDesktop, useComposerKeys, useFollowText } from '@/lib/web-input'
+import { useChatText } from '@/lib/chat-size'
 import { CameraCapture } from './CameraCapture'
 import { withSystemUi } from '@/lib/busy'
 import { PermissionNotice } from './PermissionNotice'
@@ -62,7 +63,7 @@ let recognizerFailed = false
  * Hermes works and the field is empty. Sits above the keyboard (the screen uses KeyboardAvoider);
  * touch targets are 48 dp.
  */
-export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText, newChat }: {
+export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText, newChat, textOnly }: {
   newChat?: { draft: boolean; setLocked: (locked: boolean) => void }
   onSend: (msg: OutgoingMessage) => Promise<unknown>
   running?: boolean
@@ -74,7 +75,10 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   draftKey?: string
   /** What the field says, for what is offered around it. */
   onText?: (text: string) => void
+  /** Without attachments and voice: what another box gets is text. */
+  textOnly?: boolean
 }) {
+  const chat = useChatText()
   // Unsent text per chat survives closing and reopening it, and a reload for a new UI build (lib/unsent).
   const [text, setTextState] = useState(initial?.text || (draftKey ? draftText(draftKey) : '') || '')
   const setText = (v: string) => { setTextState(v); if (draftKey) setDraft(draftKey, v) }
@@ -128,7 +132,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     const field = input.current as unknown as HTMLTextAreaElement
     setOverflow(field.scrollHeight > field.clientHeight)
     if (document.activeElement !== field) field.scrollTop = field.scrollHeight
-  }, [text, listening, processing, !!newChat])
+  }, [text, listening, processing, !!newChat, chat.fontSize])
   // A voice message on its way: transcribed by Hermes and sent (one request; the backend transcribes
   // before it submits). failed: kept with "send again" instead of being lost.
   const [voice, setVoice] = useState<{ phase: 'sending' | 'failed'; upload: Upload; secs: number; since: number; error?: string } | null>(null)
@@ -286,7 +290,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   })
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
-  useComposerKeys(box, { onSend: newChat ? undefined : () => send(), onAttach: attachRead })
+  useComposerKeys(box, { onSend: newChat ? undefined : () => send(), onAttach: textOnly ? () => {} : attachRead })
   useFollowText(box, listening, text)
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
@@ -294,7 +298,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const ghost = 'active:bg-accent web:transition-colors web:hover:bg-muted'
   const iconSize = isWebDesktop ? 16 : 20
 
-  const attach = (
+  const attach = !textOnly && (
     <Pressable accessibilityRole="button" disabled={listening || locked} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
       <Icon as={Paperclip} size={iconSize} tone="muted-foreground" />
     </Pressable>
@@ -312,7 +316,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       {sheetRow(FileUp, t('Datei (PDF, Dokument …)'), attachFiles)}
     </BottomSheet>
   )
-  const camera_ = (
+  const camera_ = !textOnly && (
     <Pressable accessibilityRole="button"
       disabled={listening || locked}
       // Desktop / web: the live camera preview; phones: the system camera.
@@ -328,7 +332,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const fill = (bg: string) => (isWebDesktop ? bg : '')
   const actions = (
     <>
-      <Pressable accessibilityRole="button"
+      {!textOnly && <Pressable accessibilityRole="button"
         onPress={toggleMic}
         disabled={starting || processing || voice?.phase === 'sending'}
         className={cn(round, listening ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')}
@@ -340,7 +344,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           : listening
             ? filled('bg-destructive', <Icon as={Square} size={12} color="#fff" fill="#fff" />)
             : <Icon as={Mic} size={iconSize} tone="muted-foreground" />}
-      </Pressable>
+      </Pressable>}
       {running && !canSend && !listening ? (
         <Pressable accessibilityRole="button" disabled={offline} onPress={() => { haptic('warning'); onStop?.() }} className={cn(round, fill('bg-foreground'))} accessibilityLabel={t('Stopp')}>
           {filled('bg-foreground', <Icon as={Square} size={12} color={c.background} fill={c.background} />)}
@@ -401,7 +405,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           <View className="min-w-0 flex-1 gap-2">
             <Text accessibilityLiveRegion="polite" className="text-xs font-semibold text-muted-foreground">{status}</Text>
             <TextInput ref={input} value={text} onChangeText={setText} editable={!locked} multiline accessibilityLabel={t('Nachricht')}
-              className="h-28 bg-transparent p-0 text-foreground web:font-sans" placeholder={placeholder} placeholderTextColor={c['muted-foreground']} />
+              style={{ ...chat, height: chat.lineHeight * 4 }} className="bg-transparent p-0 text-foreground web:font-sans" placeholder={placeholder} placeholderTextColor={c['muted-foreground']} />
           </View>
           <View className="gap-2">{attach}{camera_}</View>
         </View>
@@ -442,7 +446,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             multiline
             {...WEB_ROWS}
             autoFocus={autoFocus}
-            className="max-h-60 min-h-10 bg-transparent px-1.5 py-1.5 text-sm leading-5 text-foreground web:font-sans"
+            className="max-h-60 min-h-10 bg-transparent px-1.5 py-1.5 text-foreground web:font-sans"
+            style={chat}
           />
           <View className="flex-row items-center gap-0.5">
             {attach}
@@ -451,7 +456,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             {actions}
           </View>
         </View>
-        <Text className="px-1 text-meta text-muted-foreground">{t('↵ senden · ⇧↵ neue Zeile · Dateien und Bilder per Einfügen oder Drag & Drop')}</Text>
+        <Text className="px-1 text-meta text-muted-foreground">{textOnly ? t('↵ senden · ⇧↵ neue Zeile') : t('↵ senden · ⇧↵ neue Zeile · Dateien und Bilder per Einfügen oder Drag & Drop')}</Text>
       </View>
     )
   }
@@ -474,7 +479,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           multiline
           {...WEB_ROWS}
           autoFocus={autoFocus && layout.autoFocus}
-          className="max-h-40 min-h-12 flex-1 py-3 text-touch text-foreground web:font-sans"
+          className={cn('max-h-40 min-h-12 flex-1 py-3 text-foreground web:font-sans', textOnly && 'pl-4')}
+          style={layout.voiceFirst ? chat : { fontSize: chat.fontSize }}
           textAlignVertical="center"
         />
         {!canSend && camera_}

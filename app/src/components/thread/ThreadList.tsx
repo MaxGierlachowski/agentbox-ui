@@ -7,11 +7,12 @@
 import { useEffect, useImperativeHandle, useRef, useState, type ReactElement, type Ref } from 'react'
 import { View, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
+import type { BoxQuestion } from '@shared/boxes'
 import type { CardHistory, ThreadMessage } from '@shared/types'
 import { Spinner } from '@/components/ui/spinner'
 
 // replies: the Chat tab's line under the first message ("3 Antworten", ADR 0022).
-export type Row = { key: string; kind: 'msg'; m: ThreadMessage } | { key: string; kind: 'stream'; text: string } | { key: string; kind: 'prompts' } | { key: string; kind: 'replies'; n: number } | { key: string; kind: 'answer'; entry: CardHistory }
+export type Row = { key: string; kind: 'msg'; m: ThreadMessage } | { key: string; kind: 'stream'; text: string } | { key: string; kind: 'prompts' } | { key: string; kind: 'replies'; n: number } | { key: string; kind: 'answer'; entry: CardHistory } | { key: string; kind: 'question'; q: BoxQuestion }
 
 /** Paging back through a long thread (store.loadOlderMessages). `load` gets a hook that runs right before the page lands. */
 export type OlderPages = { more: boolean; loading: boolean; load: (beforePrepend: () => void) => void }

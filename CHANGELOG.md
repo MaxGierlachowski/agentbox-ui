@@ -7,6 +7,14 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- Car mode enlarges the web app. Dictate and review a new chat before sending.
+- Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
+  under Settings → General → Voice. Car mode has a larger Read aloud button.
+- Settings → General → Voice lets you use the transcription service configured in Hermes
+  for every dictation. The device or browser still goes first by default.
+
+## 0.36.0 – 2026-12-31
+
 **Backend changed.** Several people on one box need the Agentbox version with a team; without one everything stays as it is. The subscription limits also need the
 backend of this release; older ones hide the group.
 
@@ -25,11 +33,6 @@ backend of this release; older ones hide the group.
   limited to projects only those. Cards know who created them and who is in charge, messages who wrote them, approvals who
   gave them; each card has a history. Read entries and notifications are per person
   ([ADR 0053](docs/decisions/0053-people-and-rights.md)).
-- Car mode enlarges the web app. Dictate and review a new chat before sending.
-- Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
-  under Settings → General → Voice. Car mode has a larger Read aloud button.
-- Settings → General → Voice lets you use the transcription service configured in Hermes
-  for every dictation. The device or browser still goes first by default.
 - **Subscription limits.** Settings → Usage starts with how much of each subscription is used: the 5-hour and the weekly
   window (and a model's week) as a bar with the percent and when it resets ("Wird heute um 19:00 zurückgesetzt"), the plan
   and who uses it. Hermes' own logins come from its `model.options`, the coding agents' Claude accounts from Paseo's
@@ -42,10 +45,24 @@ backend of this release; older ones hide the group.
 - **What somebody types opens nothing.** With several people on a box, a path or a file note typed into a message no longer
   makes that file readable in the chat, a file is accepted only with its content, and a coding agent can be linked only by
   somebody who may change it where it is. Answers, reasons and notices always carry the name of whoever wrote them.
+- **Team.** Settings → Team invites people by link, QR code or mail, gives them one of four roles or an own one, limits a
+  person to projects, and shows what was changed. The box may send mails through an own mail server. Notifications come for
+  all cards or only for one's own.
+- **Signing in from anywhere.** For a self-hosted box, Settings → Team checks an own domain, with guides for Caddy, nginx and
+  Cloudflare Tunnel, and makes the key for the sign-in service of a box that cannot be reached from outside.
+- **Faster from afar.** Answers over the remote connection are compressed, and a self-hosted box can use an own relay
+  (Settings → Connection, with a team under *Signing in from anywhere*).
+- **Photos and files on the iPhone.** The picker opened behind the closing sheet and vanished with it; it opens after the sheet
+  now. A tile shows that picked photos are still being read, and a refused camera says so.
+- **Only models of connected accounts** can be picked. When a message cannot be worked on, the chat says why, and a new card
+  takes its title from the message.
+- **Same title, new chat.** A new card never lands in an older conversation that has the same title.
 - **Dictation flows.** The Mac app recognizes speech on the Mac itself (macOS 26 and newer), also with Siri and Dictation
   switched off, and the iPhone on the phone where its language is available. The words run into the field one after the
   other. Where only the box can transcribe (Firefox), it gets parts of at most 28 seconds and longer breaks instead of the
   whole recording every 2.5 seconds ([ADR 0052](docs/decisions/0052-dictation-on-the-device.md)).
+- **Text size in chats.** *Settings → General* sets how large messages, code and the message field are, in seven steps and
+  for this device only. The default is one point larger than before: 15 on the desktop, 16 on phones and tablets.
 - **Attached files arrive in the Mac app.** The file dialog could close without the chosen file showing up and without a
   word: WebKit may discard the dialog's input while it is open. It now stays in the page until the choice is made. A
   dropped or pasted file that cannot be read says so too.

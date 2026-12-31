@@ -54,7 +54,7 @@ textarea { field-sizing: content; }
 html[data-car] :is(button,input,textarea,[role=button],[role=menuitem],[role=combobox],[role=checkbox],[role=radio],[role=switch],[role=tab]) {
   min-height: 60px !important; min-width: 60px !important;
 }
-html[data-car] :is(input,textarea) { font-size: 20px !important; line-height: 28px !important; }
+html[data-car] :is(input,textarea):not([data-hk-box] textarea) { font-size: 20px !important; line-height: 28px !important; }
 html[data-car] [role=tablist] { gap: 8px; flex-wrap: wrap; }
 html[data-car] [role=button] > svg { min-width: 22px; min-height: 22px; }
 html[data-car] [data-hk-anim] { animation: none; }

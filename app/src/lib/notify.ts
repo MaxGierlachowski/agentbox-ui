@@ -45,14 +45,17 @@ export async function setupNotifications(ask: boolean) {
 /** Not in the foreground: new inbox entries become system notifications instead of toasts. */
 export const appInBackground = () => AppState.currentState !== 'active'
 
-export async function notifyInboxItem(item: InboxItem, label: string, title: string) {
+export const notifyInboxItem = (item: InboxItem, label: string, title: string) => notify(`${label} · ${title}`, item.text, targetUrl(item), item.id, item.sessionId)
+
+/** `route`: what a tap opens; `id`: the same one again replaces it. */
+export async function notify(title: string, text: string, route: string, id: string, sessionId: string | null = null) {
   try {
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: `${label} · ${title}`,
-        body: item.text ? (item.text.length > 140 ? `${item.text.slice(0, 139)}…` : item.text) : '',
+        title,
+        body: text.length > 140 ? `${text.slice(0, 139)}…` : text,
         // url: the route a tap opens (components/PlatformShell.tsx), the same the backend's pushes carry.
-        data: { url: withAccount(targetUrl(item), cacheSpace()), sessionId: item.sessionId },
+        data: { url: withAccount(route, cacheSpace()), sessionId },
         ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {}),
       },
       trigger: null,

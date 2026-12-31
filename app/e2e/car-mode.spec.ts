@@ -182,3 +182,38 @@ test('car mode keeps the board and inbox read-only for a viewer', async ({ page 
   await expect(page.getByRole('button', { name: 'Neuer Chat' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Einmal erlauben' })).toHaveCount(0)
 })
+
+test('car mode keeps the selected chat size step when returning to ordinary mode', async ({ page }) => {
+  await page.setViewportSize(display)
+  await page.goto('/demo?settings=general')
+  await page.getByTestId('car-mode').click()
+  const sample = page.getByTestId('chat-size-sample')
+  await expect(sample).toHaveCSS('font-size', '20px')
+  await page.getByTestId('chat-size-23').click()
+  await expect(sample).toHaveCSS('font-size', '23px')
+  await page.goto('/demo?thread=demo-site')
+  await expect(page.getByText(/^Mache ich\. Für den Neuaufbau/).last()).toHaveCSS('font-size', '23px')
+  await expect(page.getByPlaceholder('Antworten …', { exact: true })).toHaveCSS('font-size', '23px')
+  await page.goto('/demo?settings=general')
+  await page.getByTestId('car-mode').click()
+  await expect(sample).toHaveCSS('font-size', '18px')
+})
+
+test('car mode keeps the connected box composer text only', async ({ page }) => {
+  await page.setViewportSize(display)
+  await page.addInitScript(() => localStorage.setItem('hk_car_mode', '1'))
+  await page.goto('/demo?backend=99.0.0&team=1&boxes=connected&tab=chat')
+  await page.getByTestId('chat-with-demo-box').click()
+  await expect(page.getByRole('textbox', { name: /fragen …/ })).toBeEditable()
+  await expect(page.getByRole('button', { name: /Diktieren|Anhängen|Foto aufnehmen/ })).toHaveCount(0)
+})
+
+test('car mode keeps the next request closed after answering a connected box', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('hk_car_mode', '1'))
+  await page.goto('/demo?backend=99.0.0&team=1&boxes=suggestion&tab=inbox')
+  const inbox = page.getByTestId('inbox-open')
+  await inbox.getByTestId('box-answer').getByRole('button', { name: 'Senden' }).click()
+  await expect(inbox.getByText('Anfrage abgeschlossen')).toBeVisible()
+  await inbox.getByRole('button', { name: 'Nächste Anfrage' }).click()
+  await expect(inbox.getByText('Anfrage abgeschlossen')).toHaveCount(0)
+})

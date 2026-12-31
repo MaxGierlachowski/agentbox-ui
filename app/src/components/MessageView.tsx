@@ -2,8 +2,8 @@ import { ReadAloud } from './ReadAloud'
 import { memo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { showAgents } from '@/lib/nav'
-import { AlertTriangle, Archive, Bell, Bot, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
-import type { AgentChip, AgentNotice, Attachment, ThreadMessage } from '@shared/types'
+import { AlertTriangle, Archive, Bell, Bot, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, MessagesSquare, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
+import type { AgentChip, AgentNotice, Attachment, BoxNotice, ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils'
 import { clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { isWebDesktop as D } from '@/lib/web-input'
+import { useChatMono, useChatText } from '@/lib/chat-size'
 import { shadow } from '@/lib/shadow'
 import { agentIcon, agentKindLabel } from '@/lib/agents'
 import { BotAvatar, actionText } from './chat/BotPost'
@@ -31,6 +32,7 @@ const HOVER_MSG = D ? ({ dataSet: { hkMsg: '' } } as object) : {}
 const HOVER_TS = D ? ({ dataSet: { hkTs: '' } } as object) : {}
 
 function ToolChip({ m }: { m: ThreadMessage }) {
+  const mono = useChatMono()
   const [open, setOpen] = useState(false)
   return (
     <View className="items-start">
@@ -41,14 +43,14 @@ function ToolChip({ m }: { m: ThreadMessage }) {
         <Icon as={ChevronRight} size={12} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
       </Pressable>
       {open && <Text selectable className="mt-1.5 text-meta text-muted-foreground" testID="tool-name">{t('Technischer Name')}: <Text className="font-mono text-meta text-muted-foreground">{m.toolName}</Text></Text>}
-      {open && !!m.text && <Text selectable className="mt-1.5 max-h-72 w-full rounded-md border border-border bg-muted/60 p-2 font-mono text-[11.5px]">{m.text}</Text>}
+      {open && !!m.text && <Text selectable className="mt-1.5 max-h-72 w-full rounded-md border border-border bg-muted/60 p-2 font-mono" style={mono}>{m.text}</Text>}
       {open && !!m.files?.length && <View className="mt-1.5 gap-1.5">{m.files.map((f) => <FileCard key={f.key} f={f} name={f.name} />)}</View>}
     </View>
   )
 }
 
-const EVENT_ICON: Record<string, LucideIcon> = { webhook: Webhook, cron: Clock, scheduled: Clock, process: Zap, delegation: Zap, limit: Hourglass, paseo: Bot }
-const EVENT_LABEL: Record<string, string> = { webhook: 'Webhook', cron: 'Cron', scheduled: 'Geplanter Lauf', process: 'Hintergrundprozess', delegation: 'Subagent', compaction: 'Kontext verdichtet', limit: 'Limit vorbei', paseo: 'Paseo-Agent' }
+const EVENT_ICON: Record<string, LucideIcon> = { webhook: Webhook, cron: Clock, scheduled: Clock, process: Zap, delegation: Zap, limit: Hourglass, paseo: Bot, box: MessagesSquare }
+const EVENT_LABEL: Record<string, string> = { webhook: 'Webhook', cron: 'Cron', scheduled: 'Geplanter Lauf', process: 'Hintergrundprozess', delegation: 'Subagent', compaction: 'Kontext verdichtet', limit: 'Limit vorbei', paseo: 'Paseo-Agent', box: 'Andere Boxen' }
 
 /** What happened to an agent, in the app's language (server/src/user-markers.mjs agentNotice). */
 function agentLine(a: AgentNotice) {
@@ -64,7 +66,21 @@ function agentLine(a: AgentNotice) {
   }
 }
 
+/** What came of a question to another box (server/src/boxes/ace.mjs). */
+function boxLine({ from, name, state, decision }: BoxNotice) {
+  const person = from || name
+  if (decision) return `${person}: ${decision === 'yes' ? t('Ja, bitte.') : t('Nein, bitte nicht.')}`
+  switch (state) {
+    case 'answered': return t('{name} hat geantwortet', { name: person })
+    case 'input': return t('{person} fragt zurück', { person })
+    case 'declined': return t('Abgelehnt von {person}', { person })
+    case 'expired': return `${name}: ${t('Abgelaufen@@box')}`
+    default: return `${name}: ${t('Beendet@@box')}`
+  }
+}
+
 function EventCard({ m }: { m: ThreadMessage }) {
+  const chat = useChatText({ smaller: D ? 0 : 1 })
   const [open, setOpen] = useState(false)
   const ev = m.event!
   return (
@@ -73,11 +89,11 @@ function EventCard({ m }: { m: ThreadMessage }) {
         <Icon as={EVENT_ICON[ev.source] || Bell} size={14} tone="muted-foreground" style={{ marginTop: 2 }} />
         <View className="flex-1">
           <Text className="text-meta text-muted-foreground" numberOfLines={1}>{t(EVENT_LABEL[ev.source] || 'Event')}{ev.route ? ` · ${ev.route}` : ''}{m.ts ? `  ·  ${clock(m.ts)}` : ''}</Text>
-          <Text className="mt-0.5 text-sm font-medium text-foreground/90" numberOfLines={ev.agents ? ev.agents.length * 2 : 2}>{ev.agents ? ev.agents.map(agentLine).join('\n') : ev.title}</Text>
+          <Text className="mt-0.5 font-medium text-foreground/90" style={chat} numberOfLines={ev.agents ? ev.agents.length * 2 : 2}>{ev.agents ? ev.agents.map(agentLine).join('\n') : ev.box ? boxLine(ev.box) : ev.title}</Text>
         </View>
         {!!m.text && <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />}
       </Pressable>
-      {open && !!m.text && <View className="border-t border-border px-3 py-2"><Markdown text={m.text} /></View>}
+      {open && !!m.text && <View className="border-t border-border px-3 py-2"><Markdown chat text={m.text} /></View>}
     </View>
   )
 }
@@ -93,7 +109,7 @@ function BotNote({ m, sessionId }: { m: ThreadMessage; sessionId: string }) {
       <BotAvatar name={name} size={28} />
       <View className="min-w-0 flex-1 gap-0.5">
         <Text className="text-meta text-muted-foreground" numberOfLines={1}>{name} · {t('System-Bot')}{m.ts ? `  ·  ${clock(m.ts)}` : ''}</Text>
-        {!!m.text && <Markdown text={m.text} />}
+        {!!m.text && <Markdown chat text={m.text} />}
         {!!post?.bot?.suggestion && <View className="mt-2"><SuggestionPost item={post} /></View>}
         {/* What it did in this turn of the conversation (ADR 0034), each undoable like in its posts. */}
         {actions.length > 0 && (
@@ -189,6 +205,7 @@ export function Attachments({ atts, onImage }: { atts: Attachment[]; onImage: (u
 
 /** What a plugin item's chat message carried besides the user's words (ADR 0046): folded, shown on demand. */
 function ContextNote({ text }: { text: string }) {
+  const mono = useChatMono()
   const [open, setOpen] = useState(false)
   return (
     <View className="mt-1 max-w-[85%] items-end" testID="message-context">
@@ -197,7 +214,7 @@ function ContextNote({ text }: { text: string }) {
         <Icon as={ChevronRight} size={12} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
         <Text className="text-meta text-muted-foreground">{open ? t('Mitgeschickten Kontext ausblenden') : t('Mitgeschickter Kontext')}</Text>
       </Pressable>
-      {open && <Text selectable className="mt-1 max-h-96 w-full rounded-md border border-border bg-muted/60 p-2 font-mono text-xs" testID="message-context-text">{text}</Text>}
+      {open && <Text selectable className="mt-1 max-h-96 w-full rounded-md border border-border bg-muted/60 p-2 font-mono" style={mono} testID="message-context-text">{text}</Text>}
     </View>
   )
 }
@@ -215,6 +232,10 @@ function Resend({ sessionId, id }: { sessionId: string; id: string }) {
 function Author({ m }: { m: ThreadMessage }) {
   const name = useOtherName(m.by) ?? (m.by ? null : m.meta?.find((x) => x.kind === 'author')?.text)
   return name ? <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="message-author">{name}</Text> : null
+}
+
+function OwnText({ text }: { text: string }) {
+  return <Text selectable style={useChatText()}>{text}</Text>
 }
 
 /** One transcript entry (web: ThreadView MessageBody). */
@@ -239,7 +260,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
         {handoff && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="handoff-note">{t('Label {name}: an den Bot übergeben', { name: handoff.text })}</Text>}
         {m.steer && !o && <Text className="mb-1 text-meta text-muted-foreground" numberOfLines={1} testID="steer-note">{t('gesendet, während der Agent arbeitete')}</Text>}
         <View className={cn('max-w-[85%] rounded-2xl rounded-br-md border border-border/60 bg-muted px-3.5 py-2', o && !bad && 'opacity-60', bad && 'border-destructive/50')}>
-          {!!m.text && <Text selectable className={D ? 'text-sm leading-5' : 'text-touch leading-[21px]'}>{m.text}</Text>}
+          {!!m.text && <OwnText text={m.text} />}
           <Attachments atts={atts} onImage={onImage} />
           {!!m.ts && <Text className={cn('mt-1 text-right text-muted-foreground', D ? 'text-[10.5px]' : 'text-meta')}>{clock(m.ts)}</Text>}
         </View>
@@ -256,7 +277,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
     )
   }
   if (m.role === 'system') return <Text className="text-center text-xs text-muted-foreground">{m.text}</Text>
-  const body = !!m.text && <Markdown text={m.live ? stripMediaTags(m.text) : m.text} files={m.files} />
+  const body = !!m.text && <Markdown chat text={m.live ? stripMediaTags(m.text) : m.text} files={m.files} />
   return (
     <View {...HOVER_MSG}>
       {m.role === 'assistant' && !m.live && m.text

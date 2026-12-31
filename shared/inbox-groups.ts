@@ -7,8 +7,11 @@ import type { InboxItem, InboxSource } from './types'
 const AUTOMATION_SOURCES: readonly InboxSource[] = ['cron', 'webhook', 'notify', 'plugin']
 
 export type InboxKindFilter = 'all' | 'requests' | 'done' | 'error'
-/** Chats = Hermes sessions, Agents = the agents of plugin agent sources, Automations = cron, webhook, notify. */
-export type InboxSourceFilter = 'all' | 'chats' | 'agents' | 'automations'
+/**
+ * Chats = Hermes sessions, Agents = the agents of plugin agent sources, Automations = cron, webhook, notify, Boxes = the
+ * questions of connected boxes (ADR 0055), which are no inbox items.
+ */
+export type InboxSourceFilter = 'all' | 'chats' | 'agents' | 'automations' | 'boxes'
 
 const REQUESTS = new Set(['approval', 'clarify', 'permission'])
 const ERRORS = new Set(['error', 'agent-error', 'agent-limit'])
@@ -32,6 +35,7 @@ export const isFailure = (it: Pick<InboxItem, 'kind' | 'source' | 'status'>) => 
 
 export function matchesSource(source: InboxSource, f: InboxSourceFilter) {
   if (f === 'all') return true
+  if (f === 'boxes') return false
   if (f === 'chats') return source === 'hermes'
   if (f === 'agents') return isAgentSource(source)
   return AUTOMATION_SOURCES.includes(source)
@@ -48,7 +52,7 @@ export function matchesKind(it: Pick<InboxItem, 'kind' | 'source' | 'status'>, f
 export function sourceFilterFrom(v: string | null | undefined): InboxSourceFilter {
   if (v === 'hermes') return 'chats'
   if (v === 'paseo') return 'agents'
-  return v === 'chats' || v === 'agents' || v === 'automations' ? v : 'all'
+  return v === 'chats' || v === 'agents' || v === 'automations' || v === 'boxes' ? v : 'all'
 }
 
 export type InboxGroup = {

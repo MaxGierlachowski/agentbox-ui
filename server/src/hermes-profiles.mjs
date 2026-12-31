@@ -19,6 +19,10 @@ export const PROFILE_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 // What makes a directory under profiles/ a profile for Hermes (hermes_constants _PROFILE_IDENTITY_MARKERS).
 const MARKERS = ['config.yaml', '.env', 'SOUL.md', 'profile.yaml', 'auth.json', 'state.db'];
 
+/** In the profile of the helper that answers other boxes (boxes/self-answer.mjs): it is nobody to talk to. */
+export const BOXES_MARKER = 'agentbox-ui-boxes.json';
+export const isBoxesHome = (home) => fs.existsSync(path.join(home, BOXES_MARKER));
+
 const readYaml = (file) => { try { return parseHermesYaml(fs.readFileSync(file, 'utf8')) || {}; } catch { return null; } };
 const str = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
@@ -78,7 +82,7 @@ export function profileHomes(root) {
  * Order: main, Ace, the bots (most recently used first), then the unused ones.
  */
 export function listProfiles(root, { served, ace }) {
-  const rows = profileHomes(root).map(({ name, home }) => {
+  const rows = profileHomes(root).filter((p) => !isBoxesHome(p.home)).map(({ name, home }) => {
     const meta = readYaml(path.join(home, 'profile.yaml')) || {};
     const botTitle = str(meta?.ui_meta?.['hermes-bots']?.title);
     let soul = null;

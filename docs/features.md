@@ -91,6 +91,10 @@ switch back to the browser or device in General.
   with a check and a guide for the proxy, self-hosted only) and *My profile*. The rest of Settings shows only what one
   may change (`shared/rights.ts`, `lib/me.ts`). Demo: `/demo?backend=1.0.0&team=1&settings=members`, `&as=admin|member|viewer`,
   `team=cloud` for a hosted box.
+- **Connected boxes (Settings → Team, only while the box has them switched on, [ADR 0055](decisions/0055-connected-boxes.md)):**
+  invite another Agentbox by link or QR code, accept a link, compare the six digits, see who owns which box, release what
+  Ace may use for it, change its name and who is in charge of its questions, disconnect. Demo:
+  `/demo?backend=1.0.0&team=1&boxes=connected&settings=boxes`, other states in `app/src/lib/demo-boxes.ts`, `&self=0` for a box where Ace only suggests.
 - **Light and dark mode**, English and German, a phone layout, and in the browser installable as a PWA
   (Settings → General → *Install app*).
 - **Phones and tablets:** every control is at least 44 × 44 px to hit (Apple HIG, [ADR 0011](decisions/0011-touch-sizing-desktop-unchanged.md)), fields use 16 px text so iOS does not zoom in, and nothing changes for a mouse.

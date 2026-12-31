@@ -10,6 +10,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ReadAloud } from '@/components/ReadAloud'
 import { Markdown } from '@/components/Markdown'
+import { useChatMono, useChatText } from '@/lib/chat-size'
 import { Chip } from '@/components/library/parts'
 import { AGENT_STATE, agentBusy, agentStateLabel, backgroundTaskText } from '@/components/status'
 import { cachedAgents, cachedAgentTimeline, loadAgents as fetchAgents, loadAgentTimeline, sessionOf, useStore } from '@/lib/store'
@@ -54,9 +55,11 @@ function AgentRow({ a, onPress }: { a: AgentInfo; onPress: () => void }) {
 }
 
 function ItemView({ it }: { it: AgentItem }) {
+  const chat = useChatText()
+  const mono = useChatMono()
   const [open, setOpen] = useState(false)
-  if (it.role === 'user') return <View className="items-end"><View className="max-w-[85%] rounded-2xl rounded-br-md bg-muted px-3.5 py-2"><Text selectable className="text-touch">{it.text}</Text></View></View>
-  if (it.role === 'assistant') return <ReadAloud text={it.text || ''}><Markdown text={it.text || ''} /></ReadAloud>
+  if (it.role === 'user') return <View className="items-end"><View className="max-w-[85%] rounded-2xl rounded-br-md bg-muted px-3.5 py-2"><Text selectable style={chat}>{it.text}</Text></View></View>
+  if (it.role === 'assistant') return <ReadAloud text={it.text || ''}><Markdown chat text={it.text || ''} /></ReadAloud>
   if (it.role === 'tool') {
     return (
       <View className="items-start">
@@ -65,7 +68,7 @@ function ItemView({ it }: { it: AgentItem }) {
           <Text className="text-xs text-muted-foreground">{t(toolLabel(it.toolName))}</Text>
           {!!it.summary && <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>· {it.summary}</Text>}
         </Pressable>
-        {open && !!it.text && <Text selectable className="mt-1.5 w-full rounded-md bg-muted/60 p-2 font-mono text-[11.5px]">{it.text}</Text>}
+        {open && !!it.text && <Text selectable className="mt-1.5 w-full rounded-md bg-muted/60 p-2 font-mono" style={mono}>{it.text}</Text>}
       </View>
     )
   }
