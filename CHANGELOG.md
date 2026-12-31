@@ -19,6 +19,8 @@ release v0.1.0-rc.24 or later (ADR 0031 of agentbox); on an older box *Eigenes P
   questions wrong, *Terminal zeigen* shows the program's screen beside the guided view, with a field (hidden for secrets)
   and keys. Only the owner adds, sets up, signs in such a program or types into it. Try it with
   `/demo?backend=0.39.0&settings=skills`, an older box with `&programs=old`.
+- **Fixed:** the chat of a connected box appears with all its questions at once. Before, its open question showed first
+  and moved down when the older ones came in, so a tap right after opening the chat could open the wrong question or none.
 
 ## 0.39.0 – 2026-12-31
 
