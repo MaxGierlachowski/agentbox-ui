@@ -297,6 +297,28 @@ Config: `AGENTBOX_UI_ACCOUNTS_CMD` (default `paseo-claude-accounts` if on PATH; 
 The inbox's "Paseo agent hit a usage limit" notification is unchanged. Demo: `/demo?limits=1`; UI test
 `app/e2e/limit-indicator.spec.ts`; screenshots (both engines, light/dark, desktop/phone): `docs/images/limits/`.
 
+## Slash commands
+
+`/` at the start of the message field of a chat opens a menu with what this chat can run
+(`app/src/components/SlashMenu.tsx`). Typing filters: the exact name, then shortcuts, then names, then words
+in the descriptions. ↑ ↓ choose, Enter or Tab (or a tap) writes the name, Escape closes. Enter on a complete name sends.
+
+- **One source.** `GET /api/sessions/:id/commands` (`server/src/slash-commands.mjs`) passes on Hermes' own
+  `commands.catalog` for that session: skills, commands of the user and of plugins, and the built-in commands Hermes runs in a
+  chat (`slash_exec`). There is no list of commands in this repository.
+- **Shortcuts first.** Skills in the category folder `shortcuts` (`<skills>/shortcuts/<skill>/SKILL.md`) lead the menu under their own
+  heading. The category comes from Hermes' skill list (`GET /api/skills`).
+- **Running.** A command a person sends goes to Hermes' `slash.exec`. A skill (or `/plan`) comes back as the message that
+  starts the turn, and is submitted like any other; it is never steered into a running turn. A command that only answers starts no turn and moves
+  no card: its answer stands above the message field and is kept nowhere. What Hermes runs only as a sent message (`/compact`,
+  `/model`) is sent as typed. Any other refusal is an error, and the text stays in the field.
+- **The thread shows what was typed**, `/wrap-up only the open tasks`, not the skill's text around it
+  (`server/src/user-markers.mjs`).
+- **Rights.** Menu and commands need `ace.manage`. Text from agents (MCP tools), plugins and drafts never goes to `slash.exec`.
+- Not in the new-chat dialog, in chats with the system bot or in a plugin item's own chat.
+
+Demo: `/demo`, any card. UI test `app/e2e/slash-menu.spec.ts`; screenshots: `docs/images/slash-menu/`.
+
 ## Mid-turn input
 
 A message sent while the session's turn is running joins that turn instead of always waiting

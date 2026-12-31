@@ -33,6 +33,7 @@ import { mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
 import { fileRefKeys } from '../shared/file-refs.ts';
 import { ACTOR_HEADER, MISSING_RIGHT, MISSING_RIGHT_STATUS, MISSING_RIGHT_TEXT, allows, can, decodeActor, mayAssign, seesProject } from '../shared/rights.ts';
+import { loadSlashMenu, runSlashCommand } from './src/slash-commands.mjs';
 import { EVENTS, RULES, isCommand, routeOf, seesPlace, verdict } from './src/access.mjs';
 import { People } from './src/people.mjs';
 import { CardPeople } from './src/card-people.mjs';
@@ -427,9 +428,7 @@ const clip = (s, n) => {
 // First prompt as the card shows it: the user's own words, or the title of a delivered event.
 function cleanPrompt(text) {
   const p = previewOf(text);
-  if (p.event) return p.text;
-  const skill = p.text.match(/^⚡ Skill „[^“]+“/);
-  return (skill ? skill[0] : p.text).replace(/^"|"$/g, '').trim();
+  return p.event ? p.text : p.text.replace(/^"|"$/g, '').trim();
 }
 
 // Latest user row is a delivered event (webhook, cron, background notice) newer than the last reply.
@@ -1271,7 +1270,16 @@ artifacts.on('change', (ids) => {
 
 // ---------- sending ----------
 // `who`: the person who writes (ADR 0053); `author`: only their name, from a proxy that knows no people.
-async function sendPrompt(id, { text = '', images = [], audio = null, files = [], author = null, who = null }) {
+// `typed`: a person wrote it into this chat, so a slash command in it runs. Never for what an agent, a plugin or a
+// file brings along: a command can switch off approvals.
+async function sendPrompt(id, { text = '', images = [], audio = null, files = [], author = null, who = null, typed = false }) {
+  const isTypedCommand = typed && !audio && isCommand(text) && (!who || can(who, 'ace.manage'));
+  const ran = isTypedCommand ? await runSlashCommand(gateway, id, text.trim()) : null;
+  const answer = ran && { name: text.trim().split(/\s/)[0], output: ran.output };
+  if (ran && !ran.message) {
+    pushCard(id, true); // it may have changed the chat, e.g. its title
+    return { command: { ...answer, ...(images.length || files.length ? { attachmentsUnused: true } : {}) } };
+  }
   const row = store.getSession(id);
   const afterMsgId = row?.last_msg_id || 0;
   const attachments = [];
@@ -1282,7 +1290,7 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   }
   // Documents: stored where Hermes reads them, announced with its own note (src/documents.mjs). The
   // transcript names them, so the thread shows them from there; until then the outbox entry does.
-  const docs = attachDocuments(board.mediaDir, id, text, files);
+  const docs = attachDocuments(board.mediaDir, id, ran?.message ?? text, files);
   let body = docs.text;
   let voice = null; // what happened to the voice message, reported back to the client
   if (audio) {
@@ -1322,15 +1330,16 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   // A new turn always releases a manual column (incl. Done).
   delete board.data.overrides[id];
   // A card whose label names a bot: the main assistant is told once to read the task and delegate it (ADR 0038).
-  const note = labels.handoffNote(id);
+  // A command goes without it, and the next message carries it.
+  const note = isTypedCommand ? null : labels.handoffNote(id);
   // With our note in front nothing is a command: from somebody who may not manage Ace it always has one.
-  const command = body.trimStart().startsWith('/') && (!who || can(who, 'ace.manage'));
+  const command = !!ran || (body.trimStart().startsWith('/') && (!who || can(who, 'ace.manage')));
   const by = command ? '' : namesWriter(who) ? authorNote(who.name, noteOf(who)) : author ? authorNote(author) : '';
   const place = command ? null : foldersNote(id, row?.cwd);
   const sent = `${note?.text ?? ''}${place?.text ?? ''}${by}${body || t('seeAttachment')}`;
   // Kept until Hermes writes the message to the transcript (mid-turn messages land there late, or never).
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
-  const entry = outbox.add(id, { text: sent, ...(who ? { by: who.id, body } : {}), afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
+  const entry = outbox.add(id, { text: sent, ...(who ? { by: who.id, body } : {}), ...(ran ? { body: text + docs.text.slice(ran.message.length), typed } : {}), afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
   let admission;
   let steered = false;
   if (!busy) joinTurn(id, who, { running: false });
@@ -1344,7 +1353,7 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   // means no answer arrived in time — the steer may still land a moment later. Falling back to prompt.submit
   // on a timeout would risk delivering it twice, so it is left 'unknown' instead and resolved later by
   // reconcileOutbox's transcript match (src/outbox.mjs reconcile(), which does not depend on admissions at all).
-  const isSlashCommand = sent.trimStart().startsWith('/');
+  const isSlashCommand = !!ran || sent.trimStart().startsWith('/');
   const trySteer = busy && cfg.midTurnInput === 'steer' && !audio && !isSlashCommand && typeof lv.generation === 'number';
   try {
     if (trySteer) {
@@ -1356,7 +1365,7 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
         // else: unsupported_control, invalid_params, a stale claim, … : fall back to the FIFO
       }
     }
-    if (!steered && !steerUnknown) admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio, titlePreview: place || (who && by) ? body : '' });
+    if (!steered && !steerUnknown) admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio, titlePreview: ran ? text.trim() : place || (who && by) ? body : '' });
     else joinTurn(id, who, { running: true });
     if (note) labels.markSent(id, note.key);
     if (place) { board.data.projectSent[id] = place.key; board.save(); }
@@ -1376,7 +1385,7 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   reconcileOutbox(id);
   pushCard(id, true);
   broadcast('reload', { id, final: false });
-  return { body, admission, voice, entry: outbox.get(entry.id) || { ...entry, status: 'delivered' } };
+  return { body, admission, voice, ...(answer?.output ? { command: answer } : {}), entry: outbox.get(entry.id) || { ...entry, status: 'delivered' } };
 }
 
 function sessionRunning(id, row = store.getSession(id)) {
@@ -4365,6 +4374,13 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, threadMessagesPage(id, { beforeId: before, limit: Math.min(Math.max(limit, 1), 200) }));
     }
 
+    // The menu behind "/" in this chat (src/slash-commands.mjs).
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/commands$/)) && req.method === 'GET') {
+      const id = decodeURIComponent(m[1]);
+      if (!store.getSession(id)) return send(res, 404, { error: 'not found' });
+      try { return send(res, 200, { commands: await loadSlashMenu(gateway, id, gateway.sessionProfile(id) || PROFILE) }); } catch (err) { return send(res, 502, { error: err.message }); }
+    }
+
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/messages$/)) && req.method === 'POST') {
       const id = decodeURIComponent(m[1]);
       const body = await readMessage();
@@ -4392,13 +4408,14 @@ const server = http.createServer(async (req, res) => {
       }
       let sent;
       try {
-        sent = await sendPrompt(id, { ...body, author: auth.member, who });
+        sent = await sendPrompt(id, { ...body, author: auth.member, who, typed: !toolToken });
       } catch (err) {
         // The message stays in the thread as failed, with "send again".
         return send(res, 502, { error: err.message, session: cardById(id), ...threadMessagesPage(id) });
       }
       // voice: { transcribed, ms, error? } – a failed transcription is sent as an audio file and reported here.
-      return send(res, 200, { session: cardById(id), ...threadMessagesPage(id), voice: sent.voice });
+      // command: { name, output, attachmentsUnused? } – what a slash command answered. Hermes keeps it nowhere.
+      return send(res, 200, { session: cardById(id), ...threadMessagesPage(id), voice: sent.voice, command: sent.command });
     }
 
     if ((m = p.match(/^\/api\/outbox\/([0-9a-f-]{36})(\/retry)?$/)) && (req.method === 'DELETE' || (m[2] && req.method === 'POST'))) {
@@ -4414,7 +4431,7 @@ const server = http.createServer(async (req, res) => {
         }).filter(Boolean);
         // It stays the message of whoever wrote it. One from before there were people carries its note in the text.
         const text = e.body ?? (images.length && e.text === t('seeAttachment') ? '' : e.text);
-        try { await sendPrompt(e.sessionId, { text, images, who: people?.get(e.by) || null }); } catch (err) {
+        try { await sendPrompt(e.sessionId, { text, images, who: people?.get(e.by) || null, typed: !!e.typed }); } catch (err) {
           return send(res, 502, { error: err.message, session: cardById(e.sessionId), ...threadMessagesPage(e.sessionId) });
         }
       }

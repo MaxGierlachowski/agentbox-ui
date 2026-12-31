@@ -13,16 +13,18 @@ export const isWebDesktop = typeof window !== 'undefined' && window.matchMedia?.
 
 const el = (ref: RefObject<unknown>) => ref.current as HTMLElement | null
 
-/** Enter sends, Shift+Enter is a new line, ⌘/Ctrl+Enter also sends; files (images and documents) by paste or drop. */
-export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => void; onAttach: (read: Promise<Attached>) => void }) {
+/** `onMenuKey`: an open menu over the field gets the keys first. Enter sends, Shift+Enter is a new line, ⌘/Ctrl+Enter also sends; files (images and documents) by paste or drop. */
+export function useComposerKeys(ref: RefObject<unknown>, opts: { onSend: () => void; onAttach: (read: Promise<Attached>) => void; onMenuKey: (key: string) => boolean }) {
   const latest = useRef(opts)
   latest.current = opts
   useEffect(() => {
     const node = el(ref)
     if (!node) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.isComposing || e.shiftKey || e.altKey) return
+      if (e.isComposing || e.shiftKey || e.altKey) return
       if ((e.target as HTMLElement).tagName !== 'TEXTAREA') return
+      if (!e.metaKey && !e.ctrlKey && latest.current.onMenuKey(e.key)) { e.preventDefault(); return }
+      if (e.key !== 'Enter') return
       e.preventDefault()
       latest.current.onSend()
     }

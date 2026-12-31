@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { DEFAULT_PROJECT, type AgentInfo, type MemoryChange, type MemoryView, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type Automation, type AutomationOp, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SpendMonth, type SubscriptionsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage, type UsageView } from '@shared/types'
+import { DEFAULT_PROJECT, type AgentInfo, type MemoryChange, type MemoryView, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type Automation, type AutomationOp, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type CommandAnswer, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SlashCommand, type SpendMonth, type SubscriptionsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage, type UsageView } from '@shared/types'
 import type { InboxBoxes } from '@shared/boxes'
 import { applyBoxes, getBoxes, putInbox, resetBoxes, subscribeBoxes } from './box-questions'
 import type { PluginInfo, PluginList } from '@shared/plugins'
@@ -72,6 +72,8 @@ type State = {
   loadingOlder: boolean
   /** A search hit to scroll to and mark in the open thread. */
   highlight: { id: string; msgId: number } | null
+  /** What the last slash command answered (components/thread/CommandAnswer.tsx). */
+  commandAnswer: (CommandAnswer & { sessionId: string }) | null
   streaming: { id: string; text: string } | null
   pendingFirst: { id: string; text: string; ts: number } | null
   /** agentSources: the agent sources plugins registered (ADR 0033); none = no agent filter, no agent push switch. */
@@ -152,6 +154,7 @@ const BLANK = {
   hasMoreOlder: false,
   loadingOlder: false,
   highlight: null,
+  commandAnswer: null,
   streaming: null,
   pendingFirst: null,
   inbox: { open: [], items: [], unread: 0, loaded: false, agentSources: [] },
@@ -956,7 +959,7 @@ export async function createChat(msg: OutgoingMessage) {
 }
 
 export async function sendMessage(id: string, msg: OutgoingMessage) {
-  let res: { session: Session; messages?: ThreadMessage[]; hasMore?: boolean; voice?: { transcribed: boolean; error?: string } }
+  let res: { session: Session; messages?: ThreadMessage[]; hasMore?: boolean; voice?: { transcribed: boolean; error?: string }; command?: CommandAnswer }
   try {
     // A voice message is transcribed before it is sent: give Hermes' speech-to-text time.
     res = await api(`/api/sessions/${encodeURIComponent(id)}/messages`, { method: 'POST', json: msg, timeoutMs: msg.audio ? 300_000 : 120_000 })
@@ -966,6 +969,7 @@ export async function sendMessage(id: string, msg: OutgoingMessage) {
     refreshThread(id, true)
     return null
   }
+  set({ commandAnswer: res.command ? { ...res.command, sessionId: id } : null })
   trackEvent('message_sent', { handoff: !!msg.handoff, ...messageKind(msg) })
   if (res.voice && !res.voice.transcribed) toast(`${t('Sprachnachricht nicht transkribiert – als Audiodatei gesendet')}${res.voice.error ? `: ${res.voice.error}` : ''}`, 'error')
   if (res.session && res.session.id !== id) { remove(id); upsert(res.session); return res.session.id }
@@ -1163,6 +1167,10 @@ export async function retryOutbox(sessionId: string, outboxId: string, retry = t
     applyWindow(sessionId, res.messages, !!res.hasMore)
   } catch (err) { handle(err); refreshThread(sessionId, true) }
 }
+
+/** The skills and commands a chat can run: the menu behind "/". */
+export const slashCommands = async (id: string) => (await api<{ commands: SlashCommand[] }>(`/api/sessions/${encodeURIComponent(id)}/commands`)).commands
+export const closeCommandAnswer = () => set({ commandAnswer: null })
 
 /** The "new chat" model picker's list (Hermes' model.options; 503 while the gateway is offline). */
 export async function modelOptions() {

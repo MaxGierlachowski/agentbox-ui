@@ -39,6 +39,7 @@ export const ROUTES = [
   ['PUT', '/api/sessions/:card/label', 'board.view', 'change'],
   ['POST', '/api/sessions/:card/interrupt', 'board.view', 'change'],
   ['POST', '/api/sessions/:card/respond', 'approvals.answer', 'answer'],
+  ['GET', '/api/sessions/:card/commands', 'ace.manage', 'see'], // what isCommand (below) lets through
   ['GET', '/api/sessions/:card/agents', 'board.view', 'see'],
   ['POST', '/api/sessions/:card/agents', 'cards.all', 'change'],
   ['DELETE', '/api/sessions/:card/agents/:x', 'board.view', 'change'],

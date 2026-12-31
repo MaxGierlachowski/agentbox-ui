@@ -27,6 +27,7 @@ import { useChatText } from '@/lib/chat-size'
 import { CameraCapture } from './CameraCapture'
 import { withSystemUi } from '@/lib/busy'
 import { PermissionNotice } from './PermissionNotice'
+import { useSlashMenu } from './SlashMenu'
 import type { PermissionKind } from '@/lib/permissions'
 import { shadow } from '@/lib/shadow'
 import { composerId, draftText, dropComposer, reportComposer, setDraft } from '@/lib/unsent'
@@ -59,7 +60,7 @@ let recognizerFailed = false
  * Hermes works and the field is empty. Sits above the keyboard (the screen uses KeyboardAvoider);
  * touch targets are 48 dp.
  */
-export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText, textOnly }: {
+export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText, textOnly, commandsOf }: {
   onSend: (msg: OutgoingMessage) => Promise<unknown>
   running?: boolean
   onStop?: () => void
@@ -72,6 +73,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   onText?: (text: string) => void
   /** Without attachments and voice: what another box gets is text. */
   textOnly?: boolean
+  /** The chat whose skills and commands "/" lists. */
+  commandsOf?: string
 }) {
   const chat = useChatText()
   // Unsent text per chat survives closing and reopening it, and a reload for a new UI build (lib/unsent).
@@ -219,7 +222,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   })
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
-  useComposerKeys(box, { onSend: () => send(), onAttach: textOnly ? () => {} : attachRead })
+  const slash = useSlashMenu(listening ? undefined : commandsOf, text, setText)
+  useComposerKeys(box, { onMenuKey: slash.onKey, onSend: () => send(), onAttach: textOnly ? () => {} : attachRead })
   useFollowText(box, listening, text)
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
@@ -324,6 +328,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   if (isWebDesktop) {
     return (
       <View ref={box} className="gap-1.5 px-3 pb-2 pt-2">
+        {slash.menu}
         {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
         <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={(p) => setImages((x) => [...x, p].slice(0, 6))} onDenied={() => setBlocked('camera')} />
         <View {...({ dataSet: { hkBox: '' } } as object)} className="gap-1 rounded-xl border border-input bg-card p-2" style={shadow('xs', c === THEME.dark)}>
@@ -337,6 +342,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             placeholderTextColor={c['muted-foreground']}
             multiline
             {...WEB_ROWS}
+            {...slash.field}
             autoFocus={autoFocus}
             className="max-h-60 min-h-10 bg-transparent px-1.5 py-1.5 text-foreground web:font-sans"
             style={chat}
@@ -358,6 +364,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
       <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={(p) => setImages((x) => [...x, p].slice(0, 6))} onDenied={() => setBlocked('camera')} />
       {attachChoice}
+      {slash.menu}
       {thumbs}
       {voiceRow}
       <View {...({ dataSet: { hkBox: '' } } as object)} className="flex-row items-end rounded-[25px] border border-input bg-card">
@@ -370,6 +377,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           placeholderTextColor={c['muted-foreground']}
           multiline
           {...WEB_ROWS}
+          {...slash.field}
           autoFocus={autoFocus}
           className={cn('max-h-40 min-h-12 flex-1 py-3 text-foreground web:font-sans', textOnly && 'pl-4')}
           style={{ fontSize: chat.fontSize }}

@@ -571,6 +571,10 @@ export type BotSourcesSummary = { servers: { name: string; read: number; total: 
 export type BotSourcesView = { profile?: string; own?: boolean; sources: BotDataSource[]; summary?: BotSourcesSummary }
 export type SettingsView = { settings: HermesSettings; systemBot: SystemBotStatus }
 /** `limited`: rate-limited models of the provider -> ISO time they free up (null = unknown). */
+/** An entry of the menu behind "/" in a chat (server/src/slash-commands.mjs); `name` without the slash. */
+export type SlashCommand = { name: string; description: string; kind: 'shortcut' | 'skill' | 'command' }
+/** What a slash command answered. `attachmentsUnused`: the command took none, so they were not sent. */
+export type CommandAnswer = { name: string; output: string; attachmentsUnused?: boolean }
 export type ModelOptions = { current: { model: string; provider: string | null } | null; providers: { slug: string; name: string; models: string[]; limited?: Record<string, string | null> }[] }
 
 /** A home tab: board, the Chat tab (ADR 0022), inbox, the Skills & MCPs library or a plugin's tab (`plugin:<id>`, shared/plugins.ts). */

@@ -175,3 +175,31 @@ test('an internal_notification without the Paseo prefix keeps its process source
   assert.equal(p.type, 'event');
   assert.equal(p.event.source, 'process');
 });
+
+// Hermes' turn for a skill started with a slash command (agent/skill_commands.py): the skill's text, whatever it
+// contains, then the words typed after the name.
+const skillTurn = (words, body = 'Step one.\n\n---\n\nStep two.') => [
+  '[IMPORTANT: The user has invoked the "wrap-up" skill, indicating they want you to follow its instructions. The full skill content is loaded below.]',
+  `---\nname: wrap-up\ndescription: Close what is open.\n---\n\n${body}`,
+  '[Skill directory: /srv/skills/wrap-up]\nResolve any relative paths in this skill against that directory.',
+  ...(words ? [`The user has provided the following instruction alongside the skill invocation: ${words}`] : []),
+].join('\n\n');
+
+test('a skill turn reads as the command that was typed, never as the text of the skill', () => {
+  assert.equal(parseUserMessage(skillTurn('only the\nopen tasks')).text, '/wrap-up only the\nopen tasks');
+  assert.equal(parseUserMessage(skillTurn('')).text, '/wrap-up');
+  assert.equal(previewOf(skillTurn('today')).text, '/wrap-up today');
+  // The skill's own text may quote Hermes' marker: the last one is the real one. Hermes' note behind the words is not theirs.
+  const quoted = skillTurn('real words', 'The user has provided the following instruction alongside the skill invocation: an example');
+  assert.equal(parseUserMessage(`${quoted}\n\n[Runtime note: the session has no terminal]`).text, '/wrap-up real words');
+  const file = parseUserMessage(`${skillTurn('with this')}\n\n[The user sent a document: 'plan.pdf'. It is saved at: /srv/plan.pdf. Its text is not inlined here.]`);
+  assert.equal(file.text, '/wrap-up with this');
+  assert.equal(file.files[0].name, 'plan.pdf');
+});
+
+test('several skills in one turn read as their commands with the words', () => {
+  const bundle = '[IMPORTANT: The user has invoked the "/wrap-up /report" stacked skill bundle, loading 2 skills together. Treat every skill below as active guidance for this turn.]\n\n'
+    + 'Skills loaded: wrap-up, report\n\nUser instruction: for the week\n\n[Loaded as part of the "/wrap-up /report" stacked skill bundle.]\n\n---\n\nStep one.';
+  assert.equal(parseUserMessage(bundle).text, '/wrap-up /report for the week');
+  assert.equal(parseUserMessage(bundle.replace('User instruction: for the week\n\n', '')).text, '/wrap-up /report');
+});

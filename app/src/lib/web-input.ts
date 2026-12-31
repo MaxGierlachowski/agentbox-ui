@@ -6,7 +6,7 @@ import type { Upload } from '@shared/types'
 import type { Attached } from './attachments'
 
 export type DroppedImage = { uri: string; upload: Upload }
-export function useComposerKeys(_ref: RefObject<unknown>, _opts: { onSend: () => void; onAttach: (read: Promise<Attached>) => void }) {}
+export function useComposerKeys(_ref: RefObject<unknown>, _opts: { onSend: () => void; onAttach: (read: Promise<Attached>) => void; onMenuKey: (key: string) => boolean }) {}
 /** A long dictation: the field shows its last line. */
 export function useFollowText(_ref: RefObject<unknown>, _on: boolean, _text: string) {}
 export function useCardDrag(_ref: RefObject<unknown>, _id: string, _onContextMenu?: (at: { x: number; y: number }) => void, _mime?: string, _draggable?: boolean) {}
