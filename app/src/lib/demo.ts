@@ -570,7 +570,7 @@ export class DemoBackend implements Backend {
     this.data = build()
     this.backend = opts.backend
     this.boxVariant = opts.variants?.update
-    this.box = new DemoBox(opts.variants?.setup)
+    this.box = new DemoBox(opts.variants?.setup, opts.variants?.programs)
     if (opts.variants?.team) this.team = new DemoTeam(opts.variants.as, opts.variants.team === 'cloud')
     this.boxesSelf = opts.variants?.self !== '0'
     if (opts.variants?.boxes) this.boxes = new DemoBoxes(opts.variants.boxes, () => this.team?.actor() ?? null, (event) => { this.emit('boxes', event); this.update(DEMO_BOX_CARD, { asks: this.boxes?.card()?.asks }, false) }, (ms, fn) => this.later(ms, fn))
