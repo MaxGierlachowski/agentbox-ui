@@ -5,6 +5,17 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.** An older backend has no Proton Pass plugin.
+
+- **Proton Pass for agents.** A new plugin, switched off until the owner switches it on, connects a Proton Pass vault with an
+  access token. Agents search it, save new accounts with generated passwords, change passwords and type logins and
+  one-time codes into the shared browser without seeing them, only on the login's exact website. Reading a secret in
+  plain text is a separate switch, off by default. Every use is in Settings → Proton Pass with the agent's reason.
+  The default profile gets the tools; other profiles and the coding agents only when chosen. Only the owner of the
+  box can connect it. Best with a vault of its own for agents ([ADR 0058](docs/decisions/0058-proton-pass-plugin.md)).
+
 ## 0.39.0 – 2026-12-31
 
 The backend of this repository is unchanged. The new switch needs agentbox v0.1.0-rc.23 on a box (`ai/setConnectionTrust`);
@@ -13,12 +24,6 @@ on an older box it is not shown.
 - **Private connections without asking.** Under Skills & MCPs → MCP servers the owner can switch *Ohne Rückfrage* on for one
   private claude.ai connection. The coding agents then use it without asking first, also to change or delete something
   there; every other connection, and any added later, still asks. It counts at once, also for agents already running.
-- **Proton Pass for agents.** A new plugin, switched off until the owner switches it on, connects a Proton Pass vault with an
-  access token. Agents search it, save new accounts with generated passwords, change passwords and type logins and
-  one-time codes into the shared browser without seeing them, only on the login's exact website. Reading a secret in
-  plain text is a separate switch, off by default. Every use is in Settings → Proton Pass with the agent's reason.
-  The default profile gets the tools; other profiles and the coding agents only when chosen. Only the owner of the
-  box can connect it. Best with a vault of its own for agents ([ADR 0058](docs/decisions/0058-proton-pass-plugin.md)).
 
 ## 0.38.0 – 2026-12-31
 
