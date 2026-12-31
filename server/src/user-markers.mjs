@@ -5,6 +5,8 @@
 // "event" (not written by the user) with a route and a title.
 // Formats as stored by Hermes (gateway/run.py, gateway/platforms/*), checked against state.db.
 
+import { commandOf } from './slash-commands.mjs';
+
 const SENDER_RE = /^\[[^\]\n|]+ \| [A-Za-z]+ user <@[\w.-]+>\]\s*/;
 const DELIVERY_RE = /^\[(Webhook|Cron) delivery: ([^\]\n]+)\]\s*\n?/;
 const STEER_OPEN_RE = /^\[OUT-OF-BAND USER MESSAGE[^\n]*\]\n?/;
@@ -13,7 +15,19 @@ const ORIGIN_RE = /Gateway message origin \(JSON data[^\n]*\n(\{[^\n]*\})\n?(?:D
 const THREAD_RE = /^\[Thread context[^\n]*\]\n([\s\S]*?)\n\[End of thread context\]\s*(?:\[New message\]\s*)?/;
 const REPLY_RE = /^\[Replying to: "([\s\S]*?)"\]\s*/;
 const SLACK_CTX_RE = /^\[Slack app context: [^\]\n]*\]\s*/;
-const SKILL_RE = /^\[IMPORTANT: The user has invoked the "([^"]+)" skill/;
+// A turn started with a slash command for a skill, or for several ("/a /b"): Hermes puts the skills' text around the
+// typed words (session_rules/turns.py describe_skill_invocation reads it the same way).
+const SKILL_RE = /^\[IMPORTANT: The user has invoked the "([^"]+)" ([^\n]*)/;
+const SKILL_WORDS = 'The user has provided the following instruction alongside the skill invocation: ';
+const BUNDLE_WORDS = '\nUser instruction: ';
+/** The command as it was typed: "/skill words". */
+function typedCommand(turn, [, name, header]) {
+  const bundle = header.includes(' skill bundle,');
+  // A skill's own text may quote the marker: the words come after a skill, but before the skills of a bundle.
+  const at = bundle ? turn.indexOf(BUNDLE_WORDS) : turn.lastIndexOf(SKILL_WORDS);
+  const words = at < 0 ? '' : turn.slice(at + (bundle ? BUNDLE_WORDS : SKILL_WORDS).length).split(bundle ? '\n\n[Loaded as part of the ' : '\n\n[Runtime note:')[0].trim();
+  return [name.startsWith('/') ? name : commandOf(name), words].filter(Boolean).join(' ');
+}
 // A reply to a post of the system bot (server.mjs, ADR 0032): the bot's message goes along as context and shows
 // as the reply's quote, not as text the user typed.
 export const BOT_REPLY_OPEN = (name) => `[Agentbox UI: reply to ${name}, the system bot]`;
@@ -225,10 +239,7 @@ export function parseUserMessage(content, { kind = null, meta = null } = {}) {
   t = t.replace(/\n*\[screenshot\]\s*$/, '');
 
   const skill = t.match(SKILL_RE);
-  if (skill) {
-    const userPart = t.split(/\n---\n/).pop();
-    t = `⚡ Skill „${skill[1]}“${userPart && userPart !== t && userPart.length < 4000 ? `\n\n${userPart}` : ''}`;
-  }
+  if (skill) t = typedCommand(t, skill);
 
   out.text = t.trim();
   return out;

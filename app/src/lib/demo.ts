@@ -22,6 +22,7 @@ import { DemoBoxSettings } from './demo-box-settings'
 import { DEMO_BOX_CARD, DemoBoxes, demoBoxCardMessages } from './demo-boxes'
 import { DemoTeam } from './demo-team'
 import { DemoPeople } from './demo-people'
+import { demoCommandAnswer, demoCommands } from './demo-commands'
 import { pageOf } from './thread-window'
 import APP from '../../version.json'
 
@@ -940,8 +941,11 @@ export class DemoBackend implements Backend {
       await probe().hold
       return reply(200, pageOf(d.messages.get(id) ?? [], { before }))
     }
+    if (/^\/api\/sessions\/[^/]+\/commands$/.test(p)) return reply(200, { commands: demoCommands() })
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/messages$/))) {
       const id = decodeURIComponent(m[1])
+      const command = demoCommandAnswer(String(body.text || ''))
+      if (command) return reply(200, { session: d.sessions.get(id), ...pageOf(d.messages.get(id) ?? []), command: { ...command, ...([body.images, body.files].some((sent) => Array.isArray(sent) && sent.length) ? { attachmentsUnused: true } : {}) } })
       const list = d.messages.get(id) ?? []
       // Documents only: no "(voice message)" stand-in, the files are the message.
       const files = uploads(id)

@@ -27,6 +27,7 @@ import { useChatText } from '@/lib/chat-size'
 import { CameraCapture } from './CameraCapture'
 import { withSystemUi } from '@/lib/busy'
 import { PermissionNotice } from './PermissionNotice'
+import { useSlashMenu } from './SlashMenu'
 import type { PermissionKind } from '@/lib/permissions'
 import { shadow } from '@/lib/shadow'
 import { composerId, draftText, dropComposer, reportComposer, setDraft } from '@/lib/unsent'
@@ -59,7 +60,7 @@ let recognizerFailed = false
  * Hermes works and the field is empty. Sits above the keyboard (the screen uses KeyboardAvoider);
  * touch targets are 48 dp.
  */
-export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText, textOnly }: {
+export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText, textOnly, commandsOf }: {
   onSend: (msg: OutgoingMessage) => Promise<unknown>
   running?: boolean
   onStop?: () => void
@@ -72,11 +73,15 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   onText?: (text: string) => void
   /** Without attachments and voice: what another box gets is text. */
   textOnly?: boolean
+  /** The chat whose skills and commands "/" lists. */
+  commandsOf?: string
 }) {
   const chat = useChatText()
   // Unsent text per chat survives closing and reopening it, and a reload for a new UI build (lib/unsent).
   const [text, setTextState] = useState(initial?.text || (draftKey ? draftText(draftKey) : '') || '')
   const setText = (v: string) => { setTextState(v); if (draftKey) setDraft(draftKey, v) }
+  const latestText = useRef(text)
+  latestText.current = text
   const box = useRef<ComponentRef<typeof View>>(null)
   // A refused microphone / camera: a notice with the way to the settings instead of a silent failure.
   const [blocked, setBlocked] = useState<PermissionKind | null>(null)
@@ -117,7 +122,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   useInsertionEffect(() => () => dropComposer(unsentId), [unsentId])
 
   const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
-  // onSend resolves to false when the message was not delivered (the caller already said why).
+  // onSend resolves to false when the message was not delivered (the caller already said why), to 'attachments' when
+  // only its text was used. What was written or attached meanwhile stays: a command can take a while.
   const send = async (audio: Upload | null = null, secs = 0) => {
     if (busy || picking || (!text.trim() && !images.length && !files.length && !audio)) return
     // Sending mid-sentence: what is in the field goes; the recognizer must not refill it afterwards.
@@ -127,11 +133,13 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     setBusy(true)
     if (audio) setVoice({ phase: 'sending', upload: audio, secs, since: Date.now() })
     try {
-      const ok = (await onSend({ text: text.trim(), images: images.map((i) => i.upload), audio, ...(files.length ? { files: files.map((f) => f.upload) } : {}) })) !== false
-      if (!ok) { if (audio) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now() }); return }
-      setText('')
-      setImages([])
-      setFiles([])
+      const result = await onSend({ text: text.trim(), images: images.map((i) => i.upload), audio, ...(files.length ? { files: files.map((f) => f.upload) } : {}) })
+      if (result === false) { if (audio) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now() }); return }
+      if (latestText.current === text) setText('')
+      if (result !== 'attachments') {
+        setImages((now) => now.filter((image) => !images.includes(image)))
+        setFiles((now) => now.filter((file) => !files.includes(file)))
+      }
       setVoice(null)
     } catch (e) {
       toast(`${t('Nachricht nicht zugestellt')}: ${errText(e)}`, 'error')
@@ -219,7 +227,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   })
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
-  useComposerKeys(box, { onSend: () => send(), onAttach: textOnly ? () => {} : attachRead })
+  const slash = useSlashMenu(listening ? undefined : commandsOf, text, setText)
+  useComposerKeys(box, { onMenuKey: slash.onKey, onSend: () => send(), onAttach: textOnly ? () => {} : attachRead })
   useFollowText(box, listening, text)
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
@@ -324,6 +333,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   if (isWebDesktop) {
     return (
       <View ref={box} className="gap-1.5 px-3 pb-2 pt-2">
+        {slash.menu}
         {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
         <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={(p) => setImages((x) => [...x, p].slice(0, 6))} onDenied={() => setBlocked('camera')} />
         <View {...({ dataSet: { hkBox: '' } } as object)} className="gap-1 rounded-xl border border-input bg-card p-2" style={shadow('xs', c === THEME.dark)}>
@@ -337,6 +347,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             placeholderTextColor={c['muted-foreground']}
             multiline
             {...WEB_ROWS}
+            {...slash.field}
             autoFocus={autoFocus}
             className="max-h-60 min-h-10 bg-transparent px-1.5 py-1.5 text-foreground web:font-sans"
             style={chat}
@@ -358,6 +369,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
       <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={(p) => setImages((x) => [...x, p].slice(0, 6))} onDenied={() => setBlocked('camera')} />
       {attachChoice}
+      {slash.menu}
       {thumbs}
       {voiceRow}
       <View {...({ dataSet: { hkBox: '' } } as object)} className="flex-row items-end rounded-[25px] border border-input bg-card">
@@ -370,6 +382,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           placeholderTextColor={c['muted-foreground']}
           multiline
           {...WEB_ROWS}
+          {...slash.field}
           autoFocus={autoFocus}
           className={cn('max-h-40 min-h-12 flex-1 py-3 text-foreground web:font-sans', textOnly && 'pl-4')}
           style={{ fontSize: chat.fontSize }}
