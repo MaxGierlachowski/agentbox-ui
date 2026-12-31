@@ -18,6 +18,8 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   terminal can still get at values (through commands with secrets, on by default, or the vault's session). Every use is in Settings → Proton Pass with the agent's reason.
   The default profile gets the tools; other profiles and the coding agents only when chosen. Only the owner of the
   box can connect it. Best with a vault of its own for agents ([ADR 0058](docs/decisions/0058-proton-pass-plugin.md)).
+- **Fixed:** the chat of a connected box appears with all its questions at once. Before, its open question showed first
+  and moved down when the older ones came in, so a tap right after opening the chat could open the wrong question or none.
 
 ## 0.39.0 – 2026-12-31
 
