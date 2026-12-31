@@ -121,6 +121,8 @@ export class DemoBox {
   private ai: AiStatus
   private readyAt = 0
   private privateConnections = true
+  private trustedConnections: string[] = []
+  private knowsTrust = true
   private flows = new Map<string, Flow>()
   private clis: Cli[]
   private ssh: Ssh = { publicKey: null, registered: { 'github.com': false, 'gitlab.com': false, 'bitbucket.org': false } }
@@ -154,7 +156,9 @@ export class DemoBox {
   constructor(setup?: string) {
     this.refuses = this.silent = setup === 'hiccup'
     const fresh = setup === 'chat' || setup === 'key' || setup === 'hiccup'
-    const all = setup === undefined || setup === 'writes'
+    // 'notrust': a box from before trusted connections, which sends no `trusted`.
+    const all = setup === undefined || setup === 'writes' || setup === 'notrust'
+    this.knowsTrust = setup !== 'notrust'
     if (setup === 'writes') this.writes = WRITES()
     this.onboarding = {
       ...(fresh ? NOBODY : MARA()), later: [], dismissed: [], selection: none(), introSeen: !fresh, finishedAt: fresh ? null : '2026-12-01T09:00:00Z',
@@ -199,7 +203,7 @@ export class DemoBox {
   /** What the coding agents bring along from each Claude account. */
   private connections(): PrivateConnections {
     const found: PrivateConnection[] = [{ name: 'Gmail', state: 'connected' }, { name: 'Notion', state: 'connected' }, { name: 'Linear', state: 'needs-login' }]
-    return { enabled: this.privateConnections, accounts: this.ai.accounts.map(({ slug }) => ({ slug, connections: this.privateConnections ? found : [] })) }
+    return { enabled: this.privateConnections, accounts: this.ai.accounts.map(({ slug }) => ({ slug, connections: this.privateConnections ? found : [] })), ...(this.knowsTrust ? { trusted: this.trustedConnections } : {}) }
   }
 
   private readFlow(id: string): LoginFlow | null {
@@ -311,6 +315,11 @@ export class DemoBox {
       case 'ai/status': return json(this.ai)
       case 'ai/setConnections': this.privateConnections = input.enabled === true; return json(this.connections())
       case 'ai/connections': return json(this.connections())
+      case 'ai/setConnectionTrust': {
+        const others = this.trustedConnections.filter((n) => n !== input.name)
+        this.trustedConnections = input.trusted === true ? [...others, String(input.name)] : others
+        return json(this.connections())
+      }
       case 'ai/probe': {
         const message = this.silent ? L('Your AI plan reached its limit.', 'Dein KI Tarif hat sein Limit erreicht.') : null
         this.silent = false
