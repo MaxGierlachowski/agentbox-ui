@@ -27,6 +27,7 @@ const PARAMS = {
   'approval.respond': ['execution_generation', 'prompt_id', 'choice'],
   'clarify.respond': ['execution_generation', 'prompt_id', 'answer'],
   'model.options': ['picker_usage', 'explicit_only', 'include_unconfigured', 'refresh'],
+  'commands.catalog': [],
   'slash.exec': ['command', 'ask_owner', 'attachments'],
   'reload.mcp': ['confirm', 'always', 'answer', 'rev'],
   'profiles.create': ['name', 'description', 'clone_from', 'clone_all', 'clone_channels', 'no_skills', 'no_alias', 'soul', 'model', 'provider', 'share_auth', 'mirror_credentials', 'clone_config', 'sync_imports', 'report'],
@@ -62,17 +63,18 @@ function readFrames(buf) {
 
 /**
  * @param {string} hermesHome the server's HERMES_HOME (state.db is read and written there)
- * @param {{ handlers?: Record<string, (params: any) => any>, control?: Record<string, (params: any) => any> }} [opts]
- *   answers for further JSON-RPC methods, and for further verbs of the control socket (e.g. reload-plugins)
+ * @param {{ handlers?: Record<string, (params: any) => any>, control?: Record<string, (params: any) => any>, skills?: { name: string, category?: string }[] }} [opts]
+ *   answers for further JSON-RPC methods, and for further verbs of the control socket (e.g. reload-plugins);
+ *   `skills`: what GET /api/skills lists
  * A handler may return a promise. `emit(params)` sends a gateway event (`{ method: 'event', params }`) to every
  * connected client, as Hermes streams a session's live events.
- * @returns {Promise<{ calls: { method: string, params: any }[], uploads: any[], submitted: () => any[], emit: (params: object) => void, close: () => Promise<void> }>}
+ * @returns {Promise<{ calls: { method: string, params: any }[], uploads: any[], submitted: () => any[], emit: (params: object) => void, drop: () => void, close: () => Promise<void> }>}
  */
 const listProfiles = (home) => {
   try { return fs.readdirSync(path.join(home, 'profiles')).map((n) => path.join(home, 'profiles', n)).filter((d) => fs.existsSync(path.join(d, 'config.yaml'))); } catch { return []; }
 };
 
-export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = {} } = {}) {
+export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = {}, skills = [] } = {}) {
   const { DatabaseSync } = await import('node:sqlite');
   const calls = [];
   const uploads = [];
@@ -124,10 +126,10 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
       return { session_id: id };
     }
     if (method === 'prompt.submit') {
-      // Hermes writes the turn as submitted: the text with its notes, the image uploads' paths as markers.
+      // Hermes writes the turn as submitted: the text with its notes, the image uploads' paths as markers, the id it was submitted under.
       const images = (params.attachments || []).map((a) => `\n\n[Image attached at: ${a.path}]`).join('');
       const db = new DatabaseSync(dbFile, { timeout: 5000 });
-      db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run(params.session_id, 'user', `${params.text}${images}`, Date.now() / 1000);
+      db.prepare('INSERT INTO messages (session_id, role, content, timestamp, display_metadata) VALUES (?, ?, ?, ?, ?)').run(params.session_id, 'user', `${params.text}${images}`, Date.now() / 1000, JSON.stringify({ submission_id: params.submission_id }));
       db.prepare('UPDATE sessions SET message_count = message_count + 1, last_activity_at = ? WHERE id = ?').run(Date.now() / 1000, params.session_id);
       db.close();
       return { status: 'streaming' };
@@ -153,6 +155,10 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
       const said = Buffer.from(j.data_url.slice(j.data_url.indexOf(',') + 1), 'base64').toString('utf8');
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify(said === 'silence' ? { ok: false, error: 'no STT provider' } : { ok: true, transcript: ` ${said} ` }));
+    }
+    if (req.url.startsWith('/api/skills?')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify(skills));
     }
     res.writeHead(404);
     res.end();
@@ -215,6 +221,8 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
     uploads,
     submitted: () => calls.filter((c) => c.method === 'prompt.submit').map((c) => c.params),
     emit: (params) => { for (const s of sockets) if (!s.destroyed) s.write(frame(JSON.stringify({ jsonrpc: '2.0', method: 'event', params }))); },
+    /** Cuts the clients' connections, as a gateway that restarts; they connect again. */
+    drop: () => { for (const s of sockets) s.destroy(); },
     close: async () => {
       closing = true;
       for (const c of open) c.destroy();

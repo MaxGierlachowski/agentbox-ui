@@ -5,6 +5,16 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.** An older backend has no menu; what is typed goes out as before.
+
+- **Skills and commands behind "/".** Typing `/` in a chat lists the skills and commands this chat can run, each with a
+  short description, and filters while you type. A picked entry takes further words (`/wrap-up only the open tasks`) and
+  runs in that chat. Skills in the folder `shortcuts` come first. What a command only answers (`/status`, `/usage`)
+  stands above the message field. Needs the right to manage Ace on a box with several people.
+- **Fixed:** a message that started a skill shows the command as it was typed, no longer parts of the skill's text.
+
 ## 0.37.0 – 2026-12-31
 
 **Backend changed.** Needs agentbox v0.1.0-rc.21, which switches connected boxes on; on an older box everything stays as it is.

@@ -39,6 +39,7 @@ export const ROUTES = [
   ['PUT', '/api/sessions/:card/label', 'board.view', 'change'],
   ['POST', '/api/sessions/:card/interrupt', 'board.view', 'change'],
   ['POST', '/api/sessions/:card/respond', 'approvals.answer', 'answer'],
+  ['GET', '/api/sessions/:card/commands', 'ace.manage', 'see'], // what isCommand (below) lets through
   ['GET', '/api/sessions/:card/agents', 'board.view', 'see'],
   ['POST', '/api/sessions/:card/agents', 'cards.all', 'change'],
   ['DELETE', '/api/sessions/:card/agents/:x', 'board.view', 'change'],
@@ -263,7 +264,7 @@ export function verdict(who, route, placeOf) {
 
 // A slash command changes Ace himself (/model, /reload-mcp, /yolo, skills), so it needs ace.manage. A path ("/home/me/x
 // is broken") is none.
-export const isCommand = (text) => /^\s*\/[a-z][\w:.-]*(\s|$)/i.test(String(text ?? ''));
+export const isCommand = (text) => /^\s*\/[\p{L}\p{N}][\p{L}\p{N}\p{M}_:.-]*(\s|$)/u.test(String(text ?? ''));
 
 // ---------- live events: who gets which. `id`: people who see the card; `own`: built per person in server.mjs ----------
 export const EVENTS = {

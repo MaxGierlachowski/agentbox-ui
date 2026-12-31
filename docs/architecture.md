@@ -89,7 +89,7 @@ first page by id into what is loaded instead of dropping older pages.
 2. It opens `ws://127.0.0.1:<port>/api/ws` with the ticket in the WebSocket subprotocol and no
    `Origin` header. The gateway refuses browsers, which is why a local process has to sit in between.
 3. It uses JSON-RPC 2.0: `session.create`, `session.resume`, `prompt.submit`, `session.interrupt`,
-   `approval.respond`, `clarify.respond`. Live events (`message.delta`, `tool.*`,
+   `approval.respond`, `clarify.respond`, `commands.catalog`, `slash.exec`. Live events (`message.delta`, `tool.*`,
    `approval.request`, `clarify.request`, `sessions.changed`, …) update the board.
 4. Image upload and speech-to-text use the gateway's REST endpoints with one ticket per request.
 
