@@ -835,7 +835,9 @@ export class DemoBackend implements Backend {
       const r = this.places.handle(p, method, body, params)
       if (r) return reply(r.status, r.body)
     } else if (p === '/api/projects') return reply(404, { error: 'not found' })
-    // Settings → Agents: the Hermes profiles; Ace's row is the same value as Settings → Ace.
+    // Settings → Agents: the Hermes profiles; Ace's row is the same value as his model in the background in
+    // Settings → Ace (both ways). The chats' row is its own.
+    if (p === '/api/settings' && method === 'PUT' && body && typeof (body as Json).models === 'object' && 'systemBot' in ((body as Json).models as Json)) this.agents.setAce(((body as Json).models as Json).systemBot as { model: string; provider?: string } | null)
     const agentReply = this.agents.handle(method, p, (body || {}) as Json, (systemBot) => { this.bot.handle('PUT', '/api/settings', { models: { systemBot } }) })
     if (agentReply) return reply(agentReply.status, agentReply.body)
     const botReply = this.bot.handle(method, p, body)

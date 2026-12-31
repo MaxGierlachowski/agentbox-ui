@@ -164,27 +164,42 @@ test('through the server: model.options of each profile names that profile; a wr
 });
 
 const SECRET = 'test-proxy-secret-0123456789abcdef';
-test('on a box Ace has one model: changed in any place, his chats and his work in the background use it', async () => {
+test('on a box Ace\'s chats and his work in the background have models of their own: changing one never changes the other', async () => {
   let gw;
   const srv = await startServer({ AGENTBOX_UI_AUTH: 'proxy', AGENTBOX_UI_PROXY_SECRET: SECRET, AGENTBOX_UI_HERMES_BIN: FAKE_CLI }, {
     home: (dir) => { const root = path.join(dir, 'hermes'); gw = hermesRoot(root).then(() => fakeGateway(root)); },
   });
   const g = await gw;
-  const put = async (url, body) => {
-    const r = await fetch(`${srv.base}${url}`, { method: 'PUT', body: JSON.stringify(body), headers: { 'x-agentbox-user': 'owner', 'x-agentbox-proxy-secret': SECRET, 'content-type': 'application/json' } });
+  const call = async (method, url, body) => {
+    const r = await fetch(`${srv.base}${url}`, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { 'x-agentbox-user': 'owner', 'x-agentbox-proxy-secret': SECRET, 'content-type': 'application/json' } });
     assert.equal(r.status, 200, await r.clone().text());
     return r.json();
   };
   const used = () => ['', 'profiles/default-ace', 'profiles/support'].map((p) => modelOf(YAML.parse(fs.readFileSync(path.join(srv.home, 'hermes', p, 'config.yaml'), 'utf8'))).model);
   const pick = (model) => ({ model, provider: 'anthropic' });
   try {
-    const r = await put('/api/hermes/profiles/default/model', pick('claude-opus-5-5'));
-    assert.deepEqual(r.profiles.slice(0, 2).map((p) => p.model.model), ['claude-opus-5-5', 'claude-opus-5-5']);
-    assert.deepEqual(used(), ['claude-opus-5-5', 'claude-opus-5-5', 'gpt-6']);
-    await put('/api/hermes/profiles/default-ace/model', pick('claude-haiku-5-5'));
-    assert.deepEqual(used(), ['claude-haiku-5-5', 'claude-haiku-5-5', 'gpt-6']);
-    const { settings } = await put('/api/settings', { models: { systemBot: pick('claude-sonnet-5-6') } });
+    // Settings → Agents, the chats' row: Ace in the background keeps his.
+    const r = await call('PUT', '/api/hermes/profiles/default/model', pick('claude-opus-5-5'));
+    assert.deepEqual(r.profiles.slice(0, 2).map((p) => p.model.model), ['claude-opus-5-5', 'claude-sonnet-5-6']);
+    assert.deepEqual(used(), ['claude-opus-5-5', 'claude-sonnet-5-6', 'gpt-6']);
+    // The settings' copy is his model in the background, never the chats'.
+    assert.equal((await call('GET', '/api/settings')).settings.models.systemBot.model, 'claude-sonnet-5-6');
+    // Settings → Agents, the background row: the chats keep theirs.
+    await call('PUT', '/api/hermes/profiles/default-ace/model', pick('claude-haiku-5-5'));
+    assert.deepEqual(used(), ['claude-opus-5-5', 'claude-haiku-5-5', 'gpt-6']);
+    // Settings → Ace, the background picker: the chats keep theirs.
+    const { settings } = await call('PUT', '/api/settings', { models: { systemBot: pick('claude-sonnet-5-6') } });
     assert.equal(settings.models.systemBot.model, 'claude-sonnet-5-6');
-    assert.deepEqual(used(), ['claude-sonnet-5-6', 'claude-sonnet-5-6', 'gpt-6']);
+    assert.deepEqual(used(), ['claude-opus-5-5', 'claude-sonnet-5-6', 'gpt-6']);
+    // Once more the chats: the settings' copy still says the background's.
+    await call('PUT', '/api/hermes/profiles/default/model', pick('claude-fable-5-2'));
+    assert.deepEqual(used(), ['claude-fable-5-2', 'claude-sonnet-5-6', 'gpt-6']);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(srv.dataDir, 'settings.json'), 'utf8')).models.systemBot.model, 'claude-sonnet-5-6');
+    // A restart leaves both as they are.
+    await srv.restart();
+    assert.deepEqual(used(), ['claude-fable-5-2', 'claude-sonnet-5-6', 'gpt-6']);
+    const after = await call('GET', '/api/hermes/profiles');
+    assert.deepEqual(after.profiles.slice(0, 2).map((p) => p.model.model), ['claude-fable-5-2', 'claude-sonnet-5-6']);
+    assert.equal((await call('GET', '/api/settings')).settings.models.systemBot.model, 'claude-sonnet-5-6');
   } finally { await srv.stop(); await g.close(); }
 });

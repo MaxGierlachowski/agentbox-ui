@@ -89,7 +89,8 @@ export class DemoBot {
   /** on: the bot switched on, with its posts and history (/demo?bot=1). `move`: the board change of its report. */
   constructor(on: boolean, private board: Board, { paused = false, held = false, helper = false, suggest = false }: { paused?: boolean; held?: boolean; helper?: boolean; suggest?: boolean } = {}) {
     this.settings = {
-      models: { chat: null, systemBot: null },
+      // His model in the background: the same value as his profile's row under Agents (lib/demo-agents.ts).
+      models: { chat: null, systemBot: { model: 'claude-sonnet-5-5', provider: 'anthropic' } },
       systemBot: {
         enabled: on, name: 'Ace', autonomy: 'normal', events: { column: true, turn: true, agent: true, inbox: true, idle: true },
         idleHours: 24, debounceSeconds: 45, budgetPerDay: 10, pauseMinutes: 10, dedupeDays: 7, minConfidence: 70, quietHours: { from: '22:00', to: '07:00' },
