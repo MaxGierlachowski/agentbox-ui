@@ -85,12 +85,14 @@ export function BoxesSection() {
   const boxes = list.data
   const current = dialog && 'id' in dialog ? boxes?.find((b) => b.id === dialog.id) : undefined
 
+  // Kept until its dialog closes: opening a link starts the home screen over, and this page with it.
   const held = useHeldBoxLink()
   useEffect(() => {
     if (!held) return
-    dropBoxLink()
     if (connect) setDialog({ link: held })
+    else dropBoxLink()
   }, [held])
+  const leaveLink = (next: Dialog = null) => { dropBoxLink(); setDialog(next) }
 
   // The other side confirmed or stopped while the dialog is open.
   const before = useRef<BoxLink>(undefined)
@@ -125,7 +127,7 @@ export function BoxesSection() {
     toast(t('Abgebrochen. Es wurde nichts verbunden.'))
   }
   const openConnected = () => {
-    setDialog(null)
+    leaveLink()
     const active = boxes.filter((b) => b.state === 'active')
     if (active.length === 1) showSettings('boxes', active[0].id)
   }
@@ -156,7 +158,7 @@ export function BoxesSection() {
       {current?.state === 'invited' && madeLink && <InviteDialog link={madeLink} onWithdraw={() => withdraw(current.id)} onClose={() => setDialog(null)} />}
       {(current?.state === 'confirm' || current?.state === 'waiting') && <CodeDialog key={current.id} box={current} onReject={() => reject(current.id)} onChange={list.reload} onClose={() => setDialog(null)} />}
       {dialog && 'link' in dialog && (
-        <AcceptDialog key={dialog.link} link={dialog.link} onClose={() => setDialog(null)} onConnected={openConnected} onAccepted={async (box) => { await list.reload(); setDialog({ id: box.id }) }} />
+        <AcceptDialog key={dialog.link} link={dialog.link} onClose={() => leaveLink()} onConnected={openConnected} onAccepted={async (box) => { await list.reload(); leaveLink({ id: box.id }) }} />
       )}
     </>
   )

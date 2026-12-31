@@ -12,7 +12,7 @@ export function BoxLinkHost() {
   const account = useStore((s) => s.account)
   const shown = useRef('')
   useEffect(() => {
-    // The page itself takes the link when it is open already.
+    if (!link) shown.current = '' // the same link again asks again
     if (!link || !heldBoxLink() || (auth !== 'ok' && auth !== 'unpaired')) return
     const now = `${auth} ${account} ${link}`
     if (shown.current === now) return
