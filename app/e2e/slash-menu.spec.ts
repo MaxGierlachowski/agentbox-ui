@@ -153,7 +153,8 @@ test('a command that did not arrive can only be dismissed, another message can b
     await expect(page.getByRole('button', { name: 'Erneut senden' })).toHaveCount(1)
     const dismiss = page.getByRole('button', { name: 'Verwerfen' })
     await expect(dismiss).toHaveCount(2)
-    await dismiss.first().click()
+    // The innermost element with both: the message with its button.
+    await page.locator('div').filter({ has: page.getByText('/compact', { exact: true }) }).filter({ has: dismiss }).last().getByRole('button', { name: 'Verwerfen' }).click()
     await expect(page.getByText('/compact', { exact: true })).toHaveCount(0)
     await expect(dismiss).toHaveCount(1)
     await expect(page.getByText('/review', { exact: true })).toBeVisible()
