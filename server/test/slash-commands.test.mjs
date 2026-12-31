@@ -47,7 +47,7 @@ async function until(srv, check, ms = 6000) {
   }
 }
 
-const expanded = (words) => `[IMPORTANT: The user has invoked the "wrap-up" skill, indicating they want you to follow its instructions. The full skill content is loaded below.]\n\nStep one.\n\n---\n\nStep two.\n\nThe user has provided the following instruction alongside the skill invocation: ${words}`;
+const expanded = (words) => `[IMPORTANT: The user has invoked the "wrap-up" skill, indicating they want you to follow its instructions. The full skill content is loaded below.]\n\nStep one.\n\n---\n\nStep two.${words && `\n\nThe user has provided the following instruction alongside the skill invocation: ${words}`}`; // without words, no marker
 const refusal = (reason) => { throw Object.assign(new Error(reason), { code: 4001, data: { reason } }); };
 /** Hermes' slash.exec, as far as the tests need it. */
 const slashExec = ({ command }) => {
@@ -197,6 +197,7 @@ async function withFailedCommand(run) {
   const helper = person('helper', 'own', { rights: ['board.view', 'cards.create', 'cards.write', 'cards.all'] });
   let broken = true;
   const team = await startTeam({}, {
+    data: { 'quick-chat.json': { sessions: { 'sysbot:one': { createdAt: Date.now() / 1000, text: 'Something is due', author: { kind: 'bot' }, bot: {} } } } },
     sessions: [{ id: 'old', messages: hello }, { id: 'other', messages: hello }],
     handlers: { 'slash.exec': slashExec, 'prompt.submit': () => { if (broken) throw new Error('restarting'); return {}; } },
   });
@@ -230,16 +231,22 @@ test('a command of somebody who left the team does not run again', () => withFai
 test('a message cannot name an outbox entry to replace', () => withFailedCommand(async ({ team, helper, entry, left }) => {
   assert.equal((await team.api(helper, 'POST', '/api/sessions/other/messages', { text: 'Hello', replaces: entry.outbox.id })).status, 200);
   assert.deepEqual(await left(), [entry.outbox.id]);
+  const handoff = await team.api(helper, 'POST', '/api/sessions/sysbot%3Aone/messages', { text: 'Go on', handoff: true, replaces: entry.outbox.id });
+  assert.deepEqual([handoff.status, team.gw.submitted().at(-1).text.endsWith('Go on')], [200, true]);
+  assert.deepEqual(await left(), [entry.outbox.id]);
 }));
 
 test('the turn of a command was submitted but not confirmed: unknown, never offered as failed', async () => {
-  let cut = null;
-  await withChat(async ({ gw, write }) => {
-    cut = () => gw.drop();
-    const res = await write('/wrap-up now');
-    assert.equal(res.status, 200);
-    assert.deepEqual(outboxOf(await res.json()).map((message) => [message.text, message.outbox.status]), [['/wrap-up now', 'unknown']]);
-  }, { 'prompt.submit': () => { if (!cut) return {}; setTimeout(cut, 20); return new Promise(() => {}); } });
+  // /compact is one that runs only as a sent message.
+  for (const text of ['/wrap-up now', '/compact']) {
+    let cut = null;
+    await withChat(async ({ gw, write }) => {
+      cut = () => gw.drop();
+      const res = await write(text);
+      assert.equal(res.status, 200);
+      assert.deepEqual(outboxOf(await res.json()).map((message) => [message.text, message.outbox.status]), [[text, 'unknown']]);
+    }, { 'prompt.submit': () => { if (!cut) return {}; setTimeout(cut, 20); return new Promise(() => {}); } });
+  }
 });
 
 test('a command waiting in the queue, and several messages in one turn: every one as it was typed', () => withChat(async ({ srv, id, write }) => {
@@ -262,4 +269,5 @@ test('a command waiting in the queue, and several messages in one turn: every on
   await write('and tell me');
   row([slashExec({ command: '/wrap-up' }).message, 'and tell me'].join('\n\n'));
   await until(srv, async () => (await last()) === '/wrap-up\n\nand tell me');
+  await until(srv, async () => !outboxOf(await (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json()).some((message) => message.text === 'and tell me'));
 }, { 'prompt.submit': () => ({ status: 'queued' }) }));

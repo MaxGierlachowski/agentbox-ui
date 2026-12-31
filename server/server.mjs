@@ -59,7 +59,7 @@ import { readUsage } from './src/usage.mjs';
 import { SubscriptionLimits } from './src/subscriptions.mjs';
 import { listProfiles, profileContents, profileHome, profileHomes, PROFILE_NAME } from './src/hermes-profiles.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
-import { Outbox, queuedRow, turnRefusal } from './src/outbox.mjs';
+import { asTyped, Outbox, queuedRow, turnRefusal, typedPart } from './src/outbox.mjs';
 import { callsOf, callSummary } from './src/tool-calls.mjs';
 import { HermesAgents } from './src/hermes-agents.mjs';
 import { agentColumn, agentsBusy, isBusyState, sortAgents } from './src/agent-column.mjs';
@@ -270,10 +270,8 @@ outbox.onDelivered = (e, row) => {
   cardPeople.wrote(e.sessionId, row.id, e.by);
   // Only we know what was typed for a command that sent a prompt of its own (/plan), or in a turn of several messages.
   // The turn of one skill says it itself.
-  if (e.typed && parseUserMessage(row.content).text !== e.typed) ((board.data.typed[e.sessionId] ||= {})[row.id] ||= []).push(typedPart(e));
+  if (e.typed && (parseUserMessage(row.content).text !== e.typed || parseUserMessage(asTyped(row.content, [typedPart(e)])).text !== e.typed)) ((board.data.typed[e.sessionId] ||= {})[row.id] ||= []).push(typedPart(e));
 };
-/** What a command became in the transcript, and what was typed for it. */
-const typedPart = (e) => [e.text.slice(0, e.expanded), e.typed];
 const gateway = new HermesGateway({ hermesHome: HERMES_HOME });
 const projects = new Projects({ home: HERMES_HOME, call: (method, params) => gateway.call(method, params) });
 
@@ -1029,8 +1027,7 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
   const floor = firstId ? store.lastUserIdBefore(id, firstId) ?? -Infinity : -Infinity;
   const media = (board.data.media[id] || []).filter((m) => m.afterMsgId >= floor);
   const queued = new Map(outbox.forSession(id).filter((e) => e.rowId).map((e) => [e.rowId, e]));
-  const asTyped = (r) => [...(board.data.typed[id]?.[r.id] || []), ...(queued.get(r.id)?.typed ? [typedPart(queued.get(r.id))] : [])]
-    .reduce((content, [sent, typed]) => content.replace(sent, () => typed), r.content);
+  const typedParts = (rowId) => [...(board.data.typed[id]?.[rowId] || []), ...(queued.get(rowId)?.typed ? [typedPart(queued.get(rowId))] : [])];
   const calls = new Map(); // tool_call_id -> [{ name, args }], for the agent items of sources
   if (firstId && agentSources.size) {
     const defined = new Set(rows.filter((r) => r.role === 'assistant' && r.tool_calls).flatMap((r) => [...callsOf(r.tool_calls).keys()]));
@@ -1080,7 +1077,7 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
     }
     if (r.role === 'assistant' && !String(r.content || '').trim()) continue;
     if (r.role === 'user') {
-      const p = parseUserMessage(asTyped(r), { kind: r.display_kind, meta: r.display_metadata });
+      const p = parseUserMessage(asTyped(r.content, typedParts(r.id)), { kind: r.display_kind, meta: r.display_metadata });
       if (p.type === 'event') {
         out.push({ id: r.id, role: 'event', text: p.text, ts: r.timestamp, event: p.event });
         continue;
@@ -1280,10 +1277,10 @@ artifacts.on('change', (ids) => {
 // ---------- sending ----------
 const resending = new Set(); // outbox entries on their way again: a second click does not send them twice
 // `who`: the person who writes (ADR 0053); `author`: only their name, from a proxy that knows no people.
-// `typed`: a person wrote it into this chat, so a slash command in it runs. Never for what an agent, a plugin or a
+// The last argument is ours alone, a request's body never reaches it. `typed`: a person wrote it into this chat, so a slash command in it runs. Never for what an agent, a plugin or a
 // file brings along: a command can switch off approvals.
 // `replaces`: the outbox entry that is sent again. It stays until its successor is there.
-async function sendPrompt(id, { text = '', images = [], audio = null, files = [], author = null, who = null, typed = false, replaces = null }) {
+async function sendPrompt(id, { text = '', images = [], audio = null, files = [], author = null, who = null }, { typed = false, replaces = null } = {}) {
   const isTypedCommand = typed && !audio && isCommand(text) && (!who || can(who, 'ace.manage'));
   const ran = isTypedCommand ? await runSlashCommand(gateway, id, text.trim()) : null;
   const answer = ran && { name: text.trim().split(/\s/)[0], output: ran.output, ...(ran.unanswered ? { unanswered: true } : {}) };
@@ -1383,7 +1380,7 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
       try {
         admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio, titlePreview: ran ? text.trim() : place || (who && by) ? body : '' });
       } catch (err) {
-        if (!ran || !noAnswer(err)) throw err;
+        if (!isSlashCommand || !noAnswer(err)) throw err;
         submitUnknown = true;
         if (!busy) Object.assign(lv, before); // the turn's own events say whether it started
       }
@@ -4429,7 +4426,7 @@ const server = http.createServer(async (req, res) => {
       }
       let sent;
       try {
-        sent = await sendPrompt(id, { text: body.text, images: body.images, audio: body.audio, files: body.files, author: auth.member, who, typed: !toolToken });
+        sent = await sendPrompt(id, { text: body.text, images: body.images, audio: body.audio, files: body.files, author: auth.member, who }, { typed: !toolToken });
       } catch (err) {
         // The message stays in the thread as failed, with "send again".
         return send(res, 502, { error: err.message, session: cardById(id), ...threadMessagesPage(id) });
@@ -4461,7 +4458,7 @@ const server = http.createServer(async (req, res) => {
         if (resending.has(e.id)) return send(res, 409, { error: 'already being sent again' });
         resending.add(e.id);
         try {
-          ({ command } = await sendPrompt(e.sessionId, { text, images, who: people?.get(e.by) || null, typed: !!e.typed, replaces: e.id }));
+          ({ command } = await sendPrompt(e.sessionId, { text, images, who: people?.get(e.by) || null }, { typed: !!e.typed, replaces: e.id }));
         } catch (err) {
           return send(res, 502, { error: err.message, session: cardById(e.sessionId), ...threadMessagesPage(e.sessionId) });
         } finally { resending.delete(e.id); }

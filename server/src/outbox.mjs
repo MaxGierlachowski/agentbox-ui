@@ -16,6 +16,11 @@ const LOST_AFTER_MS = 20000;
 
 const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
+/** What a command became in the transcript, and what was typed for it (`expanded`: how long the former is). */
+export const typedPart = (e) => [e.text.slice(0, e.expanded).trim(), e.typed];
+/** A transcript text with such parts as they were typed. */
+export const asTyped = (content, parts) => parts.reduce((text, [sent, typed]) => text.replace(sent, () => typed), content);
+
 export class Outbox {
   constructor(board) {
     this.board = board;
@@ -69,14 +74,16 @@ export class Outbox {
     };
     const usedRows = new Set();
     const usedAdm = new Set();
+    // In a turn of several messages the ones after a skill look like a part of its text: read it as it was typed.
+    const parts = this.forSession(sessionId).filter((e) => e.typed).map(typedPart);
     for (const e of [...this.forSession(sessionId)]) {
       if (e.status === 'failed') continue;
-      const want = norm(parseUserMessage(e.text).text);
+      const want = norm(e.typed ?? parseUserMessage(e.text).text);
 
       // 1) In the transcript: taken over. Exact text first (two identical messages claim two rows), else a row
       //    that contains it (Hermes merges consecutive queued prompts, voice turns append a transcript).
       const open = rows.filter((r) => r.id > e.afterMsgId && r.active !== 0 && !usedRows.has(r.id))
-        .map((r) => ({ r, got: norm(parseUserMessage(r.content, { kind: r.display_kind }).text) }));
+        .map((r) => ({ r, got: norm(parseUserMessage(asTyped(r.content, parts), { kind: r.display_kind }).text) }));
       const exact = open.find((x) => (want ? x.got === want : true));
       const hit = exact?.r || (want ? open.find((x) => x.got.includes(want))?.r : null);
       if (hit && !queuedRow(hit)) {

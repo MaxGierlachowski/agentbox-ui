@@ -96,6 +96,7 @@ test('a command that takes no attachment leaves it in the field', async ({ page 
 
 // Against the real server; the answer to the message is held back here, as a command that takes its time.
 test('while a command runs: what is written meanwhile stays; without an answer the command stays too', async ({ page }) => {
+  test.setTimeout(60_000) // starts a server
   const { startServer } = await import(pathToFileURL(path.resolve(__dirname, '../../server/test/helpers/server.mjs')).href)
   const server = await startServer({ AGENTBOX_UI_DIR: path.resolve(__dirname, '..', 'dist-web'), AGENTBOX_UI_TOKEN: TOKEN }, { sessions: [{ id: 'one', title: 'Invoices', messages: [{ role: 'user', content: 'Check the invoices' }, { role: 'assistant', content: 'They match.' }] }] })
   try {
