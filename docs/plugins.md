@@ -398,7 +398,9 @@ plugin's settings in view (they are how it is connected) and says who may change
 
 ### Proton Pass ([ADR 0058](decisions/0058-proton-pass-plugin.md))
 
-`server/plugins/proton-pass/` gives agents logins from a Proton Pass vault without handing them the vault:
+`server/plugins/proton-pass/` gives agents logins from a Proton Pass vault without handing them the vault. It ships
+switched off, also on a box; while off it writes no MCP entry or skill, opens no port and downloads nothing
+(`proton-pass-default-off.test.mjs`).
 
 | File | What it does |
 |---|---|

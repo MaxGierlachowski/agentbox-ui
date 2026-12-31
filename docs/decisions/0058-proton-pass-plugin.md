@@ -34,7 +34,9 @@ downloaded and its hash checked, never run against an account):
 
 ## Decision
 
-1. **A bundled plugin `proton-pass` with a host part** (ADR 0033), off by default. The owner pastes the access token
+1. **A bundled plugin `proton-pass` with a host part** (ADR 0033), off by default, also on a box
+   (it is not in the box's `autoEnable`, unlike Paseo): while off it writes nothing, opens no port and downloads
+   nothing. The owner pastes the access token
    (the bare token or the whole `PROTON_PASS_PERSONAL_ACCESS_TOKEN=…` line) into its secret setting.
 2. **pass-cli is called as a separate program, pinned.** "Set up" downloads exactly 2.8.2 for this machine from
    proton.me, checks its SHA-256 against the hash in `host/install.mjs` while streaming, and only then moves it into
