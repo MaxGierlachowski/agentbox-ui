@@ -10,8 +10,8 @@ const SHORTCUTS = 'shortcuts';
 const TERMINAL_ONLY = 'TUI';
 // `/review` and the like answer when their work is under way, not at once.
 const RUN_TIMEOUT_MS = 90000;
-// hermes-ws.mjs call(), after the request went out.
-const NO_ANSWER_RE = /: timeout$|connection closed$/;
+/** The request went out and no answer came (hermes-ws.mjs call()): Hermes may have done it all the same. */
+export const noAnswer = (err) => /: timeout$|connection closed$/.test(err.message);
 
 /** A skill's name as its command (Hermes agent/skill_commands.py slugify_skill_name). */
 export const commandOf = (skill) => `/${skill.toLowerCase().replace(/[ _]/g, '-').replace(/[^\p{L}\p{N}-]/gu, '').replace(/-{2,}/g, '-').replace(/^-|-$/g, '')}`;
@@ -58,7 +58,7 @@ export async function runSlashCommand(gateway, id, command) {
     result = await gateway.call('slash.exec', { session_id: id, command }, RUN_TIMEOUT_MS);
   } catch (err) {
     if (err.data?.reason === 'unsupported_command' || err.data?.reason === 'unknown_method') return null;
-    if (NO_ANSWER_RE.test(err.message)) return { unanswered: true, output: '' };
+    if (noAnswer(err)) return { unanswered: true, output: '' };
     throw err;
   }
   const output = productText([result?.output, result?.warning, result?.notice].filter((part) => typeof part === 'string' && part.trim()).join('\n\n'));

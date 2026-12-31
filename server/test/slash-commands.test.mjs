@@ -141,7 +141,7 @@ test('a skill whose name starts with a digit or has other letters runs too', () 
 }));
 
 test('a command that sends a prompt of its own (/plan): the thread shows what was typed, also later', () => withChat(async ({ srv, id, write }) => {
-  const mine = (body) => body.messages.filter((message) => message.role === 'user').at(-1).text;
+  const mine = (body) => body.messages.filter((message) => message.role === 'user' && message.id).at(-1)?.text;
   assert.equal(mine(await (await write('/plan a shed')).json()), '/plan a shed');
   assert.equal(mine(await (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json()), '/plan a shed');
 }));
@@ -189,23 +189,77 @@ test('sending again: a failure keeps the message, two clicks run it once, then i
   });
 });
 
-test('sending a command again needs the right to run commands, and a writer who is still there', async () => {
-  const [olga, adam] = [person('olga', 'owner'), person('adam', 'admin')];
-  const kim = person('kim', 'own', { rights: ['board.view', 'cards.create', 'cards.write', 'cards.all'] });
+const hello = [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }];
+/** A team whose admin sent a skill that could not start; `retry` sends it again as somebody. */
+async function withFailedCommand(run) {
+  const owner = person('owner', 'owner');
+  const admin = person('admin', 'admin');
+  const helper = person('helper', 'own', { rights: ['board.view', 'cards.create', 'cards.write', 'cards.all'] });
   let broken = true;
   const team = await startTeam({}, {
-    sessions: [{ id: 'old', messages: [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }] }],
+    sessions: [{ id: 'old', messages: hello }, { id: 'other', messages: hello }],
     handlers: { 'slash.exec': slashExec, 'prompt.submit': () => { if (broken) throw new Error('restarting'); return {}; } },
   });
-  const runs = () => team.gw.calls.filter((call) => call.method === 'slash.exec').length;
   try {
-    await team.api(kim, 'GET', '/api/health');
-    const [entry] = outboxOf((await team.api(adam, 'POST', '/api/sessions/old/messages', { text: '/wrap-up now' })).body);
+    await team.api(helper, 'GET', '/api/health');
+    const [entry] = outboxOf((await team.api(admin, 'POST', '/api/sessions/old/messages', { text: '/wrap-up now' })).body);
     broken = false;
-    const denied = await team.api(kim, 'POST', retryOf(entry));
-    assert.deepEqual([denied.status, denied.body.code, runs()], [409, 'missing_right', 1]);
-    assert.equal(outboxOf((await team.api(olga, 'GET', '/api/sessions/old')).body).length, 1, 'not lost');
-    assert.equal((await team.api(olga, 'POST', retryOf(entry))).status, 200);
-    assert.equal(runs(), 2);
+    await run({
+      team, owner, admin, helper, entry,
+      retry: (who) => team.api(who, 'POST', retryOf(entry)),
+      left: async () => outboxOf((await team.api(owner, 'GET', '/api/sessions/old')).body).map((message) => message.outbox.id),
+      runs: () => team.gw.calls.filter((call) => call.method === 'slash.exec').length,
+    });
   } finally { await team.stop(); }
+}
+
+test('sending a command again needs the right to run commands', () => withFailedCommand(async ({ owner, helper, entry, retry, left, runs }) => {
+  const denied = await retry(helper);
+  assert.deepEqual([denied.status, denied.body.code, runs()], [409, 'missing_right', 1]);
+  assert.deepEqual(await left(), [entry.outbox.id], 'not lost');
+  assert.equal((await retry(owner)).status, 200);
+  assert.equal(runs(), 2);
+}));
+
+test('a command of somebody who left the team does not run again', () => withFailedCommand(async ({ team, owner, entry, retry, left, runs }) => {
+  assert.equal((await team.internal('POST', '/api/internal/members', { people: [{ id: 'admin', gone: true }] })).status, 204);
+  assert.deepEqual([(await retry(owner)).status, runs()], [409, 1]);
+  assert.deepEqual(await left(), [entry.outbox.id]);
+}));
+
+test('a message cannot name an outbox entry to replace', () => withFailedCommand(async ({ team, helper, entry, left }) => {
+  assert.equal((await team.api(helper, 'POST', '/api/sessions/other/messages', { text: 'Hello', replaces: entry.outbox.id })).status, 200);
+  assert.deepEqual(await left(), [entry.outbox.id]);
+}));
+
+test('the turn of a command was submitted but not confirmed: unknown, never offered as failed', async () => {
+  let cut = null;
+  await withChat(async ({ gw, write }) => {
+    cut = () => gw.drop();
+    const res = await write('/wrap-up now');
+    assert.equal(res.status, 200);
+    assert.deepEqual(outboxOf(await res.json()).map((message) => [message.text, message.outbox.status]), [['/wrap-up now', 'unknown']]);
+  }, { 'prompt.submit': () => { if (!cut) return {}; setTimeout(cut, 20); return new Promise(() => {}); } });
 });
+
+test('a command waiting in the queue, and several messages in one turn: every one as it was typed', () => withChat(async ({ srv, id, write }) => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const plan = (words) => slashExec({ command: `/plan ${words}` }).message;
+  const row = (content, metadata = null) => {
+    const db = new DatabaseSync(path.join(srv.home, 'hermes', 'state.db'), { timeout: 5000 });
+    db.prepare('INSERT INTO messages (session_id, role, content, timestamp, display_metadata) VALUES (?, ?, ?, ?, ?)').run(id, 'user', content, Date.now() / 1000, metadata);
+    db.close();
+  };
+  const last = async () => (await (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json()).messages.filter((message) => message.role === 'user' && message.id).at(-1)?.text;
+  await write('/plan a shed');
+  row(plan('a shed'), JSON.stringify({ _queued_prompt: true }));
+  await until(srv, async () => (await last()) === '/plan a shed' && !(await (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json()).messages.some((message) => message.text.includes('do not build')));
+  await write('/plan a fence');
+  await write('and paint it');
+  row([plan('a fence'), 'and paint it'].join('\n\n'));
+  await until(srv, async () => (await last()) === '/plan a fence\n\nand paint it');
+  await write('/wrap-up');
+  await write('and tell me');
+  row([slashExec({ command: '/wrap-up' }).message, 'and tell me'].join('\n\n'));
+  await until(srv, async () => (await last()) === '/wrap-up\n\nand tell me');
+}, { 'prompt.submit': () => ({ status: 'queued' }) }));

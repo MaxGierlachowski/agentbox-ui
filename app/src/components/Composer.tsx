@@ -135,7 +135,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     try {
       const result = await onSend({ text: text.trim(), images: images.map((i) => i.upload), audio, ...(files.length ? { files: files.map((f) => f.upload) } : {}) })
       if (result === false) { if (audio) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now() }); return }
-      if (latestText.current.startsWith(text)) setText(latestText.current.slice(text.length))
+      if (latestText.current === text) setText('')
       if (result !== 'attachments') {
         setImages((now) => now.filter((image) => !images.includes(image)))
         setFiles((now) => now.filter((file) => !files.includes(file)))

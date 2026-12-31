@@ -121,6 +121,12 @@ test('while a command runs: what is written meanwhile stays; without an answer t
     answer()
     await expect(page.getByTestId('command-answer')).toContainText('Started')
     await expect(field(page)).toHaveValue('and then the orders')
+    await send('/review')
+    await field(page).fill('/review another change')
+    answer()
+    await expect(field(page)).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Senden' })).toBeEnabled()
+    await expect(field(page)).toHaveValue('/review another change')
     command = { name: '/review', output: '', unanswered: true }
     await send('/review again')
     answer()

@@ -33,7 +33,7 @@ import { mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
 import { fileRefKeys } from '../shared/file-refs.ts';
 import { ACTOR_HEADER, MISSING_RIGHT, MISSING_RIGHT_STATUS, MISSING_RIGHT_TEXT, allows, can, decodeActor, mayAssign, seesProject } from '../shared/rights.ts';
-import { loadSlashMenu, runSlashCommand } from './src/slash-commands.mjs';
+import { loadSlashMenu, noAnswer, runSlashCommand } from './src/slash-commands.mjs';
 import { EVENTS, RULES, isCommand, routeOf, seesPlace, verdict } from './src/access.mjs';
 import { People } from './src/people.mjs';
 import { CardPeople } from './src/card-people.mjs';
@@ -266,11 +266,14 @@ const library = cfg.library.enabled
   ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, providers: () => libraryProviders(), env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS, builtin: { names: [MCP_NAME], beforeScan: () => ensureMcp() } })
   : null;
 const outbox = new Outbox(board);
-outbox.onDelivered = (e, rowId) => {
-  cardPeople.wrote(e.sessionId, rowId, e.by);
-  // A command that sent a prompt of its own (/plan): only we know what was typed. A skill's turn says it itself.
-  if (e.typed && parseUserMessage(e.text).text !== e.typed) (board.data.typed[e.sessionId] ||= {})[rowId] = e.typed;
+outbox.onDelivered = (e, row) => {
+  cardPeople.wrote(e.sessionId, row.id, e.by);
+  // Only we know what was typed for a command that sent a prompt of its own (/plan), or in a turn of several messages.
+  // The turn of one skill says it itself.
+  if (e.typed && parseUserMessage(row.content).text !== e.typed) ((board.data.typed[e.sessionId] ||= {})[row.id] ||= []).push(typedPart(e));
 };
+/** What a command became in the transcript, and what was typed for it. */
+const typedPart = (e) => [e.text.slice(0, e.expanded), e.typed];
 const gateway = new HermesGateway({ hermesHome: HERMES_HOME });
 const projects = new Projects({ home: HERMES_HOME, call: (method, params) => gateway.call(method, params) });
 
@@ -1026,6 +1029,8 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
   const floor = firstId ? store.lastUserIdBefore(id, firstId) ?? -Infinity : -Infinity;
   const media = (board.data.media[id] || []).filter((m) => m.afterMsgId >= floor);
   const queued = new Map(outbox.forSession(id).filter((e) => e.rowId).map((e) => [e.rowId, e]));
+  const asTyped = (r) => [...(board.data.typed[id]?.[r.id] || []), ...(queued.get(r.id)?.typed ? [typedPart(queued.get(r.id))] : [])]
+    .reduce((content, [sent, typed]) => content.replace(sent, () => typed), r.content);
   const calls = new Map(); // tool_call_id -> [{ name, args }], for the agent items of sources
   if (firstId && agentSources.size) {
     const defined = new Set(rows.filter((r) => r.role === 'assistant' && r.tool_calls).flatMap((r) => [...callsOf(r.tool_calls).keys()]));
@@ -1075,12 +1080,12 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
     }
     if (r.role === 'assistant' && !String(r.content || '').trim()) continue;
     if (r.role === 'user') {
-      const p = parseUserMessage(r.content, { kind: r.display_kind, meta: r.display_metadata });
+      const p = parseUserMessage(asTyped(r), { kind: r.display_kind, meta: r.display_metadata });
       if (p.type === 'event') {
         out.push({ id: r.id, role: 'event', text: p.text, ts: r.timestamp, event: p.event });
         continue;
       }
-      const msg = { id: r.id, role: 'user', text: board.data.typed[id]?.[r.id] ?? p.text, ts: r.timestamp, attachments: [], meta: p.meta };
+      const msg = { id: r.id, role: 'user', text: p.text, ts: r.timestamp, attachments: [], meta: p.meta };
       // An item's chat (ADR 0046): the thread shows what the user wrote, the context it carried on demand.
       if (ic) { const c = splitContext(msg.text); msg.text = c.text; if (c.context) msg.context = clip(c.context, 20000); }
       if (p.steer) msg.steer = true;
@@ -1347,11 +1352,12 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   // Kept until Hermes writes the message to the transcript (mid-turn messages land there late, or never).
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
   outbox.remove(replaces);
-  const entry = outbox.add(id, { text: sent, ...(who ? { by: who.id, body } : {}), ...(ran ? { body: text + docs.text.slice(ran.message.length), typed: parseUserMessage(text).text.trim() } : {}), afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
+  const entry = outbox.add(id, { text: sent, ...(who ? { by: who.id, body } : {}), ...(ran ? { body: text + docs.text.slice(ran.message.length), typed: parseUserMessage(text).text.trim(), expanded: ran.message.length } : {}), afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
   let admission;
   let steered = false;
   if (!busy) joinTurn(id, who, { running: false });
   let steerUnknown = false; // the steer call itself timed out: Hermes may still apply it later, never resend
+  let submitUnknown = false; // the same for the turn of a command: sent again, it would run twice
   // cfg.midTurnInput: busy + a known live generation + no voice turn (its admission shape differs) tries
   // session.steer first; a rejection (turn ended just before delivery, a managed worker, unsupported) falls
   // back to prompt.submit below so the message is never lost. A slash command ('/...') is never steered: it
@@ -1373,8 +1379,15 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
         // else: unsupported_control, invalid_params, a stale claim, … : fall back to the FIFO
       }
     }
-    if (!steered && !steerUnknown) admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio, titlePreview: ran ? text.trim() : place || (who && by) ? body : '' });
-    else joinTurn(id, who, { running: true });
+    if (!steered && !steerUnknown) {
+      try {
+        admission = await gateway.submit(id, { text: sent, attachments, voice: !!audio, titlePreview: ran ? text.trim() : place || (who && by) ? body : '' });
+      } catch (err) {
+        if (!ran || !noAnswer(err)) throw err;
+        submitUnknown = true;
+        if (!busy) Object.assign(lv, before); // the turn's own events say whether it started
+      }
+    } else joinTurn(id, who, { running: true });
     if (note) labels.markSent(id, note.key);
     if (place) { board.data.projectSent[id] = place.key; board.save(); }
   } catch (err) {
@@ -1388,7 +1401,7 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   // running turn, in Hermes' FIFO; streaming = started a turn now; redirected = into the running turn
   // (sessions the desktop backend runs itself); unknown = a steer call that itself timed out, not resent,
   // waiting for reconcileOutbox's transcript match to say what actually happened.
-  outbox.update(entry.id, { status: steerUnknown ? 'unknown' : 'waiting', mode: steered ? 'steered' : (admission?.status || null), ...(admission?.admission_id ? { admissionId: admission.admission_id } : {}) });
+  outbox.update(entry.id, { status: steerUnknown || submitUnknown ? 'unknown' : 'waiting', mode: steered ? 'steered' : (admission?.status || null), ...(admission?.admission_id ? { admissionId: admission.admission_id } : {}) });
   if (!steered && admission?.execution_generation != null) lv.generation = admission.execution_generation;
   reconcileOutbox(id);
   pushCard(id, true);
@@ -4416,7 +4429,7 @@ const server = http.createServer(async (req, res) => {
       }
       let sent;
       try {
-        sent = await sendPrompt(id, { ...body, author: auth.member, who, typed: !toolToken });
+        sent = await sendPrompt(id, { text: body.text, images: body.images, audio: body.audio, files: body.files, author: auth.member, who, typed: !toolToken });
       } catch (err) {
         // The message stays in the thread as failed, with "send again".
         return send(res, 502, { error: err.message, session: cardById(id), ...threadMessagesPage(id) });

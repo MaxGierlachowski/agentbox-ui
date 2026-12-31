@@ -317,7 +317,7 @@ in the descriptions. ↑ ↓ choose, Enter or Tab (or a tap) writes the name, Es
 - **Sending again** (a skill whose turn could not start) runs the typed command anew. That needs `ace.manage`, and a writer who is still in
   the team. The failed message stays until its successor is there.
 - **The thread shows what was typed**, `/wrap-up only the open tasks`, not the skill's text around it
-  (`server/src/user-markers.mjs`). For `/plan`, whose turn does not name the command, the backend keeps the typed text (`board.json`, `typed`).
+  (`server/src/user-markers.mjs`). For `/plan`, whose turn does not name the command, and for several messages in one turn, the backend keeps the typed text (`board.json`, `typed`).
 - **Rights.** Menu and commands need `ace.manage`. Text from agents (MCP tools), plugins and drafts never goes to `slash.exec`.
 - Not in the new-chat dialog, in chats with the system bot or in a plugin item's own chat.
 

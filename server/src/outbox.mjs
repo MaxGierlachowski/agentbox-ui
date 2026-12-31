@@ -22,7 +22,7 @@ export class Outbox {
     board.data.outbox ||= [];
   }
 
-  /** (entry, id of its transcript row): set by the server. */
+  /** (entry, its transcript row): set by the server. */
   onDelivered() {}
 
   get list() { return this.board.data.outbox; }
@@ -82,7 +82,7 @@ export class Outbox {
       if (hit && !queuedRow(hit)) {
         if (exact) usedRows.add(hit.id);
         this.list.splice(this.list.indexOf(e), 1);
-        this.onDelivered(e, hit.id);
+        this.onDelivered(e, hit);
         changed = true;
         continue;
       }
