@@ -14,6 +14,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
   runs in that chat. Skills in the folder `shortcuts` come first. What a command only answers (`/status`, `/usage`)
   stands above the message field. Needs the right to manage Ace on a box with several people.
 - **Fixed:** a message that started a skill shows the command as it was typed, no longer parts of the skill's text.
+- **Artifacts on a phone:** the "Delivered / All files" switch no longer collapses under the list.
 
 ## 0.37.0 – 2026-12-31
 
