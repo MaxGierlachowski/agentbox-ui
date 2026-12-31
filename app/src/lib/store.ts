@@ -1167,8 +1167,7 @@ export async function archiveCards(ids: string[], archived = true, { undo = true
 
 export async function retryOutbox(sessionId: string, outboxId: string, retry = true) {
   try {
-    const res = await api<{ session: Session; messages: ThreadMessage[]; hasMore?: boolean; command?: CommandAnswer }>(`/api/outbox/${outboxId}${retry ? '/retry' : ''}`, { method: retry ? 'POST' : 'DELETE', timeoutMs: 120_000 })
-    if (retry) set({ commandAnswer: res.command ? { ...res.command, sessionId } : null })
+    const res = await api<{ session: Session; messages: ThreadMessage[]; hasMore?: boolean }>(`/api/outbox/${outboxId}${retry ? '/retry' : ''}`, { method: retry ? 'POST' : 'DELETE' })
     if (res.session) upsert(res.session)
     applyWindow(sessionId, res.messages, !!res.hasMore)
   } catch (err) { handle(err); refreshThread(sessionId, true) }

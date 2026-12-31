@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Outbox, turnRefusal } from '../src/outbox.mjs';
+import { asTyped, Outbox, turnRefusal, typedPart } from '../src/outbox.mjs';
 
 const fakeBoard = () => ({ data: {}, saves: 0, save() { this.saves++; } });
 const QUEUED = JSON.stringify({ _queued_prompt: true });
@@ -59,41 +59,96 @@ test('merged queued prompts take over every entry they contain', () => {
 
 const skillTurn = (words) => `[IMPORTANT: The user has invoked the "wrap-up" skill, indicating they want you to follow its instructions.]\n\nStep one.${words && `\n\nThe user has provided the following instruction alongside the skill invocation: ${words}`}`;
 const planTurn = (words) => `Plan it, do not build it.\n\n${words}`;
-const command = (ob, typed, sent, status = 'waiting') => ob.update(waiting(ob, 's', sent, { typed, expanded: sent.length }).id, { status });
+const PLAIN = 'in red';
+/** Commands that read alike in the transcript: the beginning of each other, twice the same, words of a plain message. */
+const ALIKE = [
+  ['/wrap-up', skillTurn('')], ['/wrap-up', skillTurn('')], ['/wrap-up in red', skillTurn('in red')], ['/wrap-up in red\n\nplease', skillTurn('in red\n\nplease')],
+  ['/plan a shed', planTurn('a shed')], ['/plan a shed', planTurn('a shed')], ['/plan a shed in red', planTurn('a shed in red')], ['/plan a shed\n\nin red', planTurn('a shed\n\nin red')],
+];
+let submissions = 0;
+const submit = (ob, text, typed, extra = {}) => waiting(ob, 's', text, { submissionId: `sub-${++submissions}`, ...(typed ? { typed, expanded: text.length } : {}), ...extra });
+const command = (ob, [typed, text], extra) => submit(ob, text, typed, extra);
+/** The row of a turn, as Hermes writes it: with the ids its messages were submitted under. */
+const rowOf = (id, entries, extra = {}) => ({ id, content: entries.map((e) => e.text).join('\n\n'), display_metadata: JSON.stringify({ submission_id: entries[0].submissionId, ...(entries.length > 1 ? { submission_ids: entries.map((e) => e.submissionId) } : {}) }), ...extra });
+const left = (ob) => ob.forSession('s').map((e) => e.id);
+const TICK = 5000;
 
-// What the shorter command became is the beginning of what the longer one became.
-for (const [name, short, long] of [
-  ['a skill without and with words', ['/wrap-up', skillTurn('')], ['/wrap-up now', skillTurn('now')]],
-  ['a skill with fewer and more words', ['/wrap-up now', skillTurn('now')], ['/wrap-up now please', skillTurn('now please')]],
-  ['a command with fewer and more words', ['/plan a shed', planTurn('a shed')], ['/plan a shed in red', planTurn('a shed in red')]],
-  ['a command with another paragraph', ['/plan a shed', planTurn('a shed')], ['/plan a shed\n\nin red', planTurn('a shed\n\nin red')]],
-]) {
-  test(`overlapping commands, ${name}: a row belongs to the one that was sent`, () => {
-    for (const status of ['failed', 'lost', 'waiting']) {
-      for (const shortFirst of [true, false]) {
-        const ob = new Outbox(fakeBoard());
-        const delivered = [];
-        ob.onDelivered = (e, row) => delivered.push([e.typed, row.id]);
-        if (!shortFirst) command(ob, ...long);
-        const shorter = command(ob, ...short, status);
-        if (shortFirst) command(ob, ...long);
-        ob.reconcile('s', [{ id: 12, content: long[1] }], [], true);
-        assert.deepEqual(delivered, [[long[0], 12]], `${status}, ${shortFirst ? 'shorter' : 'longer'} first`);
-        assert.deepEqual(ob.forSession('s').map((e) => [e.id, e.status]), [[shorter.id, status]]);
+test('messages that read alike: whatever arrives, and however often it is read, only its own entry goes', () => {
+  for (const reverse of [false, true]) {
+    for (let arrived = 0; arrived <= ALIKE.length; arrived += 1) {
+      const ob = new Outbox(fakeBoard());
+      const delivered = [];
+      ob.onDelivered = (e, row) => delivered.push([e.id, row.id]);
+      const entries = [...ALIKE.map((alike) => command(ob, alike)), submit(ob, PLAIN)];
+      const order = reverse ? [...entries].reverse() : entries;
+      const rows = [];
+      for (const [index, entry] of [order[arrived], ...order.filter((_, at) => at !== arrived)].entries()) {
+        rows.push(rowOf(20 + index, [entry]));
+        for (let pass = 0; pass < 5; pass += 1) ob.reconcile('s', rows, [], true, pass * TICK);
+        assert.deepEqual(delivered.at(-1), [entry.id, 20 + index]);
+        assert.equal(delivered.length, index + 1);
+        assert.equal(left(ob).length, entries.length - index - 1);
       }
     }
-  });
+  }
+});
 
-  test(`overlapping commands, ${name}: both in one turn`, () => {
-    for (const order of [[short, long], [long, short]]) {
+test('several of them in one turn: exactly those go, a plain message among them too', () => {
+  const ob = new Outbox(fakeBoard());
+  const entries = [...ALIKE.map((alike) => command(ob, alike)), submit(ob, PLAIN)];
+  const [first, second, third] = [[entries[0], entries[8], entries[3]], [entries[7], entries[4]], [entries[1], entries[2], entries[5], entries[6]]];
+  const rows = [];
+  let open = entries.map((e) => e.id);
+  for (const turn of [first, second, third]) {
+    rows.push(rowOf(30 + rows.length, turn));
+    open = open.filter((id) => !turn.some((e) => e.id === id));
+    for (let pass = 0; pass < 5; pass += 1) { ob.reconcile('s', rows, [], true, pass * TICK); assert.deepEqual(left(ob), open); }
+  }
+  assert.deepEqual(open, []);
+});
+
+test('a failed, lost or unanswered command stays while one that reads alike runs', () => {
+  for (const status of ['failed', 'lost', 'unknown']) {
+    for (const stays of ALIKE) {
       const ob = new Outbox(fakeBoard());
-      for (const entry of order) command(ob, ...entry);
-      waiting(ob, 's', 'and tell me');
-      ob.reconcile('s', [{ id: 12, content: [...order.map(([, sent]) => sent), 'and tell me'].join('\n\n') }], [], false);
-      assert.deepEqual(ob.forSession('s'), []);
+      const kept = command(ob, stays, { status });
+      const rows = ALIKE.map((alike, index) => rowOf(20 + index, [command(ob, alike)]));
+      for (let pass = 0; pass < 10; pass += 1) ob.reconcile('s', rows, [], false, pass * TICK);
+      assert.deepEqual(ob.forSession('s').map((e) => [e.id, e.status]), [[kept.id, status]]);
     }
-  });
-}
+  }
+});
+
+test('a command that is nowhere becomes unknown, never lost, and a plain message is still lost', () => {
+  const ob = new Outbox(fakeBoard());
+  const entry = command(ob, ALIKE[0]);
+  const typedOnly = submit(ob, '/compact');
+  const plain = submit(ob, PLAIN);
+  // A row without ids says nothing about a command, however much it reads like one.
+  const rows = [{ id: 12, content: skillTurn('') }, { id: 13, content: '/compact' }];
+  for (let pass = 0; pass < 10; pass += 1) ob.reconcile('s', rows, [], false, pass * TICK);
+  assert.deepEqual([entry, typedOnly, plain].map((e) => ob.get(e.id).status), ['unknown', 'unknown', 'lost']);
+});
+
+test("a command in Hermes' FIFO goes by its admission: waiting, done without a row, or refused", () => {
+  const ob = new Outbox(fakeBoard());
+  const [done, refused, queued] = ['a1', 'a2', 'a3'].map((admissionId) => command(ob, ALIKE[0], { admissionId }));
+  const unanswered = command(ob, ALIKE[0], { status: 'unknown' });
+  const text = ALIKE[0][1];
+  const admissions = [{ seq: 101, admission_id: 'a1', status: 'terminal', outcome: 'completed', text }, { seq: 102, admission_id: 'a2', status: 'terminal', outcome: 'cancelled', text }, { seq: 103, admission_id: 'a3', status: 'queued', text }];
+  for (let pass = 0; pass < 10; pass += 1) ob.reconcile('s', [], admissions, false, pass * TICK);
+  assert.deepEqual([done, refused, queued, unanswered].map((e) => ob.get(e.id)?.status), [undefined, 'lost', 'queued', 'unknown']);
+});
+
+test('a turn reads as it was typed, message by message', () => {
+  const ob = new Outbox(fakeBoard());
+  const entries = [...ALIKE.map((alike) => command(ob, alike)), submit(ob, PLAIN)];
+  for (const order of [entries, [...entries].reverse()]) {
+    const row = rowOf(12, order);
+    assert.equal(asTyped(row, (id) => { const e = entries.find((entry) => entry.submissionId === id); return e.typed && typedPart(e); }), order.map((e) => e.typed ?? e.text).join('\n\n'));
+  }
+  assert.equal(asTyped({ content: skillTurn('') }, () => assert.fail()), skillTurn(''), 'a row without ids stays');
+});
 
 test('a steer row (wrapped by Hermes) matches the plain text', () => {
   const ob = new Outbox(fakeBoard());

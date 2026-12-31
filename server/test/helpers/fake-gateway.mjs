@@ -126,10 +126,10 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
       return { session_id: id };
     }
     if (method === 'prompt.submit') {
-      // Hermes writes the turn as submitted: the text with its notes, the image uploads' paths as markers.
+      // Hermes writes the turn as submitted: the text with its notes, the image uploads' paths as markers, the id it was submitted under.
       const images = (params.attachments || []).map((a) => `\n\n[Image attached at: ${a.path}]`).join('');
       const db = new DatabaseSync(dbFile, { timeout: 5000 });
-      db.prepare('INSERT INTO messages (session_id, role, content, timestamp) VALUES (?, ?, ?, ?)').run(params.session_id, 'user', `${params.text}${images}`, Date.now() / 1000);
+      db.prepare('INSERT INTO messages (session_id, role, content, timestamp, display_metadata) VALUES (?, ?, ?, ?, ?)').run(params.session_id, 'user', `${params.text}${images}`, Date.now() / 1000, JSON.stringify({ submission_id: params.submission_id }));
       db.prepare('UPDATE sessions SET message_count = message_count + 1, last_activity_at = ? WHERE id = ?').run(Date.now() / 1000, params.session_id);
       db.close();
       return { status: 'streaming' };

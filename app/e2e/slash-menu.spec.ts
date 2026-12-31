@@ -94,23 +94,30 @@ test('a command that takes no attachment leaves it in the field', async ({ page 
   await expect(page.getByText('plan.txt', { exact: true })).toBeVisible()
 })
 
+async function serverWithChat(data: Record<string, unknown> = {}) {
+  const { startServer } = await import(pathToFileURL(path.resolve(__dirname, '../../server/test/helpers/server.mjs')).href)
+  return startServer({ AGENTBOX_UI_DIR: path.resolve(__dirname, '..', 'dist-web'), AGENTBOX_UI_TOKEN: TOKEN }, { data, sessions: [{ id: 'one', title: 'Invoices', messages: [{ role: 'user', content: 'Check the invoices' }, { role: 'assistant', content: 'They match.' }] }] })
+}
+async function openInvoices(page: Page, base: string) {
+  await page.addInitScript(() => localStorage.setItem('hk_onboarded', '1'))
+  await page.goto(`${base}/`)
+  await page.getByPlaceholder(/AGENTBOX_UI_TOKEN/).fill(TOKEN)
+  await page.getByRole('button', { name: 'Anmelden' }).click()
+  await page.getByText('Invoices', { exact: true }).filter({ visible: true }).first().click()
+}
+
 // Against the real server; the answer to the message is held back here, as a command that takes its time.
 test('while a command runs: what is written meanwhile stays; without an answer the command stays too', async ({ page }) => {
   test.setTimeout(60_000) // starts a server
-  const { startServer } = await import(pathToFileURL(path.resolve(__dirname, '../../server/test/helpers/server.mjs')).href)
-  const server = await startServer({ AGENTBOX_UI_DIR: path.resolve(__dirname, '..', 'dist-web'), AGENTBOX_UI_TOKEN: TOKEN }, { sessions: [{ id: 'one', title: 'Invoices', messages: [{ role: 'user', content: 'Check the invoices' }, { role: 'assistant', content: 'They match.' }] }] })
+  const server = await serverWithChat()
   try {
-    await page.addInitScript(() => localStorage.setItem('hk_onboarded', '1'))
     let answer = () => {}
     let command: object = { name: '/review', output: 'Started' }
     await page.route('**/api/sessions/one/messages', async (route) => {
       await new Promise<void>((resolve) => { answer = resolve })
       await route.fulfill({ json: { command } })
     })
-    await page.goto(`${server.base}/`)
-    await page.getByPlaceholder(/AGENTBOX_UI_TOKEN/).fill(TOKEN)
-    await page.getByRole('button', { name: 'Anmelden' }).click()
-    await page.getByText('Invoices', { exact: true }).filter({ visible: true }).first().click()
+    await openInvoices(page, server.base)
     const send = async (text: string) => {
       const sent = page.waitForRequest('**/api/sessions/one/messages')
       await field(page).fill(text)
@@ -133,6 +140,24 @@ test('while a command runs: what is written meanwhile stays; without an answer t
     answer()
     await expect(page.getByTestId('command-answer')).toContainText('Keine Antwort erhalten')
     await expect(field(page)).toHaveValue('/review again')
+  } finally { await server.stop() }
+})
+
+test('a command that did not arrive can only be dismissed, another message can be sent again', async ({ page }) => {
+  test.setTimeout(60_000) // starts a server
+  const entry = (index: number, text: string, status: string) => ({ id: `00000000-0000-4000-8000-00000000000${index}`, sessionId: 'one', text, status, afterMsgId: 2, afterSeq: 0, attachments: [], ts: Date.now() / 1000 })
+  const server = await serverWithChat({ 'board.json': { outbox: [entry(1, '/compact', 'failed'), entry(2, '/review', 'unknown'), entry(3, 'Look again', 'failed')] } })
+  try {
+    await openInvoices(page, server.base)
+    await expect(page.getByText('/compact', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Erneut senden' })).toHaveCount(1)
+    const dismiss = page.getByRole('button', { name: 'Verwerfen' })
+    await expect(dismiss).toHaveCount(2)
+    await dismiss.first().click()
+    await expect(page.getByText('/compact', { exact: true })).toHaveCount(0)
+    await expect(dismiss).toHaveCount(1)
+    await expect(page.getByText('/review', { exact: true })).toBeVisible()
+    await expect(page.getByText('Look again', { exact: true })).toBeVisible()
   } finally { await server.stop() }
 })
 

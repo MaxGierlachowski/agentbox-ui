@@ -7,7 +7,6 @@ import path from 'node:path';
 import { runSlashCommand, slashMenu } from '../src/slash-commands.mjs';
 import { startServer } from './helpers/server.mjs';
 import { fakeGateway } from './helpers/fake-gateway.mjs';
-import { person, startTeam } from './helpers/team.mjs';
 
 const CATALOG = {
   pairs: [
@@ -36,7 +35,7 @@ test('menu: without the skill list the skills stay, in one group', () => {
 });
 
 const TOKEN = 'test-token-slash';
-const api = (srv, url, { json, token = TOKEN } = {}) => fetch(`${srv.base}${url}`, { headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, ...(json ? { method: 'POST', body: JSON.stringify(json) } : {}) });
+const api = (srv, url, { json, token = TOKEN, method = json ? 'POST' : 'GET' } = {}) => fetch(`${srv.base}${url}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, ...(json ? { body: JSON.stringify(json) } : {}) });
 async function until(srv, check, ms = 6000) {
   const end = Date.now() + ms;
   for (;;) {
@@ -164,77 +163,29 @@ test('the connection ends while a command runs: reported as unanswered, not as u
   }, { 'slash.exec': () => { setTimeout(() => cut(), 20); return new Promise(() => {}); } });
 });
 
-const retryOf = (message) => `/api/outbox/${message.outbox.id}/retry`;
 const outboxOf = (body) => body.messages.filter((message) => message.outbox && message.text !== 'Start');
 
-test('sending again: a failure keeps the message, two clicks run it once, then it goes out', async () => {
+test('a command that could not start stays, is never sent again and can be dismissed', async () => {
   let broken = true;
-  let refuse = false;
-  let runs = 0;
-  await withChat(async ({ srv, write }) => {
-    const failed = outboxOf(await (await write('/wrap-up the rest')).json())[0];
-    assert.deepEqual([failed.text, failed.outbox.status], ['/wrap-up the rest', 'failed']);
-    refuse = true;
-    const again = await api(srv, retryOf(failed), { json: {} });
-    assert.equal(again.status, 502);
-    assert.deepEqual(outboxOf(await again.json()).map((message) => [message.text, message.outbox.id]), [['/wrap-up the rest', failed.outbox.id]], 'still there');
-    refuse = false;
+  await withChat(async ({ srv, write, ran, later }) => {
+    for (const text of ['/wrap-up the rest', '/compact']) {
+      const [failed] = outboxOf(await (await write(text)).json());
+      assert.deepEqual([failed.text, failed.outbox.status, failed.outbox.command], [text, 'failed', true]);
+      broken = false;
+      const before = [ran().length, later().length];
+      const entry = `/api/outbox/${failed.outbox.id}`;
+      assert.equal((await api(srv, `${entry}/retry`, { json: {} })).status, 409);
+      assert.deepEqual([ran().length, later().length], before);
+      assert.deepEqual(outboxOf(await (await api(srv, entry, { method: 'DELETE' })).json()), []);
+      broken = true;
+    }
+    const [plain] = outboxOf(await (await write('Look at the rest')).json());
+    assert.equal(plain.outbox.command, undefined);
     broken = false;
-    runs = 0;
-    const statuses = (await Promise.all([api(srv, retryOf(failed), { json: {} }), api(srv, retryOf(failed), { json: {} })])).map((res) => res.status).sort();
-    assert.deepEqual([statuses, runs], [[200, 409], 1]);
-  }, {
-    'slash.exec': (params) => { runs += 1; return refuse ? refusal('admission_closed') : new Promise((resolve) => setTimeout(() => resolve(slashExec(params)), 50)); },
-    'prompt.submit': ({ text }) => { if (broken && text !== 'Start') throw new Error('restarting'); return {}; },
-  });
+    assert.equal((await api(srv, `/api/outbox/${plain.outbox.id}/retry`, { json: {} })).status, 200, 'any other message is sent again');
+    assert.equal(later().at(-1).text, 'Look at the rest');
+  }, { 'prompt.submit': ({ text }) => { if (broken && text !== 'Start') throw new Error('restarting'); return {}; } });
 });
-
-const hello = [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }];
-/** A team whose admin sent a skill that could not start; `retry` sends it again as somebody. */
-async function withFailedCommand(run) {
-  const owner = person('owner', 'owner');
-  const admin = person('admin', 'admin');
-  const helper = person('helper', 'own', { rights: ['board.view', 'cards.create', 'cards.write', 'cards.all'] });
-  let broken = true;
-  const team = await startTeam({}, {
-    data: { 'quick-chat.json': { sessions: { 'sysbot:one': { createdAt: Date.now() / 1000, text: 'Something is due', author: { kind: 'bot' }, bot: {} } } } },
-    sessions: [{ id: 'old', messages: hello }, { id: 'other', messages: hello }],
-    handlers: { 'slash.exec': slashExec, 'prompt.submit': () => { if (broken) throw new Error('restarting'); return {}; } },
-  });
-  try {
-    await team.api(helper, 'GET', '/api/health');
-    const [entry] = outboxOf((await team.api(admin, 'POST', '/api/sessions/old/messages', { text: '/wrap-up now' })).body);
-    broken = false;
-    await run({
-      team, owner, admin, helper, entry,
-      retry: (who) => team.api(who, 'POST', retryOf(entry)),
-      left: async () => outboxOf((await team.api(owner, 'GET', '/api/sessions/old')).body).map((message) => message.outbox.id),
-      runs: () => team.gw.calls.filter((call) => call.method === 'slash.exec').length,
-    });
-  } finally { await team.stop(); }
-}
-
-test('sending a command again needs the right to run commands', () => withFailedCommand(async ({ owner, helper, entry, retry, left, runs }) => {
-  const denied = await retry(helper);
-  assert.deepEqual([denied.status, denied.body.code, runs()], [409, 'missing_right', 1]);
-  assert.deepEqual(await left(), [entry.outbox.id], 'not lost');
-  assert.equal((await retry(owner)).status, 200);
-  assert.equal(runs(), 2);
-}));
-
-test('a command of somebody who left the team does not run again', () => withFailedCommand(async ({ team, owner, entry, retry, left, runs }) => {
-  assert.equal((await team.internal('POST', '/api/internal/members', { people: [{ id: 'admin', gone: true }] })).status, 204);
-  assert.deepEqual([(await retry(owner)).status, runs()], [409, 1]);
-  assert.deepEqual(await left(), [entry.outbox.id]);
-}));
-
-test('a message cannot name an outbox entry to replace', () => withFailedCommand(async ({ team, helper, entry, left }) => {
-  assert.equal((await team.api(helper, 'POST', '/api/sessions/other/messages', { text: 'Hello', replaces: entry.outbox.id })).status, 200);
-  assert.deepEqual(await left(), [entry.outbox.id]);
-  const handoff = await team.api(helper, 'POST', '/api/sessions/sysbot%3Aone/messages', { text: 'Go on', handoff: true, replaces: entry.outbox.id });
-  assert.deepEqual([handoff.status, team.gw.submitted().at(-1).text.endsWith('Go on')], [200, true]);
-  assert.deepEqual(await left(), [entry.outbox.id]);
-}));
 
 test('the turn of a command was submitted but not confirmed: unknown, never offered as failed', async () => {
   // /compact is one that runs only as a sent message.
@@ -249,25 +200,30 @@ test('the turn of a command was submitted but not confirmed: unknown, never offe
   }
 });
 
-test('a command waiting in the queue, and several messages in one turn: every one as it was typed', () => withChat(async ({ srv, id, write }) => {
+test('a command waiting in the queue, and several messages in one turn: every one as it was typed', () => withChat(async ({ srv, id, write, later }) => {
   const { DatabaseSync } = await import('node:sqlite');
   const plan = (words) => slashExec({ command: `/plan ${words}` }).message;
-  const row = (content, metadata = null) => {
+  const row = (content, count) => {
+    const ids = later().slice(-count).map((sent) => sent.submission_id);
     const db = new DatabaseSync(path.join(srv.home, 'hermes', 'state.db'), { timeout: 5000 });
-    db.prepare('INSERT INTO messages (session_id, role, content, timestamp, display_metadata) VALUES (?, ?, ?, ?, ?)').run(id, 'user', content, Date.now() / 1000, metadata);
+    db.prepare('INSERT INTO messages (session_id, role, content, timestamp, display_metadata) VALUES (?, ?, ?, ?, ?)').run(id, 'user', content, Date.now() / 1000, JSON.stringify({ submission_id: ids[0], ...(count > 1 ? { submission_ids: ids } : {}) }));
     db.close();
   };
-  const last = async () => (await (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json()).messages.filter((message) => message.role === 'user' && message.id).at(-1)?.text;
+  const thread = async () => (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json();
+  const last = async () => (await thread()).messages.filter((message) => message.role === 'user' && message.id).at(-1)?.text;
+  const settled = async () => outboxOf(await thread()).length === 0;
   await write('/plan a shed');
-  row(plan('a shed'), JSON.stringify({ _queued_prompt: true }));
-  await until(srv, async () => (await last()) === '/plan a shed' && !(await (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json()).messages.some((message) => message.text.includes('do not build')));
+  assert.deepEqual(outboxOf(await thread()).map((message) => message.text), ['/plan a shed']);
+  row(plan('a shed'), 1);
+  assert.equal(await last(), '/plan a shed', 'at once, before the outbox was read again');
   await write('/plan a fence');
   await write('and paint it');
-  row([plan('a fence'), 'and paint it'].join('\n\n'));
-  await until(srv, async () => (await last()) === '/plan a fence\n\nand paint it');
+  row([plan('a fence'), 'and paint it'].join('\n\n'), 2);
+  await until(srv, settled);
+  assert.equal(await last(), '/plan a fence\n\nand paint it');
   await write('/wrap-up');
   await write('and tell me');
-  row([slashExec({ command: '/wrap-up' }).message, 'and tell me'].join('\n\n'));
-  await until(srv, async () => (await last()) === '/wrap-up\n\nand tell me');
-  await until(srv, async () => !outboxOf(await (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json()).some((message) => message.text === 'and tell me'));
+  row([slashExec({ command: '/wrap-up' }).message, 'and tell me'].join('\n\n'), 2);
+  await until(srv, settled);
+  assert.equal(await last(), '/wrap-up\n\nand tell me');
 }, { 'prompt.submit': () => ({ status: 'queued' }) }));

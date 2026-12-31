@@ -314,8 +314,9 @@ in the descriptions. ↑ ↓ choose, Enter or Tab (or a tap) writes the name, Es
   `/model`) is sent as typed. Any other refusal is an error, and the text stays in the field.
 - **No answer is no refusal.** After 90 s, or when the connection ends, a command may have run all the same. The card says so and the
   text stays in the field; nothing sends it a second time by itself. Attachments a command does not take stay in the field too.
-- **Sending again** (a skill whose turn could not start) runs the typed command anew. That needs `ace.manage`, and a writer who is still in
-  the team. The failed message stays until its successor is there.
+- **Never twice.** A command that did not start or whose fate is unknown stays in the thread and can only be dismissed; other messages can be sent
+  again as before. Hermes writes the id a message was submitted under to its transcript row, and the outbox finds a command by that id only,
+  never by its text: several can read alike (`server/src/outbox.mjs`).
 - **The thread shows what was typed**, `/wrap-up only the open tasks`, not the skill's text around it
   (`server/src/user-markers.mjs`). For `/plan`, whose turn does not name the command, and for several messages in one turn, the backend keeps the typed text (`board.json`, `typed`).
 - **Rights.** Menu and commands need `ace.manage`. Text from agents (MCP tools), plugins and drafts never goes to `slash.exec`.

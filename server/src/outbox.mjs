@@ -6,40 +6,39 @@
 //     turn, or a _queued_prompt row), written at the next model iteration; a Stop drops corrections.
 // So the board keeps its own record (board.json, every device sees it) until the user row appears, follows
 // the admission when there is one, and marks the message "lost" when nothing took it over.
+// Hermes writes the id a message was submitted under to its row (all of them when it merges several into one turn), so
+// the row says whose it is. Only a row without ids (a steered message, an older Hermes) is matched by its text, and never
+// for a slash command: several can read alike, and one must not run twice. So a command is not offered for sending again.
 
 import { randomUUID } from 'node:crypto';
 import { productText } from './i18n.mjs';
-import { parseUserMessage, SKILL_WORDS } from './user-markers.mjs';
+import { isCommand } from './access.mjs';
+import { parseUserMessage } from './user-markers.mjs';
 
 // After a turn ended, Hermes starts the next queued turn and writes leftover corrections within seconds.
 const LOST_AFTER_MS = 20000;
 
 const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 
+const metadataOf = (row) => { try { return JSON.parse(row?.display_metadata || '{}') || {}; } catch { return {}; } };
+/** The ids of the messages a transcript row holds, in their order. */
+const submissionsOf = (row) => { const { submission_id: one, submission_ids: all } = metadataOf(row); return all || (one ? [one] : []); };
+
+export const isCommandEntry = (e) => isCommand(e.typed ?? e.body ?? e.text);
 /** What a command became in the transcript, and what was typed for it (`expanded`: how long the former is). */
 export const typedPart = (e) => [e.text.slice(0, e.expanded).trim(), e.typed];
-/**
- * A transcript text with such parts as they were typed, and which of them it holds. What one command became can be the
- * beginning of what another became (the same skill without words): the longest goes first, and each stands on its own lines.
- */
-function readTyped(content, parts) {
-  const held = new Set();
-  let text = content;
-  for (const part of [...parts].sort(([sentA], [sentB]) => sentB.length - sentA.length)) {
-    const [sent, typed] = part;
-    if (!sent) continue;
-    for (let at = text.indexOf(sent); at >= 0; at = text.indexOf(sent, at + 1)) {
-      const before = text.slice(0, at);
-      const after = text.slice(at + sent.length);
-      if ((before && !before.endsWith('\n')) || (after && !after.startsWith('\n')) || after.startsWith(`\n\n${SKILL_WORDS}`)) continue;
-      text = before + typed + after;
-      held.add(part);
-      break;
-    }
+/** A row's text with its commands as they were typed. `partOf`: the typedPart of a submission id, if it was a command. */
+export function asTyped(row, partOf) {
+  let text = '';
+  let rest = String(row.content ?? '');
+  for (const [sent, typed] of submissionsOf(row).map(partOf).filter(Boolean)) {
+    const at = rest.indexOf(sent);
+    if (at < 0) continue;
+    text += rest.slice(0, at) + typed;
+    rest = rest.slice(at + sent.length);
   }
-  return { text, held };
+  return text + rest;
 }
-export const asTyped = (content, parts) => readTyped(content, parts).text;
 
 export class Outbox {
   constructor(board) {
@@ -56,9 +55,10 @@ export class Outbox {
 
   get(id) { return this.list.find((e) => e.id === id) || null; }
 
-  add(sessionId, { text, afterMsgId, afterSeq = 0, attachments = [], ...writer }) {
-    // writer: on a box with people `by`, who wrote it, and `body`, the text without our notes (sent again with new ones).
-    const entry = { id: randomUUID(), sessionId, text, ...writer, afterMsgId, afterSeq, attachments, ts: Date.now() / 1000, status: 'sending' };
+  add(sessionId, { text, afterMsgId, afterSeq = 0, attachments = [], ...more }) {
+    // more: `submissionId`, for a command `typed` and `expanded` (typedPart), and on a box with people `by`, who wrote it,
+    // and `body`, the text without our notes (sent again with new ones).
+    const entry = { id: randomUUID(), sessionId, text, ...more, afterMsgId, afterSeq, attachments, ts: Date.now() / 1000, status: 'sending' };
     this.list.push(entry);
     this.board.save();
     return entry;
@@ -94,23 +94,18 @@ export class Outbox {
     };
     const usedRows = new Set();
     const usedAdm = new Set();
-    // In a turn of several messages the ones after a skill look like a part of its text: read it as it was typed.
-    // Not a failed one: it never got there.
-    const parts = new Map(this.forSession(sessionId).filter((e) => e.typed && e.status !== 'failed').map((e) => [e.id, typedPart(e)]));
     for (const e of [...this.forSession(sessionId)]) {
       if (e.status === 'failed') continue;
-      const want = norm(e.typed ?? parseUserMessage(e.text).text);
+      const isCommandText = isCommandEntry(e);
+      const want = norm(parseUserMessage(e.text).text);
 
-      // 1) In the transcript: taken over. Exact text first (two identical messages claim two rows), else a row
-      //    that contains it (Hermes merges consecutive queued prompts, voice turns append a transcript). For a command
-      //    that is what it became: the typed words alone can also begin a longer command.
-      const open = rows.filter((r) => r.id > e.afterMsgId && r.active !== 0 && !usedRows.has(r.id))
-        .map((r) => {
-          const { text, held } = readTyped(r.content, [...parts.values()]);
-          return { r, got: norm(parseUserMessage(text, { kind: r.display_kind }).text), held };
-        });
+      // 1) In the transcript: taken over. By its id, else by text: exact first (two identical messages claim two rows),
+      //    else a row that contains it (Hermes merges consecutive queued prompts, voice turns append a transcript).
+      const own = e.submissionId && rows.find((r) => submissionsOf(r).includes(e.submissionId));
+      const open = own || isCommandText ? [] : rows.filter((r) => r.id > e.afterMsgId && r.active !== 0 && !usedRows.has(r.id) && !(e.submissionId && submissionsOf(r).length))
+        .map((r) => ({ r, got: norm(parseUserMessage(r.content, { kind: r.display_kind }).text) }));
       const exact = open.find((x) => (want ? x.got === want : true));
-      const hit = exact?.r || (want ? open.find((x) => (e.typed ? x.held.has(parts.get(e.id)) : x.got.includes(want)))?.r : null);
+      const hit = own || exact?.r || (want ? open.find((x) => x.got.includes(want))?.r : null);
       if (hit && !queuedRow(hit)) {
         if (exact) usedRows.add(hit.id);
         this.list.splice(this.list.indexOf(e), 1);
@@ -122,7 +117,7 @@ export class Outbox {
 
       // 2) Hermes' FIFO: by admission id from the submit answer, else by text.
       const adm = (e.admissionId && admissions.find((a) => a.admission_id === e.admissionId))
-        || (!e.admissionId && admissions.find((a) => a.seq > (e.afterSeq || 0) && !usedAdm.has(a.seq) && norm(a.text) === norm(e.text)));
+        || (!e.admissionId && !isCommandText && admissions.find((a) => a.seq > (e.afterSeq || 0) && !usedAdm.has(a.seq) && norm(a.text) === norm(e.text)));
       if (adm) {
         usedAdm.add(adm.seq);
         if (!e.admissionId) set(e, { admissionId: adm.admission_id });
@@ -131,17 +126,18 @@ export class Outbox {
           if (e.idleSince) { delete e.idleSince; changed = true; }
           continue;
         }
+        if (isCommandText && adm.outcome === 'completed') { this.list.splice(this.list.indexOf(e), 1); changed = true; continue; } // a row without ids
         if (adm.status === 'terminal' && adm.outcome && adm.outcome !== 'completed') {
           set(e, { status: 'lost', error: adm.outcome, ...(refusal?.admissionId === adm.admission_id ? { reason: refusal.reason } : {}) });
           continue;
         }
       }
 
-      if (e.status === 'sending' || e.status === 'lost') continue; // submit in flight / already marked
+      if (e.status === 'sending' || e.status === 'lost' || (isCommandText && e.status === 'unknown')) continue; // submit in flight / already marked
       if (running) { if (e.idleSince) { delete e.idleSince; changed = true; } continue; }
       // 3) Nothing running and the message is nowhere: lost after a grace period.
       if (!e.idleSince) { e.idleSince = now; changed = true; continue; }
-      if (now - e.idleSince >= LOST_AFTER_MS) set(e, { status: 'lost' });
+      if (now - e.idleSince >= LOST_AFTER_MS) set(e, { status: isCommandText ? 'unknown' : 'lost' });
     }
     if (changed) this.board.save();
     return changed;
@@ -155,7 +151,4 @@ export function turnRefusal(p) {
   return { admissionId: p.admission_id, reason: { code: p.error_surface.layer || 'unknown', text: productText(text).slice(0, 300) } };
 }
 
-export function queuedRow(row) {
-  if (!row?.display_metadata) return false;
-  try { return JSON.parse(row.display_metadata)?._queued_prompt === true; } catch { return false; }
-}
+export const queuedRow = (row) => metadataOf(row)._queued_prompt === true;

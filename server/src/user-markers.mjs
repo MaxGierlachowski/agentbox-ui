@@ -18,7 +18,7 @@ const SLACK_CTX_RE = /^\[Slack app context: [^\]\n]*\]\s*/;
 // A turn started with a slash command for a skill, or for several ("/a /b"): Hermes puts the skills' text around the
 // typed words (session_rules/turns.py describe_skill_invocation reads it the same way).
 const SKILL_RE = /^\[IMPORTANT: The user has invoked the "([^"]+)" ([^\n]*)/;
-export const SKILL_WORDS = 'The user has provided the following instruction alongside the skill invocation: ';
+const SKILL_WORDS = 'The user has provided the following instruction alongside the skill invocation: ';
 const BUNDLE_WORDS = '\nUser instruction: ';
 /** The command as it was typed: "/skill words". */
 function typedCommand(turn, [, name, header]) {
