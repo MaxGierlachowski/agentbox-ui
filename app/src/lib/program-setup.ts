@@ -9,7 +9,17 @@ export const isOwner = (who: Pick<Me, 'role'> | null) => !who || who.role === 'o
 export const knowsSetup = (programs: readonly Program[] | undefined) => !!programs?.some((p) => p.setup !== undefined)
 /** Only downloads and scripts guess their command; npm and PyPI name it. */
 export const guessesCommand = (found: FoundProgram) => found.source === 'download' || found.source === 'script'
-export const isCommandName = (name: string) => /^[a-z0-9][\w.-]*$/i.test(name) && name.length <= 64
+/** The box's fixed warnings for scripts and downloads (agentbox `programs/sources.ts`); the app says them in its own words. */
+export const SCRIPT_WARNING = "An install script is not pinned. Agentbox checks that the script is still exactly this one, but not what it downloads. It runs as the box's user, who is also Ace and the coding agents: it could read or change their files. It gets no root."
+export const DOWNLOAD_WARNING = "Agentbox installs exactly the file with this checksum. The program runs as the box's user, who is also Ace and the coding agents."
+/** What only the box's own text can say: null when it is missing or one of the known warnings the app already shows. */
+export const otherWarning = (found: Pick<FoundProgram, 'warning'>) => {
+  const text = found.warning?.trim()
+  return !text || text === SCRIPT_WARNING || text === DOWNLOAD_WARNING ? null : text
+}
+/** The address of the page, unless it is the very address that is fetched. */
+export const pageAddress = (found: Pick<FoundProgram, 'homepage' | 'runs'>) => (found.homepage && found.homepage !== found.runs ? found.homepage : null)
+export const isCommandName =(name: string) => /^[a-z0-9][\w.-]*$/i.test(name) && name.length <= 64
 
 /** A setting as the owner edits it, one row each. */
 export type EnvRow = { name: string; value: string }

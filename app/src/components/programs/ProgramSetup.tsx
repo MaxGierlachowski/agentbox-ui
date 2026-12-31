@@ -79,11 +79,12 @@ function Settings({ rows, onChange }: { rows: SetupDraft['env']; onChange: (rows
   return (
     <Field label={t('Einstellungen')} hint={t('Nicht geheim: Ace und deine Agents sehen sie. Ein Schlüssel gehört zu den Geheimnissen.')}>
       {rows.map((row, i) => (
-        <View key={i} className="flex-row items-center gap-2" testID={`setup-env-${i}`}>
-          <Input className="min-w-0 flex-1 font-mono" value={row.name} onChangeText={(name) => set(i, { name: name.toUpperCase() })} maxLength={64} autoCapitalize="characters" autoCorrect={false} placeholder={t('NAME')} accessibilityLabel={t('Name der Einstellung')} testID="setup-env-name" />
-          <Text className="text-muted-foreground">=</Text>
-          <Input className="min-w-0 flex-1 font-mono" value={row.value} onChangeText={(value) => set(i, { value })} maxLength={500} autoCapitalize="none" autoCorrect={false} placeholder={t('Wert')} accessibilityLabel={t('Wert von {name}', { name: row.name || t('NAME') })} testID="setup-env-value" />
-          <Button size="icon" variant="ghost" accessibilityLabel={t('{name} entfernen', { name: row.name || t('Einstellung') })} onPress={() => onChange(rows.filter((_, j) => j !== i))} testID="setup-env-remove"><Icon as={X} size={15} /></Button>
+        <View key={i} className="gap-1.5 rounded-lg border border-border p-2.5" testID={`setup-env-${i}`}>
+          <View className="flex-row items-center gap-2">
+            <Input className="min-w-0 flex-1 font-mono" value={row.name} onChangeText={(name) => set(i, { name: name.toUpperCase() })} maxLength={64} autoCapitalize="characters" autoCorrect={false} placeholder={t('NAME')} accessibilityLabel={t('Name der Einstellung')} testID="setup-env-name" />
+            <Button size="icon" variant="ghost" accessibilityLabel={t('{name} entfernen', { name: row.name || t('Einstellung') })} onPress={() => onChange(rows.filter((_, j) => j !== i))} testID="setup-env-remove"><Icon as={X} size={15} /></Button>
+          </View>
+          <Input className="font-mono" value={row.value} onChangeText={(value) => set(i, { value })} maxLength={500} autoCapitalize="none" autoCorrect={false} placeholder={t('Wert')} accessibilityLabel={t('Wert von {name}', { name: row.name || t('NAME') })} testID="setup-env-value" />
         </View>
       ))}
       <Button size="sm" variant="ghost" className="self-start" onPress={() => onChange([...rows, { name: '', value: '' }])} testID="setup-env-add"><Icon as={Plus} size={14} /><Text>{t('Einstellung hinzufügen')}</Text></Button>
@@ -103,7 +104,7 @@ function Secrets({ setup, secrets, onChange }: { setup: Setup; secrets: SetupDra
   const newOk = isEnvName(newName.trim()) && !!newValue && !names.includes(newName.trim())
   const add = () => { if (!newOk) return; set(newName.trim(), newValue); setNewName(''); setNewValue(''); setAdding(false) }
   return (
-    <Field label={t('Geheimnisse')} hint={t('Zum Beispiel ein Zugangsschlüssel. Nach dem Speichern zeigt sie niemand mehr an, auch nicht dir. Nur die Anmeldung und die Prüfung bekommen sie, nicht Ace oder deine Agents.')}>
+    <Field label={t('Geheimnisse')} hint={t('Zum Beispiel ein Zugangsschlüssel. Nach dem Speichern zeigt sie niemand mehr an, auch nicht dir. Nur die Anmeldung und die Prüfung bekommen sie. Ace und deine Agents bekommen sie nicht gereicht, laufen aber als derselbe Linux Benutzer und könnten sie deshalb lesen.')}>
       {names.map((name) => {
         const saved = setup.secrets.includes(name)
         const removed = secrets[name] === null

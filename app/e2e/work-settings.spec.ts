@@ -342,8 +342,17 @@ test.describe('Programs', () => {
     await expect(facts).toContainText('Installationsskript')
     await expect(facts).toContainText('https://proton.me/download/pass-cli/install.sh')
     await expect(facts).toContainText(/SHA-256 [0-9a-f]{64}/)
+    // One warning, in the app's language; the address is what is fetched, so it is shown once.
     await expect(page.getByTestId('own-program-unpinned')).toContainText('Nicht festgelegt')
-    await expect(page.getByTestId('own-program-warning')).toBeVisible()
+    await expect(page.getByTestId('own-program-unpinned')).toContainText('derselbe Benutzer wie Ace')
+    await expect(page.getByTestId('own-program-warning')).toHaveCount(0)
+    await expect(page.getByTestId('own-program')).not.toContainText('install script')
+    await expect(facts).not.toContainText('Adresse')
+    expect((await facts.innerText()).split('https://proton.me/download/pass-cli/install.sh').length - 1).toBe(1)
+    // The checksum wraps inside the dialog.
+    const sha = facts.getByText(/SHA-256 [0-9a-f]{64}/)
+    const [inner, outer] = [await sha.boundingBox(), await facts.boundingBox()]
+    expect(inner!.x + inner!.width).toBeLessThanOrEqual(outer!.x + outer!.width + 1)
     await expect(page.getByTestId('own-program-command')).toHaveValue('pass-cli')
     await page.getByTestId('entry-agree').click()
     await shot(page, 'program-own-script')
@@ -377,6 +386,8 @@ test.describe('Programs', () => {
     await setup.getByTestId('setup-save').click()
     await expect(setup.getByTestId('step-problem')).toContainText('klingt nach einem Schlüssel')
     await setup.getByTestId('setup-env-name').fill('PROTON_PASS_KEY_PROVIDER')
+    // The name has the whole row: it is not cut off.
+    expect(await setup.getByTestId('setup-env-name').evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth)).toBe(true)
     await setup.getByTestId('setup-env-value').fill('fs')
     await setup.getByTestId('setup-secret-add').click()
     await setup.getByTestId('setup-secret-name').fill('PROTON_PASS_PERSONAL_ACCESS_TOKEN')

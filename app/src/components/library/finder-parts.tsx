@@ -86,6 +86,7 @@ export function Folded({ title, children, testID }: { title: string; children: R
     </View>
   )
 }
-export const Fact = ({ label, value }: { label: string; value: string | null }) => !value ? null : (
-  <View className="flex-row gap-3"><Text className="w-28 shrink-0 text-xs text-muted-foreground">{label}</Text><Text selectable className="min-w-0 flex-1 text-xs">{value}</Text></View>
+/** `long`: an address or a checksum, broken anywhere so it stays inside a narrow dialog. */
+export const Fact = ({ label, value, long }: { label: string; value: string | null; long?: boolean }) => !value ? null : (
+  <View className="flex-row gap-3"><Text className="w-28 shrink-0 text-xs text-muted-foreground">{label}</Text><Text selectable className={long ? 'min-w-0 flex-1 text-xs web:break-all' : 'min-w-0 flex-1 text-xs'}>{value}</Text></View>
 )

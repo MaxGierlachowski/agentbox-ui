@@ -4,6 +4,7 @@
 import type { CatalogHit, Cli, LoginFlow } from './box-api'
 import { lang } from './i18n'
 import type { FoundProgram, Program, ProgramKey, ProgramScreen, ProgramSetup } from './programs'
+import { DOWNLOAD_WARNING, SCRIPT_WARNING } from './program-setup'
 
 const L = (en: string, de: string) => (lang === 'de' ? de : en)
 const cli = (id: string, name: string, en: string, de: string, needsAuth = true): CatalogHit => ({ id: `cli.${id}`, kind: 'cli', name, summary: L(en, de), needsAuth, reason: null, installed: false })
@@ -19,11 +20,11 @@ const SURGE: FoundProgram = { id: 'cli.n-surge-demo', name: 'surge', summary: 'P
 const PASS: FoundProgram = {
   id: 'cli.w-pass-cli-demo', name: 'pass-cli', summary: 'Proton Pass from the command line', source: 'script', version: null, command: 'pass-cli', publisher: 'proton.me', homepage: 'https://proton.me/download/pass-cli/install.sh',
   runs: 'https://proton.me/download/pass-cli/install.sh', sha256: SHA('pass-cli-install'), pinned: false, accept: 'accept-pass',
-  warning: 'An install script runs with all rights of the box user and downloads what it wants. Only the script itself is pinned.',
+  warning: SCRIPT_WARNING,
 }
 const TOOL: FoundProgram = {
   id: 'cli.w-acme-tool-demo', name: 'acme-tool', summary: 'Deploys Acme sites', source: 'download', version: '1.4.2', command: 'acme', publisher: 'github.com/acme', homepage: 'https://github.com/acme/acme-tool',
-  runs: 'https://github.com/acme/acme-tool/releases/download/v1.4.2/acme-tool-linux-x64.tar.gz', sha256: SHA('acme-tool-1.4.2'), pinned: true, warning: null, accept: 'accept-acme',
+  runs: 'https://github.com/acme/acme-tool/releases/download/v1.4.2/acme-tool-linux-x64.tar.gz', sha256: SHA('acme-tool-1.4.2'), pinned: true, warning: DOWNLOAD_WARNING, accept: 'accept-acme',
 }
 const HOSTS = ['Infisical Cloud (US Region)', 'Infisical Cloud (EU Region)', 'Self-Hosting or Dedicated Instance']
 const FRESH = (): ProgramSetup => ({ command: 'login', check: null, signOut: null, env: {}, secrets: [], renew: false })

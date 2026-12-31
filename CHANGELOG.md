@@ -12,10 +12,10 @@ release after v0.1.0-rc.23 (ADR 0030 of agentbox); on an older box *Eigenes Prog
 
 - **Any program of your own.** Settings → Skills → Programs → *Eigenes Programm* takes what the instructions of a program
   say: an npm or PyPI name, an install line such as `curl -fsSL https://… | bash`, the address of a download or a page on
-  GitHub. Before the yes it shows where it comes from, what is fetched, its checksum and the box's warning; an install
-  script is marked as not pinned, and a guessed command can be corrected (looked at again). Its setup has the command that
+  GitHub. Before the yes it shows where it comes from, what is fetched, its checksum and one warning in the app's
+  language (an install script is marked as not pinned; the box's own text only when it says something more), and a guessed command can be corrected (looked at again). Its setup has the command that
   signs it in, a check, a sign-out, settings that are not secret, secrets (entered masked, then shown by name only,
-  replaced or removed) and *Von selbst wieder anmelden* (only with a check and a secret). Where the box reads a program's
+  replaced or removed; Ace and the agents are not handed them but run as the same Linux user) and *Von selbst wieder anmelden* (only with a check and a secret). Where the box reads a program's
   questions wrong, *Terminal zeigen* shows the program's screen beside the guided view, with a field (hidden for secrets)
   and keys. Only the owner adds, sets up, signs in such a program or types into it. Try it with
   `/demo?backend=0.39.0&settings=skills`, an older box with `&programs=old`.

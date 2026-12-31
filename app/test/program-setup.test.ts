@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { test } from 'node:test'
 import { EN } from '../../shared/i18n-en.ts'
-import { canRenew, configureInput, draftOf, guessesCommand, isCommandName, isOwner, knowsSetup, secretsAfter, setupProblem } from '../src/lib/program-setup.ts'
+import { canRenew, configureInput, DOWNLOAD_WARNING, draftOf, guessesCommand, isCommandName, isOwner, knowsSetup, otherWarning, pageAddress, SCRIPT_WARNING, secretsAfter, setupProblem } from '../src/lib/program-setup.ts'
 import type { FoundProgram, Program, ProgramSetup } from '../src/lib/programs.ts'
 
 const SETUP: ProgramSetup = { command: 'login', check: 'info', signOut: null, env: { PROTON_PASS_KEY_PROVIDER: 'fs' }, secrets: ['PROTON_PASS_PERSONAL_ACCESS_TOKEN'], renew: true }
@@ -67,6 +67,20 @@ test('only downloads and scripts guess their command, and a command is one plain
   assert.equal(isCommandName('pass-cli'), true)
   assert.equal(isCommandName('pass cli'), false)
   assert.equal(isCommandName('../x'), false)
+})
+
+test('the box\'s known warnings are said in the app\'s words, another one is shown as it came', () => {
+  assert.equal(otherWarning({ warning: SCRIPT_WARNING }), null)
+  assert.equal(otherWarning({ warning: ` ${DOWNLOAD_WARNING}\n` }), null)
+  assert.equal(otherWarning({ warning: null }), null)
+  assert.equal(otherWarning({ warning: 'This release is older than a year.' }), 'This release is older than a year.')
+})
+
+test('the address of the page is shown only when it is not what is fetched', () => {
+  const url = 'https://proton.me/download/pass-cli/install.sh'
+  assert.equal(pageAddress({ homepage: url, runs: url }), null)
+  assert.equal(pageAddress({ homepage: 'https://github.com/acme/acme-tool', runs: `${url}.tar.gz` }), 'https://github.com/acme/acme-tool')
+  assert.equal(pageAddress({ homepage: null, runs: url }), null)
 })
 
 test('every text of the programs is translated, with the same placeholders', () => {

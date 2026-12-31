@@ -14,7 +14,7 @@ import { Text } from '@/components/ui/text'
 import { boxGet, errorText } from '@/lib/box-api'
 import { boxText } from '@/lib/box-text'
 import { lang, t } from '@/lib/i18n'
-import { guessesCommand, isCommandName } from '@/lib/program-setup'
+import { guessesCommand, isCommandName, otherWarning, pageAddress } from '@/lib/program-setup'
 import { sourceLabel, type FoundProgram } from '@/lib/programs'
 import { ProgramDialog } from './ProgramDialog'
 
@@ -57,16 +57,20 @@ export function OwnProgram({ anySource, onClose, onAdd }: { anySource: boolean; 
           <Fact label={t('Quelle')} value={sourceLabel(found.source)} />
           <Fact label={t('Anbieter')} value={found.publisher} />
           <Fact label={t('Version')} value={found.version ?? (found.source ? t('Nicht angegeben') : null)} />
-          <Fact label={t('Adresse')} value={found.homepage} />
-          <Fact label={t('Wird geladen')} value={found.runs ?? `${found.name}@${found.version}`} />
-          {!!found.sha256 && <Fact label={t('Prüfsumme')} value={`SHA-256 ${found.sha256}`} />}
+          <Fact label={t('Adresse')} value={pageAddress(found)} long />
+          <Fact label={t('Wird geladen')} value={found.runs ?? `${found.name}@${found.version}`} long />
+          {!!found.sha256 && <Fact label={t('Prüfsumme')} value={`SHA-256 ${found.sha256}`} long />}
         </View>
-        {found.pinned === false && (
+        {found.pinned === false ? (
           <Notice tone="warning" icon={TriangleAlert} title={t('Nicht festgelegt')} testID="own-program-unpinned">
-            <Text className="text-sm">{t('Agentbox prüft nur das Skript selbst. Was es herunterlädt, kann morgen ein anderes Programm sein.')}</Text>
+            <Text className="text-sm">{t('Agentbox prüft nur, ob das Skript noch genau dieses ist, nicht was es herunterlädt. Es läuft als derselbe Benutzer wie Ace und deine Agents und könnte ihre Dateien lesen oder ändern, aber nicht die ganze Agentbox.')}</Text>
           </Notice>
-        )}
-        {!!found.warning && <Notice tone="warning" icon={TriangleAlert} title={t('Bevor du zustimmst')} testID="own-program-warning"><Text selectable className="text-sm">{boxText(found.warning, lang)}</Text></Notice>}
+        ) : found.source === 'download' ? (
+          <Notice tone="warning" icon={TriangleAlert} title={t('Bevor du zustimmst')} testID="own-program-download">
+            <Text className="text-sm">{t('Agentbox installiert genau die Datei mit dieser Prüfsumme. Das Programm läuft als derselbe Benutzer wie Ace und deine Agents.')}</Text>
+          </Notice>
+        ) : null}
+        {!!otherWarning(found) && <Notice tone="warning" icon={TriangleAlert} title={t('Bevor du zustimmst')} testID="own-program-warning"><Text selectable className="text-sm">{boxText(otherWarning(found)!, lang)}</Text></Notice>}
         {guessesCommand(found) && (
           <Field label={t('Befehl')} hint={t('So rufen Ace und deine Agents das Programm auf. Agentbox hat ihn geraten. Steht in der Anleitung ein anderer, trag ihn hier ein.')}>
             <View className="flex-row items-center gap-2">
