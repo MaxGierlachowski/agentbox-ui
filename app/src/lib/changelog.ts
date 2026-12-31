@@ -16,6 +16,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.37.0', date: '2026-12-31',
+    added: [
+      ['Verbinde deine Agentbox mit der von jemand anderem. Ihr stellt euch gegenseitig Fragen, die Antwort kommt in den Chat.', 'Connect your Agentbox with somebody else\'s. You ask each other questions, and the answer comes into the chat.'],
+      ['Fragt eine andere Box, steht das in deiner Inbox. Ace schlägt eine Antwort vor, gesendet wird nur, was du freigibst.', 'When another box asks, your inbox tells you. Ace suggests an answer, and only what you approve is sent.'],
+    ],
+    settings: [
+      ['Einstellungen → Verbundene Boxen: per Link verbinden, sechs Ziffern vergleichen, jederzeit wieder trennen. Das dürfen Besitzer und Admins.', 'Settings → Connected boxes: connect by link, compare six digits, disconnect at any time. Owners and admins may do this.'],
+    ],
+    fixed: [
+      ['Nutzen mehrere Personen die Box, zeigt eine Karte ohne eigenen Titel keinen internen Hinweis mehr.', 'With several people on a box, a card without a title of its own no longer shows an internal note.'],
+    ],
+  },
+  {
     version: '0.36.0', date: '2026-12-31',
     added: [
       ['Mehrere Personen können eine Agentbox gemeinsam nutzen. Karten, Chats und Freigaben zeigen, wer was gemacht hat.', 'Several people can share one Agentbox. Cards, chats and approvals show who did what.'],
