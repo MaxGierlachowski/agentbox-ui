@@ -492,7 +492,7 @@ export class SystemBot {
 
   save() {
     const cut = this.now() - KEEP_DAYS * 86400e3;
-    this.data.posts = this.data.posts.filter((p) => p.at >= cut);
+    this.data.posts = this.data.posts.filter((p) => p.scriptKey || p.at >= cut);
     for (const [fp, r] of Object.entries(this.data.fingerprints)) if (r.at < cut) delete this.data.fingerprints[fp];
     const tmp = `${this.file}.tmp`;
     fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2), { mode: 0o600 });
@@ -817,16 +817,36 @@ export class SystemBot {
     return postId;
   }
 
-  /** A question a script wants the user to answer (POST /api/system-bot/posts): one 'ask' post, no model run. */
-  async postScriptAsk({ message, details = null, chatContext = '', urgent = false }) {
-    const c = this.cfg;
-    const push = urgent || !inQuietHours(c.quietHours, new Date(this.now()));
-    const postId = await this.postOne({ name: c.name, involve: 'ask', message, ...(details ? { details } : {}), chatContext, cardId: null, cardTitle: null, proposal: null, choices: [], actions: [], push, runId: null, reason: null });
-    const key = `script:${postId}`;
-    this.data.posts.push({ at: this.now(), key, postId, involve: 'ask', external: true });
-    this.#log({ key, title: clip(message, 80), outcome: 'posted', involve: 'ask', postId, message, reason: 'a question from a script' });
+  /** Plain questions keep their urgent push option. Keyed choices are budgeted proposals. */
+  async postScriptAsk({ message, details = null, chatContext = '', urgent = false, key: scriptKey, choices = [] }) {
+    const config = this.cfg;
+    const involve = scriptKey ? 'propose' : 'ask';
+    let push = urgent || !inQuietHours(config.quietHours, new Date(this.now()));
+    if (scriptKey) {
+      const existing = this.data.posts.find(post => post.scriptKey === scriptKey);
+      if (existing) return { status: 200, id: existing.postId };
+      if (!config.enabled) return { status: 403, error: 'system bot is off' };
+      const limit = this.limit({ key: `script:${scriptKey}`, involve });
+      if (limit.action !== 'post') return { status: 429, error: limit.reason };
+      push = limit.push;
+    }
+    const buttons = choices.map((label, index) => ({ id: `a${index + 1}`, label, do: 'answer' }));
+    const postId = await this.postOne({ name: config.name, involve, message, ...(details ? { details } : {}), chatContext, cardId: null, cardTitle: null, proposal: null, choices: buttons, actions: [], push, runId: null, reason: null });
+    const key = `script:${scriptKey || postId}`;
+    this.data.posts.push({ at: this.now(), key, postId, involve, external: true, ...(scriptKey ? { scriptKey } : {}) });
+    this.#log({ key, title: clip(message, 80), outcome: 'posted', involve, postId, message, reason: 'a question from a script', ...(!push ? { quiet: true } : {}) });
     this.save();
-    return postId;
+    return { status: 201, id: postId };
+  }
+
+  scriptResult(id) {
+    const post = this.post(id);
+    if (!post?.scriptKey) return null;
+    let answer = null;
+    if (post.answer?.choice) answer = { choice: post.answer.choice };
+    else if (post.answer?.answer === 'no') answer = { rejected: true };
+    else if (post.closed === 'replied') answer = { replied: true };
+    return { id, key: post.scriptKey, answer };
   }
 
   // ---------- posts the daily budget held back (0.12.1) ----------
@@ -988,11 +1008,11 @@ export class SystemBot {
    * How the user answered a post ('yes' for an action or yes, 'no', 'later', 'undone'): exported with feedback() so
    * the learning loop can read an answer as an implicit rating. The last answer wins (later, then yes → yes).
    */
-  recordAnswer(postId, answer) {
+  recordAnswer(postId, answer, choice = null) {
     if (!ANSWERS.includes(answer)) return false;
     const p = this.post(postId);
     if (!p) return false;
-    p.answer = { answer, at: this.now() };
+    p.answer = { answer, at: this.now(), ...(choice ? { choice } : {}) };
     this.save();
     return true;
   }

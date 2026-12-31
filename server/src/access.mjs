@@ -123,6 +123,7 @@ export const ROUTES = [
   ['PUT', '/api/system-bot/rules', 'ace.manage'],
   ['DELETE', '/api/system-bot/rules/:x', 'ace.manage'],
   ['POST', '/api/system-bot/posts', 'ace.manage'],
+  ['GET', '/api/system-bot/posts/:x', 'ace.manage'],
   ['POST', '/api/system-bot/posts/:card/:x', 'board.view', 'see'], // by what the button does, in the route
   ['POST', '/api/system-bot/posts/:card/:x/:x', 'board.view', 'see'],
   ['POST', '/api/system-bot/pending/:x', 'ace.manage'],

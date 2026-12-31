@@ -1518,6 +1518,8 @@ export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 
     if (suggestion) {
       if (choice === 'later') toast(t('Kommt in drei Tagen wieder'))
       else if (choice === 'no') toast(suggestion.kind === 'intro' ? t('Vorschläge ausgeschaltet') : t('Abgelehnt, {name} schlägt das nicht noch einmal vor', { name: item.bot!.name }))
+    } else if (item?.bot?.choices?.[0]?.do === 'answer' && (choice === 'act' || choice === 'no')) {
+      toast(choice === 'no' ? t('Abgelehnt, {name} schlägt das nicht noch einmal vor', { name: item.bot.name }) : t('Beantwortet'))
     } else if (choice === 'later') toast(t('Kommt in 3 Stunden wieder'))
     // Answered and nothing else open: the backend archived the post, the toast brings it back.
     else if (item?.archivedAt && choice !== 'restore') {
