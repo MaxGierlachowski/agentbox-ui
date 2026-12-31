@@ -9,10 +9,17 @@ every platform (iOS, Android, the browser, the desktop app); platform difference
 Switch on **Car mode** under Settings → General → Appearance. It stays on for this browser
 across accounts. Drivers should interact only while parked. The app does not check vehicle state.
 
+**Text size in chats** has seven steps. Car mode starts at 20 points. Switching modes
+keeps your step relative to the default. For example, one step up gives you 21 points
+in Car mode and 16 in a desktop browser with a mouse.
+
 Pick a column to see its cards. The menu on a card includes Move, Snooze and Archive.
 Open More in the header for other tabs, projects and filters. In New chat, tap Dictate, stop,
 review the message and tap Send. More holds the model, label and draft switch. If transcription
 fails, retry it, discard the recording or explicitly send it as audio.
+
+Chats with other boxes accept text only. Their questions appear in the inbox alongside
+approvals. After answering, tap **Next request** to show the next one.
 
 ### Read aloud
 
