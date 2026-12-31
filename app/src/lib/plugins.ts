@@ -2,7 +2,7 @@
 // flow of external actions. The app renders views with its own components (components/plugins/); no
 // plugin code runs here. Views are cached like the board, so a plugin tab opens with the last state.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Blocks, BookOpen, Bookmark, Bot, Bug, Calendar, CheckSquare, FileText, Folder, GitBranch, Globe, Inbox, ListTodo, Mail, Puzzle, Rss, Star, type LucideIcon } from 'lucide-react-native'
+import { Blocks, BookOpen, Bookmark, Bot, Bug, Calendar, CheckSquare, FileText, Folder, GitBranch, Globe, Inbox, KeyRound, ListTodo, Mail, Puzzle, Rss, Star, type LucideIcon } from 'lucide-react-native'
 import { VIEW_VERSION, isSettingHostCap, type ActionResult, type Approval, type BoardView, type ButtonDef, type DetailView, type OAuthStart, type PluginCapability, type PluginInfo, type PluginInstallRequest, type PluginLogEntry, type PluginStaged, type PluginUpdate, type PluginSectionView, type SectionActionResult, scopeNames } from '@shared/plugins'
 export { scopeNames, whenHolds } from '@shared/plugins'
 import { api, ApiError } from './connection'
@@ -13,12 +13,15 @@ import { lang, t } from './i18n'
 /** Icons a manifest may name (lucide); anything else is a puzzle piece. */
 const ICONS: Record<string, LucideIcon> = {
   puzzle: Puzzle, mail: Mail, inbox: Inbox, calendar: Calendar, 'list-todo': ListTodo, 'check-square': CheckSquare,
-  'file-text': FileText, folder: Folder, globe: Globe, star: Star, rss: Rss, 'git-branch': GitBranch, bug: Bug, 'book-open': BookOpen, blocks: Blocks, bookmark: Bookmark, bot: Bot,
+  'file-text': FileText, folder: Folder, globe: Globe, star: Star, rss: Rss, 'git-branch': GitBranch, bug: Bug, 'book-open': BookOpen, blocks: Blocks, bookmark: Bookmark, bot: Bot, 'key-round': KeyRound,
 }
 export const pluginIcon = (name?: string | null): LucideIcon => (name && ICONS[name]) || Puzzle
 
 /** What a capability means, for the consent dialog; `oauth`: the provider and scopes of the plugin's oauth block. */
-export function capabilityLabel(c: PluginCapability, oauth?: { provider: string; scopes: string[] } | null, p?: { hosts?: Record<string, string | null>; settings?: { key: string; label: string }[] } | null) {
+export function capabilityLabel(c: PluginCapability, oauth?: { provider: string; scopes: string[] } | null, p?: { id?: string; hosts?: Record<string, string | null>; settings?: { key: string; label: string }[] } | null) {
+  // What the same host capability does for a bundled plugin that uses it differently (Proton Pass, ADR 0058).
+  const own = p?.id ? OWN_CAPS[p.id]?.[c] : undefined
+  if (own) return t(own)
   if (c.startsWith('hermes.rpc:')) return t('die Agent-Erweiterung „{id}“ aufrufen', { id: c.slice('hermes.rpc:'.length) })
   // net:setting:<key> (ADR 0029): the concrete host the setting names now, never just the key.
   if (isSettingHostCap(c)) {
@@ -44,10 +47,21 @@ export function capabilityLabel(c: PluginCapability, oauth?: { provider: string;
   } as Record<string, string>)[c] || c)
 }
 
+const OWN_CAPS: Record<string, Record<string, string>> = {
+  'proton-pass': {
+    'host.hermes': 'den gewählten Profilen Werkzeuge und einen Skill für den Tresor geben (nie Ace selbst); beim Ausschalten wird genau das wieder entfernt',
+    'host.library': 'nur wenn du es einschaltest: dieselben Werkzeuge in die Konten deiner Coding Agents (Claude Code, Codex) schreiben',
+  },
+}
+
 /** Bundled plugins in plain words; the manifest's own text is for "Details". */
 const PLAIN: Record<string, string> = {
   paseo: 'Zeigt deine Coding Agents neben den Chats, sagt dir, wenn sie fertig sind, und lässt dich ihre Fragen beantworten.',
+  'proton-pass': 'Gibt deinen Agents Logins aus einem Proton-Pass-Tresor: suchen, neue Konten mit erzeugten Passwörtern speichern und Logins in den Browser eintragen, ohne sie zu sehen. Jeder Zugriff steht mit Begründung im Verlauf.',
 }
+
+/** A refusal of an owner-only plugin (ADR 0058) in the app's words; anything else as the backend said it. */
+const refusal = (err: unknown) => (err instanceof ApiError && err.code === 'owner_only' ? t('Nur wer die Box besitzt, kann das verbinden und ändern.') : err instanceof Error ? err.message : String(err))
 export const pluginDescription = (p: PluginInfo) => (PLAIN[p.id] ? t(PLAIN[p.id]) : p.description)
 
 const enc = encodeURIComponent
@@ -189,7 +203,7 @@ export async function updatePlugin(id: string, body: PluginUpdate): Promise<Plug
     putPlugin(p)
     return p
   } catch (err) {
-    toast(err instanceof Error ? err.message : String(err), 'error')
+    toast(refusal(err), 'error')
     if (err instanceof ApiError) loadPlugins()
     return null
   }
@@ -197,7 +211,7 @@ export async function updatePlugin(id: string, body: PluginUpdate): Promise<Plug
 
 // ---------- install, remove, reload, logs (Settings → Plugins) ----------
 
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
+const message = refusal
 
 /** Step 1 of an install: the backend unpacks and checks the ZIP (or downloads the URL); nothing runs yet. Throws with the backend's message. */
 export const stagePlugin = (req: PluginInstallRequest) => api<PluginStaged>('/api/plugins/install', { method: 'POST', json: req, timeoutMs: 120_000 })
