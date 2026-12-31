@@ -26,6 +26,8 @@ use tokio::{
 
 uniffi::setup_scaffolding!();
 
+mod handover;
+
 static RUNTIME: LazyLock<tokio::runtime::Runtime> = LazyLock::new(|| {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)

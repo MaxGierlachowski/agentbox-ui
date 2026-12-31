@@ -35,6 +35,19 @@
   <string name="nothing_selected">Start the briefing or pick a chat first.</string>
 
   <!-- Settings activity (parked) -->
+  <!-- Pairing by QR code (ADR 0057) -->
+  <string name="qr_title">Connect with your phone</string>
+  <string name="qr_steps">1. Scan this code with your phone\'s camera or the Agentbox app.\n2. Choose your Agentbox there and tap Pair.\nThe car then signs in by itself.</string>
+  <string name="qr_changes">For your safety the code changes every few minutes.</string>
+  <string name="qr_other">Other ways to sign in</string>
+  <string name="qr_loading">Making the code…</string>
+  <string name="qr_offline_short">No connection</string>
+  <string name="qr_offline">The car is offline. The code appears as soon as it has a connection.</string>
+  <string name="qr_pairing">Signing in…</string>
+  <string name="qr_pairing_box">Signing in to %1$s…</string>
+  <string name="qr_pairing_wait">One moment…</string>
+  <string name="qr_failed">That did not work. Scan the new code with your phone again.</string>
+
   <string name="signin_title">Sign in to your Agentbox</string>
   <string name="signin_login">Email or username</string>
   <string name="signin_password">Password</string>

@@ -39,6 +39,7 @@ import { CardPeopleHost } from '@/components/people/CardPeople'
 import { SuggestionSetupHost } from '@/components/chat/SuggestionPost'
 import { ErrorView } from '@/components/ErrorBoundary'
 import { BoxLinkHost } from '@/components/settings/boxes/BoxLinkHost'
+import { CarLinkHost } from '@/components/CarLinkHost'
 import { DeviceQuestion } from '@/components/signin/DeviceQuestion'
 import { AnalyticsConsent } from '@/components/AnalyticsConsent'
 import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
@@ -170,6 +171,7 @@ export default function RootLayout() {
               <WriteRequestHost />
               <DeviceQuestion />
               <BoxLinkHost />
+              <CarLinkHost />
               <Toast />
               <NewVersionHint />
               <BackendVersionHint />

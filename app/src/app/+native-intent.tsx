@@ -4,16 +4,19 @@
 //   https://<ui host>/…/#box=…&at=…&key=…       → /, the link of another box stays in memory (BoxLinkHost)
 //   …one of a kind this version does not know   → /pair, which says so
 //   https://<ui host>/#server=<host>             → sign in there
+//   https://<ui host>/…/car/#car=…&s=…, <scheme>://car?car=…&s=…  (a car's QR code, ADR 0057) → /car, held in memory
 //   <scheme>://pair?iroh=…                      → handled by the /pair route itself
 //   <scheme>://demo[?tab=inbox&thread=<id>]      → the demo mode (demo.tsx)
 //   expo-share-intent's hermesui://dataUrl=…    → / (the root layout reads the share intent)
 import { parsePairingLink } from '@shared/pairing'
 import { holdBoxLink } from '@/lib/box-link'
+import { holdCarLink } from '@/lib/car-hold'
 import { holdInvitation } from '@/lib/join'
 
 export function redirectSystemPath({ path }: { path: string; initial: boolean }) {
   try {
     if (holdInvitation(path)) return '/join'
+    if (holdCarLink(path)) return '/car'
     if (holdBoxLink(path)) return '/'
     if (parsePairingLink(path)?.unknown) return '/pair?unknown=1'
     const server = path.match(/^https:[^#]*#server=([^&]+)/)?.[1]

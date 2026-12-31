@@ -6,7 +6,7 @@
 //   - the accounts: every gateway it is paired with (accounts.ts), the one above is the open one,
 //   - this device's iroh secret key, so its endpoint id (what the gateway allow-lists) never changes.
 import * as SecureStore from 'expo-secure-store'
-import { IrohBackend, IrohError } from 'expo-iroh'
+import { canHandOver, handOver, IrohBackend, IrohError } from 'expo-iroh'
 import { Platform } from 'react-native'
 import type { Backend } from './connection'
 import type { Account } from './accounts'
@@ -81,6 +81,9 @@ export async function openTransport(target: Target, timeoutMs: number): Promise<
 }
 
 export const closeTransport = () => IrohBackend.close()
+/** One message to a car that shows its QR code (ADR 0057); null: this build cannot (an app from before it). */
+export const canReachCar = canHandOver
+export const handOverToCar = (car: { endpointId: string; relayUrl?: string }, message: string, timeoutMs: number) => handOver(car, message, timeoutMs)
 export const isTransportError = (e: unknown) => e instanceof IrohError
 export const deviceName = () => nativeDeviceName(Platform.OS, { isPad: Platform.OS === 'ios' && Platform.isPad, model: Platform.OS === 'android' ? (Platform.constants as { Model?: string }).Model : '' })
 
