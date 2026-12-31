@@ -31,7 +31,7 @@ export const PROGRAMS: Record<string, string> = {
   'Datei zum Herunterladen': 'Download',
   'Installationsskript': 'Install script',
   'Nicht festgelegt': 'Not pinned',
-  'Agentbox prüft nur, ob das Skript noch genau dieses ist, nicht was es herunterlädt. Es läuft als derselbe Benutzer wie Ace und deine Agents und könnte ihre Dateien lesen oder ändern, aber nicht die ganze Agentbox.': 'Agentbox checks only that the script is still exactly this one, not what it downloads. It runs as the same user as Ace and your agents and could read or change their files, but not the whole Agentbox.',
+  'Agentbox prüft nur, ob das Skript noch genau dieses ist, nicht was es herunterlädt. Es läuft als derselbe Benutzer wie Ace und deine Agents und könnte ihre Dateien, Anmeldungen und Schlüssel lesen oder ändern. Root Rechte bekommt es nicht.': 'Agentbox checks only that the script is still exactly this one, not what it downloads. It runs as the same user as Ace and your agents and could read or change their files, logins and keys. It gets no root rights.',
   'Agentbox installiert genau die Datei mit dieser Prüfsumme. Das Programm läuft als derselbe Benutzer wie Ace und deine Agents.': 'Agentbox installs exactly the file with this checksum. The program runs as the same user as Ace and your agents.',
   'Bevor du zustimmst': 'Before you agree',
   'So rufen Ace und deine Agents das Programm auf. Agentbox hat ihn geraten. Steht in der Anleitung ein anderer, trag ihn hier ein.': 'This is how Ace and your agents call the program. Agentbox guessed it. If the instructions name another one, enter it here.',

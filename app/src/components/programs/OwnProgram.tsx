@@ -63,7 +63,7 @@ export function OwnProgram({ anySource, onClose, onAdd }: { anySource: boolean; 
         </View>
         {found.pinned === false ? (
           <Notice tone="warning" icon={TriangleAlert} title={t('Nicht festgelegt')} testID="own-program-unpinned">
-            <Text className="text-sm">{t('Agentbox prüft nur, ob das Skript noch genau dieses ist, nicht was es herunterlädt. Es läuft als derselbe Benutzer wie Ace und deine Agents und könnte ihre Dateien lesen oder ändern, aber nicht die ganze Agentbox.')}</Text>
+            <Text className="text-sm">{t('Agentbox prüft nur, ob das Skript noch genau dieses ist, nicht was es herunterlädt. Es läuft als derselbe Benutzer wie Ace und deine Agents und könnte ihre Dateien, Anmeldungen und Schlüssel lesen oder ändern. Root Rechte bekommt es nicht.')}</Text>
           </Notice>
         ) : found.source === 'download' ? (
           <Notice tone="warning" icon={TriangleAlert} title={t('Bevor du zustimmst')} testID="own-program-download">
