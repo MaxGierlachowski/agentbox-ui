@@ -1,6 +1,6 @@
 # 0055 – Connected boxes: questions between two boxes
 
-- Status: accepted, switched off until it is checked
+- Status: accepted
 - Date: 2026-12-30
 
 ## Context

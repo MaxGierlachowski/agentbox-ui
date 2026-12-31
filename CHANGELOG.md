@@ -5,6 +5,18 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.37.0 – 2026-12-31
+
+**Backend changed.** Needs agentbox v0.1.0-rc.21, which switches connected boxes on; on an older box everything stays as it is.
+
+- **Connected boxes.** Settings → Connected boxes connects this box with the one of somebody else by a link, and both sides
+  compare six digits. A question to the other box is asked in the chat or by Ace, and its answer comes back there. A
+  question that comes in stands in the inbox: Ace suggests an answer, a person sends, changes or declines it. The other box
+  sees only what was sent, never the suggestion or a private note. Only owner and admin connect boxes. Ace does not answer
+  alone yet. Needs an Agentbox with members that has connected boxes switched on
+  ([ADR 0055](docs/decisions/0055-connected-boxes.md)).
+- **Fixed:** on a box with several people, a card without a title of its own no longer shows an internal note as its title.
+
 ## 0.36.0 – 2026-12-31
 
 **Backend changed.** Several people on one box need the Agentbox version with a team; without one everything stays as it is. The subscription limits also need the
