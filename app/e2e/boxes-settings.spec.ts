@@ -132,6 +132,8 @@ test('its name here, whose it is and who is in charge', async ({ page }) => {
 test('disconnecting asks first and leaves the connection to look at', async ({ page }) => {
   await open(page, 'connected')
   await page.getByTestId('box-demo-box').click()
+  // The released facts load above the disconnect button and move it down.
+  await expect(page.getByTestId('box-released')).toBeVisible()
   await page.getByTestId('box-end').click()
   await expect(page.getByTestId('box-end-dialog')).toContainText('Von CFO box trennen?')
   await page.keyboard.press('Escape')
