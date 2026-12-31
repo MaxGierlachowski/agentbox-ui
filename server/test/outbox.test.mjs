@@ -57,6 +57,44 @@ test('merged queued prompts take over every entry they contain', () => {
   assert.equal(ob.forSession('s').length, 0);
 });
 
+const skillTurn = (words) => `[IMPORTANT: The user has invoked the "wrap-up" skill, indicating they want you to follow its instructions.]\n\nStep one.${words && `\n\nThe user has provided the following instruction alongside the skill invocation: ${words}`}`;
+const planTurn = (words) => `Plan it, do not build it.\n\n${words}`;
+const command = (ob, typed, sent, status = 'waiting') => ob.update(waiting(ob, 's', sent, { typed, expanded: sent.length }).id, { status });
+
+// What the shorter command became is the beginning of what the longer one became.
+for (const [name, short, long] of [
+  ['a skill without and with words', ['/wrap-up', skillTurn('')], ['/wrap-up now', skillTurn('now')]],
+  ['a skill with fewer and more words', ['/wrap-up now', skillTurn('now')], ['/wrap-up now please', skillTurn('now please')]],
+  ['a command with fewer and more words', ['/plan a shed', planTurn('a shed')], ['/plan a shed in red', planTurn('a shed in red')]],
+  ['a command with another paragraph', ['/plan a shed', planTurn('a shed')], ['/plan a shed\n\nin red', planTurn('a shed\n\nin red')]],
+]) {
+  test(`overlapping commands, ${name}: a row belongs to the one that was sent`, () => {
+    for (const status of ['failed', 'lost', 'waiting']) {
+      for (const shortFirst of [true, false]) {
+        const ob = new Outbox(fakeBoard());
+        const delivered = [];
+        ob.onDelivered = (e, row) => delivered.push([e.typed, row.id]);
+        if (!shortFirst) command(ob, ...long);
+        const shorter = command(ob, ...short, status);
+        if (shortFirst) command(ob, ...long);
+        ob.reconcile('s', [{ id: 12, content: long[1] }], [], true);
+        assert.deepEqual(delivered, [[long[0], 12]], `${status}, ${shortFirst ? 'shorter' : 'longer'} first`);
+        assert.deepEqual(ob.forSession('s').map((e) => [e.id, e.status]), [[shorter.id, status]]);
+      }
+    }
+  });
+
+  test(`overlapping commands, ${name}: both in one turn`, () => {
+    for (const order of [[short, long], [long, short]]) {
+      const ob = new Outbox(fakeBoard());
+      for (const entry of order) command(ob, ...entry);
+      waiting(ob, 's', 'and tell me');
+      ob.reconcile('s', [{ id: 12, content: [...order.map(([, sent]) => sent), 'and tell me'].join('\n\n') }], [], false);
+      assert.deepEqual(ob.forSession('s'), []);
+    }
+  });
+}
+
 test('a steer row (wrapped by Hermes) matches the plain text', () => {
   const ob = new Outbox(fakeBoard());
   waiting(ob, 's', 'Stopp, nimm Z');
