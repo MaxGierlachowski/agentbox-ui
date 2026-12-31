@@ -7,19 +7,36 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-**Backend changed.** An older backend has no menu; what is typed goes out as before.
+**Backend changed.** Needs the next agentbox release (`ai/setConnectionTrust`); on an older box the switch is not shown.
 
-- **Skills and commands behind "/".** Typing `/` in a chat lists the skills and commands this chat can run, each with a
-  short description, and filters while you type. A picked entry takes further words (`/wrap-up only the open tasks`) and
-  runs in that chat. Skills in the folder `shortcuts` come first. What a command only answers (`/status`, `/usage`)
-  stands above the message field. Needs the right to manage Ace on a box with several people.
-- **Fixed:** a message that started a skill shows the command as it was typed, no longer parts of the skill's text.
-- **Proton Pass for agents.** A new plugin (off until the owner switches it on) connects a Proton Pass vault with an
+- **Private connections without asking.** Under Skills & MCPs → MCP servers the owner can switch *Ohne Rückfrage* on for one
+  private claude.ai connection. The coding agents then use it without asking first, also to change or delete something
+  there; every other connection, and any added later, still asks. It counts at once, also for agents already running.
+- **Proton Pass for agents.** A new plugin, switched off until the owner switches it on, connects a Proton Pass vault with an
   access token. Agents search it, save new accounts with generated passwords, change passwords and type logins and
   one-time codes into the shared browser without seeing them, only on the login's exact website. Reading a secret in
   plain text is a separate switch, off by default. Every use is in Settings → Proton Pass with the agent's reason.
   The default profile gets the tools; other profiles and the coding agents only when chosen. Only the owner of the
   box can connect it. Best with a vault of its own for agents ([ADR 0058](docs/decisions/0058-proton-pass-plugin.md)).
+
+## 0.38.0 – 2026-12-31
+
+**Backend changed.** An older backend has no menu; what is typed goes out as before. Ace's two models need this backend too,
+and on a box agentbox v0.1.0-rc.22, which no longer overwrites the model in the background.
+
+- **Cards from Paseo workspaces.** An existing Paseo workspace can be turned into a linked card draft.
+- **Choices from scripts.** A script can offer up to three answers on a post of Ace and read the decision.
+- **Skills and commands behind "/".** Typing `/` in a chat lists the skills and commands this chat can run, each with a
+  short description, and filters while you type. A picked entry takes further words (`/wrap-up only the open tasks`) and
+  runs in that chat. Skills in the folder `shortcuts` come first. What a command only answers (`/status`, `/usage`)
+  stands above the message field. Needs the right to manage Ace on a box with several people.
+- **Two models for Ace.** On a box his chats and his work in the background each have their own model again (e.g. Opus in
+  chats, Sonnet in the background): Settings → Ace and Settings → Agents set each on its own, and changing one never changes
+  the other. Replaces *One model for Ace* from 0.34.0.
+- **Fixed:** a message that started a skill shows the command as it was typed, no longer parts of the skill's text.
+- **Artifacts on a phone:** the "Delivered / All files" switch no longer collapses under the list.
+- **Fixed:** on a phone, Settings → Ace → Datenquellen no longer runs off the right edge: the choice *Aus | Nur lesen* moves
+  below the buttons when they do not fit. Long labels of such choices take two lines instead of overflowing.
 
 ## 0.37.0 – 2026-12-31
 

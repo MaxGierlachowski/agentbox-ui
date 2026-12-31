@@ -50,6 +50,41 @@ test.describe('K1, AI account', () => {
     await expect(rows).toHaveCount(0)
   })
 
+  test('the owner lets the agents use one connection without asking, and takes it back', async ({ page }) => {
+    await open(page, 'ai')
+    await page.getByTestId('tab-library').click()
+    await page.getByTestId('segment-mcps').click()
+    const rows = page.getByTestId('private-connection')
+    await expect(rows).toHaveCount(3)
+    const note = page.getByTestId('private-trust-note')
+    await expect(note).toContainText('auch wenn sie dort etwas ändern oder löschen')
+    const switches = page.getByTestId('private-trust-switch')
+    await expect(switches).toHaveCount(3)
+    for (const s of await switches.all()) await expect(s).not.toBeChecked()
+    const gmail = page.getByRole('switch', { name: 'Gmail ohne Rückfrage benutzen' })
+    await gmail.click()
+    await expect(gmail).toBeChecked()
+    await expect(page.getByRole('switch', { name: 'Notion ohne Rückfrage benutzen' })).not.toBeChecked()
+    await shot(page, 'library-private-connection-trusted')
+    // Read again from the box, it stays.
+    await page.getByTestId('segment-skills').click()
+    await page.getByTestId('segment-mcps').click()
+    await expect(page.getByRole('switch', { name: 'Gmail ohne Rückfrage benutzen' })).toBeChecked()
+    await page.getByRole('switch', { name: 'Gmail ohne Rückfrage benutzen' }).click()
+    await expect(page.getByRole('switch', { name: 'Gmail ohne Rückfrage benutzen' })).not.toBeChecked()
+  })
+
+  test('no trust switch on a box from before it, nor for somebody who is not the owner', async ({ page }) => {
+    for (const setup of ['&setup=notrust', '&team=1&as=admin']) {
+      await open(page, 'ai', setup)
+      await page.getByTestId('tab-library').click()
+      await page.getByTestId('segment-mcps').click()
+      await expect(page.getByTestId('private-connection')).toHaveCount(3)
+      await expect(page.getByTestId('private-trust-switch')).toHaveCount(0)
+      await expect(page.getByTestId('private-trust-note')).toHaveCount(0)
+    }
+  })
+
   test('add a second account, make it the default, disconnect it', async ({ page }) => {
     const said = dialogs(page)
     await open(page, 'ai')

@@ -16,6 +16,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.38.0', date: '2026-12-31',
+    added: [
+      ['Tippe / im Chat: Du siehst die Skills und Befehle dieses Chats und startest sie direkt.', 'Type / in a chat to see its skills and commands and run them right there.'],
+      ['Aus einem Paseo-Workspace lässt sich eine Karte in Agentbox anlegen.', 'You can create an Agentbox card from a Paseo workspace.'],
+    ],
+    settings: [
+      ['Einstellungen → Ace: eigenes Modell für Chats und für den Hintergrund.', 'Settings → Ace: one model for chats and another for the background.'],
+    ],
+    fixed: [
+      ['Die Datenquellen von Ace werden am Handy nicht mehr rechts abgeschnitten.', "Ace's data sources are no longer cut off on the right on a phone."],
+    ],
+  },
+  {
     version: '0.37.0', date: '2026-12-31',
     added: [
       ['Verbinde deine Agentbox mit der von jemand anderem. Ihr stellt euch gegenseitig Fragen, die Antwort kommt in den Chat.', 'Connect your Agentbox with somebody else\'s. You ask each other questions, and the answer comes into the chat.'],

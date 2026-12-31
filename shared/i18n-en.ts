@@ -1604,7 +1604,6 @@ export const EN: Record<string, string> = {
   'Setzen': 'Set',
   'zuletzt aktiv {when}': 'last active {when}',
   'noch keine Sitzung': 'no session yet',
-  'Dasselbe Modell wie unter {name}': 'The same model as in {name}',
   'kein Modell gesetzt': 'no model set',
   'Eigene Modell-ID …': 'Custom model ID …',
   'Ältere Modelle …': 'Older models …',
