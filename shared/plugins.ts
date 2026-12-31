@@ -176,6 +176,8 @@ export type PluginInfo = {
   checks?: PluginCheck[]
   /** The manifest's consentNote: what switching it on changes beyond the capabilities (consent dialog). */
   consentNote?: string
+  /** Only the box's owner changes its settings and switches it on (ADR 0058); others get 409 `owner_only`. */
+  ownerOnly?: boolean
   /** Bundled plugins with a host part: Settings sections of their own while running (ADR 0041), e.g. "Paseo". */
   sections?: PluginSectionMeta[]
 }
