@@ -271,12 +271,12 @@ export class HermesGateway extends EventEmitter {
 
   // While a gateway turn runs in this session, Hermes forwards the prompt to the owner's FIFO
   // (session_admissions, answer { status: 'queued', admission_id }): it runs as the next turn.
-  async submit(id, { text, attachments = [], voice = false, titlePreview = '' }) {
+  async submit(id, { text, attachments = [], voice = false, titlePreview = '', submissionId = randomUUID() }) {
     if (!this.subscribed.has(id)) await this.resume(id);
     return this.call('prompt.submit', {
       session_id: id,
       text,
-      submission_id: randomUUID(),
+      submission_id: submissionId, // Hermes writes it to the transcript row (outbox.mjs)
       ...(attachments.length ? { attachments } : {}),
       ...(voice ? { voice_turn: true } : {}),
       ...(titlePreview ? { title_preview: titlePreview } : {}), // what the chat's title is made from

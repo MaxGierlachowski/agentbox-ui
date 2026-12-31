@@ -41,6 +41,7 @@ export const ROUTES = [
   ['PUT', '/api/sessions/:card/label', 'board.view', 'change'],
   ['POST', '/api/sessions/:card/interrupt', 'board.view', 'change'],
   ['POST', '/api/sessions/:card/respond', 'approvals.answer', 'answer'],
+  ['GET', '/api/sessions/:card/commands', 'ace.manage', 'see'], // what isCommand (below) lets through
   ['GET', '/api/sessions/:card/agents', 'board.view', 'see'],
   ['POST', '/api/sessions/:card/agents', 'cards.all', 'change'],
   ['DELETE', '/api/sessions/:card/agents/:x', 'board.view', 'change'],
@@ -61,6 +62,8 @@ export const ROUTES = [
   ['GET', '/api/transcribe', { any: ['cards.create', 'cards.write'] }],
   ['POST', '/api/transcribe', { any: ['cards.create', 'cards.write'] }],
   ['GET', '/api/models', { any: ['cards.create', 'ai.manage', 'ace.manage'] }],
+  ['GET', '/api/agent-workspaces', { all: ['cards.create', 'cards.all'] }, 'change'],
+  ['POST', '/api/agent-workspaces', { all: ['cards.create', 'cards.all'] }, 'change'],
   ['GET', '/api/agents', 'cards.all', 'change'], // agents outside every chat
   ['GET', '/api/agents/:agent/timeline', 'board.view', 'see'],
   ['POST', '/api/agents/:agent/permissions/:x', 'approvals.answer', 'answer'],
@@ -126,6 +129,7 @@ export const ROUTES = [
   ['PUT', '/api/system-bot/rules', 'ace.manage'],
   ['DELETE', '/api/system-bot/rules/:x', 'ace.manage'],
   ['POST', '/api/system-bot/posts', 'ace.manage'],
+  ['GET', '/api/system-bot/posts/:x', 'ace.manage'],
   ['POST', '/api/system-bot/posts/:card/:x', 'board.view', 'see'], // by what the button does, in the route
   ['POST', '/api/system-bot/posts/:card/:x/:x', 'board.view', 'see'],
   ['POST', '/api/system-bot/pending/:x', 'ace.manage'],
@@ -263,7 +267,7 @@ export function verdict(who, route, placeOf) {
 
 // A slash command changes Ace himself (/model, /reload-mcp, /yolo, skills), so it needs ace.manage. A path ("/home/me/x
 // is broken") is none.
-export const isCommand = (text) => /^\s*\/[a-z][\w:.-]*(\s|$)/i.test(String(text ?? ''));
+export const isCommand = (text) => /^\s*\/[\p{L}\p{N}][\p{L}\p{N}\p{M}_:.-]*(\s|$)/u.test(String(text ?? ''));
 
 // ---------- live events: who gets which. `id`: people who see the card; `own`: built per person in server.mjs ----------
 export const EVENTS = {

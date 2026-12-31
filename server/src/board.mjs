@@ -21,7 +21,9 @@ export class Board {
     this.data.drafts ||= {}; // draftId -> { id, title, text, images, audio, test, createdAt }
     this.data.started ||= {}; // draftId -> { id: sessionId, at }: drafts that were started (plugins find their chat)
     this.data.media ||= {}; // sessionId -> [{ afterMsgId, kind, url }]
+    this.data.typed ||= {}; // sessionId -> { submission id: [what a command became, as typed] }, where the row does not say it
     this.data.created ||= {}; // sessionId -> createdAt (sessions started from the board)
+    this.data.workspaces ||= {}; // card id -> { provider, id, title, project }
     this.data.attached ||= {}; // sessionId -> { agentId: { at } }: agents attached by hand (src/agent-links.mjs)
     this.data.detached ||= {}; // sessionId -> { agentId: { at } }: agents taken off a card by hand
     this.data.archived ||= {}; // sessionId -> { at, msgId }: archived cards (ADR 0028), kept by archive.mjs

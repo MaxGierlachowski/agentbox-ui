@@ -2,7 +2,7 @@ import { ReadAloud } from './ReadAloud'
 import { memo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { showAgents } from '@/lib/nav'
-import { AlertTriangle, Archive, Bell, Bot, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, MessagesSquare, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, Zap, type LucideIcon } from 'lucide-react-native'
+import { AlertTriangle, Archive, Bell, Bot, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, MessagesSquare, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, X, Zap, type LucideIcon } from 'lucide-react-native'
 import type { AgentChip, AgentNotice, Attachment, BoxNotice, ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { Text } from '@/components/ui/text'
@@ -219,11 +219,12 @@ function ContextNote({ text }: { text: string }) {
   )
 }
 
-function Resend({ sessionId, id }: { sessionId: string; id: string }) {
+/** Sends the message again. A command only goes away: it may have run, and must not run twice. */
+function Resend({ sessionId, id, command }: { sessionId: string; id: string; command?: boolean }) {
   if (!useCan('cards.write')) return null
   return (
-    <Pressable accessibilityRole="button" onPress={() => retryOutbox(sessionId, id)} className="h-9 flex-row items-center gap-1 rounded-md border border-border px-3">
-      <Icon as={RotateCcw} size={12} /><Text className="text-xs">{t('Erneut senden')}</Text>
+    <Pressable accessibilityRole="button" onPress={() => retryOutbox(sessionId, id, !command)} className="h-9 flex-row items-center gap-1 rounded-md border border-border px-3">
+      <Icon as={command ? X : RotateCcw} size={12} /><Text className="text-xs">{command ? t('Verwerfen') : t('Erneut senden')}</Text>
     </Pressable>
   )
 }
@@ -269,7 +270,7 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
           <View className="mt-1 flex-row items-center gap-2">
             {bad && <Icon as={AlertTriangle} size={12} tone="destructive" />}
             <Text className={cn('text-meta', bad ? 'text-destructive' : 'text-muted-foreground')}>{t(outboxLabel(o))}</Text>
-            {bad && o.id && <Resend sessionId={sessionId} id={o.id} />}
+            {(bad || (o.command && o.status === 'unknown')) && o.id && <Resend sessionId={sessionId} id={o.id} command={o.command} />}
           </View>
         )}
         {!!reason && <Text className="mt-1 max-w-[85%] text-right text-meta text-muted-foreground" testID="outbox-reason">{t(reason)}</Text>}

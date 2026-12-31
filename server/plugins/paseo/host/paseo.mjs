@@ -41,7 +41,7 @@ const onPath = (bin) => (process.env.PATH || '').split(path.delimiter).some((d) 
  */
 export const backgroundCount = (a) => a?.backgroundTasks?.count ?? a?.backgroundWork?.runningCount ?? a?.backgroundWork?.count ?? 0;
 
-const same = (a, b) => a && b && a.status === b.status && a.title === b.title && a.archivedAt === b.archivedAt
+const same = (a, b) => a && b && a.workspaceId === b.workspaceId && a.status === b.status && a.title === b.title && a.archivedAt === b.archivedAt
   && a.requiresAttention === b.requiresAttention && a.attentionReason === b.attentionReason
   && (a.pendingPermissions || []).length === (b.pendingPermissions || []).length && !!a.lastError === !!b.lastError
   && backgroundCount(a) === backgroundCount(b);
@@ -78,6 +78,8 @@ export class Paseo extends EventEmitter {
     this.closed = true;
     for (const t of this.timers) clearTimeout(t);
     this.timers.clear();
+    this.unsubscribeAgents?.();
+    this.unsubscribeAgents = null;
     const mcp = this.mcp;
     const client = this.client;
     this.mcp = null;
@@ -94,20 +96,38 @@ export class Paseo extends EventEmitter {
     if (this.closed) return;
     const wantMcp = this.source !== 'daemon' && (this.mcpConfig.command || this.mcpConfig.url);
     if (wantMcp && await this.connectMcp()) {
-      this.connectDaemon({ subscribe: false }); // optional: transcripts + deep link
+      if (!this.daemonOk) this.connectDaemon({ subscribe: false }); // optional: transcripts + deep link
       return;
     }
     if (this.source === 'mcp') { this.later(15000, () => this.connect()); return; }
     await this.connectDaemon({ subscribe: true });
+    // The daemon can be ready before its HTTP plugin. Keep the fallback live while retrying.
+    if (wantMcp && this.mcpConfig.url && this.mode === 'daemon' && this.connected) {
+      const retry = async () => {
+        if (!await this.connectMcp()) this.later(15000, retry);
+      };
+      this.later(15000, retry);
+    }
   }
 
   async connectMcp() {
     try {
       const mcp = new McpSource(this.mcpConfig);
+      if (this.createWorkspaceCard && this.mcpConfig.url) {
+        mcp.createWorkspaceCard = (choice) => {
+          if (this.closed || this.mcp !== mcp || !mcp.connected) throw new Error('Agentbox disconnected');
+          this.createWorkspaceCard(choice);
+        };
+      }
       mcp.on('log', (m) => this.emit('log', m));
-      mcp.on('agents', (list) => this.applyActive(list));
+      let initial;
+      mcp.on('agents', (list) => {
+        if (this.mcp === mcp) this.applyActive(list);
+        else initial = list;
+      });
       mcp.on('closed', () => {
-        if (this.mode !== 'mcp' || this.closed) return;
+        if (this.mcp !== mcp || this.closed) return;
+        this.mcp = null;
         this.connected = false;
         this.emit('status', false);
         this.emit('log', 'paseo-mcp closed; reconnecting');
@@ -115,8 +135,11 @@ export class Paseo extends EventEmitter {
       });
       await mcp.connect();
       if (this.closed) { mcp.close(); return false; }
+      this.unsubscribeAgents?.();
+      this.unsubscribeAgents = null;
       this.mcp = mcp;
       this.mode = 'mcp';
+      if (initial) this.applyActive(initial);
       this.connected = true;
       this.emit('log', `paseo source: ${mcp.label}`);
       this.emit('status', true);
@@ -150,15 +173,31 @@ export class Paseo extends EventEmitter {
     try {
       // Loaded only here: Agentbox without the plugin never imports the Paseo client (an optional dependency).
       const { createPaseoClient } = await import('@getpaseo/client');
+      this.unsubscribeAgents?.();
+      this.unsubscribeAgents = null;
+      await this.client?.close();
+      if (this.closed) return;
       this.client = createPaseoClient({ url: this.url, clientId: 'hermes-ui', connectTimeoutMs: 8000, reconnect: { enabled: true }, logger: quiet });
       await this.client.connect();
       if (this.closed) { this.client?.close?.().catch?.(() => {}); return; }
       this.daemonOk = true;
+      // The public client exposes a snapshot, but no connection subscription.
+      const client = this.client;
+      const checkConnection = () => {
+        if (this.client !== client) return;
+        const available = client.getConnectionState().status === 'connected';
+        if (available !== this.daemonOk) {
+          this.daemonOk = available;
+          if (subscribe && this.mode === 'daemon') this.connected = available;
+          this.emit('status', this.connected);
+        }
+        this.later(1000, checkConnection);
+      };
       // Optional helper (mode 'mcp', transcripts + deep link only): connect() fires this without awaiting it,
       // so this resolves a moment after report() already ran on the stale pre-connect snapshot. Without this,
       // the UI keeps showing "daemon not reachable" forever even once the daemon is actually up.
-      if (!subscribe) { this.emit('status', this.connected); return; }
-      this.client.agents.subscribe((u) => {
+      if (!subscribe) { checkConnection(); this.emit('status', this.connected); return; }
+      this.unsubscribeAgents = this.client.agents.subscribe((u) => {
         const id = u?.agent?.id || u?.agentId;
         if (!id) return;
         if (u.kind === 'remove') {
@@ -169,16 +208,25 @@ export class Paseo extends EventEmitter {
         } else if (u.agent?.status) this.agents.set(id, u.agent);
         this.emit('agent', id);
       });
-      const res = await this.client.agents.list({ filter: { includeArchived: false }, subscribe: {} });
-      for (const e of res.entries) this.agents.set(e.agent.id, e.agent);
+      let cursor;
+      do {
+        const { entries, pageInfo } = await this.client.agents.list({
+          filter: { includeArchived: false }, page: { limit: 200, cursor }, ...(!cursor ? { subscribe: {} } : {}),
+        });
+        for (const { agent } of entries) this.agents.set(agent.id, agent);
+        cursor = pageInfo?.nextCursor;
+      } while (cursor);
+      if (this.closed) return;
       this.mode = 'daemon';
       this.connected = true;
+      this.later(1000, checkConnection);
       this.emit('log', `paseo source: daemon ${this.url}`);
       this.emit('status', true);
     } catch (err) {
       this.daemonOk = false;
       if (!subscribe) { this.lastError = err.message; this.emit('status', this.connected); return; } // only an optional helper in mcp mode
       this.connected = false;
+      this.emit('status', false);
       this.emit('log', `paseo connect failed: ${err.message}`);
       this.lastError = err.message;
       this.later(15000, () => this.connect());

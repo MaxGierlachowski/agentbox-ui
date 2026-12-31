@@ -92,7 +92,7 @@ test('own cards, other cards and cards of other projects', () => {
 });
 
 test('what is a command', () => {
-  for (const text of ['/model', ' /reload-mcp now', '/yolo\nand more', '/Skill']) assert.ok(isCommand(text), text);
+  for (const text of ['/model', ' /reload-mcp now', '/yolo\nand more', '/Skill', '/3d-design', '/übersetzen']) assert.ok(isCommand(text), text);
   for (const text of ['/home/me/x is broken', 'use /model', '/ 2', '', null]) assert.ok(!isCommand(text), String(text));
 });
 

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import { AppState } from 'react-native'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { DEFAULT_PROJECT, type AgentInfo, type MemoryChange, type MemoryView, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type Automation, type AutomationOp, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SpendMonth, type SubscriptionsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage, type UsageView } from '@shared/types'
+import { DEFAULT_PROJECT, type AgentInfo, type MemoryChange, type MemoryView, type AgentItem, type AgentModelChange, type AgentProfilesView, type ProfileBackup, type ProfileContents, type ProfileSoul, type ProfileUndo, type ProfileWrite, type AgentSourceInfo, type Automation, type AutomationOp, type BotSourceOverrides, type BotSourceTrust, type BotSourcesView, type Column, type CommandAnswer, type HermesSettings, type InboxItem, type KanbanActive, type Label, type LabelColor, type KanbanStats, type ModelOptions, type OpenItem, type OutgoingMessage, type Places, type QuickChat, type QuickProfile, type Routine, type Session, type SettingsView, type SlashCommand, type SpendMonth, type SubscriptionsView, type SystemBotStatus, type Tab as TabId, type ThreadMessage, type UsageView } from '@shared/types'
 import type { InboxBoxes } from '@shared/boxes'
 import { applyBoxes, getBoxes, putInbox, resetBoxes, subscribeBoxes } from './box-questions'
 import type { PluginInfo, PluginList } from '@shared/plugins'
@@ -69,6 +69,7 @@ type State = {
   tab: Tab
   column: Column
   openId: string | null
+  openedFromDraft: string | null
   messages: ThreadMessage[]
   loadingThread: boolean
   /** The open thread has messages older than the oldest one loaded (lib/thread-window.ts). */
@@ -76,6 +77,8 @@ type State = {
   loadingOlder: boolean
   /** A search hit to scroll to and mark in the open thread. */
   highlight: { id: string; msgId: number } | null
+  /** What the last slash command answered (components/thread/CommandAnswer.tsx). */
+  commandAnswer: (CommandAnswer & { sessionId: string }) | null
   streaming: { id: string; text: string } | null
   pendingFirst: { id: string; text: string; ts: number } | null
   /** agentSources: the agent sources plugins registered (ADR 0033); none = no agent filter, no agent push switch. */
@@ -152,11 +155,13 @@ const BLANK = {
   loadingMore: false,
   tab: 'board',
   openId: null,
+  openedFromDraft: null,
   messages: [],
   loadingThread: false,
   hasMoreOlder: false,
   loadingOlder: false,
   highlight: null,
+  commandAnswer: null,
   streaming: null,
   pendingFirst: null,
   inbox: { open: [], items: [], unread: 0, loaded: false, agentSources: [] },
@@ -940,7 +945,7 @@ export async function openThread(id: string | null, opts: { highlight?: number }
   }
   const cached = id ? readCache<ThreadMessage[]>(threadKey(id))?.data : undefined
   loadedThread = null
-  set({ openId: id, messages: id && cached ? withPending(id, cached) : [], loadingThread: !!id && !cached, hasMoreOlder: false, loadingOlder: false, highlight, streaming: state.streaming?.id === id ? state.streaming : null })
+  set({ openId: id, openedFromDraft: null, messages: id && cached ? withPending(id, cached) : [], loadingThread: !!id && !cached, hasMoreOlder: false, loadingOlder: false, highlight, streaming: state.streaming?.id === id ? state.streaming : null })
   // A card back from a snooze is "back" until it is opened (ADR 0026).
   const card = id ? sessionOf(state, id) : undefined
   if (id && card?.returnedAt && canChangeCard(card)) unsnooze(id, { quiet: true })
@@ -974,7 +979,9 @@ export async function refreshThread(id: string, quiet = false, around?: number) 
     const q = around != null ? `?around=${around}` : ''
     const { session, messages, hasMore } = await track(deadline(api<{ session: Session; messages: ThreadMessage[]; hasMore?: boolean }>(`/api/sessions/${encodeURIComponent(id)}${q}`)), quiet)
     upsert(session)
-    applyWindow(id, messages, !!hasMore)
+    // An inbox notification may still point at the draft this chat started from.
+    if (session.id !== id && id.startsWith('draft:') && state.openId === id) set({ openId: session.id, openedFromDraft: id })
+    applyWindow(session.id, messages, !!hasMore)
     return true
   } catch (err) {
     // Another thread opened meanwhile: its own request ends its spinner (openThread reset it if cached).
@@ -1023,6 +1030,15 @@ const e2eTest = __DEV__ && process.env.EXPO_PUBLIC_E2E_TEST === '1'
 /** What kind of message it was for analytics: counts and flags only, never its text, title, model or files. */
 const messageKind = (msg: OutgoingMessage) => ({ voice: !!msg.audio, images: msg.images.length, files: msg.files?.length ?? 0, demo: state.demo })
 
+export async function createWorkspaceCard(provider: string, workspaceId: string, project: string) {
+  const { session } = await api<{ session: Session }>('/api/agent-workspaces', {
+    method: 'POST', json: { provider, workspaceId, project },
+  })
+  upsert(session)
+  if (project !== state.project) await setPrefs({ project })
+  return session
+}
+
 export async function createChat(msg: OutgoingMessage) {
   if (carOffline()) throw new Error(t('Offline'))
   const body = { project: state.project, ...msg }
@@ -1035,7 +1051,7 @@ export async function createChat(msg: OutgoingMessage) {
 
 export async function sendMessage(id: string, msg: OutgoingMessage) {
   if (carOffline()) return null
-  let res: { session: Session; messages?: ThreadMessage[]; hasMore?: boolean; voice?: { transcribed: boolean; error?: string } }
+  let res: { session: Session; messages?: ThreadMessage[]; hasMore?: boolean; voice?: { transcribed: boolean; error?: string }; command?: CommandAnswer }
   try {
     // A voice message is transcribed before it is sent: give Hermes' speech-to-text time.
     res = await api(`/api/sessions/${encodeURIComponent(id)}/messages`, { method: 'POST', json: msg, timeoutMs: msg.audio ? 300_000 : 120_000 })
@@ -1045,12 +1061,18 @@ export async function sendMessage(id: string, msg: OutgoingMessage) {
     refreshThread(id, true)
     return null
   }
+  set({ commandAnswer: res.command ? { ...res.command, sessionId: id } : null })
   trackEvent('message_sent', { handoff: !!msg.handoff, ...messageKind(msg) })
   if (res.voice && !res.voice.transcribed) toast(`${t('Sprachnachricht nicht transkribiert – als Audiodatei gesendet')}${res.voice.error ? `: ${res.voice.error}` : ''}`, 'error')
   if (res.session && res.session.id !== id) { remove(id); upsert(res.session); return res.session.id }
   if (res.session) upsert(res.session)
   if (res.messages) applyWindow(id, res.messages, !!res.hasMore)
   return id
+}
+/** What the composer keeps after `sendMessage`: everything when no answer came, the attachments a command did not take. */
+export const keptAfterSend = (id: string): 'all' | 'attachments' | null => {
+  const answer = state.commandAnswer?.sessionId === id ? state.commandAnswer : null
+  return answer?.unanswered ? 'all' : answer?.attachmentsUnused ? 'attachments' : null
 }
 
 /** Whether a session is a plugin item's own chat (ADR 0046): shown only in the item's detail. */
@@ -1245,6 +1267,10 @@ export async function retryOutbox(sessionId: string, outboxId: string, retry = t
     applyWindow(sessionId, res.messages, !!res.hasMore)
   } catch (err) { handle(err); refreshThread(sessionId, true) }
 }
+
+/** The skills and commands a chat can run: the menu behind "/". */
+export const slashCommands = async (id: string) => (await api<{ commands: SlashCommand[] }>(`/api/sessions/${encodeURIComponent(id)}/commands`)).commands
+export const closeCommandAnswer = () => set({ commandAnswer: null })
 
 /** The "new chat" model picker's list (Hermes' model.options; 503 while the gateway is offline). */
 export async function modelOptions() {
@@ -1641,6 +1667,8 @@ export async function botPostChoice(id: string, choice: 'undo' | 'yes' | 'no' | 
     if (suggestion) {
       if (choice === 'later') toast(t('Kommt in drei Tagen wieder'))
       else if (choice === 'no') toast(suggestion.kind === 'intro' ? t('Vorschläge ausgeschaltet') : t('Abgelehnt, {name} schlägt das nicht noch einmal vor', { name: item.bot!.name }))
+    } else if (item?.bot?.choices?.[0]?.do === 'answer' && (choice === 'act' || choice === 'no')) {
+      toast(choice === 'no' ? t('Abgelehnt, {name} schlägt das nicht noch einmal vor', { name: item.bot.name }) : t('Beantwortet'))
     } else if (choice === 'later') toast(t('Kommt in 3 Stunden wieder'))
     // Answered and nothing else open: the backend archived the post, the toast brings it back.
     else if (item?.archivedAt && choice !== 'restore') {

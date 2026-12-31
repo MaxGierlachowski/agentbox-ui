@@ -35,7 +35,7 @@ export type AgentMatch = 'id' | 'goal' | 'order' | 'prompt' | 'time' | null
 // How an agent of a source is tied to the chat besides its transcript (server/src/agent-links.mjs): a label naming the
 // session, the successor of a linked agent (labels.predecessor), or attached by hand. Absent = transcript.
 /** How an agent is tied to a chat; `transcript` (the chat's own calls) only in the agents list, not on the chips. */
-export type AgentVia = 'transcript' | 'label' | 'successor' | 'manual'
+export type AgentVia = 'transcript' | 'label' | 'successor' | 'manual' | 'workspace'
 /** An agent of a chat on its card: Hermes' own children (provider 'hermes') and the agents of plugin sources (ADR 0033). */
 export type AgentChip = { id: string; title: string | null; state: AgentState; status: string; rel: 'created' | 'steers' | 'watches'; account: string | null; kind: string | null; archived: boolean; pendingCount: number; createdAt?: string | null; updatedAt?: string | null; provider?: AgentProvider; providerLabel?: string; match?: AgentMatch; via?: AgentVia; successorOf?: string | null; predecessorTitle?: string | null; backgroundTasks?: number }
 export type AgentInfo = AgentChip & {
@@ -61,7 +61,7 @@ export type AgentInfo = AgentChip & {
   command?: string | null
 }
 /** An agent source a plugin registered (ADR 0033), as GET /api/sessions/:id/agents and the inbox report it. */
-export type AgentSourceInfo = { id: string; label: string; connected: boolean; canRespond: boolean; via?: string | null }
+export type AgentSourceInfo = { id: string; label: string; connected: boolean; canRespond: boolean; workspaces?: boolean; via?: string | null }
 /** GET /api/sessions/:id/agents */
 export type SessionAgents = { agents: AgentInfo[]; sources: AgentSourceInfo[] }
 export type AgentItem = {
@@ -198,7 +198,7 @@ export type BotAction = { id: string; kind: 'move' | 'start' | 'archive' | 'unar
 export type BotChoice = {
   id: string
   label: string
-  do: 'start' | 'send' | 'create' | 'move' | 'archive' | 'snooze' | 'cron_pause' | 'cron_resume' | 'cron_edit' | 'cron_remove'
+  do: 'answer' | 'start' | 'send' | 'create' | 'move' | 'archive' | 'snooze' | 'cron_pause' | 'cron_resume' | 'cron_edit' | 'cron_remove'
   cardId?: string; text?: string; prompt?: string; title?: string; column?: string; minutes?: number; job?: string; deliver?: string; schedule?: string
 }
 /**
@@ -229,7 +229,7 @@ export type BotPost = {
   heldAt?: number
   actions: BotAction[]
   /** The user's answer: undone (its actions), yes (an action) / no / later; withdrawn = resolved by itself; null = open. */
-  state: 'undone' | 'yes' | 'no' | 'later' | 'withdrawn' | null
+  state: 'undone' | 'yes' | 'no' | 'later' | 'withdrawn' | 'replied' | null
   /** A one-tap 👍/👎 on the post (chat or Heute view), independent of `state` (never exclusive with yes/no/later/act). */
   reaction?: 'up' | 'down' | null
 }
@@ -289,7 +289,7 @@ export type Attachment = { kind: 'image'; url: string } | { kind: 'audio'; url: 
 
 // Sent while Hermes works, not in the transcript yet: sending → queued (Hermes' FIFO, next turn) → started →
 // gone once it is in the transcript; lost / failed → send again. id null = queued from another client.
-export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | 'queued' | 'started' | 'lost' | 'failed' | 'unknown'; mode?: string; error?: string; /** Why the turn was refused; `code` is the layer (auth, provider, …). */ reason?: { code: string; text: string } }
+export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | 'queued' | 'started' | 'lost' | 'failed' | 'unknown'; mode?: string; error?: string; /** Why the turn was refused; `code` is the layer (auth, provider, …). */ reason?: { code: string; text: string }; /** A slash command: not sent again, only dismissed. */ command?: boolean }
 
 /** One agent a notice in a chat is about (server/src/user-markers.mjs). */
 export type AgentNotice = { title: string; state: 'finished' | 'error' | 'limit' | 'canceled' | 'permission' | 'closed' | 'update'; detail?: string }
@@ -571,6 +571,13 @@ export type BotSourcesSummary = { servers: { name: string; read: number; total: 
 export type BotSourcesView = { profile?: string; own?: boolean; sources: BotDataSource[]; summary?: BotSourcesSummary }
 export type SettingsView = { settings: HermesSettings; systemBot: SystemBotStatus }
 /** `limited`: rate-limited models of the provider -> ISO time they free up (null = unknown). */
+/** An entry of the menu behind "/" in a chat (server/src/slash-commands.mjs); `name` without the slash. */
+export type SlashCommand = { name: string; description: string; kind: 'shortcut' | 'skill' | 'command' }
+/**
+ * What a slash command answered. `attachmentsUnused`: the command took none, so they were not sent. `unanswered`: no
+ * answer came in time or the connection ended; it may have run all the same.
+ */
+export type CommandAnswer = { name: string; output: string; attachmentsUnused?: boolean; unanswered?: boolean }
 export type ModelOptions = { current: { model: string; provider: string | null } | null; providers: { slug: string; name: string; models: string[]; limited?: Record<string, string | null> }[] }
 
 /** A home tab: board, the Chat tab (ADR 0022), inbox, the Skills & MCPs library or a plugin's tab (`plugin:<id>`, shared/plugins.ts). */

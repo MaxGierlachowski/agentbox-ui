@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { QuickChats } from '../src/quick-chat.mjs';
 import { startServer } from './helpers/server.mjs';
 import { fakeGateway } from './helpers/fake-gateway.mjs';
 
@@ -87,4 +88,70 @@ test('a message is required, and the tools cannot write such posts', async () =>
   const before = (await feed()).length;
   assert.equal((await api('/api/system-bot/posts', { method: 'POST', json: ASK, headers: { Authorization: `Bearer ${tools}` } })).status, 403);
   assert.equal((await feed()).length, before);
+});
+
+const proposal = { message: 'Which build should ship?', key: 'release:stable', choices: ['First', 'Second', 'Third'] };
+const configure = async (systemBot) => assert.equal((await api('/api/settings', { method: 'PUT', json: { systemBot } })).status, 200);
+const resultPath = (id) => `/api/system-bot/posts/${encodeURIComponent(id)}`;
+
+test('proposals require a key and one to three distinct plain labels', async () => {
+  for (const invalid of [{ key: '' }, { key: undefined }, { choices: undefined }, { choices: [] },
+    { choices: ['a', 'b', 'c', 'd'] }, { choices: ['a', ' a '] }, { choices: [' '] }, { choices: [{ do: 'send' }] }]) {
+    assert.equal((await post({ ...proposal, ...invalid })).status, 400);
+  }
+});
+
+test('proposals respect the switch, quiet hours and budget without queuing retries', async () => {
+  await configure({ enabled: false });
+  assert.equal((await post(proposal)).status, 403);
+  await configure({ enabled: true, budgetPerDay: 1 });
+  const results = await Promise.all([post({ ...proposal, urgent: true }), post(proposal)]);
+  assert.deepEqual(results.map(result => result.status).sort(), [200, 201]);
+  const { id } = results[0].body;
+  assert.equal(results[1].body.id, id);
+  const path = resultPath(id);
+  assert.deepEqual((await api(path)).body, { id, key: proposal.key, answer: null });
+  const item = (await feed()).find(entry => entry.id === id);
+  assert.equal(item.bot.involve, 'propose');
+  assert.deepEqual(item.bot.choices.map(choice => choice.label), proposal.choices);
+  for (let attempt = 0; attempt < 2; attempt++) assert.equal((await post({ ...proposal, key: 'another' })).status, 429);
+  assert.equal((await api('/api/system-bot')).body.pending.length, 0);
+  const tap = suffix => api(path + suffix, { method: 'POST' });
+  assert.equal((await tap('/act/a9')).status, 409);
+  assert.equal((await tap('/later')).status, 200);
+  assert.equal((await api(path)).body.answer, null);
+  const before = prompts.length;
+  assert.equal((await tap('/act/a2')).status, 200);
+  assert.equal(prompts.length, before);
+  assert.equal((await tap('/no')).status, 409);
+  assert.deepEqual((await api(path)).body.answer, { choice: 'Second' });
+  assert.equal((await post(proposal)).body.id, id);
+});
+
+test('No is final, readable and exported as feedback', async () => {
+  await configure({ enabled: true, budgetPerDay: 10 });
+  const body = { ...proposal, key: 'declined' };
+  const { id } = (await post(body)).body;
+  const path = resultPath(id);
+  assert.equal((await api(path + '/no', { method: 'POST' })).status, 200);
+  assert.deepEqual((await api(path)).body.answer, { rejected: true });
+  const { reactions } = (await api('/api/feedback')).body;
+  assert.equal(reactions.find(entry => entry.postId === id).answer, 'no');
+  assert.equal((await api(path + '/act/a1', { method: 'POST' })).status, 409);
+  assert.equal((await post(body)).body.id, id);
+  assert.equal((await api(resultPath('unknown'))).status, 404);
+});
+
+test('a chat reply resolves the proposal without disclosing its contents or context', async () => {
+  await configure({ enabled: true, budgetPerDay: 10 });
+  const body = { ...proposal, key: 'chat', context: 'private background' };
+  const { id } = (await post(body)).body;
+  const reply = await api(`/api/sessions/${encodeURIComponent(id)}/messages`, { method: 'POST', json: { text: 'Let us discuss' } });
+  assert.equal(reply.status, 200);
+  const chat = new QuickChats(srv.dataDir).get(prompts.at(-1).session_id);
+  assert.deepEqual(chat.bot.choices, []);
+  assert.equal(chat.bot.state, 'replied');
+  assert.match(prompts.at(-1).text, /First[\s\S]*Second[\s\S]*Third/);
+  assert.deepEqual((await api(resultPath(id))).body, { id, key: body.key, answer: { replied: true } });
+  assert.equal((await post(body)).body.id, id);
 });

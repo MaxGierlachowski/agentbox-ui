@@ -460,3 +460,17 @@ test('refusals: the pause survives a restart', async () => {
   again.advance(60e3);
   assert.equal(await again.bot.tick(), 0);
 });
+
+test('script proposal keys and answers outlive post cleanup and a restart', async () => {
+  const { bot, advance, dir, posts } = rig({ settings: { quietHours: { from: '11:00', to: '13:00' } } });
+  const input = { key: 'release', choices: ['Ship'], message: 'Ship?', urgent: true };
+  const { id } = await bot.postScriptAsk(input);
+  assert.equal(posts[0].push, false);
+  bot.recordAnswer(id, 'no');
+  advance(365 * 86400e3);
+  bot.save();
+  const restarted = rig({ dir });
+  assert.equal((await restarted.bot.postScriptAsk(input)).id, id);
+  assert.equal(restarted.posts.length, 0);
+  assert.equal(restarted.bot.feedback().find(entry => entry.postId === id).answer, 'no');
+});

@@ -209,7 +209,7 @@ For cards that are done with: off the board, the chat stays in Hermes ([ADR 0028
 
 ## Linking agents to chats
 
-A card counts every Paseo agent that belongs to its chat's work: while one runs, the card stays in Doing; while one waits for a permission, the card waits. An agent belongs to a chat in five ways, all at once:
+A card counts every Paseo agent that belongs to its chat's work: while one runs, the card stays in Doing; while one waits for a permission, the card waits. An agent belongs to a chat in seven ways, all at once:
 
 1. **Transcript (automatic):** the chat itself created, steered or watched the agent: `paseo_*` tool calls through paseo-mcp, or the `paseo` CLI and scripts in the terminal tool.
 2. **Labels (set by whoever starts the agent):** an agent label whose value is a Hermes session id links the agent to that chat as *started* (it keeps the card in Doing). Any of these keys works:
@@ -225,6 +225,8 @@ A card counts every Paseo agent that belongs to its chat's work: while one runs,
 4. **Agents of agents:** an agent with `parent_agent=<agent id>` (full id or a unique prefix) or Paseo's own `paseo.parent-agent-id` belongs to every chat its parent belongs to (label, transcript, successor, by hand, its own parent), with the parent's relation. [paseo-mcp](https://github.com/MaxGierlachowski/paseo-mcp) 0.7 sets `parent_agent` (and copies the parent's `origin_ref` / `hermes_*` labels) on every agent an agent starts through it. A parent that is archived still passes its links on.
 5. **One-shot chats of other profiles:** an agent with `hermes_parent_session_id=<session id>` belongs to that chat. [hermes-paseo-bridge](https://github.com/MaxGierlachowski/hermes-paseo-bridge) 0.3 sets it on agents started by a one-shot chat of another profile (`hermes -p <name> chat -q …`) that this chat ran through the `terminal` tool. The bridge also sends the agent's end to this chat once the one-shot chat is over. The one-shot chat itself is an agent chip on the card already. Cards are only built for the main profile's chats: [ADR 0020](decisions/0020-other-profiles-on-the-board.md).
 6. **By hand:** the agent list of a card has *Attach agent…* (running and idle agents of the daemon) and, on every Paseo agent, *Detach* (the unlink icon). Both are stored in `<data-dir>/board.json` (`attached`, `detached`) like manual column moves. A detached agent stays off that card whatever its labels or the transcript say, until it is attached again. Nothing is sent to Paseo or the agent.
+
+7. **Workspace:** with the Paseo plugin enabled and its daemon connected, choose **New chat → From Paseo workspace…** to pick a workspace. With a compatible [paseo-mcp](https://github.com/MaxGierlachowski/paseo-mcp) HTTP connection, **Create Agentbox card from workspace** in the Paseo Command Center creates a draft in the default project. It appears when exactly one compatible board is connected. No additional token is required. The workspace name becomes the title. The draft follows current and future agents by workspace ID, even when two workspaces share a folder. It stays in New when idle, moves to Doing while agents run and waits for permissions. Creation sends no prompt. Starting the draft passes the workspace ID and current agent IDs to the chat and keeps the link. In MCP mode the agent summaries must include `workspaceId`.
 
 **Doing until nothing is pending:** a card is in **Waiting** only once Hermes' last turn ended **and** nothing of the chat's work is still on its way. Pending means: a linked agent (or an agent of that agent) runs or works in the background; one of Hermes' own children runs (subagent, terminal run, background process); or a follow-up turn is on its way:
 
@@ -336,6 +338,33 @@ Config: `AGENTBOX_UI_ACCOUNTS_CMD` (default `paseo-claude-accounts` if on PATH; 
 The inbox's "Paseo agent hit a usage limit" notification is unchanged. Demo: `/demo?limits=1`; UI test
 `app/e2e/limit-indicator.spec.ts`; screenshots (both engines, light/dark, desktop/phone): `docs/images/limits/`.
 
+## Slash commands
+
+`/` at the start of the message field of a chat opens a menu with what this chat can run
+(`app/src/components/SlashMenu.tsx`). Typing filters: the exact name, then shortcuts, then names, then words
+in the descriptions. ↑ ↓ choose, Enter or Tab (or a tap) writes the name, Escape closes. Enter on a complete name sends.
+
+- **One source.** `GET /api/sessions/:id/commands` (`server/src/slash-commands.mjs`) passes on Hermes' own
+  `commands.catalog` for that session: skills, commands of the user and of plugins, and the built-in commands Hermes runs in a
+  chat (`slash_exec`). There is no list of commands in this repository.
+- **Shortcuts first.** Skills in the category folder `shortcuts` (`<skills>/shortcuts/<skill>/SKILL.md`) lead the menu under their own
+  heading. The category comes from Hermes' skill list (`GET /api/skills`).
+- **Running.** A command a person sends goes to Hermes' `slash.exec`. A skill (or `/plan`) comes back as the message that
+  starts the turn, and is submitted like any other; it is never steered into a running turn. A command that only answers starts no turn and moves
+  no card: its answer stands above the message field and is kept nowhere. What Hermes runs only as a sent message (`/compact`,
+  `/model`) is sent as typed. Any other refusal is an error, and the text stays in the field.
+- **No answer is no refusal.** After 90 s, or when the connection ends, a command may have run all the same. The card says so and the
+  text stays in the field; nothing sends it a second time by itself. Attachments a command does not take stay in the field too.
+- **Never twice.** A command that did not start or whose fate is unknown stays in the thread and can only be dismissed; other messages can be sent
+  again as before. Hermes writes the id a message was submitted under to its transcript row, and the outbox finds a command by that id only,
+  never by its text: several can read alike (`server/src/outbox.mjs`).
+- **The thread shows what was typed**, `/wrap-up only the open tasks`, not the skill's text around it
+  (`server/src/user-markers.mjs`). For `/plan`, whose turn does not name the command, and for several messages in one turn, the backend keeps the typed text (`board.json`, `typed`).
+- **Rights.** Menu and commands need `ace.manage`. Text from agents (MCP tools), plugins and drafts never goes to `slash.exec`.
+- Not in the new-chat dialog, in chats with the system bot or in a plugin item's own chat.
+
+Demo: `/demo`, any card. UI test `app/e2e/slash-menu.spec.ts`; screenshots: `docs/images/slash-menu/`.
+
 ## Mid-turn input
 
 A message sent while the session's turn is running joins that turn instead of always waiting
@@ -384,6 +413,19 @@ Decision and details: [ADR 0014](decisions/0014-automations-in-the-inbox.md).
   run, and answers `{ id }`. The reply opens a normal Hermes chat with the question and `context` (not shown in
   the feed); there is no conversation with the bot about it. Archive the post with `PUT /api/quick/:id/archive`
   once it is resolved (404 once it was answered). Tests: `server/test/system-bot-script-ask.test.mjs`.
+- **A proposal from a script** uses the same endpoint and token. Supply both a stable key (1–200 characters)
+  and one to three distinct button labels (1–60 characters each), in the user's language. For example,
+  `{"key":"report:weekly","message":"Which report should I prepare?","choices":["Summary","Full report"]}`.
+  Put the recommended option first (primary button). The app adds No, Later and a written reply automatically.
+  Ace must be enabled (403 otherwise). This counts as a proposal against the daily budget (429 when full,
+  nothing queued) and never pushes during quiet hours, even with `urgent`. Retry after the budget resets.
+  Creation returns 201 and `{ id }`. Reusing the key returns 200 with the original id, even after rejection,
+  archival or restart. Use a new key only for a different decision.
+  Poll `GET /api/system-bot/posts/:id` with the URL-encoded id for `{ id, key, answer }` (404 for other posts).
+  The answer stays `null` until the user responds. Later and manual archival leave it unanswered.
+  A response is `{"choice":"Summary"}`, `{"rejected":true}` for No,
+  or `{"replied":true}` if the user continued in a private chat. Only an explicit choice selects an option.
+  Buttons record the decision without calling a model or executing anything. The script handles any follow-up.
 - **Scripts and other Hermes profiles:** `POST /api/notify` or the CLI:
 
   ```sh

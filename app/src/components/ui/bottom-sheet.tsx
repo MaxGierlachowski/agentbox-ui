@@ -103,13 +103,13 @@ export const menuChoice = (chosen?: boolean) => (Platform.OS === 'web' ? { 'aria
  * One row of a sheet menu: icon, label, an optional context line under it; `selected` tints it and adds a check.
  * `quiet`: a secondary row (e.g. "Manage …" under the list), muted.
  */
-export function SheetItem({ icon, label, hint, selected, quiet, onPress, testID }: { icon: LucideIcon; label: string; hint?: string; selected?: boolean; quiet?: boolean; onPress: () => void; testID?: string }) {
+export function SheetItem({ icon, label, accessibilityLabel, hint, selected, quiet, onPress, testID }: { icon: LucideIcon; label: string; accessibilityLabel?: string; hint?: string; selected?: boolean; quiet?: boolean; onPress: () => void; testID?: string }) {
   return (
     <Pressable
       onPress={onPress}
       testID={testID}
       accessibilityRole="menuitem"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       {...menuChoice(selected)}
       className={cn('min-h-12 flex-row items-center gap-3 rounded-lg px-2 active:bg-accent', selected && 'bg-accent')}
     >

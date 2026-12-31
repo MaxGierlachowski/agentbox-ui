@@ -7,6 +7,18 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Backend changed.** An older backend has no menu; what is typed goes out as before. Ace's two models need this backend too.
+
+- **Skills and commands behind "/".** Typing `/` in a chat lists the skills and commands this chat can run, each with a
+  short description, and filters while you type. A picked entry takes further words (`/wrap-up only the open tasks`) and
+  runs in that chat. Skills in the folder `shortcuts` come first. What a command only answers (`/status`, `/usage`)
+  stands above the message field. Needs the right to manage Ace on a box with several people.
+- **Two models for Ace.** On a box his chats and his work in the background each have their own model again (e.g. Opus in
+  chats, Sonnet in the background): Settings → Ace and Settings → Agents set each on its own, and changing one never changes
+  the other. Replaces *One model for Ace* from 0.34.0.
+- **Fixed:** a message that started a skill shows the command as it was typed, no longer parts of the skill's text.
+- **Fixed:** on a phone, Settings → Ace → Datenquellen no longer runs off the right edge: the choice *Aus | Nur lesen* moves
+  below the buttons when they do not fit. Long labels of such choices take two lines instead of overflowing.
 - Car mode enlarges the web app. Dictate and review a new chat before sending.
 - Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
   under Settings → General → Voice. Car mode has a larger Read aloud button.
