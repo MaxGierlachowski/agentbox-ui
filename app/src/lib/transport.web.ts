@@ -255,4 +255,7 @@ export async function closeTransport() {
 }
 
 export const isTransportError = (e: unknown) => e instanceof TransportError
+/** A browser cannot reach a car (ADR 0057): only the phone app can. */
+export const canReachCar = () => false
+export const handOverToCar = async (_car: { endpointId: string; relayUrl?: string }, _message: string, _timeoutMs: number): Promise<string | null> => null
 export const deviceName = () => webDeviceName(typeof navigator === 'undefined' ? '' : navigator.userAgent, isDesktop)

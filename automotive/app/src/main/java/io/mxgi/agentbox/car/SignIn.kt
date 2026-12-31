@@ -42,12 +42,12 @@ object SignIn {
     return emptyList()
   }
 
-  suspend fun enter(ctx: Context, box: CloudBox) = open(ctx, post(box.host, "/.edge/device", JSONObject().put("ticket", box.ticket)))
+  suspend fun enter(ctx: Context, box: CloudBox) = open(ctx, post(box.host, "/.edge/device", JSONObject().put("ticket", box.ticket)), box.name)
 
   /** The box lets the car in some seconds after it signed in: tried again for that long. */
-  private suspend fun open(ctx: Context, answer: JSONObject) {
+  private suspend fun open(ctx: Context, answer: JSONObject, name: String? = null) {
     val box = answer.getJSONObject("box")
-    val target = Target(box.getString("endpointId"), box.optJSONObject("relay")?.getString("url"), box.getString("base"))
+    val target = Target(box.getString("endpointId"), box.optJSONObject("relay")?.getString("url"), box.getString("base"), name ?: box.optString("name").ifEmpty { null })
     repeat(9) {
       if (runCatching { Backend.check(ctx, target) }.isSuccess) { Backend.open(ctx, target); return }
       delay(1000)

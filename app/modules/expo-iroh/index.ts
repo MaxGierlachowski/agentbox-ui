@@ -130,6 +130,16 @@ export class IrohBackend {
 }
 
 /**
+ * Sends `message` to the device that shows the QR code with `endpointId` (the car, ADR 0057) and resolves with its one
+ * answer. A throwaway endpoint dials, not this device's identity. Null: this build has no native module for it.
+ */
+export const canHandOver = () => typeof Native.handOver === 'function'
+export async function handOver(to: Gateway, message: string, timeoutMs = 60_000): Promise<string | null> {
+  if (!Native.handOver) return null
+  try { return await Native.handOver(to.endpointId, to.relayUrl ?? null, message, timeoutMs) } catch (e) { throw toError(e) }
+}
+
+/**
  * Android: keeps the app process alive in the background through a foreground service (a quiet
  * ongoing notification), so the connection keeps delivering. No-ops elsewhere. Start it while the
  * app is in the foreground; Android does not allow starting it from the background.

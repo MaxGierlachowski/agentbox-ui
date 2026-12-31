@@ -90,6 +90,11 @@ sequenceDiagram
   so the static host that serves the web app does not see it. The app removes it from the address bar
   once read.
 - In tunnel modes the link is `<tunnel-url>/pair#<code>` and redeeming it sets the device cookie.
+- **The car pairs through the phone ([ADR 0057](decisions/0057-pairing-the-car-by-qr-code.md)).** The car shows
+  a QR code with a throwaway iroh endpoint and a 128-bit one-time secret (3 minutes, one hand-over, listening only
+  while shown). The phone mints a pairing link only after the explicit tap that names the car and the box, dials that
+  endpoint (QUIC authenticates it, so only the car that shows the code gets the link) and sends the link with the
+  secret. The car acts on the first message with the right secret and redeems the link like a typed one.
 
 ### iroh: allow-list at connection time
 

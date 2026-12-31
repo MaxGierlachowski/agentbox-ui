@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- The phone camera opens this page from the QR code of the Agentbox car app (docs/decisions/0057). It only turns
+     the address into a link that opens the Agentbox app with the same code. The code is behind # and never reaches
+     a server: no requests, scripts from elsewhere, trackers or cookies. -->
+<title>Connect your car · Agentbox</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<style>
+  :root { --bg:#fafafa; --fg:#18181b; --muted:#52525b; --line:#e4e4e7; --card:#fff; --primary:#615fff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#09090b; --fg:#f4f4f5; --muted:#a1a1aa; --line:#27272a; --card:#18181b; --primary:#7c86ff; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font: 17px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 26rem; margin: 0 auto; padding: 3rem 1.25rem; }
+  svg { width:56px; height:56px; }
+  h1 { font-size:1.6rem; line-height:1.25; margin:1.25rem 0 .5rem; }
+  p { color:var(--muted); margin:.5rem 0 1.5rem; }
+  .open { display:block; text-align:center; background:var(--primary); color:#fff; text-decoration:none; font-weight:600; padding:.9rem 1rem; border-radius:12px; }
+  .small { font-size:.9rem; margin-top:1.5rem; }
+  a { color:var(--primary); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#615fff"/><path d="M16 7.5 24 11.75v8.5L16 24.5l-8-4.25v-8.5L16 7.5ZM8 11.75 16 16l8-4.25M16 16v8.5" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>
+  <div id="code" hidden>
+    <h1 data-en="Connect your car" data-de="Auto verbinden"></h1>
+    <p data-en="Open the code in the Agentbox app. There you choose your Agentbox and confirm." data-de="Öffne den Code in der Agentbox-App. Dort wählst du deine Agentbox und bestätigst."></p>
+    <a class="open" id="open" href="#" data-en="Open in the Agentbox app" data-de="In der Agentbox-App öffnen"></a>
+    <p class="small" data-en="No app on this phone? Get Agentbox first, then scan the code in the car again." data-de="Keine App auf diesem Telefon? Hol dir zuerst Agentbox, dann scanne den Code im Auto noch einmal."></p>
+    <a class="small" href="../" data-en="Get the app" data-de="App holen"></a>
+  </div>
+  <div id="none" hidden>
+    <h1 data-en="This code is incomplete" data-de="Dieser Code ist unvollständig"></h1>
+    <p data-en="Scan the code on your car's screen again." data-de="Scanne den Code auf dem Bildschirm deines Autos noch einmal."></p>
+  </div>
+</main>
+<script>
+  var de = /^de\b/i.test(navigator.language || '')
+  document.documentElement.lang = de ? 'de' : 'en'
+  document.querySelectorAll('[data-en]').forEach(function (el) { el.textContent = el.getAttribute(de ? 'data-de' : 'data-en') })
+  var code = new URLSearchParams(location.hash.slice(1))
+  var ok = /^[0-9a-f]{64}$/i.test(code.get('car') || '') && /^[0-9a-f]{32,64}$/i.test(code.get('s') || '')
+  // The app's scheme (app.config.ts, AGENTBOX_UI_SCHEME). The code goes on as it came.
+  if (ok) document.getElementById('open').href = 'hermesui://car?' + location.hash.slice(1)
+  document.getElementById(ok ? 'code' : 'none').hidden = false
+</script>
+</body>
+</html>
