@@ -68,7 +68,7 @@ function readFrames(buf) {
  *   `skills`: what GET /api/skills lists
  * A handler may return a promise. `emit(params)` sends a gateway event (`{ method: 'event', params }`) to every
  * connected client, as Hermes streams a session's live events.
- * @returns {Promise<{ calls: { method: string, params: any }[], uploads: any[], submitted: () => any[], emit: (params: object) => void, close: () => Promise<void> }>}
+ * @returns {Promise<{ calls: { method: string, params: any }[], uploads: any[], submitted: () => any[], emit: (params: object) => void, drop: () => void, close: () => Promise<void> }>}
  */
 const listProfiles = (home) => {
   try { return fs.readdirSync(path.join(home, 'profiles')).map((n) => path.join(home, 'profiles', n)).filter((d) => fs.existsSync(path.join(d, 'config.yaml'))); } catch { return []; }
@@ -221,6 +221,8 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
     uploads,
     submitted: () => calls.filter((c) => c.method === 'prompt.submit').map((c) => c.params),
     emit: (params) => { for (const s of sockets) if (!s.destroyed) s.write(frame(JSON.stringify({ jsonrpc: '2.0', method: 'event', params }))); },
+    /** Cuts the clients' connections, as a gateway that restarts; they connect again. */
+    drop: () => { for (const s of sockets) s.destroy(); },
     close: async () => {
       closing = true;
       for (const c of open) c.destroy();

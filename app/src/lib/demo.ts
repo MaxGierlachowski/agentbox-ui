@@ -943,7 +943,7 @@ export class DemoBackend implements Backend {
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/messages$/))) {
       const id = decodeURIComponent(m[1])
       const command = demoCommandAnswer(String(body.text || ''))
-      if (command) return reply(200, { session: d.sessions.get(id), ...pageOf(d.messages.get(id) ?? []), command })
+      if (command) return reply(200, { session: d.sessions.get(id), ...pageOf(d.messages.get(id) ?? []), command: { ...command, ...([body.images, body.files].some((sent) => Array.isArray(sent) && sent.length) ? { attachmentsUnused: true } : {}) } })
       const list = d.messages.get(id) ?? []
       // Documents only: no "(voice message)" stand-in, the files are the message.
       const files = uploads(id)

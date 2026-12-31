@@ -148,6 +148,7 @@ export const EN: Record<string, string> = {
   'Wird nicht im Chat gespeichert': 'Not kept in the chat',
   'Ausgeführt': 'Done',
   'Dieser Befehl nimmt keine Anhänge an. Sie wurden nicht gesendet.': 'This command takes no attachments. They were not sent.',
+  'Keine Antwort erhalten. Der Befehl läuft vielleicht noch: Prüfe das, bevor du ihn noch einmal sendest.': 'No answer yet. The command may still be running: check before you send it again.',
   'Antwort …': 'Answer …',
   // Live dictation (app/src/components/Composer.tsx)
   'Diktat beendet': 'Dictation stopped',

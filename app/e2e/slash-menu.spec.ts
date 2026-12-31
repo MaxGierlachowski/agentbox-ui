@@ -1,8 +1,12 @@
+/// <reference types="node" />
 // The menu behind "/" in a chat, against the demo backend (lib/demo-commands.ts): what it lists, filtering, keys and
 // taps, and what a command answers. With SHOTS_DIR set, the last test writes
 // $SHOTS_DIR/slash-<engine>-<desktop|phone>-<light|dark>-<all|filter|answer>.png.
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { expect, test, type Browser, type Page } from '@playwright/test'
 
+const TOKEN = 'e2e-slash-token-0123456789abcdef'
 const CARD = 'Landingpage-Build reparieren und deployen'
 const menu = (page: Page) => page.getByRole('listbox', { name: 'Skills und Befehle' })
 const names = (page: Page) => menu(page).getByRole('option').evaluateAll((rows) => rows.map((row) => row.textContent!.match(/^\/[a-z-]+/)![0]))
@@ -69,9 +73,60 @@ test('a command that only answers shows the answer above the field', async ({ pa
   await expect(menu(page)).toBeVisible()
   await page.keyboard.press('Enter')
   const answer = page.getByTestId('command-answer')
-  await expect(answer).toContainText('48,000 / 200,000')
+  await expect(answer).toContainText('48.000 / 200.000')
   await answer.getByRole('button', { name: 'Schließen' }).click()
   await expect(answer).toHaveCount(0)
+})
+
+test('a command that takes no attachment leaves it in the field', async ({ page }) => {
+  await openChat(page)
+  await field(page).click()
+  await page.evaluate(() => {
+    const data = new DataTransfer()
+    data.items.add(new File(['plan'], 'plan.txt', { type: 'text/plain' }))
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  })
+  await expect(page.getByText('plan.txt', { exact: true })).toBeVisible()
+  await field(page).fill('/status')
+  await page.getByRole('button', { name: 'Senden' }).click()
+  await expect(page.getByTestId('command-answer')).toContainText('nimmt keine Anhänge an')
+  await expect(field(page)).toHaveValue('')
+  await expect(page.getByText('plan.txt', { exact: true })).toBeVisible()
+})
+
+// Against the real server; the answer to the message is held back here, as a command that takes its time.
+test('while a command runs: what is written meanwhile stays; without an answer the command stays too', async ({ page }) => {
+  const { startServer } = await import(pathToFileURL(path.resolve(__dirname, '../../server/test/helpers/server.mjs')).href)
+  const server = await startServer({ AGENTBOX_UI_DIR: path.resolve(__dirname, '..', 'dist-web'), AGENTBOX_UI_TOKEN: TOKEN }, { sessions: [{ id: 'one', title: 'Invoices', messages: [{ role: 'user', content: 'Check the invoices' }, { role: 'assistant', content: 'They match.' }] }] })
+  try {
+    await page.addInitScript(() => localStorage.setItem('hk_onboarded', '1'))
+    let answer = () => {}
+    let command: object = { name: '/review', output: 'Started' }
+    await page.route('**/api/sessions/one/messages', async (route) => {
+      await new Promise<void>((resolve) => { answer = resolve })
+      await route.fulfill({ json: { command } })
+    })
+    await page.goto(`${server.base}/`)
+    await page.getByPlaceholder(/AGENTBOX_UI_TOKEN/).fill(TOKEN)
+    await page.getByRole('button', { name: 'Anmelden' }).click()
+    await page.getByText('Invoices', { exact: true }).filter({ visible: true }).first().click()
+    const send = async (text: string) => {
+      const sent = page.waitForRequest('**/api/sessions/one/messages')
+      await field(page).fill(text)
+      await page.getByRole('button', { name: 'Senden' }).click()
+      await sent
+    }
+    await send('/review')
+    await field(page).fill('and then the orders')
+    answer()
+    await expect(page.getByTestId('command-answer')).toContainText('Started')
+    await expect(field(page)).toHaveValue('and then the orders')
+    command = { name: '/review', output: '', unanswered: true }
+    await send('/review again')
+    answer()
+    await expect(page.getByTestId('command-answer')).toContainText('Keine Antwort erhalten')
+    await expect(field(page)).toHaveValue('/review again')
+  } finally { await server.stop() }
 })
 
 async function phone(browser: Browser, baseURL: string | undefined, colorScheme: 'light' | 'dark' = 'light') {

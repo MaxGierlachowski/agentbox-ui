@@ -80,6 +80,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // Unsent text per chat survives closing and reopening it, and a reload for a new UI build (lib/unsent).
   const [text, setTextState] = useState(initial?.text || (draftKey ? draftText(draftKey) : '') || '')
   const setText = (v: string) => { setTextState(v); if (draftKey) setDraft(draftKey, v) }
+  const latestText = useRef(text)
+  latestText.current = text
   const box = useRef<ComponentRef<typeof View>>(null)
   // A refused microphone / camera: a notice with the way to the settings instead of a silent failure.
   const [blocked, setBlocked] = useState<PermissionKind | null>(null)
@@ -120,7 +122,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   useInsertionEffect(() => () => dropComposer(unsentId), [unsentId])
 
   const errText = (e: unknown) => (e instanceof Error ? e.message : String(e))
-  // onSend resolves to false when the message was not delivered (the caller already said why).
+  // onSend resolves to false when the message was not delivered (the caller already said why), to 'attachments' when
+  // only its text was used. What was written or attached meanwhile stays: a command can take a while.
   const send = async (audio: Upload | null = null, secs = 0) => {
     if (busy || picking || (!text.trim() && !images.length && !files.length && !audio)) return
     // Sending mid-sentence: what is in the field goes; the recognizer must not refill it afterwards.
@@ -130,11 +133,13 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     setBusy(true)
     if (audio) setVoice({ phase: 'sending', upload: audio, secs, since: Date.now() })
     try {
-      const ok = (await onSend({ text: text.trim(), images: images.map((i) => i.upload), audio, ...(files.length ? { files: files.map((f) => f.upload) } : {}) })) !== false
-      if (!ok) { if (audio) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now() }); return }
-      setText('')
-      setImages([])
-      setFiles([])
+      const result = await onSend({ text: text.trim(), images: images.map((i) => i.upload), audio, ...(files.length ? { files: files.map((f) => f.upload) } : {}) })
+      if (result === false) { if (audio) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now() }); return }
+      if (latestText.current.startsWith(text)) setText(latestText.current.slice(text.length))
+      if (result !== 'attachments') {
+        setImages((now) => now.filter((image) => !images.includes(image)))
+        setFiles((now) => now.filter((file) => !files.includes(file)))
+      }
       setVoice(null)
     } catch (e) {
       toast(`${t('Nachricht nicht zugestellt')}: ${errText(e)}`, 'error')

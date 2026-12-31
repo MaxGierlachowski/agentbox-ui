@@ -312,8 +312,12 @@ in the descriptions. ↑ ↓ choose, Enter or Tab (or a tap) writes the name, Es
   starts the turn, and is submitted like any other; it is never steered into a running turn. A command that only answers starts no turn and moves
   no card: its answer stands above the message field and is kept nowhere. What Hermes runs only as a sent message (`/compact`,
   `/model`) is sent as typed. Any other refusal is an error, and the text stays in the field.
+- **No answer is no refusal.** After 90 s, or when the connection ends, a command may have run all the same. The card says so and the
+  text stays in the field; nothing sends it a second time by itself. Attachments a command does not take stay in the field too.
+- **Sending again** (a skill whose turn could not start) runs the typed command anew. That needs `ace.manage`, and a writer who is still in
+  the team. The failed message stays until its successor is there.
 - **The thread shows what was typed**, `/wrap-up only the open tasks`, not the skill's text around it
-  (`server/src/user-markers.mjs`).
+  (`server/src/user-markers.mjs`). For `/plan`, whose turn does not name the command, the backend keeps the typed text (`board.json`, `typed`).
 - **Rights.** Menu and commands need `ace.manage`. Text from agents (MCP tools), plugins and drafts never goes to `slash.exec`.
 - Not in the new-chat dialog, in chats with the system bot or in a plugin item's own chat.
 

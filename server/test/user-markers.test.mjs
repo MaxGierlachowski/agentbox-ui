@@ -203,3 +203,7 @@ test('several skills in one turn read as their commands with the words', () => {
   assert.equal(parseUserMessage(bundle).text, '/wrap-up /report for the week');
   assert.equal(parseUserMessage(bundle.replace('User instruction: for the week\n\n', '')).text, '/wrap-up /report');
 });
+
+test('a skill with a display name reads as the command that runs it', () => {
+  assert.equal(parseUserMessage('[IMPORTANT: The user has invoked the "Wrap Up" skill, indicating they want you to follow its instructions. The full skill content is loaded below.]\n\nStep one.\n\nThe user has provided the following instruction alongside the skill invocation: check this').text, '/wrap-up check this');
+});

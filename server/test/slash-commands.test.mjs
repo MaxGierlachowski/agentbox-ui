@@ -4,9 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { slashMenu } from '../src/slash-commands.mjs';
+import { runSlashCommand, slashMenu } from '../src/slash-commands.mjs';
 import { startServer } from './helpers/server.mjs';
 import { fakeGateway } from './helpers/fake-gateway.mjs';
+import { person, startTeam } from './helpers/team.mjs';
 
 const CATALOG = {
   pairs: [
@@ -53,15 +54,17 @@ const slashExec = ({ command }) => {
   if (command.startsWith('/wrap-up')) return { type: 'skill', name: 'wrap-up', message: expanded(command.slice(9)), display: command };
   if (command === '/status') return { type: 'exec', output: 'Hermes is idle' };
   if (command === '/broken') return refusal('admission_closed');
+  if (command.startsWith('/plan')) return { type: 'send', message: `Plan it, do not build it.\n\n${command.slice(6)}`, notice: 'Planning' };
+  if (command === '/3d-design' || command === '/übersetzen') return { type: 'exec', output: 'ok' };
   return refusal('unsupported_command');
 };
 
 /** The server with one chat whose first turn is over. */
-async function withChat(run) {
+async function withChat(run, handlers = {}) {
   let started;
   const srv = await startServer({ AGENTBOX_UI_TOKEN: TOKEN }, {
     sessions: [],
-    home: (dir) => { started = fakeGateway(path.join(dir, 'hermes'), { handlers: { 'slash.exec': slashExec, 'commands.catalog': () => CATALOG }, skills: SKILLS }); },
+    home: (dir) => { started = fakeGateway(path.join(dir, 'hermes'), { handlers: { 'slash.exec': slashExec, 'commands.catalog': () => CATALOG, ...handlers }, skills: SKILLS }); },
   });
   const gw = await started;
   try {
@@ -130,3 +133,79 @@ test('text of an agent (MCP token) never runs a command through slash.exec', () 
   assert.equal((await write('/status', { token, body: { images: undefined, audio: undefined } })).status, 200);
   assert.deepEqual(ran(), []);
 }));
+
+test('a skill whose name starts with a digit or has other letters runs too', () => withChat(async ({ write, ran }) => {
+  await write('/3d-design');
+  await write('/übersetzen');
+  assert.deepEqual(ran(), ['/3d-design', '/übersetzen']);
+}));
+
+test('a command that sends a prompt of its own (/plan): the thread shows what was typed, also later', () => withChat(async ({ srv, id, write }) => {
+  const mine = (body) => body.messages.filter((message) => message.role === 'user').at(-1).text;
+  assert.equal(mine(await (await write('/plan a shed')).json()), '/plan a shed');
+  assert.equal(mine(await (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json()), '/plan a shed');
+}));
+
+test('no answer is no refusal: the command may have run, and the answer says so', async () => {
+  for (const error of ['slash.exec: timeout', 'gateway connection closed']) {
+    assert.deepEqual(await runSlashCommand({ call: async () => { throw new Error(error); } }, 'one', '/review'), { unanswered: true, output: '' });
+  }
+  await assert.rejects(runSlashCommand({ call: async () => { throw new Error('Agentbox gateway not connected'); } }, 'one', '/review'), /not connected/);
+});
+
+test('the connection ends while a command runs: reported as unanswered, not as undelivered', async () => {
+  let cut;
+  await withChat(async ({ gw, write, later }) => {
+    cut = () => gw.drop();
+    const res = await write('/review');
+    assert.equal(res.status, 200);
+    assert.deepEqual((await res.json()).command, { name: '/review', output: '', unanswered: true });
+    assert.equal(later().length, 0);
+  }, { 'slash.exec': () => { setTimeout(() => cut(), 20); return new Promise(() => {}); } });
+});
+
+const retryOf = (message) => `/api/outbox/${message.outbox.id}/retry`;
+const outboxOf = (body) => body.messages.filter((message) => message.outbox && message.text !== 'Start');
+
+test('sending again: a failure keeps the message, two clicks run it once, then it goes out', async () => {
+  let broken = true;
+  let refuse = false;
+  let runs = 0;
+  await withChat(async ({ srv, write }) => {
+    const failed = outboxOf(await (await write('/wrap-up the rest')).json())[0];
+    assert.deepEqual([failed.text, failed.outbox.status], ['/wrap-up the rest', 'failed']);
+    refuse = true;
+    const again = await api(srv, retryOf(failed), { json: {} });
+    assert.equal(again.status, 502);
+    assert.deepEqual(outboxOf(await again.json()).map((message) => [message.text, message.outbox.id]), [['/wrap-up the rest', failed.outbox.id]], 'still there');
+    refuse = false;
+    broken = false;
+    runs = 0;
+    const statuses = (await Promise.all([api(srv, retryOf(failed), { json: {} }), api(srv, retryOf(failed), { json: {} })])).map((res) => res.status).sort();
+    assert.deepEqual([statuses, runs], [[200, 409], 1]);
+  }, {
+    'slash.exec': (params) => { runs += 1; return refuse ? refusal('admission_closed') : new Promise((resolve) => setTimeout(() => resolve(slashExec(params)), 50)); },
+    'prompt.submit': ({ text }) => { if (broken && text !== 'Start') throw new Error('restarting'); return {}; },
+  });
+});
+
+test('sending a command again needs the right to run commands, and a writer who is still there', async () => {
+  const [olga, adam] = [person('olga', 'owner'), person('adam', 'admin')];
+  const kim = person('kim', 'own', { rights: ['board.view', 'cards.create', 'cards.write', 'cards.all'] });
+  let broken = true;
+  const team = await startTeam({}, {
+    sessions: [{ id: 'old', messages: [{ role: 'user', content: 'Hello' }, { role: 'assistant', content: 'Hi' }] }],
+    handlers: { 'slash.exec': slashExec, 'prompt.submit': () => { if (broken) throw new Error('restarting'); return {}; } },
+  });
+  const runs = () => team.gw.calls.filter((call) => call.method === 'slash.exec').length;
+  try {
+    await team.api(kim, 'GET', '/api/health');
+    const [entry] = outboxOf((await team.api(adam, 'POST', '/api/sessions/old/messages', { text: '/wrap-up now' })).body);
+    broken = false;
+    const denied = await team.api(kim, 'POST', retryOf(entry));
+    assert.deepEqual([denied.status, denied.body.code, runs()], [409, 'missing_right', 1]);
+    assert.equal(outboxOf((await team.api(olga, 'GET', '/api/sessions/old')).body).length, 1, 'not lost');
+    assert.equal((await team.api(olga, 'POST', retryOf(entry))).status, 200);
+    assert.equal(runs(), 2);
+  } finally { await team.stop(); }
+});

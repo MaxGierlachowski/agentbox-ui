@@ -10,9 +10,11 @@ const SHORTCUTS = 'shortcuts';
 const TERMINAL_ONLY = 'TUI';
 // `/review` and the like answer when their work is under way, not at once.
 const RUN_TIMEOUT_MS = 90000;
+// hermes-ws.mjs call(), after the request went out.
+const NO_ANSWER_RE = /: timeout$|connection closed$/;
 
 /** A skill's name as its command (Hermes agent/skill_commands.py slugify_skill_name). */
-const commandOf = (skill) => `/${skill.toLowerCase().replace(/[ _]/g, '-').replace(/[^\p{L}\p{N}-]/gu, '').replace(/-{2,}/g, '-').replace(/^-|-$/g, '')}`;
+export const commandOf = (skill) => `/${skill.toLowerCase().replace(/[ _]/g, '-').replace(/[^\p{L}\p{N}-]/gu, '').replace(/-{2,}/g, '-').replace(/^-|-$/g, '')}`;
 /** Hermes appends how a command is used, "(usage: /goal [text])": too long for a row. */
 const short = (description) => productText(String(description ?? '').replace(/\s*\(usage: .*\)\s*$/s, '').replace(/\s+/g, ' ').trim());
 
@@ -48,6 +50,7 @@ export async function loadSlashMenu(gateway, id, profile) {
 /**
  * Runs `command` in the session `id`: `message` is what has to be sent for it (a skill, /plan), `output` what Hermes
  * answered or noted. Null when Hermes runs it only as a sent message (/compact, /model), or does not know it.
+ * `unanswered`: no answer came, and it may have run all the same, so it is never sent again by itself.
  */
 export async function runSlashCommand(gateway, id, command) {
   let result;
@@ -55,6 +58,7 @@ export async function runSlashCommand(gateway, id, command) {
     result = await gateway.call('slash.exec', { session_id: id, command }, RUN_TIMEOUT_MS);
   } catch (err) {
     if (err.data?.reason === 'unsupported_command' || err.data?.reason === 'unknown_method') return null;
+    if (NO_ANSWER_RE.test(err.message)) return { unanswered: true, output: '' };
     throw err;
   }
   const output = productText([result?.output, result?.warning, result?.notice].filter((part) => typeof part === 'string' && part.trim()).join('\n\n'));

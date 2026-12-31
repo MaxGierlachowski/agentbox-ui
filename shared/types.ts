@@ -573,8 +573,11 @@ export type SettingsView = { settings: HermesSettings; systemBot: SystemBotStatu
 /** `limited`: rate-limited models of the provider -> ISO time they free up (null = unknown). */
 /** An entry of the menu behind "/" in a chat (server/src/slash-commands.mjs); `name` without the slash. */
 export type SlashCommand = { name: string; description: string; kind: 'shortcut' | 'skill' | 'command' }
-/** What a slash command answered. `attachmentsUnused`: the command took none, so they were not sent. */
-export type CommandAnswer = { name: string; output: string; attachmentsUnused?: boolean }
+/**
+ * What a slash command answered. `attachmentsUnused`: the command took none, so they were not sent. `unanswered`: no
+ * answer came in time or the connection ended; it may have run all the same.
+ */
+export type CommandAnswer = { name: string; output: string; attachmentsUnused?: boolean; unanswered?: boolean }
 export type ModelOptions = { current: { model: string; provider: string | null } | null; providers: { slug: string; name: string; models: string[]; limited?: Record<string, string | null> }[] }
 
 /** A home tab: board, the Chat tab (ADR 0022), inbox, the Skills & MCPs library or a plugin's tab (`plugin:<id>`, shared/plugins.ts). */

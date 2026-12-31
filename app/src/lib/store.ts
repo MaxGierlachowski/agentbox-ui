@@ -977,6 +977,11 @@ export async function sendMessage(id: string, msg: OutgoingMessage) {
   if (res.messages) applyWindow(id, res.messages, !!res.hasMore)
   return id
 }
+/** What the composer keeps after `sendMessage`: everything when no answer came, the attachments a command did not take. */
+export const keptAfterSend = (id: string): 'all' | 'attachments' | null => {
+  const answer = state.commandAnswer?.sessionId === id ? state.commandAnswer : null
+  return answer?.unanswered ? 'all' : answer?.attachmentsUnused ? 'attachments' : null
+}
 
 /** Whether a session is a plugin item's own chat (ADR 0046): shown only in the item's detail. */
 export const isItemChat = (id: string | null | undefined) => !!itemChatTarget(id)
@@ -1162,7 +1167,8 @@ export async function archiveCards(ids: string[], archived = true, { undo = true
 
 export async function retryOutbox(sessionId: string, outboxId: string, retry = true) {
   try {
-    const res = await api<{ session: Session; messages: ThreadMessage[]; hasMore?: boolean }>(`/api/outbox/${outboxId}${retry ? '/retry' : ''}`, { method: retry ? 'POST' : 'DELETE' })
+    const res = await api<{ session: Session; messages: ThreadMessage[]; hasMore?: boolean; command?: CommandAnswer }>(`/api/outbox/${outboxId}${retry ? '/retry' : ''}`, { method: retry ? 'POST' : 'DELETE', timeoutMs: 120_000 })
+    if (retry) set({ commandAnswer: res.command ? { ...res.command, sessionId } : null })
     if (res.session) upsert(res.session)
     applyWindow(sessionId, res.messages, !!res.hasMore)
   } catch (err) { handle(err); refreshThread(sessionId, true) }

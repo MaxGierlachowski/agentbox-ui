@@ -23,7 +23,7 @@ export function CommandAnswer({ sessionId }: { sessionId: string }) {
         </Pressable>
       </View>
       <ScrollView className="max-h-60" contentContainerClassName="gap-2 px-3 pb-3">
-        <Markdown chat text={answer.output || t('Ausgeführt')} />
+        <Markdown chat text={answer.unanswered ? t('Keine Antwort erhalten. Der Befehl läuft vielleicht noch: Prüfe das, bevor du ihn noch einmal sendest.') : answer.output || t('Ausgeführt')} />
         {answer.attachmentsUnused && <Text className="text-dense text-warning-foreground">{t('Dieser Befehl nimmt keine Anhänge an. Sie wurden nicht gesendet.')}</Text>}
       </ScrollView>
     </View>

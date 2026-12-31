@@ -5,6 +5,8 @@
 // "event" (not written by the user) with a route and a title.
 // Formats as stored by Hermes (gateway/run.py, gateway/platforms/*), checked against state.db.
 
+import { commandOf } from './slash-commands.mjs';
+
 const SENDER_RE = /^\[[^\]\n|]+ \| [A-Za-z]+ user <@[\w.-]+>\]\s*/;
 const DELIVERY_RE = /^\[(Webhook|Cron) delivery: ([^\]\n]+)\]\s*\n?/;
 const STEER_OPEN_RE = /^\[OUT-OF-BAND USER MESSAGE[^\n]*\]\n?/;
@@ -24,7 +26,7 @@ function typedCommand(turn, [, name, header]) {
   // A skill's own text may quote the marker: the words come after a skill, but before the skills of a bundle.
   const at = bundle ? turn.indexOf(BUNDLE_WORDS) : turn.lastIndexOf(SKILL_WORDS);
   const words = at < 0 ? '' : turn.slice(at + (bundle ? BUNDLE_WORDS : SKILL_WORDS).length).split(bundle ? '\n\n[Loaded as part of the ' : '\n\n[Runtime note:')[0].trim();
-  return [name.startsWith('/') ? name : `/${name}`, words].filter(Boolean).join(' ');
+  return [name.startsWith('/') ? name : commandOf(name), words].filter(Boolean).join(' ');
 }
 // A reply to a post of the system bot (server.mjs, ADR 0032): the bot's message goes along as context and shows
 // as the reply's quote, not as text the user typed.

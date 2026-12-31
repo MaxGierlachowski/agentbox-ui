@@ -266,7 +266,11 @@ const library = cfg.library.enabled
   ? new Library({ dataDir: cfg.dataDir, hermesHome: HERMES_HOME, providers: () => libraryProviders(), env: cfg.library.env, hermesBin: cfg.library.hermesBin, intervalS: cfg.library.intervalS, builtin: { names: [MCP_NAME], beforeScan: () => ensureMcp() } })
   : null;
 const outbox = new Outbox(board);
-outbox.onDelivered = (e, rowId) => cardPeople.wrote(e.sessionId, rowId, e.by);
+outbox.onDelivered = (e, rowId) => {
+  cardPeople.wrote(e.sessionId, rowId, e.by);
+  // A command that sent a prompt of its own (/plan): only we know what was typed. A skill's turn says it itself.
+  if (e.typed && parseUserMessage(e.text).text !== e.typed) (board.data.typed[e.sessionId] ||= {})[rowId] = e.typed;
+};
 const gateway = new HermesGateway({ hermesHome: HERMES_HOME });
 const projects = new Projects({ home: HERMES_HOME, call: (method, params) => gateway.call(method, params) });
 
@@ -1076,7 +1080,7 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
         out.push({ id: r.id, role: 'event', text: p.text, ts: r.timestamp, event: p.event });
         continue;
       }
-      const msg = { id: r.id, role: 'user', text: p.text, ts: r.timestamp, attachments: [], meta: p.meta };
+      const msg = { id: r.id, role: 'user', text: board.data.typed[id]?.[r.id] ?? p.text, ts: r.timestamp, attachments: [], meta: p.meta };
       // An item's chat (ADR 0046): the thread shows what the user wrote, the context it carried on demand.
       if (ic) { const c = splitContext(msg.text); msg.text = c.text; if (c.context) msg.context = clip(c.context, 20000); }
       if (p.steer) msg.steer = true;
@@ -1121,7 +1125,7 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
     // Our own notes in front (author, label) and document notes (the entry shows those as its file cards) read
     // as they will in the transcript.
     const p = parseUserMessage(e.text);
-    const { text, context } = ic ? splitContext(p.text) : { text: p.text, context: null };
+    const { text, context } = ic ? splitContext(p.text) : { text: e.typed ?? p.text, context: null };
     out.push({ ...(context ? { context: clip(context, 20000) } : {}), role: 'user', text, ...(e.by ? { by: e.by } : {}), meta: p.meta, ts: e.ts, attachments: e.attachments || [], outbox: { id: e.id, status: e.status, mode: e.mode, error: e.error, ...(e.reason ? { reason: e.reason } : {}) } });
   }
   // Waiting in Hermes' FIFO from another client (Slack, desktop app): shown, not editable here.
@@ -1269,14 +1273,17 @@ artifacts.on('change', (ids) => {
 });
 
 // ---------- sending ----------
+const resending = new Set(); // outbox entries on their way again: a second click does not send them twice
 // `who`: the person who writes (ADR 0053); `author`: only their name, from a proxy that knows no people.
 // `typed`: a person wrote it into this chat, so a slash command in it runs. Never for what an agent, a plugin or a
 // file brings along: a command can switch off approvals.
-async function sendPrompt(id, { text = '', images = [], audio = null, files = [], author = null, who = null, typed = false }) {
+// `replaces`: the outbox entry that is sent again. It stays until its successor is there.
+async function sendPrompt(id, { text = '', images = [], audio = null, files = [], author = null, who = null, typed = false, replaces = null }) {
   const isTypedCommand = typed && !audio && isCommand(text) && (!who || can(who, 'ace.manage'));
   const ran = isTypedCommand ? await runSlashCommand(gateway, id, text.trim()) : null;
-  const answer = ran && { name: text.trim().split(/\s/)[0], output: ran.output };
+  const answer = ran && { name: text.trim().split(/\s/)[0], output: ran.output, ...(ran.unanswered ? { unanswered: true } : {}) };
   if (ran && !ran.message) {
+    if (!ran.unanswered) outbox.remove(replaces);
     pushCard(id, true); // it may have changed the chat, e.g. its title
     return { command: { ...answer, ...(images.length || files.length ? { attachmentsUnused: true } : {}) } };
   }
@@ -1339,7 +1346,8 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   const sent = `${note?.text ?? ''}${place?.text ?? ''}${by}${body || t('seeAttachment')}`;
   // Kept until Hermes writes the message to the transcript (mid-turn messages land there late, or never).
   const afterSeq = store.admissions(id, 1).at(-1)?.seq || 0;
-  const entry = outbox.add(id, { text: sent, ...(who ? { by: who.id, body } : {}), ...(ran ? { body: text + docs.text.slice(ran.message.length), typed } : {}), afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
+  outbox.remove(replaces);
+  const entry = outbox.add(id, { text: sent, ...(who ? { by: who.id, body } : {}), ...(ran ? { body: text + docs.text.slice(ran.message.length), typed: parseUserMessage(text).text.trim() } : {}), afterMsgId, afterSeq, attachments: [...media.filter((x) => x.afterMsgId === afterMsgId), ...docs.stored.map((d) => ({ kind: 'file', name: d.name }))] });
   let admission;
   let steered = false;
   if (!busy) joinTurn(id, who, { running: false });
@@ -4414,7 +4422,7 @@ const server = http.createServer(async (req, res) => {
         return send(res, 502, { error: err.message, session: cardById(id), ...threadMessagesPage(id) });
       }
       // voice: { transcribed, ms, error? } – a failed transcription is sent as an audio file and reported here.
-      // command: { name, output, attachmentsUnused? } – what a slash command answered. Hermes keeps it nowhere.
+      // command: { name, output, attachmentsUnused?, unanswered? } – what a slash command answered. Hermes keeps it nowhere.
       return send(res, 200, { session: cardById(id), ...threadMessagesPage(id), voice: sent.voice, command: sent.command });
     }
 
@@ -4422,8 +4430,9 @@ const server = http.createServer(async (req, res) => {
       const e = outbox.get(m[1]);
       if (!e || !sees(who, e.sessionId)) return send(res, 404, { error: 'not found' });
       if (e.by !== who?.id && !mayChange(who, e.sessionId)) throw missingRight();
-      outbox.remove(e.id);
-      if (m[2]) {
+      let command;
+      if (!m[2]) outbox.remove(e.id);
+      else {
         // Images go again from the board's own copy (data/media); the text is what was sent before.
         const images = (e.attachments || []).filter((x) => x.kind === 'image').map((x) => {
           const file = board.mediaPath(...x.url.split('/').slice(-2).map(decodeURIComponent));
@@ -4431,12 +4440,21 @@ const server = http.createServer(async (req, res) => {
         }).filter(Boolean);
         // It stays the message of whoever wrote it. One from before there were people carries its note in the text.
         const text = e.body ?? (images.length && e.text === t('seeAttachment') ? '' : e.text);
-        try { await sendPrompt(e.sessionId, { text, images, who: people?.get(e.by) || null, typed: !!e.typed }); } catch (err) {
-          return send(res, 502, { error: err.message, session: cardById(e.sessionId), ...threadMessagesPage(e.sessionId) });
+        // A command runs again only for somebody who may run it, and in the name of somebody who still is in the team.
+        if (isCommand(text)) {
+          need(who, 'ace.manage');
+          if (toolToken || (people && e.by && !people.active(e.by))) throw missingRight();
         }
+        if (resending.has(e.id)) return send(res, 409, { error: 'already being sent again' });
+        resending.add(e.id);
+        try {
+          ({ command } = await sendPrompt(e.sessionId, { text, images, who: people?.get(e.by) || null, typed: !!e.typed, replaces: e.id }));
+        } catch (err) {
+          return send(res, 502, { error: err.message, session: cardById(e.sessionId), ...threadMessagesPage(e.sessionId) });
+        } finally { resending.delete(e.id); }
       }
       broadcast('reload', { id: e.sessionId, final: false });
-      return send(res, 200, { session: cardById(e.sessionId), ...threadMessagesPage(e.sessionId) });
+      return send(res, 200, { session: cardById(e.sessionId), ...threadMessagesPage(e.sessionId), command });
     }
 
     // ---- Snooze a board card (ADR 0026) or a Chat-tab entry (ADR 0027): PUT { until } (unix seconds), ----
