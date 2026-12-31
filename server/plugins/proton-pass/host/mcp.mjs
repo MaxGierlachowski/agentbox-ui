@@ -30,7 +30,7 @@ export const TOOLS = [
   },
   {
     name: 'pass_search',
-    description: 'Find logins: id, title, username or email, websites, vault, whether it has a one-time code (TOTP). Never returns a password. Without query: the first items.',
+    description: 'Find logins: id, title, username or email, websites, vault, whether it has a one-time code (TOTP). Never returns a password. Without query: the first items. In a vault with more than 300 logins, those past that are searched by title only: then the answer has a `warning`, and "not found" may be wrong; search by the service\'s name too and ask the user before creating a login that may exist.',
     inputSchema: { type: 'object', properties: { query: { type: 'string', maxLength: 200, description: 'Words in the title, username or website (e.g. "example.com").' }, vault: { type: 'string', description: 'Only this vault (name).' }, limit: { type: 'integer', minimum: 1, maximum: 100 } } },
     annotations: { title: 'Search logins', readOnlyHint: true },
   },

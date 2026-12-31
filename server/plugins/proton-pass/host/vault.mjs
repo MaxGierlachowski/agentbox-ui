@@ -39,6 +39,8 @@ const TEXTS = {
   expired: 'The vault session ended and could not be renewed.',
   failed: 'pass-cli failed.',
 };
+/** Items per vault whose usernames and websites an agent token looks up (one `item view` each). */
+export const DETAIL_LIMIT = 300;
 const fail = (code, status = 409, extra = '') => new VaultError(code, `${TEXTS[code]}${extra ? ` ${extra}` : ''}`, status);
 
 export function classify(stderr) {
@@ -109,8 +111,8 @@ export class Vault {
    * @param {() => string|null} o.bin    pass-cli's path (null: not set up)
    * @param {() => string} o.token
    */
-  constructor({ dataDir, bin, token, log = { info() {}, warn() {} }, now = Date.now, timeoutMs = 60_000, envExtra = {} }) {
-    Object.assign(this, { dataDir, bin, token, log, now, timeoutMs, envExtra });
+  constructor({ dataDir, bin, token, log = { info() {}, warn() {} }, now = Date.now, timeoutMs = 60_000, envExtra = {}, detailLimit = DETAIL_LIMIT }) {
+    Object.assign(this, { dataDir, bin, token, log, now, timeoutMs, envExtra, detailLimit });
     this.sessionDir = path.join(dataDir, 'session');
     this.home = path.join(dataDir, 'home');
     this.loggedIn = false;
@@ -247,8 +249,16 @@ export class Vault {
         continue;
       }
       const d = await this.json(['item', 'list', '--share-id', v.shareId, '--filter-type', 'login']);
-      const items = (d.items || []).slice(0, 300);
-      const queue = [...items];
+      // An agent token lists titles only; usernames and websites need one `item view` each. Past `detailLimit`
+      // items a vault is listed by title only (`partial`), so a search by title still finds every login and the
+      // search result says that the rest was not searched by website or username.
+      const all = d.items || [];
+      for (const it of all.slice(this.detailLimit)) {
+        const key = `${it.share_id}/${it.id}`;
+        const c = this.meta.get(key);
+        out.push(c && c.modify === it.modify_time ? { ...c.meta, vault: v.name } : { id: key, title: String(it.title || ''), urls: [], vault: v.name, partial: true });
+      }
+      const queue = all.slice(0, this.detailLimit);
       const work = async () => {
         for (let it = queue.shift(); it; it = queue.shift()) {
           const key = `${it.share_id}/${it.id}`;

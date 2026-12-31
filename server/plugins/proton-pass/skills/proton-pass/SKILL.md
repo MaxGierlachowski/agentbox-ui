@@ -12,6 +12,8 @@ see the Proton token or the vault's session, and you should almost never see a s
 
 1. **Search first.** `pass_search` (by site, title or username) before you ask the user for a login or create one.
    `pass_status` shows the vaults you can use and your role in each (viewer = read only, editor = may write).
+   If the answer has a `warning` (a very large vault, searched partly by title only), "not found" may be wrong:
+   search again by the service's name and ask the user before you create a login that may already exist.
 2. **Fill, do not read.** To sign in, open the login page in the shared browser, then `pass_fill_login` with the
    item id and the tab id (`pass_browser_tabs`). The value goes from the vault into the page and never into this
    conversation. One-time codes: `pass_fill_totp`. Nothing is submitted for you: press the button yourself.

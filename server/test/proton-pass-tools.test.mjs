@@ -18,17 +18,17 @@ import { masker, parseArgs, MASK } from '../plugins/proton-pass/host/run.mjs';
 import { installCli, cliState, pinnedFile, PINNED } from '../plugins/proton-pass/host/install.mjs';
 import { createPassServer, TOOLS } from '../plugins/proton-pass/host/mcp.mjs';
 import { createPluginCore, validateManifest } from '../src/plugins/core.mjs';
-import { FAKE_CLI, MARKER, TOKEN_A, passWorld, allText } from './helpers/pass-world.mjs';
+import { FAKE_CLI, MARKER, TOKEN_A, TOKEN_AGENT, passWorld, allText } from './helpers/pass-world.mjs';
 
 const HOST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'proton-pass');
 const worlds = [];
 after(() => { for (const w of worlds) w.cleanup(); });
 
-function rig({ conf: c = {}, lock = false } = {}) {
-  const w = passWorld();
+function rig({ conf: c = {}, lock = false, token = TOKEN_A, world = {}, vault: vo = {} } = {}) {
+  const w = passWorld(world);
   worlds.push(w);
   const logs = [];
-  const vault = new Vault({ dataDir: w.dataDir, bin: () => FAKE_CLI, token: () => TOKEN_A, log: { info: (m) => logs.push(m), warn: (m) => logs.push(m) } });
+  const vault = new Vault({ dataDir: w.dataDir, bin: () => FAKE_CLI, token: () => token, log: { info: (m) => logs.push(m), warn: (m) => logs.push(m) }, ...vo });
   const activity = new Activity(path.join(w.dataDir, 'activity.json'));
   const conf = { allowWrite: true, allowRead: false, allowRun: true, cdpUrl: '', ...c };
   const lockFile = path.join(w.dataDir, 'browser.lock');
@@ -36,6 +36,41 @@ function rig({ conf: c = {}, lock = false } = {}) {
   const tools = createTools({ vault, activity, conf, toolsFile: path.join(w.dataDir, TOOLS_FILE), lockFile, fetchImpl: async () => { throw Object.assign(new Error('no browser in this test'), { cause: { code: 'ECONNREFUSED' } }); } });
   return { w, vault, activity, conf, tools, logs, lockFile, call: (tool, body = {}) => tools.handle(tool, body, 'hermes:default') };
 }
+
+describe('vault tools: search in a large vault (agent token)', () => {
+  // An agent token lists titles only; past the detail limit (300, here 2) logins are searched by title only.
+  const items = {
+    s1: [
+      { id: 'i1', title: 'Example', username: 'max', password: MARKER, urls: ['https://example.com'] },
+      { id: 'i2', title: 'Local app', username: 'dev', password: `${MARKER}-2`, urls: ['http://127.0.0.1'] },
+      { id: 'i3', title: 'Billing portal', username: 'ops', password: `${MARKER}-3`, urls: ['https://pay.northwind.example'] },
+      { id: 'i4', title: 'Wiki', username: 'docs', password: `${MARKER}-4`, urls: ['https://wiki.northwind.example'] },
+    ],
+    s2: [],
+  };
+
+  test('logins past the limit are still found by title, and the answer says what was not searched', async () => {
+    const r = rig({ token: TOKEN_AGENT, world: { items }, vault: { detailLimit: 2 } });
+    const byTitle = await r.call('search', { query: 'billing' });
+    assert.deepEqual(byTitle.items.map((x) => x.id), ['s1/i3']);
+    const bySite = await r.call('search', { query: 'pay.northwind.example' });
+    assert.equal(bySite.total, 0);
+    assert.deepEqual(bySite.incomplete, { titleOnly: 2, vaults: ['Agents'] });
+    assert.match(bySite.warning, /searched by title only.*"Not found" may be wrong.*ask the user before you create/);
+    assert.ok(!JSON.stringify([byTitle, bySite]).includes(MARKER));
+    // Only the first two items were looked at one by one.
+    assert.equal(r.w.calls().filter((c) => c.argv[0] === 'item' && c.argv[1] === 'view').length, 2);
+  });
+
+  test('under the limit, or with a plain token that lists everything, there is no warning', async () => {
+    for (const r of [rig({ token: TOKEN_AGENT, world: { items } }), rig({ world: { items }, vault: { detailLimit: 2 } })]) {
+      const found = await r.call('search', { query: 'pay.northwind.example' });
+      assert.deepEqual(found.items.map((x) => x.id), ['s1/i3']);
+      assert.equal(found.warning, undefined);
+      assert.equal(found.incomplete, undefined);
+    }
+  });
+});
 
 describe('vault tools: switches, reasons, the lock', () => {
   test('status lists vaults with role and the run command; search never returns a secret', async () => {
