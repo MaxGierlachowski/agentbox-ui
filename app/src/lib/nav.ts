@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 import { Dimensions, Platform } from 'react-native'
 import { router } from 'expo-router'
-import { focusInboxItem, getState, isItemChat, isQuick, itemChatTarget, openThread, setTab, subscribe, switchAccount } from './store'
+import { focusInboxItem, getState, isItemChat, isQuick, itemChatTarget, markRead, openThread, setTab, subscribe, switchAccount } from './store'
 import { accountOf } from './accounts'
 import { confirm } from './confirm'
 import { t } from './i18n'
@@ -253,8 +253,10 @@ export function showCardOf(id: string) {
   showThread(id)
 }
 
-/** The inbox at one entry (expanded, scrolled to, marked read); on a phone the screens above the home screen close. */
+/** The inbox at one entry (expanded, scrolled to, marked read), or the settings it is about; on a phone the screens above the home screen close. */
 export function showInboxItem(id: string) {
+  const section = getState().inbox.items.find((x) => x.id === id)?.section
+  if (isSettingsSection(section)) { markRead([id]); showSettings(section); return }
   if (nav.settings) set({ settings: null })
   focusInboxItem(id)
   if (!isWide() && router.canGoBack()) router.dismissTo('/')

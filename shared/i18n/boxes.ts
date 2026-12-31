@@ -163,7 +163,9 @@ export const BOXES: Record<string, string> = {
   'Andere Boxen': 'Other boxes',
   '{person} zu: {question}': '{person} about: {question}',
   'Ace auf {box} fragt': 'Ace on {box} asks',
+  '{name} auf {box} fragt': '{name} on {box} asks',
   '{name} hat geantwortet': '{name} answered',
+  '{name} hat abgelehnt': '{name} declined',
   '{person} fragt zurück': '{person} asks back',
   '{box} wartet noch auf deine Antwort': '{box} is still waiting for your answer',
 

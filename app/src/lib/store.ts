@@ -1301,6 +1301,7 @@ export function inboxItemLabel(item: InboxItem) {
   // A plugin item's chat (ADR 0046): a notification names the plugin, never the item (a mail's sender or subject).
   if (item.itemChat) return { label: kindLabel(item.kind), title: state.plugins.find((p) => p.id === item.plugin)?.name || item.plugin || 'Ace' }
   if (item.kind !== 'automation') return { label: kindLabel(item.kind), title: isAgentSource(item.source) && item.agentTitle ? item.agentTitle : item.title || 'Ace' }
+  if (item.section) return { label: item.title || '', title: item.text }
   const failed = item.status === 'error'
   return { label: `${sourceLabel(item.source)} · ${item.group || item.title || ''}`.replace(/ · $/, ''), title: failed ? `${t('Fehler')}: ${item.title || item.text}` : item.title || item.text }
 }

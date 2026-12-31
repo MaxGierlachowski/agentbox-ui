@@ -205,3 +205,47 @@ test('with 200 questions the chat is there within a second, older ones load on t
     await expect(page.getByTestId('question-q60')).toHaveCount(1)
   } finally { await backend.close() }
 })
+
+test('news of a box says who it is from, and leads to where one does something', async ({ page }) => {
+  const at = Date.now() / 1000
+  const max = { kind: 'person', name: 'Max' }
+  const box = { id: 'b1', name: 'Development box', state: 'active', person: 'Max', contact: null, online: true, outdated: false, open: 0, forMe: 0, left: { out: 20, in: 20 } }
+  const q = {
+    id: 'q1', box: 'b1', direction: 'in', kind: 'decision', state: 'open', text: 'Dürfen wir buchen?', from: max, card: null, at, updatedAt: at, expiresAt: null,
+    waitsFor: 'here', forMe: true, may: { write: true, answer: true, cancel: false }, messages: [] as object[],
+  }
+  const mine = { ...q, id: 'q2', direction: 'out', from: { kind: 'person', name: 'Anna' }, text: 'Geht das?', waitsFor: 'there', forMe: false }
+  const backend = await startBackend({
+    bootId: 'b', build: null, heartbeatMs: 60_000, title: 'Karte', streams: 0, sessionLoads: 0, boxes: true, install: 'agentbox',
+    route: (path, _query, json) => {
+      if (path === '/api/boxes') json({ boxes: [{ ...box, id: 'b0', state: 'ended' }, box] })
+      else if (path === '/api/inbox') json({ open: [], items: [], unread: 0, boxes: { open: [], recent: [] } })
+      else return false
+      return true
+    },
+  }, __dirname)
+  await page.addInitScript(() => localStorage.setItem('hermes-ui.target', JSON.stringify({ kind: 'http', baseUrl: location.origin, token: 'test-token' })))
+  try {
+    await page.goto(backend.origin)
+    await page.getByTestId('tab-chat').click()
+    // Connected again: the ended connection has the same name.
+    await expect(page.getByTestId('box-switch').getByRole('tab')).toHaveText(['Ace', 'Development box', 'Development box · Getrennt'])
+    backend.send('boxes', { question: q })
+    await expect(page.getByText('Max auf Development box fragt')).toBeVisible()
+    const said = { id: 'm1', at: at + 1, side: 'here', from: { kind: 'person', name: 'Anna' }, type: 'text', text: 'Monatlich kündbar?' }
+    await page.getByTestId('tab-inbox').click()
+    await expect(page.getByText('Alle Quellen')).toBeVisible()
+    backend.send('boxes', { question: { ...q, updatedAt: at + 2, messages: [said, { id: 'm2', at: at + 2, side: 'there', from: max, type: 'text', text: 'Ja, jeden Monat.' }] } })
+    await expect(page.getByTestId('inbox-question-q1')).toContainText('Ja, jeden Monat.')
+    await expect(page.getByTestId('inbox-question-q1')).toContainText('Max zu: Dürfen wir buchen?')
+    backend.send('boxes', { question: mine })
+    backend.send('boxes', { question: { ...mine, updatedAt: at + 3, state: 'declined', waitsFor: null, messages: [{ id: 'm3', at: at + 3, side: 'there', from: max, type: 'decline' }] } })
+    await expect(page.getByText('Max hat abgelehnt')).toBeVisible()
+    backend.send('inbox-item', { id: 'notify:1', kind: 'automation', source: 'notify', group: 'Verbundene Boxen', section: 'boxes', status: 'ok', level: 'info', title: 'Max hat angenommen', text: 'Vergleiche den Code.', body: '', sessionId: null, at, read: false })
+    // the entry opens in the inbox, and from there it leads to the page with the code
+    await page.getByTestId('automation-group').filter({ hasText: 'Max hat angenommen' }).click()
+    await page.getByTestId('automation-entry').click()
+    await page.getByTestId('automation-section').click()
+    await expect(page.getByTestId('settings-section-boxes')).toBeVisible()
+  } finally { await backend.close() }
+})

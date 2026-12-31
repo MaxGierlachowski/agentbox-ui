@@ -12,11 +12,13 @@ import { t } from '@/lib/i18n'
 import { isSettingsSection, showBoxChat, showSettings } from '@/lib/nav'
 
 const ACE = 'ace'
+/** Connected again, a box has the same name as its ended connection. */
+const labelOf = (b: ConnectedBox) => [b.name, b.state === 'ended' ? t('Getrennt@@box') : b.forMe].filter(Boolean).join(' · ')
 export function BoxSwitch() {
   const boxes = useBoxes((s) => s.boxes)
   const shown = useBoxes((s) => s.shown)
   if (!boxes.length) return null
-  const options = [{ id: ACE, label: 'Ace', testID: 'chat-with-ace' }, ...boxes.map((b) => ({ id: b.id, label: b.forMe ? `${b.name} · ${b.forMe}` : b.name, testID: `chat-with-${b.id}` }))]
+  const options = [{ id: ACE, label: 'Ace', testID: 'chat-with-ace' }, ...[...boxes].sort((a, b) => Number(a.state === 'ended') - Number(b.state === 'ended')).map((b) => ({ id: b.id, label: labelOf(b), testID: `chat-with-${b.id}` }))]
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} className="min-w-0 shrink grow-0" testID="box-switch">
       <Segmented value={shown ?? ACE} options={options} fit onChange={(id) => showBoxChat(id === ACE ? null : id)} />

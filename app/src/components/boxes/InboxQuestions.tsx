@@ -15,7 +15,8 @@ import { Face, lastLine } from './parts'
 
 export function OpenQuestion({ q }: { q: BoxQuestion }) {
   const box = useBox(q.box)
-  const back = q.direction === 'out' ? lastFromThere(q) : undefined
+  // What they said last, also when it answers a question of ours.
+  const back = lastFromThere(q)
   const from = back?.from ?? q.from
   const label = t('Im Thread öffnen')
   return (
