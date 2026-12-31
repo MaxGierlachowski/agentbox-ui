@@ -15,11 +15,11 @@ export class Activity {
     this.list = (() => { try { const d = JSON.parse(fs.readFileSync(file, 'utf8')); return Array.isArray(d) ? d : []; } catch { return []; } })();
   }
 
-  /** @param {{ client, action, item?, vault?, reason?, origin?, ok, error? }} e */
+  /** @param {{ client, action, item?, vault?, reason?, origin?, command?, ok, error? }} e  command: the program a command with secrets ran */
   add(e) {
     const entry = Object.fromEntries(Object.entries({
       at: this.now(), client: str(e.client, 80) || 'unknown', action: str(e.action, 40), item: str(e.item, 120), vault: str(e.vault, 80),
-      reason: str(e.reason, 300), origin: str(e.origin, 200), ok: !!e.ok, error: str(e.error, 200),
+      reason: str(e.reason, 300), origin: str(e.origin, 200), command: str(e.command, 100), ok: !!e.ok, error: str(e.error, 200),
     }).filter(([, v]) => v !== undefined && v !== ''));
     this.list.push(entry);
     if (this.list.length > MAX) this.list.splice(0, this.list.length - MAX);

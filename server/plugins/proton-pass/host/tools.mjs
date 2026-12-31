@@ -167,7 +167,7 @@ export function createTools({ vault, activity, conf, toolsFile, lockFile = BROWS
       const values = {};
       for (const ref of refs) {
         const item = decodeURIComponent(String(ref).split('/')[3] || ref);
-        values[ref] = await logged({ client, action: 'resolve', item, reason, origin: command ? `command ${command}` : undefined }, () => vault.resolve(ref, reason));
+        values[ref] = await logged({ client, action: 'resolve', item, reason, command: command || undefined }, () => vault.resolve(ref, reason));
       }
       return { values };
     },

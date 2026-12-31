@@ -14,6 +14,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { errorLabel, commandLabel } from './labels.mjs';
 
 export const normalizeToken = (raw) => {
   let s = String(raw || '').trim();
@@ -127,7 +128,7 @@ export default {
         const rows = activity.recent(100).map((e, i) => ({
           id: `a${i}`,
           label: `${actionLabel(e.action, T)}${e.item ? ` · ${e.item}` : ''}`,
-          description: [new Date(e.at).toISOString().replace('T', ' ').slice(0, 16), e.client, e.origin, e.reason && `„${e.reason}“`, e.error].filter(Boolean).join(' · '),
+          description: [new Date(e.at).toISOString().replace('T', ' ').slice(0, 16), e.client, placeOf(e, T), e.reason && `„${e.reason}“`, e.error && errorLabel(e.error, T)].filter(Boolean).join(' · '),
           badge: e.ok ? undefined : { text: T('refused', 'abgelehnt'), tone: 'warning' },
         }));
         return { groups: [{ id: 'log', title: T('Activity', 'Verlauf'), description: T('Never contains a value. Proton keeps its own audit log of the token.', 'Enthält nie einen Wert. Proton führt zusätzlich ein eigenes Protokoll zum Token.'), rows: rows.length ? rows : [{ id: 'empty', label: T('Nothing yet', 'Noch nichts') }] }] };
@@ -193,6 +194,13 @@ function signinCheck(look, T) {
   if (look.state === 'no_token') return { ...base, state: 'off', detail: T('no access token yet', 'noch kein Zugriffstoken'), action: null };
   if (look.state === 'no_cli') return { ...base, state: 'off', detail: T('needs pass-cli first', 'braucht zuerst pass-cli'), action: null };
   return { ...base, state: 'error', detail: lookText(look, T), action: { id: 'retry', label: T('Check again', 'Erneut prüfen') } };
+}
+
+/** Where it happened: the website, or the program of a command (older entries kept it as "command <name>"). */
+function placeOf(e, T) {
+  if (e.command) return commandLabel(e.command, T);
+  if (typeof e.origin === 'string' && e.origin.startsWith('command ')) return commandLabel(e.origin.slice(8), T);
+  return e.origin;
 }
 
 function actionLabel(a, T) {

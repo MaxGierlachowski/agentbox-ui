@@ -320,6 +320,31 @@ describe('host part: the token', () => {
     }
   });
 
+  test('the activity log speaks the owner\'s language: commands and refusals too, only for the owner', async () => {
+    const w = world();
+    const at = Date.parse('2026-12-01T09:00:00Z');
+    fs.writeFileSync(path.join(w.dataDir, 'activity.json'), JSON.stringify([
+      { at, client: 'claude:work', action: 'resolve', item: 'Staging DB', command: 'npm', reason: 'migrate', ok: true },
+      { at, client: 'hermes:default', action: 'resolve', item: 'Old entry', origin: 'command psql', reason: 'query', ok: true },
+      { at, client: 'hermes:default', action: 'fill', item: 'Contoso Mail', reason: 'inbox', ok: false, error: 'locked' },
+    ]));
+    const a = fakeApi(w, { token: TOKEN_A });
+    const h = await host.start(a.api);
+    try {
+      await settle(h, a.statuses);
+      const view = (lang) => h.sections[0].view(lang, { owner: true }).groups[0].rows.map((r) => r.description).join('\n');
+      const de = view('de');
+      assert.match(de, /Befehl npm/);
+      assert.match(de, /Befehl psql/);
+      assert.match(de, /eine Person benutzte den Browser/);
+      assert.doesNotMatch(de, /command |locked/);
+      const en = view('en');
+      assert.match(en, /command npm/);
+      assert.match(en, /a person was using the browser/);
+      assert.equal(h.sections[0].view('de', { owner: false }).groups.length, 0);
+    } finally { await h.stop('disabled'); }
+  });
+
   test('checks: read-only vault with what to do; revoked token with "Check again"', async () => {
     const w = world();
     const a = fakeApi(w, { token: TOKEN_A });

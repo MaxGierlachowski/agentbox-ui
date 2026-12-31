@@ -260,7 +260,7 @@ describe('run wrapper', () => {
       assert.match(out, new RegExp(`len: ${MARKER.length}`));
       assert.ok(!out.includes(MARKER));
       const e = r.activity.recent(1)[0];
-      assert.deepEqual([e.action, e.client, e.item, e.origin], ['resolve', 'claude:work', 'Example', 'command node']);
+      assert.deepEqual([e.action, e.client, e.item, e.command], ['resolve', 'claude:work', 'Example', 'node']);
     } finally { await srv.close(); }
   });
 });

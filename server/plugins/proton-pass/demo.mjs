@@ -1,6 +1,7 @@
 // Demo mode (app/src/lib/demo-plugins.ts): the Proton Pass plugin's settings page without a vault. Off by default
 // like on a backend; /demo?proton-pass=on shows it connected, /demo?proton-pass=setup switched on without a token.
 // Fictional data only: no token, no pass-cli, no browser.
+import { errorLabel, commandLabel } from './host/labels.mjs';
 
 const connected = (secret) => !!secret('token');
 
@@ -35,7 +36,7 @@ function sections({ secret }) {
     view(lang) {
       const L = (en, de) => (lang === 'de' ? de : en);
       if (!connected(secret)) return { groups: [{ id: 'log', title: L('Activity', 'Verlauf'), rows: [{ id: 'empty', label: L('Nothing yet', 'Noch nichts') }] }] };
-      const row = (id, label, item, min, who, extra, reason, bad) => ({ id, label: `${label} · ${item}`, description: [at(min), who, extra, `„${reason}“`, bad && 'locked'].filter(Boolean).join(' · '), ...(bad ? { badge: { text: L('refused', 'abgelehnt'), tone: 'warning' } } : {}) });
+      const row = (id, label, item, min, who, extra, reason, bad) => ({ id, label: `${label} · ${item}`, description: [at(min), who, extra, `„${reason}“`, bad && errorLabel('locked', L)].filter(Boolean).join(' · '), ...(bad ? { badge: { text: L('refused', 'abgelehnt'), tone: 'warning' } } : {}) });
       return {
         groups: [{
           id: 'log', title: L('Activity', 'Verlauf'),
@@ -44,7 +45,7 @@ function sections({ secret }) {
             row('a1', L('Filled a login', 'Login eingetragen'), 'Northwind Billing', 4, 'hermes:default', 'https://billing.northwind.example', L('Download the March invoice', 'Rechnung für März herunterladen')),
             row('a2', L('Filled a code', 'Code eingetragen'), 'Northwind Billing', 4, 'hermes:default', 'https://billing.northwind.example', L('Second step of the sign-in', 'Zweiter Schritt der Anmeldung')),
             row('a3', L('Saved a login', 'Login gespeichert'), 'Lumen Analytics', 38, 'hermes:default', null, L('Sign up for the analytics trial', 'Für die Analytics-Testversion registrieren')),
-            row('a4', L('Ran a command with secrets', 'Befehl mit Geheimnissen'), 'Staging DB', 95, 'claude:work', 'command npm', L('Run the database migration on staging', 'Datenbank-Migration auf Staging ausführen')),
+            row('a4', L('Ran a command with secrets', 'Befehl mit Geheimnissen'), 'Staging DB', 95, 'claude:work', commandLabel('npm', L), L('Run the database migration on staging', 'Datenbank-Migration auf Staging ausführen')),
             row('a5', L('Filled a login', 'Login eingetragen'), 'Contoso Mail', 180, 'hermes:default', null, L('Check the support inbox', 'Support-Postfach prüfen'), true),
           ],
         }],
