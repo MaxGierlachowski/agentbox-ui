@@ -44,10 +44,10 @@ export class DemoBoxes {
     if (state === 'empty') return
     if (state === 'invited') { this.links = [this.link({ state: 'invited' }, { expiresAt: iso(now() + 7 * DAY) })]; return }
     if (state === 'confirm') { this.links = [this.link({ name: 'CFO box', state: 'confirm', online: true }, { person: 'Anna', code: CODE })]; return }
-    if (state === 'accepted') { this.links = [this.link({ name: 'Development box', state: 'waiting', online: true }, { person: 'Max', code: CODE })]; return }
+    if (state === 'accepted') { this.links = [this.link({ name: 'Development box', state: 'waiting', online: true }, { person: 'Paul', code: CODE })]; return }
 
     const asked = state === 'suggestion' || state === 'nothing' || state === 'decision'
-    const [name, person] = asked ? ['Development box', 'Max'] : ['CFO box', 'Anna']
+    const [name, person] = asked ? ['Development box', 'Paul'] : ['CFO box', 'Anna']
     const box = this.link({ id: 'demo-box', name, state: 'active', online: state !== 'offline' }, { person, seenAt: iso(now() - (state === 'offline' ? 3 * HOUR : 60)), createdAt: iso(now() - 9 * DAY) })
     this.links = [box]
     if (state === 'connected') return

@@ -187,6 +187,30 @@ export function useKeydown(fn: (e: { key: string; meta: boolean; shift: boolean;
   }, [])
 }
 
+/** A menu or dialog drawn into the page: the keyboard starts in it, stays in it (Tab, arrow keys in a menu) and goes back afterwards. */
+export function useKeyboardInside(ref: RefObject<unknown>, open: boolean) {
+  useEffect(() => {
+    const box = ref.current as HTMLElement | null
+    if (!open || !box) return
+    const before = document.activeElement as HTMLElement | null
+    const stops = () => [...box.querySelectorAll<HTMLElement>('[tabindex="0"], input, textarea')].filter((e) => e.ariaDisabled !== 'true')
+    const step = (by: number) => { const all = stops(); all[(all.indexOf(document.activeElement as HTMLElement) + by + all.length) % all.length]?.focus() }
+    if (!box.contains(before)) stops()[0]?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      const by = e.key === 'Tab' ? (e.shiftKey ? -1 : 1) : box.role !== 'menu' ? 0 : e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+      if (!by) return
+      e.preventDefault()
+      step(by)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      const now = document.activeElement
+      if (!now || now === document.body || box.contains(now)) before?.focus()
+    }
+  }, [open])
+}
+
 /** Files dropped onto an element (the plugin install dialog). `active` while a file is dragged over it. */
 export function useFileDrop(ref: RefObject<unknown>, onFile: (f: File) => void): boolean {
   const [active, setActive] = useState(false)

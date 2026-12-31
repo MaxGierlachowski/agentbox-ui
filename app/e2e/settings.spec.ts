@@ -40,7 +40,7 @@ const INVENTORY: Record<string, string[]> = {
   automations: ['Morgenüberblick', 'Neue Automation'],
   agents: ['Profile', 'Neues Profil'],
   usage: ['30 Tage', 'Am meisten verbraucht'],
-  general: ['Erscheinungsbild', 'Details öffnen'],
+  general: ['Erscheinungsbild', 'Schriftgröße im Chat', 'Details öffnen'],
   accounts: ['Demo'],
   board: ['Zeitraum', 'Cron- und System-Chats zeigen'],
   projects: ['Projekte', 'Labels'],

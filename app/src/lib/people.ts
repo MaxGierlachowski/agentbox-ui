@@ -89,7 +89,7 @@ export function useOtherName(id: string | null | undefined): string | null {
   return several && person && person.id !== me?.id ? person.name : null
 }
 
-/** "Erstellt von Mara, zuständig Diana"; '' alone on the box and for cards from before the team. */
+/** "Erstellt von Mara, zuständig Nele"; '' alone on the box and for cards from before the team. */
 export function useCardPeopleText(card: CardPeople | undefined): string {
   const several = useSeveralPeople()
   const creator = usePerson(several ? card?.createdBy : null)?.name

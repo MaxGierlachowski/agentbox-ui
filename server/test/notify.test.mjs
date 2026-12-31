@@ -46,6 +46,11 @@ test('parseNotify: defaults (group notify, level info, no text, no session); err
   assert.notEqual(parseNotify({ title: 'x' }).id, parseNotify({ title: 'x' }).id);
 });
 
+test('parseNotify: the section of the settings it is about', () => {
+  assert.equal(parseNotify({ title: 'x', section: 'boxes' }).section, 'boxes');
+  assert.throws(() => parseNotify({ title: 'x', section: 'boxes/../../x' }), { status: 400 });
+});
+
 test('parseNotify: invalid input is a 400', () => {
   const cases = [
     null, [], 'x', {}, { title: '' }, { title: '   ' }, { title: 3 }, { title: 'x'.repeat(201) },
