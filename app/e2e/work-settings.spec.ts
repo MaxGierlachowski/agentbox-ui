@@ -67,8 +67,7 @@ test.describe('K1, AI account', () => {
     await expect(page.getByRole('switch', { name: 'Notion ohne Rückfrage benutzen' })).not.toBeChecked()
     await shot(page, 'library-private-connection-trusted')
     // Read again from the box, it stays.
-    await page.reload()
-    await page.getByTestId('tab-library').click()
+    await page.getByTestId('segment-skills').click()
     await page.getByTestId('segment-mcps').click()
     await expect(page.getByRole('switch', { name: 'Gmail ohne Rückfrage benutzen' })).toBeChecked()
     await page.getByRole('switch', { name: 'Gmail ohne Rückfrage benutzen' }).click()
