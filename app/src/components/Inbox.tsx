@@ -5,8 +5,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshControl, ScrollView, View, Pressable } from 'react-native'
 import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import AsyncStorage from '@react-native-async-storage/async-storage'
-import { showPluginItem, showThread } from '@/lib/nav'
-import { AlarmClock, Bot, Check, CheckCheck, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, ExternalLink, MessageSquareShare, RotateCcw, Puzzle, ShieldAlert, Smartphone, SquareTerminal, TriangleAlert, Webhook, X, type LucideIcon } from 'lucide-react-native'
+import { showInboxItem, showPluginItem, showThread } from '@/lib/nav'
+import { AlarmClock, Bot, Check, CheckCheck, ChevronRight, CircleCheck, CircleHelp, CircleX, Clock, ExternalLink, MessageSquareShare, RotateCcw, Puzzle, Settings, ShieldAlert, Smartphone, SquareTerminal, TriangleAlert, Webhook, X, type LucideIcon } from 'lucide-react-native'
 import type { BoxQuestion } from '@shared/boxes'
 import type { InboxItem, InboxSource, OpenItem } from '@shared/types'
 import { groupKey, historyEntries, isAgentSource, isAutomation, isFailure, isRequest, matchesKind, matchesSource, sourceFilterFrom, type InboxGroup, type InboxKindFilter, type InboxSourceFilter } from '@shared/inbox-groups'
@@ -350,7 +350,7 @@ const EntryRow = memo(function EntryRow({ item, open, last, flash, onToggle }: {
             {item.body || item.text
               ? <View className="hk-thread rounded-lg border border-border/70 bg-background px-3 py-1" style={MEASURED}><Markdown text={item.body || item.text} /></View>
               : <Text className="text-xs text-muted-foreground">{t('Kein Bericht.')}</Text>}
-            {(!!item.sessionId || !!item.link || !!(item.plugin && item.pluginItem)) && (
+            {(!!item.sessionId || !!item.link || !!item.section || !!(item.plugin && item.pluginItem)) && (
               <View className="flex-row flex-wrap items-center gap-2">
                 {!!item.plugin && !!item.pluginItem && (
                   <Button size="sm" variant="outline" className={D ? 'h-7 px-2.5' : undefined} onPress={() => { if (!item.read) markRead([item.id]); setTab(`plugin:${item.plugin}`); showPluginItem(item.plugin!, item.pluginItem!) }}>
@@ -360,6 +360,11 @@ const EntryRow = memo(function EntryRow({ item, open, last, flash, onToggle }: {
                 {!!item.sessionId && (
                   <Button size="sm" variant="outline" className={D ? 'h-7 px-2.5' : undefined} onPress={() => { if (!item.read) markRead([item.id]); showThread(item.sessionId!) }}>
                     <Icon as={MessageSquareShare} size={14} /><Text className="text-xs">{t('Zum Chat')}</Text>
+                  </Button>
+                )}
+                {!!item.section && (
+                  <Button size="sm" variant="outline" className={D ? 'h-7 px-2.5' : undefined} onPress={() => showInboxItem(item.id)} testID="automation-section">
+                    <Icon as={Settings} size={14} /><Text className="text-xs">{t('Öffnen')}</Text>
                   </Button>
                 )}
                 {!!item.link && (

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.mjs';
+import { authorNote } from '../src/user-markers.mjs';
 
 // Sessions with parent_session_id: a continued chat (child, grandchild), a subagent row, a parent cycle.
 function fixture() {
@@ -34,4 +35,16 @@ test('rootOf: unknown sessions give null; a parent cycle ends without hanging', 
   const store = fixture();
   assert.equal(store.rootOf('nope'), null);
   assert.ok(['loop-a', 'loop-b'].includes(store.rootOf('loop-a')));
+});
+
+test('sessionFacts: a note of ours that Hermes took as the title is none', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'hui-title-')), 'state.db');
+  const db = new DatabaseSync(file);
+  db.exec(`CREATE TABLE sessions (id TEXT PRIMARY KEY, title TEXT, source TEXT, archived INTEGER, hidden INTEGER, parent_session_id TEXT, profile_name TEXT, cwd TEXT, started_at REAL);
+    CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT);`);
+  const ins = db.prepare('INSERT INTO sessions (id, title) VALUES (?, ?)');
+  ins.run('early', authorNote('Max').trim());
+  ins.run('named', 'Hosting');
+  db.close();
+  assert.deepEqual(new Store(file).sessionFacts(['early', 'named']).map((r) => r.title), [null, 'Hosting']);
 });

@@ -11,6 +11,7 @@ import { ToolListChangedNotificationSchema } from '@modelcontextprotocol/sdk/typ
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { createAce, wakesOf } from '../src/boxes/ace.mjs';
 import { draftPolicy, draftPrompt, readDraft } from '../src/boxes/draft.mjs';
+import { boxHelpers } from '../src/boxes/helpers.mjs';
 import { asksForConsent, emptyHome, isBoxesHome, readSelfAnswer, selfPrompt } from '../src/boxes/self-answer.mjs';
 import { botAllowed } from '../src/system-bot-access.mjs';
 import { createMcpServer } from '../src/mcp-server.mjs';
@@ -18,6 +19,7 @@ import { mcpAllowed } from '../src/mcp-access.mjs';
 import { limitsText, ownWords, parseUserMessage } from '../src/user-markers.mjs';
 import { buildPrompt, helperTurn } from '../src/system-bot.mjs';
 import { listProfiles } from '../src/hermes-profiles.mjs';
+import { fakeHermesSchema } from './helpers/server.mjs';
 
 const json = JSON.stringify;
 const until = async (fn) => { for (let i = 0; i < 200; i++) { if (fn()) return; await new Promise((r) => setTimeout(r, 5)); } throw new Error('timed out'); };
@@ -432,4 +434,26 @@ test('a run that failed on an answer comes again, but not when it already did so
   assert.equal(wakes.handled('box:q2', { ok: true }), null);
   w.question = null;
   assert.deepEqual([wakes.get('box:q2'), wakes.context('box:q2')], [null, null], 'a question that is not kept any more');
+});
+
+test('a chat of a helper that a crash left behind goes at the next start, others stay', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'helpers-'));
+  const served = { name: 'default', home: path.join(root, 'served') };
+  const solo = { name: 'default-boxes', home: path.join(root, 'solo') };
+  const later = Date.now() / 1000 + 60;
+  const chats = [['r', 'Ace · another box · suggestion · 1a', 1, 5], ['mine', 'Ace · another box · suggestion · 1b', 0, 5], ['now', 'Ace · another box · suggestion · 1c', 1, later], ['other', 'Ace', 1, 5]];
+  for (const [home, rows] of [[served.home, chats], [solo.home, [['s', 'Ace · another box · 1d', 1, 5]]]]) {
+    fs.mkdirSync(home);
+    const db = await fakeHermesSchema(path.join(home, 'state.db'));
+    for (const [id, title, hidden, at] of rows) db.prepare("INSERT INTO sessions (id, source, title, hidden, started_at) VALUES (?, 'gui', ?, ?, ?)").run(id, title, hidden, at);
+    db.close();
+  }
+  const gone = [];
+  const gateway = {
+    bindSession: (id, profile) => gone.push([id, profile]),
+    call: async (method, p) => (method === 'session.resume' ? { revision: 1, execution_generation: 1 } : gone.at(-1).push(p.operation)),
+  };
+  await boxHelpers({ gateway, root, served, solo, name: () => 'Ace' }).tidy();
+  assert.deepEqual(gone, [['r', 'default', 'delete'], ['s', 'default-boxes', 'delete']]);
+  fs.rmSync(root, { recursive: true });
 });
