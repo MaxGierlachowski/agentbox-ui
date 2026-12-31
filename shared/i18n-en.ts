@@ -143,6 +143,14 @@ export const EN: Record<string, string> = {
   'Angemeldete Geräte': 'Signed-in devices',
   'Anmelden': 'Sign in',
   'Antworten …': 'Reply …',
+  // The menu behind "/" in a chat (components/SlashMenu.tsx) and what a command answered
+  'Schnellzugriff': 'Shortcuts',
+  'Skills und Befehle': 'Skills and commands',
+  'Befehle sind gerade nicht verfügbar': 'Commands are not available right now',
+  'Wird nicht im Chat gespeichert': 'Not kept in the chat',
+  'Ausgeführt': 'Done',
+  'Dieser Befehl nimmt keine Anhänge an. Sie wurden nicht gesendet.': 'This command takes no attachments. They were not sent.',
+  'Keine Antwort erhalten. Der Befehl läuft vielleicht noch: Prüfe das, bevor du ihn noch einmal sendest.': 'No answer yet. The command may still be running: check before you send it again.',
   'Antwort …': 'Answer …',
   // Live dictation (app/src/components/Composer.tsx)
   'Diktat beendet': 'Dictation stopped',
@@ -1596,7 +1604,6 @@ export const EN: Record<string, string> = {
   'Setzen': 'Set',
   'zuletzt aktiv {when}': 'last active {when}',
   'noch keine Sitzung': 'no session yet',
-  'Dasselbe Modell wie unter {name}': 'The same model as in {name}',
   'kein Modell gesetzt': 'no model set',
   'Eigene Modell-ID …': 'Custom model ID …',
   'Ältere Modelle …': 'Older models …',

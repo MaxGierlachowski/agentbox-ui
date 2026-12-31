@@ -31,7 +31,7 @@ import { COLUMN_COLOR, StatusDot, agentBusy, chatSourceLabel, sourceIcon } from 
 import { ThreadList, type OlderPages, type Row, type ThreadListHandle } from './ThreadList'
 import { LimitBanner, LimitHeaderChip } from '@/components/LimitIndicator'
 import { SUMMARY_PILL_SPACE, SummaryPill, useSummaryPill } from './SummaryPill'
-import { archiveCard, clearHighlight, getState, interrupt, isQuick, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, toast, useStore } from '@/lib/store'
+import { archiveCard, clearHighlight, getState, interrupt, isQuick, keptAfterSend, loadOlderMessages, openThread, sendMessage, sessionOf, setColumn, toast, useStore } from '@/lib/store'
 import { snoozeFrom } from '@/components/snooze/Snooze'
 import { closeThread, showAgents, showArtifacts, showThread } from '@/lib/nav'
 import { ArtifactsButton } from '@/components/artifacts/Artifacts'
@@ -47,7 +47,8 @@ import { PeopleBar, PeopleButton, PeopleLine } from '@/components/people/CardPeo
 import { Watching } from '@/components/people/Watching'
 import { answersBetween, timeOf } from '@/lib/answers'
 import { useAnswerText, useCardHistory } from '@/lib/card-history'
-import { useCardRights } from '@/lib/me'
+import { useCan, useCardRights } from '@/lib/me'
+import { CommandAnswer } from './CommandAnswer'
 
 function ColumnSheet({ open, onClose, current, onPick }: { open: boolean; onClose: () => void; current: Column; onPick: (c: Column | 'auto') => void }) {
   return (
@@ -128,6 +129,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   const archived = useStore((s) => !!sessionOf(s, sessionId)?.archivedAt)
   const ready = useTransitionDone(embedded)
   const rights = useCardRights(session)
+  const mayCommand = useCan('ace.manage')
   const asked = useCardQuestions(sessionId)
   const history = useCardHistory(sessionId, session?.pending?.map((p) => p.promptId).join())
   const chips = session?.agents?.length ? session.agents : NO_CHIPS
@@ -206,6 +208,8 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
     const next = await sendMessage(sessionId, botName && handoff ? { ...msg, handoff: true } : msg)
     if (!next) return false // not delivered: the composer keeps the message (and a voice take)
     if (next !== sessionId) showThread(next, { replace: true })
+    const kept = keptAfterSend(sessionId)
+    return kept === 'all' ? false : kept
   }
   const summary = useSummaryPill(sessionId, session?.draft ? 0 : messages.length, !!session?.running || !!session?.pending?.length)
 
@@ -338,6 +342,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
             </View>
           )}
           {rights.write && composerFooter}
+          <CommandAnswer sessionId={sessionId} />
           {rights.write ? <Composer
             key={`${composerKey || sessionId}:${composerNonce}`}
             draftKey={composerKey || sessionId}
@@ -346,6 +351,8 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
             running={botName || !rights.change ? false : session?.running}
             onStop={() => interrupt(sessionId)}
             onSend={submit}
+            // A draft has no session yet; what goes to the system bot or to a plugin's item is no command.
+            commandsOf={mayCommand && !onSend && !botName && session && !session.draft && !session.id.startsWith('local:') ? sessionId : undefined}
             placeholder={composerPlaceholder || (botName && !handoff ? t('{name} antworten …', { name: botName }) : undefined)}
           /> : <Watching />}
         </View>

@@ -22,6 +22,7 @@ import { DemoBoxSettings } from './demo-box-settings'
 import { DEMO_BOX_CARD, DemoBoxes, demoBoxCardMessages } from './demo-boxes'
 import { DemoTeam } from './demo-team'
 import { DemoPeople } from './demo-people'
+import { demoCommandAnswer, demoCommands } from './demo-commands'
 import { pageOf } from './thread-window'
 import APP from '../../version.json'
 
@@ -834,7 +835,9 @@ export class DemoBackend implements Backend {
       const r = this.places.handle(p, method, body, params)
       if (r) return reply(r.status, r.body)
     } else if (p === '/api/projects') return reply(404, { error: 'not found' })
-    // Settings → Agents: the Hermes profiles; Ace's row is the same value as Settings → Ace.
+    // Settings → Agents: the Hermes profiles; Ace's row is the same value as his model in the background in
+    // Settings → Ace (both ways). The chats' row is its own.
+    if (p === '/api/settings' && method === 'PUT' && body && typeof (body as Json).models === 'object' && 'systemBot' in ((body as Json).models as Json)) this.agents.setAce(((body as Json).models as Json).systemBot as { model: string; provider?: string } | null)
     const agentReply = this.agents.handle(method, p, (body || {}) as Json, (systemBot) => { this.bot.handle('PUT', '/api/settings', { models: { systemBot } }) })
     if (agentReply) return reply(agentReply.status, agentReply.body)
     const botReply = this.bot.handle(method, p, body)
@@ -938,8 +941,11 @@ export class DemoBackend implements Backend {
       await probe().hold
       return reply(200, pageOf(d.messages.get(id) ?? [], { before }))
     }
+    if (/^\/api\/sessions\/[^/]+\/commands$/.test(p)) return reply(200, { commands: demoCommands() })
     if ((m = p.match(/^\/api\/sessions\/([^/]+)\/messages$/))) {
       const id = decodeURIComponent(m[1])
+      const command = demoCommandAnswer(String(body.text || ''))
+      if (command) return reply(200, { session: d.sessions.get(id), ...pageOf(d.messages.get(id) ?? []), command: { ...command, ...([body.images, body.files].some((sent) => Array.isArray(sent) && sent.length) ? { attachmentsUnused: true } : {}) } })
       const list = d.messages.get(id) ?? []
       // Documents only: no "(voice message)" stand-in, the files are the message.
       const files = uploads(id)

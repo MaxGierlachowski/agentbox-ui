@@ -5,6 +5,25 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## 0.38.0 – 2026-12-31
+
+**Backend changed.** An older backend has no menu; what is typed goes out as before. Ace's two models need this backend too,
+and on a box agentbox v0.1.0-rc.22, which no longer overwrites the model in the background.
+
+- **Cards from Paseo workspaces.** An existing Paseo workspace can be turned into a linked card draft.
+- **Choices from scripts.** A script can offer up to three answers on a post of Ace and read the decision.
+- **Skills and commands behind "/".** Typing `/` in a chat lists the skills and commands this chat can run, each with a
+  short description, and filters while you type. A picked entry takes further words (`/wrap-up only the open tasks`) and
+  runs in that chat. Skills in the folder `shortcuts` come first. What a command only answers (`/status`, `/usage`)
+  stands above the message field. Needs the right to manage Ace on a box with several people.
+- **Two models for Ace.** On a box his chats and his work in the background each have their own model again (e.g. Opus in
+  chats, Sonnet in the background): Settings → Ace and Settings → Agents set each on its own, and changing one never changes
+  the other. Replaces *One model for Ace* from 0.34.0.
+- **Fixed:** a message that started a skill shows the command as it was typed, no longer parts of the skill's text.
+- **Artifacts on a phone:** the "Delivered / All files" switch no longer collapses under the list.
+- **Fixed:** on a phone, Settings → Ace → Datenquellen no longer runs off the right edge: the choice *Aus | Nur lesen* moves
+  below the buttons when they do not fit. Long labels of such choices take two lines instead of overflowing.
+
 ## 0.37.0 – 2026-12-31
 
 **Backend changed.** Needs agentbox v0.1.0-rc.21, which switches connected boxes on; on an older box everything stays as it is.

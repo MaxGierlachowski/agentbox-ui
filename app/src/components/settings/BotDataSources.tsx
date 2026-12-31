@@ -295,7 +295,7 @@ export function BotDataSources({ name }: { name: string }) {
           <View key={s.name} testID={`bot-source-${s.name}`}>
             <SettingRow
               label={(
-                <Pressable onPress={() => setOpen(shown ? null : { name: s.name, edit: false })} accessibilityRole="button" accessibilityLabel={t('Tools von {name} ansehen', { name: s.name })} className="flex-row items-center gap-1.5" testID={`bot-source-open-${s.name}`}>
+                <Pressable onPress={() => setOpen(shown ? null : { name: s.name, edit: false })} accessibilityRole="button" accessibilityLabel={t('Tools von {name} ansehen', { name: s.name })} className="flex-row flex-wrap items-center gap-1.5" testID={`bot-source-open-${s.name}`}>
                   <Icon as={ChevronRight} size={14} tone="muted-foreground" style={{ transform: [{ rotate: shown ? '90deg' : '0deg' }] }} />
                   <Text className={cn('font-mono font-medium', D ? 'text-dense' : 'text-touch')} numberOfLines={1}>{s.name}</Text>
                   {s.level === 'read' && <Badge variant="success" size="sm"><Text>{t('Nur lesen')}</Text></Badge>}
@@ -306,7 +306,8 @@ export function BotDataSources({ name }: { name: string }) {
               description={s.login === 'signed-out' && onBox ? `${desc}\n${t('Melde dich unter „Apps und Dienste“ einmal an. {name} nutzt dann deine Anmeldung.', { name })}` : desc}
               stack
             >
-              <View className={cn('flex-row items-center gap-2', !D && 'justify-between')}>
+              {/* A phone in German has no room for both buttons and the choice side by side: the choice then goes below. */}
+              <View className={cn('flex-row items-center gap-2', !D && 'flex-wrap justify-between')}>
               {s.login === 'signed-out' && onBox && (
                 <Button variant="outline" size="sm" onPress={() => router.push('/settings?section=apps')} testID={`bot-source-sign-in-${s.name}`}><Text>{t('Anmelden')}</Text></Button>
               )}
