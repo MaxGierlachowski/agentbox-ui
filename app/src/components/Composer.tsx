@@ -32,6 +32,9 @@ import type { PermissionKind } from '@/lib/permissions'
 import { shadow } from '@/lib/shadow'
 import { composerId, draftText, dropComposer, reportComposer, setDraft } from '@/lib/unsent'
 
+/** The composer's own side margin: 16 on a phone, 12 with a mouse (pages line it up with PAGE_PAD by the rest). */
+export const COMPOSER_PAD_X = isWebDesktop ? 12 : 16
+
 export type Picked = { uri: string; upload: Upload }
 
 /** null: the camera is not allowed. The photo library needs no permission, the system's picker hands over only what was chosen. */
@@ -365,7 +368,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   }
   // Phones: one pill like the web UI on touch screens (attach · field · camera / microphone / send).
   return (
-    <View ref={box} className="gap-2 border-t border-border bg-background px-3 pb-2 pt-2">
+    <View ref={box} className="gap-2 border-t border-border bg-background px-4 py-3">
       {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
       <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={(p) => setImages((x) => [...x, p].slice(0, 6))} onDenied={() => setBlocked('camera')} />
       {attachChoice}

@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { View } from 'react-native'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { TextClassContext } from './text'
+import { MaxScaleContext, TextClassContext } from './text'
 import { TONE_SURFACE, TONE_TEXT } from './tone'
 import { cn } from '@/lib/utils'
 
@@ -45,7 +45,9 @@ export type BadgeVariant = NonNullable<VariantProps<typeof badgeVariants>['varia
 export function Badge({ className, variant, size, ...props }: React.ComponentProps<typeof View> & VariantProps<typeof badgeVariants> & { className?: string }) {
   return (
     <TextClassContext.Provider value={badgeText({ variant, size })}>
-      <View className={cn(badgeVariants({ variant, size }), className)} {...props} />
+      <MaxScaleContext.Provider value={1.3}>
+        <View className={cn(badgeVariants({ variant, size }), className)} {...props} />
+      </MaxScaleContext.Provider>
     </TextClassContext.Provider>
   )
 }

@@ -42,16 +42,16 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
   const SourceIcon = sourceIcon(s.source)
   const several = useSeveralPeople()
   return (
-    <CardShell onPress={onPress} onLongPress={onLongPress} className={cn('gap-2', pending && (D ? 'border-l-2 border-l-warning' : 'border-l-[3px] border-l-warning'), s.archivedAt && 'opacity-60')}>
+    <CardShell onPress={onPress} onLongPress={onLongPress} className={cn(D ? 'gap-2.5' : 'gap-3', pending && (D ? 'border-l-2 border-l-warning' : 'border-l-[3px] border-l-warning'), s.archivedAt && 'opacity-60')}>
       <View className={cn('flex-row items-start', D ? 'gap-2' : 'gap-2.5')}>
         <StatusDot column={s.column} running={s.running} pending={!!pending} className={D ? 'mt-[5px]' : 'mt-1.5'} />
-        <Text className={cn('min-w-0 flex-1 font-medium', D ? 'text-dense leading-[18px]' : 'text-touch leading-snug')} numberOfLines={2}>{s.title || t('Ohne Titel')}</Text>
+        <Text className={cn('min-w-0 flex-1 text-touch font-semibold', D ? 'leading-5' : 'leading-snug')} numberOfLines={2}>{s.title || t('Ohne Titel')}</Text>
       </View>
       <CardLabel id={s.label} />
       {pending ? (
         <View className="flex-row items-start gap-1.5 rounded-md bg-warning/10 px-2 py-1.5">
           <Icon as={pending.kind === 'approval' ? ShieldAlert : CircleHelp} size={D ? 14 : 15} tone="warning-foreground" style={{ marginTop: 1 }} />
-          <Text className={cn('flex-1 text-warning-foreground', D ? 'text-xs leading-4' : 'text-dense')} numberOfLines={2}>
+          <Text className={cn('flex-1 text-warning-foreground', D ? 'text-[13.5px] leading-[19px]' : 'text-dense')} numberOfLines={2}>
             {pending.kind === 'approval' ? t('Freigabe: ') : t('Rückfrage: ')}
             {pending.kind === 'approval' ? pending.description || pending.command : pending.question}
           </Text>
@@ -61,7 +61,7 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
       ) : s.asks ? (
         <AsksLine asks={s.asks} />
       ) : s.activity ? (
-        <Text className={cn('text-muted-foreground', D ? 'text-xs leading-4' : 'text-dense', s.running && 'text-foreground/80')} numberOfLines={2}>{activityText(s.activity.replace(/^💬\s*/, ''), t)}</Text>
+        <Text className={cn('text-muted-foreground', D ? 'text-[13.5px] leading-[19px]' : 'text-dense', s.running && 'text-foreground/80')} numberOfLines={2}>{activityText(s.activity.replace(/^💬\s*/, ''), t)}</Text>
       ) : null}
       {active.length > 0 && (
         <View className="flex-row flex-wrap items-center gap-1">
@@ -70,7 +70,7 @@ export const SessionCard = memo(function SessionCard({ s, onPress, onLongPress }
         </View>
       )}
       {!!s.initialPrompt && s.initialPrompt !== s.title && !pending && (
-        <Text className={cn('text-muted-foreground', D ? 'text-[11.5px]' : 'text-xs')} numberOfLines={1}>„{s.initialPrompt}“</Text>
+        <Text className={cn('text-muted-foreground', D ? 'text-meta' : 'text-xs')} numberOfLines={1}>„{s.initialPrompt}“</Text>
       )}
       <SnoozeBadge s={s} />
       {/* Archived (ADR 0028, the board's filter on): dimmed, marked, and on a phone "Restore" right here. */}

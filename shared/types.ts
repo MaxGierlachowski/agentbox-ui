@@ -294,6 +294,9 @@ export type OutboxState = { id: string | null; status: 'sending' | 'waiting' | '
 /** One agent a notice in a chat is about (server/src/user-markers.mjs). */
 export type AgentNotice = { title: string; state: 'finished' | 'error' | 'limit' | 'canceled' | 'permission' | 'closed' | 'update'; detail?: string }
 
+/** The state of a tool call in a chat (ThreadMessage.status). */
+export type ToolStatus = 'running' | 'done' | 'error'
+
 export type ThreadMessage = {
   id?: number
   // Row key when one transcript row yields several items (a delegate_task call starting several subagents).
@@ -306,6 +309,13 @@ export type ThreadMessage = {
   ts?: number
   toolName?: string
   summary?: string
+  /**
+   * A tool call's state (role 'tool'): 'running' while its turn runs and no result is stored, then 'done' or 'error'
+   * (Hermes' own verdict on the result, server/src/tool-status.mjs). Missing from a backend before 0.41.
+   */
+  status?: ToolStatus
+  /** The tool call's id in the transcript (role 'tool'); a live call and its stored row share it. */
+  callId?: string
   live?: boolean
   attachments?: Attachment[]
   /** Local files this message mentions that may be opened (file chips in the text, tool output). */

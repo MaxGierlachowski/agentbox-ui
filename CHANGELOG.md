@@ -7,6 +7,20 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+**Backend changed.** The status of a tool call (running, done, failed) comes from the backend; an older backend sends
+none, and a group of calls then shows only how many there were.
+
+- **More air, larger type on a phone.** Chat text is 17 pt by default on a phone (15 with a mouse; the font size in
+  Settings still goes three steps either way, and a size chosen before moves to the nearest step). Secondary text,
+  titles and tool cards are a size or two larger, chats have 24 px side margins and more room between messages, cards,
+  settings rows and the inbox breathe more. With a mouse the same rules with smaller values (body 15, titles 18). Rows
+  and buttons on a phone grow with the system font size (iOS Dynamic Type, Android font scale) instead of clipping;
+  tab labels and counters grow at most 1.3 times.
+- **Tool calls in one card.** Two or more tool calls in a row are one card: how many, which tools, and pills for what
+  runs, what failed and what is done, also while it is collapsed. *Wartet auf dich* when a call waits for your approval,
+  which stays its own row below the card. Opened, each call has its status, its argument and its output. A single call is
+  a one-row card. The backend tells each call's status from Hermes' transcript (the same rules as Hermes' own display)
+  and marks a call that has no result yet while the turn runs.
 - **Fixed (phone app):** a sheet with fields, such as *Mit deinem Konto anmelden*, moves up with the keyboard instead of
   staying behind it, and scrolls when there is little room. Dialogs on a tablet do the same.
 

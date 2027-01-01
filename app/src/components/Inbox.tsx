@@ -190,7 +190,7 @@ const HistoryRow = memo(function HistoryRow({ item, first, last, flash }: { item
   const row = (
     <Pressable
       onPress={() => { if (!item.read) markRead([item.id]); if (item.sessionId) showThread(item.sessionId) }}
-      className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', !more && CARD_ROW, D ? 'py-2.5' : 'min-h-14 py-3', !more && cardEdges(first, last), flash && 'bg-primary/5')}
+      className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', !more && CARD_ROW, D ? 'py-2.5' : 'min-h-16 px-4 py-3', !more && cardEdges(first, last), flash && 'bg-primary/5')}
     >
       <Icon as={icon} size={16} tone={tone} style={{ marginTop: 2 }} />
       <View className="min-w-0 flex-1">
@@ -277,7 +277,7 @@ const GroupRow = memo(function GroupRow({ group, open, first, last, onToggle }: 
     <Pressable
       onPress={() => { haptic('select'); onToggle(group.key) }}
       accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} testID="automation-group"
-      className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', CARD_ROW, D ? 'py-2.5' : 'min-h-14 py-3', cardEdges(first, last && !open))}
+      className={cn('flex-row items-start gap-3 bg-card px-3 active:bg-muted/60 web:hover:bg-muted/50', CARD_ROW, D ? 'py-2.5' : 'min-h-16 px-4 py-3', cardEdges(first, last && !open))}
     >
       <Icon as={SOURCE_ICON[group.source] || SquareTerminal} size={16} tone={failed ? st.tone : 'muted-foreground'} style={{ marginTop: 2, flexShrink: 0 }} />
       <View className="min-w-0 flex-1">

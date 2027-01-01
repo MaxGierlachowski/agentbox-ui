@@ -10,20 +10,21 @@ import { FlashList, type FlashListRef } from '@shopify/flash-list'
 import type { BoxQuestion } from '@shared/boxes'
 import type { CardHistory, ThreadMessage } from '@shared/types'
 import { Spinner } from '@/components/ui/spinner'
+import { SPACE } from '@/lib/type-scale'
 
 // replies: the Chat tab's line under the first message ("3 Antworten", ADR 0022).
-export type Row = { key: string; kind: 'msg'; m: ThreadMessage } | { key: string; kind: 'stream'; text: string } | { key: string; kind: 'prompts' } | { key: string; kind: 'replies'; n: number } | { key: string; kind: 'answer'; entry: CardHistory } | { key: string; kind: 'question'; q: BoxQuestion }
+export type Row = { key: string; kind: 'msg'; m: ThreadMessage } | { key: string; kind: 'tools'; ms: ThreadMessage[] } | { key: string; kind: 'stream'; text: string } | { key: string; kind: 'prompts' } | { key: string; kind: 'replies'; n: number } | { key: string; kind: 'answer'; entry: CardHistory } | { key: string; kind: 'question'; q: BoxQuestion }
 
 /** Paging back through a long thread (store.loadOlderMessages). `load` gets a hook that runs right before the page lands. */
 export type OlderPages = { more: boolean; loading: boolean; load: (beforePrepend: () => void) => void }
 /** `scrollToNewest`: back to the newest row, right above the composer (the keyboard came up). */
 export type ThreadListHandle = { scrollToNewest: () => void }
 
-const RowGap = () => <View className="h-3" />
+const RowGap = () => <View style={{ height: SPACE.chatGap }} />
 const noop = () => {}
 
 /** `rows` come newest first (row 0 sits at the bottom of the screen). */
-export function ThreadList<R extends { key: string; kind: string }>({ ref, rows, renderRow, footer, bottomInset = 0, padX = 16, older, focusKey }: { ref?: Ref<ThreadListHandle>; rows: R[]; renderRow: (r: R) => ReactElement; footer?: ReactElement; /** Room below the newest row (e.g. for a pill floating above the composer). */ bottomInset?: number; /** Side padding (the Chat tab: the page's PAGE_PAD). */ padX?: number; older?: OlderPages; /** A row to scroll into view (a search hit). */ focusKey?: string | null }) {
+export function ThreadList<R extends { key: string; kind: string }>({ ref, rows, renderRow, footer, bottomInset = 0, padX = SPACE.chatPad, older, focusKey }: { ref?: Ref<ThreadListHandle>; rows: R[]; renderRow: (r: R) => ReactElement; footer?: ReactElement; /** Room below the newest row (e.g. for a pill floating above the composer). */ bottomInset?: number; /** Side padding (default: the chat's, SPACE.chatPad). */ padX?: number; older?: OlderPages; /** A row to scroll into view (a search hit). */ focusKey?: string | null }) {
   const list = useRef<FlashListRef<R>>(null)
   const [armed, setArmed] = useState(false)
   const focusIndex = focusKey ? rows.findIndex((r) => r.key === focusKey) : -1

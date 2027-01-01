@@ -40,12 +40,12 @@ export function SettingsShell({ nav }: { nav: SettingsNav }) {
   const open = useMySetups().length
   return (
     <View className="flex-1 flex-row" testID="settings-shell">
-      <View className="w-60 border-r border-border">
+      <View className="w-[248px] border-r border-border">
         <ScrollView contentContainerClassName="gap-0.5 px-3 py-4" accessibilityRole="tablist">
           <Text className="px-2.5 pb-2 text-label font-semibold text-muted-foreground">{t('Einstellungen')}</Text>
           <NavItem id="overview" active={nav.section === 'overview'} count={open} />
           {groups.map((g) => (
-            <View key={g.title} className="gap-0.5 pt-4">
+            <View key={g.title} className="gap-0.5 pt-3">
               <Text className="px-2.5 pb-1 text-meta font-medium text-muted-foreground">{g.title}</Text>
               {g.sections.map((s) => <NavItem key={s} id={s} active={nav.section === s} count={s === 'plugins' ? plugins : undefined} />)}
             </View>

@@ -25,6 +25,7 @@ import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingsGroup } from './parts'
 import { InstallDialog } from './InstallDialog'
 import { LogsDialog } from './LogsDialog'
+import { SECTION_GAP } from '@/components/ui/page'
 
 /** The status of a plugin as a dot and a word. */
 export function PluginState({ p }: { p: PluginInfo }) {
@@ -120,7 +121,7 @@ export function PluginsSection() {
     <PluginRow key={p.id} p={p} onAction={(a) => onAction(p, a)} onToggle={(on) => { if (!on) updatePlugin(p.id, { enabled: false }); else ask(p) }} />
   ))
   return (
-    <View className="gap-6" testID="plugins-section">
+    <View className={SECTION_GAP} testID="plugins-section">
       <View className={cn('gap-3', D && 'flex-row items-center')}>
         <Text className="flex-1 text-sm text-muted-foreground">{t('Plugins erweitern Agentbox um eigene Tabs. Sie laufen auf dem Backend, mit dessen Rechten; die App zeigt nur ihre Ansichten.')}</Text>
         <Button onPress={() => setInstall(true)} testID="plugin-install-open" size={D ? 'sm' : 'default'}>

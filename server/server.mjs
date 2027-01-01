@@ -60,6 +60,7 @@ import { SubscriptionLimits } from './src/subscriptions.mjs';
 import { listProfiles, profileContents, profileHome, profileHomes, PROFILE_NAME } from './src/hermes-profiles.mjs';
 import { attachDocuments, checkFiles, saveDocument } from './src/documents.mjs';
 import { asTyped, isCommandEntry, Outbox, queuedRow, turnRefusal, typedPart } from './src/outbox.mjs';
+import { resultStatus } from './src/tool-status.mjs';
 import { callsOf, callSummary } from './src/tool-calls.mjs';
 import { HermesAgents } from './src/hermes-agents.mjs';
 import { agentColumn, agentsBusy, isBusyState, sortAgents } from './src/agent-column.mjs';
@@ -399,6 +400,8 @@ let boxes = null; // the questions of connected boxes, null while that is switch
 
 // ---------- live state from gateway events ----------
 const live = new Map(); // sessionId -> { running, activity, prompts: Map<prompt_id, prompt>, generation, at }
+/** Whether a turn of this chat runs now (the gateway's last word). */
+const turnRuns = (id) => !!live.get(id)?.running;
 const getLive = (id) => {
   if (!live.has(id)) live.set(id, { running: undefined, activity: '', prompts: new Map(), generation: null, at: 0 });
   return live.get(id);
@@ -880,7 +883,7 @@ gateway.on('event', (ev) => {
     case 'tool.start':
       lv.running = true; lv.retryLimit = null;
       lv.activity = `🔧 ${p.name}${p.preview ? `: ${clip(p.preview, 140)}` : ''}`;
-      broadcast('message', { id, message: { role: 'tool', toolName: p.name, summary: clip(p.preview, 140), text: '', ts: Date.now() / 1000, live: true } });
+      broadcast('message', { id, message: { role: 'tool', toolName: p.name, summary: clip(p.preview, 140), text: '', ts: Date.now() / 1000, live: true, status: 'running', ...(p.tool_id ? { callId: String(p.tool_id) } : {}) } });
       break;
     case 'tool.complete':
       lv.activity = `✓ ${p.name}${p.summary ? `: ${clip(p.summary, 140)}` : ''}`; break;
@@ -1046,14 +1049,34 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
   const kids = new Map();
   for (const a of hermesAgents.agentsFor(id)) kids.set(a.msgId, [...(kids.get(a.msgId) || []), a]);
   let after = null;
+  // Calls of this page's assistant rows without a result row yet: they run while the turn runs (src/tool-status.mjs).
+  // Only on the live tail, whose rows reach the newest one; an older page's results may sit on a newer page.
+  const running = live && turnRuns(id);
+  const answered = running ? new Set(rows.filter((r) => r.role === 'tool' && r.tool_call_id).map((r) => r.tool_call_id)) : null;
+  let open = []; // the running calls of the last assistant row: shown after its finished ones
   for (const r of rows) {
     if (after) { out.push(...after); after = null; }
     if (r.display_kind === 'hidden') continue;
+    if (open.length && r.role !== 'tool') { out.push(...open); open = []; }
     if (r.role === 'assistant' && kids.has(r.id)) {
       after = kids.get(r.id).sort((a, b) => a.callId.localeCompare(b.callId) || a.index - b.index).map((a, i) => ({
         id: r.id, key: `h${r.id}.${i}`, role: 'agent', text: '', ts: r.timestamp,
         agent: { action: 'create', ref: a.id, agentId: a.id, title: a.title, account: a.profile, provider: 'hermes', kind: a.kind },
       }));
+    }
+    if (running && r.role === 'assistant' && r.tool_calls) {
+      const pending = [];
+      for (const [callId, made] of callsOf(r.tool_calls)) {
+        if (answered.has(callId)) continue;
+        made.forEach((c, i) => {
+          if (agentSources.size && agentSources.threadSource(c.name)) return;
+          const m = { id: r.id, key: `run${r.id}.${callId}.${i}`, role: 'tool', toolName: c.name || 'Tool', text: '', ts: r.timestamp, status: 'running', callId };
+          const summary = clip(callSummary(c.args), 140);
+          if (summary) m.summary = summary;
+          pending.push(m);
+        });
+      }
+      open = pending;
     }
     if (r.role === 'assistant' && r.tool_calls) for (const [k, v] of callsOf(r.tool_calls)) calls.set(k, v);
     if (r.role === 'tool' && agentSources.size) {
@@ -1069,7 +1092,8 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
       const made = calls.get(r.tool_call_id) || [];
       const mine = made.length > 1 ? made.filter((c) => c.name === r.tool_name) : made;
       const call = mine.length === 1 ? mine[0] : null;
-      const msg = { id: r.id, role: 'tool', toolName: call?.name || r.tool_name || 'Tool', text: clip(r.content, 4000), ts: r.timestamp };
+      const msg = { id: r.id, role: 'tool', toolName: call?.name || r.tool_name || 'Tool', text: clip(r.content, 4000), ts: r.timestamp, status: resultStatus(call?.name || r.tool_name, r.content) };
+      if (r.tool_call_id) msg.callId = r.tool_call_id;
       const summary = clip(callSummary(call?.args), 140);
       if (summary) msg.summary = summary;
       const found = fileInfos(id, fileRefKeys(r.content));
@@ -1121,6 +1145,7 @@ function mapRows(id, rows, { live = true, firstId = null } = {}) {
     out.push(msg);
   }
   if (after) out.push(...after);
+  out.push(...open);
   if (!live) return out;
   // Sent from the board, not in the transcript yet (see src/outbox.mjs).
   const entries = outbox.forSession(id);
