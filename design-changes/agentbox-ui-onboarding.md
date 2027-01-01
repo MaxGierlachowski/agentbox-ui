@@ -3,7 +3,8 @@
 > Superseded in 0.15.0 by [onboarding-final-2.md](onboarding-final-2.md); kept as the record of 0.14.
 
 Source: Doop canvas "Agentbox UI · Design System" (ALAjzhpB8M), branch page `feature/agentbox-ui-onboarding`
-(hqI2FMKZBY). Approved by the owners on 2026-12-19 ("so wie es ist mergen und implementieren").
+(hqI2FMKZBY). Approved by the owners on 2026-12-19 ("so wie es ist mergen und implementieren"). The page and the
+frames below are no longer on the canvas; the IDs are kept as the record.
 Implemented in `app/src/app/onboarding.tsx`, `app/src/components/onboarding/parts.tsx`, `app/src/lib/onboarding.ts`.
 
 ## Goal
