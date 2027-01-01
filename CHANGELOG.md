@@ -5,7 +5,7 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.41.0 – 2027-01-01
 
 **Backend changed.** The status of a tool call (running, done, failed) comes from the backend; an older backend sends
 none, and a group of calls then shows only how many there were.

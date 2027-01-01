@@ -53,7 +53,8 @@ export function SettingsShell({ nav }: { nav: SettingsNav }) {
         </ScrollView>
         <AccountNav />
       </View>
-      <ScrollView className="flex-1" contentContainerClassName="mx-auto w-full max-w-content px-8 pb-16 pt-8" keyboardShouldPersistTaps="handled">
+      {/* Focusable: the keyboard scrolls it, also while a section is still loading (its placeholder has nothing to focus). */}
+      <ScrollView className="flex-1" contentContainerClassName="mx-auto w-full max-w-content px-8 pb-16 pt-8" keyboardShouldPersistTaps="handled" {...({ tabIndex: 0 } as object)}>
         {nav.plugin
           ? <PluginSettingsPage key={nav.plugin} id={nav.plugin} />
           : <SectionContent key={`${nav.section}/${nav.item}`} section={nav.section} item={nav.item} />}
