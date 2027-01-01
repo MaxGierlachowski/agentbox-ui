@@ -16,6 +16,19 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.40.0', date: '2027-01-01',
+    added: [
+      ['Eigene Programme: Füge auch Programme hinzu, die nicht aus npm kommen, mit der Zeile aus ihrer Anleitung. Braucht agentbox v0.1.0-rc.24.', 'Programs of your own: also add programs that are not on npm, with the line from their instructions. Needs agentbox v0.1.0-rc.24.'],
+      ['Proton Pass für Agents (experimentell, zuerst ausgeschaltet): Sie füllen Logins und Einmalcodes aus deinem Tresor in den Browser ein, ohne sie zu sehen.', 'Proton Pass for agents (experimental, off at first): they fill logins and one-time codes from your vault into the browser without seeing them.'],
+    ],
+    settings: [
+      ['Einstellungen → Skills → Programme: Anmeldebefehl, Einstellungen und Geheimnisse eines eigenen Programms festlegen und bei Bedarf sein Terminal bedienen.', 'Settings → Skills → Programs: set the sign-in command, settings and secrets of your own program, and use its terminal where needed.'],
+    ],
+    fixed: [
+      ['Der Chat einer verbundenen Box erscheint mit allen Fragen auf einmal.', 'The chat of a connected box appears with all its questions at once.'],
+    ],
+  },
+  {
     version: '0.39.0', date: '2026-12-31',
     settings: [
       ['Skills & MCPs → MCP-Server: Mit „Ohne Rückfrage“ nutzen die Coding Agents eine private claude.ai Verbindung, ohne vorher zu fragen. Alle anderen fragen weiter.', 'Skills & MCPs → MCP servers: with "Without asking" the coding agents use one private claude.ai connection without asking first. All others still ask.'],
