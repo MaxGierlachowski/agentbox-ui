@@ -58,6 +58,7 @@
   <string name="signin_boxes">Which Agentbox?</string>
   <string name="signin_box_later">%1$s is still being set up</string>
   <string name="signin_wrong">The email or password is not right.</string>
+  <string name="signin_wrong_cloud">Agentbox Cloud does not know this login. A password you set on your own Agentbox only works with its address under Server. Easier: go back and scan the QR code.</string>
   <string name="signin_browser">This account signs in in the browser. Open Agentbox on your phone, pair a device under Settings, Devices, and use its link here.</string>
   <string name="signin_wait">Too many tries. Wait a few minutes.</string>
   <string name="signin_suspended">Your access is suspended right now. Ask whoever manages the team.</string>
