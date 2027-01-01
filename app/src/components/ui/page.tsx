@@ -25,6 +25,9 @@ export const PAGE_PAD: Record<PageSize, number> = { compact: D ? 16 : PHONE_EDGE
  * above the icon and its badge, also at font scale 1.3), 56 px with a mouse. Things floating above it follow it.
  */
 export const BOTTOM_BAR = D ? 56 : 64
+/** The bar's top line above the screen's bottom (without the inset): BOTTOM_BAR and its 1 px border; what floats above
+ * the bar keeps its distance from this line (touch; with a mouse the old offsets stay). */
+export const BAR_TOP = BOTTOM_BAR + (D ? 0 : 1)
 /** A header button on touch screens: 44 dp wide and high (a number, see PHONE_EDGE), its 20 dp glyph in the middle. */
 export const HEADER_BUTTON = 44
 /** Padding that puts the glyph of a header button (HEADER_BUTTON, 20 dp icon) on the page's edge. */
@@ -40,6 +43,21 @@ export function useChatPad(embedded = false) {
 }
 /** Style of a header's icon button on touch (with `size="icon"`; its class would be 42 dp on native, 48 on the web). */
 export const HEADER_ICON = { width: HEADER_BUTTON, height: HEADER_BUTTON }
+/** A small text button's side padding in a touch header, as a number (its px-3 differs between native and the web). */
+export const TEXT_BUTTON_X = 12
+/**
+ * A feed row that lights up when pressed or open (Chat tab, box chat): on touch its own padding (ROW_PAD) plus its
+ * 1 px border reach out past the page edge (ROW_BLEED), so the avatar and the text sit on the edge and the light
+ * reaches a little beyond. The list pads by pad - ROW_BLEED; with a mouse nothing changes (the row's px-2).
+ */
+export const ROW_PAD = 8
+export const ROW_BLEED = D ? 0 : ROW_PAD + 1
+export const ROW_X: ViewStyle | undefined = D ? undefined : { paddingHorizontal: ROW_PAD }
+/** Touch: the page's side padding as a number (rem differs between native and the web); with a mouse undefined. */
+export function useEdge(on = true): ViewStyle | undefined {
+  const { pad } = usePage()
+  return on && !D ? { paddingHorizontal: pad } : undefined
+}
 /** A board column side by side is at least this wide (touch: cards have larger text); more columns than fit scroll sideways. */
 export const BOARD_COLUMN_MIN = D ? 208 : 236
 /** The gap between board columns. */

@@ -404,7 +404,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
             </View>
           )}
           {rights.write && composerFooter}
-          <CommandAnswer sessionId={sessionId} />
+          <View style={composerInset}><CommandAnswer sessionId={sessionId} /></View>
           {/* The composer pads itself (COMPOSER_PAD_X); a tablet's wider edge adds the rest. */}
           {rights.write ? <View style={composerInset}><Composer
             key={`${composerKey || sessionId}:${composerNonce}`}

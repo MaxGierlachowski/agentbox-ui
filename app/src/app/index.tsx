@@ -13,7 +13,7 @@ import { Text } from '@/components/ui/text'
 import { AceWaiting } from '@/components/ace/AceWaiting'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
-import { BOTTOM_BAR, HEADER_ICON, PAGE_PAD, TabArea, TabPage, glyphEdge, usePage } from '@/components/ui/page'
+import { BAR_TOP, BOTTOM_BAR, HEADER_ICON, PAGE_PAD, TabArea, TabPage, glyphEdge, usePage } from '@/components/ui/page'
 import { ArtifactsTab } from '@/components/artifacts/Artifacts'
 import { SetupCards } from '@/components/setup/SetupCards'
 import { SessionCard } from '@/components/SessionCard'
@@ -341,7 +341,7 @@ export default function Home() {
         <AceWaiting label={t('Verbinde mit deiner Agentbox …')} />
       ) : <Offline />}
       {content && create && tab === 'board' && (
-        <Button size="lg" className="absolute rounded-full" style={[{ right: fabRight, bottom: insets.bottom + BOTTOM_BAR + 16 + updateBanner }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
+        <Button size="lg" className="absolute rounded-full" style={[{ right: fabRight, bottom: insets.bottom + BAR_TOP + 16 + updateBanner }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
           <Icon as={Plus} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text>
         </Button>
       )}

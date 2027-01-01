@@ -139,8 +139,9 @@ right size when it is shown. No tab has a fixed maximum width; tabs fill the spa
 | `wide` | ≥ 1200 px (`PAGE_WIDE`) | a desktop window without the chat pane |
 | `PAGE_PAD` | 20 px; compact: `PHONE_EDGE` on touch, 16 px with a mouse | outer padding of the toolbar, lists, grids and board columns |
 | `PHONE_EDGE` | 14 px (dp) | a phone's one side margin: the header's title, chat rows, composer, toolbars, lists, board cards, the people bar and Settings start here, the last header button's glyph ends here. A number in code, not a class: NativeWind inlines rem as 14 on native and the web as 16. Tablets use `PAGE_PAD` (20) for the header and the content alike |
-| `BOTTOM_BAR` | 64 px (56 with a mouse) | the phone's and tablet's bottom bar without the home indicator; "New chat" sits 16 above it, toasts 16 above it |
-| `HEADER_BUTTON` | 44 px | a header's icon button on touch; `glyphEdge(pad)` pads a header so its 20 px glyph sits on the edge |
+| `BOTTOM_BAR` | 64 px (56 with a mouse) | the phone's and tablet's bottom bar without the home indicator; `BAR_TOP` adds its 1 px top line. "New chat", toasts and the Library's "Add" sit 16 above that line, their right edge on `PAGE_PAD` |
+| `HEADER_BUTTON` | 44 px | a header's icon button on touch; `glyphEdge(pad)` pads a header so its 20 px glyph sits on the edge. A small text button there (`TEXT_BUTTON_X`, 12 px) ends its text on the edge |
+| `ROW_BLEED` | 9 px on touch (`ROW_PAD` 8 + the 1 px border), 0 with a mouse | a feed row that lights up (Chat tab, box chat): the list pads by `pad - ROW_BLEED`, so the avatar and the text sit on the edge and the pressed or open light reaches 9 px beyond it |
 | `BOARD_COLUMN_MIN` | 208 px, 236 px on touch screens | board columns (the board and plugin boards) share the width while each gets this much; below, they keep that width and the row scrolls sideways instead of squeezing |
 | `PAGE_GAP` | 14 px, 16 px on touch screens | gap between board columns |
 | `gridColumns` | 1 compact · 2 medium · 3 wide · 4 from 1600 px | card grids (Skills & MCPs) |
