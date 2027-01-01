@@ -348,6 +348,7 @@ for (const scheme of ['light', 'dark'] as const) {
 test('notifications share the daily limit with Ace and can release a held push', async ({ page }, info) => {
   await page.goto('/demo?bot=1&settings=notifications')
   await expect(page.getByTestId('push-daily')).toHaveValue('10')
+  await expect(page.getByText('Nur als dringend markierte Nachrichten können Ruhezeiten umgehen.')).toBeVisible()
   if (process.env.SHOTS_DIR) {
     await page.getByTestId('push-send-demo').scrollIntoViewIfNeeded()
     await page.screenshot({ path: `${process.env.SHOTS_DIR}/push-desktop-${info.project.name}.png` })
@@ -365,6 +366,7 @@ test('notifications share the same controls on an English phone', async ({ brows
   const page = await browser.newPage({ baseURL, locale: 'en-US', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
   await page.goto('/demo?bot=1&settings=notifications')
   await page.getByTestId('push-send-demo').scrollIntoViewIfNeeded()
+  await expect(page.getByText('Only messages marked urgent can override quiet hours.')).toBeVisible()
   await expect(page.getByText('Hold during meetings')).toBeVisible()
   await expect(page.getByText('In a meeting')).toBeVisible()
   await expect(page.getByText('Send now', { exact: true })).toBeVisible()
