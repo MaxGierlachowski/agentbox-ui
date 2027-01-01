@@ -63,7 +63,7 @@ export function KeyFields({ keys, values, onChange }: { keys: Key[]; values: Rec
 
 const risk = (kind: Found['kind'], runs: string | null) =>
   kind === 'skill' ? t('Eine Fähigkeit sagt Ace, was er tun soll. Lies sie oben, bevor du sie nimmst: Eine böswillige könnte ihn dazu bringen, Daten weiterzugeben.')
-    : /^https?:/.test(runs ?? '') ? t('Was Ace und deine Agents damit nachschlagen oder schreiben, geht an diesen Anbieter.')
+    : kind !== 'cli' && /^https?:/.test(runs ?? '') ? t('Was Ace und deine Agents damit nachschlagen oder schreiben, geht an diesen Anbieter.')
       : t('Hier läuft ein fremdes Programm auf deiner Agentbox und kann lesen, was dort liegt.')
 
 export function Agree({ entry, agreed, onChange }: { entry: { kind: Found['kind']; runs: string | null; publisher: string | null }; agreed: boolean; onChange: (yes: boolean) => void }) {
