@@ -16,7 +16,7 @@ import { withBase } from './base-path'
 import { t } from './i18n'
 import {
   activeTarget, closeTransport, deviceId, deviceName, forgetTarget, isTransportError, loadAccounts, openTransport, openWithKey,
-  pageConfig, rememberTarget, saveAccounts, savedTarget, startBuiltInBackend, type IrohTarget, type Target,
+  pageConfig, rememberTarget, saveAccounts, savedTarget, startBuiltInBackend, stopBoxBrowser, type IrohTarget, type Target,
 } from './transport'
 
 export type { Target }
@@ -75,6 +75,8 @@ export const currentTarget = () => current
 let epoch = 0
 /** Before another account opens: no request reaches the last one any more, and its late answers are dropped. */
 export function disconnect() {
+  // The box's browser belongs to the account that opened it.
+  stopBoxBrowser()
   epoch++
   backend = null
   current = null

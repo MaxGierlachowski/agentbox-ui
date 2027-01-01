@@ -264,6 +264,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "box-browser-proxy"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "futures-util",
+ "getrandom 0.4.3",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "sha1_smol",
+ "tokio",
+ "tokio-websockets",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1080,6 +1096,8 @@ name = "hermes-iroh"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "box-browser-proxy",
+ "bytes",
  "client-core",
  "flate2",
  "iroh",

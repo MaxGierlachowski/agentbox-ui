@@ -129,6 +129,16 @@ export class IrohBackend {
   static close() { return Native.close() }
 }
 
+/** The box's browser page on 127.0.0.1 for one webview (ADR 0059). Null in a build without it. */
+export const BoxBrowserProxy = {
+  available: () => typeof Native.startBrowser === 'function',
+  async start(to: Gateway): Promise<string> {
+    if (!Native.startBrowser) throw new IrohError('not in this build')
+    try { return await Native.startBrowser(to.endpointId, to.relayUrl ?? null) } catch (e) { throw toError(e) }
+  },
+  stop: () => Native.stopBrowser?.(),
+}
+
 /**
  * Sends `message` to the device that shows the QR code with `endpointId` (the car, ADR 0057) and resolves with its one
  * answer. A throwaway endpoint dials, not this device's identity. Null: this build has no native module for it.
