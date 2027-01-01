@@ -92,7 +92,7 @@ export function LimitHeaderChip({ limit }: { limit: SessionLimit }) {
   const x = limitText(limit, now)
   return (
     <View className="min-w-0 flex-row items-center gap-1 px-1.5" testID={`limit-header-${limit.state}`} accessibilityLabel={x.title} {...({ dataSet: { tip: x.tip } } as object)}>
-      <Icon as={icon} size={14} tone={TONE_ICON[tone]} />
+      <Icon as={icon} size={14} tone={TONE_ICON[tone]} style={{ flexShrink: 0 }} />
       <Text className={cn('shrink text-xs tabular-nums', TONE_TEXT[tone])} numberOfLines={1}>{x.header}</Text>
     </View>
   )
