@@ -31,6 +31,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What Play has before the upload: seconds, so nobody waits for the build to learn it.
+  play-tracks:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node automotive/scripts/play-tracks.mjs
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PACKAGE_NAME: ${{ vars.AGENTBOX_UI_APP_ID || 'app.hermesui.mobile' }}
+
+  # The built app on an emulator: unpaired, it shows a QR code that can be scanned (ADR 0057).
+  # After the upload, so it never holds a test release back.
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: automotive-release
+          path: dist
+      - name: KVM and QR reader
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q && sudo apt-get install -yq zbar-tools
+      - uses: reactivecircus/android-emulator-runner@v2
+        env:
+          PACKAGE_NAME: ${{ vars.AGENTBOX_UI_APP_ID || 'app.hermesui.mobile' }}
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: bash automotive/scripts/emulator-qr.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: automotive-screenshots
+          path: shots/
+          retention-days: 7
+
   build:
     runs-on: ubuntu-latest
     env:
@@ -103,3 +148,9 @@ jobs:
           releaseFiles: dist/*.aab
           track: automotive:internal
           status: ${{ inputs.status || 'completed' }}
+      - name: What Play has now
+        if: env.HAS_PLAY_KEY == 'true' && env.HAS_UPLOAD_KEY == 'true' && (startsWith(github.ref, 'refs/tags/car-v') || inputs.upload)
+        run: node automotive/scripts/play-tracks.mjs
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          PACKAGE_NAME: ${{ vars.AGENTBOX_UI_APP_ID || 'app.hermesui.mobile' }}

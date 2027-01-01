@@ -5,6 +5,12 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Car app 0.4.0.** The first build whose version number tells it apart from the one without the QR code (both were
+  0.3.0): the version stands under the QR code and the chats. A login that Agentbox Cloud does not know says that the
+  password of an own Agentbox needs that box's address, and points to the QR code.
+
 ## 0.40.0 – 2027-01-01
 
 **Backend changed.** An older backend has no Proton Pass plugin. Programs of your own from other places than npm, their setup and their terminal need the agentbox

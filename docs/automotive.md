@@ -57,7 +57,8 @@ gradle -p automotive :app:bundleRelease     # AAB, signed with app/.secrets/keys
 ```
 
 `AGENTBOX_UI_APP_ID` sets the application id (as for the phone app). The version is
-`automotive/version.json`; raise `build` for every upload.
+`automotive/version.json`; raise `build` for every upload and `version` whenever testers should see a difference. The
+screen with the QR code and the chat list show both, e.g. "Agentbox 0.4.0 (5)".
 
 ## Release
 
@@ -66,4 +67,6 @@ workflow by hand with upload) sends the AAB to the Play track `automotive:intern
 Play Console, Test and release, Advanced settings, Form factors, add Android Automotive OS.
 If Play refuses the release because the app is not published yet, run the workflow with status `draft`
 and roll the release out in the Play Console.
+Running the workflow by hand without upload only prints what each Play track has (job `play-tracks`) and tests the QR
+code on an emulator.
 Testers join the internal test with the Google account that is signed in to the car.

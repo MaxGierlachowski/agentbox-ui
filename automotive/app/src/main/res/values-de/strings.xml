@@ -53,6 +53,7 @@
   <string name="signin_boxes">Welche Agentbox?</string>
   <string name="signin_box_later">%1$s wird noch eingerichtet</string>
   <string name="signin_wrong">Mail oder Passwort stimmt nicht.</string>
+  <string name="signin_wrong_cloud">Agentbox Cloud kennt diese Anmeldung nicht. Ein Passwort von deiner eigenen Agentbox gilt nur mit ihrer Adresse bei Server. Einfacher: Geh zurück und scanne den QR-Code.</string>
   <string name="signin_browser">Dieses Konto meldet sich im Browser an. Öffne Agentbox auf dem Handy, füge unter Einstellungen, Geräte ein neues Gerät hinzu und nimm hier dessen Link.</string>
   <string name="signin_wait">Zu viele Versuche. Warte ein paar Minuten.</string>
   <string name="signin_suspended">Dein Zugang ist gerade gesperrt. Frag, wer das Team verwaltet.</string>

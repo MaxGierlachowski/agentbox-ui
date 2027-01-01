@@ -198,6 +198,7 @@ private fun QrScreen(active: Boolean, onOther: () -> Unit, onCancel: (() -> Unit
       Action(stringResource(R.string.qr_other), enabled = !busy, onClick = onOther)
       onCancel?.let { Action(stringResource(R.string.back), enabled = !busy, onClick = it) }
     }
+    Version()
   }
   // Side by side on a wide screen, the code above the words on a narrow (portrait) one.
   BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -245,7 +246,11 @@ private fun SignInScreen(onLink: () -> Unit, onCancel: () -> Unit, onDone: () ->
   fun attempt(block: suspend () -> Unit) = scope.launch {
     busy = true
     error = null
-    runCatching { block() }.onFailure { error = signInProblem(it) }
+    runCatching { block() }.onFailure {
+      val problem = signInProblem(it)
+      // A password set on a box counts only there, and the server field starts with Agentbox Cloud.
+      error = if (problem == R.string.signin_wrong && SignIn.host(server) == SignIn.CLOUD) R.string.signin_wrong_cloud else problem
+    }
     busy = false
   }
   fun signIn() = attempt {
@@ -351,6 +356,7 @@ private fun ChatsScreen(box: Target, onSwitch: (Target) -> Unit, onAdd: () -> Un
       Body(stringResource(R.string.driving_hint), Muted)
       AccountsRow(box, onSwitch, onAdd)
       Action(stringResource(R.string.unpair)) { onUnpair() }
+      Version()
     }
     Box(Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(24.dp)).background(Surface).padding(40.dp)) {
       open?.let { ChatDetail(it) { load(); open = null } }
@@ -432,6 +438,14 @@ private fun Title(text: String, modifier: Modifier = Modifier) =
 
 @Composable
 private fun Body(text: String, color: Color) = Text(text, fontSize = 24.sp, lineHeight = 34.sp, color = color)
+
+/** Which build the car runs: Play updates a car late, and without it nobody can tell. */
+@Composable
+private fun Version() {
+  val ctx = LocalContext.current
+  val info = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0) }
+  Text("Agentbox ${info.versionName} (${info.longVersionCode % 1_000_000})", fontSize = 18.sp, color = Muted)
+}
 
 @Composable
 private fun Action(label: String, primary: Boolean = false, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
