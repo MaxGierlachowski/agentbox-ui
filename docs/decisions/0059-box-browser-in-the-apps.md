@@ -44,8 +44,10 @@ iroh-fetch (WASM) in its main window; another endpoint with the same secret key 
    minutes); it goes back when it closes, after a minute in the background (phone), and on sign-out or account switch
    (`disconnect()` stops the proxy and closes the window). The web app the box serves keeps its tab.
 5. **No wider network rules than loopback.** iOS: `NSAllowsLocalNetworking` (ATS stays on for everything else).
-   Android: a network security config with cleartext only for `127.0.0.1` (debug builds keep the dev server). The
-   desktop app's CSP is unchanged: the page runs in its own window, not in a frame of the app.
+   Android: a network security config with cleartext only for `127.0.0.1` (debug builds keep the dev server). macOS:
+   the same `NSAllowsLocalNetworking` in `desktop-app/src-tauri/Info.plist`, because the window opens
+   `http://127.0.0.1:<port>` as a page in WebKit, and the app's existing loopback fetches do not prove that ATS lets a
+   navigation through. The desktop app's CSP is unchanged: the page runs in its own window, not in a frame of the app.
 
 ## Consequences
 
