@@ -68,7 +68,7 @@ type Opened = Result<Option<String>, u16>;
 struct Pending {
     heads: HashMap<u32, oneshot::Sender<Head>>,
     bodies: HashMap<u32, mpsc::UnboundedSender<Result<Bytes, String>>>,
-    opens: HashMap<u32, (oneshot::Sender<Opened>, mpsc::UnboundedReceiver<Frame>)>,
+    opens: HashMap<u32, oneshot::Sender<Opened>>,
     sockets: HashMap<u32, mpsc::UnboundedSender<Frame>>,
     /// Frames of a WebSocket that the page answered before the open was taken up.
     early: HashMap<u32, mpsc::UnboundedSender<Frame>>,
@@ -144,7 +144,7 @@ impl Upstream for MainPage {
             let (from_box_tx, from_box_rx) = mpsc::unbounded_channel();
             {
                 let mut p = bridge.pending.lock().unwrap();
-                p.opens.insert(id, (open_tx, from_box_rx));
+                p.opens.insert(id, open_tx);
                 p.early.insert(id, from_box_tx);
             }
             let json = serde_json::json!({ "path": req.path, "headers": req.headers });
@@ -152,9 +152,9 @@ impl Upstream for MainPage {
                 drop_socket(&bridge, id);
                 return Err("the app's connection is gone".into());
             }
-            let (protocol, from_box) = match open_rx.await {
-                Ok((Ok(protocol), from_box)) => (protocol, from_box),
-                Ok((Err(status), _)) => {
+            let protocol = match open_rx.await {
+                Ok(Ok(protocol)) => protocol,
+                Ok(Err(status)) => {
                     drop_socket(&bridge, id);
                     return Ok(Upgrade::Rejected(Reply::full(status, Vec::new(), Bytes::new())));
                 }
@@ -163,7 +163,7 @@ impl Upstream for MainPage {
             // Box → page.
             let (incoming, recv) = mpsc::channel(32);
             let b = bridge.clone();
-            forward(from_box, incoming, move || { drop_socket(&b, id); b.send(Kind::WsClose, id, br#"{"code":1001,"reason":""}"#); });
+            forward(from_box_rx, incoming, move || { drop_socket(&b, id); b.send(Kind::WsClose, id, br#"{"code":1001,"reason":""}"#); });
             // Page → box.
             let (send, mut outgoing) = mpsc::channel::<Frame>(32);
             let b = bridge.clone();
@@ -226,7 +226,8 @@ fn bridge<R: Runtime>(app: &AppHandle<R>) -> Option<Arc<Bridge>> {
 /// Ends the session (only `turn`'s, if given): the port closes, open requests end, the main page hears `Closed`.
 fn end<R: Runtime>(app: &AppHandle<R>, turn: Option<u64>) {
     let session = {
-        let mut current = app.state::<BoxBrowser>().0.lock().unwrap();
+        let state = app.state::<BoxBrowser>();
+        let mut current = state.0.lock().unwrap();
         if turn.is_some_and(|t| current.as_ref().is_some_and(|s| s.turn != t)) { return }
         current.take()
     };
@@ -333,9 +334,9 @@ pub fn box_browser_ws_opened<R: Runtime>(app: AppHandle<R>, webview: Webview<R>,
     from_main(&webview)?;
     let Some(b) = bridge(&app) else { return Ok(()) };
     let mut p = b.pending.lock().unwrap();
-    if let (Some((tx, from_box)), Some(early)) = (p.opens.remove(&id), p.early.remove(&id)) {
+    if let (Some(tx), Some(early)) = (p.opens.remove(&id), p.early.remove(&id)) {
         p.sockets.insert(id, early);
-        let _ = tx.send((Ok(protocol.filter(|s| !s.is_empty())), from_box));
+        let _ = tx.send(Ok(protocol.filter(|s| !s.is_empty())));
     }
     Ok(())
 }
@@ -347,8 +348,8 @@ pub fn box_browser_ws_failed<R: Runtime>(app: AppHandle<R>, webview: Webview<R>,
     let Some(b) = bridge(&app) else { return Ok(()) };
     let mut p = b.pending.lock().unwrap();
     p.early.remove(&id);
-    if let Some((tx, from_box)) = p.opens.remove(&id) {
-        let _ = tx.send((Err(if status >= 400 { status } else { 502 }), from_box));
+    if let Some(tx) = p.opens.remove(&id) {
+        let _ = tx.send(Err(if status >= 400 { status } else { 502 }));
     }
     Ok(())
 }
