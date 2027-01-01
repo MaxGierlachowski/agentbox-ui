@@ -3,7 +3,6 @@ export const SETTINGS: Record<string, string> = {
   'Termin läuft': 'In a meeting',
   'Abwesend': 'Away',
   'Tageslimit erreicht': 'Daily limit reached',
-  'Ruhezeit auf dem Gerät': 'Device quiet hours',
   'Noch kein Gerät hat die Nachricht angenommen.': 'No device has accepted the message yet.',
   'Push-Limit': 'Push limit',
   'Fragen und Freigaben zählen nicht zum Tageslimit. Nur als dringend markierte Nachrichten können Ruhezeiten umgehen.': 'Questions and approvals do not count toward the daily limit. Only messages marked urgent can override quiet hours.',

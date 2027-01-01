@@ -411,7 +411,7 @@ Decision and details: [ADR 0014](decisions/0014-automations-in-the-inbox.md).
   `{"busy":[{"from":<start>,"to":<end>}],"away":true}`. Times are ISO strings or epoch milliseconds.
   Only time ranges and the away flag are kept. Busy reports expire after a day and away after 30 minutes.
   Held pushes retry every minute. Each release rechecks who may receive each entry, device preferences and quiet hours.
-  **Send now** overrides the daily limit, availability and visibility for one message. Device quiet hours and category switches still apply. Failed deliveries remain queued.
+  **Send now** overrides the daily limit, availability and visibility for one message. Device and Ace quiet hours and category switches still apply. Failed deliveries remain queued.
 - **Chat jump:** cron and webhook sessions can be continued; Hermes' gateway reopens them with the first
   new prompt. They still never appear as board cards.
 - **Start:** the first start begins at "now" (`AGENTBOX_UI_AUTOMATIONS_BACKFILL_HOURS` reaches back);

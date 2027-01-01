@@ -184,7 +184,7 @@ export function PushLimits() {
   const save = (systemBot: Partial<Bot>) => saveBot({ systemBot })
   const reasons = {
     busy: t('Termin läuft'), away: t('Abwesend'), budget: t('Tageslimit erreicht'),
-    quiet: t('Ruhezeit auf dem Gerät'), unavailable: t('Noch kein Gerät hat die Nachricht angenommen.'),
+    quiet: t('Ruhezeiten'), unavailable: t('Noch kein Gerät hat die Nachricht angenommen.'),
   }
   const send = async (id: string) => {
     setSending(id)
@@ -328,7 +328,7 @@ export function SystemBotSection() {
       <AceSuggestionsGroup bot={bot} suggestions={status.suggestions} />
 
       <SettingsGroup title={t('Grenzen')} description={t('Damit er nicht nervt: Ereignisse werden gebündelt, pro Karte gibt es eine Pause, Gleiches wird nicht wiederholt. Fragen zählen nicht zum Tageslimit.')}>
-        <SettingRow label={t('Vorschläge pro Tag')} description={t('Zählt nur Vorschläge und Releases. Fragen, Freigaben und Fehler kommen immer durch. Was darüber liegt, hält er zurück und zeigt es, sobald das Budget es erlaubt.')}>
+        <SettingRow label={t('Vorschläge pro Tag')} description={t('Zählt Vorschläge und Releases. Fragen, Freigaben und Fehler zählen nicht dazu. Was darüber liegt, hält er zurück und zeigt es, sobald das Budget es erlaubt.')}>
           <NumberField value={bot.budgetPerDay} onSave={(budgetPerDay) => setBot({ budgetPerDay })} testID="bot-budget" />
         </SettingRow>
         <SettingRow label={t('Bündeln')} description={t('Wartet so lange auf weitere Ereignisse derselben Karte')}>
@@ -343,7 +343,7 @@ export function SystemBotSection() {
         <SettingRow label={t('Mindest-Sicherheit')} description={t('Darunter macht er nichts selbst, sondern fragt')}>
           <NumberField value={bot.minConfidence} onSave={(minConfidence) => setBot({ minConfidence })} suffix="%" testID="bot-confidence" />
         </SettingRow>
-        <SettingRow label={t('Ruhezeiten')} description={t('Beiträge erscheinen weiterhin. Nur ausdrücklich dringende Skriptfragen lösen eine Push-Nachricht aus.')}>
+        <SettingRow label={t('Ruhezeiten')} description={t('Während der Ruhezeiten erscheinen Beiträge ohne Push-Nachricht. Ausgenommen sind als dringend markierte Skriptfragen.')}>
           <Switch value={!!bot.quietHours} onValueChange={(v) => setBot({ quietHours: v ? QUIET : null })} testID="bot-quiet" />
         </SettingRow>
         {!!bot.quietHours && (

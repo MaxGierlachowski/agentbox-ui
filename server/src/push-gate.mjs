@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { inQuietHours } from './settings.mjs';
 
 const DEDUPE_MS = 24 * 3600e3;
 const AWAY_STALE_MS = 30 * 60e3;
@@ -131,6 +132,10 @@ export class PushGate {
       }
       entry.why = !force && this.reason(entry.paid);
       if (entry.why) continue;
+      if (entry.event.category === 'systemBot' && inQuietHours(this.settings().quietHours, new Date(this.now()))) {
+        entry.why = 'quiet';
+        continue;
+      }
       entry.why = 'unavailable';
       for (const sub of this.targets(entry.event, force)) {
         if (!entry.devices.includes(deviceId(sub))) continue;

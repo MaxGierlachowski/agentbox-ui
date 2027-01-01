@@ -222,3 +222,20 @@ test('a held completion follows a reassigned chat before the first successful se
   await gate.tick();
   assert.deepEqual(sent, [['tablet', 'update']]);
 });
+
+test('held Ace proposals respect quiet hours at retry and manual release', async (context) => {
+  const { gate, settings, sent, clock } = fixture(context);
+  settings.quietHours = { from: '22:00', to: '07:00' };
+  clock.now = new Date(2026, 11, 17, 21, 45).getTime();
+  gate.setAvailability({ away: true });
+  await gate.offer(event('proposal', 'systemBot'), { limited: true, paid: true });
+  const [{ id }] = gate.status().held;
+  clock.now += 31 * 60_000;
+  await gate.tick();
+  assert.deepEqual(sent, []);
+  assert.equal(gate.status().held[0].why, 'quiet');
+  assert.equal(await gate.tick(id, true), false);
+  clock.now = new Date(2026, 11, 18, 7).getTime();
+  await gate.tick();
+  assert.deepEqual(sent, [['phone', 'proposal']]);
+});
