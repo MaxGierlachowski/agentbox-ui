@@ -5,7 +5,7 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.40.0 – 2027-01-01
 
 **Backend changed.** Programs of your own from other places than npm, their setup and their terminal need the agentbox
 release v0.1.0-rc.24 or later (ADR 0031 of agentbox); on an older box *Eigenes Programm* keeps npm alone and shows none of it.
