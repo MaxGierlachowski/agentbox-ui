@@ -331,6 +331,8 @@ A message sent while the session's turn is running joins that turn instead of al
 (`gateway/session_busy_controls.py` in hermes-agent) with the live `execution_generation` it is tracking
 for the session; Hermes delivers the text as its own user row once the current tool batch finishes. The
 thread marks it "sent while working" (`ThreadMessage.steer`) instead of the usual queued-outbox label.
+Hermes names that row with an id of its own, which its answer to `session.steer` carries (`submission_id`); the
+outbox entry goes by it, or by its text when no id came back.
 
 - **Falls back to `prompt.submit`** (Hermes' FIFO, runs as the next turn) whenever steer is rejected: the
   turn ended just before delivery, the session is a managed worker with no steer seam, or the generation

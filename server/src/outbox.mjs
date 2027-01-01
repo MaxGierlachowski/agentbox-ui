@@ -7,7 +7,8 @@
 // So the board keeps its own record (board.json, every device sees it) until the user row appears, follows
 // the admission when there is one, and marks the message "lost" when nothing took it over.
 // Hermes writes the id a message was submitted under to its row (all of them when it merges several into one turn), so
-// the row says whose it is. Only a row without ids (a steered message, an older Hermes) is matched by its text, and never
+// the row says whose it is. A steered message gets its id from Hermes, in the answer to session.steer. Only a row without ids
+// (an older Hermes), or an entry whose id we do not know (no answer, or none in it), is matched by its text, and never
 // for a slash command: several can read alike, and one must not run twice. So a command is not offered for sending again.
 
 import { randomUUID } from 'node:crypto';
@@ -44,6 +45,8 @@ export class Outbox {
   constructor(board) {
     this.board = board;
     board.data.outbox ||= [];
+    // Up to 0.39.0 a steered message kept our id (a UUID with dashes), which Hermes never saw: found by its text instead.
+    for (const e of this.list) if (e.mode === 'steered' && e.submissionId?.includes('-')) delete e.submissionId;
   }
 
   /** (entry, its transcript row): set by the server. */

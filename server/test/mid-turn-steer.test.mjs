@@ -33,6 +33,17 @@ async function rig(env = {}, handlers = {}) {
   return { srv, gw };
 }
 
+/** The row Hermes writes for a steered message: in its envelope, under an id of its own. */
+async function writeSteerRow(srv, id, text, submission) {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(path.join(srv.home, 'hermes', 'state.db'));
+  const now = Date.now() / 1000;
+  db.prepare('INSERT INTO messages (session_id, role, content, timestamp, display_kind, display_metadata) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(id, 'user', `[OUT-OF-BAND USER MESSAGE — x]\n${text}\n[/OUT-OF-BAND USER MESSAGE]`, now, 'steer', JSON.stringify({ submission_id: submission }));
+  db.prepare('UPDATE sessions SET message_count = message_count + 1, last_activity_at = ? WHERE id = ?').run(now, id);
+  db.close();
+}
+
 async function newRunningSession(srv, gw, generation = 7) {
   const { session } = await (await api(srv, '/api/sessions', { json: { text: 'Start', images: [], audio: null } })).json();
   await until(srv, () => gw.submitted().find((s) => s.session_id === session.id));
@@ -178,3 +189,21 @@ test('busy session, steer call times out, then the transcript shows it landed: o
     assert.equal(gw.submitted().filter((s) => s.session_id === id && s.text === 'Mach lieber Z').length, 0, 'never resent as a duplicate FIFO submit');
   } finally { await gw.close(); await srv.stop(); }
 });
+
+for (const [what, env, steer] of [
+  ['accepted under an id of Hermes', {}, (params) => ({ status: 'queued', text: params.text, execution_generation: params.execution_generation, submission_id: 'hermes1' })],
+  ['accepted without an id', {}, (params) => ({ status: 'queued', text: params.text, execution_generation: params.execution_generation })],
+  ['timed out', { AGENTBOX_UI_STEER_TIMEOUT_MS: '200' }, () => new Promise(() => {})],
+]) {
+  test(`busy session, steer ${what}: once its row is there the message is in the thread once, without a mark`, async () => {
+    const { srv, gw } = await rig(env, { 'session.steer': steer });
+    try {
+      const id = await newRunningSession(srv, gw);
+      await api(srv, `/api/sessions/${encodeURIComponent(id)}/messages`, { json: { text: 'Auch die Kapitel', images: [], audio: null } });
+      await writeSteerRow(srv, id, 'Auch die Kapitel', 'hermes1');
+      const shown = async () => (await (await api(srv, `/api/sessions/${encodeURIComponent(id)}`)).json()).messages.filter((m) => m.role === 'user' && m.text === 'Auch die Kapitel');
+      const [only] = await until(srv, async () => { const all = await shown(); return all.length === 1 && !all[0].outbox && all; }, 8000);
+      assert.equal(only.steer, true);
+    } finally { await gw.close(); await srv.stop(); }
+  });
+}

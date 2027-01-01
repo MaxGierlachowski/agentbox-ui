@@ -157,6 +157,33 @@ test('a steer row (wrapped by Hermes) matches the plain text', () => {
   assert.equal(ob.forSession('s').length, 0);
 });
 
+const steerRow = (id, text, submission) => ({ id, display_kind: 'steer', display_metadata: JSON.stringify({ submission_id: submission }), content: `[OUT-OF-BAND USER MESSAGE — x]\n${text}\n[/OUT-OF-BAND USER MESSAGE]` });
+
+test('steered messages that read alike: each goes with the row of the id Hermes gave it', () => {
+  const ob = new Outbox(fakeBoard());
+  const [first, second] = ['hermes1', 'hermes2'].map((submissionId) => waiting(ob, 's', 'Weiter', { mode: 'steered', submissionId }));
+  const rows = [steerRow(13, 'Weiter', 'hermes1')];
+  for (let pass = 0; pass < 3; pass += 1) ob.reconcile('s', rows, [], true, pass * TICK);
+  assert.deepEqual(left(ob), [second.id], `only ${first.id} arrived`);
+  ob.reconcile('s', [...rows, steerRow(14, 'Weiter', 'hermes2')], [], true);
+  assert.deepEqual(left(ob), []);
+});
+
+test('a steered message whose id Hermes did not tell is found by its text, though its row has one', () => {
+  const ob = new Outbox(fakeBoard());
+  waiting(ob, 's', 'Stopp, nimm Z', { mode: 'steered', submissionId: undefined });
+  ob.reconcile('s', [steerRow(13, 'Stopp, nimm Z', 'hermes1')], [], true);
+  assert.deepEqual(left(ob), []);
+});
+
+test('steered messages an earlier version marked lost under an id Hermes never saw are found after the update', () => {
+  const ours = '11111111-2222-4333-8444-555555555555';
+  const entry = (id, more) => ({ id, sessionId: 's', text: id, afterMsgId: 10, attachments: [], ts: 1, status: 'lost', submissionId: ours, ...more });
+  const ob = new Outbox({ ...fakeBoard(), data: { outbox: [entry('steered', { mode: 'steered' }), entry('queued', { mode: 'queued' })] } });
+  ob.reconcile('s', [steerRow(13, 'steered', '0123456789abcdef0123456789abcdef'), steerRow(14, 'queued', 'other')], [], false);
+  assert.deepEqual(left(ob), ['queued'], 'a submitted message still goes by its id only');
+});
+
 test('turn over without the message: lost after the grace period, never while running or sending', () => {
   const ob = new Outbox(fakeBoard());
   const e = ob.add('s', { text: 'weg?', afterMsgId: 1 });

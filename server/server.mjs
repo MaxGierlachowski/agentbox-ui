@@ -1397,7 +1397,9 @@ async function sendPrompt(id, { text = '', images = [], audio = null, files = []
   // running turn, in Hermes' FIFO; streaming = started a turn now; redirected = into the running turn
   // (sessions the desktop backend runs itself); unknown = a steer call that itself timed out, not resent,
   // waiting for reconcileOutbox's transcript match to say what actually happened.
-  outbox.update(entry.id, { status: steerUnknown || submitUnknown ? 'unknown' : 'waiting', mode: steered ? 'steered' : (admission?.status || null), ...(admission?.admission_id ? { admissionId: admission.admission_id } : {}) });
+  // A steered message is in the transcript under the id Hermes gave it, never under ours (src/outbox.mjs).
+  const steerId = steered || steerUnknown ? { submissionId: admission?.submission_id } : {};
+  outbox.update(entry.id, { ...steerId, status: steerUnknown || submitUnknown ? 'unknown' : 'waiting', mode: steered ? 'steered' : (admission?.status || null), ...(admission?.admission_id ? { admissionId: admission.admission_id } : {}) });
   if (!steered && admission?.execution_generation != null) lv.generation = admission.execution_generation;
   reconcileOutbox(id);
   pushCard(id, true);
