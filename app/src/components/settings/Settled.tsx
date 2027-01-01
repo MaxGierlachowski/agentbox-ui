@@ -2,6 +2,7 @@
 // so nothing on the page moves afterwards. A group says so with useSettled().
 import { createContext, useCallback, useContext, useEffect, useId, useState, type ReactNode } from 'react'
 import { View } from 'react-native'
+import { SECTION_GAP } from '@/components/ui/page'
 
 const Report = createContext<(id: string, ready: boolean) => void>(() => {})
 /** A group that never answers must not hide the others. */
@@ -15,7 +16,7 @@ export function useSettled(ready: boolean) {
 
 /** Grey cards in the place of settings that are still loading. */
 export const Placeholder = ({ heights = [160, 280, 200] }: { heights?: number[] }) => (
-  <View className="gap-6" aria-busy testID="settings-placeholder">
+  <View className={SECTION_GAP} aria-busy testID="settings-placeholder">
     {heights.map((height, i) => <View key={i} style={{ height }} className="rounded-xl border border-border bg-muted/40 web:animate-pulse" />)}
   </View>
 )
@@ -31,7 +32,7 @@ export function Settled({ children }: { children: ReactNode }) {
   return (
     <Report.Provider value={report}>
       {!shown && <Placeholder />}
-      <View className="gap-6" style={shown ? undefined : { display: 'none' }}>{children}</View>
+      <View className={SECTION_GAP} style={shown ? undefined : { display: 'none' }}>{children}</View>
     </Report.Provider>
   )
 }

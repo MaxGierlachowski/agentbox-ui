@@ -32,6 +32,7 @@ import { Placeholder } from './Settled'
 import { botName } from './SystemBotSection'
 import { AgentIdeas } from './AgentIdeas'
 import { Backups, DeleteConfirm, DescribeForm, NewProfile, RenameForm, SoulDiff, SoulEditor } from './AgentProfileForms'
+import { SECTION_GAP } from '@/components/ui/page'
 
 const CUSTOM = 'custom'
 const KIND: Record<AgentProfile['kind'], { label: () => string; variant: BadgeVariant }> = {
@@ -258,7 +259,7 @@ export function AgentsSection() {
   const served = withLive(options[view.served])
   const taken = view.profiles.map((p) => p.name)
   return (
-    <View className="gap-6">
+    <View className={SECTION_GAP}>
       {!!last && (
         <Notice tone={last.kind === 'profile.delete' ? 'warning' : 'success'} icon={History} title={changeText(last)} testID="agents-change"
           right={last.undo ? <Button size="sm" variant="ghost" onPress={undo} disabled={undoing} testID="agents-undo">{undoing ? <Spinner /> : null}<Text>{t('Rückgängig')}</Text></Button> : undefined}>

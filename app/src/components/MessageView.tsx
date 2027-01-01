@@ -1,12 +1,13 @@
 import { memo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { showAgents } from '@/lib/nav'
-import { AlertTriangle, Archive, Bell, Bot, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, MessagesSquare, RotateCcw, ShieldCheck, Undo2, Webhook, Wrench, X, Zap, type LucideIcon } from 'lucide-react-native'
+import { AlertTriangle, Archive, Bell, Bot, Check, ChevronRight, Clock, CornerDownRight, FileText, Hourglass, MessagesSquare, RotateCcw, ShieldCheck, Undo2, Webhook, X, Zap, type LucideIcon } from 'lucide-react-native'
 import type { AgentChip, AgentNotice, Attachment, BoxNotice, ThreadMessage } from '@shared/types'
 import { stripMediaTags } from '@shared/media-tags'
 import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { Markdown } from './Markdown'
+import { ToolCard } from './thread/ToolGroup'
 import { MediaAudio, MediaImage } from './Media'
 import { FileCard } from './files/FileChip'
 import { AGENT_STATE, agentStateLabel } from './status'
@@ -22,31 +23,12 @@ import { BotAvatar, actionText } from './chat/BotPost'
 import { SuggestionPost } from './chat/SuggestionPost'
 import { Button } from '@/components/ui/button'
 import { outboxLabel, outboxReason } from '@/lib/outbox-label'
-import { toolLabel } from '@/lib/tool-label'
 import { useCan } from '@/lib/me'
 import { useOtherName } from '@/lib/people'
 
 // Desktop: hover reveals an assistant message's time (CSS for data-hk-msg / data-hk-ts in PlatformShell.web.tsx).
 const HOVER_MSG = D ? ({ dataSet: { hkMsg: '' } } as object) : {}
 const HOVER_TS = D ? ({ dataSet: { hkTs: '' } } as object) : {}
-
-function ToolChip({ m }: { m: ThreadMessage }) {
-  const mono = useChatMono()
-  const [open, setOpen] = useState(false)
-  return (
-    <View className="items-start">
-      <Pressable onPress={() => { haptic('select'); setOpen((o) => !o) }} accessibilityRole="button" accessibilityState={{ expanded: open }} aria-expanded={open} testID="tool-row"
-        className={cn('max-w-full flex-row items-center gap-1.5 rounded-md border border-border bg-muted/50 web:transition-colors', D ? 'px-2 py-1 web:hover:bg-muted' : 'min-h-9 px-2.5 py-1.5')}>
-        <Icon as={Wrench} size={12} tone="muted-foreground" />
-        <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>{t(toolLabel(m.toolName))}{m.summary ? ` · ${m.summary}` : ''}</Text>
-        <Icon as={ChevronRight} size={12} tone="muted-foreground" style={{ transform: [{ rotate: open ? '90deg' : '0deg' }] }} />
-      </Pressable>
-      {open && <Text selectable className="mt-1.5 text-meta text-muted-foreground" testID="tool-name">{t('Technischer Name')}: <Text className="font-mono text-meta text-muted-foreground">{m.toolName}</Text></Text>}
-      {open && !!m.text && <Text selectable className="mt-1.5 max-h-72 w-full rounded-md border border-border bg-muted/60 p-2 font-mono" style={mono}>{m.text}</Text>}
-      {open && !!m.files?.length && <View className="mt-1.5 gap-1.5">{m.files.map((f) => <FileCard key={f.key} f={f} name={f.name} />)}</View>}
-    </View>
-  )
-}
 
 const EVENT_ICON: Record<string, LucideIcon> = { webhook: Webhook, cron: Clock, scheduled: Clock, process: Zap, delegation: Zap, limit: Hourglass, paseo: Bot, box: MessagesSquare }
 const EVENT_LABEL: Record<string, string> = { webhook: 'Webhook', cron: 'Cron', scheduled: 'Geplanter Lauf', process: 'Hintergrundprozess', delegation: 'Subagent', compaction: 'Kontext verdichtet', limit: 'Limit vorbei', paseo: 'Paseo-Agent', box: 'Andere Boxen' }
@@ -240,7 +222,7 @@ function OwnText({ text }: { text: string }) {
 
 /** One transcript entry (web: ThreadView MessageBody). */
 export const MessageView = memo(function MessageView({ m, sessionId, chips, onImage }: { m: ThreadMessage; sessionId: string; chips: AgentChip[]; onImage: (uri: string, source: string) => void }) {
-  if (m.role === 'tool') return <ToolChip m={m} />
+  if (m.role === 'tool') return <ToolCard m={m} />
   if (m.role === 'agent' && m.agent) return <AgentInline m={m} chips={chips} sessionId={sessionId} />
   if (m.role === 'event' && m.event?.source === 'system-bot') return <BotNote m={m} sessionId={sessionId} />
   if (m.role === 'event' && m.event) return <EventCard m={m} />

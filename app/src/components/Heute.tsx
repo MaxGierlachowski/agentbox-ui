@@ -27,6 +27,7 @@ import { showSettings, showThread } from '@/lib/nav'
 import { useCan } from '@/lib/me'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
+import { SECTION_GAP } from '@/components/ui/page'
 
 function Row({ children, className, onPress, testID }: { children: React.ReactNode; className?: string; onPress?: () => void; testID?: string }) {
   const Comp = onPress ? Pressable : View
@@ -179,7 +180,7 @@ function HeuteRoot() {
   const routines = useMemo(() => routinesToday(quickItems), [quickItems])
 
   return (
-    <View className="gap-6" testID="heute-view">
+    <View className={SECTION_GAP} testID="heute-view">
       <View>
         <SectionLabel label={t('Läuft gerade')} count={running.length} />
         {running.length ? (

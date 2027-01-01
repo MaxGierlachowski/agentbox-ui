@@ -29,6 +29,7 @@ import { SettingRow, SettingsGroup } from './parts'
 import { PluginState, SourceBadge, askRemove } from './PluginsSection'
 import { LogLines } from './LogsDialog'
 import { OAuthConnection } from './OAuthConnection'
+import { SECTION_GAP } from '@/components/ui/page'
 
 type Values = Record<string, unknown>
 /** A manifest's texts are translation keys (a key the app does not know is shown as it is). */
@@ -203,7 +204,7 @@ export function PluginSettingsPage({ id }: { id: string }) {
   )
 
   return (
-    <View className="gap-6" testID="plugin-settings-page">
+    <View className={SECTION_GAP} testID="plugin-settings-page">
       {D && <Crumbs p={p} />}
       <View className="flex-row items-start gap-3">
         <View className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted"><Icon as={pluginIcon(p.icon)} size={22} /></View>
@@ -257,7 +258,7 @@ export function PluginSettingsPage({ id }: { id: string }) {
       {p.settings.length > 0 && (!p.checks || p.ownerOnly) && form}
       {!!p.checks && (
         <TechnicalDetails testID="plugin-details">
-          <View className="gap-6">
+          <View className={SECTION_GAP}>
             <Text selectable className="text-xs text-muted-foreground">{[p.description, p.tech, ...p.checks.map((c) => c.tech && `${c.label}: ${c.tech}`)].filter(Boolean).join('\n')}</Text>
             {!p.ownerOnly && form}
           </View>

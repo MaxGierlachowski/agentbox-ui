@@ -11,14 +11,16 @@ import { perfFirst, perfShown } from '@/lib/perf'
 export type PageSize = 'compact' | 'medium' | 'wide'
 export const PAGE_MEDIUM = 720
 export const PAGE_WIDE = 1200
-/** Outer padding of a tab (toolbar, lists, board): 12 px compact, 16 px from medium. */
-export const PAGE_PAD: Record<PageSize, number> = { compact: 12, medium: 16, wide: 16 }
+/** Outer padding of a tab (toolbar, lists, board): 20 px (a narrow desktop window 16). */
+export const PAGE_PAD: Record<PageSize, number> = { compact: D ? 16 : 20, medium: 20, wide: 20 }
 /** A board column side by side is at least this wide (touch: cards have larger text); more columns than fit scroll sideways. */
-export const BOARD_COLUMN_MIN = D ? 180 : 220
+export const BOARD_COLUMN_MIN = D ? 208 : 236
 /** The gap between board columns. */
-export const PAGE_GAP = 12
+export const PAGE_GAP = D ? 14 : 16
+/** Between the sections of a page (Settings, Heute): 28 with a mouse, 32 on a phone. */
+export const SECTION_GAP = D ? 'gap-7' : 'gap-8'
 /** A readable line: text inside a row or card stops here, the row itself stays as wide as the tab. */
-export const MEASURE = 680
+export const MEASURE = 700
 
 export type Page = { size: PageSize; width: number; pad: number }
 export const pageSize = (width: number): PageSize => (width >= PAGE_WIDE ? 'wide' : width >= PAGE_MEDIUM ? 'medium' : 'compact')

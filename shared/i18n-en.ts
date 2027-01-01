@@ -1830,4 +1830,9 @@ export const EN: Record<string, string> = {
   "Schau dir {name} an und erkläre in einfachen Worten, wie es aufgebaut ist und was riskant aussieht.": "Look at {name} and explain in plain words how it is built and what looks risky.",
   "Such in {name} nach alten Paketen mit bekannten Sicherheitslücken.": "Look in {name} for old packages with known security problems.",
   "Schreib in {name} einen Test für den wichtigsten Ablauf, der noch keinen hat.": "Write a test in {name} for the most important flow that has none yet.",
+  // Tool calls of a chat, grouped (app/src/components/thread/ToolGroup.tsx)
+  '{n} Aufrufe': '{n} calls',
+  '1 Fehler': '1 failed',
+  '{n} Fehler': '{n} failed',
+  '{n} fertig': '{n} done',
 }

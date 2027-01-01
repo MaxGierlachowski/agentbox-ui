@@ -35,7 +35,7 @@ test('desktop: 15 by default, 12 to 18', async ({ page }) => {
 test.describe('phone', () => {
   const { viewport, hasTouch, isMobile } = devices['iPhone 14']
   test.use({ viewport, hasTouch, isMobile })
-  test('phone: 16 by default, 13 to 19', async ({ page }) => {
-    await follows(page, { initial: 16, largest: 19, smallest: 13 }, 'phone')
+  test('phone: 17 by default, 14 to 20', async ({ page }) => {
+    await follows(page, { initial: 17, largest: 20, smallest: 14 }, 'phone')
   })
 })

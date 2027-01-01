@@ -89,22 +89,32 @@ with a light and a dark theme.
 - **Web:** [Geist](https://vercel.com/font) (variable, OFL-1.1) for everything, with the stylistic
   alternates `cv11` and `ss01`; monospace for code, paths and tool chips.
 - **App:** the platform's system font, so text scales with the OS settings; monospace for code.
-- **Sizes:** dense on desktop. On touch screens no text is below 11 px and every input field uses
+- **Sizes:** a phone reads at arm's length and gets the larger scale (body 17 pt like iOS' body and M3's body large);
+  a mouse gets a denser one (body 15). On touch screens no text is below 13 px and every input field uses at least
   16 px (the message field follows the chat size).
-- **App type scale** (`app/tailwind.config.js`), besides Tailwind's `xs` 12, `sm` 14 and `base` 16:
+- **App type scale** (`app/src/lib/type-scale.ts`). The classes are CSS variables (`app/tailwind.config.js`):
+  `src/global.css` carries the phone's values, the desktop's are set on `<html>` before the first render
+  (`PlatformShell.web.tsx`). Native apps get the phone's values.
 
-  | Class | Size | Used for |
-  |---|---|---|
-  | `text-meta` | 11 px | meta lines, chips and small badges, timestamps, counts |
-  | `text-label` | 12.5 px | column and section headers (desktop) |
-  | `text-dense` | 13 px | card titles and dense text with a mouse, small buttons, field labels |
-  | `text-touch` | 15 px | body text and card titles on touch screens |
+  | Class | Phone | Mouse | Used for |
+  |---|---|---|---|
+  | `text-meta` | 13 px | 12 px | meta lines, chips and small badges, timestamps, counts |
+  | `text-label` | 15 px | 14 px | column and section headers, secondary lines |
+  | `text-dense` | 15 px | 14 px | dense text, small buttons, field labels, navigation |
+  | `text-touch` | 17 px | 15 px | body text and card titles (semibold) |
+  | `text-title` | 20 px | 18 px | screen and pane titles |
+  | `text-xs` / `sm` / `base` | 13 / 15 / 17 px | 12 / 14 / 16 px | Tailwind's steps, with their line heights |
 
-  They set the size only (line heights stay with the element), and `cn()` knows them
+  They set the size (line heights stay with the element, except `xs`, `sm`, `base`), and `cn()` knows them
   (`app/src/lib/utils.ts`). Use them instead of `text-[11px]`, `text-[13px]` and the like.
+- **Dynamic Type and font scale.** Text follows the system's font size on iOS and Android. Nothing that holds text has
+  a fixed height on a phone: rows and buttons have a minimum height (`min-h-12`, `min-h-16`) and grow. Tab labels,
+  badges and counters grow at most 1.3× (`maxFontSizeMultiplier`, `MaxScaleContext` in `ui/text.tsx`); titles of a
+  screen take two lines before they cut.
 - **Chat text** has its own size, chosen per device in Settings → General (`app/src/lib/chat-size.ts`): 15 px with a
-  mouse and 16 px on touch screens, three steps down and three up. Take `useChatText()` for what somebody says in a
-  chat, `useChatMono()` for commands and tool output (never below 11 px) and `<Markdown chat>` for replies.
+  mouse and 17 px on touch screens, three steps down and three up. Take `useChatText()` for what somebody says in a
+  chat, `useToolText()` for tool cards (3 under the chat text on a phone, 2 with a mouse), `useChatMono()` for commands
+  and tool output (never below 11 px) and `<Markdown chat>` for replies.
 - Long URLs and code wrap anywhere; wide tables scroll inside themselves. Nothing may make a thread
   wider than the screen.
 
@@ -127,11 +137,24 @@ right size when it is shown. No tab has a fixed maximum width; tabs fill the spa
 | `compact` | < 720 px (`PAGE_MEDIUM`) | phones, a narrow window, 1024 px with the chat pane open: one column, the phone's controls on touch screens |
 | `medium` | 720–1199 px | a tablet, 1440 px with the chat pane open |
 | `wide` | ≥ 1200 px (`PAGE_WIDE`) | a desktop window without the chat pane |
-| `PAGE_PAD` | 12 px compact, 16 px medium and wide | outer padding of the toolbar, lists, grids and board columns |
-| `BOARD_COLUMN_MIN` | 180 px, 220 px on touch screens | board columns (the board and plugin boards) share the width while each gets this much; below, they keep that width and the row scrolls sideways instead of squeezing |
-| `PAGE_GAP` | 12 px | gap between board columns |
+| `PAGE_PAD` | 20 px (16 px compact with a mouse) | outer padding of the toolbar, lists, grids and board columns |
+| `BOARD_COLUMN_MIN` | 208 px, 236 px on touch screens | board columns (the board and plugin boards) share the width while each gets this much; below, they keep that width and the row scrolls sideways instead of squeezing |
+| `PAGE_GAP` | 14 px, 16 px on touch screens | gap between board columns |
 | `gridColumns` | 1 compact · 2 medium · 3 wide · 4 from 1600 px | card grids (Skills & MCPs) |
-| `MEASURE` | 680 px | readable line: text inside a row or card stops here, the row stays as wide as its pane |
+| `MEASURE` | 700 px | readable line: text inside a row or card stops here, the row stays as wide as its pane |
+
+Spacing besides the page tokens (`SPACE` in `app/src/lib/type-scale.ts`, phone · mouse):
+
+| Token | Phone | Mouse | What it does |
+|---|---|---|---|
+| `chatPad` | 24 px | 24 px | side margins of a chat (`ThreadList`) |
+| `chatGap` | 24 px | 16 px | between the rows of a chat |
+| `cardGap` / `cardPad` | 16 / 16 px | 12 / 14 px | between cards, inside a card (`CardShell`) |
+| `SECTION_GAP` | 32 px | 28 px | between the sections of a page (Settings) |
+| setting rows | min. 64 px | min. 56 px | `SettingRow`; inbox rows min. 64 px on a phone |
+| composer | 16 px sides, 12 px above and below | 12 px | `COMPOSER_PAD_X` |
+
+The same rules hold on screens without a drawing: a phone's margins and gaps are one step larger than the mouse's.
 
 What each tab does with its size:
 
@@ -161,7 +184,7 @@ set. Every tab builds on the same primitives:
 
 | Primitive | What it is | Used by |
 |---|---|---|
-| `card` → `CardShell` | the board card: 8 px radius, `px-3 py-2.5` with a mouse; 11 px radius, `px-3.5 py-3` on touch; hover border | session cards, plugin cards, Skills & MCPs items |
+| `card` → `CardShell` | the board card: 8 px radius, 14 px padding with a mouse; 16 px radius, 16 px padding on touch; hover border | session cards, plugin cards, Skills & MCPs items |
 | `card` → `Card` | a box of grouped content: 11 px radius, border, `bg-card` | settings sections, detail blocks (targets, files, config, sync plans) |
 | `badge` | a pill (`default`) or the board's chip (`size="sm"`: 6 px radius, 11 px), tones `muted info success warning danger` | plugin card badges, target chips, copy states |
 | `status.tsx` → `StatusDot` | the 8 / 10 px status dot, pulsing while running; a column or a tone | board, thread header, Skills & MCPs items |
@@ -172,6 +195,7 @@ set. Every tab builds on the same primitives:
 | `section-label` | the uppercase 12 px heading | settings, plugin details, Skills & MCPs details, sheets |
 | `dialog` | `OVERLAY`, `DIALOG` and `DialogHeader`: the centred dialog on wide screens | New chat, plugin confirmations, Skills & MCPs dialogs |
 | `board/ColumnTabs` | the phone board's column tabs over the pager (pill follows the finger, `warning` dot when a card waits) | board, plugin boards on the board's columns |
+| `thread/ToolGroup` → `ToolGroup`, `ToolCard` | tool calls of a chat: two or more in a row are one collapsible card (count, the tools, status pills for waiting, running, failed, done, visible when collapsed; 16 px radius and padding on a phone, 12 / 14 with a mouse); one call is a one-row card. Approvals are never inside | thread |
 | `button`, `input`, `segmented`, `switch`, `kbd`, `spinner`, `icon` | controls | everywhere |
 
 Wide screens show details as a side sheet with the thread pane's header (status dot, 15 px title,

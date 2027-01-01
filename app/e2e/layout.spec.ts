@@ -36,7 +36,7 @@ test('1920: the inbox fills the tab like the others, "Needs you" and the history
   expect(history.x).toBeGreaterThan(needs.x + needs.width)
   // Text lines keep a readable measure; the row itself spans the pane.
   const line = await rect(page.getByText('Bericht steht im Thread.'))
-  expect(line.width).toBeLessThanOrEqual(680)
+  expect(line.width).toBeLessThanOrEqual(700)
 
   await open(page, 'library')
   await expectSize(page, 'wide')
@@ -58,11 +58,16 @@ test('1440 with the chat pane: the tabs lay out for their own width (medium)', a
   const ys = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
   expect(ys.filter((y) => y === ys[0])).toHaveLength(2)
 
-  // The board keeps its four columns side by side next to the chat.
+  // The board keeps its columns at BOARD_COLUMN_MIN next to the chat: the first three side by side, the row scrolls
+  // sideways to the fourth instead of squeezing them.
   await page.getByTestId('tab-board').click()
-  const done = await rect(page.getByText('Tägliche Zusammenfassung'))
   const split = await rect(page.getByLabel('Breite ändern'))
-  expect(done.x + done.width).toBeLessThanOrEqual(split.x)
+  const first = await rect(page.getByTestId(/^board-column-/).first())
+  expect(first.width).toBeGreaterThanOrEqual(208)
+  const done = page.getByText('Tägliche Zusammenfassung')
+  await done.scrollIntoViewIfNeeded()
+  const shown = await rect(done)
+  expect(shown.x + shown.width).toBeLessThanOrEqual(split.x)
 })
 
 test('1024 with the chat pane: compact, one column; the board scrolls sideways instead of squeezing', async ({ page }) => {

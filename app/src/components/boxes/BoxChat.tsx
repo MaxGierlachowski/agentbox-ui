@@ -4,7 +4,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { MessagesSquare, WifiOff } from 'lucide-react-native'
 import type { BoxQuestion, ConnectedBox } from '@shared/boxes'
-import { Composer } from '@/components/Composer'
+import { Composer, COMPOSER_PAD_X } from '@/components/Composer'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { Watching } from '@/components/people/Watching'
 import { ThreadList, type OlderPages, type ThreadListHandle } from '@/components/thread/ThreadList'
@@ -90,7 +90,7 @@ export function BoxChat({ box }: { box: ConnectedBox }) {
           ? <ThreadList ref={list} rows={rows} padX={pad} older={older} renderRow={({ q }) => <QuestionRow q={q} box={box} open={openId === q.id} />} />
           : <EmptyState icon={MessagesSquare} title={t('Noch keine Fragen')} text={t('Wenn Ace etwas von {box} braucht, erscheint seine Frage hier. Du kannst auch selbst fragen.', { box: box.name })} testID="box-empty" />}
       </View>
-      <View className="bg-background" style={{ paddingHorizontal: pad - 12 }}>
+      <View className="bg-background" style={{ paddingHorizontal: Math.max(0, pad - COMPOSER_PAD_X) }}>
         {box.state === 'ended' ? <Closed>{t('Diese Verbindung ist beendet. Der Chat bleibt hier zum Lesen.')}</Closed>
           : !mayAsk ? <Watching />
             : box.left.out < 1 ? <Closed>{boxProblem('limit', box.name)!}</Closed>

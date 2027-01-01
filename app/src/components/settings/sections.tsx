@@ -73,6 +73,7 @@ import { ProfileSection } from './team/ProfileSection'
 import { RolePage, RolesSection } from './team/RolesSection'
 import { SignInSection } from './team/SignInSection'
 import { RELEASES } from '@/lib/changelog'
+import { SECTION_GAP } from '@/components/ui/page'
 
 type SectionMeta = { label: string; description: string; icon: LucideIcon }
 export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
@@ -458,7 +459,7 @@ export function SectionContent({ section, item }: { section: SettingsSection; it
   const missing = missingFor(section, me)
   if (missing || (!me && TEAM_SECTIONS.includes(section)) || (!boxes && section === 'boxes')) {
     return (
-      <View className="gap-6" testID={`settings-section-${section}`}>
+      <View className={SECTION_GAP} testID={`settings-section-${section}`}>
         {D && <SectionHead title={meta.label} description={meta.description} />}
         {missing ? <NoAccess right={missing} /> : <Text className="text-sm text-muted-foreground">{t('Dafür braucht deine Agentbox zuerst ein Update.')}</Text>}
       </View>
@@ -466,7 +467,7 @@ export function SectionContent({ section, item }: { section: SettingsSection; it
   }
   // The key: sections load their data once, so they start again when the backend is there.
   return (
-    <View key={String(connected)} className="gap-6" testID={`settings-section-${section}`}>
+    <View key={String(connected)} className={SECTION_GAP} testID={`settings-section-${section}`}>
       {D && !item && <SectionHead title={meta.label} description={meta.description} />}
       {section === 'members' && (item ? <PersonPage id={item} /> : <MembersSection />)}
       {section === 'roles' && (item ? <RolePage id={item} /> : <RolesSection />)}

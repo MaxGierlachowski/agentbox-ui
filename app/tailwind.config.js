@@ -36,11 +36,20 @@ module.exports = {
       },
       // As text these two need more contrast than as a surface.
       textColor: { primary: { DEFAULT: token('primary-text') }, destructive: { DEFAULT: token('destructive-text') } },
-      // The app's in-between sizes (Tailwind has xs 12, sm 14, base 16): meta lines, chips and badges 11;
-      // column and section headers 12.5 (desktop); dense titles and text with a mouse 13; text on touch
-      // screens 15. Size only, like text-[Npx]: line heights stay with the element. tailwind-merge knows
-      // them (src/lib/utils.ts). title 17: a phone screen's header.
-      fontSize: { meta: '11px', label: '12.5px', dense: '13px', touch: '15px', title: '17px' },
+      // The type scale (docs/design.md "Typography"): CSS variables with the phone's sizes in src/global.css, the
+      // desktop's smaller ones set by PlatformShell.web.tsx (lib/type-scale.ts has both). Phone / desktop in px:
+      // meta 13 / 12 (meta lines, chips, badges, times), label 15 / 14 (column and section headers), dense 15 / 14
+      // (dense text and small buttons), touch 17 / 15 (body text and card titles), title 20 / 18 (a screen's
+      // header), and Tailwind's xs 13 / 12, sm 15 / 14, base 17 / 16 with their line heights. The in-between sizes
+      // set the size only, like text-[Npx]: line heights stay with the element. tailwind-merge knows them
+      // (src/lib/utils.ts). In px, not rem: native inlines rem as 14, which made every Tailwind size 12.5 % smaller
+      // on a phone than on the web.
+      fontSize: {
+        meta: 'var(--text-meta)', label: 'var(--text-label)', dense: 'var(--text-dense)', touch: 'var(--text-touch)', title: 'var(--text-title)',
+        xs: ['var(--text-xs)', { lineHeight: 'var(--leading-xs)' }],
+        sm: ['var(--text-sm)', { lineHeight: 'var(--leading-sm)' }],
+        base: ['var(--text-base)', { lineHeight: 'var(--leading-base)' }],
+      },
       // Widths of readable content and dialogs on wide screens: a settings page (720), a dialog (560), a wide
       // dialog with log lines (640).
       maxWidth: { content: '720px', dialog: '560px', 'dialog-lg': '640px' },
