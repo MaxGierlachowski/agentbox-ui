@@ -218,7 +218,7 @@ export function PushLimits() {
       {queue.held.length > 0 && <SettingsGroup title={t('Zurückgehalten')}>
         {queue.held.map((entry) => (
           <SettingRow key={entry.id} label={entry.title} description={failed === entry.id
-            ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="text-sm text-destructive">{t('Nicht gesendet. Prüfe die Geräteeinstellungen.')}</Text>
+            ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="text-sm text-destructive">{t('Nicht gesendet. Prüfe Ruhezeiten und Geräteeinstellungen.')}</Text>
             : reasons[entry.why]} stack>
             <Button variant="outline" disabled={!!sending} onPress={() => send(entry.id)} accessibilityLabel={t('Jetzt senden: {title}', { title: entry.title })} testID={`push-send-${entry.id}`}>
               <Text>{t('Jetzt senden')}</Text>

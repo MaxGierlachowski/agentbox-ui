@@ -12,7 +12,7 @@ export const SETTINGS: Record<string, string> = {
   'Während Terminen zurückhalten': 'Hold during meetings',
   'Bei Abwesenheit zurückhalten': 'Hold while away',
   'Änderung nicht gespeichert.': 'Change not saved.',
-  'Nicht gesendet. Prüfe die Geräteeinstellungen.': 'Could not send. Check device settings.',
+  'Nicht gesendet. Prüfe Ruhezeiten und Geräteeinstellungen.': 'Could not send. Check quiet hours and device settings.',
   'Jetzt senden: {title}': 'Send now: {title}',
   'Jetzt senden': 'Send now',
   'Übersicht': 'Overview',
