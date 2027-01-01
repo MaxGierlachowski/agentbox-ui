@@ -16,6 +16,17 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.41.0', date: '2027-01-01',
+    added: [
+      ['Mehr Luft und größere Schrift am Handy: Chats, Karten, Einstellungen und Inbox sind leichter zu lesen. Zeilen und Knöpfe wachsen mit der Schriftgröße des Systems.', 'More room and larger type on a phone: chats, cards, settings and the inbox are easier to read. Rows and buttons grow with the system text size.'],
+      ['Mehrere Tool-Aufrufe hintereinander stehen in einer Karte: wie viele, welche Tools, was läuft, was fertig ist und was fehlgeschlagen ist. Den Status liefert die neue Box-Version.', 'Several tool calls in a row are one card: how many, which tools, what runs, what is done and what failed. The status comes from the new box version.'],
+      ['Einstellungen → Browser Anmeldungen öffnet den Browser der Box direkt in der App: am Handy als ganzer Bildschirm, am Mac in einem eigenen Fenster. Geht auch mit älteren Boxen, bequem mit den Fingern erst ab agentbox v0.1.0-rc.25.', 'Settings → Browser sign-ins opens the box\'s browser right in the app: full screen on a phone, in a window of its own on the Mac. Works with older boxes too; comfortable with fingers from agentbox v0.1.0-rc.25 on.'],
+    ],
+    fixed: [
+      ['Fenster mit Eingabefeldern, etwa „Mit deinem Konto anmelden“, rutschen am Handy mit der Tastatur nach oben.', 'Sheets with fields, such as "Sign in with your account", move up with the keyboard on a phone.'],
+    ],
+  },
+  {
     version: '0.40.0', date: '2027-01-01',
     added: [
       ['Eigene Programme: Füge auch Programme hinzu, die nicht aus npm kommen, mit der Zeile aus ihrer Anleitung. Braucht agentbox v0.1.0-rc.24.', 'Programs of your own: also add programs that are not on npm, with the line from their instructions. Needs agentbox v0.1.0-rc.24.'],
