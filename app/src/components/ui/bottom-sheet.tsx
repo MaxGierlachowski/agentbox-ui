@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Check, type LucideIcon } from 'lucide-react-native'
 import { Text } from './text'
 import { Icon } from './icon'
+import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { t } from '@/lib/i18n'
 import { useLayer } from '@/lib/nav'
 import { cn } from '@/lib/utils'
@@ -20,6 +21,7 @@ const OUT = { duration: 160, easing: Easing.in(Easing.quad) }
 /**
  * Bottom sheet: slides in within 220 ms (the RN Modal "slide" animation takes the platform's ~400 ms),
  * dismissed by a tap on the backdrop, the back button or a downward swipe on the sheet.
+ * The keyboard pushes it up. With too little room left a ScrollView among the children shrinks and scrolls.
  * `onDismiss` (iOS): the sheet is gone from the screen, see useAfterSheet.
  */
 export function BottomSheet({ open, onClose, onDismiss, children, testID }: { open: boolean; onClose: () => void; onDismiss?: () => void; children: ReactNode; testID?: string }) {
@@ -29,16 +31,19 @@ export function BottomSheet({ open, onClose, onDismiss, children, testID }: { op
   const [height, setHeight] = useState(0)
   const y = useSharedValue(1000)
   const fade = useSharedValue(0)
+  const slidIn = useRef(false)
 
   useEffect(() => {
     if (open) { setMounted(true); return }
+    slidIn.current = false
     if (!mounted) return
     fade.value = withTiming(0, OUT)
     y.value = withTiming(height || 600, OUT, (done) => { if (done) runOnJS(setMounted)(false) })
   }, [open])
-  // Slide in once the sheet's height is known.
+  // Slide in once the sheet's height is known; a later change (an error line, the keyboard) leaves it where it is.
   useEffect(() => {
-    if (!open || !height) return
+    if (!open || !height || slidIn.current) return
+    slidIn.current = true
     if (testID) perfShown(`sheet:${testID}`)
     y.value = height
     fade.value = withTiming(1, IN)
@@ -64,16 +69,18 @@ export function BottomSheet({ open, onClose, onDismiss, children, testID }: { op
         <Animated.View style={[StyleSheet.absoluteFill, backdrop]}>
           <Pressable className="flex-1 bg-scrim/40" onPress={onClose} accessibilityRole="button" accessibilityLabel={t('Schließen')} testID={testID ? `${testID}-scrim` : undefined} />
         </Animated.View>
-        <View className="flex-1 justify-end" pointerEvents="box-none">
+        <KeyboardAvoider className="flex-1 justify-end" style={{ paddingTop: insets.top }} pointerEvents="box-none">
           <GestureDetector gesture={pan}>
-            <Animated.View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[SHEET, panel, !height && { opacity: 0 }]}>
-              <View className="rounded-t-2xl border-t border-border bg-background px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }} testID={testID}>
+            <Animated.View onLayout={(e) => setHeight(e.nativeEvent.layout.height)} style={[SHEET, { flexShrink: 1 }, panel, !height && { opacity: 0 }]}>
+              {/* The sheet goes on behind the keyboard, whose corners are round and see-through on iOS. */}
+              {Platform.OS !== 'web' && <View className="absolute inset-x-0 bg-background" style={{ top: '100%', height: 600 }} />}
+              <View className="shrink rounded-t-2xl border-t border-border bg-background px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }} testID={testID}>
                 <View className="mb-2 h-1 w-10 self-center rounded-full bg-border" />
                 {children}
               </View>
             </Animated.View>
           </GestureDetector>
-        </View>
+        </KeyboardAvoider>
       </GestureHandlerRootView>
     </Modal>
   )

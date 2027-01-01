@@ -1,8 +1,9 @@
 # Design changes: the tour after the onboarding
 
 ## Since 2026-12-27: eight steps that end in the first task
-Source: Doop canvas "Agentbox UI" (ALAjzhpB8M), page feature/skills-search-tour: brief `Q7YcsMD4ns`, tour `BUZYN7RE01` (desktop)
-and `fKXHk2u2yI` (phone), new chat `FPoopozlGX` and `cBIDduBOn_`. This part wins where the older notes below differ.
+Source: Doop canvas "Agentbox UI" (ALAjzhpB8M), page main (designed on feature/skills-search-tour, merged into main, the
+brief deleted): tour `BUZYN7RE01` (desktop) and `fKXHk2u2yI` (phone), new chat `FPoopozlGX` and `cBIDduBOn_`. This part
+wins where the older notes below differ.
 
 - **Steps:** Board, projects, setup cards, Chat, Inbox, Skills & MCPs, Settings (with the plugins' text), first task.
   A step whose element is not on screen is left out and the count follows. On a phone the board goes to New first, where the setup cards are.
@@ -22,6 +23,8 @@ Source: Doop canvas "Agentbox UI · Design System" (ALAjzhpB8M).
 - Phone (page feature/onboarding-tour `DeLKJedqqD`, 390 × 844): **NEU · Onboarding · Tour 1–5** `3E5w80l--n`, `aRrWzsHjYX`,
   `9eoiEsjk__`, `Zz1dI88_Ma`, `2rYmoyiNnY`.
 - Component **CoachMark** (`c9xrvixypf`).
+- These ten frames (later "Archiv · Tour v1") and the page feature/onboarding-tour are deleted from the canvas; the IDs
+  are kept as the record. The CoachMark component is still there.
 
 The tour existed as design in 0.14 (shown there as a panel inside the onboarding) and was dropped with "FINAL 2" in
 0.15. The owner asked for it back on 2026-12-20, in the real app after the onboarding. Implemented in

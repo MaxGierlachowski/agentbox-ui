@@ -6,7 +6,7 @@ two things with the phone app: the iroh client (`app/modules/expo-iroh`, Rust an
 bindings, referenced, not copied) and the Play listing (same application id, own version codes from
 1,000,000 up).
 
-Design: Doop, Agentbox canvas, page `feature/android-automotive`.
+Design: Doop, Agentbox canvas, page main, section "Abschnitt · Auto" (`2t6wNhXvwt`).
 
 ## Why a media app
 
