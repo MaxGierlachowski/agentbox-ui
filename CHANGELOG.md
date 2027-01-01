@@ -26,8 +26,8 @@ none, and a group of calls then shows only how many there were.
   in the desktop app as a window of its own, both over the app's own connection to the box. While it is open you have
   control and Ace waits; closing it, a minute in the background, signing out or switching accounts hands it back. The
   page runs behind a proxy on 127.0.0.1 with a secret per session and reaches nothing of the box but the browser
-  ([ADR 0059](docs/decisions/0059-box-browser-in-the-apps.md)). Works with boxes that are not updated. Needs the new
-  app build; the web app the box serves keeps its tab.
+  ([ADR 0059](docs/decisions/0059-box-browser-in-the-apps.md)). Works with boxes that are not updated; using it with fingers
+  on a phone is comfortable from agentbox v0.1.0-rc.25 on. Needs the new app build; the web app the box serves keeps its tab.
 - **Fixed (phone app):** a sheet with fields, such as *Mit deinem Konto anmelden*, moves up with the keyboard instead of
   staying behind it, and scrolls when there is little room. Dialogs on a tablet do the same.
 
