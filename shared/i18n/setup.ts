@@ -194,6 +194,12 @@ export const SETUP: Record<string, string> = {
   'Die Anmeldung wurde nicht abgeschlossen. Versuch es noch einmal.': 'The sign in was not finished. Try again.',
   'Der Browser deiner Agentbox ist in einem eigenen Tab. Melde dich dort wie gewohnt an und komm dann hierher zurück. Dein Passwort sieht Ace nicht.': 'The browser of your Agentbox is in a tab of its own. Sign in there as usual, then come back here. Ace does not see your password.',
   'Browser der Agentbox öffnen': 'Open the browser of the Agentbox',
+  // The box's browser in the phone app (a screen of its own) and the desktop app (a window of its own), ADR 0059.
+  'Der Browser deiner Agentbox öffnet sich hier in der App. Melde dich dort wie gewohnt an und tippe auf „Fertig“, wenn du fertig bist. Dein Passwort sieht Ace nicht.': 'The browser of your Agentbox opens right here in the app. Sign in there as usual and tap “Done” when you are finished. Ace does not see your password.',
+  'Der Browser deiner Agentbox öffnet sich in einem eigenen Fenster. Melde dich dort wie gewohnt an und schließ das Fenster, wenn du fertig bist. Dein Passwort sieht Ace nicht.': 'The browser of your Agentbox opens in a window of its own. Sign in there as usual and close the window when you are finished. Ace does not see your password.',
+  'Der Browser deiner Agentbox wird geöffnet …': 'Opening the browser of your Agentbox …',
+  'Die Verbindung zum Browser deiner Agentbox ist weg.': 'The connection to the browser of your Agentbox is gone.',
+  'Du darfst den Browser dieser Agentbox nicht benutzen.': 'You may not use the browser of this Agentbox.',
   'Alles klar.': 'All right.',
   '{n} Fähigkeiten und Werkzeuge sind da': '{n} skills and tools are here',
   'API': 'API',

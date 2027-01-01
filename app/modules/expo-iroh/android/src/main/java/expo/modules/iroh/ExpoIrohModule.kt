@@ -150,6 +150,13 @@ class ExpoIrohModule : Module() {
       iroh { handOver(remote, relay?.ifEmpty { null }, message, timeoutMs.toLong().toULong()) }
     }
 
+    /** The box's browser page on 127.0.0.1 through this client (rust/src/browser.rs); resolves with the webview's first URL. */
+    AsyncFunction("startBrowser") Coroutine { remote: String, relay: String? ->
+      iroh { requireClient().startBrowser(remote, relay?.ifEmpty { null }) }
+    }
+
+    Function("stopBrowser") { client?.stopBrowser() }
+
     AsyncFunction("close") Coroutine { ->
       clientLock.withLock {
         responses.values.forEach { it.response.cancel(); it.response.destroy() }

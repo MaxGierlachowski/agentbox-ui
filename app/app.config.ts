@@ -58,6 +58,8 @@ const config: ExpoConfig = {
       CFBundleLocalizations: ['en', 'de'],
       CFBundleAllowMixedLocalizations: true,
       ITSAppUsesNonExemptEncryption: env('AGENTBOX_UI_IOS_NON_EXEMPT_ENCRYPTION', 'false') === 'true',
+      // http only to 127.0.0.1: the box's browser page on the app's own loopback proxy (ADR 0059). Nothing else.
+      NSAppTransportSecurity: { NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: true },
     },
     // Required-reason APIs used by React Native, Expo modules and the Rust library (std: file metadata,
     // monotonic clock). Collected data: app-kit's plugin below.
@@ -127,6 +129,8 @@ const config: ExpoConfig = {
     ['@mxgi/app-kit/app.plugin.js', { privacy: { analytics: true, unlinked: ['CustomerSupport'] } }],
     // Foreground service type of "Stay connected in the background" (dataSync unless overridden).
     ['./plugins/with-keepalive-type', { type: env('AGENTBOX_UI_FGS_TYPE', 'dataSync') }],
+    // http only to 127.0.0.1 (the box's browser page, ADR 0059); iOS: NSAppTransportSecurity above.
+    './plugins/with-loopback-cleartext',
   ],
   // Web: the router's base path. web:export builds with a placeholder that the backend (and scripts/web-base.mjs
   // for static copies) replaces with the real prefix, so one build works at / and below any base path.

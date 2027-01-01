@@ -1,0 +1,26 @@
+[package]
+name = "box-browser-proxy"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "The box's browser page on 127.0.0.1 for the phone and desktop app: a guarded loopback proxy over the app's own connection"
+publish = false
+
+# No iroh here: the phone (../src/browser.rs) and the desktop shell (desktop-app/src-tauri/src/box_browser.rs) each bring
+# their own way to reach the box through the Upstream trait.
+[dependencies]
+tokio = { version = "1", features = ["net", "sync", "rt", "time", "macros", "io-util"] }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+http-body-util = "0.1"
+bytes = "1"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+tokio-websockets = { version = "0.13", default-features = false, features = ["server", "sha1_smol", "getrandom"] }
+sha1_smol = "1"
+base64 = "0.22"
+getrandom = "0.4"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+hyper = { version = "1", features = ["client", "http1"] }
+tokio-websockets = { version = "0.13", default-features = false, features = ["client", "server", "sha1_smol", "getrandom"] }

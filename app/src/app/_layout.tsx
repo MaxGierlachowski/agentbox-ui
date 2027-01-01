@@ -159,6 +159,8 @@ export default function RootLayout() {
                 <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
                 <Stack.Screen name="setup" options={{ animation: 'fade', gestureEnabled: false }} />
                 <Stack.Screen name="demo" options={{ animation: 'none' }} />
+                {/* A swipe belongs to the box's screen: "Done" and Android's back close it. */}
+                <Stack.Screen name="box-browser" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom', gestureEnabled: false }} />
               </Stack>
               <SnoozeHost />
               {/* Here, not on the home screen: the tablet's tabs and its settings screens open menus too. */}
