@@ -271,6 +271,21 @@ chats; they open through the same per-chat endpoint and rules (there is no endpo
 the rules refuse is never listed. Only chats the board shows: no hidden sessions, no other profile. The index
 (`data/artifacts/<profile>.db`) keeps paths, chat titles and the first 64 KB of text files for search.
 
+## The box's browser in the apps
+
+The phone and desktop app show the box's own Chrome (its page `/browser/`) through a proxy on `127.0.0.1`
+(`app/modules/expo-iroh/rust/box-browser-proxy`, ADR 0059) over the app's own iroh connection. Loopback is open to
+other apps and websites on the device, so the proxy runs only while the screen or window is open (closed on leaving,
+after a minute in the background, on sign-out and account switch), listens on a random port and answers only with a
+256-bit per-session secret (entered once in the URL, then an HttpOnly SameSite=Strict cookie; never logged, never sent
+to the box). Host must be the proxy, Origin the proxy's own or absent (required on the WebSocket upgrade), other
+sites' requests (`Sec-Fetch-Site`) are refused, and only GET/HEAD of `/browser/…`, `/_next/static/…` and
+`/favicon.ico` go through: never `/hermes/…` or `/api/…`. The page is remote content: on the phone a WebView with no
+bridge, no windows, no files and no navigation off the proxy; in the desktop app a window of its own with no IPC
+(Tauri refuses app commands from remote origins, the commands also check the caller is the main window) and a
+navigation guard for the proxy's origin only. Cleartext is allowed for `127.0.0.1` only (iOS
+`NSAllowsLocalNetworking`, an Android network security config).
+
 ## Plugins
 
 Plugins ([ADR 0015](decisions/0015-plugin-host.md), [plugins.md](plugins.md)) add tabs whose data and

@@ -99,6 +99,10 @@ jobs:
         env:
           AGENTBOX_UI_SWIFT_XCODE: /Applications/Xcode_26.3.app
           EXPO_PUBLIC_SIGNIN_SERVER: ${{ vars.SIGNIN_SERVER || 'app.agentbox.mxgi.io' }}
+      # The desktop crate's unit tests (box's browser, updates, html frame). Same profile and features as the
+      # build above, so only the crate itself compiles again.
+      - run: cargo test --release --lib --locked --features tauri/custom-protocol
+        working-directory: desktop-app/src-tauri
       - name: DMG with the asset name agentbox's installer pins
         run: |
           v=$(node -p "require('./package.json').version")

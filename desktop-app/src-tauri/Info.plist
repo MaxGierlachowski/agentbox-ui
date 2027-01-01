@@ -10,5 +10,14 @@
   <string>Show your words in the message field while you dictate.</string>
   <key>NSCameraUsageDescription</key>
   <string>Take photos for a chat.</string>
+  <!-- The box's browser window loads http://127.0.0.1:<port> (the loopback proxy, ADR 0059) as a page in WebKit.
+       Local networking only, like the phone app; no arbitrary loads. -->
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <key>NSAllowsArbitraryLoads</key>
+    <false/>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
 </dict>
 </plist>

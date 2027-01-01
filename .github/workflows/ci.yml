@@ -129,3 +129,5 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - run: rustup show active-toolchain   # installs the pinned toolchain from rust-toolchain.toml
       - run: cargo check --release --lib --locked
+      # The box's browser proxy (ADR 0059): secret, Host / Origin, paths, HTTP and WebSocket both ways, stop.
+      - run: cargo test -p box-browser-proxy --locked
