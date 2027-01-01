@@ -5,6 +5,11 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Fixed (phone app):** a sheet with fields, such as *Mit deinem Konto anmelden*, moves up with the keyboard instead of
+  staying behind it, and scrolls when there is little room. Dialogs on a tablet do the same.
+
 ## 0.40.0 – 2027-01-01
 
 **Backend changed.** An older backend has no Proton Pass plugin. Programs of your own from other places than npm, their setup and their terminal need the agentbox
