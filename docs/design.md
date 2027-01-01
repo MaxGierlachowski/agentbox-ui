@@ -137,7 +137,10 @@ right size when it is shown. No tab has a fixed maximum width; tabs fill the spa
 | `compact` | < 720 px (`PAGE_MEDIUM`) | phones, a narrow window, 1024 px with the chat pane open: one column, the phone's controls on touch screens |
 | `medium` | 720–1199 px | a tablet, 1440 px with the chat pane open |
 | `wide` | ≥ 1200 px (`PAGE_WIDE`) | a desktop window without the chat pane |
-| `PAGE_PAD` | 20 px (16 px compact with a mouse) | outer padding of the toolbar, lists, grids and board columns |
+| `PAGE_PAD` | 20 px; compact: `PHONE_EDGE` on touch, 16 px with a mouse | outer padding of the toolbar, lists, grids and board columns |
+| `PHONE_EDGE` | 14 px (dp) | a phone's one side margin: the header's title, chat rows, composer, toolbars, lists, board cards, the people bar and Settings start here, the last header button's glyph ends here. A number in code, not a class: NativeWind inlines rem as 14 on native and the web as 16. Tablets use `PAGE_PAD` (20) for the header and the content alike |
+| `BOTTOM_BAR` | 64 px (56 with a mouse) | the phone's and tablet's bottom bar without the home indicator; "New chat" sits 16 above it, toasts 16 above it |
+| `HEADER_BUTTON` | 44 px | a header's icon button on touch; `glyphEdge(pad)` pads a header so its 20 px glyph sits on the edge |
 | `BOARD_COLUMN_MIN` | 208 px, 236 px on touch screens | board columns (the board and plugin boards) share the width while each gets this much; below, they keep that width and the row scrolls sideways instead of squeezing |
 | `PAGE_GAP` | 14 px, 16 px on touch screens | gap between board columns |
 | `gridColumns` | 1 compact · 2 medium · 3 wide · 4 from 1600 px | card grids (Skills & MCPs) |
@@ -147,12 +150,13 @@ Spacing besides the page tokens (`SPACE` in `app/src/lib/type-scale.ts`, phone �
 
 | Token | Phone | Mouse | What it does |
 |---|---|---|---|
-| `chatPad` | 24 px | 24 px | side margins of a chat (`ThreadList`) |
+| `chatPad` | `PHONE_EDGE` (tablet 20) | 24 px | side margins of a chat (`ThreadList`, `useChatPad()`); 24 also in the pane next to the board on touch |
 | `chatGap` | 24 px | 16 px | between the rows of a chat |
 | `cardGap` / `cardPad` | 16 / 16 px | 12 / 14 px | between cards, inside a card (`CardShell`) |
 | `SECTION_GAP` | 32 px | 28 px | between the sections of a page (Settings) |
 | setting rows | min. 64 px | min. 56 px | `SettingRow`; inbox rows min. 64 px on a phone |
-| composer | 16 px sides, 12 px above and below | 12 px | `COMPOSER_PAD_X` |
+| composer | `PHONE_EDGE` sides, 12 px above and below | 12 px | `COMPOSER_PAD_X` |
+| chat rows | half of `chatGap` above and below each row, 4 px at the ends | | the gap is part of the row, never FlashList's `ItemSeparatorComponent` (`test/list-gaps.test.ts`) |
 
 The same rules hold on screens without a drawing: a phone's margins and gaps are one step larger than the mouse's.
 
@@ -171,6 +175,10 @@ What each tab does with its size:
   is `EmptyState`: the dashed box, at most 480 px wide, centred in the tab both ways. An empty section
   of a tab (a board column, "Needs you", the history) is an `EmptyBox` filling that section.
 - **Header:** the search field gives way first, so "New chat" stays in a 1024 px window.
+- **A chat on a screen of its own (phone, tablet):** the header has two rows: back, status dot and the title (up to two
+  lines) over the full width; below, the chips (limit, agents, artifacts) on the left and the actions (archive, snooze,
+  label, column) on the right, only when there is one of them. The back arrow's and the last action's glyphs and the
+  chips sit on the edge. Beside the board the header stays one row.
 
 ## Components
 

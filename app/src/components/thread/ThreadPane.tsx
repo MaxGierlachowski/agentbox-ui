@@ -267,10 +267,10 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
     </View>
   )
   // On a screen of its own the limit's icon starts on the edge (-ml-1.5 takes back the chip's own px-1.5).
-  const limitChip = session?.limit && <View className={embedded ? 'h-8 justify-center' : 'min-w-0 shrink -ml-1.5'}><LimitHeaderChip limit={session.limit} /></View>
-  const agentsChip = agents > 0 && <View className={embedded ? 'h-8 justify-center' : undefined}><AgentsButton count={agents} running={agentsRunning} waiting={agentsWaiting} desktop={embedded} onPress={() => showAgents(sessionId)} /></View>
+  const limitChip = session?.limit && <View className={embedded ? 'h-8 justify-center' : 'min-w-0 shrink -ml-1.5 overflow-hidden'}><LimitHeaderChip limit={session.limit} /></View>
+  const agentsChip = agents > 0 && <View className={embedded ? 'h-8 justify-center' : 'shrink-0'}><AgentsButton count={agents} running={agentsRunning} waiting={agentsWaiting} desktop={embedded} onPress={() => showAgents(sessionId)} /></View>
   // The chat's artifacts (ADR 0044): the files it delivered, from the card's count; hidden at 0.
-  const artifactsChip = (session?.artifacts || 0) > 0 && <View className={embedded ? 'h-8 justify-center' : undefined}><ArtifactsButton count={session!.artifacts!} desktop={embedded} onPress={() => showArtifacts(sessionId)} /></View>
+  const artifactsChip = (session?.artifacts || 0) > 0 && <View className={embedded ? 'h-8 justify-center' : 'shrink-0'}><ArtifactsButton count={session!.artifacts!} desktop={embedded} onPress={() => showArtifacts(sessionId)} /></View>
   const iconButton = embedded ? undefined : HEADER_ICON
   // Archive (Chat tab ADR 0026, board ADR 0028); drafts are deleted, not archived.
   const archiveButton = session && rights.change && !local && !session.draft && (
@@ -324,7 +324,8 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
           </View>
           {(chipsShown || actionsShown) && (
             <View className="flex-row items-center gap-2" style={{ paddingLeft: edge, paddingRight: actionsShown ? glyphEdge(edge) : edge, minHeight: HEADER_BUTTON }} testID="thread-header-bar">
-              <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-2 py-1">
+              {/* One line: the limit's time gives way first (its banner above the composer has it in full). */}
+              <View className="min-w-0 flex-1 flex-row items-center gap-2 overflow-hidden py-1">
                 {limitChip}
                 {agentsChip}
                 {artifactsChip}
