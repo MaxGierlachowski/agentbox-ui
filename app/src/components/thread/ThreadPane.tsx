@@ -19,6 +19,8 @@ import { Text } from '@/components/ui/text'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
 import { MessageView } from '@/components/MessageView'
+import { ToolGroup } from './ToolGroup'
+import { toolRuns } from '@/lib/tool-group'
 import { Markdown } from '@/components/Markdown'
 import { PendingPrompt, useRequests } from '@/components/PendingPrompt'
 import { Composer } from '@/components/Composer'
@@ -165,12 +167,21 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
     // is a reply of the conversation (ADR 0034).
     const first = quick && !hasMoreOlder ? (botName ? 0 : messages.findIndex((m) => m.role === 'user')) : -1
     const replies = first >= 0 ? (botName ? messages.length - 1 : threadSummary(messages).replies) : 0
+    // Two or more tool calls in a row: one card (lib/tool-group.ts), keyed by its first call.
+    const runEnd = new Map(toolRuns(messages).map(([a, b]) => [b - 1, a]))
     let next = Infinity
     for (let i = messages.length - 1; i >= 0; i--) {
-      const at = timeOf(messages, i)
+      const start = runEnd.get(i)
+      const at = timeOf(messages, start ?? i)
       for (const q of askedBetween(asked, at, next)) out.push({ key: `question-${q.id}`, kind: 'question', q })
       for (const entry of answersBetween(history, at, next)) out.push({ key: `answer-${entry.at}-${entry.action}`, kind: 'answer', entry })
       next = at
+      if (start != null) {
+        out.push({ key: `tools-${rowKey(messages[start])}`, kind: 'tools', ms: messages.slice(start, i + 1) })
+        if (first >= start && first <= i && replies) out.push({ key: 'replies', kind: 'replies', n: replies })
+        i = start
+        continue
+      }
       if (i === first && replies) out.push({ key: 'replies', kind: 'replies', n: replies })
       out.push({ key: rowKey(messages[i]), kind: 'msg', m: messages[i] })
     }
@@ -181,7 +192,8 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   const older = useMemo<OlderPages>(() => ({ more: hasMoreOlder, loading: loadingOlder, load: (beforePrepend) => loadOlderMessages(sessionId, beforePrepend) }), [hasMoreOlder, loadingOlder, sessionId])
   // A search hit: its row is scrolled into view and marked for a few seconds.
   const hit = highlight == null ? undefined : messages.find((m) => m.id === highlight && !m.key) ?? messages.find((m) => m.id === highlight)
-  const focusKey = hit ? rowKey(hit) : null
+  // A hit inside a card of tool calls: the card.
+  const focusKey = hit ? (rows.find((r) => r.kind === 'tools' && r.ms.includes(hit))?.key ?? rowKey(hit)) : null
   useEffect(() => {
     if (!focusKey) return
     const timer = setTimeout(clearHighlight, 6000)
@@ -240,7 +252,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
           <View className={cn('min-w-0 gap-0.5', twoRows ? 'w-full' : 'flex-1', embedded ? 'pl-2 pt-1' : 'pl-1')}>
             <View className="flex-row items-center gap-2">
               {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} />}
-              <Text className={cn('font-semibold', embedded ? 'text-touch leading-5' : 'text-title')}>{t('Thread')}</Text>
+              <Text className={cn('font-semibold', embedded ? 'text-touch' : 'text-title')}>{t('Thread')}</Text>
               <Icon as={MessagesSquare} size={12} tone="muted-foreground" />
               <Text className="text-xs text-muted-foreground">{t('Chat')}{profile ? ` · ${profile.label}` : ''}</Text>
             </View>
@@ -262,9 +274,9 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
             {session && <PeopleLine s={session} />}
           </View>
         ) : (
-          <View className="flex-1 flex-row items-center gap-2">
+          <View className="min-w-0 flex-1 flex-row items-center gap-2">
             {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} />}
-            <Text className="flex-1 text-[16px] font-semibold" numberOfLines={1}>{session?.title || t('Ohne Titel')}</Text>
+            <Text className="min-w-0 flex-1 text-touch font-semibold leading-[22px]" numberOfLines={2} maxFontSizeMultiplier={1.3}>{session?.title || t('Ohne Titel')}</Text>
           </View>
         )}
         {car && <Button variant="outline" size="icon" accessibilityLabel={t('Mehr')} onPress={() => setTools(!tools)}><Icon as={Ellipsis} /></Button>}
@@ -323,6 +335,10 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
                     ? item.key === focusKey
                       ? <View testID="thread-highlight" className="-m-1.5 rounded-lg border border-warning/60 bg-warning/10 p-1.5"><MessageView m={item.m} sessionId={sessionId} chips={chips} onImage={openImage} /></View>
                       : <MessageView m={item.m} sessionId={sessionId} chips={chips} onImage={openImage} />
+                    : item.kind === 'tools'
+                      ? item.key === focusKey
+                        ? <View testID="thread-highlight" className="-m-1.5 rounded-lg border border-warning/60 bg-warning/10 p-1.5"><ToolGroup ms={item.ms} waiting={!!session?.pending?.length} /></View>
+                        : <ToolGroup ms={item.ms} waiting={!!session?.pending?.length} />
                     : item.kind === 'stream'
                       ? <View className="opacity-90"><Markdown chat text={stripMediaTags(session?.itemChat ? stripUpdates(item.text) : item.text)} /></View>
                       : item.kind === 'replies'

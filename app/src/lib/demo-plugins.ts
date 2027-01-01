@@ -23,6 +23,9 @@ import planeDemo from '@plugins/plane/demo.mjs'
 import paseoManifest from '@plugins/paseo/plugin.json'
 import paseoServer from '@plugins/paseo/server.mjs'
 import paseoDemo from '@plugins/paseo/demo.mjs'
+import protonPassManifest from '@plugins/proton-pass/plugin.json'
+import protonPassServer from '@plugins/proton-pass/server.mjs'
+import protonPassDemo from '@plugins/proton-pass/demo.mjs'
 
 type Answer = { status: number; ok: boolean; headers: Record<string, string>; text: string }
 /**
@@ -35,14 +38,16 @@ type Demo = {
   gmail?: (url: string, init: { method?: string; body?: string }) => Promise<Answer>
   /** The plugin's own fake server: https calls to these hosts go to `fetch` (Plane's fake instance). */
   net?: { hosts: string[]; respond: (url: string, init: { method?: string; body?: string; headers?: Record<string, string> }) => Promise<Answer> }
-  /** Other starting points (/demo?<plugin id>=<variant>): settings and secrets that replace the defaults; the variant `on` also switches the plugin on. */
-  variants?: Record<string, { settings?: Record<string, unknown>; secrets?: Record<string, string> }>
+  /** Other starting points (/demo?<plugin id>=<variant>): settings and secrets that replace the defaults; the variant `on` (or one with `enabled`) also switches the plugin on. */
+  variants?: Record<string, { settings?: Record<string, unknown>; secrets?: Record<string, string>; enabled?: boolean }>
   /** The plugin's agent source (host.agents, ADR 0033): what demo.ts merges in while the plugin runs. */
   agents?: (o: { L: (en: string, de: string) => string; T: number }) => unknown
   /** Status per building block on the plugin's settings page while it runs (PluginInfo.checks); an action flips its check to ok. */
-  checks?: (o: { L: (en: string, de: string) => string }) => PluginCheck[]
+  checks?: (o: { L: (en: string, de: string) => string; secret: (key: string) => string | null }) => PluginCheck[]
   /** Settings sections of its own (ADR 0041), as the host part returns them. */
-  sections?: () => unknown[]
+  sections?: (o: { secret: (key: string) => string | null }) => unknown[]
+  /** The host part's status line while it runs (without an agent source: Proton Pass). */
+  status?: (o: { L: (en: string, de: string) => string; secret: (key: string) => string | null }) => { state: string; text: string }
 }
 /** Switched on (true) or off (false): the plugin's agent source comes or goes; `build` makes its demo data. */
 export type DemoAgentsHook = (plugin: string, on: boolean, build: NonNullable<Demo['agents']>) => void
@@ -53,6 +58,7 @@ const BUNDLED: Bundled[] = [
   { manifest: planeManifest, definition: planeServer, demo: planeDemo as Demo },
   { manifest: exampleManifest, definition: exampleServer, demo: exampleDemo as Demo },
   { manifest: paseoManifest, definition: paseoServer, demo: paseoDemo as Demo },
+  { manifest: protonPassManifest, definition: protonPassServer, demo: protonPassDemo as Demo },
 ]
 
 // FNV-1a: enough to bind a demo approval to its content (the backend uses SHA-256).
@@ -139,7 +145,7 @@ export function createDemoPlugins(opts: {
     const v = settingsOf(b)[c.slice('net:setting:'.length)]
     try { return [c, new URL(String(v)).hostname] } catch { return [c, null] }
   }))
-  const config = { version: 1, plugins: Object.fromEntries(list.map((b) => [b.manifest.id, { enabled: b.demo.enabled !== false || !!opts.enable?.includes(b.manifest.id) || opts.variants?.[b.manifest.id] === 'on', granted: [...b.manifest.capabilities], hosts: hostsOf(b), settings: settingsOf(b) }])) }
+  const config = { version: 1, plugins: Object.fromEntries(list.map((b) => [b.manifest.id, { enabled: b.demo.enabled !== false || !!opts.enable?.includes(b.manifest.id) || opts.variants?.[b.manifest.id] === 'on' || !!variant(b)?.enabled, granted: [...b.manifest.capabilities], hosts: hostsOf(b), settings: settingsOf(b) }])) }
   const stores = new Map<string, Map<string, unknown>>()
   const secrets = new Map<string, string>()
   const tokens = new Map<string, Record<string, unknown>>()
@@ -156,7 +162,7 @@ export function createDemoPlugins(opts: {
     ...(e.item ? { pluginItem: e.item } : {}),
   })
   const core = createPluginCore({
-    plugins: list.map((b) => ({ manifest: b.manifest, definition: b.definition, ...(b.demo.agents ? { hostPart: demoHostPart(b) } : {}) })),
+    plugins: list.map((b) => ({ manifest: b.manifest, definition: b.definition, ...(b.demo.agents || b.demo.checks ? { hostPart: demoHostPart(b) } : {}) })),
     deps: {
       // The stand-in host part gets just its ctx (status); its "extension point" is onAgents.
       hostApi: (_id: string, ctx: unknown) => ctx,
@@ -211,18 +217,23 @@ export function createDemoPlugins(opts: {
   // While the plugin runs, its agent source is there (like the backend's host part registering it).
   function demoHostPart(b: Bundled) {
     const id = b.manifest.id
-    const build = b.demo.agents!
+    const build = b.demo.agents
+    const secret = (key: string) => secrets.get(`${id}/${key}`) ?? null
     return {
       async start(ctx: { status: (state: string, message?: string | null) => void }) {
-        const probe = build({ L, T: Math.floor(Date.now() / 1000) }) as { status?: string }
-        opts.onAgents?.(id, true, build)
-        if (probe.status) ctx.status('ok', probe.status)
+        if (build) {
+          const probe = build({ L, T: Math.floor(Date.now() / 1000) }) as { status?: string }
+          opts.onAgents?.(id, true, build)
+          if (probe.status) ctx.status('ok', probe.status)
+        }
+        const own = b.demo.status?.({ L, secret })
+        if (own) ctx.status(own.state, own.text)
         // Its building blocks (PluginInfo.checks); a fix takes a moment, then the block is ok.
-        const checks = b.demo.checks?.({ L }) ?? []
+        const checks = b.demo.checks?.({ L, secret }) ?? []
         // Its own Settings sections (ADR 0041), e.g. Settings → Paseo against an in-memory daemon.
-        const sections = b.demo.sections?.() ?? []
+        const sections = b.demo.sections?.({ secret }) ?? []
         return {
-          stop: async () => { opts.onAgents?.(id, false, build) },
+          stop: async () => { if (build) opts.onAgents?.(id, false, build) },
           checks: () => checks,
           sections,
           fix: async (check: string) => {

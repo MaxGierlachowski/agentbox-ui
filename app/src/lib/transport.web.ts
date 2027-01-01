@@ -180,7 +180,8 @@ class HttpBackend implements Backend {
 // iroh-fetch is loaded as a native ES module from /vendor (copied there at build time, see
 // scripts/web-vendor.mjs): it finds its WASM through import.meta.url, which Metro does not bundle.
 // A <script type="module"> tag rather than import(): no eval, fine under a strict CSP.
-type IrohFetchModule = { createIrohFetch(o: Record<string, unknown>): Promise<{ fetch: FetchFn; objectUrl(u: string): Promise<string>; endpointId: string; close(): Promise<void> }> }
+type IrohClient = { fetch: FetchFn; websocket(url: string, o?: { protocols?: string[]; headers?: [string, string][] }): WebSocket; objectUrl(u: string): Promise<string>; endpointId: string; close(): Promise<void> }
+type IrohFetchModule = { createIrohFetch(o: Record<string, unknown>): Promise<IrohClient> }
 let irohModule: Promise<IrohFetchModule> | null = null
 const loadIrohFetch = () => (irohModule ??= new Promise((resolve, reject) => {
   const w = window as unknown as { __irohFetch?: IrohFetchModule }
@@ -198,9 +199,11 @@ const unpacking = (doFetch: FetchFn): FetchFn => async (url, init) => {
   if (res.headers.get('content-encoding') !== 'gzip' || !res.body) return res
   return new Response(res.body.pipeThrough(new DecompressionStream('gzip')), { status: res.status, headers: res.headers })
 }
-const IROH_ORIGIN = 'https://agentbox-ui.iroh'
+export const IROH_ORIGIN = 'https://agentbox-ui.iroh'
 let opens = 0
-let iroh: Awaited<ReturnType<IrohFetchModule['createIrohFetch']>> | null = null
+let iroh: IrohClient | null = null
+/** The open iroh client, if the app is connected over iroh: the desktop app's box browser window goes through it (box-browser-desktop.web.ts). */
+export const irohClient = () => iroh
 
 export async function openTransport(target: Target, timeoutMs: number): Promise<Backend> {
   const turn = ++opens
@@ -256,4 +259,9 @@ export async function closeTransport() {
 }
 
 export const isTransportError = (e: unknown) => e instanceof TransportError
+/** Sign-out and account switch: the desktop app closes the box's browser window (its session ends in box-browser-desktop.web.ts). */
+export function stopBoxBrowser() { if (isDesktop) void invoke('box_browser_stop') }
+/** A browser cannot reach a car (ADR 0057): only the phone app can. */
+export const canReachCar = () => false
+export const handOverToCar = async (_car: { endpointId: string; relayUrl?: string }, _message: string, _timeoutMs: number): Promise<string | null> => null
 export const deviceName = () => webDeviceName(typeof navigator === 'undefined' ? '' : navigator.userAgent, isDesktop)

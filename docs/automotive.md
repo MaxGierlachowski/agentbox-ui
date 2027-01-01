@@ -6,7 +6,7 @@ two things with the phone app: the iroh client (`app/modules/expo-iroh`, Rust an
 bindings, referenced, not copied) and the Play listing (same application id, own version codes from
 1,000,000 up).
 
-Design: Doop, Agentbox canvas, page `feature/android-automotive`.
+Design: Doop, Agentbox canvas, page main, section "Abschnitt · Auto" (`2t6wNhXvwt`).
 
 ## Why a media app
 
@@ -29,15 +29,24 @@ still in beta and Android Auto first; revisit when it is stable on Android Autom
 
 ## Signing in
 
-Mail or username and password in the settings activity, at Agentbox Cloud or an own server (`SignIn.kt`, the same routes as
-the phone app). An account that needs the browser uses a link instead: *Use a link*.
+**QR code ([ADR 0057](decisions/0057-pairing-the-car-by-qr-code.md)).** Unpaired, and on *Add account*, the settings
+activity shows a QR code (`QrPairing.kt`). Scan it with the phone (camera or the app's scanner): the Agentbox app opens,
+shows the car's name and the boxes the phone is signed in to, and pairs the chosen one with one tap on *Koppeln*. The
+phone mints a fresh pairing link of that box and hands it to the car over iroh; the car redeems it and opens the box.
+Nothing is typed in the car. A code lives 3 minutes and works once; the car listens only while the code is on screen.
+The car needs a connection to show a code; without one it says so and tries again.
 
-Agentbox Setup, Devices, pair a device: open the link in the car (it opens the settings activity), or
-type the box id (64 hex characters) and the 8 character code there. The car gets its own iroh identity,
-kept in the app's storage sealed with an Android Keystore key.
+**Other ways to sign in** (below the QR code): mail or username and password, at Agentbox Cloud or an own server
+(`SignIn.kt`, the same routes as the phone app). An account that needs the browser uses a link instead: *Use a link*.
+Agentbox Setup, Devices, pair a device: open the link in the car (it opens the settings activity), or type the box id
+(64 hex characters) and the 8 character code there.
 
-Several boxes can be open to the car: *Add account* in the settings activity adds one, a tap on its id switches. The media app
-always shows the open one.
+The car gets its own iroh identity, kept in the app's storage sealed with an Android Keystore key, and is a device of its
+own on the box (removable in Devices).
+
+Several boxes can be open to the car: *Add account* in the settings activity adds one, a tap on its name switches. A box
+shows the name the phone or the sign-in gave it (boxes paired before show the first 8 characters of their id). The media
+app always shows the open one.
 
 ## Build
 

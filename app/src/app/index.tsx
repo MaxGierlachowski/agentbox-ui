@@ -211,10 +211,10 @@ function BarItem({ id, icon, label, selected, badge, onPress }: { id: string; ic
       <View>
         <Icon as={icon} size={22} tone={selected ? 'primary' : 'muted-foreground'} />
         {!!badge && badge > 0 && (
-          <View className="absolute -right-2.5 -top-1.5 h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1"><Text className="text-meta font-semibold text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>
+          <View className="absolute -right-2.5 -top-1.5 min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-primary px-1"><Text className="text-meta font-semibold text-primary-foreground" maxFontSizeMultiplier={1.3}>{badge > 99 ? '99+' : badge}</Text></View>
         )}
       </View>
-      <Text className={cn('text-xs', selected ? 'font-medium text-primary' : 'text-muted-foreground')} numberOfLines={1}>{label}</Text>
+      <Text className={cn('text-xs', selected ? 'font-medium text-primary' : 'text-muted-foreground')} numberOfLines={1} maxFontSizeMultiplier={1.3}>{label}</Text>
     </Pressable>
   )
 }

@@ -23,7 +23,7 @@ import { isWebDesktop as D } from '@/lib/web-input'
 export function SettingsGroup({ title, description, children, testID, footer }: { title?: string; description?: string; children: ReactNode; testID?: string; footer?: ReactNode }) {
   const rows = Children.toArray(children).filter((c) => isValidElement(c))
   return (
-    <View className="gap-2" testID={testID}>
+    <View className={D ? 'gap-2' : 'gap-3'} testID={testID}>
       {(!!title || !!description) && (
         <View className="gap-0.5 px-1">
           {!!title && <SectionLabel>{title}</SectionLabel>}
@@ -43,10 +43,10 @@ export function SettingRow({ label, description, children, stack, testID, classN
   const layout = usePresentation()
   const under = stack === 'always' || (stack && !layout.compact)
   return (
-    <View className={cn(under ? (D ? 'gap-2' : 'gap-3') : 'flex-row items-center gap-4', D ? 'min-h-12 px-4 py-2.5' : 'min-h-14 px-4 py-3', className)} testID={testID}>
+    <View className={cn(under ? (D ? 'gap-2' : 'gap-3') : 'flex-row items-center gap-4', D ? 'min-h-14 px-4 py-3' : 'min-h-16 px-4 py-4', className)} testID={testID}>
       <View className={cn('min-w-0 gap-0.5', !under && 'flex-1')}>
-        {typeof label === 'string' ? <Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')}>{label}</Text> : label}
-        {typeof description === 'string' ? <Text className="text-xs text-muted-foreground">{description}</Text> : description}
+        {typeof label === 'string' ? <Text className="font-medium text-touch">{label}</Text> : label}
+        {typeof description === 'string' ? <Text className={cn('text-muted-foreground', D ? 'text-[13.5px] leading-[19px]' : 'text-label')}>{description}</Text> : description}
       </View>
       {children != null && <View className={cn(under ? 'self-stretch' : 'shrink-0 flex-row items-center gap-2')}><RowLabel.Provider value={typeof label === 'string' ? label : undefined}>{children}</RowLabel.Provider></View>}
     </View>

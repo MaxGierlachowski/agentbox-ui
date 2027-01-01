@@ -22,6 +22,7 @@ import uniffi.hermes_iroh.Header
 import uniffi.hermes_iroh.IrohClient
 import uniffi.hermes_iroh.IrohException
 import uniffi.hermes_iroh.IrohResponse
+import uniffi.hermes_iroh.handOver
 import uniffi.hermes_iroh.libraryInfo
 
 class RequestOptions : Record {
@@ -143,6 +144,18 @@ class ExpoIrohModule : Module() {
       }
       mapOf("status" to info.status.toInt(), "headers" to headersToJs(info.headers))
     }
+
+    /** One message to a device that shows a QR code (the car), from a throwaway endpoint; resolves with its answer. */
+    AsyncFunction("handOver") Coroutine { remote: String, relay: String?, message: String, timeoutMs: Double ->
+      iroh { handOver(remote, relay?.ifEmpty { null }, message, timeoutMs.toLong().toULong()) }
+    }
+
+    /** The box's browser page on 127.0.0.1 through this client (rust/src/browser.rs); resolves with the webview's first URL. */
+    AsyncFunction("startBrowser") Coroutine { remote: String, relay: String? ->
+      iroh { requireClient().startBrowser(remote, relay?.ifEmpty { null }) }
+    }
+
+    Function("stopBrowser") { client?.stopBrowser() }
 
     AsyncFunction("close") Coroutine { ->
       clientLock.withLock {

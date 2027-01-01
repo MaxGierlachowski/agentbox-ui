@@ -29,26 +29,29 @@ import { SettingRow, SettingsGroup } from './parts'
 import { PluginState, SourceBadge, askRemove } from './PluginsSection'
 import { LogLines } from './LogsDialog'
 import { OAuthConnection } from './OAuthConnection'
+import { SECTION_GAP } from '@/components/ui/page'
 
 type Values = Record<string, unknown>
+/** A manifest's texts are translation keys (a key the app does not know is shown as it is). */
+const tr = (s?: string) => (s ? t(s) : undefined)
 const asText = (def: SettingDef, v: unknown) => (def.type === 'string[]' ? (Array.isArray(v) ? v.join('\n') : '') : v == null ? '' : String(v))
 
 function Field({ def, value, onChange, secret, onSecret, configured }: { def: SettingDef; value: unknown; onChange: (v: unknown) => void; secret: string | null | undefined; onSecret: (v: string | null | undefined) => void; configured: boolean }) {
   if (def.type === 'boolean') {
-    return <SettingRow label={def.label} description={def.description}><Switch value={!!value} onValueChange={onChange} accessibilityLabel={def.label} /></SettingRow>
+    return <SettingRow label={t(def.label)} description={tr(def.description)}><Switch value={!!value} onValueChange={onChange} accessibilityLabel={t(def.label)} /></SettingRow>
   }
   if (def.type === 'enum') {
     const options = def.options || []
     return (
-      <SettingRow label={def.label} description={def.description} stack>
+      <SettingRow label={t(def.label)} description={tr(def.description)} stack>
         {options.length <= 4 ? (
-          <Segmented fit value={String(value ?? '')} options={options.map((o) => ({ id: o.value, label: o.label }))} onChange={onChange} />
+          <Segmented fit value={String(value ?? '')} options={options.map((o) => ({ id: o.value, label: t(o.label) }))} onChange={onChange} />
         ) : (
           <View className="flex-row flex-wrap justify-end gap-1.5">
             {options.map((o) => (
               <Pressable accessibilityRole="button" key={o.value} onPress={() => { haptic('select'); onChange(o.value) }} className={cn('flex-row items-center gap-1 rounded-md border px-2.5', D ? 'h-7' : 'h-11', value === o.value ? 'border-primary bg-primary/10' : 'border-border')}>
                 {value === o.value && <Icon as={Check} size={12} tone="primary" />}
-                <Text className={D ? 'text-xs' : 'text-sm'}>{o.label}</Text>
+                <Text className={D ? 'text-xs' : 'text-sm'}>{t(o.label)}</Text>
               </Pressable>
             ))}
           </View>
@@ -59,18 +62,20 @@ function Field({ def, value, onChange, secret, onSecret, configured }: { def: Se
   if (def.type === 'secret') {
     return (
       <SettingRow
-        label={def.label}
+        label={t(def.label)}
         description={(
-          <View className="flex-row items-center gap-1.5">
-            <Icon as={KeyRound} size={12} tone="muted-foreground" />
-            <Text className="text-xs text-muted-foreground" testID={`secret-state-${def.key}`}>{secret === null ? t('wird gelöscht') : configured ? t('gesetzt (wird nie angezeigt)') : t('nicht gesetzt')}</Text>
-            {!!def.description && <Text className="shrink text-xs text-muted-foreground" numberOfLines={2}>· {def.description}</Text>}
+          <View className="gap-0.5">
+            <View className="flex-row items-center gap-1.5">
+              <Icon as={KeyRound} size={12} tone="muted-foreground" />
+              <Text className="text-xs text-muted-foreground" testID={`secret-state-${def.key}`}>{secret === null ? t('wird gelöscht') : configured ? t('gesetzt (wird nie angezeigt)') : t('nicht gesetzt')}</Text>
+            </View>
+            {!!def.description && <Text className="text-xs text-muted-foreground">{tr(def.description)}</Text>}
           </View>
         )}
         stack
       >
         <View className="flex-row items-center gap-2">
-          <Input className={D ? 'w-64' : 'flex-1'} secureTextEntry autoCapitalize="none" autoCorrect={false} value={secret || ''} onChangeText={(v) => onSecret(v || undefined)} placeholder={configured ? t('Neuen Wert eingeben, um ihn zu ersetzen') : (def.placeholder || t('Wert eingeben'))} accessibilityLabel={def.label} />
+          <Input className={D ? 'w-64' : 'flex-1'} secureTextEntry autoCapitalize="none" autoCorrect={false} value={secret || ''} onChangeText={(v) => onSecret(v || undefined)} placeholder={configured ? t('Neuen Wert eingeben, um ihn zu ersetzen') : (def.placeholder ? t(def.placeholder) : t('Wert eingeben'))} accessibilityLabel={t(def.label)} />
           {configured && secret !== null && <Button variant="ghost" size="sm" onPress={() => onSecret(null)}><Text>{t('Löschen')}</Text></Button>}
         </View>
       </SettingRow>
@@ -83,25 +88,25 @@ function Field({ def, value, onChange, secret, onSecret, configured }: { def: Se
       onChangeText={(v) => onChange(def.type === 'string[]' ? v.split('\n') : v)}
       keyboardType={def.type === 'number' ? 'numeric' : 'default'}
       multiline={multiline}
-      placeholder={def.placeholder || (def.type === 'string[]' ? t('Ein Eintrag pro Zeile') : undefined)}
+      placeholder={def.placeholder ? t(def.placeholder) : def.type === 'string[]' ? t('Ein Eintrag pro Zeile') : undefined}
       autoCapitalize="none"
       className={cn(multiline ? 'min-h-24 py-2' : D && (def.type === 'number' ? 'w-24' : 'w-64'))}
       style={multiline ? { textAlignVertical: 'top' } : undefined}
-      accessibilityLabel={def.label}
+      accessibilityLabel={t(def.label)}
     />
   )
   if (multiline) {
     return (
       <View className="gap-2 px-4 py-3">
         <View className="gap-0.5">
-          <Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')}>{def.label}</Text>
-          {!!def.description && <Text className="text-xs text-muted-foreground">{def.description}</Text>}
+          <Text className={cn('font-medium', D ? 'text-dense' : 'text-touch')}>{t(def.label)}</Text>
+          {!!def.description && <Text className="text-xs text-muted-foreground">{tr(def.description)}</Text>}
         </View>
         {input}
       </View>
     )
   }
-  return <SettingRow label={def.label} description={def.description} stack>{input}</SettingRow>
+  return <SettingRow label={t(def.label)} description={tr(def.description)} stack>{input}</SettingRow>
 }
 
 /** Desktop: "Plugins › Name" above the page; a phone shows the name in its screen header. */
@@ -179,7 +184,7 @@ export function PluginSettingsPage({ id }: { id: string }) {
   const missing = p.capabilities.filter((c) => !p.granted.includes(c))
   const form = (
     <View className="gap-3" testID="plugin-settings-form">
-      <SettingsGroup title={t('Einstellungen')}>
+      <SettingsGroup title={t('Einstellungen')} description={p.ownerOnly ? t('Nur wer die Box besitzt, kann das verbinden und ändern.') : undefined} testID="plugin-settings-group">
         {p.settings.filter((d) => whenHolds(d.when, values)).map((d) => (
           <Field
             key={d.key}
@@ -199,7 +204,7 @@ export function PluginSettingsPage({ id }: { id: string }) {
   )
 
   return (
-    <View className="gap-6" testID="plugin-settings-page">
+    <View className={SECTION_GAP} testID="plugin-settings-page">
       {D && <Crumbs p={p} />}
       <View className="flex-row items-start gap-3">
         <View className="h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted"><Icon as={pluginIcon(p.icon)} size={22} /></View>
@@ -248,13 +253,14 @@ export function PluginSettingsPage({ id }: { id: string }) {
         <Button className="self-start" onPress={() => updatePlugin(p.id, { consent: p.capabilities, ...(p.hosts ? { consentHosts: p.hosts } : {}) })}><Text>{t('Zustimmen')}</Text></Button>
       )}
 
-      {/* A plugin with building blocks sets itself up: its own settings are for people who know the parts. */}
-      {p.settings.length > 0 && !p.checks && form}
+      {/* A plugin with building blocks sets itself up: its own settings are for people who know the parts. An owner-only
+          one (ADR 0058) is connected through its settings (an access token): they stay in view. */}
+      {p.settings.length > 0 && (!p.checks || p.ownerOnly) && form}
       {!!p.checks && (
         <TechnicalDetails testID="plugin-details">
-          <View className="gap-6">
+          <View className={SECTION_GAP}>
             <Text selectable className="text-xs text-muted-foreground">{[p.description, p.tech, ...p.checks.map((c) => c.tech && `${c.label}: ${c.tech}`)].filter(Boolean).join('\n')}</Text>
-            {form}
+            {!p.ownerOnly && form}
           </View>
         </TechnicalDetails>
       )}

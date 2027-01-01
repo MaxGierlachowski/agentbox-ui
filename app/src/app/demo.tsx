@@ -9,6 +9,7 @@ import { parsePluginTab } from '@shared/plugins'
 import { enablePerf } from '@/lib/perf'
 import { startTour } from '@/lib/tour'
 import { clearDemoArg } from '@/lib/demo-arg'
+import { holdDemoCar } from '@/lib/car-hold'
 
 /**
  * <scheme>://demo starts the demo mode without the pairing screen (for reviewers and screenshots).
@@ -17,6 +18,8 @@ import { clearDemoArg } from '@/lib/demo-arg'
  * ?setup=1 (with ?backend=…: open parts of the box's setup as cards on the board; ?setup=chat: a new box, the introduction and the setup with Ace; ?setup=key: the same where Ace needs an API key; ?setup=hiccup: the same, Ace's first answer and the first routine fail once; all with &intro=seen the chat at once, &autonomy=cautious|normal|full like Agentbox Cloud hands it over),
  * ?team=1 (with ?backend=…: a box several people use; ?team=cloud: a box of Agentbox Cloud, its team comes from there; &as=admin|member|viewer: somebody else than the owner),
  * ?boxes=empty|invited|confirm|accepted|connected|offline|waiting|back|suggestion|nothing|decision|answered|declined|expired|ended (with ?backend=…: connected boxes in this state, lib/demo-boxes.ts),
+ * ?proton-pass=on|setup (the Proton Pass plugin switched on, ADR 0058: connected to a made-up vault with an activity log, or not set up yet; off by default like on a backend),
+ * ?car=1|unreachable|refused (a car's QR code was scanned, ADR 0057: the made-up car "Polestar 4" takes the pairing, never answers, or is not let in by the box; with ?devices=proxy&backend=… the box mints the link),
  * ?onboarding=1 (the first-start onboarding on top of the demo), ?tour=1 (only the tab tour after it, on the board), ?selftest=microphone|camera (asks for the device at once; checks a build's permission setup). Ignored while the app is paired with a backend.
  */
 async function selfTest(kind: 'microphone' | 'camera') {
@@ -27,7 +30,7 @@ async function selfTest(kind: 'microphone' | 'camera') {
 }
 
 export default function DemoRoute() {
-  const { perf, dialog, tab, thread, item, long, board, limits, selftest, plugins, open, enable, settings, quick, models, oauth, snooze, places, plane, paseo, bot, onboarding, tour, backend, update, devices, setup, intro, autonomy, team, as, boxes, self } = useLocalSearchParams<{ perf?: string; dialog?: string; tab?: string; thread?: string; item?: string; long?: string; board?: string; limits?: string; selftest?: string; plugins?: string; open?: string; enable?: string; settings?: string; quick?: string; models?: string; oauth?: string; snooze?: string; places?: string; plane?: string; paseo?: string; bot?: string; onboarding?: string; tour?: string; backend?: string; update?: string; devices?: string; setup?: string; intro?: string; autonomy?: string; team?: string; as?: string; boxes?: string; self?: string }>()
+  const { perf, dialog, tab, thread, item, long, board, limits, selftest, plugins, open, enable, settings, quick, models, oauth, snooze, places, plane, paseo, 'proton-pass': protonPass, bot, onboarding, tour, backend, update, devices, setup, intro, autonomy, team, as, boxes, self, car, programs } = useLocalSearchParams<{ perf?: string; dialog?: string; tab?: string; thread?: string; item?: string; long?: string; board?: string; limits?: string; selftest?: string; plugins?: string; open?: string; enable?: string; settings?: string; quick?: string; models?: string; oauth?: string; snooze?: string; places?: string; plane?: string; paseo?: string; 'proton-pass'?: string; bot?: string; onboarding?: string; tour?: string; backend?: string; update?: string; devices?: string; setup?: string; intro?: string; autonomy?: string; team?: string; as?: string; boxes?: string; self?: string; car?: string; programs?: string }>()
   const auth = useStore((s) => s.auth)
   const demo = useStore((s) => s.demo)
   useEffect(() => {
@@ -35,7 +38,7 @@ export default function DemoRoute() {
     clearDemoArg()
     ;(async () => {
       if (perf === '1') enablePerf()
-      if (!demo && auth !== 'ok') await startDemo({ perf: perf === '1', longThread: Number(long) || (perf === '1' ? 300 : undefined), board: Number(board) || undefined, limits: limits === '1', plugins: plugins !== 'off', enable: enable ? String(enable).split(',') : undefined, quick: quick !== '0', models: models !== 'off', oauth: oauth ? String(oauth) : undefined, snooze: snooze === '1', places: places === '1' || !!team, bot: bot === '1' || bot === 'paused' || bot === 'held' || bot === 'helper' || bot === 'suggest', botSuggest: bot === 'suggest', botPaused: bot === 'paused', botHeld: bot === 'held', botHelper: bot === 'helper', backend: backend ? String(backend) : undefined, ...(plane || paseo || devices || setup || update || team || boxes ? { variants: { ...(plane ? { plane: String(plane) } : {}), ...(paseo ? { paseo: String(paseo) } : {}), ...(devices ? { devices: String(devices) } : {}), ...(setup ? { setup: String(setup) } : {}), ...(update ? { update: String(update) } : {}), ...(team ? { team: String(team), as: String(as || 'owner') } : {}), ...(boxes ? { boxes: String(boxes), self: String(self ?? '1') } : {}) } } : {}) })
+      if (!demo && auth !== 'ok') await startDemo({ perf: perf === '1', longThread: Number(long) || (perf === '1' ? 300 : undefined), board: Number(board) || undefined, limits: limits === '1', plugins: plugins !== 'off', enable: enable ? String(enable).split(',') : undefined, quick: quick !== '0', models: models !== 'off', oauth: oauth ? String(oauth) : undefined, snooze: snooze === '1', places: places === '1' || !!team, bot: bot === '1' || bot === 'paused' || bot === 'held' || bot === 'helper' || bot === 'suggest', botSuggest: bot === 'suggest', botPaused: bot === 'paused', botHeld: bot === 'held', botHelper: bot === 'helper', backend: backend ? String(backend) : undefined, ...(plane || paseo || protonPass || devices || setup || update || team || boxes || programs ? { variants: { ...(plane ? { plane: String(plane) } : {}), ...(paseo ? { paseo: String(paseo) } : {}), ...(protonPass ? { 'proton-pass': String(protonPass) } : {}), ...(devices ? { devices: String(devices) } : {}), ...(setup ? { setup: String(setup) } : {}), ...(update ? { update: String(update) } : {}), ...(team ? { team: String(team), as: String(as || 'owner') } : {}), ...(boxes ? { boxes: String(boxes), self: String(self ?? '1') } : {}), ...(programs ? { programs: String(programs) } : {}) } } : {}) })
       const pluginTab = parsePluginTab(tab)
       setTab(tab === 'chat' || tab === 'inbox' || tab === 'library' || tab === 'artifacts' ? tab : pluginTab ? (tab as `plugin:${string}`) : 'board')
       router.replace(onboarding === '1' ? '/onboarding' : setup === 'chat' || setup === 'key' || setup === 'hiccup' ? { pathname: '/setup', params: { ...(intro ? { intro } : {}), ...(autonomy ? { autonomy } : {}) } } : '/')
@@ -51,6 +54,7 @@ export default function DemoRoute() {
       // Permission check of a build: ask for the device at once, so the system dialog shows without
       // clicking (desktop-app: AGENTBOX_UI_DESKTOP_ROUTE='/demo?selftest=microphone').
       if (selftest === 'microphone' || selftest === 'camera') selfTest(selftest)
+      if (car) holdDemoCar(String(car)) // CarLinkHost opens /car
     })()
   }, [auth === 'unknown'])
   return <View className="flex-1 bg-background" />

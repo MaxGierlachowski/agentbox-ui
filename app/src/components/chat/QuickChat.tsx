@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { EmptyState } from '@/components/ui/empty'
 import { MEASURE, TabBar, usePage } from '@/components/ui/page'
-import { Composer } from '@/components/Composer'
+import { Composer, COMPOSER_PAD_X } from '@/components/Composer'
 import { Attachments } from '@/components/MessageView'
 import { Lightbox } from '@/components/Lightbox'
 import { ThreadList, type ThreadListHandle } from '@/components/thread/ThreadList'
@@ -239,8 +239,8 @@ function QuickChatRoot() {
             />
           )}
         </View>
-        {/* The composer pads itself by 12 px; the rest lines it up with the page (PAGE_PAD). */}
-        <View className="bg-background" style={{ paddingHorizontal: pad - 12 }}>
+        {/* The composer pads itself (COMPOSER_PAD_X); the rest lines it up with the page (PAGE_PAD). */}
+        <View className="bg-background" style={{ paddingHorizontal: Math.max(0, pad - COMPOSER_PAD_X) }}>
           {create ? <Composer draftKey="quick-chat" placeholder={t('Nachricht an Ace …')} onSend={async (msg) => { if (!(await sendQuick(msg))) return false }} /> : <Watching />}
         </View>
       </KeyboardAvoider>}

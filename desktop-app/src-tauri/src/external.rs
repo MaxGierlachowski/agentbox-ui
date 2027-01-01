@@ -3,7 +3,8 @@
 //! dropped. Same rules as `app/src/lib/links.ts`, applied to:
 //!
 //! - `open_external` (the page's `openExternal`, e.g. Markdown links and "Open image"),
-//! - navigations of the main webview (a link that would replace the app), and
+//! - navigations of the main webview (a link that would replace the app; the box's browser window has
+//!   its own rule, box_browser.rs), and
 //! - new-window requests (`target=_blank`, `window.open`), which WKWebView otherwise drops silently.
 //!
 //! Opening goes through tauri-plugin-opener's Rust API; the page itself gets no opener permission.
@@ -62,10 +63,14 @@ pub fn open_external(app: AppHandle, url: String) -> Result<bool, String> {
 /// Navigations of any webview: the app's own pages load, external links open outside, the rest stops.
 pub fn navigation_guard<R: Runtime>() -> TauriPlugin<R> {
     tauri::plugin::Builder::new("external-links")
-        .on_navigation(|webview, url| match classify(url) {
-            LinkKind::Internal => true,
-            LinkKind::External => { open(webview.app_handle(), url); false }
-            LinkKind::Blocked => false,
+        .on_navigation(|webview, url| {
+            // The box's browser window (box_browser.rs): its proxy's pages only, nothing opens outside.
+            if webview.label() == crate::box_browser::LABEL { return crate::box_browser::allows(webview.app_handle(), url) }
+            match classify(url) {
+                LinkKind::Internal => true,
+                LinkKind::External => { open(webview.app_handle(), url); false }
+                LinkKind::Blocked => false,
+            }
         })
         .build()
 }

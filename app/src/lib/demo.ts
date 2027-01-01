@@ -114,8 +114,8 @@ function build(): Data {
   const messages = new Map<string, ThreadMessage[]>()
   messages.set('demo-site', [
     { id: 1, role: 'user', ts: T - 3600, text: L('The landing page build fails, please fix it. Screenshot of the error attached.', 'Der Build der Landingpage schlägt fehl, bitte reparieren. Screenshot vom Fehler anbei.'), attachments: [{ kind: 'image', url: DEMO_IMAGE }] },
-    { id: 2, role: 'tool', ts: T - 3590, toolName: 'terminal', summary: 'npm run build', text: '$ npm run build\nerror: Cannot find module "@astrojs/cloudflare"' },
-    { id: 3, role: 'tool', ts: T - 3580, toolName: 'read_file', summary: 'astro.config.mjs', text: '' },
+    { id: 2, role: 'tool', ts: T - 3590, toolName: 'terminal', summary: 'npm run build', text: '$ npm run build\nerror: Cannot find module "@astrojs/cloudflare"', status: 'error' },
+    { id: 3, role: 'tool', ts: T - 3580, toolName: 'read_file', summary: 'astro.config.mjs', text: '', status: 'done' },
     { id: 4, role: 'assistant', ts: T - 3500, text: L(
       'Found it: the adapter package is missing from `package.json`.\n\n1. Install `@astrojs/cloudflare`\n2. Run the build again\n3. Check the preview\n\n```bash\nnpm install -D @astrojs/cloudflare\n```',
       'Gefunden: Das Adapter-Paket fehlt in `package.json`.\n\n1. `@astrojs/cloudflare` installieren\n2. Build neu starten\n3. Preview prüfen\n\n```bash\nnpm install -D @astrojs/cloudflare\n```') },
@@ -124,15 +124,17 @@ function build(): Data {
     { id: 7, role: 'assistant', ts: T - 2000, text: L('A coding agent is fixing the build. Once it is done I will deploy to staging.', 'Ein Coding-Agent repariert den Build. Sobald er fertig ist, deploye ich auf Staging.') },
     { id: 8, role: 'user', ts: T - 600, text: L('Please post the Lighthouse scores afterwards.', 'Bitte danach auch die Lighthouse-Werte posten.') },
     { id: 9, role: 'assistant', ts: T - 60, text: L('Will do. To rebuild I need your approval.', 'Mache ich. Für den Neuaufbau brauche ich deine Freigabe.') },
+    { id: 10, role: 'tool', ts: T - 50, toolName: 'read_file', summary: 'package.json', text: '', status: 'done' },
+    { id: 11, role: 'tool', ts: T - 45, toolName: 'terminal', summary: 'npm install -D @astrojs/cloudflare && npm run build', text: '', status: 'running', callId: 'demo-build' },
   ])
   messages.set('demo-release', [
     { id: 1, role: 'user', ts: T - 900, text: L('Prepare release 1.4: changelog, version bump, release branch.', 'Bereite Release 1.4 vor: Changelog, Version erhöhen, Release-Branch.') },
-    { id: 2, role: 'tool', ts: T - 880, toolName: 'terminal', summary: 'git log v1.3.0..HEAD --oneline', text: '24 commits' },
+    { id: 2, role: 'tool', ts: T - 880, toolName: 'terminal', summary: 'git log v1.3.0..HEAD --oneline', text: '24 commits', status: 'done' },
     { id: 3, role: 'assistant', ts: T - 300, text: L('The changelog is ready (24 commits, 3 features, 9 fixes). The branch `release/1.4` is 2 commits behind `main`.', 'Der Changelog steht (24 Commits, 3 Features, 9 Fixes). Der Branch `release/1.4` ist 2 Commits hinter `main`.') },
   ])
   messages.set('demo-research', [
     { id: 1, role: 'user', ts: T - 400, text: L('Compare three vector databases for a small self-hosted project: setup, memory use, licence.', 'Vergleiche drei Vektordatenbanken für ein kleines selbst gehostetes Projekt: Setup, Speicherbedarf, Lizenz.') },
-    { id: 2, role: 'tool', ts: T - 380, toolName: 'web_search', summary: 'self-hosted vector database comparison', text: '' },
+    { id: 2, role: 'tool', ts: T - 380, toolName: 'web_search', summary: 'self-hosted vector database comparison', text: '', status: 'done' },
     // delegate_task started two subagents (one transcript row, two items).
     { id: 3, key: '3:0', role: 'agent', ts: T - 370, text: '', agent: { action: 'create', ref: subQdrant.id, agentId: subQdrant.id, title: subQdrant.title, provider: 'hermes', kind: 'subagent' } },
     { id: 3, key: '3:1', role: 'agent', ts: T - 370, text: '', agent: { action: 'create', ref: subChroma.id, agentId: subChroma.id, title: subChroma.title, provider: 'hermes', kind: 'subagent' } },
@@ -140,10 +142,10 @@ function build(): Data {
   messages.set(DEMO_FILES_SESSION, demoFileMessages(T, L))
   messages.set('demo-invoices', [
     { id: 1, role: 'user', ts: T - 86900, text: L('Export last month’s invoices as a CSV file.', 'Exportier die Rechnungen vom letzten Monat als CSV-Datei.') },
-    { id: 2, role: 'tool', ts: T - 86800, toolName: 'tool_describe', text: '{"name": "mcp__billing__list_invoices"}' },
-    { id: 3, role: 'tool', ts: T - 86790, toolName: 'mcp__billing__list_invoices', summary: '2026-11', text: '14 invoices' },
-    { id: 4, role: 'tool', ts: T - 86700, toolName: 'write_file', summary: '~/Reports/invoices-2026-11.csv', text: '' },
-    { id: 5, role: 'tool', ts: T - 86690, toolName: 'terminal', summary: 'wc -l ~/Reports/invoices-2026-11.csv', text: '15' },
+    { id: 2, role: 'tool', ts: T - 86800, toolName: 'tool_describe', text: '{"name": "mcp__billing__list_invoices"}', status: 'done' },
+    { id: 3, role: 'tool', ts: T - 86790, toolName: 'mcp__billing__list_invoices', summary: '2026-11', text: '14 invoices', status: 'done' },
+    { id: 4, role: 'tool', ts: T - 86700, toolName: 'write_file', summary: '~/Reports/invoices-2026-11.csv', text: '', status: 'done' },
+    { id: 5, role: 'tool', ts: T - 86690, toolName: 'terminal', summary: 'wc -l ~/Reports/invoices-2026-11.csv', text: '15', status: 'done' },
     { id: 6, role: 'assistant', ts: T - 86400, text: L('Done: 14 invoices are in the file.', 'Fertig: 14 Rechnungen stehen in der Datei.') },
   ])
   messages.set('demo-weekly', [
@@ -161,7 +163,7 @@ function build(): Data {
   const timelines = new Map<string, AgentItem[]>()
   timelines.set(subQdrant.id, [
     { role: 'user', ts: T - 370, text: L('Find out how to set up Qdrant and how much memory it needs.', 'Finde heraus, wie man Qdrant aufsetzt und wie viel Speicher es braucht.') },
-    { role: 'tool', ts: T - 300, toolName: 'web_search', summary: 'qdrant docker memory requirements', text: '' },
+    { role: 'tool', ts: T - 300, toolName: 'web_search', summary: 'qdrant docker memory requirements', text: '', status: 'done' },
     { role: 'assistant', ts: T - 60, text: L('One Docker container; about 1 GB of RAM per million small vectors.', 'Ein Docker-Container; etwa 1 GB RAM pro Million kleiner Vektoren.') },
   ])
 
@@ -429,7 +431,7 @@ function addLongThread(d: Data, n: number) {
     const ts = T - (n - i) * 60
     const k = i % 5
     if (k === 0) list.push({ id: i + 1, role: 'user', ts, text: L(`Step ${i / 5 + 1}: please continue with the next part.`, `Schritt ${i / 5 + 1}: bitte mit dem nächsten Teil weitermachen.`) })
-    else if (k === 1 || k === 3) list.push({ id: i + 1, role: 'tool', ts, toolName: k === 1 ? 'terminal' : 'read_file', summary: k === 1 ? 'npm test' : 'src/retry.ts', text: k === 1 ? '$ npm test\n128 passing' : '' })
+    else if (k === 1 || k === 3) list.push({ id: i + 1, role: 'tool', ts, toolName: k === 1 ? 'terminal' : 'read_file', summary: k === 1 ? 'npm test' : 'src/retry.ts', text: k === 1 ? '$ npm test\n128 passing' : '', status: 'done' })
     else list.push({ id: i + 1, role: 'assistant', ts, text: blocks[i % blocks.length] })
   }
   d.messages.set(id, list)
@@ -570,7 +572,7 @@ export class DemoBackend implements Backend {
     this.data = build()
     this.backend = opts.backend
     this.boxVariant = opts.variants?.update
-    this.box = new DemoBox(opts.variants?.setup)
+    this.box = new DemoBox(opts.variants?.setup, opts.variants?.programs)
     if (opts.variants?.team) this.team = new DemoTeam(opts.variants.as, opts.variants.team === 'cloud')
     this.boxesSelf = opts.variants?.self !== '0'
     if (opts.variants?.boxes) this.boxes = new DemoBoxes(opts.variants.boxes, () => this.team?.actor() ?? null, (event) => { this.emit('boxes', event); this.update(DEMO_BOX_CARD, { asks: this.boxes?.card()?.asks }, false) }, (ms, fn) => this.later(ms, fn))

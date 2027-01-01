@@ -27,6 +27,7 @@ import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { SettingRow, SettingsGroup } from './parts'
+import { SECTION_GAP } from '@/components/ui/page'
 
 const CUSTOM = '\u0000custom'
 /** A view that is still loading is asked for again this often, this many times. */
@@ -169,7 +170,7 @@ export function PluginSection({ plugin, section }: { plugin: string; section: st
   }
   if (!view) return <Text className="text-sm text-muted-foreground" testID="plugin-section-loading">{error ? t('Nicht geladen: {error}', { error }) : t('Lädt …')}</Text>
   return (
-    <View className="gap-6" testID={`plugin-section-${plugin}-${section}`}>
+    <View className={SECTION_GAP} testID={`plugin-section-${plugin}-${section}`}>
       {!!view.notice && (
         <Notice tone={view.notice.tone} icon={Info} title={view.notice.title} testID="plugin-section-notice"
           right={view.notice.button ? <Button size="sm" variant="outline" disabled={busy} onPress={() => run(view.notice!.button!.action, {})} testID="plugin-section-notice-button"><Text>{view.notice.button.label}</Text></Button> : undefined}>

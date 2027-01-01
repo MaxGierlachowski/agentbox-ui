@@ -34,9 +34,9 @@ const HeaderTab = memo(function HeaderTab({ id, icon, label, plugin, selected, b
   // Plugin tabs always carry their name as tooltip; another tab only while it shows just its icon (Artifacts, narrow).
   const tip = plugin || iconOnly
   return (
-    <Pressable ref={page ? undefined : tourTarget(`tab-${id}`)} testID={`${page ? 'page-' : ''}tab-${id}`} onPress={() => { showTab(id); if (page) toHome() }} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn(D ? 'h-7' : 'h-10', 'flex-row items-center gap-1.5 rounded-md border border-transparent px-2.5 web:transition-colors', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }} aria-selected={selected}>
+    <Pressable ref={page ? undefined : tourTarget(`tab-${id}`)} testID={`${page ? 'page-' : ''}tab-${id}`} onPress={() => { showTab(id); if (page) toHome() }} {...(tip ? ({ dataSet: { tip: label } } as object) : {})} className={cn(D ? 'h-8' : 'h-10', 'flex-row items-center gap-1.5 rounded-md border border-transparent web:transition-colors', D ? 'px-2.5' : 'px-2', selected ? 'bg-background dark:border-input dark:bg-input/30' : 'web:hover:bg-background/50')} style={selected ? shadow('sm') : undefined} accessibilityRole="tab" {...(tip ? { accessibilityLabel: label } : {})} accessibilityState={{ selected: selected }} aria-selected={selected}>
       <Icon as={icon} size={14} tone={selected ? 'foreground' : 'muted-foreground'} />
-      {!iconOnly && <Text className={cn('text-dense font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
+      {!iconOnly && <Text className={cn('text-[14px] font-medium', !selected && 'text-muted-foreground')}>{label}</Text>}
       {badge > 0 && <View className="h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1"><Text className="text-[10px] font-semibold tabular-nums text-primary-foreground">{badge > 99 ? '99+' : badge}</Text></View>}
     </Pressable>
   )
@@ -65,7 +65,7 @@ export function AppHeader({ page }: { page?: boolean }) {
   if (useCarMode()) return <CarHeader page={page} />
   return (
     // 48 px like the web UI's header; 52 px in the desktop app, where the traffic lights sit in it; 56 px on touch screens.
-    <View {...drag} className="flex-row items-center gap-2 border-b border-border bg-background pr-3" style={{ paddingLeft: TRAFFIC_LIGHTS || 16, paddingTop: top, height: (isDesktop ? 52 : D ? 48 : 56) + top }}>
+    <View {...drag} className="flex-row items-center gap-2 border-b border-border bg-background pr-3" style={{ paddingLeft: TRAFFIC_LIGHTS || 16, paddingTop: top, height: (D ? 52 : 56) + top }}>
       <View {...drag} className="mr-1 flex-row items-center gap-2">
         <BrandTile size={24} />
         <Text {...drag} className="text-sm font-semibold tracking-tight">Agentbox</Text>
@@ -79,9 +79,9 @@ export function AppHeader({ page }: { page?: boolean }) {
       <View className="flex-row items-center gap-0.5 rounded-lg bg-muted p-0.5" accessibilityRole="tablist">
         {tabs.map((x) => <HeaderTab key={x.id} {...x} selected={tab === x.id} badge={x.id === 'inbox' ? badge : 0} iconOnly={x.plugin ? pluginsIconOnly : !!x.more && narrow} page={page} />)}
       </View>
-      <Pressable accessibilityRole="button" onPress={home(showSearch)} className={cn('ml-2 w-64 min-w-24 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted', D ? 'h-8' : 'h-10')} accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
+      <Pressable accessibilityRole="button" onPress={home(showSearch)} className={cn('ml-2 w-[272px] min-w-24 shrink flex-row items-center gap-2 rounded-md border border-border bg-muted/40 px-2.5 web:transition-colors web:hover:bg-muted', D ? 'h-9' : 'h-10')} accessibilityLabel={t('Suche')} {...({ dataSet: { tip: 'off' } } as object)}>
         <Icon as={Search} size={14} tone="muted-foreground" />
-        <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{t('Suchen oder Befehl …')}</Text>
+        <Text className="flex-1 text-label text-muted-foreground" numberOfLines={1}>{t('Suchen oder Befehl …')}</Text>
         {D && <Kbd>⌘K</Kbd>}
       </Pressable>
       <View {...drag} className="flex-1 self-stretch" />

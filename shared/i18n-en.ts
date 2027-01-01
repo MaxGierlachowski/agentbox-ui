@@ -1,9 +1,11 @@
 // English translations of the UI strings. The German source strings are the keys (used by web and mobile).
 
 import { BOXES } from './i18n/boxes.ts'
+import { CAR } from './i18n/car.ts'
 import { FINDER } from './i18n/finder.ts'
 import { PEOPLE } from './i18n/people.ts'
 import { PROGRAMS } from './i18n/programs.ts'
+import { PROTON_PASS } from './i18n/proton-pass.ts'
 import { RELAY } from './i18n/relay.ts'
 import { SETTINGS } from './i18n/settings.ts'
 import { SETUP } from './i18n/setup.ts'
@@ -14,9 +16,11 @@ import { WORK } from './i18n/work.ts'
 
 export const EN: Record<string, string> = {
   ...BOXES,
+  ...CAR,
   ...FINDER,
   ...PEOPLE,
   ...PROGRAMS,
+  ...PROTON_PASS,
   ...RELAY,
   ...SETTINGS,
   ...SETUP,
@@ -1863,4 +1867,9 @@ export const EN: Record<string, string> = {
   "Schau dir {name} an und erkläre in einfachen Worten, wie es aufgebaut ist und was riskant aussieht.": "Look at {name} and explain in plain words how it is built and what looks risky.",
   "Such in {name} nach alten Paketen mit bekannten Sicherheitslücken.": "Look in {name} for old packages with known security problems.",
   "Schreib in {name} einen Test für den wichtigsten Ablauf, der noch keinen hat.": "Write a test in {name} for the most important flow that has none yet.",
+  // Tool calls of a chat, grouped (app/src/components/thread/ToolGroup.tsx)
+  '{n} Aufrufe': '{n} calls',
+  '1 Fehler': '1 failed',
+  '{n} Fehler': '{n} failed',
+  '{n} fertig': '{n} done',
 }

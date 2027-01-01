@@ -47,6 +47,7 @@ mod external;
 mod files;
 mod updates;
 mod html_frame;
+mod box_browser;
 
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -451,7 +452,7 @@ pub fn run() {
             tauri::webview::PermissionKind::Microphone | tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Allow,
             _ => tauri::webview::PermissionResponse::Default,
         })
-        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, html_frame::html_frame_open, html_frame::html_frame_close, updates::update_check, updates::update_download, updates::update_install, dictation::dictation_start, dictation::dictation_stop, dictation::dictation_cancel])
+        .invoke_handler(tauri::generate_handler![local_backend, set_backend_mode, secret_get, secret_set, secret_delete, notification_permission, notify, open_privacy_settings, external::open_external, files::save_download, files::open_local_file, html_frame::html_frame_open, html_frame::html_frame_close, updates::update_check, updates::update_download, updates::update_install, dictation::dictation_start, dictation::dictation_stop, dictation::dictation_cancel, box_browser::box_browser_start, box_browser::box_browser_stop, box_browser::box_browser_head, box_browser::box_browser_body, box_browser::box_browser_end, box_browser::box_browser_ws_opened, box_browser::box_browser_ws_failed, box_browser::box_browser_ws_message, box_browser::box_browser_ws_closed])
         .setup(|app| {
             let handle = app.handle().clone();
             // The main window is built here (not from tauri.conf.json) for its new-window handler:
@@ -469,6 +470,7 @@ pub fn run() {
             let config = load_config(&handle);
             let shortcut = config.global_shortcut.clone();
             app.manage(updates::Updates::default());
+            app.manage(box_browser::BoxBrowser::default());
             app.manage(dictation::Take::default());
             app.manage(Backend { config: Mutex::new(config), status: Mutex::new(Status::Off), child: Mutex::new(None) });
             apply_mode(&handle);

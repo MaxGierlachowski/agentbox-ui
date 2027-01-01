@@ -7,16 +7,71 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
-**Backend changed.** Needs the next agentbox release (`ai/setConnectionTrust`); on an older box the switch is not shown.
+**Backend changed.** The status of a tool call (running, done, failed) comes from the backend; an older backend sends
+none, and a group of calls then shows only how many there were.
 
-- **Private connections without asking.** Under Skills & MCPs → MCP servers the owner can switch *Ohne Rückfrage* on for one
-  private claude.ai connection. The coding agents then use it without asking first, also to change or delete something
-  there; every other connection, and any added later, still asks. It counts at once, also for agents already running.
+- **More air, larger type on a phone.** Chat text is 17 pt by default on a phone (15 with a mouse; the font size in
+  Settings still goes three steps either way, and a size chosen before moves to the nearest step). Secondary text,
+  titles and tool cards are a size or two larger, chats have 24 px side margins and more room between messages, cards,
+  settings rows and the inbox breathe more. With a mouse the same rules with smaller values (body 15, titles 18). Rows
+  and buttons on a phone grow with the system font size (iOS Dynamic Type, Android font scale) instead of clipping;
+  tab labels and counters grow at most 1.3 times.
+- **Tool calls in one card.** Two or more tool calls in a row are one card: how many, which tools, and pills for what
+  runs, what failed and what is done, also while it is collapsed. *Wartet auf dich* when a call waits for your approval,
+  which stays its own row below the card. Opened, each call has its status, its argument and its output. A single call is
+  a one-row card. The backend tells each call's status from Hermes' transcript (the same rules as Hermes' own display)
+  and marks a call that has no result yet while the turn runs.
+- **The box's browser in the phone and desktop app.** *Browser Anmeldungen* (and the setup, websites, apps and programs
+  that sign in there) opens the box's own Chrome right in the app: on the phone as a screen of its own with *Fertig*,
+  in the desktop app as a window of its own, both over the app's own connection to the box. While it is open you have
+  control and Ace waits; closing it, a minute in the background, signing out or switching accounts hands it back. The
+  page runs behind a proxy on 127.0.0.1 with a secret per session and reaches nothing of the box but the browser
+  ([ADR 0059](docs/decisions/0059-box-browser-in-the-apps.md)). Works with boxes that are not updated; using it with fingers
+  on a phone is comfortable from agentbox v0.1.0-rc.25 on. Needs the new app build; the web app the box serves keeps its tab.
+- **Fixed (phone app):** a sheet with fields, such as *Mit deinem Konto anmelden*, moves up with the keyboard instead of
+  staying behind it, and scrolls when there is little room. Dialogs on a tablet do the same.
 - Car mode enlarges the web app. Dictate and review a new chat before sending.
 - Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
   under Settings → General → Voice. Car mode has a larger Read aloud button.
 - Settings → General → Voice lets you use the transcription service configured in Hermes
   for every dictation. The device or browser still goes first by default.
+
+## 0.40.0 – 2027-01-01
+
+**Backend changed.** An older backend has no Proton Pass plugin. Programs of your own from other places than npm, their setup and their terminal need the agentbox
+release v0.1.0-rc.24 or later (ADR 0031 of agentbox); on an older box *Eigenes Programm* keeps npm alone and shows none of it.
+
+- **Any program of your own.** Settings → Skills → Programs → *Eigenes Programm* takes what the instructions of a program
+  say: an npm or PyPI name, an install line such as `curl -fsSL https://… | bash`, the address of a download or a page on
+  GitHub. Before the yes it shows where it comes from, what is fetched, its checksum and one warning in the app's
+  language (an install script is marked as not pinned; the box's own text only when it says something more), and a guessed command can be corrected (looked at again). Its setup has the command that
+  signs it in, a check, a sign-out, settings that are not secret, secrets (entered masked, then shown by name only,
+  replaced or removed; Ace and the agents are not handed them but run as the same Linux user) and *Von selbst wieder anmelden* (only with a check and a secret). Where the box reads a program's
+  questions wrong, *Terminal zeigen* shows the program's screen beside the guided view, with a field (hidden for secrets)
+  and keys. Only the owner adds, sets up, signs in such a program or types into it. Try it with
+  `/demo?backend=0.39.0&settings=skills`, an older box with `&programs=old`.
+- **Proton Pass for agents (experimental).** A new plugin, experimental until it has been tried with a real Proton
+  account and switched off until the owner switches it on, connects a Proton Pass vault with an
+  access token. Agents search it, save new accounts with generated passwords, change passwords and type logins and
+  one-time codes into the shared browser without seeing them, only on the login's exact website. Whether Proton keeps
+  the old password in the item's history after a change by a token is not verified yet. Reading a secret in
+  plain text is a separate switch, off by default; off means no tool returns a value into the chat, but an agent with a
+  terminal can still get at values (through commands with secrets, on by default, or the vault's session). Every use is in Settings → Proton Pass with the agent's reason.
+  The default profile gets the tools; other profiles and the coding agents only when chosen. Only the owner of the
+  box can connect it. Best with a vault of its own for agents ([ADR 0058](docs/decisions/0058-proton-pass-plugin.md)).
+- **Fixed:** a message sent while Ace was working no longer shows a second time at the end of the chat as *von Ace nicht
+  bearbeitet* although he had read and answered it. Messages already marked that way by mistake disappear with the update.
+- **Fixed:** the chat of a connected box appears with all its questions at once. Before, its open question showed first
+  and moved down when the older ones came in, so a tap right after opening the chat could open the wrong question or none.
+
+## 0.39.0 – 2026-12-31
+
+The backend of this repository is unchanged. The new switch needs agentbox v0.1.0-rc.23 on a box (`ai/setConnectionTrust`);
+on an older box it is not shown.
+
+- **Private connections without asking.** Under Skills & MCPs → MCP servers the owner can switch *Ohne Rückfrage* on for one
+  private claude.ai connection. The coding agents then use it without asking first, also to change or delete something
+  there; every other connection, and any added later, still asks. It counts at once, also for agents already running.
 
 ## 0.38.0 – 2026-12-31
 

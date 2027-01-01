@@ -110,6 +110,21 @@ public final class ExpoIrohModule: Module {
       return ["status": Int(info.status), "headers": Self.toJs(info.headers)]
     }
 
+    /// One message to a device that shows a QR code (the car), from a throwaway endpoint; resolves with its answer.
+    AsyncFunction("handOver") { (remote: String, relay: String?, message: String, timeoutMs: Double) async throws -> String in
+      try await Self.wrap { try await handOver(remote: remote, relay: relay?.isEmpty == false ? relay : nil, message: message, timeoutMs: UInt64(timeoutMs)) }
+    }
+
+    /// The box's browser page on 127.0.0.1 through this client (rust/src/browser.rs); resolves with the webview's first URL.
+    AsyncFunction("startBrowser") { (remote: String, relay: String?) async throws -> String in
+      let c = try self.requireClient()
+      return try await Self.wrap { try await c.startBrowser(remote: remote, relay: relay?.isEmpty == false ? relay : nil) }
+    }
+
+    Function("stopBrowser") {
+      self.lock.withLock { self.client }?.stopBrowser()
+    }
+
     AsyncFunction("close") { () async in
       let (c, pending) = self.lock.withLock { () -> (IrohClient?, [Pending]) in
         let r = (self.client, Array(self.responses.values)); self.client = nil; self.responses.removeAll(); return r

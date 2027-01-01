@@ -52,6 +52,19 @@
     --label-blue: 217.2 91.2% 59.8%;
     --label-violet: 258.3 89.5% 66.3%;
     --label-pink: 330.4 81.2% 60.4%;
+    /* Type scale (docs/design.md "Typography", lib/type-scale.ts): the phone's sizes, here for iOS, Android and touch
+       screens on the web. With a mouse the desktop's smaller sizes replace them (PlatformShell.web.tsx). */
+    --text-meta: 13px;
+    --text-label: 15px;
+    --text-dense: 15px;
+    --text-touch: 17px;
+    --text-title: 20px;
+    --text-xs: 13px;
+    --leading-xs: 18px;
+    --text-sm: 15px;
+    --leading-sm: 21px;
+    --text-base: 17px;
+    --leading-base: 24px;
   }
 
   .dark:root {

@@ -9,3 +9,10 @@ test('no screen opens as an iOS page sheet', () => {
   assert.ok(used.length > 0)
   assert.deepEqual(used.filter((p) => p !== 'fullScreenModal'), [])
 })
+
+test('sheets and dialogs with fields keep clear of the keyboard', () => {
+  for (const file of ['ui/bottom-sheet.tsx', 'devices/DeviceDialog.tsx']) {
+    const source = readFileSync(new URL(`../src/components/${file}`, import.meta.url), 'utf8')
+    for (const modal of source.match(/<Modal[\s\S]*?<\/Modal>/g) ?? assert.fail(`${file}: no Modal`)) assert.match(modal, /<KeyboardAvoider/, file)
+  }
+})

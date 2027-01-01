@@ -26,6 +26,12 @@ type ExpoIrohNative = {
   cancel(id: number): void
   download(req: NativeRequest, dest: string): Promise<{ status: number; headers: HeaderPairs }>
   close(): Promise<void>
+  /** The box's browser page of `remote` on 127.0.0.1 (rust/src/browser.rs): resolves with the URL the webview opens first.
+   *  It holds the session's secret: only for the webview, never for a log. Absent in builds before it. */
+  startBrowser?(remote: string, relay: string | null): Promise<string>
+  stopBrowser?(): void
+  /** Sends one message to the iroh endpoint `remote` (a car showing its QR code) and resolves with its answer. */
+  handOver?(remote: string, relay: string | null, message: string, timeoutMs: number): Promise<string>
   /** Android only: foreground service that keeps the process (and connection) alive in the background. */
   startKeepAlive?(title: string, text: string): boolean
   updateKeepAlive?(title: string, text: string): void

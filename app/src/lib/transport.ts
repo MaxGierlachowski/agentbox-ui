@@ -6,7 +6,7 @@
 //   - the accounts: every gateway it is paired with (accounts.ts), the one above is the open one,
 //   - this device's iroh secret key, so its endpoint id (what the gateway allow-lists) never changes.
 import * as SecureStore from 'expo-secure-store'
-import { IrohBackend, IrohError } from 'expo-iroh'
+import { BoxBrowserProxy, canHandOver, handOver, IrohBackend, IrohError } from 'expo-iroh'
 import { Platform } from 'react-native'
 import type { Backend } from './connection'
 import type { Account } from './accounts'
@@ -81,6 +81,24 @@ export async function openTransport(target: Target, timeoutMs: number): Promise<
 }
 
 export const closeTransport = () => IrohBackend.close()
+
+// The box's browser page (ADR 0059): a proxy on 127.0.0.1 inside the Rust client, for the browser screen's webview.
+const browserEnds = new Set<() => void>()
+/** This build can show it (an app from before it cannot). */
+export const canShowBoxBrowser = BoxBrowserProxy.available
+/** Starts the proxy to the box's page; resolves with the URL the webview opens first (it holds the secret: no logs). */
+export const startBoxBrowser = (t: IrohTarget) => BoxBrowserProxy.start({ endpointId: t.endpointId, relayUrl: t.relayUrl })
+/** Ends the proxy (the screen closes it when it goes or loads again). */
+export const closeBoxBrowser = () => BoxBrowserProxy.stop()
+/** Ends it and an open browser screen closes: before another account opens, on sign-out. */
+export function stopBoxBrowser() {
+  closeBoxBrowser()
+  browserEnds.forEach((end) => end())
+}
+export const onBoxBrowserEnd = (end: () => void) => { browserEnds.add(end); return () => { browserEnds.delete(end) } }
+/** One message to a car that shows its QR code (ADR 0057); null: this build cannot (an app from before it). */
+export const canReachCar = canHandOver
+export const handOverToCar = (car: { endpointId: string; relayUrl?: string }, message: string, timeoutMs: number) => handOver(car, message, timeoutMs)
 export const isTransportError = (e: unknown) => e instanceof IrohError
 export const deviceName = () => nativeDeviceName(Platform.OS, { isPad: Platform.OS === 'ios' && Platform.isPad, model: Platform.OS === 'android' ? (Platform.constants as { Model?: string }).Model : '' })
 

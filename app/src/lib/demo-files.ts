@@ -164,8 +164,8 @@ export function demoFileMessages(T: number, L: (en: string, de: string) => strin
   const fi = (k: string) => info(byKey(k)!, T - 900)
   return [
     { id: 1, role: 'user', ts: T - 1200, text: L('Build the Q3 Lighthouse report for the landing page and update the README.', 'Erstell den Lighthouse-Bericht Q3 für die Landingpage und aktualisiere die README.') },
-    { id: 2, role: 'tool', ts: T - 1100, toolName: 'write_file', summary: '~/Projects/site/scripts/build-report.ts', text: `Wrote 21 lines to ${HOME}/Projects/site/scripts/build-report.ts`, files: [fi('~/Projects/site/scripts/build-report.ts')] },
-    { id: 3, role: 'tool', ts: T - 1000, toolName: 'terminal', summary: 'npm run report', text: '$ npm run report\n6 pages · avg performance 95' },
+    { id: 2, role: 'tool', ts: T - 1100, toolName: 'write_file', summary: '~/Projects/site/scripts/build-report.ts', text: `Wrote 21 lines to ${HOME}/Projects/site/scripts/build-report.ts`, files: [fi('~/Projects/site/scripts/build-report.ts')], status: 'done' },
+    { id: 3, role: 'tool', ts: T - 1000, toolName: 'terminal', summary: 'npm run report', text: '$ npm run report\n6 pages · avg performance 95', status: 'done' },
     {
       id: 4, role: 'assistant', ts: T - 900,
       text: L(

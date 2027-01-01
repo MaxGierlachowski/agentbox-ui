@@ -39,6 +39,7 @@ import { CardPeopleHost } from '@/components/people/CardPeople'
 import { SuggestionSetupHost } from '@/components/chat/SuggestionPost'
 import { ErrorView } from '@/components/ErrorBoundary'
 import { BoxLinkHost } from '@/components/settings/boxes/BoxLinkHost'
+import { CarLinkHost } from '@/components/CarLinkHost'
 import { DeviceQuestion } from '@/components/signin/DeviceQuestion'
 import { AnalyticsConsent } from '@/components/AnalyticsConsent'
 import { AppUpdatePrompt } from '@/components/AppUpdatePrompt'
@@ -158,6 +159,8 @@ export default function RootLayout() {
                 <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
                 <Stack.Screen name="setup" options={{ animation: 'fade', gestureEnabled: false }} />
                 <Stack.Screen name="demo" options={{ animation: 'none' }} />
+                {/* A swipe belongs to the box's screen: "Done" and Android's back close it. */}
+                <Stack.Screen name="box-browser" options={{ presentation: 'fullScreenModal', animation: 'fade_from_bottom', gestureEnabled: false }} />
               </Stack>
               <SnoozeHost />
               {/* Here, not on the home screen: the tablet's tabs and its settings screens open menus too. */}
@@ -170,6 +173,7 @@ export default function RootLayout() {
               <WriteRequestHost />
               <DeviceQuestion />
               <BoxLinkHost />
+              <CarLinkHost />
               <Toast />
               <NewVersionHint />
               <BackendVersionHint />

@@ -8,10 +8,10 @@ import { haptic } from '@/lib/haptics'
 import { isWebDesktop as D } from '@/lib/web-input'
 
 export const CARD_SHELL = D
-  ? 'rounded-lg border border-border bg-card px-3 py-2.5 web:transition-[border-color,box-shadow] web:duration-150 web:hover:border-foreground/20'
-  : 'rounded-xl border border-border bg-card px-3.5 py-3 active:bg-accent'
+  ? 'rounded-lg border border-border bg-card p-[14px] web:transition-[border-color,box-shadow] web:duration-150 web:hover:border-foreground/20'
+  : 'rounded-2xl border border-border bg-card p-4 active:bg-accent'
 /** Radius of CardShell, for wrappers that draw its selection ring (BoardColumns). */
-export const CARD_RADIUS = D ? 'rounded-lg' : 'rounded-xl'
+export const CARD_RADIUS = D ? 'rounded-lg' : 'rounded-2xl'
 
 export function CardShell({ className, onPress, ...props }: React.ComponentProps<typeof Pressable> & { className?: string }) {
   return (

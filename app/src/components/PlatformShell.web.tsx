@@ -10,6 +10,12 @@ import { startUpdateChecks } from '@/lib/desktop-update'
 import { setupNotifications } from '@/lib/notify'
 import { openTarget } from '@/lib/nav'
 import { setupTooltips } from '@/lib/tooltip'
+import { isWebDesktop } from '@/lib/web-input'
+import { TYPE } from '@/lib/type-scale'
+
+// With a mouse: the desktop's type scale (lib/type-scale.ts) on <html>, before anything renders. An inline
+// style beats global.css's :root, which carries the phone's.
+if (isWebDesktop) for (const [name, px] of Object.entries(TYPE.desktop)) document.documentElement.style.setProperty(`--${name}`, `${px}px`)
 
 // Geist, the web UI's typeface (files copied by scripts/web-vendor.mjs; `web:font-sans` in Text / Input).
 // Below the document base: the backend may serve the app below a base path (<base href>).

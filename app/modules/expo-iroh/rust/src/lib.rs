@@ -26,6 +26,9 @@ use tokio::{
 
 uniffi::setup_scaffolding!();
 
+mod browser;
+mod handover;
+
 static RUNTIME: LazyLock<tokio::runtime::Runtime> = LazyLock::new(|| {
     tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
@@ -109,6 +112,8 @@ fn unpack(gunzip: &mut GzDecoder<Vec<u8>>, chunk: &[u8]) -> Result<Vec<u8>, Iroh
 #[derive(uniffi::Object)]
 pub struct IrohClient {
     inner: Arc<Client>,
+    /// The proxy of the box's browser page while its screen is open (`start_browser`).
+    browser: std::sync::Mutex<Option<box_browser_proxy::Proxy>>,
 }
 
 #[uniffi::export]
@@ -120,7 +125,7 @@ impl IrohClient {
     pub async fn create(relay_url: Option<String>, relay_token: Option<String>, secret_key: Option<String>) -> Result<Arc<Self>, IrohError> {
         on_runtime(async move {
             let client = Client::create(Profile::Native, Options { relay_url, relay_token, secret_key }).await?;
-            Ok(Arc::new(Self { inner: Arc::new(client) }))
+            Ok(Arc::new(Self { inner: Arc::new(client), browser: Default::default() }))
         })
         .await
     }
@@ -209,8 +214,28 @@ impl IrohClient {
         .await
     }
 
+    /// Serves the box's browser page (`/browser/`, its assets and the stream's WebSocket) of `remote`
+    /// on 127.0.0.1 for one webview, through this client. Returns the URL the webview opens first; it
+    /// holds the session's secret, so it goes to the webview only. One at a time: a new one ends the old.
+    pub async fn start_browser(&self, remote: String, relay: Option<String>) -> Result<String, IrohError> {
+        self.stop_browser();
+        let upstream = Arc::new(browser::IrohUpstream { client: self.inner.clone(), remote, relay });
+        let proxy = on_runtime(async move { box_browser_proxy::Proxy::start(upstream).await.map_err(|e| IrohError::Failed(format!("browser proxy: {e}"))) }).await?;
+        let url = proxy.entry_url();
+        *self.browser.lock().expect("poisoned") = Some(proxy);
+        Ok(url)
+    }
+
+    /// Ends the browser page's proxy: the port closes, its connections and WebSockets end.
+    pub fn stop_browser(&self) {
+        if let Some(proxy) = self.browser.lock().expect("poisoned").take() {
+            proxy.stop();
+        }
+    }
+
     /// Closes all connections and the local endpoint (not `close`: that is the bindings' destructor).
     pub async fn shutdown(&self) {
+        self.stop_browser();
         let client = self.inner.clone();
         let _ = on_runtime(async move {
             client.close().await;

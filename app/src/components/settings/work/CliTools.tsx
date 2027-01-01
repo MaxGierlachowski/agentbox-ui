@@ -15,6 +15,8 @@ import { boxGet, boxPost, tryBox, useBox, type CatalogHit, type ToolkitState } f
 import { boxText } from '@/lib/box-text'
 import { confirm } from '@/lib/confirm'
 import { lang, t } from '@/lib/i18n'
+import { useMe } from '@/lib/me'
+import { isOwner, knowsSetup } from '@/lib/program-setup'
 import type { Program } from '@/lib/programs'
 import { toast } from '@/lib/store'
 import { SettingRow, SettingsGroup } from '../parts'
@@ -34,6 +36,7 @@ export function CliTools() {
   const [names, setNames] = useState<Record<string, CatalogHit>>({})
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState<string | null>(null)
+  const owner = isOwner(useMe())
   const run = toolkit.data?.run
   const isChecking = !!programs.data?.some((p) => p.signIn?.state === 'checking')
   useEffect(() => { setPolling(!!run || isChecking) }, [!!run, isChecking])
@@ -62,6 +65,8 @@ export function CliTools() {
     await tryBox(apply({ add: [], remove: [id] }))
   }
   const chosen = list.find((p) => p.id === open)
+  // A box with ADR 0031 takes more than npm: it sends the setup of each program along.
+  const anySource = knowsSetup(programs.data)
   // Services first: they are what somebody looks for here.
   const offered = hits.filter((h) => !clis.includes(h.id)).sort((a, b) => Number(b.needsAuth) - Number(a.needsAuth))
   const shown = q || all ? offered : offered.slice(0, SHOWN)
@@ -86,10 +91,10 @@ export function CliTools() {
           </SettingRow>
         ))}
         {offered.length > shown.length && <Button size="sm" variant="ghost" className="m-2 self-start" onPress={() => setAll(true)} testID="tools-all"><Text className="text-muted-foreground">{t('{n} weitere zeigen', { n: offered.length - shown.length })}</Text></Button>}
-        {programs.data && <SettingRow label={t('Nicht dabei?')} description={t('Du kannst jedes Programm nehmen, das bei npm liegt.')}><Button size="sm" variant="ghost" onPress={() => setOpen('own')} testID="tool-own"><Icon as={Plus} size={14} /><Text>{t('Eigenes Programm')}</Text></Button></SettingRow>}
+        {programs.data && owner && <SettingRow label={t('Nicht dabei?')} description={anySource ? t('Du kannst jedes Programm aus seiner Anleitung hinzufügen: von npm, PyPI, GitHub oder der Seite des Anbieters.') : t('Du kannst jedes Programm nehmen, das bei npm liegt.')}><Button size="sm" variant="ghost" onPress={() => setOpen('own')} testID="tool-own"><Icon as={Plus} size={14} /><Text>{t('Eigenes Programm')}</Text></Button></SettingRow>}
       </SettingsGroup>
       {chosen && <ProgramPanel key={chosen.id} program={chosen} onClose={() => setOpen(null)} onChange={reload} onUpdate={() => { setOpen(null); tryBox(apply({ add: [chosen.id] })) }} onRemove={() => remove(chosen)} />}
-      {open === 'own' && <OwnProgram onClose={() => setOpen(null)} onAdd={async ({ id, name, accept }) => { await apply({ add: [id], accept: { [id]: accept } }); setOpen(null); toast(t('{name} wird installiert …', { name }), 'success') }} />}
+      {open === 'own' && <OwnProgram anySource={anySource} onClose={() => setOpen(null)} onAdd={async ({ id, name, accept }) => { await apply({ add: [id], accept: { [id]: accept } }); setOpen(null); toast(t('{name} wird installiert …', { name }), 'success') }} />}
     </>
   )
 }
