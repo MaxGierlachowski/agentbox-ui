@@ -45,7 +45,7 @@ export class Outbox {
   constructor(board) {
     this.board = board;
     board.data.outbox ||= [];
-    // Up to 0.39.0 a steered message kept our id (a UUID with dashes), which Hermes never saw: found by its text instead.
+    // Up to 0.40.0 a steered message kept our id (a UUID with dashes), which Hermes never saw: found by its text instead.
     for (const e of this.list) if (e.mode === 'steered' && e.submissionId?.includes('-')) delete e.submissionId;
   }
 
