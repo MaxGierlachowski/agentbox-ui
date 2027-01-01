@@ -74,6 +74,7 @@ import { QuickChats, parseFeedCursor, profileOf, threadSummary } from './src/qui
 import { Snoozes, parseUntil, wakesOn } from './src/snooze.mjs';
 import { Archives, parseArchiveCursor } from './src/archive.mjs';
 import { LiveStream, buildReader } from './src/live.mjs';
+import { discoverTargets } from './src/library/targets.mjs';
 import { TOKEN_FILE as MCP_TOKEN_FILE, ensureMcpToken, mcpAllowed, mcpBodyError } from './src/mcp-access.mjs';
 import { SERVER_NAME as MCP_NAME, ensureEntries, hermesHomes, hermesRoot, selfEntry, writeDiscovery } from './src/mcp-register.mjs';
 import { AceSuggestions } from './src/ace-suggestions.mjs';
@@ -1929,6 +1930,12 @@ function hostApi(id, ctx) {
         libraryProviderSets.set(id, providers);
         library?.scan?.(`plugin ${id}`);
         return () => { libraryProviderSets.delete(id); library?.scan?.(`plugin ${id} off`); };
+      },
+      // The coding agents' own config dirs (Claude Code, Codex; the providers other plugins add) as library targets,
+      // for a host part that sets up an MCP server of its own there on the owner's opt-in (ADR 0058).
+      targets: () => {
+        need('host.library');
+        return discoverTargets({ hermesHome: HERMES_HOME, providers: libraryProviders(), env: cfg.library.env }).filter((t) => t.kind !== 'hermes');
       },
     }),
     routes: Object.freeze({

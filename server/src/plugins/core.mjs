@@ -120,6 +120,8 @@ export function validateManifest(m, dirName, { privileged = false } = {}) {
     else if (typeof m.host !== 'string' || !HOST_MODULE_RE.test(m.host)) errors.push('host must name a module host/<name>.mjs');
     else if (!hostCaps.length) errors.push('a host part needs at least one host.* capability');
   }
+  // ownerOnly: only the box's owner connects it and changes its settings (a vault's access token, ADR 0058).
+  if (m.ownerOnly != null && (!privileged || typeof m.ownerOnly !== 'boolean')) errors.push('ownerOnly is a boolean, only for bundled plugins');
   if (m.consentNote != null && (!privileged || typeof m.consentNote !== 'string' || m.consentNote.length > 2000)) errors.push('consentNote is a text of at most 2000 characters, only for bundled plugins');
   if (!Array.isArray(m.tabs) || m.tabs.length > 4 || m.tabs.some((t) => !t || !ID_RE.test(t.id || '') || typeof t.label !== 'string' || !t.label || t.view !== 'board')) errors.push('tabs must be at most 4 of { id, label, view: "board", columns? }');
   for (const t of Array.isArray(m.tabs) ? m.tabs : []) {
@@ -331,6 +333,7 @@ export function createPluginCore({ plugins, deps }) {
       installed: p.installed ? { ...p.installed } : null,
       ...(p.manifest.oauth && oauth ? { oauth: oauth.status(oauthView(p)) } : {}),
       ...(p.manifest.consentNote ? { consentNote: p.manifest.consentNote } : {}),
+      ...(p.manifest.ownerOnly ? { ownerOnly: true } : {}),
       ...(p.hostPart ? { checks: checksOf(p) } : {}),
       ...(p.hostPart && sectionsOf(p).length ? { sections: sectionsOf(p).map(({ id, label, description, icon }) => ({ id, label, description, icon })) } : {}),
     };
@@ -360,6 +363,7 @@ export function createPluginCore({ plugins, deps }) {
     const { p, sec } = section(id, sid);
     if (!SECTION_ID.test(actionId) || typeof sec.action !== 'function') throw fail('no such action', 404);
     const input = body?.input && typeof body.input === 'object' && !Array.isArray(body.input) ? body.input : {};
+    ownerGate(p, owner);
     let r;
     try { r = await withTimeout(Promise.resolve(sec.action(actionId, input, actor, { lang, owner })), 2 * 60_000, `${p.id}.section.${sid}.${actionId}`, timers); } catch (err) {
       log('warn', id, `settings ${sid}: ${actionId}: ${err?.message || err}`);
@@ -381,8 +385,9 @@ export function createPluginCore({ plugins, deps }) {
     } catch (err) { return [{ id: 'checks', label: 'Status', state: 'error', detail: String(err?.message || err), action: null }]; }
   }
   /** Runs a check's fix (POST /api/plugins/:id/checks/:check/:action): only an action the check offers now. */
-  async function runCheck(id, check, actionId, actor) {
+  async function runCheck(id, check, actionId, actor, owner = false) {
     const p = running(id);
+    ownerGate(p, owner);
     const c = checksOf(p).find((x) => x.id === check);
     if (!c?.action || c.action.id !== actionId || !p.hostHandle?.fix) throw fail('this step has no such action (any more)', 409);
     log('info', id, `${c.label}: ${c.action.label} by ${actor || 'unknown'}`);
@@ -394,6 +399,16 @@ export function createPluginCore({ plugins, deps }) {
     }
     broadcastList();
     return { ok: true, ...(r?.message ? { message: String(r.message).slice(0, 300) } : {}), plugin: info(p) };
+  }
+  /**
+   * A plugin whose manifest says ownerOnly (ADR 0058): settings, secrets, switching on, checks' fixes, its sections'
+   * actions and reloading are the box's owner's (server.mjs `owner`: ownsAccess), never a colleague's or a tool's.
+   * Switching it off stays open to everyone who may manage plugins (the safe direction).
+   */
+  function ownerGate(p, owner, body = null) {
+    if (!p.manifest.ownerOnly || owner === true) return;
+    if (body && Object.keys(body).length === 1 && body.enabled === false) return;
+    throw fail(`only the owner of this box can change ${p.manifest.name}`, 409, { code: 'owner_only' });
   }
   /** What oauth.mjs needs of a plugin: its manifest, a setting and a secret. */
   const oauthView = (p) => ({ id: p.id, manifest: p.manifest, setting: (k) => settingsOf(p)[k], secret: (k) => deps.secrets.get(p.id, k) });
@@ -636,10 +651,11 @@ export function createPluginCore({ plugins, deps }) {
   }
 
   // ---------- settings ----------
-  async function update(id, body, actor) {
+  async function update(id, body, actor, owner = false) {
     const p = reg.get(id);
     if (!p || !visible(p)) throw fail('plugin not found', 404);
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw fail('body must be a JSON object');
+    ownerGate(p, owner, body);
     const e = entryOf(id);
     const defs = new Map((p.manifest.settings || []).map((s) => [s.key, s]));
     let settingsChanged = false;
@@ -1074,9 +1090,10 @@ export function createPluginCore({ plugins, deps }) {
     return true;
   }
 
-  async function reload(id, actor) {
+  async function reload(id, actor, owner = false) {
     const p = reg.get(id);
     if (!p || !visible(p)) throw fail('plugin not found', 404);
+    ownerGate(p, owner);
     await stop(p);
     if (deps.reload) {
       let l;
@@ -1137,7 +1154,7 @@ export function createPluginCore({ plugins, deps }) {
       if ((m = path.match(/^\/api\/plugins\/([^/]+)$/))) {
         const id = seg(m[1]);
         if (method === 'GET') { const p = reg.get(id); if (!p || !visible(p)) throw fail('plugin not found', 404); return { status: 200, body: info(p) }; }
-        if (method === 'PUT') return { status: 200, body: await update(id, body, actor) };
+        if (method === 'PUT') return { status: 200, body: await update(id, body, actor, owner === true) };
       }
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/logs$/)) && method === 'GET') {
         const id = seg(m[1]);
@@ -1145,10 +1162,10 @@ export function createPluginCore({ plugins, deps }) {
         if (!p || !visible(p)) throw fail('plugin not found', 404);
         return { status: 200, body: { logs: (logs.get(id) || []).map((e) => ({ ...e })) } };
       }
-      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/reload$/)) && method === 'POST') return { status: 200, body: await reload(seg(m[1]), actor) };
+      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/reload$/)) && method === 'POST') return { status: 200, body: await reload(seg(m[1]), actor, owner === true) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/sections\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await sectionView(seg(m[1]), seg(m[2]), lang, owner === true) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/sections\/([^/]+)\/actions\/([^/]+)$/)) && method === 'POST') return { status: 200, body: await sectionAction(seg(m[1]), seg(m[2]), seg(m[3]), body, actor, lang, owner === true) };
-      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/checks\/([^/]+)\/([^/]+)$/)) && method === 'POST') return { status: 200, body: await runCheck(seg(m[1]), seg(m[2]), seg(m[3]), actor) };
+      if ((m = path.match(/^\/api\/plugins\/([^/]+)\/checks\/([^/]+)\/([^/]+)$/)) && method === 'POST') return { status: 200, body: await runCheck(seg(m[1]), seg(m[2]), seg(m[3]), actor, owner === true) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/tabs\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await board(seg(m[1]), seg(m[2]), lang) };
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/tabs\/([^/]+)\/actions\/([^/]+)$/)) && method === 'POST') return await tabAction(seg(m[1]), seg(m[2]), seg(m[3]), body, actor, lang);
       if ((m = path.match(/^\/api\/plugins\/([^/]+)\/items\/([^/]+)$/)) && method === 'GET') return { status: 200, body: await detail(seg(m[1]), seg(m[2]), lang) };
@@ -1194,7 +1211,8 @@ export function createPluginCore({ plugins, deps }) {
     info: (id) => (reg.has(id) ? info(reg.get(id)) : null),
     add,
     remove,
-    reload: (id, actor) => reload(id, actor),
+    /** No caller in the backend today; a caller that is not the owner gets owner_only for an ownerOnly plugin. */
+    reload: (id, actor, { owner = false } = {}) => reload(id, actor, owner === true),
     oauthCallback,
     chatStarted,
     chatSeen,

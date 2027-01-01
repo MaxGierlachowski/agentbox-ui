@@ -62,6 +62,7 @@ supersedes it and says so.
 | [0055](0055-connected-boxes.md) | Connected boxes: a question of another box is never an order, Ace answers alone only from what was released | Accepted |
 | [0056](0056-mail-and-password-first.md) | The first screen is mail and password, at Agentbox Cloud or an own server; QR code and link are the side way | Accepted |
 | [0057](0057-pairing-the-car-by-qr-code.md) | The car shows a QR code, the phone picks the box and hands it a fresh pairing link over iroh; nothing is typed in the car | Proposed |
+| [0058](0058-proton-pass-plugin.md) | Proton Pass: agents use a vault through Proton's pinned CLI in the backend and fill logins into the browser without seeing them; owner only | Proposed |
 
 ## Adding a record
 
