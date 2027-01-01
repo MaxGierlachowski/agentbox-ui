@@ -15,6 +15,8 @@ import { Text } from '@/components/ui/text'
 import { Icon, type IconTone } from '@/components/ui/icon'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
+import { BOTTOM_BAR } from '@/components/ui/page'
+import { isWebDesktop as D } from '@/lib/web-input'
 
 // The toast token: one place for size, shape, elevation and timing.
 export const TOAST = {
@@ -151,7 +153,7 @@ export function Toast() {
       pointerEvents="box-none"
       style={wide
         ? { position: 'absolute', left: 16, bottom: 16, width: TOAST.width, height, maxWidth: '90%' }
-        : { position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 76, height }}
+        : { position: 'absolute', left: 12, right: 12, bottom: insets.bottom + BOTTOM_BAR + (D ? 20 : 16), height }}
     >
       {ordered.map((item, depth) => (
         <ToastCard

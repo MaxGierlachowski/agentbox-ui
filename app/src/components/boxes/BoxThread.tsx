@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowLeft, ShieldCheck, SquareKanban, X, type LucideIcon } from 'lucide-react-native'
 import type { BoxMessage, BoxQuestion, ConnectedBox } from '@shared/boxes'
-import { Composer } from '@/components/Composer'
+import { Composer, COMPOSER_PAD_X } from '@/components/Composer'
 import { DetailModeButton } from '@/components/DetailModeButton'
 import { KeyboardAvoider } from '@/components/KeyboardAvoider'
 import { Watching } from '@/components/people/Watching'
@@ -24,6 +24,7 @@ import { hm, t } from '@/lib/i18n'
 import { closeQuestion, showCardOf } from '@/lib/nav'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { HEADER_ICON, glyphEdge, useChatPad } from '@/components/ui/page'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { AceWorking } from './AceWorking'
 import { BoxAnswer, needsAnswer } from './BoxAnswer'
@@ -114,6 +115,10 @@ export function BoxThread({ id, embedded = false }: { id: string; embedded?: boo
   const [gone, setGone] = useState(false)
   const insets = useSafeAreaInsets()
   const list = useRef<ThreadListHandle>(null)
+  // On a screen of its own: the back arrow's glyph, the title, the line below and the messages on the page's
+  // edge (PHONE_EDGE on a phone); beside the board as before.
+  const edge = useChatPad(embedded)
+  const own = !embedded && !D
   useEffect(() => { if (connected) loadQuestion(id).then((there) => setGone(!there)) }, [id, connected])
 
   const said = useMemo<Said[]>(() => (q ? [
@@ -128,9 +133,9 @@ export function BoxThread({ id, embedded = false }: { id: string; embedded?: boo
   }
   const frame = (title: string, below: ReactNode, children: ReactNode) => (
     <View className="flex-1 bg-background" testID="box-thread">
-      <View className={cn('border-b border-border', embedded ? 'px-2 py-2' : 'pb-2 pl-1 pr-3')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
+      <View className={cn('border-b border-border', embedded ? 'px-2 py-2' : own ? 'pb-2' : 'pb-2 pl-1 pr-3')} style={embedded ? undefined : own ? { paddingTop: insets.top + 2, paddingLeft: glyphEdge(edge), paddingRight: edge } : { paddingTop: insets.top + 2 }}>
         <View className={cn('flex-row gap-1', embedded ? 'items-start' : 'items-center')}>
-          {!embedded && <Button variant="ghost" size="icon" onPress={closeQuestion} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
+          {!embedded && <Button variant="ghost" size="icon" style={own ? HEADER_ICON : undefined} onPress={closeQuestion} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
           <Text role="heading" className={cn('min-w-0 flex-1 text-touch font-semibold leading-5', embedded && 'pl-2 pt-1')} numberOfLines={2} selectable>{title}</Text>
           {embedded && <DetailModeButton />}
           {embedded && <Button variant="ghost" size="icon-sm" onPress={closeQuestion} accessibilityLabel={t('Schließen')} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
@@ -147,7 +152,8 @@ export function BoxThread({ id, embedded = false }: { id: string; embedded?: boo
   const cardId = card?.id
   const title = card?.title || (cardId ? t('Zur Karte@@box') : '')
   const below = (
-    <View className={cn('flex-row items-center gap-3', D ? 'min-h-6 px-2' : 'min-h-11 px-3')}>
+    // On a screen of its own it starts under the back arrow's glyph: the header pads glyphEdge, this adds the rest.
+    <View className={cn('flex-row items-center gap-3', D ? 'min-h-6 px-2' : own ? 'min-h-11' : 'min-h-11 px-3')} style={own ? { paddingLeft: edge - glyphEdge(edge) } : undefined}>
       <QuestionState q={q} box={box} />
       {!!title && (
         <Pressable disabled={!cardId} onPress={() => showCardOf(cardId!)} accessibilityRole={cardId ? 'link' : undefined} className={cn('min-w-0 shrink flex-row items-center gap-1.5', !D && 'min-h-11')} testID="question-card">
@@ -156,15 +162,15 @@ export function BoxThread({ id, embedded = false }: { id: string; embedded?: boo
         </Pressable>
       )}
       <View className="flex-1" />
-      {q.may.cancel && <Button variant="ghost" size="sm" onPress={withdraw} testID="question-withdraw"><Text className="text-muted-foreground">{t('Zurückziehen@@box')}</Text></Button>}
+      {q.may.cancel && <Button variant="ghost" size="sm" className={own ? '-mr-3' : undefined} onPress={withdraw} testID="question-withdraw"><Text className="text-muted-foreground">{t('Zurückziehen@@box')}</Text></Button>}
     </View>
   )
   return frame(q.text, below, (
     <KeyboardAvoider className="flex-1" enabled={!embedded} restInset={embedded ? 0 : insets.bottom} onShow={() => list.current?.scrollToNewest()}>
       <View className="min-h-0 flex-1">
-        <ThreadList ref={list} rows={rows} renderRow={(r) => (r.kind === 'said' ? <Message m={r.m} box={box?.name ?? ''} /> : <Now q={q} box={box} />)} />
+        <ThreadList ref={list} rows={rows} padX={edge} renderRow={(r) => (r.kind === 'said' ? <Message m={r.m} box={box?.name ?? ''} /> : <Now q={q} box={box} />)} />
       </View>
-      <View className="bg-background"><Below q={q} box={box} /></View>
+      <View className="bg-background" style={own ? { paddingHorizontal: Math.max(0, edge - COMPOSER_PAD_X) } : undefined}><Below q={q} box={box} /></View>
     </KeyboardAvoider>
   ))
 }
