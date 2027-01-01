@@ -5,6 +5,7 @@ import { CAR } from './i18n/car.ts'
 import { FINDER } from './i18n/finder.ts'
 import { PEOPLE } from './i18n/people.ts'
 import { PROGRAMS } from './i18n/programs.ts'
+import { PROTON_PASS } from './i18n/proton-pass.ts'
 import { RELAY } from './i18n/relay.ts'
 import { SETTINGS } from './i18n/settings.ts'
 import { SETUP } from './i18n/setup.ts'
@@ -19,6 +20,7 @@ export const EN: Record<string, string> = {
   ...FINDER,
   ...PEOPLE,
   ...PROGRAMS,
+  ...PROTON_PASS,
   ...RELAY,
   ...SETTINGS,
   ...SETUP,

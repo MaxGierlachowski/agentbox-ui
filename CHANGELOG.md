@@ -7,7 +7,7 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## 0.40.0 – 2027-01-01
 
-**Backend changed.** Programs of your own from other places than npm, their setup and their terminal need the agentbox
+**Backend changed.** An older backend has no Proton Pass plugin. Programs of your own from other places than npm, their setup and their terminal need the agentbox
 release v0.1.0-rc.24 or later (ADR 0031 of agentbox); on an older box *Eigenes Programm* keeps npm alone and shows none of it.
 
 - **Any program of your own.** Settings → Skills → Programs → *Eigenes Programm* takes what the instructions of a program
@@ -19,6 +19,15 @@ release v0.1.0-rc.24 or later (ADR 0031 of agentbox); on an older box *Eigenes P
   questions wrong, *Terminal zeigen* shows the program's screen beside the guided view, with a field (hidden for secrets)
   and keys. Only the owner adds, sets up, signs in such a program or types into it. Try it with
   `/demo?backend=0.39.0&settings=skills`, an older box with `&programs=old`.
+- **Proton Pass for agents (experimental).** A new plugin, experimental until it has been tried with a real Proton
+  account and switched off until the owner switches it on, connects a Proton Pass vault with an
+  access token. Agents search it, save new accounts with generated passwords, change passwords and type logins and
+  one-time codes into the shared browser without seeing them, only on the login's exact website. Whether Proton keeps
+  the old password in the item's history after a change by a token is not verified yet. Reading a secret in
+  plain text is a separate switch, off by default; off means no tool returns a value into the chat, but an agent with a
+  terminal can still get at values (through commands with secrets, on by default, or the vault's session). Every use is in Settings → Proton Pass with the agent's reason.
+  The default profile gets the tools; other profiles and the coding agents only when chosen. Only the owner of the
+  box can connect it. Best with a vault of its own for agents ([ADR 0058](docs/decisions/0058-proton-pass-plugin.md)).
 - **Fixed:** the chat of a connected box appears with all its questions at once. Before, its open question showed first
   and moved down when the older ones came in, so a tap right after opening the chat could open the wrong question or none.
 
