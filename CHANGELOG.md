@@ -5,6 +5,13 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+**Backend changed.**
+
+- **Fixed:** a message sent while Ace was working no longer shows a second time at the end of the chat as *von Ace nicht
+  bearbeitet* although he had read and answered it. Messages already marked that way by mistake disappear with the update.
+
 ## 0.40.0 – 2027-01-01
 
 **Backend changed.** An older backend has no Proton Pass plugin. Programs of your own from other places than npm, their setup and their terminal need the agentbox
@@ -28,8 +35,6 @@ release v0.1.0-rc.24 or later (ADR 0031 of agentbox); on an older box *Eigenes P
   terminal can still get at values (through commands with secrets, on by default, or the vault's session). Every use is in Settings → Proton Pass with the agent's reason.
   The default profile gets the tools; other profiles and the coding agents only when chosen. Only the owner of the
   box can connect it. Best with a vault of its own for agents ([ADR 0058](docs/decisions/0058-proton-pass-plugin.md)).
-- **Fixed:** a message sent while Ace was working no longer shows a second time at the end of the chat as *von Ace nicht
-  bearbeitet* although he had read and answered it. Messages already marked that way by mistake disappear with the update.
 - **Fixed:** the chat of a connected box appears with all its questions at once. Before, its open question showed first
   and moved down when the older ones came in, so a tap right after opening the chat could open the wrong question or none.
 
