@@ -27,6 +27,7 @@ const LOGS = 'Logs vom Staging-Deploy prüfen'
 /** A long press (the phone's card and feed actions). */
 async function longPress(page: Page, l: Locator) {
   await expect(l).toBeVisible()
+  await l.scrollIntoViewIfNeeded() // with the phone's larger type an entry can sit below the screen
   await page.waitForTimeout(400) // the pager may still be settling after a tab tap
   const b = (await l.boundingBox())!
   await page.mouse.move(b.x + 12, b.y + b.height / 2)
