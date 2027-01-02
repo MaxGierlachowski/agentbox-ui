@@ -57,4 +57,7 @@ iroh-fetch (WASM) in its main window; another endpoint with the same secret key 
   stream of one window; if it is not, the fallback is a native iroh client in the shell with a key of its own,
   which would need its own pairing.
 - Tests: `cargo test -p box-browser-proxy` (HTTP, WebSocket both ways with binary, no secret, wrong Host / Origin,
-  forbidden paths, closed after stop), `box_browser.rs` unit tests (navigation rule), `app/test/box-browser.test.ts`.
+  forbidden paths, closed after stop), `box_browser.rs` unit tests (navigation rule), `app/test/box-browser.test.ts`,
+  and `.github/workflows/box-browser-smoke.yml`: the release APK on Android emulators, paired with a throwaway backend
+  on the runner, opens and closes the screen every way (Done, back, reload, background, offline). It found the crash of
+  0.41.0: `dataDetectorTypes="none"` as a string segfaults the New Architecture's prop parser on Android.
