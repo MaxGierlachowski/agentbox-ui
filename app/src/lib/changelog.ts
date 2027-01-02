@@ -16,6 +16,16 @@ export type Release = {
 
 export const RELEASES: Release[] = [
   {
+    version: '0.41.1', date: '2027-01-02',
+    added: [
+      ['Am Handy beginnt alles an derselben Kante wie der Seitentitel: Chats, Eingabefeld, Listen und Karten haben mehr Platz. Die untere Leiste ist höher.', 'On a phone everything starts at the same edge as the page title: chats, the message field, lists and cards have more room. The bottom bar is taller.'],
+      ['Der Titel eines Chats hat am Handy eine eigene Zeile, Agents, Artefakte und Aktionen stehen darunter.', 'On a phone a chat\'s title has a line of its own, with agents, artifacts and actions below it.'],
+    ],
+    fixed: [
+      ['Zwischen einer Nachricht und einer Karte im Chat fehlte am Handy manchmal der Abstand.', 'On a phone the gap between a message and a card in a chat was sometimes missing.'],
+    ],
+  },
+  {
     version: '0.41.0', date: '2027-01-01',
     added: [
       ['Mehr Luft und größere Schrift am Handy: Chats, Karten, Einstellungen und Inbox sind leichter zu lesen. Zeilen und Knöpfe wachsen mit der Schriftgröße des Systems.', 'More room and larger type on a phone: chats, cards, settings and the inbox are easier to read. Rows and buttons grow with the system text size.'],
