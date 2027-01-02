@@ -5,7 +5,7 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
-## Unreleased
+## 0.41.1 – 2027-01-02
 
 - **Phone: one side margin, a roomier bottom bar, the chat title with room.** Chats, the composer, toolbars, lists,
   board cards, the people bar, the Chat tab's and a box chat's messages and the floating buttons start where the page
