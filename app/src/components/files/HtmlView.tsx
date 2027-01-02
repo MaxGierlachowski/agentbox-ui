@@ -30,7 +30,9 @@ export function HtmlView({ source, svg = false }: { source: string; title: strin
       sharedCookiesEnabled={false}
       mixedContentMode="never"
       mediaPlaybackRequiresUserAction
-      dataDetectorTypes="none"
+      // An array: Android hands the prop as it is to the New Architecture's parser, which reads an array and
+      // crashes the app on a string (SIGSEGV on the JS thread). iOS wraps a string itself.
+      dataDetectorTypes={['none']}
       geolocationEnabled={false}
       style={{ flex: 1, backgroundColor: 'white' }} // the page's own canvas, like a browser tab (not app chrome)
     />

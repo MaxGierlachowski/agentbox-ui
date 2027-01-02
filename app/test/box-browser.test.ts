@@ -4,6 +4,7 @@
 // modules/expo-iroh/rust/box-browser-proxy.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readdirSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { BACKGROUND_MS, RENEW_MS, renewing, stateForStatus } from '../src/lib/box-browser-state.ts'
 
@@ -42,4 +43,12 @@ test('Android: plain http to 127.0.0.1 only, everything else https (debug builds
   assert.deepEqual(domains, ['127.0.0.1'])
   assert.match(release, /<domain includeSubdomains="false">127\.0\.0\.1<\/domain>/)
   assert.match(networkSecurityConfig('true'), /<base-config cleartextTrafficPermitted="true" \/>/)
+})
+
+test('no WebView gets dataDetectorTypes as a string: on Android that crashes the app when the WebView mounts', () => {
+  // react-native-webview hands the prop to the New Architecture's parser unchanged on Android, which reads an array.
+  const src = new URL('../src/', import.meta.url)
+  const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f))
+  const bad = files.filter((f) => /dataDetectorTypes=(["']|\{\s*["'`])/.test(readFileSync(new URL(f, src), 'utf8')))
+  assert.deepEqual(bad, [])
 })

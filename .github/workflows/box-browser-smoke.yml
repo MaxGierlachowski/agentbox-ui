@@ -1,0 +1,150 @@
+# The box's browser screen (ADR 0059) in the release APK on Android emulators: it opens, closes and opens again
+# without taking the app down (.github/scripts/box-browser-smoke.sh). The box is a throwaway backend on the runner in
+# iroh mode (its own data dir and identity, gone with the runner); the app pairs with it through the deep link, the
+# screen's proxy reaches it through the app's own iroh client. Needs no secrets (debug-signed release APK).
+name: Box browser smoke test
+
+on:
+  pull_request:
+    paths:
+      - app/src/app/box-browser.tsx
+      - app/src/app/_layout.tsx
+      - app/src/components/setup/BoxBrowser*
+      - app/src/lib/box-browser*
+      - app/src/lib/transport.ts
+      - app/modules/expo-iroh/**
+      - app/plugins/with-loopback-cleartext.js
+      - app/package.json
+      - app/package-lock.json
+      - .github/workflows/box-browser-smoke.yml
+      - .github/scripts/box-browser-smoke.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: box-browser-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AGENTBOX_UI_APP_ID: ${{ vars.AGENTBOX_UI_APP_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.1.12297006" "ndk;28.2.13676358"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/modules/expo-iroh/rust
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Rust toolchain + cargo-ndk
+        working-directory: app/modules/expo-iroh/rust
+        run: cargo install cargo-ndk --locked --version 4.1.2
+      - run: npm ci
+        working-directory: app
+      - name: Build the APK (x86_64, debug-signed release)
+        working-directory: app
+        env:
+          ABIS: x86_64
+          AGENTBOX_UI_ABIS: x86_64
+        run: |
+          npm run iroh:android
+          npx expo prebuild --platform android --clean --no-install
+          (cd android && ./gradlew --no-daemon app:assembleRelease -PreactNativeArchitectures=x86_64)
+          cp "$(ls android/app/build/outputs/apk/release/*x86_64*.apk | head -1)" "$RUNNER_TEMP/app.apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: box-browser-apk
+          path: ${{ runner.temp }}/app.apk
+          retention-days: 3
+
+  emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [34, 36]
+    name: emulator (API ${{ matrix.api-level }})
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: box-browser-apk
+          path: ${{ runner.temp }}/apk
+      - name: A throwaway backend in iroh mode, and a pairing link for the app
+        run: |
+          box="$RUNNER_TEMP/box"
+          mkdir -p "$box/hermes" "$box/data"
+          {
+            echo "HERMES_HOME=$box/hermes"
+            echo "PASEO_HOME=$box/paseo"
+            echo "AGENTBOX_UI_DATA_DIR=$box/data"
+            echo "AGENTBOX_UI_ENV_FILE=$box/.env"
+            echo "AGENTBOX_UI_PORT=8797"
+            echo "AGENTBOX_UI_REMOTE=iroh"
+            echo "AGENTBOX_UI_PASEO=off"
+            echo "AGENTBOX_UI_PUSH=off"
+            echo "AGENTBOX_UI_HERMES_BIN=off"
+            echo "AGENTBOX_UI_UPDATE_CHECK=off"
+            echo "AGENTBOX_UI_PRICES=off"
+          } > "$RUNNER_TEMP/box.env"
+          set -a; . "$RUNNER_TEMP/box.env"; set +a
+          # HOME only for the backend: adb keeps its keys in the real one.
+          HOME="$box" nohup node bin/agentbox-ui.mjs serve > "$RUNNER_TEMP/backend.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/backend.pid"
+          for _ in $(seq 1 60); do
+            node bin/agentbox-ui.mjs status 2>/dev/null | grep -q '"status": "online"' && break
+            sleep 3
+          done
+          node bin/agentbox-ui.mjs status || { tail -50 "$RUNNER_TEMP/backend.log"; exit 1; }
+          link=$(node bin/agentbox-ui.mjs pair | grep -o '[^ ]*#iroh=[^ ]*' | head -1)
+          [ -n "$link" ] || { echo "no pairing link"; tail -50 "$RUNNER_TEMP/backend.log"; exit 1; }
+          echo "::add-mask::$link"
+          echo "PAIR_LINK=$link" >> "$GITHUB_ENV"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: The browser screen on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          BACKEND_PID_FILE: ${{ runner.temp }}/backend.pid
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: set -a && . "$RUNNER_TEMP/box.env" && set +a && .github/scripts/box-browser-smoke.sh "$RUNNER_TEMP/apk/app.apk" "$RUNNER_TEMP/out"
+      - if: always()
+        run: cp "$RUNNER_TEMP/backend.log" "$RUNNER_TEMP/out/" 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: box-browser-smoke-api${{ matrix.api-level }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14

@@ -123,7 +123,9 @@ export function BoxBrowserScreen() {
             allowsInlineMediaPlayback
             mediaPlaybackRequiresUserAction
             geolocationEnabled={false}
-            dataDetectorTypes="none"
+            // An array: Android hands the prop as it is to the New Architecture's parser, which reads an array and
+            // crashes the app on a string (SIGSEGV on the JS thread). iOS wraps a string itself.
+            dataDetectorTypes={['none']}
             mixedContentMode="never"
             keyboardDisplayRequiresUserAction={false}
             hideKeyboardAccessoryView
