@@ -1,4 +1,7 @@
 import { useEffect } from 'react'
+import { usePage } from '@/components/ui/page'
+import { isWebDesktop as D } from '@/lib/web-input'
+import { cn } from '@/lib/utils'
 import { ScrollView, View, useWindowDimensions } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -15,6 +18,8 @@ export default function PluginSettingsScreen() {
   const name = useStore((s) => s.plugins.find((p) => p.id === id)?.name)
   const wide = layoutFor(useWindowDimensions().width) === 'desktop'
   const insets = useSafeAreaInsets()
+  // Touch: the sections on the page's edge (PHONE_EDGE on a phone), under the header's back arrow.
+  const { pad } = usePage()
   usePageAboveHome()
   useEffect(() => {
     if (!wide) return
@@ -24,7 +29,7 @@ export default function PluginSettingsScreen() {
   return (
     <View className="flex-1 bg-background" testID="plugin-settings-screen">
       <ScreenHeader title={name || t('Plugin')} onBack={closeSettings} />
-      <ScrollView contentContainerClassName="mx-auto w-full max-w-content p-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName={cn('mx-auto w-full max-w-content', D ? 'p-4' : 'pt-4')} contentContainerStyle={D ? { paddingBottom: insets.bottom + 24 } : { paddingBottom: insets.bottom + 24, paddingHorizontal: pad }} keyboardShouldPersistTaps="handled">
         <PluginSettingsPage id={id} />
       </ScrollView>
     </View>

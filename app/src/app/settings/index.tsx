@@ -1,4 +1,7 @@
 import { useEffect } from 'react'
+import { usePage } from '@/components/ui/page'
+import { isWebDesktop as D } from '@/lib/web-input'
+import { cn } from '@/lib/utils'
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native'
 import { useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -27,6 +30,8 @@ export default function SettingsScreen() {
   const named = sectionFromUrl(section)
   const sec = named === 'overview' && !wide ? undefined : named // the list is the overview here
   const insets = useSafeAreaInsets()
+  // Touch: the sections on the page's edge (PHONE_EDGE on a phone), under the header's back arrow.
+  const { pad } = usePage()
   usePageAboveHome()
   const plugins = useStore((s) => s.plugins.length)
   const groups = useSettingsSections()
@@ -40,7 +45,7 @@ export default function SettingsScreen() {
   return (
     <View className="flex-1 bg-background" testID={sec ? `settings-screen-${sec}` : 'settings-screen'}>
       <ScreenHeader title={sec ? sectionLabel(sec, bot) : t('Einstellungen')} onBack={closeSettings} />
-      <ScrollView contentContainerClassName="mx-auto w-full max-w-content gap-6 p-4" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerClassName={cn('mx-auto w-full max-w-content gap-6', D ? 'p-4' : 'pt-4')} contentContainerStyle={D ? { paddingBottom: insets.bottom + 24 } : { paddingBottom: insets.bottom + 24, paddingHorizontal: pad }} keyboardShouldPersistTaps="handled">
         {sec ? <SectionContent section={sec} item={item} /> : (
           <View className="gap-6" testID="settings-sections">
             <BoxHead />

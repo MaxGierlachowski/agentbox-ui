@@ -8,6 +8,8 @@ import { useColorScheme } from 'nativewind'
 import { Text } from '@/components/ui/text'
 import { THEME } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+import { usePage } from '@/components/ui/page'
+import { isWebDesktop as D } from '@/lib/web-input'
 
 export type TabColumn = { id: string; label: string; dot: string }
 
@@ -16,9 +18,11 @@ export function ColumnTabs({ columns, counts, pending, page, progress, onPick }:
   const layout = usePresentation()
   const seg = (width + layout.tabGap) / columns.length
   const { colorScheme } = useColorScheme()
+  const { pad } = usePage()
   return (
     // The web UI's segment: a muted pill behind the current column, here following the finger while swiping.
-    <View className="border-b border-border px-2 py-1.5">
+    // Touch: the pills' outer edges on the page's edge (PHONE_EDGE), like the cards below.
+    <View className={cn('border-b border-border py-1.5', D && 'px-2')} style={D ? undefined : { paddingHorizontal: pad }}>
       {/* The pill fills the row of tabs (top 0 to bottom 0), so the bar's padding is the same above and
           below it. Fixed dp did not match on native, where NativeWind's rem is 14 (h-12 = 42 dp). */}
       <View className="flex-row" accessibilityRole="tablist" onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>

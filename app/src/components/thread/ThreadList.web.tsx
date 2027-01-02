@@ -19,6 +19,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type
 import type { ThreadMessage } from '@shared/types'
 import { Spinner } from '@/components/ui/spinner'
 import { SPACE } from '@/lib/type-scale'
+import { useChatPad } from '@/components/ui/page'
 
 // replies: the Chat tab's line under the first message ("3 Antworten", ADR 0022).
 export type Row = { key: string; kind: 'msg'; m: ThreadMessage } | { key: string; kind: 'tools'; ms: ThreadMessage[] } | { key: string; kind: 'stream'; text: string } | { key: string; kind: 'prompts' } | { key: string; kind: 'replies'; n: number }
@@ -44,7 +45,9 @@ function firstVisible(scroller: HTMLElement) {
   return best
 }
 
-export function ThreadList<R extends { key: string; kind: string }>({ ref, rows, renderRow, footer, bottomInset = 0, padX = SPACE.chatPad, older, focusKey }: { ref?: Ref<ThreadListHandle>; rows: R[]; renderRow: (r: R) => ReactElement; footer?: ReactElement; /** Room below the newest row (e.g. for a pill floating above the composer). */ bottomInset?: number; /** Side padding (default: the chat's, SPACE.chatPad). */ padX?: number; older?: OlderPages; /** A row to scroll into view (a search hit). */ focusKey?: string | null }) {
+export function ThreadList<R extends { key: string; kind: string }>({ ref, rows, renderRow, footer, bottomInset = 0, padX: padProp, older, focusKey }: { ref?: Ref<ThreadListHandle>; rows: R[]; renderRow: (r: R) => ReactElement; footer?: ReactElement; /** Room below the newest row (e.g. for a pill floating above the composer). */ bottomInset?: number; /** Side padding (default: the chat's, useChatPad()). */ padX?: number; older?: OlderPages; /** A row to scroll into view (a search hit). */ focusKey?: string | null }) {
+  const chatPad = useChatPad()
+  const padX = padProp ?? chatPad
   const [limit, setLimit] = useState(OPEN_ROWS)
   useEffect(() => {
     if (limit >= rows.length) return

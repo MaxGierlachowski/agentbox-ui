@@ -7,6 +7,20 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **Phone: one side margin, a roomier bottom bar, the chat title with room.** Chats, the composer, toolbars, lists,
+  board cards, the people bar, the Chat tab's and a box chat's messages and the floating buttons start where the page
+  title does (14 dp, also in a phone's browser); tablets keep 20 on both. The bottom bar is 64 dp high, so its icons
+  and the inbox badge no longer touch its top border. An open chat's header has two rows: back and the title over the
+  full width, then the chips and the actions. Between a message and the card above it there is always the same gap (it
+  sometimes went missing on Android).
+- Car mode enlarges the web app. Dictate and review a new chat before sending.
+- Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
+  under Settings → General → Voice. Car mode has a larger Read aloud button.
+- Settings → General → Voice lets you use the transcription service configured in Hermes
+  for every dictation. The device or browser still goes first by default.
+
+## 0.41.0 – 2027-01-01
+
 **Backend changed.** The status of a tool call (running, done, failed) comes from the backend; an older backend sends
 none, and a group of calls then shows only how many there were.
 
@@ -30,11 +44,6 @@ none, and a group of calls then shows only how many there were.
   on a phone is comfortable from agentbox v0.1.0-rc.25 on. Needs the new app build; the web app the box serves keeps its tab.
 - **Fixed (phone app):** a sheet with fields, such as *Mit deinem Konto anmelden*, moves up with the keyboard instead of
   staying behind it, and scrolls when there is little room. Dialogs on a tablet do the same.
-- Car mode enlarges the web app. Dictate and review a new chat before sending.
-- Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
-  under Settings → General → Voice. Car mode has a larger Read aloud button.
-- Settings → General → Voice lets you use the transcription service configured in Hermes
-  for every dictation. The device or browser still goes first by default.
 
 ## 0.40.0 – 2027-01-01
 

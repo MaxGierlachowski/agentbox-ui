@@ -34,10 +34,11 @@ import { PermissionNotice } from './PermissionNotice'
 import { useSlashMenu } from './SlashMenu'
 import type { PermissionKind } from '@/lib/permissions'
 import { shadow } from '@/lib/shadow'
+import { PHONE_EDGE } from '@/components/ui/page'
 import { composerId, draftText, dropComposer, reportComposer, setDraft } from '@/lib/unsent'
 
-/** The composer's own side margin: 16 on a phone, 12 with a mouse (pages line it up with PAGE_PAD by the rest). */
-export const COMPOSER_PAD_X = isWebDesktop ? 12 : 16
+/** The composer's own side margin: a phone's edge (PHONE_EDGE, 14), 12 with a mouse (pages line it up with PAGE_PAD by the rest). */
+export const COMPOSER_PAD_X = isWebDesktop ? 12 : PHONE_EDGE
 
 export type Picked = { uri: string; upload: Upload }
 
@@ -476,7 +477,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   }
   // Phones: one pill like the web UI on touch screens (attach · field · camera / microphone / send).
   return (
-    <View ref={box} className="gap-2 border-t border-border bg-background px-4 py-3">
+    <View ref={box} className="gap-2 border-t border-border bg-background py-3" style={PHONE_PAD}>
       {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
       <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={(p) => setImages((x) => [...x, p].slice(0, 6))} onDenied={() => setBlocked('camera')} />
       {attachChoice}
@@ -505,6 +506,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     </View>
   )
 }
+const PHONE_PAD = { paddingHorizontal: COMPOSER_PAD_X }
 const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
 
 /**

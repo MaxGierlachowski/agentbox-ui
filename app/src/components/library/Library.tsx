@@ -265,7 +265,8 @@ function LibraryRoot() {
         {segment === 'mcps' && <PrivateConnections query={q} />}
       </ScrollView>
       {!wide && (
-        <Button size="lg" className="absolute bottom-4 right-4 rounded-full" style={shadow('lg')} onPress={() => setAddSheet(true)} testID="library-add" accessibilityLabel={t('Hinzufügen')}>
+        // Like "Neuer Chat" on the board: 16 above the bottom bar (this view ends at the bar), on the page edge.
+        <Button size="lg" className={cn('absolute rounded-full', D && 'bottom-4 right-4')} style={[D ? null : { right: page.pad, bottom: 16 }, shadow('lg')]} onPress={() => setAddSheet(true)} testID="library-add" accessibilityLabel={t('Hinzufügen')}>
           <Icon as={Plus} tone="primary-foreground" /><Text>{t('Hinzufügen')}</Text>
         </Button>
       )}

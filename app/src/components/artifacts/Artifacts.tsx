@@ -18,7 +18,7 @@ import { Segmented } from '@/components/ui/segmented'
 import { CARD_RADIUS, CARD_SHELL, CardShell } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty'
 import { Notice } from '@/components/ui/notice'
-import { TabBar, gridColumns, pageFor, usePage } from '@/components/ui/page'
+import { HEADER_ICON, TEXT_BUTTON_X, TabBar, glyphEdge, gridColumns, pageFor, usePage } from '@/components/ui/page'
 import { BottomSheet, SheetItem, SheetTitle, useAfterSheet } from '@/components/ui/bottom-sheet'
 import { Chip } from '@/components/library/parts'
 import { FilePreview } from '@/components/files/FilePreview'
@@ -251,13 +251,14 @@ export function ArtifactsView({ session, embedded, wide, title, onBack, onWide, 
   ) : null
 
   const header = embedded && (
-    <View className="flex-row items-center gap-1 border-b border-border px-2 py-2">
-      {onBack && <Button variant="ghost" size={D ? 'icon-sm' : 'icon'} onPress={onBack} accessibilityLabel={t('Zurück')} testID="artifacts-back"><Icon as={ArrowLeft} size={D ? 16 : 20} /></Button>}
+    // Touch: the back glyph and the text of "Alle Artefakte" on the page edge (like the content below).
+    <View className={cn('flex-row items-center gap-1 border-b border-border py-2', D && 'px-2')} style={D ? undefined : { paddingLeft: glyphEdge(pad), paddingRight: onAll && !onWide ? pad - TEXT_BUTTON_X : glyphEdge(pad) }}>
+      {onBack && <Button variant="ghost" size={D ? 'icon-sm' : 'icon'} style={D ? undefined : HEADER_ICON} onPress={onBack} accessibilityLabel={t('Zurück')} testID="artifacts-back"><Icon as={ArrowLeft} size={D ? 16 : 20} /></Button>}
       <View className="min-w-0 flex-1 px-1">
         <Text className={cn('font-semibold', D ? 'text-sm' : 'text-touch')} numberOfLines={1}>{t('Artefakte')}</Text>
         {!!title && <Text className="text-meta text-muted-foreground" numberOfLines={1}>{title}</Text>}
       </View>
-      {onAll && <Button variant="ghost" size="sm" onPress={onAll} testID="artifacts-all"><Icon as={LayoutGrid} size={14} /><Text>{t('Alle Artefakte')}</Text></Button>}
+      {onAll && <Button variant="ghost" size="sm" style={D ? undefined : { paddingHorizontal: TEXT_BUTTON_X }} onPress={onAll} testID="artifacts-all"><Icon as={LayoutGrid} size={14} /><Text>{t('Alle Artefakte')}</Text></Button>}
       {onWide && (
         <Button variant="ghost" size="icon-sm" onPress={() => onWide(!wide)} accessibilityLabel={wide ? t('Verkleinern') : t('Übersicht')} testID="artifacts-wide" {...({ dataSet: { tip: wide ? t('Verkleinern') : t('Übersicht') } } as object)}>
           <Icon as={wide ? Minimize2 : Maximize2} size={16} />

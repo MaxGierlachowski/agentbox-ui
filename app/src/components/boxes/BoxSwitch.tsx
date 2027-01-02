@@ -4,7 +4,8 @@ import { Settings } from 'lucide-react-native'
 import type { ConnectedBox } from '@shared/boxes'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
-import { usePage } from '@/components/ui/page'
+import { HEADER_ICON, usePage } from '@/components/ui/page'
+import { isWebDesktop as D } from '@/lib/web-input'
 import { Segmented } from '@/components/ui/segmented'
 import { Text } from '@/components/ui/text'
 import { useBoxes } from '@/lib/box-questions'
@@ -28,6 +29,8 @@ export function BoxSwitch() {
 
 const SECTION: string = 'boxes'
 /** Beside the switch while a box's chat is shown: who is in it, and the way to the connection's settings. */
+const GEAR = { ...HEADER_ICON, marginRight: -(HEADER_ICON.width - 16) / 2 }
+
 export function BoxBar({ box }: { box: ConnectedBox }) {
   const { size } = usePage()
   return (
@@ -35,7 +38,8 @@ export function BoxBar({ box }: { box: ConnectedBox }) {
       {size !== 'compact' && <Text className="ml-1 shrink text-xs text-muted-foreground" numberOfLines={1}>{t('Dein Ace und du mit {person} und Ace auf {box}.', { person: box.person ?? '…', box: box.name })}</Text>}
       <View className="flex-1" />
       {isSettingsSection(SECTION) && (
-        <Button variant="ghost" size="icon-sm" onPress={() => showSettings(SECTION, box.id)} accessibilityLabel={t('Einstellungen der Verbindung')} testID="box-settings" {...({ dataSet: { tip: t('Einstellungen der Verbindung') } } as object)}>
+        // Touch: 44 wide, its 16 px glyph on the page edge.
+        <Button variant="ghost" size="icon-sm" style={D ? undefined : GEAR} onPress={() => showSettings(SECTION, box.id)} accessibilityLabel={t('Einstellungen der Verbindung')} testID="box-settings" {...({ dataSet: { tip: t('Einstellungen der Verbindung') } } as object)}>
           <Icon as={Settings} size={16} tone="muted-foreground" />
         </Button>
       )}

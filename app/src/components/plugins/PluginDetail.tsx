@@ -39,6 +39,7 @@ import { isWebDesktop as D } from '@/lib/web-input'
 import { shadow } from '@/lib/shadow'
 import { TechnicalDetails } from './TechnicalDetails'
 import { DetailModeButton } from '@/components/DetailModeButton'
+import { HEADER_ICON, glyphEdge, useEdge, usePage } from '@/components/ui/page'
 
 type Confirm = { title: string; text?: string; details?: string; /** What only people who know the parts need, folded (a bundled plugin's consentNote). */ note?: string; confirmLabel: string; external: boolean }
 type Inputs = Record<string, unknown>
@@ -506,6 +507,11 @@ function Conflicts({ view, list, onResolve }: { view: DetailView; list: Conflict
 
 export function PluginDetail({ plugin, item, embedded = false }: { plugin: string; item: string; embedded?: boolean }) {
   const insets = useSafeAreaInsets()
+  // A screen of its own on touch: the header's glyphs and the content on the page edge (numbers, see PHONE_EDGE).
+  const own = !embedded && !D
+  const edge = useEdge(own)
+  const { pad } = usePage()
+  const icon = own ? HEADER_ICON : undefined
   const info = useStore((s) => s.plugins.find((p) => p.id === plugin))
   const { view, error, loading, reload, setView } = usePluginView<DetailView>(plugin, detailPath(plugin, item))
   // Unsent edits per item (lib/item-edits): a new revision, another item and back, a collapse keep them.
@@ -564,16 +570,16 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
   return (
     <View className="flex-1 bg-background" testID="plugin-detail" {...({ dataSet: chat ? { itemChat: chat.sessionId ? 'open' : 'empty' } : {} } as object)}>
       <View className={cn('border-b border-border', !embedded && 'pb-1')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
-        <View className={cn('flex-row gap-1', embedded ? 'items-start px-2 py-2' : 'items-center px-1')}>
-          {!embedded && <Button variant="ghost" size="icon" onPress={closePluginItem} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
+        <View className={cn('flex-row gap-1', embedded ? 'items-start px-2 py-2' : own ? 'items-center' : 'items-center px-1')} style={own ? { paddingHorizontal: glyphEdge(pad) } : undefined}>
+          {!embedded && <Button variant="ghost" size="icon" style={icon} onPress={closePluginItem} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
           <View className={cn('min-w-0 flex-1', embedded ? 'gap-0.5 pl-2 pt-1' : 'gap-0')}>
             <Text className={cn('font-semibold', embedded ? 'text-touch leading-5' : 'text-title')} numberOfLines={2} selectable>{view?.title || info?.name || plugin}</Text>
             {!!view?.subtitle && <Text className="text-xs text-muted-foreground" numberOfLines={1}>{view.subtitle}</Text>}
           </View>
-          <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={reload} accessibilityLabel={t('Neu laden')}><Icon as={RefreshCw} size={embedded ? 16 : 20} /></Button>
+          <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} style={icon} onPress={reload} accessibilityLabel={t('Neu laden')}><Icon as={RefreshCw} size={embedded ? 16 : 20} /></Button>
           {targets.length > 0 && (
             <View ref={moveButton} collapsable={false}>
-              <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={moveMenu} accessibilityLabel={t('Verschieben nach')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
+              <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} style={icon} onPress={moveMenu} accessibilityLabel={t('Verschieben nach')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
             </View>
           )}
           {embedded && <DetailModeButton />}
@@ -581,7 +587,7 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
         </View>
         {/* The item's quick actions (ADR 0046): under the title, reachable however the context area is folded. */}
         {!!quick?.buttons.length && (
-          <View className={cn('flex-row flex-wrap gap-2', embedded ? 'px-4 pb-2.5' : 'px-3 pb-2 pt-1')} testID="item-quick">
+          <View className={cn('flex-row flex-wrap gap-2', embedded ? 'px-4 pb-2.5' : own ? 'pb-2 pt-1' : 'px-3 pb-2 pt-1')} style={edge} testID="item-quick">
             {quick.buttons.map((b) => <ActionButton key={b.action} b={b} busy={busy} onRun={(x) => run(x)} small />)}
           </View>
         )}
@@ -603,7 +609,7 @@ export function PluginDetail({ plugin, item, embedded = false }: { plugin: strin
           sections={(after) => sectionsOf(view.sections.filter((x) => x !== quick && x.type !== 'chat'), after)}
         />
       ) : (
-        <ScrollView contentContainerClassName="gap-5 p-4" contentContainerStyle={{ paddingBottom: (embedded ? 0 : insets.bottom) + 32 }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerClassName={cn('gap-5', own ? 'py-4' : 'p-4')} contentContainerStyle={{ ...edge, paddingBottom: (embedded ? 0 : insets.bottom) + 32 }} keyboardShouldPersistTaps="handled">
           {columnRow}
           {!!error && <Text className="text-xs text-destructive">{error}</Text>}
           <Conflicts view={view} list={conflicts} onResolve={onResolve} />
@@ -634,6 +640,9 @@ function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, relo
   head: ReactNode; sections: (after: (s: DetailSection) => ReactNode) => ReactNode
 }) {
   const insets = useSafeAreaInsets()
+  const own = !embedded && !D
+  const edge = useEdge(own)
+  const x = own ? '' : 'px-4'
   const ckey = `item:${plugin}:${item}`
   const sid = chat.sessionId || null
   const running = useStore((s) => (sid ? !!sessionOf(s, sid)?.running : false))
@@ -685,7 +694,7 @@ function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, relo
   )
   const previous = chat.previous && (
     <Pressable onPress={() => showThread(chat.previous!.sessionId)} accessibilityRole="link" testID="item-chat-previous"
-      className={cn('flex-row items-center gap-1.5 self-start rounded-md px-4 web:hover:bg-muted', D ? 'py-1' : 'min-h-11 py-2')}>
+      style={edge} className={cn('flex-row items-center gap-1.5 self-start rounded-md web:hover:bg-muted', x, D ? 'py-1' : 'min-h-11 py-2')}>
       <Icon as={History} size={13} tone="muted-foreground" />
       <Text className="text-xs text-muted-foreground">{chat.previous.label}</Text>
     </Pressable>
@@ -696,25 +705,25 @@ function ItemChatLayout({ plugin, item, view, chat, embedded, inputs, busy, relo
   return (
     <View className="min-h-0 flex-1" onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
       <Pressable onPress={() => { haptic('select'); setOpen(!open) }} accessibilityRole="button" accessibilityState={{ expanded: shown }} aria-expanded={shown} accessibilityLabel={shown ? t('Details einklappen') : t('Details ausklappen')} testID="item-context-toggle"
-        className={cn('flex-row items-center gap-2 border-b border-border px-4 web:hover:bg-muted/50', D ? 'py-2' : 'min-h-11 py-2.5')}>
+        style={edge} className={cn('flex-row items-center gap-2 border-b border-border web:hover:bg-muted/50', x, D ? 'py-2' : 'min-h-11 py-2.5')}>
         <Icon as={shown ? ChevronDown : ChevronRight} size={16} tone="muted-foreground" />
         <Text className={cn('flex-1 text-muted-foreground', D ? 'text-xs' : 'text-sm')} numberOfLines={1} testID="item-context-summary">{summary}</Text>
       </Pressable>
       {shown && (
-        <ScrollView style={limit} className={cn(!sid ? 'flex-1' : 'shrink-0 border-b-2 border-border')} contentContainerClassName="gap-5 p-4" keyboardShouldPersistTaps="handled" testID="item-context">
+        <ScrollView style={limit} className={cn(!sid ? 'flex-1' : 'shrink-0 border-b-2 border-border')} contentContainerClassName={cn('gap-5', own ? 'py-4' : 'p-4')} contentContainerStyle={edge} keyboardShouldPersistTaps="handled" testID="item-context">
           {head}
           {sections((s) => ('id' in s && s.id && go?.after === s.id ? goButton : null))}
           {!!go && !view.sections.some((s) => 'id' in s && s.id === go.after) && goButton}
         </ScrollView>
       )}
-      {!shown && !!go && !sid && <View className="border-b border-border px-4 py-2">{goButton}</View>}
+      {!shown && !!go && !sid && <View className={cn('border-b border-border py-2', x)} style={edge}>{goButton}</View>}
       {sid ? (
         <View className="min-h-0 flex-1 overflow-hidden">
           <ThreadPane sessionId={sid} embedded={embedded} bare onSend={(m) => send(m)} composerKey={ckey} composerNonce={nonce} placeholder={chat.placeholder} composerFooter={previous} />
         </View>
       ) : (
         <View className={cn(!shown && 'flex-1', 'border-t border-border')} testID="item-chat-empty">
-          <View className={cn('px-4', shown ? 'pt-2' : 'flex-1 items-center justify-center')}>
+          <View className={cn(x, shown ? 'pt-2' : 'flex-1 items-center justify-center')} style={edge}>
             <Text className={cn('text-muted-foreground', D ? 'text-xs' : 'text-sm', !shown && 'text-center')} testID="item-chat-hint">{chat.hint || t('Schreib Ace zu diesem Eintrag.')}</Text>
           </View>
           {previous}

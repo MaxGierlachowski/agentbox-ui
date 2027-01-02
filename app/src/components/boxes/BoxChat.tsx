@@ -10,7 +10,7 @@ import { Watching } from '@/components/people/Watching'
 import { ThreadList, type OlderPages, type ThreadListHandle } from '@/components/thread/ThreadList'
 import { EmptyState } from '@/components/ui/empty'
 import { Icon } from '@/components/ui/icon'
-import { MEASURE, usePage } from '@/components/ui/page'
+import { MEASURE, ROW_BLEED, ROW_X, usePage } from '@/components/ui/page'
 import { Text } from '@/components/ui/text'
 import { askBox, isLocal, loadChat, loadOlder } from '@/lib/box-actions'
 import { chatOf, useBoxes } from '@/lib/box-questions'
@@ -33,7 +33,8 @@ const QuestionRow = memo(function QuestionRow({ q, box, open }: { q: BoxQuestion
   return (
     <Pressable
       onPress={() => showQuestion(box.id, q.id)} disabled={isLocal(q.id)} accessibilityRole="button" testID={`question-${q.id}`}
-      className={cn('w-full flex-row gap-3 rounded-lg border border-transparent px-2 py-2 web:transition-colors', open ? 'border-border bg-muted' : 'active:bg-muted web:hover:bg-muted/50')}
+      style={ROW_X}
+      className={cn('w-full flex-row gap-3 rounded-lg border border-transparent py-2 web:transition-colors', D && 'px-2', open ? 'border-border bg-muted' : 'active:bg-muted web:hover:bg-muted/50')}
     >
       <Face from={from} size={D ? 32 : 28} />
       <View className="min-w-0 flex-1 gap-1" style={{ maxWidth: MEASURE }}>
@@ -56,7 +57,7 @@ const QuestionRow = memo(function QuestionRow({ q, box, open }: { q: BoxQuestion
 /** Above the field: why a question waits or does not get through. */
 function Hint({ text }: { text: string }) {
   return (
-    <View className="flex-row items-center gap-2 px-4 pt-2" role="status" testID="box-hint">
+    <View className={cn('flex-row items-center gap-2 pt-2', D && 'px-4')} style={D ? undefined : { paddingHorizontal: COMPOSER_PAD_X }} role="status" testID="box-hint">
       <Icon as={WifiOff} size={14} tone="muted-foreground" />
       <Text className="min-w-0 flex-1 text-xs text-muted-foreground">{text}</Text>
     </View>
@@ -64,7 +65,7 @@ function Hint({ text }: { text: string }) {
 }
 /** In place of the field. */
 export function Closed({ children }: { children: string }) {
-  return <Text className="px-4 py-4 text-center text-sm text-muted-foreground" testID="box-closed">{children}</Text>
+  return <Text className={cn('py-4 text-center text-sm text-muted-foreground', D && 'px-4')} style={D ? undefined : { paddingHorizontal: COMPOSER_PAD_X }} testID="box-closed">{children}</Text>
 }
 
 export function BoxChat({ box }: { box: ConnectedBox }) {
@@ -87,7 +88,7 @@ export function BoxChat({ box }: { box: ConnectedBox }) {
     <KeyboardAvoider className="flex-1" enabled={!D} onShow={() => list.current?.scrollToNewest()}>
       <View className="min-h-0 flex-1" testID="box-chat">
         {loading ? null : rows.length || !page
-          ? <ThreadList ref={list} rows={rows} padX={pad} older={older} renderRow={({ q }) => <QuestionRow q={q} box={box} open={openId === q.id} />} />
+          ? <ThreadList ref={list} rows={rows} padX={pad - ROW_BLEED} older={older} renderRow={({ q }) => <QuestionRow q={q} box={box} open={openId === q.id} />} />
           : <EmptyState icon={MessagesSquare} title={t('Noch keine Fragen')} text={t('Wenn Ace etwas von {box} braucht, erscheint seine Frage hier. Du kannst auch selbst fragen.', { box: box.name })} testID="box-empty" />}
       </View>
       <View className="bg-background" style={{ paddingHorizontal: Math.max(0, pad - COMPOSER_PAD_X) }}>

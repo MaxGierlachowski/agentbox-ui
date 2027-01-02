@@ -15,7 +15,7 @@ import { Text } from '@/components/ui/text'
 import { AceWaiting } from '@/components/ace/AceWaiting'
 import { Button } from '@/components/ui/button'
 import { Icon } from '@/components/ui/icon'
-import { TabArea, TabPage, usePage } from '@/components/ui/page'
+import { BAR_TOP, BOTTOM_BAR, HEADER_ICON, PAGE_PAD, TabArea, TabPage, glyphEdge, usePage } from '@/components/ui/page'
 import { ArtifactsTab } from '@/components/artifacts/Artifacts'
 import { SetupCards } from '@/components/setup/SetupCards'
 import { SessionCard } from '@/components/SessionCard'
@@ -46,6 +46,7 @@ import { Tour } from '@/components/Tour'
 import { tourTarget } from '@/lib/tour'
 import { BoardBar, BoardColumns, cardMenu } from '@/components/desktop/BoardColumns'
 import { cn } from '@/lib/utils'
+import { isWebDesktop as D } from '@/lib/web-input'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { perfStart } from '@/lib/perf'
@@ -65,9 +66,11 @@ function Header() {
   // The tablet's board has the switcher in its own bar (BoardBar).
   const phone = layoutFor(useWindowDimensions().width) === 'phone'
   const places = useStore((s) => !!s.places) && phone
+  // Touch: the title on the page's edge (PHONE_EDGE on a phone, the tablet's 20), the last button's glyph too.
+  const { pad } = usePage()
   return (
-    <View className="flex-row items-center gap-1 border-b border-border bg-background px-2 pb-1" style={{ paddingTop: insets.top + 4 }}>
-      <View className="min-w-0 flex-1 flex-row items-center gap-2 overflow-hidden pl-2">
+    <View className={cn('flex-row items-center gap-1 border-b border-border bg-background pb-1', D && 'px-2')} style={D ? { paddingTop: insets.top + 4 } : { paddingTop: insets.top + 4, paddingLeft: pad, paddingRight: glyphEdge(pad) }}>
+      <View className={cn('min-w-0 flex-1 flex-row items-center gap-2 overflow-hidden', D && 'pl-2')}>
         {/* The web UI's brand: logo tile + name; the inbox and plugin tabs show their own title. */}
         {tab !== 'board'
           ? <Text className="text-title font-semibold" numberOfLines={1}>{tab === 'inbox' ? 'Inbox' : tabs.find((x) => x.id === tab)?.label || 'Plugin'}</Text>
@@ -88,8 +91,8 @@ function Header() {
       {tab === 'board' && (snoozed > 0 || showSnoozed) && <SnoozedFilter count={snoozed} compact />}
       {/* …and for archived cards (ADR 0028), the same way. */}
       {tab === 'board' && (archived > 0 || showArchived) && <ArchivedFilter count={archived} compact />}
-      <Button variant="ghost" size="icon" onPress={showSearch} accessibilityLabel={t('Suche')}><Icon as={Search} /></Button>
-      <Button variant="ghost" size="icon" onPress={() => showSettings()} accessibilityLabel={t('Einstellungen')} testID="header-settings" ref={tourTarget('header-settings')}><Icon as={Settings} /></Button>
+      <Button variant="ghost" size="icon" style={D ? undefined : HEADER_ICON} onPress={showSearch} accessibilityLabel={t('Suche')}><Icon as={Search} /></Button>
+      <Button variant="ghost" size="icon" style={D ? undefined : HEADER_ICON} onPress={() => showSettings()} accessibilityLabel={t('Einstellungen')} testID="header-settings" ref={tourTarget('header-settings')}><Icon as={Settings} /></Button>
     </View>
   )
 }
@@ -108,10 +111,9 @@ const ColumnPage = memo(function ColumnPage({ list, done, setup, selected }: { s
       data={list}
       keyExtractor={sessionKey}
       contentContainerStyle={COLUMN_CONTENT}
-      ItemSeparatorComponent={Gap}
       extraData={selected}
       renderItem={renderCard}
-      ListHeaderComponent={done ? <DoneHeader list={list} /> : setup?.length ? <SetupCards ids={setup} className={list.length ? 'px-4 pb-2.5' : 'px-4'} /> : undefined}
+      ListHeaderComponent={done ? <DoneHeader list={list} /> : setup?.length ? <View style={EDGE}><SetupCards ids={setup} className={list.length ? 'pb-2.5' : undefined} /></View> : undefined}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadSessions(); setRefreshing(false) }} />}
       onScroll={onColumnScroll}
       scrollEventThrottle={100}
@@ -120,22 +122,28 @@ const ColumnPage = memo(function ColumnPage({ list, done, setup, selected }: { s
     />
   )
 })
-const Gap = () => <View className="h-2.5" />
 // Stable list props (FlashList v2 re-renders its rows when they change) and a memo'd row: a card renders
-// again only when its session does (docs/performance.md).
-const COLUMN_CONTENT = { paddingTop: 12, paddingBottom: 144 }
+// again only when its session or selection changes. Each row carries the gap below it (pb-2.5)
+// instead of FlashList's ItemSeparatorComponent, which hangs on the neighbour and is not in the row's first
+// measured height; the end padding gives that gap back.
+const COLUMN_CONTENT = { paddingTop: 12, paddingBottom: 134 }
+// The phone board is always compact: its cards on the page's edge (PHONE_EDGE on touch).
+const EDGE = { paddingHorizontal: PAGE_PAD.compact }
 const sessionKey = (s: Session) => s.id
-const ColumnCard = memo(function ColumnCard({ s }: { s: Session }) {
-  const open = useCallback(() => showThread(s.id), [s.id])
-  const actions = useCallback(() => { prefetchThread(s.id); openItemActions(s) }, [s])
-  return <View className="px-4"><SessionCard s={s} onPress={open} onLongPress={actions} onMenu={(left, top) => cardMenu(s, { x: left, y: top })} /></View>
+const ColumnCard = memo(function ColumnCard({ session, selected }: { session: Session; selected: boolean }) {
+  const open = useCallback(() => showThread(session.id), [session.id])
+  const actions = useCallback(() => { prefetchThread(session.id); openItemActions(session) }, [session])
+  return <View className={selected ? 'rounded-xl border border-primary' : undefined} style={EDGE}><SessionCard s={session} onPress={open} onLongPress={actions} onMenu={(left, top) => cardMenu(session, { x: left, y: top })} /></View>
 })
 const renderCard = ({ item, extraData }: { item: Session; extraData?: string }) =>
-  extraData === item.id ? <View className="rounded-xl border border-primary"><ColumnCard s={item} /></View> : <ColumnCard s={item} />
+  <View className="pb-2.5"><ColumnCard session={item} selected={extraData === item.id} /></View>
 function DoneHeader({ list }: { list: Session[] }) {
   const cards = archivable(list)
   if (!cards.length) return null
-  return <View className="-mt-1 mb-1 flex-row justify-end px-2"><ArchiveAllButton cards={cards} /></View>
+  // The button's text ends on the cards' edge: -mr-3 takes back its own padding (both in rem, so on every platform).
+  return D
+    ? <View className="-mt-1 mb-1 flex-row justify-end px-2"><ArchiveAllButton cards={cards} /></View>
+    : <View className="-mt-1 mb-1 flex-row justify-end" style={EDGE}><ArchiveAllButton cards={cards} className="-mr-3" /></View>
 }
 
 /** Tablet / narrow window: two columns side by side, the others a snap-scroll away. */
@@ -204,10 +212,11 @@ const Board = memo(function Board({ selected }: { selected?: string }) {
   )
 })
 
+const BAR_ITEM = { height: BOTTOM_BAR }
 /** One tab of the bottom bar: icon over label, tinted while selected; the inbox carries its badge. */
 function BarItem({ id, icon, label, selected, badge, onPress }: { id: string; icon: TabDef['icon']; label: string; selected: boolean; badge?: number; onPress: () => void }) {
   return (
-    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => { haptic('select'); onPress() }} className="h-14 flex-1 items-center justify-center gap-0.5" accessibilityRole="tab" aria-selected={selected} accessibilityLabel={label}>
+    <Pressable ref={tourTarget(`tab-${id}`)} testID={`tab-${id}`} onPress={() => { haptic('select'); onPress() }} className="flex-1 items-center justify-center gap-0.5" style={BAR_ITEM} accessibilityRole="tab" aria-selected={selected} accessibilityLabel={label}>
       <View>
         <Icon as={icon} size={22} tone={selected ? 'primary' : 'muted-foreground'} />
         {!!badge && badge > 0 && (
@@ -295,6 +304,9 @@ export default function Home() {
   const updateBanner = useUpdateBannerSpace()
   const create = useCan('cards.create')
   const layout = layoutFor(useWindowDimensions().width)
+  // "New chat" on the page's edge (PHONE_EDGE on a phone), 16 above the bottom bar.
+  const { pad } = usePage()
+  const fabRight = D ? 16 : pad
   if (auth === 'unknown') return <View className="flex-1 bg-background" />
   if (auth === 'unpaired') return <Redirect href={(demoArgHref() ?? '/signin') as Href} />
   // With a cached board the app shows it at once, also while connecting or offline.
@@ -339,7 +351,7 @@ export default function Home() {
         <AceWaiting label={t('Verbinde mit deiner Agentbox …')} />
       ) : <Offline />}
       {!car && content && create && tab === 'board' && (
-        <Button size="lg" className="absolute right-4 rounded-full" style={[{ bottom: insets.bottom + 72 + updateBanner }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
+        <Button size="lg" className="absolute rounded-full" style={[{ right: fabRight, bottom: insets.bottom + BAR_TOP + 16 + updateBanner }, shadow('lg')]} onPress={showNewChat} ref={tourTarget('new-chat')}>
           <Icon as={Plus} tone="primary-foreground" /><Text>{t('Neuer Chat')}</Text>
         </Button>
       )}
