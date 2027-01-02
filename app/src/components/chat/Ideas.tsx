@@ -10,6 +10,7 @@ import { ideasFor, type Idea } from '@/lib/first-tasks'
 import { t } from '@/lib/i18n'
 import { useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { useEdge } from '@/components/ui/page'
 
 /**
  * `text`: what the message says. An own text is never replaced, another idea is.
@@ -18,6 +19,8 @@ import { cn } from '@/lib/utils'
 export function Ideas({ text, onPick, row }: { text: string; onPick: (idea: Idea) => void; row?: boolean }) {
   const onBox = useStore((s) => s.backend?.install === 'agentbox')
   const places = useStore((s) => s.places)
+  // The row (the phone's new chat) on the page edge; with a mouse px-4.
+  const edge = useEdge(row)
   const [general, setGeneral] = useState<string[]>([])
   useEffect(() => {
     if (!onBox) return
@@ -37,9 +40,9 @@ export function Ideas({ text, onPick, row }: { text: string; onPick: (idea: Idea
   ))
   return (
     <View className={cn('gap-1.5', row && 'pb-3', own && 'opacity-50')} testID="ideas">
-      <Text className={cn('text-xs font-medium text-muted-foreground', row ? 'px-4' : 'px-1')}>{title}</Text>
+      <Text className={cn('text-xs font-medium text-muted-foreground', row ? (edge ? '' : 'px-4') : 'px-1')} style={edge}>{title}</Text>
       {row
-        ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" className="grow-0" contentContainerClassName="gap-2 px-4">{cards}</ScrollView>
+        ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" className="grow-0" contentContainerClassName={cn('gap-2', !edge && 'px-4')} contentContainerStyle={edge}>{cards}</ScrollView>
         : cards}
     </View>
   )

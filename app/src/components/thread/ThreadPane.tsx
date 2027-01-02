@@ -20,7 +20,7 @@ import { ToolGroup } from './ToolGroup'
 import { toolRuns } from '@/lib/tool-group'
 import { Markdown } from '@/components/Markdown'
 import { PendingPrompt } from '@/components/PendingPrompt'
-import { Composer } from '@/components/Composer'
+import { Composer, COMPOSER_PAD_X } from '@/components/Composer'
 import { Spinner } from '@/components/ui/spinner'
 import { Lightbox } from '@/components/Lightbox'
 import { FilePreview } from '@/components/files/FilePreview'
@@ -40,6 +40,7 @@ import { ArtifactsButton } from '@/components/artifacts/Artifacts'
 import { openMenu } from '@/lib/menu'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
+import { HEADER_BUTTON, HEADER_ICON, glyphEdge, useChatPad } from '@/components/ui/page'
 import { atTime, clock, t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { LabelButton } from '@/components/places/Places'
@@ -230,71 +231,115 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
   const agents = session?.agents?.length || 0
   const agentsRunning = session?.agents?.filter((a) => agentBusy(a.state) && a.rel !== 'watches').length || 0
   const agentsWaiting = session?.agents?.filter((a) => a.state === 'needs-attention').length || 0
+  // The header's parts: one row beside the board (embedded), two rows on a screen of its own.
+  const edge = useChatPad(embedded)
+  const local = !session || session.id.startsWith('local:')
+  const title = quick ? (
+    // Chat tab: "Thread" and where it belongs (Chat · profile), Hermes' title of the session below.
+    <View className={cn('min-w-0 gap-0.5', twoRows ? 'w-full' : 'flex-1', embedded ? 'pl-2 pt-1' : 'pl-1')}>
+      <View className="flex-row items-center gap-2">
+        {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} />}
+        <Text className={cn('font-semibold', embedded ? 'text-touch' : 'text-title')}>{t('Thread')}</Text>
+        <Icon as={MessagesSquare} size={12} tone="muted-foreground" />
+        <Text className="shrink text-xs text-muted-foreground" numberOfLines={1}>{t('Chat')}{profile ? ` · ${profile.label}` : ''}</Text>
+      </View>
+      {!!session?.title && <Text className={cn('text-xs text-muted-foreground', embedded && 'pl-4')} numberOfLines={1} selectable>{session.title}</Text>}
+    </View>
+  ) : embedded ? (
+    // Desktop split: the web UI's thread header (title on up to two lines, source · created below; the id is in the card's menu).
+    <View className={cn('min-w-0 gap-0.5 pl-2 pt-1', twoRows ? 'w-full' : 'flex-1')}>
+      <View className="flex-row items-start gap-2">
+        {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} className="mt-[6px]" />}
+        <Text className="flex-1 text-touch font-semibold leading-5" numberOfLines={2} selectable>{session?.title || t('Ohne Titel')}</Text>
+      </View>
+      {session && (
+        <View className="flex-row items-center gap-2 pl-4">
+          <View className="flex-row items-center gap-1"><Icon as={sourceIcon(session.source)} size={12} tone="muted-foreground" /><Text className="text-xs text-muted-foreground">{chatSourceLabel(session.source)}</Text></View>
+          <Text className="text-xs tabular-nums text-muted-foreground">{clock(session.createdAt)}</Text>
+        </View>
+      )}
+      {session && <PeopleLine s={session} />}
+    </View>
+  ) : (
+    <View className="min-w-0 flex-1 flex-row items-center gap-2 pl-1">
+      {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} />}
+      <Text className="min-w-0 flex-1 text-touch font-semibold leading-[22px]" numberOfLines={2} maxFontSizeMultiplier={1.3} testID="thread-title">{session?.title || t('Ohne Titel')}</Text>
+    </View>
+  )
+  // On a screen of its own the limit's icon starts on the edge (-ml-1.5 takes back the chip's own px-1.5).
+  const limitChip = session?.limit && <View className={embedded ? 'h-8 justify-center' : 'min-w-0 shrink -ml-1.5 overflow-hidden'}><LimitHeaderChip limit={session.limit} /></View>
+  const agentsChip = agents > 0 && <View className={embedded ? 'h-8 justify-center' : 'shrink-0'}><AgentsButton count={agents} running={agentsRunning} waiting={agentsWaiting} desktop={embedded} onPress={() => showAgents(sessionId)} /></View>
+  // The chat's artifacts (ADR 0044): the files it delivered, from the card's count; hidden at 0.
+  const artifactsChip = (session?.artifacts || 0) > 0 && <View className={embedded ? 'h-8 justify-center' : 'shrink-0'}><ArtifactsButton count={session!.artifacts!} desktop={embedded} onPress={() => showArtifacts(sessionId)} /></View>
+  const iconButton = embedded ? undefined : HEADER_ICON
+  // Archive (Chat tab ADR 0026, board ADR 0028); drafts are deleted, not archived.
+  const archiveButton = session && rights.change && !local && !session.draft && (
+    <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} style={iconButton} onPress={() => archiveCard(sessionId, !archived)} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')} testID="thread-archive" {...({ dataSet: { tip: archived ? t('Wiederherstellen') : t('Archivieren') } } as object)}>
+      <Icon as={archived ? ArchiveRestore : Archive} size={embedded ? 16 : 20} />
+    </Button>
+  )
+  const snoozeButton_ = session && rights.change && !local && (
+    <View ref={snoozeButton} collapsable={false}>
+      <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} style={iconButton} onPress={snoozeMenu} accessibilityLabel={t('Snoozen')} testID="thread-snooze" {...({ dataSet: { tip: session.snoozedUntil ? t('Gesnoozt bis {when}', { when: atTime(session.snoozedUntil) }) : t('Snoozen') } } as object)}>
+        <Icon as={AlarmClock} size={embedded ? 16 : 20} tone={session.snoozedUntil ? 'primary' : 'foreground'} />
+      </Button>
+    </View>
+  )
+  // The card's label (ADR 0038): board chats only, not drafts' local placeholders.
+  const labelShown = !quick && !!session && rights.change && !local
+  const labelButton = labelShown && <LabelButton sessionId={sessionId} labelId={session!.label} embedded={embedded} />
+  const columnButton_ = !quick && rights.change && (
+    <View ref={columnButton} collapsable={false}>
+      <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} style={iconButton} onPress={columnMenu} accessibilityLabel={t('Spalte')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
+    </View>
+  )
+  const composerInset = embedded || D ? undefined : { paddingHorizontal: Math.max(0, edge - COMPOSER_PAD_X) }
+  const chipsShown = !!session?.limit || agents > 0 || (session?.artifacts || 0) > 0
+  const actionsShown = !!archiveButton || !!snoozeButton_ || labelShown || !!columnButton_
   return (
     <View className="flex-1 bg-background" testID={bare ? 'item-chat-thread' : undefined}>
-      {!bare && <View className={cn('flex-row gap-1 border-b border-border', embedded ? 'items-start px-2 py-2' : 'items-center px-1 pb-1', twoRows && 'flex-wrap items-center')} style={embedded ? undefined : { paddingTop: insets.top + 2 }}>
-        {!embedded && <Button variant="ghost" size="icon" onPress={closeThread} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
-        {quick ? (
-          // Chat tab: "Thread" and where it belongs (Chat · profile), Hermes' title of the session below.
-          <View className={cn('min-w-0 gap-0.5', twoRows ? 'w-full' : 'flex-1', embedded ? 'pl-2 pt-1' : 'pl-1')}>
-            <View className="flex-row items-center gap-2">
-              {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} />}
-              <Text className={cn('font-semibold', embedded ? 'text-touch' : 'text-title')}>{t('Thread')}</Text>
-              <Icon as={MessagesSquare} size={12} tone="muted-foreground" />
-              <Text className="text-xs text-muted-foreground">{t('Chat')}{profile ? ` · ${profile.label}` : ''}</Text>
-            </View>
-            {!!session?.title && <Text className={cn('text-xs text-muted-foreground', embedded && 'pl-4')} numberOfLines={1} selectable>{session.title}</Text>}
+      {!bare && (embedded ? (
+        <View className={cn('flex-row gap-1 border-b border-border items-start px-2 py-2', twoRows && 'flex-wrap items-center')}>
+          {title}
+          {limitChip}
+          {agentsChip}
+          {artifactsChip}
+          {archiveButton}
+          {snoozeButton_}
+          {labelButton}
+          {!botName && session && !session.id.startsWith('local:') && <PeopleButton s={session} />}
+          {columnButton_}
+          {twoRows && <View className="flex-1" />}
+          <DetailModeButton />
+          <Button variant="ghost" size="icon-sm" onPress={closeThread} accessibilityLabel={`${t('Schließen')}`} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>
+        </View>
+      ) : (
+        // A screen of its own (phone, tablet): back and title on the first row, the title with the whole width;
+        // chips left and the actions right on a second one, only when there is something in it. The back arrow's
+        // and the last action's glyphs and the chips' edge sit on the page's edge (PHONE_EDGE on a phone).
+        <View className="border-b border-border" style={{ paddingTop: insets.top + 2 }} testID="thread-header">
+          <View className="flex-row items-center gap-1" style={{ paddingLeft: glyphEdge(edge), paddingRight: edge, minHeight: HEADER_BUTTON }}>
+            <Button variant="ghost" size="icon" style={HEADER_ICON} onPress={closeThread} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>
+            {title}
           </View>
-        ) : embedded ? (
-          // Desktop split: the web UI's thread header (title on up to two lines, source · created below; the id is in the card's menu).
-          <View className={cn('min-w-0 gap-0.5 pl-2 pt-1', twoRows ? 'w-full' : 'flex-1')}>
-            <View className="flex-row items-start gap-2">
-              {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} className="mt-[6px]" />}
-              <Text className="flex-1 text-touch font-semibold leading-5" numberOfLines={2} selectable>{session?.title || t('Ohne Titel')}</Text>
-            </View>
-            {session && (
-              <View className="flex-row items-center gap-2 pl-4">
-                <View className="flex-row items-center gap-1"><Icon as={sourceIcon(session.source)} size={12} tone="muted-foreground" /><Text className="text-xs text-muted-foreground">{chatSourceLabel(session.source)}</Text></View>
-                <Text className="text-xs tabular-nums text-muted-foreground">{clock(session.createdAt)}</Text>
+          {(chipsShown || actionsShown) && (
+            <View className="flex-row items-center gap-2" style={{ paddingLeft: edge, paddingRight: actionsShown ? glyphEdge(edge) : edge, minHeight: HEADER_BUTTON }} testID="thread-header-bar">
+              {/* One line: the limit's time gives way first (its banner above the composer has it in full). */}
+              <View className="min-w-0 flex-1 flex-row items-center gap-2 overflow-hidden py-1">
+                {limitChip}
+                {agentsChip}
+                {artifactsChip}
               </View>
-            )}
-            {session && <PeopleLine s={session} />}
-          </View>
-        ) : (
-          <View className="min-w-0 flex-1 flex-row items-center gap-2">
-            {session && <StatusDot column={session.column} running={session.running} pending={!!session.pending?.length} />}
-            <Text className="min-w-0 flex-1 text-touch font-semibold leading-[22px]" numberOfLines={2} maxFontSizeMultiplier={1.3}>{session?.title || t('Ohne Titel')}</Text>
-          </View>
-        )}
-        {session?.limit && <View className={embedded ? 'h-8 justify-center' : undefined}><LimitHeaderChip limit={session.limit} /></View>}
-        {agents > 0 && <View className={embedded ? 'h-8 justify-center' : 'pr-1'}><AgentsButton count={agents} running={agentsRunning} waiting={agentsWaiting} desktop={embedded} onPress={() => showAgents(sessionId)} /></View>}
-        {/* The chat's artifacts (ADR 0044): the files it delivered, from the card's count; hidden at 0. */}
-        {(session?.artifacts || 0) > 0 && <View className={embedded ? 'h-8 justify-center' : 'pr-1'}><ArtifactsButton count={session!.artifacts!} desktop={embedded} onPress={() => showArtifacts(sessionId)} /></View>}
-        {/* Archive (Chat tab ADR 0026, board ADR 0028); drafts are deleted, not archived. */}
-        {session && rights.change && !session.id.startsWith('local:') && !session.draft && (
-          <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={() => archiveCard(sessionId, !archived)} accessibilityLabel={archived ? t('Wiederherstellen') : t('Archivieren')} testID="thread-archive" {...({ dataSet: { tip: archived ? t('Wiederherstellen') : t('Archivieren') } } as object)}>
-            <Icon as={archived ? ArchiveRestore : Archive} size={embedded ? 16 : 20} />
-          </Button>
-        )}
-        {session && rights.change && !session.id.startsWith('local:') && (
-          <View ref={snoozeButton} collapsable={false}>
-            <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={snoozeMenu} accessibilityLabel={t('Snoozen')} testID="thread-snooze" {...({ dataSet: { tip: session.snoozedUntil ? t('Gesnoozt bis {when}', { when: atTime(session.snoozedUntil) }) : t('Snoozen') } } as object)}>
-              <Icon as={AlarmClock} size={embedded ? 16 : 20} tone={session.snoozedUntil ? 'primary' : 'foreground'} />
-            </Button>
-          </View>
-        )}
-        {/* The card's label (ADR 0038): board chats only, not drafts' local placeholders. */}
-        {!quick && session && rights.change && !session.id.startsWith('local:') && <LabelButton sessionId={sessionId} labelId={session.label} embedded={embedded} />}
-        {embedded && !botName && session && !session.id.startsWith('local:') && <PeopleButton s={session} />}
-        {!quick && rights.change && (
-          <View ref={columnButton} collapsable={false}>
-            <Button variant="ghost" size={embedded ? 'icon-sm' : 'icon'} onPress={columnMenu} accessibilityLabel={t('Spalte')}><Icon as={Columns3} size={embedded ? 16 : 20} /></Button>
-          </View>
-        )}
-        {twoRows && <View className="flex-1" />}
-        {embedded && <DetailModeButton />}
-        {embedded && <Button variant="ghost" size="icon-sm" onPress={closeThread} accessibilityLabel={`${t('Schließen')}`} {...({ dataSet: { tip: `${t('Schließen')}  Esc` } } as object)}><Icon as={X} size={16} /></Button>}
-      </View>}
+              <View className="flex-row items-center">
+                {archiveButton}
+                {snoozeButton_}
+                {labelButton}
+                {columnButton_}
+              </View>
+            </View>
+          )}
+        </View>
+      ))}
       {!bare && !embedded && !botName && session && !session.id.startsWith('local:') && <PeopleBar s={session} />}
       {!bare && <SyncBar />}
       {/* Phone: the composer right above the keyboard (KeyboardAvoider: RN's KeyboardAvoidingView pads too
@@ -333,6 +378,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
                   bottomInset={summary.state === 'hidden' ? 0 : SUMMARY_PILL_SPACE}
                   older={older}
                   focusKey={focusKey}
+                  padX={edge}
                 />
               </FileOpenContext.Provider>
             </TransitionReady.Provider>
@@ -340,9 +386,9 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
           {rights.write && <SummaryPill state={summary.state} onPress={() => summary.run((text) => submit({ text, images: [], audio: null }))} />}
         </View>
         <View className="bg-background">
-          {session?.limit && !session.pending?.length && <LimitBanner limit={session.limit} className="mx-3 mt-2" />}
+          {session?.limit && !session.pending?.length && (embedded || D ? <LimitBanner limit={session.limit} className="mx-3 mt-2" /> : <View style={{ paddingHorizontal: edge }}><LimitBanner limit={session.limit} className="mt-2" /></View>)}
           {!!botName && rights.write && (
-            <View className="flex-row flex-wrap items-center gap-2 px-4 pt-2" testID="bot-reply-target">
+            <View className={cn('flex-row flex-wrap items-center gap-2 pt-2', (embedded || D) && 'px-4')} style={embedded || D ? undefined : { paddingHorizontal: edge }} testID="bot-reply-target">
               {!!session?.running && (
                 <View className="flex-row items-center gap-1.5" testID="bot-answering">
                   <Spinner /><Text className="text-label text-muted-foreground">{t('{name} antwortet …', { name: botName })}</Text>
@@ -358,8 +404,9 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
             </View>
           )}
           {rights.write && composerFooter}
-          <CommandAnswer sessionId={sessionId} />
-          {rights.write ? <Composer
+          <View style={composerInset}><CommandAnswer sessionId={sessionId} /></View>
+          {/* The composer pads itself (COMPOSER_PAD_X); a tablet's wider edge adds the rest. */}
+          {rights.write ? <View style={composerInset}><Composer
             key={`${composerKey || sessionId}:${composerNonce}`}
             draftKey={composerKey || sessionId}
             autoFocus={embedded && !bare}
@@ -370,7 +417,7 @@ export function ThreadPane({ sessionId, embedded = false, bare = false, onSend, 
             // A draft has no session yet; what goes to the system bot or to a plugin's item is no command.
             commandsOf={mayCommand && !onSend && !botName && session && !session.draft && !session.id.startsWith('local:') ? sessionId : undefined}
             placeholder={composerPlaceholder || (botName && !handoff ? t('{name} antworten …', { name: botName }) : undefined)}
-          /> : <Watching />}
+          /></View> : <Watching />}
         </View>
       </KeyboardAvoider>
       {!embedded && <ColumnSheet open={sheet} onClose={() => setSheet(false)} current={session?.column || 'new'} onPick={pickColumn} />}

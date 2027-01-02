@@ -19,7 +19,8 @@ import { PersonAvatar } from './PersonAvatar'
 
 const ALL = 'all'
 
-export function PersonFilter() {
+/** `flush`: the button's content starts where the button does (-ml-3 takes back its own padding, both in rem). */
+export function PersonFilter({ flush = false }: { flush?: boolean } = {}) {
   const several = useSeveralPeople()
   const me = useMe()
   const people = usePeople()
@@ -41,7 +42,7 @@ export function PersonFilter() {
   const on = chosen !== ALL
   return (
     <View ref={ref} collapsable={false}>
-      <Button variant={on ? 'secondary' : 'ghost'} size="sm" onPress={open} accessibilityLabel={t('Karten von: {who}', { who: text })} testID="person-filter">
+      <Button variant={on ? 'secondary' : 'ghost'} size="sm" className={flush ? '-ml-3' : undefined} onPress={open} accessibilityLabel={t('Karten von: {who}', { who: text })} testID="person-filter">
         {person ? <PersonAvatar person={person} size={18} label="" /> : <Icon as={UsersRound} size={D ? 14 : 18} tone="muted-foreground" />}
         <Text className={cn('text-xs', !on && 'text-muted-foreground')} numberOfLines={1}>{text}</Text>
         <Icon as={ChevronDown} size={12} tone="muted-foreground" />

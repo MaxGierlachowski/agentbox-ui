@@ -19,6 +19,7 @@ import { useCardPeopleText, usePeople, usePerson } from '@/lib/people'
 import { shadow } from '@/lib/shadow'
 import { assignCard, sessionOf, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { useChatPad } from '@/components/ui/page'
 import { isWebDesktop as D, useKeyboardInside, useKeydown } from '@/lib/web-input'
 import { PersonAvatar } from './PersonAvatar'
 
@@ -41,9 +42,11 @@ export function PeopleBar({ s }: { s: Session }) {
   const several = useSeveralPeople()
   const assignee = usePerson(several ? s.assignee : null)
   const text = useCardPeopleText(s) || t('Zuständig und Verlauf')
+  // Touch: on the chat's edge (PHONE_EDGE on a phone), like the header above and the messages below.
+  const pad = useChatPad()
   if (!several) return null
   return (
-    <Pressable onPress={() => openCardPeople(s.id)} accessibilityRole="button" hitSlop={6} className="h-9 flex-row items-center gap-2 border-b border-border px-4 active:bg-accent" testID="thread-person">
+    <Pressable onPress={() => openCardPeople(s.id)} accessibilityRole="button" hitSlop={6} className={cn('h-9 flex-row items-center gap-2 border-b border-border active:bg-accent', D && 'px-4')} style={D ? undefined : { paddingHorizontal: pad }} testID="thread-person">
       {assignee ? <PersonAvatar person={assignee} size={18} label="" /> : <Icon as={UserRound} size={16} tone="muted-foreground" />}
       <Text className="flex-1 text-xs text-muted-foreground" numberOfLines={1}>{text}</Text>
       <Icon as={ChevronRight} size={14} tone="muted-foreground" />

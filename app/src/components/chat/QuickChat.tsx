@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { EmptyState } from '@/components/ui/empty'
-import { MEASURE, TabBar, usePage } from '@/components/ui/page'
+import { MEASURE, ROW_BLEED, ROW_X, TabBar, usePage } from '@/components/ui/page'
 import { Composer, COMPOSER_PAD_X } from '@/components/Composer'
 import { Attachments } from '@/components/MessageView'
 import { Lightbox } from '@/components/Lightbox'
@@ -105,7 +105,8 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
       onLongPress={D ? undefined : () => { haptic(); openItemActions({ ...item, label: item.title || item.message.text }) }}
       accessibilityRole="button"
       {...({ dataSet: { hkRow: '' } } as object)}
-      className={cn('w-full flex-row gap-3 rounded-lg border border-transparent px-2 py-2 web:transition-colors', open ? 'border-border bg-muted' : 'web:hover:bg-muted/50 active:bg-muted', local && 'opacity-70', (archived || snoozed) && !open && 'opacity-60')}
+      style={ROW_X}
+      className={cn('w-full flex-row gap-3 rounded-lg border border-transparent py-2 web:transition-colors', D && 'px-2', open ? 'border-border bg-muted' : 'web:hover:bg-muted/50 active:bg-muted', local && 'opacity-70', (archived || snoozed) && !open && 'opacity-60')}
     >
       {/* Desktop: the row's actions on hover or focus (CSS in PlatformShell.web.tsx; always while archived or snoozed: the way back). */}
       {D && !local && change && (
@@ -164,7 +165,7 @@ const FeedRow = memo(function FeedRow({ item, open, onImage }: { item: Item; ope
 
 function DayDivider({ ts }: { ts: number }) {
   return (
-    <View className="flex-row items-center gap-3 py-1">
+    <View className="flex-row items-center gap-3 py-1" style={{ marginHorizontal: ROW_BLEED }}>
       <View className="h-px flex-1 bg-border" />
       <Text className="rounded-full border border-border bg-background px-2.5 py-0.5 text-meta font-medium text-muted-foreground">{dayLabel(ts)}</Text>
       <View className="h-px flex-1 bg-border" />
@@ -233,7 +234,7 @@ function QuickChatRoot() {
             <ThreadList
               ref={list}
               rows={rows}
-              padX={pad}
+              padX={pad - ROW_BLEED}
               renderRow={(r) => r.kind === 'day' ? <DayDivider ts={r.ts} /> : <FeedRow item={r.item} open={openId === r.item.id} onImage={onImage} />}
               footer={older}
             />

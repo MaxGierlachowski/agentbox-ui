@@ -18,6 +18,8 @@ import { unsentState } from '@/lib/unsent'
 import { dismissUpdate, installUpdate, updateNotice, useAppUpdate } from '@/lib/desktop-update'
 import { shadow } from '@/lib/shadow'
 import { TOAST } from './Toast'
+import { BOTTOM_BAR } from '@/components/ui/page'
+import { isWebDesktop as D } from '@/lib/web-input'
 
 async function reload() {
   // Keyed composer text survives the reload; attachments, voice notes and recordings would not.
@@ -73,7 +75,7 @@ export function Floating({ children }: { children: ReactNode }) {
       pointerEvents="box-none"
       style={wide
         ? { position: 'absolute', right: 16, bottom: 16, width: TOAST.width, maxWidth: '90%' }
-        : { position: 'absolute', left: 12, right: 12, bottom: insets.bottom + 140 }}
+        : { position: 'absolute', left: 12, right: 12, bottom: insets.bottom + BOTTOM_BAR + (D ? 84 : 76) }}
     >
       <View className="rounded-xl bg-popover" style={shadow('md', colorScheme === 'dark')}>{children}</View>
     </View>

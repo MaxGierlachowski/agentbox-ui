@@ -9,12 +9,14 @@ import { closeCommandAnswer, useStore } from '@/lib/store'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
+import { PHONE_EDGE } from '@/components/ui/page'
 
 export function CommandAnswer({ sessionId }: { sessionId: string }) {
   const answer = useStore((s) => (s.commandAnswer?.sessionId === sessionId ? s.commandAnswer : null))
   if (!answer) return null
   return (
-    <View className={cn('mx-3 mt-2 rounded-lg border border-border bg-card', !D && 'mb-2')} testID="command-answer" role="status">
+    // Touch: on the composer's edge (COMPOSER_PAD_X; the thread adds a tablet's wider edge around it).
+    <View className={cn('mt-2 rounded-lg border border-border bg-card', D ? 'mx-3' : 'mb-2')} style={D ? undefined : { marginHorizontal: PHONE_EDGE }} testID="command-answer" role="status">
       <View className="flex-row items-center gap-2 pl-3 pr-1">
         <Text className="shrink-0 text-dense font-medium">{answer.name}</Text>
         <Text className="min-w-0 flex-1 text-xs text-muted-foreground" numberOfLines={1}>{t('Wird nicht im Chat gespeichert')}</Text>

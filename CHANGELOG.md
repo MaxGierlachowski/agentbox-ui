@@ -5,6 +5,15 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- **Phone: one side margin, a roomier bottom bar, the chat title with room.** Chats, the composer, toolbars, lists,
+  board cards, the people bar, the Chat tab's and a box chat's messages and the floating buttons start where the page
+  title does (14 dp, also in a phone's browser); tablets keep 20 on both. The bottom bar is 64 dp high, so its icons
+  and the inbox badge no longer touch its top border. An open chat's header has two rows: back and the title over the
+  full width, then the chips and the actions. Between a message and the card above it there is always the same gap (it
+  sometimes went missing on Android).
+
 ## 0.41.0 – 2027-01-01
 
 **Backend changed.** The status of a tool call (running, done, failed) comes from the backend; an older backend sends

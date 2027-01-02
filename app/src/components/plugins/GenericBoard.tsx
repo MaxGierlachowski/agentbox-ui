@@ -10,7 +10,7 @@ import { Text } from '@/components/ui/text'
 import { Icon } from '@/components/ui/icon'
 import { CARD_RADIUS } from '@/components/ui/card'
 import { EmptyBox } from '@/components/ui/empty'
-import { PAGE_GAP, boardColumnWidth, usePage } from '@/components/ui/page'
+import { PAGE_GAP, PAGE_PAD, boardColumnWidth, usePage } from '@/components/ui/page'
 import { Pager, type PagerHandle } from '@/components/Pager'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
 import { PluginCard, TONE_DOT, tone } from './PluginCard'
@@ -149,7 +149,7 @@ function PhoneBoard({ view, onOpen, onMove }: Props) {
         <ColumnTabs columns={view.columns.map((c) => ({ id: c.id, label: c.label, dot: TONE_DOT[tone(c.tone)] }))} counts={counts} pending={{}} page={page} progress={progress} onPick={(i) => { haptic('select'); setPage(i); pager.current?.setPage(i) }} />
       ) : (
       <View className="border-b border-border py-1.5">
-        <ScrollView ref={pills} horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-1 px-2" accessibilityRole="tablist">
+        <ScrollView ref={pills} horizontal showsHorizontalScrollIndicator={false} contentContainerClassName={cn('gap-1', D && 'px-2')} contentContainerStyle={D ? undefined : PHONE_CARD} accessibilityRole="tablist">
           {view.columns.map((c, i) => {
             const on = i === page
             return (
@@ -171,7 +171,7 @@ function PhoneBoard({ view, onOpen, onMove }: Props) {
               keyExtractor={(x) => x.id}
               contentContainerStyle={{ paddingTop: 12, paddingBottom: 96 }}
               ItemSeparatorComponent={Gap}
-              renderItem={({ item }) => <View className="px-4"><PluginCard card={item} dot={tone(c.tone)} board={view.boardColumns} onPress={() => onOpen(item.id)} onLongPress={() => { haptic('select'); setSheet(item) }} /></View>}
+              renderItem={({ item }) => <View style={PHONE_CARD}><PluginCard card={item} dot={tone(c.tone)} board={view.boardColumns} onPress={() => onOpen(item.id)} onLongPress={() => { haptic('select'); setSheet(item) }} /></View>}
               ListEmptyComponent={<Text className="py-16 text-center text-muted-foreground">{t('Keine Karten in dieser Spalte.')}</Text>}
             />
           </View>
@@ -182,6 +182,8 @@ function PhoneBoard({ view, onOpen, onMove }: Props) {
   )
 }
 const Gap = () => <View className="h-2.5" />
+// The phone board is compact: cards and pills on the page's edge (PHONE_EDGE on touch).
+const PHONE_CARD = { paddingHorizontal: PAGE_PAD.compact }
 
 export function GenericBoard(props: Props) {
   return props.layout === 'phone' ? <PhoneBoard {...props} /> : <Columns {...props} />

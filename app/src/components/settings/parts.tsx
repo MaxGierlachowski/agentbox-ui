@@ -15,6 +15,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { RowLabel } from '@/components/ui/row-label'
 import { toast } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import { HEADER_ICON, glyphEdge, usePage } from '@/components/ui/page'
 import { t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
 
@@ -105,9 +106,11 @@ export function SectionHead({ title, description, right }: { title: string; desc
 /** A phone screen's header in Settings: back and the title, like the other screens of the app. */
 export function ScreenHeader({ title, onBack, right }: { title: string; onBack: () => void; right?: ReactNode }) {
   const insets = useSafeAreaInsets()
+  // Touch: the back arrow's glyph on the page's edge (PHONE_EDGE on a phone), like the content below.
+  const { pad } = usePage()
   return (
-    <View className="flex-row items-center gap-1 border-b border-border bg-background px-1 pb-1" style={{ paddingTop: insets.top + 2 }}>
-      <Button variant="ghost" size="icon" onPress={onBack} accessibilityLabel={t('Zurück')} testID="settings-back"><Icon as={ArrowLeft} /></Button>
+    <View className={cn('flex-row items-center gap-1 border-b border-border bg-background pb-1', D && 'px-1')} style={D ? { paddingTop: insets.top + 2 } : { paddingTop: insets.top + 2, paddingHorizontal: glyphEdge(pad) }}>
+      <Button variant="ghost" size="icon" style={D ? undefined : HEADER_ICON} onPress={onBack} accessibilityLabel={t('Zurück')} testID="settings-back"><Icon as={ArrowLeft} /></Button>
       <Text className="flex-1 text-title font-semibold" numberOfLines={1}>{title}</Text>
       {right}
     </View>

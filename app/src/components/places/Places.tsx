@@ -18,6 +18,7 @@ import { isWebDesktop as D } from '@/lib/web-input'
 import { useCan, useSeveralPeople } from '@/lib/me'
 import { PersonFilter } from '@/components/people/PersonFilter'
 import { cn } from '@/lib/utils'
+import { HEADER_ICON, usePage } from '@/components/ui/page'
 import { t } from '@/lib/i18n'
 
 export const projectName = (name: string, id: string) => (id === DEFAULT_PROJECT ? t('Standard') : name)
@@ -91,7 +92,7 @@ export function LabelButton({ sessionId, labelId, embedded }: { sessionId: strin
   }
   return (
     <View ref={ref} collapsable={false}>
-      <Button variant="ghost" size={embedded ? 'sm' : 'icon'} onPress={open} accessibilityLabel={t('Label')} testID="thread-label" {...({ dataSet: { tip: t('Label') } } as object)}>
+      <Button variant="ghost" size={embedded ? 'sm' : 'icon'} style={embedded ? undefined : HEADER_ICON} onPress={open} accessibilityLabel={t('Label')} testID="thread-label" {...({ dataSet: { tip: t('Label') } } as object)}>
         {current && embedded ? <LabelChip label={current} className="self-center" /> : <Icon as={Tag} size={embedded ? 16 : 20} tone={current ? 'primary' : 'foreground'} />}
       </Button>
       {!embedded && (
@@ -112,10 +113,12 @@ export function LabelFilterBar({ className, inset = true }: { className?: string
   const filter = useStore((s) => s.labelFilter)
   const several = useSeveralPeople()
   const manage = useCan('projects.manage')
+  const { pad } = usePage()
   if (!labels.length && !several) return null
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} className={cn('grow-0', className)} contentContainerClassName={cn('items-center gap-1.5', inset ? 'px-4 py-1.5' : 'px-1')} testID="label-filter">
-      <PersonFilter />
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} className={cn('grow-0', className)} contentContainerClassName={cn('items-center gap-1.5', inset ? 'py-1.5' : 'px-1', inset && D && 'px-4')} contentContainerStyle={inset && !D ? { paddingHorizontal: pad } : undefined} testID="label-filter">
+      {/* Touch: the filter's icon on the page's edge (PHONE_EDGE), not its button's box. */}
+      <PersonFilter flush={inset && !D} />
       {labels.length > 0 && <Icon as={Tag} size={14} tone="muted-foreground" />}
       {labels.map((l) => {
         const on = filter.includes(l.id)

@@ -6,13 +6,58 @@ import { View, useWindowDimensions, type ViewStyle } from 'react-native'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { cn } from '@/lib/utils'
 import { perfFirst, perfShown } from '@/lib/perf'
+import { SPACE } from '@/lib/type-scale'
 
 /** compact < 720 px (phones, a narrow window, a window with a wide chat pane) · medium 720–1199 · wide ≥ 1200. */
 export type PageSize = 'compact' | 'medium' | 'wide'
 export const PAGE_MEDIUM = 720
 export const PAGE_WIDE = 1200
-/** Outer padding of a tab (toolbar, lists, board): 20 px (a narrow desktop window 16). */
-export const PAGE_PAD: Record<PageSize, number> = { compact: D ? 16 : 20, medium: 20, wide: 20 }
+/**
+ * The side margin of a phone (touch, compact): the header's title, chat rows, composer, toolbars, lists, board
+ * cards and the people bar all start here. A number on purpose: NativeWind inlines rem as 14 on native and the
+ * web as 16, so a class (`px-4`) would put them 2 px apart on a phone's browser.
+ */
+export const PHONE_EDGE = 14
+/** Outer padding of a tab (toolbar, lists, board): 20 px (a narrow window: PHONE_EDGE on touch, 16 with a mouse). */
+export const PAGE_PAD: Record<PageSize, number> = { compact: D ? 16 : PHONE_EDGE, medium: 20, wide: 20 }
+/**
+ * Height of the phone's and tablet's bottom bar without the home indicator's inset: 64 dp on touch (clear room
+ * above the icon and its badge, also at font scale 1.3), 56 px with a mouse. Things floating above it follow it.
+ */
+export const BOTTOM_BAR = D ? 56 : 64
+/** The bar's top line above the screen's bottom (without the inset): BOTTOM_BAR and its 1 px border; what floats above
+ * the bar keeps its distance from this line (touch; with a mouse the old offsets stay). */
+export const BAR_TOP = BOTTOM_BAR + (D ? 0 : 1)
+/** A header button on touch screens: 44 dp wide and high (a number, see PHONE_EDGE), its 20 dp glyph in the middle. */
+export const HEADER_BUTTON = 44
+/** Padding that puts the glyph of a header button (HEADER_BUTTON, 20 dp icon) on the page's edge. */
+export const glyphEdge = (pad: number, icon = 20) => Math.max(0, pad - (HEADER_BUTTON - icon) / 2)
+/**
+ * Side margin of a chat (ThreadList): a phone's or tablet's full-screen chat on the page's edge like its header
+ * (PHONE_EDGE, the tablet's 20); with a mouse and in the pane next to the board (window ≥ 1024, layoutFor's
+ * desktop) SPACE.chatPad as before.
+ */
+export function useChatPad(embedded = false) {
+  const { width } = useWindowDimensions()
+  return D || embedded || width >= 1024 ? SPACE.chatPad : pageFor(width).pad
+}
+/** Style of a header's icon button on touch (with `size="icon"`; its class would be 42 dp on native, 48 on the web). */
+export const HEADER_ICON = { width: HEADER_BUTTON, height: HEADER_BUTTON }
+/** A small text button's side padding in a touch header, as a number (its px-3 differs between native and the web). */
+export const TEXT_BUTTON_X = 12
+/**
+ * A feed row that lights up when pressed or open (Chat tab, box chat): on touch its own padding (ROW_PAD) plus its
+ * 1 px border reach out past the page edge (ROW_BLEED), so the avatar and the text sit on the edge and the light
+ * reaches a little beyond. The list pads by pad - ROW_BLEED; with a mouse nothing changes (the row's px-2).
+ */
+export const ROW_PAD = 8
+export const ROW_BLEED = D ? 0 : ROW_PAD + 1
+export const ROW_X: ViewStyle | undefined = D ? undefined : { paddingHorizontal: ROW_PAD }
+/** Touch: the page's side padding as a number (rem differs between native and the web); with a mouse undefined. */
+export function useEdge(on = true): ViewStyle | undefined {
+  const { pad } = usePage()
+  return on && !D ? { paddingHorizontal: pad } : undefined
+}
 /** A board column side by side is at least this wide (touch: cards have larger text); more columns than fit scroll sideways. */
 export const BOARD_COLUMN_MIN = D ? 208 : 236
 /** The gap between board columns. */
