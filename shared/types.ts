@@ -435,6 +435,9 @@ export type HermesSettings = {
     events: Record<BotEventKind, boolean>
     idleHours: number
     debounceSeconds: number
+    limitPush?: boolean
+    holdBusy?: boolean
+    holdAway?: boolean
     budgetPerDay: number
     pauseMinutes: number
     dedupeDays: number
@@ -523,6 +526,7 @@ export type SystemBotStatus = {
   asksToday?: number
   /** Posts the budget held back. */
   pending?: BotPendingPost[]
+  pushGate?: { held: { id: string; title: string; why: 'busy' | 'away' | 'budget' | 'quiet' | 'unavailable' }[] }
   /** Learned rules the check refused, newest first. */
   rejected?: BotRejectedRule[]
   log: BotLogEntry[]

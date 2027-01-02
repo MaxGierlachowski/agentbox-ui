@@ -30,7 +30,7 @@ test('parseNotify: a full message becomes an automation entry', () => {
   assert.match(e.id, /^notify:[0-9a-f-]{36}$/);
   assert.deepEqual({ ...e, id: null }, {
     id: null, kind: 'automation', source: 'notify', group: 'disk-alert', status: 'ok', level: 'warn', title: 'Disk alert',
-    text: 'Disk /data at 91 %', body: '## Disk\n\n- **/data** at 91 %', link: 'https://example.com/x', sessionId: 'sess_1.a:b-c',
+    text: 'Disk /data at 91 %', body: '## Disk\n\n- **/data** at 91 %', link: 'https://example.com/x', sessionId: 'sess_1.a:b-c', type: 'info', urgent: false, stateKey: null,
   });
 });
 

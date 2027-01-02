@@ -344,3 +344,32 @@ for (const scheme of ['light', 'dark'] as const) {
     await ph.ctx.close()
   })
 }
+
+test('notifications share the daily limit with Ace and can release a held push', async ({ page }, info) => {
+  await page.goto('/demo?bot=1&settings=notifications')
+  await expect(page.getByTestId('push-daily')).toHaveValue('10')
+  await expect(page.getByText('Nur als dringend markierte Nachrichten können Ruhezeiten umgehen.')).toBeVisible()
+  if (process.env.SHOTS_DIR) {
+    await page.getByTestId('push-send-demo').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${process.env.SHOTS_DIR}/push-desktop-${info.project.name}.png` })
+  }
+  await page.getByTestId('push-away').click()
+  await expect(page.getByTestId('push-away')).toHaveAttribute('aria-checked', 'false')
+  await page.getByTestId('push-limit').click()
+  await expect(page.getByTestId('push-daily')).toHaveCount(0)
+  await expect(page.getByText('Termin läuft')).toBeVisible()
+  await page.getByTestId('push-send-demo').click()
+  await expect(page.getByTestId('push-send-demo')).toHaveCount(0)
+})
+
+test('notifications share the same controls on an English phone', async ({ browser, baseURL }, info) => {
+  const page = await browser.newPage({ baseURL, locale: 'en-US', isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 }, colorScheme: 'dark' })
+  await page.goto('/demo?bot=1&settings=notifications')
+  await page.getByTestId('push-send-demo').scrollIntoViewIfNeeded()
+  await expect(page.getByText('Only messages marked urgent can override quiet hours.')).toBeVisible()
+  await expect(page.getByText('Hold during meetings')).toBeVisible()
+  await expect(page.getByText('In a meeting')).toBeVisible()
+  await expect(page.getByText('Send now', { exact: true })).toBeVisible()
+  if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/push-phone-${info.project.name}.png` })
+  await page.close()
+})

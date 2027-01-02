@@ -45,6 +45,7 @@ import { ArtifactIndex, KINDS as ARTIFACT_KINDS, deliveredFiles, toolFiles } fro
 import { Inbox } from './src/inbox.mjs';
 import { Push } from './src/push.mjs';
 import { parseNotify, parseSignin, readNotifyBody } from './src/notify.mjs';
+import { PushGate } from './src/push-gate.mjs';
 import { cachedModelOptions, modelChoice, pickerOptions } from './src/models.mjs';
 import { Automations } from './src/automations.mjs';
 import { authorNote, BOT_REPLY_CLOSE, BOT_REPLY_OPEN, inertRefs, limitsText, ownWords, parseUserMessage, previewOf } from './src/user-markers.mjs';
@@ -82,7 +83,7 @@ import { AceSuggestions } from './src/ace-suggestions.mjs';
 import { boxReader } from './src/box-read.mjs';
 import { boxHelpers } from './src/boxes/helpers.mjs';
 import { BOT_TOKEN_FILE, actionOf, botAllowed, botProfileName, botSoul } from './src/system-bot-access.mjs';
-import { relayCheck } from './src/ace-policy.mjs';
+import { BUDGET_KINDS, relayCheck } from './src/ace-policy.mjs';
 import { AgentboxAdmin } from './src/agentbox-admin.mjs';
 import { archiveBotSkill, ensureBotConfig, ensureBotSoul, ensureAceBasics, listBotSkills, memoryEntries, migrateFromMat, needsReset, readBotModel, readBotSkill, removeMemoryEntry, resetFromClone, resetLeftoverUser, setBotSkillEnabled, writeBotModel } from './src/system-bot-profile.mjs';
 import { STATE_FILE as BOT_STATE_FILE, grantRecommendedOnce, grantedSources, listDataSources, shareLogins, readState as readBotState, recommended as recommendedSources, reduceBotMcp, setDataSource, setOverrides as setSourceOverrides, setTrust as setSourceTrust, writeState as writeBotState } from './src/system-bot-sources.mjs';
@@ -1827,15 +1828,29 @@ inbox.on('item', (item, { publish = true } = {}) => {
   if (publish) publishInboxItem(item);
 });
 
-// Push to the paired devices' browsers. The payload carries no content: chat title + what happened.
-// `about`: the inbox entry (or what stands for one) that decides who gets it on a box with people.
-function notify({ about = { right: 'box.manage' }, ...ev }) {
-  if (!push) return;
-  const evFor = (e, holder) => {
-    const who = people.active(holder);
-    return who && concerns(who, about) ? { ...e, badge: badgeCount(who) } : null;
-  };
-  push.notify(people ? ev : { ...ev, badge: badgeCount() }, people ? { evFor } : {}).catch((err) => console.warn('push', err.message));
+const pushGate = new PushGate(cfg.dataDir, {
+  settings: () => settings.systemBot, push, postsToday: () => systemBot.postsToday(),
+  canReceive: (event, holder) => {
+    if (!people) return true;
+    const recipient = people.active(holder);
+    return recipient && concerns(recipient, event.about);
+  },
+  badge: (holder) => badgeCount(people ? people.active(holder) : null),
+  summary: (count) => t('pgHeldTitle', { n: count }),
+});
+const pushError = (error) => console.warn('push', error.message);
+setInterval(() => pushGate.tick().catch(pushError), 60_000).unref();
+
+function notify({ about = { right: 'box.manage' }, ...event }, meta) {
+  // Keep only the fields People.concerns needs to check access again at release.
+  const { kind, sessionId, people: recipients, plugin, right } = about;
+  pushGate.offer({ ...event, about: { kind, sessionId, people: recipients, plugin, right } }, meta).catch(pushError);
+}
+
+/** The push flags of a request that opens or writes to a session (quiet, pushType, urgent); null when none. */
+function pushMarkOf(body = {}) {
+  const m = { quiet: typeof body.quiet === 'boolean' ? body.quiet : null, type: typeof body.pushType === 'string' ? body.pushType : null, urgent: typeof body.urgent === 'boolean' ? body.urgent : null };
+  return m.quiet == null && m.type == null && m.urgent == null ? null : m;
 }
 
 // ---------- connected boxes (ADR 0055, src/boxes/) ----------
@@ -1862,19 +1877,22 @@ async function readBoxes() {
 // Automations (cron runs, webhook runs, POST /api/notify): one push per entry, under the switch of its
 // kind (failures: automationErrors; notify: notify; reports: automations). Title = group, body = the
 // entry's one-line title. A tap opens the run's chat when there is one, else the entry in the inbox.
-function notifyAutomation(item, { repeat = false } = {}) {
+function notifyAutomation(item, { repeat = false, script = false } = {}) {
   if (!item) return;
   const failed = item.status === 'error';
   const title = truncate(item.title || item.text || '', 120);
   const body = failed ? t('nAutomationFailed', { title }) : title;
-  notify({
+  const ev = {
     category: failed ? 'automationErrors' : item.source === 'notify' ? 'notify' : 'automations',
     source: item.source, title: item.group || item.source,
     body: repeat && item.repeat > 1 ? t('nAutomationRepeat', { title: body, n: item.repeat }) : body,
     tag: `auto:${item.source}:${item.group || ''}`,
     url: item.sessionId ? `#/board/${encodeURIComponent(item.sessionId)}` : `#/inbox/item/${encodeURIComponent(item.id)}`,
     ttl: 86400, about: item,
-  });
+  };
+  // A script's message (POST /api/notify) goes through the push budget; cron and webhook runs as before.
+  if (script) notify(ev, { limited: !failed, type: item.type, urgent: !!item.urgent, group: item.group, stateKey: item.stateKey });
+  else notify(ev);
 }
 
 // Snooze over (ADR 0026): the card is back on the board (a Chat-tab entry back in the feed, ADR 0027),
@@ -2084,7 +2102,10 @@ function observeCard(card) {
     ...(card.quick ? { quick: true } : {}),
     ...(ic ? { itemChat: true, plugin: ic.plugin, pluginItem: ic.item } : {}),
   });
-  if (item) notify({ about: item, category: failed ? 'error' : 'done', source: ic ? 'plugin' : 'hermes', title: ic ? ic.pluginName : card.title, body: failed ? t('nError') : t('nDone'), tag: `chat:${card.id}`, url: ic ? itemChatUrl(ic) : `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(card.id)}`, ttl: 86400 });
+  if (item) {
+    const mark = pushGate.session(card.id);
+    notify({ about: item, category: failed ? 'error' : 'done', source: ic ? 'plugin' : 'hermes', title: ic ? ic.pluginName : card.title, body: failed ? t('nError') : t('nDone'), tag: `chat:${card.id}`, url: ic ? itemChatUrl(ic) : `#/${card.quick ? 'chat' : 'board'}/${encodeURIComponent(card.id)}`, ttl: 86400 }, { ...mark, limited: !!mark && !failed });
+  }
 }
 
 // ---------- the system bot (src/system-bot.mjs, ADR 0032) ----------
@@ -2578,7 +2599,7 @@ async function botUndo(a) {
 }
 
 /** A post in the Chat tab: a feed entry of its own (no session until the user replies), and a push. */
-function botPost({ name, involve, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason, heldAt = null, chatContext = null, suggestion = null }) {
+function botPost({ name, involve, urgent = false, message, details, cardId, cardTitle, proposal, choices = [], actions, push, runId, reason, heldAt = null, chatContext = null, suggestion = null }) {
   const id = `${BOT_POST}${crypto.randomUUID()}`;
   // A run after an approval ran out: the post itself says what was not executed, and the inbox entry is read then.
   const lapsed = runId ? consults?.list.find((c) => c.runs.includes(runId) && c.requests.some((r) => r.state === 'expired')) : null;
@@ -2590,7 +2611,7 @@ function botPost({ name, involve, message, details, cardId, cardTitle, proposal,
   // heldAt: a proposal the daily budget held back since then (0.12.1), shown now.
   quick.add(id, { text: message, author: BOT_ACTOR, bot: { name, involve, cardId, cardTitle, proposal, choices, ...(details ? { details } : {}), ...(heldAt ? { heldAt } : {}), ...(chatContext != null ? { chatContext } : {}), ...(suggestion ? { suggestion } : {}), actions, runId, reason, state: null } });
   broadcast('quick', botPostItem(id));
-  if (push) notify({ about: { kind: 'post', sessionId: id, ...(suggestion ? { right: 'apps.manage' } : {}) }, category: 'systemBot', source: 'hermes', urgent: involve === 'ask', title: name, body: truncate(message, 160), tag: `sysbot:${id}`, url: `#/chat/${encodeURIComponent(id)}`, ttl: 86400 });
+  if (push) notify({ about: { kind: 'post', sessionId: id, ...(suggestion ? { right: 'apps.manage' } : {}) }, category: 'systemBot', source: 'hermes', urgent: involve === 'ask', title: name, body: truncate(message, 160), tag: `sysbot:${id}`, url: `#/chat/${encodeURIComponent(id)}`, ttl: 86400 }, { urgent, limited: involve === 'propose', paid: BUDGET_KINDS.includes(involve) && !suggestion });
   console.log(`system-bot: ${name} ${involve}: "${truncate(message, 100)}"${push ? '' : ' (quiet)'}`);
   return id;
 }
@@ -2674,6 +2695,7 @@ if (cfg.prices) {
 setTimeout(idleSweep, 60e3).unref();
 
 systemBot = new SystemBot(cfg.dataDir, {
+  scriptCount: () => pushGate.scriptCount(),
   settings: () => settings.data,
   context: botContext,
   run: botRun,
@@ -2739,6 +2761,8 @@ function systemBotSettingsChanged(now, before) {
   // A change of the settings may be what fixes refused runs: a paused bot tries again.
   systemBot?.resume('settings');
   systemBot?.schedule();
+  // A higher push budget or a switched-off hold lets held pushes out now.
+  pushGate.tick().catch(pushError);
   // A higher budget lets held-back posts out now (0.12.1).
   if (now.systemBot.budgetPerDay !== before.systemBot.budgetPerDay) systemBot?.flushPending().catch((err) => console.warn(`system-bot: held posts: ${err.message}`));
   if (now.systemBot.enabled && !before.systemBot.enabled) ensureBotProfile().catch(() => {});
@@ -3201,7 +3225,7 @@ function botSources() {
 }
 
 /** Settings → Ace: status, log, actions, rules, the profile and what its Hermes memory holds. */
-function botStatusView() {
+function botStatusView(who) {
   const own = fs.existsSync(botProfile.home);
   const entries = own ? memoryEntries(botProfile.home) : [];
   const { skills, inherited } = own ? listBotSkills(botProfile.home) : { skills: [], inherited: 0 };
@@ -3212,6 +3236,7 @@ function botStatusView() {
     consults: consults.view(),
     projectMissing: !!botProjects().missing,
     ...(suggestions ? { suggestions: suggestions.status() } : {}),
+    ...(who && !can(who, 'ace.manage') ? {} : { pushGate: pushGate.status(who?.id) }),
     profile: { name: botProfile.name, mode: !settings.systemBot.enabled ? 'off' : botProfile.mode === 'off' ? 'pending' : botProfile.mode, error: botProfile.error },
     memory: entries.length ? entries.map((e) => e.text).join('\n§\n').slice(0, 8000) : null,
     memoryEntries: entries,
@@ -3225,7 +3250,7 @@ function settingsData() {
   const own = fs.existsSync(botProfile.home) ? readBotModel(botProfile.home) : null;
   return own ? { ...settings.data, models: { ...settings.data.models, systemBot: { model: own.model, provider: own.provider || '' } } } : settings.data;
 }
-const settingsView = () => ({ settings: settingsData(), systemBot: botStatusView() });
+const settingsView = (who) => ({ settings: settingsData(), systemBot: botStatusView(who) });
 
 // Tool lists from a connection test (Settings → Ace → Datenquellen → "Tools laden"), per served-profile server.
 const botProbed = {};
@@ -3490,7 +3515,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // ---- notify: a message from a script or another Hermes profile, into the inbox ----
-    // The board token works, and so does AGENTBOX_UI_NOTIFY_TOKEN, which may call nothing else.
+    // The board token works, and so does AGENTBOX_UI_NOTIFY_TOKEN, which can also report availability.
     // Proxy mode: scripts on the same machine call us directly on loopback with the notify token (there is
     // no board token); through the proxy only its own authentication counts.
     if (p === '/api/notify' && req.method === 'POST') {
@@ -3506,7 +3531,7 @@ const server = http.createServer(async (req, res) => {
         entry.group = who.who.name; // a person writes in their own name, not in that of a script
       }
       const item = inbox.add(entry);
-      notifyAutomation(item);
+      notifyAutomation(item, { script: true });
       console.log(`notify: "${item.group}" (${item.level}) via ${by}`);
       return send(res, 201, { ok: true, id: item.id });
     }
@@ -3534,6 +3559,22 @@ const server = http.createServer(async (req, res) => {
       sse.end(changed);
       res.writeHead(204);
       return res.end();
+    }
+
+    // ---- availability: when the user is unlikely to look at a push (busy blocks of a calendar, away) ----
+    // Times only, from a script on this machine (the notify token) or the board token; src/push-gate.mjs.
+    if (p === '/api/availability' && req.method === 'POST') {
+      const notifyOk = sameSecret(bearer(req), cfg.notifyToken) && (cfg.auth !== 'proxy' || isLocal(req));
+      const who = notifyOk ? null : authorized(req, url);
+      if (!notifyOk && !(who && who.via !== 'mcp' && who.via !== BOT_ACTOR)) return send(res, 401, { error: 'unauthorized' });
+      need(who?.who, 'automations.manage');
+      const body = await readNotifyBody(req);
+      if (!body || typeof body !== 'object' || Array.isArray(body)) return send(res, 400, { error: 'body must be a JSON object' });
+      if (body.busy != null && !Array.isArray(body.busy)) return send(res, 400, { error: 'busy must be a list of { from, to }' });
+      if (body.away != null && typeof body.away !== 'boolean') return send(res, 400, { error: 'away must be true or false' });
+      const availability = pushGate.setAvailability(body);
+      pushGate.tick().catch(pushError);
+      return send(res, 200, { ok: true, availability });
     }
 
     // ---- a plugin's OAuth redirect (ADR 0024): the provider sends the browser here without our cookie; only a
@@ -4044,7 +4085,7 @@ const server = http.createServer(async (req, res) => {
     // ---- Settings → Ace: the default chat model and the system bot (ADR 0032); people only ----
     if (p === '/api/settings' || p.startsWith('/api/system-bot')) {
       if (toolToken) return send(res, 403, { error: 'not available to the tools' });
-      if (p === '/api/settings' && req.method === 'GET') return send(res, 200, settingsView());
+      if (p === '/api/settings' && req.method === 'GET') return send(res, 200, settingsView(who));
       if (p === '/api/settings' && req.method === 'PUT') {
         const patch = await readJson(req);
         for (const key of Object.keys(patch || {})) need(who, key === 'models' ? 'ai.manage' : 'ace.manage');
@@ -4061,9 +4102,9 @@ const server = http.createServer(async (req, res) => {
         }
         settings.update(patch);
         console.log(`settings changed by ${actor} (system bot ${settings.systemBot.enabled ? 'on' : 'off'}, ${settings.systemBot.autonomy})`);
-        return send(res, 200, settingsView());
+        return send(res, 200, settingsView(who));
       }
-      if (p === '/api/system-bot' && req.method === 'GET') return send(res, 200, botStatusView());
+      if (p === '/api/system-bot' && req.method === 'GET') return send(res, 200, botStatusView(who));
       // ---- Datenquellen: the served profile's MCP servers, off or read-only in Ace's profile (ADR 0035) ----
       if (p === '/api/system-bot/sources' && req.method === 'GET') {
         if (fs.existsSync(botProfile.home)) startWithRecommended();
@@ -4127,19 +4168,19 @@ const server = http.createServer(async (req, res) => {
       }
       if (p === '/api/system-bot/migration-note' && req.method === 'DELETE') {
         if (fs.existsSync(botProfile.home)) writeBotState(botProfile.home, { ...readBotState(botProfile.home), migrationNoteDismissed: true });
-        return send(res, 200, botStatusView());
+        return send(res, 200, botStatusView(who));
       }
       if (p === '/api/system-bot/rules' && req.method === 'PUT') {
         const { rules } = await readJson(req);
         if (!Array.isArray(rules)) return send(res, 400, { error: 'rules: a list' });
         systemBot.setRules(rules);
-        return send(res, 200, botStatusView());
+        return send(res, 200, botStatusView(who));
       }
       // One rule removed with one click (0.12.1), e.g. a rule Ace learned that does not fit.
       if ((m = p.match(/^\/api\/system-bot\/rules\/([0-9a-f-]{36})$/)) && req.method === 'DELETE') {
         if (!systemBot.removeRule(m[1])) return send(res, 404, { error: 'not found' });
         console.log(`system-bot: rule removed (${actor})`);
-        return send(res, 200, botStatusView());
+        return send(res, 200, botStatusView(who));
       }
       if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)$/)) && req.method === 'GET') {
         const result = systemBot.scriptResult(decodeURIComponent(m[1]));
@@ -4150,12 +4191,18 @@ const server = http.createServer(async (req, res) => {
         if (r.status === 201) console.log(`system-bot: question from a script (${actor})`);
         return send(res, r.status, r.body);
       }
+      if ((m = p.match(/^\/api\/system-bot\/pushes\/([0-9a-f-]{36})$/)) && req.method === 'POST') {
+        const sent = await pushGate.tick(m[1], true, who?.id);
+        if (sent === null) return send(res, 404, { error: 'not found' });
+        if (!sent) return send(res, 409, { error: 'No eligible device accepted the push' });
+        return send(res, 200, botStatusView(who));
+      }
       // Posts the daily budget held back (0.12.1): show one now (POST), or drop it (DELETE).
       if ((m = p.match(/^\/api\/system-bot\/pending\/([0-9a-f-]{36})$/)) && (req.method === 'POST' || req.method === 'DELETE')) {
         if (!systemBot.data.pending.some((x) => x.id === m[1])) return send(res, 404, { error: 'not found' });
         if (req.method === 'DELETE') systemBot.dropPending(m[1]);
         else await systemBot.flushPending({ only: m[1], force: true });
-        return send(res, 200, botStatusView());
+        return send(res, 200, botStatusView(who));
       }
       // Its Hermes skills and memory (ADR 0034): read, switch off, remove. Only its own profile.
       if ((m = p.match(/^\/api\/system-bot\/skills\/([^/]+)$/))) {
@@ -4169,20 +4216,20 @@ const server = http.createServer(async (req, res) => {
           try { ok = setBotSkillEnabled(botProfile.home, name, enabled); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
           if (!ok) return send(res, 404, { error: 'not found' });
           console.log(`system-bot: skill ${name} ${enabled ? 'on' : 'off'} (${actor})`);
-          return send(res, 200, botStatusView());
+          return send(res, 200, botStatusView(who));
         }
         if (req.method === 'DELETE') {
           let ok;
           try { ok = archiveBotSkill(botProfile.home, name); } catch (err) { return send(res, err.status || 500, { error: err.message }); }
           if (!ok) return send(res, 404, { error: 'not found' });
           console.log(`system-bot: skill ${name} archived (${actor})`);
-          return send(res, 200, botStatusView());
+          return send(res, 200, botStatusView(who));
         }
       }
       if ((m = p.match(/^\/api\/system-bot\/memory\/([0-9a-f]{12})$/)) && req.method === 'DELETE') {
         if (!fs.existsSync(botProfile.home) || !removeMemoryEntry(botProfile.home, m[1])) return send(res, 404, { error: 'not found' });
         console.log(`system-bot: memory entry removed (${actor})`);
-        return send(res, 200, botStatusView());
+        return send(res, 200, botStatusView(who));
       }
       if ((m = p.match(/^\/api\/system-bot\/actions\/([0-9a-f-]{36})\/undo$/)) && req.method === 'POST') {
         const a = systemBot.action(m[1]);
@@ -4190,7 +4237,7 @@ const server = http.createServer(async (req, res) => {
         if (!(await systemBot.undoAction(a.id, { by: actor }))) return send(res, 409, { error: a.undone ? 'already undone' : 'this action cannot be undone' });
         publishFeedback({ reaction: 'undo', cardId: a.cardId, title: a.title, action: a.kind, column: a.column });
         if (a.postId && quick.has(a.postId)) { const c = cardById(a.postId); if (c) broadcast('quick', quickItem(c)); broadcast('reload', { id: a.postId, final: true }); }
-        return send(res, 200, botStatusView());
+        return send(res, 200, botStatusView(who));
       }
       if ((m = p.match(/^\/api\/system-bot\/posts\/([^/]+)\/([a-z-]+)(?:\/([\w-]{1,20}))?$/)) && req.method === 'POST') {
         if (!POST_CHOICES.includes(m[2])) return send(res, 400, { error: `choice: one of ${POST_CHOICES.join(', ')}` });
@@ -4372,6 +4419,9 @@ const server = http.createServer(async (req, res) => {
       const place = { project: toolToken ? toolProject(body.project, auth.via === BOT_ACTOR).id : projectFor(who, body.project), by, label: typeof body.label === 'string' && body.label ? body.label : null };
       if (body.draft) return send(res, 200, { session: createDraft({ title: body.title || '', text: body.text || '', test: !!body.test, images: body.images || [], audio: body.audio || null, files: body.files || [], ...modelChoice(body), ...place }) });
       const id = await startSession({ ...body, ...place, author: auth.member, who });
+      // A script that opens a session says how its pushes count (quiet, pushType, urgent; src/push-gate.mjs).
+      const mark = pushMarkOf(body);
+      if (mark) pushGate.markSession(id, mark);
       return send(res, 200, { session: cardById(id) });
     }
 
@@ -4453,6 +4503,9 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { session: cardById(newId) });
       }
       let sent;
+      // Push flags with the message: the session's push mark; without them it is the user's own session again.
+      const mark = pushMarkOf(body);
+      if (mark) pushGate.markSession(id, mark); else pushGate.clearSession(id);
       try {
         sent = await sendPrompt(id, { text: body.text, images: body.images, audio: body.audio, files: body.files, author: auth.member, who }, { typed: !toolToken });
       } catch (err) {

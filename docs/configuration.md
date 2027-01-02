@@ -67,7 +67,7 @@ Settings come from CLI flags, then environment variables, then `.env`, then the 
 | `AGENTBOX_UI_UPDATE_CHECK` | `--update-check` | `on` | Daily check for a new release; puts one inbox entry per newer release. Only for a git checkout and not in proxy mode ([self-hosting.md](self-hosting.md#updating)). `off` = no requests to GitHub. |
 | `AGENTBOX_UI_UPDATE_REPO` | `--update-repo` | `MaxGierlachowski/agentbox-ui` | `owner/name` whose GitHub Releases the check and `agentbox-ui update` follow (a fork that publishes its own releases). |
 | `AGENTBOX_UI_UPDATE_PRERELEASE` | `--update-prerelease` | `off` | `on` = release candidates (`vX.Y.Z-rc.N`) count as updates too. |
-| `AGENTBOX_UI_NOTIFY_TOKEN` | `--notify-token` | – | Optional second token that may only call `POST /api/notify` (scripts, other Hermes profiles). `agentbox-ui notify` prefers it. In proxy mode it is the only way for scripts, and only on direct loopback. |
+| `AGENTBOX_UI_NOTIFY_TOKEN` | `--notify-token` | – | Optional second token that may only call `POST /api/notify` and `POST /api/availability` (scripts, other Hermes profiles). `agentbox-ui notify` prefers it. In proxy mode it is the only way for scripts, and only on direct loopback. |
 | `PASEO_DAEMON_URL` | `--paseo-url` | from `PASEO_MCP_CONFIG`, else `ws://127.0.0.1:6767/ws` | Paseo daemon. |
 | `PASEO_MCP_CONFIG` | `--paseo-mcp-config` | `~/.config/paseo-mcp/config.json` | Where the daemon URL is read from. |
 | `PASEO_OPS_FILE` | `--paseo-ops-file` | `$HERMES_HOME/ops-loop/paseo.json` | Optional agent goal / phase file. |
@@ -144,11 +144,13 @@ Runtime settings, not environment variables: **Settings → Ace** in the app, st
 | `systemBot.events` | all on | `column`, `turn`, `agent`, `inbox`, `idle` |
 | `systemBot.idleHours` | `24` | a waiting card counts as left lying after this |
 | `systemBot.debounceSeconds` | `45` | events of one card are bundled for this long |
-| `systemBot.budgetPerDay` | `10` | posts per day; beyond that only the log |
+| `systemBot.budgetPerDay` | `10` | daily proposals and releases, shared with script pushes when enabled |
+| `systemBot.limitPush` | `false` | share the daily limit with scripts and hold non-urgent updates |
+| `systemBot.holdBusy`, `systemBot.holdAway` | `true` | hold during reported meetings or absence while limits are on |
 | `systemBot.pauseMinutes` | `10` | pause per card after a post (questions pass) |
 | `systemBot.dedupeDays` | `7` | the same message is not posted again within this |
 | `systemBot.minConfidence` | `70` | below it (percent) his actions are undone and he asks |
-| `systemBot.quietHours` | `22:00`–`07:00` | posts without push; `null` = none |
+| `systemBot.quietHours` | `22:00`–`07:00` | posts without push except plain script questions with `urgent: true`; `null` = none |
 | `systemBot.suggest` | `true` | on a box: looks for two weeks what would help and suggests it, then goes off by itself ([ADR 0050](decisions/0050-ace-suggests-in-the-first-two-weeks.md)) |
 | `systemBot.project` | `null` | project (id) of what Ace creates without naming one; `null` = Default ([ADR 0043](decisions/0043-ace-asks-a-hidden-helper.md)) |
 | `systemBot.consult.perDay` | `10` | questions to other agents per day; `0` switches them off |

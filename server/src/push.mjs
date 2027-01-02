@@ -176,12 +176,18 @@ export class Push {
    *       actions?: [{ action, title }] (only offered where notification actions work, i.e. not on Apple) }
    * evFor(ev, holder): the event for this person, null when it is not for them.
    */
-  async notify(ev, { only = null, evFor = (e) => e } = {}) {
-    const targets = this.subs.filter((s) => (only ? s.endpoint === only
+  targets(ev, { only = null, includeQuiet = false, includeVisible = false } = {}) {
+    return this.subs.filter((s) => (only ? s.endpoint === only
       : s.settings[ev.category] !== false
         && (ev.source !== 'agent' || s.settings.agents !== false)
-        && !(s.settings.skipWhenVisible && this.isVisible(s.deviceKey))
-        && !inQuietHours(s.settings)));
+        && (includeVisible || !s.settings.skipWhenVisible || !this.isVisible(s.deviceKey))
+        && (includeQuiet || !this.quiet(s))));
+  }
+
+  quiet(sub) { return inQuietHours(sub.settings); }
+
+  async notify(ev, { only = null, includeQuiet = false, evFor = (e) => e } = {}) {
+    const targets = this.targets(ev, { only, includeQuiet });
     const results = await Promise.all(targets.map((s) => {
       const mine = evFor(ev, this.holderOf(s.deviceKey));
       return mine && this.sendOne(s, mine);

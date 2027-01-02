@@ -1574,6 +1574,7 @@ export const saveBotSettings = (patch: { models?: Partial<HermesSettings['models
 export const undoBotAction = (id: string) => api<SystemBotStatus>(`/api/system-bot/actions/${encodeURIComponent(id)}/undo`, { method: 'POST' })
 export const saveBotRules = (rules: (string | { id: string; text: string })[]) => api<SystemBotStatus>('/api/system-bot/rules', { method: 'PUT', json: { rules } })
 export const removeBotRule = (id: string) => api<SystemBotStatus>(`/api/system-bot/rules/${encodeURIComponent(id)}`, { method: 'DELETE' })
+export const sendHeldPush = (id: string) => api<SystemBotStatus>(`/api/system-bot/pushes/${encodeURIComponent(id)}`, { method: 'POST' })
 export const showPendingBotPost = (id: string) => api<SystemBotStatus>(`/api/system-bot/pending/${encodeURIComponent(id)}`, { method: 'POST' })
 export const dropPendingBotPost = (id: string) => api<SystemBotStatus>(`/api/system-bot/pending/${encodeURIComponent(id)}`, { method: 'DELETE' })
 export const toggleBotSkill = (name: string, enabled: boolean) => api<SystemBotStatus>(`/api/system-bot/skills/${encodeURIComponent(name)}`, { method: 'PUT', json: { enabled } })

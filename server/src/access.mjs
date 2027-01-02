@@ -73,6 +73,7 @@ export const ROUTES = [
   ['POST', '/api/inbox/read', 'board.view'],
   ['POST', '/api/inbox/dismiss', 'board.view'], // each entry on its own, in the route: cards.own, or it is for this person alone
   ['POST', '/api/inbox/:x/ask-again', 'approvals.answer', 'answer'],
+  ['POST', '/api/availability', 'automations.manage'],
   ['POST', '/api/notify', 'automations.manage'],
 
   // connected boxes (ADR 0055). Whose question it is, and who is in charge of the connection: in the routes.
@@ -129,6 +130,7 @@ export const ROUTES = [
   ['GET', '/api/system-bot/posts/:x', 'ace.manage'],
   ['POST', '/api/system-bot/posts/:card/:x', 'board.view', 'see'], // by what the button does, in the route
   ['POST', '/api/system-bot/posts/:card/:x/:x', 'board.view', 'see'],
+  ['POST', '/api/system-bot/pushes/:x', 'ace.manage'],
   ['POST', '/api/system-bot/pending/:x', 'ace.manage'],
   ['DELETE', '/api/system-bot/pending/:x', 'ace.manage'],
   ['GET', '/api/system-bot/skills/:x', 'ace.manage'],

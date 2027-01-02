@@ -45,6 +45,10 @@ none, and a group of calls then shows only how many there were.
 **Backend changed.** An older backend has no Proton Pass plugin. Programs of your own from other places than npm, their setup and their terminal need the agentbox
 release v0.1.0-rc.24 or later (ADR 0031 of agentbox); on an older box *Eigenes Programm* keeps npm alone and shows none of it.
 
+- **Optional push limit.** Under Settings → Notifications, share Ace's daily limit with scripts, hold updates
+  during meetings or absence and review held messages. Scripts can report availability via `/api/availability`
+  and send `type`, `stateKey` and `urgent` via `/api/notify`. Approvals and questions skip the limit.
+  Only explicit `urgent: true` can override quiet hours. Keyed proposals always respect them.
 - **Any program of your own.** Settings → Skills → Programs → *Eigenes Programm* takes what the instructions of a program
   say: an npm or PyPI name, an install line such as `curl -fsSL https://… | bash`, the address of a download or a page on
   GitHub. Before the yes it shows where it comes from, what is fetched, its checksum and one warning in the app's

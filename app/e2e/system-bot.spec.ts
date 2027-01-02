@@ -141,7 +141,7 @@ test('0.12.1: a proposal held back by the budget: listed under Heute, "Jetzt zei
   const held = section.getByTestId('bot-pending-demo-pending-1')
   await expect(held).toContainText('3 Karten warten seit einer Woche ohne Aktivität. Archivieren?')
   await expect(held).toContainText('Zurückgehalten (Tagesbudget)')
-  await expect(section).toContainText('Fragen, Freigaben und Fehler kommen immer durch')
+  await expect(section).toContainText('Fragen, Freigaben und Fehler zählen nicht dazu.')
   await section.getByTestId('bot-pending-show-demo-pending-1').click()
   await expect(held).toHaveCount(0)
   // The posted one says it came late (/demo?bot=held starts with it shown).

@@ -70,6 +70,7 @@ const T = {
     boxNo: 'No',
     nAllow: 'Allow …',
     nDeny: 'Deny …',
+    pgHeldTitle: '{n} messages held back',
   },
   de: {
     agentBlocked: '{label}-Agent „{title}“ wartet auf Freigabe – Ace oder du entscheidest',
@@ -110,6 +111,7 @@ const T = {
     nSignin: 'Neues Gerät angemeldet',
     unanswered: 'Ace konnte diese Nachricht nicht bearbeiten.',
     nSnoozeOver: 'Snooze vorbei',
+    pgHeldTitle: '{n} zurückgehaltene Nachrichten',
     snoozeOver: 'Snooze vorbei: Die Karte ist wieder auf dem Board.',
     helperTitle: '{name} · Helfer ({profile})',
     helperLapsed: 'Freigabe abgelaufen, nicht ausgeführt: {call}',

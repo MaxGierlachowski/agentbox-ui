@@ -18,7 +18,8 @@ import { Badge } from '@/components/ui/badge'
 import { Notice } from '@/components/ui/notice'
 import { ModelPicker, useModelOptions } from '@/components/ModelPicker'
 import { actionText } from '@/components/chat/BotPost'
-import { dismissBotMigrationNote, dropPendingBotPost, loadAgentProfiles, loadBotSettings, readBotSkill, removeBotMemory, removeBotRule, removeBotSkill, saveBotRules, setAgentModel, showPendingBotPost, toggleBotSkill, undoBotAction, useStore } from '@/lib/store'
+import { dismissBotMigrationNote, dropPendingBotPost, loadAgentProfiles, loadBotSettings, readBotSkill, removeBotMemory, removeBotRule, removeBotSkill, saveBotRules, sendHeldPush, setAgentModel, showPendingBotPost, toggleBotSkill, undoBotAction, useStore } from '@/lib/store'
+import { ApiError } from '@/lib/connection'
 import { QUIET } from '@/lib/ace-rules'
 import { saveBot, setBotStatus, useBotSettings } from '@/lib/bot-settings'
 import { AceSuggestionsGroup } from './AceSuggestionsGroup'
@@ -173,6 +174,62 @@ function ChatsModelRow({ name, options }: { name: string; options: ModelOptions 
   )
 }
 
+export function PushLimits() {
+  const { view, error } = useBotSettings()
+  const [sending, setSending] = useState('')
+  const [failed, setFailed] = useState('')
+  const bot = view?.settings.systemBot
+  const queue = view?.systemBot.pushGate
+  if (!bot || !queue) return error ? <Text>{t('Einstellungen nicht geladen: {error}', { error })}</Text> : null
+  const save = (systemBot: Partial<Bot>) => saveBot({ systemBot })
+  const reasons = {
+    busy: t('Termin läuft'), away: t('Abwesend'), budget: t('Tageslimit erreicht'),
+    quiet: t('Ruhezeiten'), unavailable: t('Noch kein Gerät hat die Nachricht angenommen.'),
+  }
+  const send = async (id: string) => {
+    setSending(id)
+    setFailed('')
+    try {
+      const status = await sendHeldPush(id)
+      await setBotStatus(Promise.resolve(status))
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.status === 404) {
+        await setBotStatus(loadBotSettings().then((settings) => settings.systemBot))
+      } else setFailed(id)
+    } finally { setSending('') }
+  }
+  return (
+    <>
+      <SettingsGroup title={t('Push-Limit')} description={t('Fragen und Freigaben zählen nicht zum Tageslimit. Nur als dringend markierte Nachrichten können Ruhezeiten umgehen.')}>
+        <SettingRow label={t('Push-Nachrichten begrenzen')} description={t('Skripte und {name} teilen sich ein Tageslimit.', { name: bot.name })}>
+          <Switch value={!!bot.limitPush} onValueChange={(limitPush) => save({ limitPush })} testID="push-limit" />
+        </SettingRow>
+        {bot.limitPush && <SettingRow label={t('Nachrichten pro Tag')}>
+          <NumberField value={bot.budgetPerDay} onSave={(budgetPerDay) => save({ budgetPerDay })} testID="push-daily" />
+        </SettingRow>}
+        {bot.limitPush && <SettingRow label={t('Während Terminen zurückhalten')}>
+          <Switch value={!!bot.holdBusy} onValueChange={(holdBusy) => save({ holdBusy })} testID="push-busy" />
+        </SettingRow>}
+        {bot.limitPush && <SettingRow label={t('Bei Abwesenheit zurückhalten')}>
+          <Switch value={!!bot.holdAway} onValueChange={(holdAway) => save({ holdAway })} testID="push-away" />
+        </SettingRow>}
+      </SettingsGroup>
+      {!!error && <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="text-sm text-destructive">{t('Änderung nicht gespeichert.')}</Text>}
+      {queue.held.length > 0 && <SettingsGroup title={t('Zurückgehalten')}>
+        {queue.held.map((entry) => (
+          <SettingRow key={entry.id} label={entry.title} description={failed === entry.id
+            ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="text-sm text-destructive">{t('Nicht gesendet. Prüfe Ruhezeiten und Geräteeinstellungen.')}</Text>
+            : reasons[entry.why]} stack>
+            <Button variant="outline" disabled={!!sending} onPress={() => send(entry.id)} accessibilityLabel={t('Jetzt senden: {title}', { title: entry.title })} testID={`push-send-${entry.id}`}>
+              <Text>{t('Jetzt senden')}</Text>
+            </Button>
+          </SettingRow>
+        ))}
+      </SettingsGroup>}
+    </>
+  )
+}
+
 export function SystemBotSection() {
   const { view, error } = useBotSettings()
   const [rule, setRule] = useState('')
@@ -270,8 +327,8 @@ export function SystemBotSection() {
 
       <AceSuggestionsGroup bot={bot} suggestions={status.suggestions} />
 
-      <SettingsGroup title={t('Grenzen')} description={t('Damit er nicht nervt: Ereignisse werden gebündelt, pro Karte gibt es eine Pause, Gleiches wird nicht wiederholt. Fragen kommen immer durch.')}>
-        <SettingRow label={t('Vorschläge pro Tag')} description={t('Zählt nur Vorschläge und Releases. Fragen, Freigaben und Fehler kommen immer durch. Was darüber liegt, hält er zurück und zeigt es, sobald das Budget es erlaubt.')}>
+      <SettingsGroup title={t('Grenzen')} description={t('Damit er nicht nervt: Ereignisse werden gebündelt, pro Karte gibt es eine Pause, Gleiches wird nicht wiederholt. Fragen zählen nicht zum Tageslimit.')}>
+        <SettingRow label={t('Vorschläge pro Tag')} description={t('Zählt Vorschläge und Releases. Fragen, Freigaben und Fehler zählen nicht dazu. Was darüber liegt, hält er zurück und zeigt es, sobald das Budget es erlaubt.')}>
           <NumberField value={bot.budgetPerDay} onSave={(budgetPerDay) => setBot({ budgetPerDay })} testID="bot-budget" />
         </SettingRow>
         <SettingRow label={t('Bündeln')} description={t('Wartet so lange auf weitere Ereignisse derselben Karte')}>
@@ -286,7 +343,7 @@ export function SystemBotSection() {
         <SettingRow label={t('Mindest-Sicherheit')} description={t('Darunter macht er nichts selbst, sondern fragt')}>
           <NumberField value={bot.minConfidence} onSave={(minConfidence) => setBot({ minConfidence })} suffix="%" testID="bot-confidence" />
         </SettingRow>
-        <SettingRow label={t('Ruhezeiten')} description={t('Posts ja, aber ohne Push')}>
+        <SettingRow label={t('Ruhezeiten')} description={t('Während der Ruhezeiten erscheinen Beiträge ohne Push-Nachricht. Ausgenommen sind als dringend markierte Skriptfragen.')}>
           <Switch value={!!bot.quietHours} onValueChange={(v) => setBot({ quietHours: v ? QUIET : null })} testID="bot-quiet" />
         </SettingRow>
         {!!bot.quietHours && (

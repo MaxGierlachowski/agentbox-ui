@@ -73,6 +73,17 @@ test('a push goes to the people it is about, on their own devices', async () => 
     await internal('POST', '/api/internal/signin', { person: 'mia', device: { id: 'new', name: 'iPad' } });
     assert.deepEqual(await got(1), ['mia-'], 'a new sign in');
 
+    await api(olga, 'PUT', '/api/settings', { systemBot: { limitPush: true } });
+    await api(olga, 'POST', '/api/availability', { away: true });
+    await api(olga, 'POST', '/api/notify', { title: 'Private update', people: ['tom'], stateKey: 'ready' });
+    await api(olga, 'POST', '/api/notify', { title: 'Own update', people: ['olga'], stateKey: 'ready' });
+    const held = (await api(olga, 'GET', '/api/settings')).body.systemBot.pushGate.held;
+    assert.deepEqual(held.map((entry) => entry.title), ['Own update']);
+    assert.equal((await api(olga, 'POST', `/api/system-bot/pushes/${held[0].id}`, {})).status, 200);
+    assert.deepEqual(await got(2), ['old-', 'olga']);
+    await api(olga, 'POST', '/api/availability', { away: false });
+    assert.deepEqual(await got(1), ['tom-']);
+
     // Nobody sees or changes the devices of somebody else, and one who left hears nothing any more.
     const theirs = `fcm:${TOKENS.tom}${'y'.repeat(40)}`;
     assert.ok(!JSON.stringify((await api(mia, 'GET', '/api/push')).body).includes(theirs));

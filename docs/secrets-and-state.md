@@ -11,6 +11,7 @@ cannot be recreated.
 | `app/.secrets/release.keystore` + `keystore.properties` | Android **upload / release key** and its passwords | **Not recreatable.** Installed APKs only update with the same key. On Play (with Play App Signing) the upload key can be reset through Google support, which takes days. |
 | `data/iroh/gateway.key` | the backend's iroh secret key = its **endpoint id** | Every device must pair again; pairing links and QR codes change. |
 | `data/devices.json` | paired devices (allow-list) and local browser sessions | Every device must pair again. |
+| `data/push-gate.json` | Pending notifications, availability, session flags, state keys and daily count | Pending deliveries and recent push history are lost. Inbox entries remain. |
 | `data/vapid.json`, `data/push.json` | Web Push key pair and push subscriptions | Browsers must enable notifications again. |
 | `data/board.json` | manual column choices ("Done"), drafts, snoozed cards | Cards fall back to automatic columns. |
 | `data/mcp-token` | token of the built-in MCP server (board tools for chats, ADR 0031) | A new one is made on the next start; Hermes chats pick it up on their next tool call. |
