@@ -28,3 +28,11 @@ test('the chat list: each row carries half the gap above and below, the ends sta
   assert.match(s, /const END = Math\.max\(0, 16 - HALF_GAP\)/)
   assert.match(s, /renderItem=\{\(\{ item \}\) => <View style=\{ROW\}>\{renderRow\(item\)\}<\/View>\}/)
 })
+
+test('the board row carries its gap outside the car selection frame', () => {
+  const source = readFileSync(join(SRC, 'app/index.tsx'), 'utf8')
+  const row = source.slice(source.indexOf('const renderCard ='), source.indexOf('function DoneHeader'))
+  assert.match(row, /=>\s*\(?\s*<View className="pb-2\.5">/)
+  const card = source.slice(source.indexOf('const ColumnCard ='), source.indexOf('const renderCard ='))
+  assert.doesNotMatch(card, /pb-2\.5/)
+})

@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useSyncExternalStore } from 'react'
 import { Dimensions, Platform } from 'react-native'
 import { router } from 'expo-router'
-import { focusInboxItem, getState, isItemChat, isQuick, itemChatTarget, markRead, openThread, setTab, subscribe, switchAccount } from './store'
+import { focusInboxItem, getState, isItemChat, isQuick, itemChatTarget, markRead, openThread, setPrefs, setTab, subscribe, type Tab as TabId, switchAccount } from './store'
 import { accountOf } from './accounts'
 import { confirm } from './confirm'
 import { t } from './i18n'
@@ -183,6 +183,15 @@ export async function openAccount(id: string) {
   if (router.canGoBack()) router.dismissTo('/')
   else router.replace('/')
   await switchAccount(id)
+}
+
+export function runSearchCommand(id: string) {
+  if (id === 'new-chat') showNewChat()
+  else if (id === 'board' || id === 'chat' || id === 'inbox' || id === 'library' || id === 'artifacts' || id.startsWith('plugin:')) showTab(id as TabId)
+  else if (id === 'settings') showSettings()
+  else if (id === 'projects') showSettings('projects')
+  else if (id.startsWith('project:')) { showTab('board'); setPrefs({ project: id.slice(8) }) }
+  else if (id.startsWith('account:')) openAccount(id.slice(8))
 }
 
 export function showSearch() {

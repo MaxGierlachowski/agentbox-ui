@@ -63,7 +63,7 @@ function readFrames(buf) {
 
 /**
  * @param {string} hermesHome the server's HERMES_HOME (state.db is read and written there)
- * @param {{ handlers?: Record<string, (params: any) => any>, control?: Record<string, (params: any) => any>, skills?: { name: string, category?: string }[] }} [opts]
+ * @param {{ handlers?: Record<string, (params: any) => any>, speak?: (body: any, req: any, res: any) => void, control?: Record<string, (params: any) => any>, skills?: { name: string, category?: string }[] }} [opts]
  *   answers for further JSON-RPC methods, and for further verbs of the control socket (e.g. reload-plugins);
  *   `skills`: what GET /api/skills lists
  * A handler may return a promise. `emit(params)` sends a gateway event (`{ method: 'event', params }`) to every
@@ -74,7 +74,7 @@ const listProfiles = (home) => {
   try { return fs.readdirSync(path.join(home, 'profiles')).map((n) => path.join(home, 'profiles', n)).filter((d) => fs.existsSync(path.join(d, 'config.yaml'))); } catch { return []; }
 };
 
-export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = {}, skills = [] } = {}) {
+export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = {}, speak, skills = [] } = {}) {
   const { DatabaseSync } = await import('node:sqlite');
   const calls = [];
   const uploads = [];
@@ -148,6 +148,9 @@ export async function fakeGateway(hermesHome, { handlers = {}, control: verbs = 
       fs.writeFileSync(file, Buffer.from(j.data_url.slice(j.data_url.indexOf(',') + 1), 'base64'));
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end(JSON.stringify({ path: file, mime_type: j.data_url.slice(5, j.data_url.indexOf(';')) }));
+    }
+    if (req.url === '/api/audio/speak' && speak) {
+      return speak(body ? JSON.parse(body) : undefined, req, res);
     }
     // Speech to text: the audio's text is its own content ("silence" fails like a Hermes without STT).
     if (req.url === '/api/audio/transcribe') {

@@ -4,6 +4,47 @@ What the board, the thread panel, the inbox and the Skills & MCPs library do, in
 every platform (iOS, Android, the browser, the desktop app); platform differences: [app.md](app.md).
 
 
+### Car mode in the browser
+
+Switch on **Car mode** under Settings → General → Appearance. It stays on for this browser
+across accounts. Drivers should interact only while parked. The app does not check vehicle state.
+
+**Text size in chats** has seven steps. Car mode starts at 20 points. Switching modes
+keeps your step relative to the default. For example, one step up gives you 21 points
+in Car mode and 16 in a desktop browser with a mouse.
+
+Pick a column to see its cards. The menu on a card includes Move, Snooze and Archive.
+Open More in the header for other tabs, projects and filters. In New chat, tap Dictate, stop,
+review the message and tap Send. More holds the model, label and draft switch. If transcription
+fails, retry it, discard the recording or explicitly send it as audio.
+
+Chats with other boxes accept text only. Their questions appear in the inbox alongside
+approvals. After answering, tap **Next request** to show the next one.
+
+### Read aloud
+
+Tap the speaker below a finished assistant reply to hear it. In Car mode, use the larger
+**Read aloud** button. It sits above long replies. Tap again to stop. Choosing another reply,
+starting dictation or leaving the app stops playback. Everyone nearby may hear the reply.
+
+Settings → General → Voice shows the available choices even when Car mode is off.
+Web and desktop use a matching local voice by default. If none speaks the reply's language,
+**Local first** asks before using the [voice configured in Hermes](configuration.md#voice).
+On phones and in browsers without local voices, **Ask first** prompts for each reply.
+Choose **Agentbox** to prefer the configured voice. A cloud service may receive the text. Choose **Off** to hide playback controls. Replies without readable text or a
+compatible voice have no speaker.
+
+### Dictation
+
+Under Settings → General → Voice, **Browser first** (or **Device first** in the app) uses the
+built-in recognizer. If it cannot start, Agentbox transcribes the recording as before.
+Choose **Always Agentbox** to use the configured transcription service from the start.
+This choice appears when the connected gateway reports transcription support. It stays on
+this device and works with Car mode on or off. If the service goes offline, you can
+switch back to the browser or device in General.
+
+### Board
+
 - **Board:** drag & drop between columns on the desktop. On a phone it switches to tabs per column.
 - **Column rules:**
   - Doing: Hermes is running a turn, or an agent the session started is still running: a Paseo agent ("Paseo running (n)"), a Paseo agent whose turn ended but whose background tasks still run ("2 background tasks running", see [below](#linking-agents-to-chats)) or one of Hermes' own subagents / terminal runs ("Agents running (n)").

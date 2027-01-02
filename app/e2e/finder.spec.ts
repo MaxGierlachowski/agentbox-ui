@@ -234,3 +234,18 @@ test('an entry appears in one piece: what the box answers late moves no button a
   await expect(finder.getByTestId('entry-action')).toBeVisible()
   await expect(finder.getByTestId('used-by')).toBeVisible()
 })
+
+test('car mode keeps connector requests in the inbox without interrupting the current action', async ({ page }) => {
+  await page.setViewportSize({ width: 773, height: 601 })
+  await page.addInitScript(() => localStorage.setItem('hk_car_mode', '1'))
+  await page.goto(`${BOX}&setup=writes&tab=inbox`)
+  const open = page.getByTestId('inbox-open')
+  await expect(open).toContainText(/Braucht dich\s*3/)
+  await expect(page.getByTestId('write-dialog')).toHaveCount(0)
+  for (let step = 0; step < 2 && !await open.getByTestId('write-request').count(); step++) {
+    await open.getByText('Nächste Anfrage').click()
+  }
+  await expect(open.getByTestId('write-request')).toBeVisible()
+  await open.getByTestId('write-deny').click()
+  await expect(open.getByTestId('write-request')).toHaveCount(0)
+})

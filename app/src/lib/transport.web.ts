@@ -141,6 +141,7 @@ class HttpBackend implements Backend {
     return {
       status: res.status,
       ok: res.ok,
+      blob: async () => { try { return await res.blob() } finally { clearTimeout(timer) } },
       text: async () => { try { return await res.text() } finally { clearTimeout(timer) } },
       cancel: () => { clearTimeout(timer); ctrl.abort() },
     }

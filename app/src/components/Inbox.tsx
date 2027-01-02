@@ -19,12 +19,13 @@ import { EmptyBox } from '@/components/ui/empty'
 import { MEASURE, TabBar, usePage, type Page } from '@/components/ui/page'
 import { Markdown } from './Markdown'
 import { NewDevice } from './people/NewDevice'
-import { PendingPrompt } from './PendingPrompt'
+import { PendingPrompt, useRequests } from './PendingPrompt'
 import { WriteCard } from './WriteRequests'
 import { useWriteRequests } from '@/lib/write-requests'
 import { Heute } from './Heute'
 import { OpenQuestion, PastQuestion } from './boxes/InboxQuestions'
-import { answerable, askAgain, focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setInboxView, setTab, sourceLabel, useStore } from '@/lib/store'
+import { usePresentation } from '@/components/ui/presentation'
+import { answerable, useCarOffline, askAgain, focusInboxItem, kindLabel, loadInbox, markRead, respondAgentPermission, setInboxView, setTab, sourceLabel, useStore } from '@/lib/store'
 import { openExternal } from '@/lib/desktop'
 import { lang, relTime, t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
@@ -62,7 +63,9 @@ function OpenHeader({ source, title, sub, at, sessionId }: { source: 'hermes' | 
 
 /** A permission an agent of a plugin's source waits for (e.g. a tool call), answered here or only in its own app. */
 function AgentPermissionCard({ item, waits }: { item: Extract<OpenItem, { source: 'agent' }>; waits?: boolean }) {
-  const [busy, setBusy] = useState(false)
+  const layout = usePresentation()
+  const [sending, setBusy] = useState(false)
+  const busy = useCarOffline() || sending
   const [denying, setDenying] = useState(false)
   const [reason, setReason] = useState('')
   const p = item.permission
@@ -73,7 +76,7 @@ function AgentPermissionCard({ item, waits }: { item: Extract<OpenItem, { source
     if (!ok) setBusy(false)
   }
   return (
-    <View className="gap-2 rounded-lg border border-warning/40 border-l-[3px] border-l-warning bg-warning/5 p-3">
+    <View className={cn('gap-2', layout.warning)}>
       <View className="flex-row items-center gap-1.5">
         <Icon as={ShieldAlert} size={14} tone="warning-foreground" />
         <Text className="flex-1 text-xs font-semibold uppercase tracking-wide text-warning-foreground" numberOfLines={1}>{item.providerLabel ? t('{label}-Freigabe', { label: item.providerLabel }) : t('Agent-Freigabe')}</Text>
@@ -556,11 +559,16 @@ function InboxRoot() {
   )
 
   const refresh = <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await loadInbox(); setRefreshing(false) }} />
+  const requestCards = useRequests(source + kind, [
+    ...writes.map((request) => ({ key: request.id, content: <View key={request.id} className="rounded-xl border border-border/70 bg-card p-3"><WriteCard request={request} /></View> })),
+    ...questions.map((question) => ({ key: 'question:' + question.id, content: <OpenQuestion key={'question:' + question.id} q={question} /> })),
+    ...open.map((item) => ({ key: item.key, content: <OpenCard key={item.key} item={item} /> })),
+  ])
   const needsYou = (
     <View testID="inbox-open">
       <SectionTitle label={t('Braucht dich')} count={waiting} dot={waiting ? 'bg-warning' : 'bg-neutral'} />
       {waiting ? (
-        <View className="gap-3">{writes.map((w) => <View key={w.id} className="rounded-xl border border-border/70 bg-card p-3"><WriteCard request={w} /></View>)}{questions.map((q) => <OpenQuestion key={q.id} q={q} />)}{open.map((o) => <OpenCard key={o.key} item={o} />)}</View>
+        <View className="gap-3">{requestCards}</View>
       ) : (
         <EmptyBox>{t('Nichts offen – keine Freigaben oder Rückfragen.')}</EmptyBox>
       )}

@@ -1,4 +1,5 @@
 // react-native-reusables pattern: parents (Button, Badge) set the text style for their children.
+import { usePresentation } from '@/components/ui/presentation'
 import * as React from 'react'
 import { Text as RNText } from 'react-native'
 import { cn } from '@/lib/utils'
@@ -10,14 +11,17 @@ const NestedText = React.createContext(false)
 export const MaxScaleContext = React.createContext<number | undefined>(undefined)
 
 export function Text({ className, children, ...props }: React.ComponentProps<typeof RNText> & { className?: string }) {
+  const layout = usePresentation()
   const inherited = React.useContext(TextClassContext)
   const nested = React.useContext(NestedText)
   const maxScale = React.useContext(MaxScaleContext)
   if (nested) return <RNText className={className} {...props}>{children}</RNText>
   // Geist on web / desktop, unless the text asks for monospace (a variant class would win over font-mono).
   const mono = className?.includes('font-mono')
+  const classes = cn('text-base text-foreground', !mono && 'web:font-sans', inherited, className)
+  const size = layout.textSize(classes)
   return (
-    <RNText className={cn('text-base text-foreground', !mono && 'web:font-sans', inherited, className)} maxFontSizeMultiplier={maxScale} {...props}>
+    <RNText className={size ? cn(classes, size) : classes} maxFontSizeMultiplier={maxScale} {...props}>
       <NestedText.Provider value>{children}</NestedText.Provider>
     </RNText>
   )

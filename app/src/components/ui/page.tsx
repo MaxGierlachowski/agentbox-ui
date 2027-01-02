@@ -1,6 +1,7 @@
 // One layout for every tab (Board, Inbox, Skills & MCPs, plugin tabs): the area the tabs share measures its
 // own width (the chat pane next to it takes space, so the window's width says little) and tells each tab
 // which size it has. Same outer padding, toolbar and breakpoints everywhere; docs/design.md "Layout".
+import { useCarMode } from '@/lib/car-mode'
 import { Activity, createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { View, useWindowDimensions, type ViewStyle } from 'react-native'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -90,7 +91,13 @@ const PageContext = createContext<Page | null>(null)
 export function usePage(): Page {
   const page = useContext(PageContext)
   const { width } = useWindowDimensions()
-  return page ?? pageFor(width)
+  const car = useCarMode()
+  return useMemo<Page>(() => {
+    const measured = page ?? pageFor(width)
+    if (!car) return measured
+    // Dense tabs use one column until two comfortable panes fit.
+    return { ...measured, size: measured.width >= PAGE_WIDE ? 'medium' : 'compact' }
+  }, [car, page, width])
 }
 
 /**

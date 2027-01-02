@@ -5,6 +5,14 @@ tagged `vX.Y.Z` (backend tarball, web app zip, desktop DMG; [docs/releasing.md](
 store builds of the phone app `app-vX.Y.Z` (version and build number in `app/version.json`; up to 0.3.0:
 `mobile-app-vX.Y.Z`). Desktop pre-releases before 0.4.0 were tagged `desktop-spike-N`.
 
+## Unreleased
+
+- Car mode enlarges the web app. Dictate and review a new chat before sending.
+- Tap the speaker on a finished reply to hear it on web, desktop or phone. Pick a voice
+  under Settings → General → Voice. Car mode has a larger Read aloud button.
+- Settings → General → Voice lets you use the transcription service configured in Hermes
+  for every dictation. The device or browser still goes first by default.
+
 ## 0.41.1 – 2027-01-02
 
 - **Phone: one side margin, a roomier bottom bar, the chat title with room.** Chats, the composer, toolbars, lists,

@@ -3,6 +3,7 @@
 // a chat (settings, board, documents) keep their size.
 import { useSyncExternalStore } from 'react'
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { useCarMode } from './car-mode'
 import { isWebDesktop } from './web-input'
 
 // 17 on a phone (Apple's Body, Material's Body Large is 16), 15 with a mouse (docs/design.md "Typography").
@@ -30,8 +31,14 @@ export function setChatSize(next: number) {
   emit()
   AsyncStorage.setItem(KEY, String(next)).catch(() => {})
 }
+// Keep the same step on this device when the browser switches to larger text.
+export function useChatSizeOffset() {
+  return useCarMode() ? 20 - DEFAULT_CHAT_SIZE : 0
+}
+
 export function useChatSize(): number {
-  return useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => size)
+  const offset = useChatSizeOffset()
+  return offset + useSyncExternalStore((l) => { listeners.add(l); return () => listeners.delete(l) }, () => size)
 }
 
 /** The style of a chat text; `smaller`: points below the messages. */

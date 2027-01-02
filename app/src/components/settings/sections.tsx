@@ -16,7 +16,10 @@ import { PermissionNotice } from '@/components/PermissionNotice'
 import { getBackend, type ConnectionPath } from '@/lib/connection'
 import { registerRemotePush, setupNotifications, testNotification } from '@/lib/notify'
 import { keepAliveMode, setKeepAliveMode, type KeepAliveMode } from '@/lib/keepalive'
-import { exitDemo, getState, setPrefs, unpair, useStore } from '@/lib/store'
+import { checkSpeech, checkTranscription, exitDemo, getState, setHostDictation, setVoice, type Voice, setPrefs, unpair, useStore } from '@/lib/store'
+import { useLocalLanguages } from '@/lib/read-aloud'
+import { setCarMode, useCarMode } from '@/lib/car-mode'
+import { toast } from '@/lib/store'
 import { applyTheme } from '@/lib/theme-mode'
 import { confirm } from '@/lib/confirm'
 import { automationPush, loadAutomationPush, saveAutomationPush, type AutomationPush } from '@/lib/push-settings'
@@ -33,7 +36,7 @@ import type { PluginInfo } from '@shared/plugins'
 import { pluginIcon } from '@/lib/plugins'
 import { PluginSection } from './PluginSection'
 import { DETAIL_MODES, setDetailMode, useDetailMode } from '@/lib/detail-mode'
-import { CHAT_SIZES, DEFAULT_CHAT_SIZE, setChatSize, useChatSize, useChatText } from '@/lib/chat-size'
+import { CHAT_SIZES, DEFAULT_CHAT_SIZE, setChatSize, useChatSizeOffset, useChatText } from '@/lib/chat-size'
 import { detailModeLabel } from '@/components/DetailModeButton'
 import { t } from '@/lib/i18n'
 import { isWebDesktop as D } from '@/lib/web-input'
@@ -91,7 +94,7 @@ export const SECTION_META: Record<BuiltinSettingsSection, SectionMeta> = {
   boxes: { label: 'Verbundene Boxen', description: 'Boxen, die deine fragen dürfen und die Ace fragen darf', icon: Link2 },
   signin: { label: 'Anmeldung von unterwegs', description: 'Mit Mail und Passwort anmelden, auch außerhalb deines Netzwerks', icon: DoorOpen },
   profile: { label: 'Mein Profil', description: 'Dein Name, deine Anmeldung und deine Geräte', icon: CircleUserRound },
-  general: { label: 'Allgemein', description: 'Darstellung dieser App', icon: Palette },
+  general: { label: 'Allgemein', description: 'Darstellung und Spracheingabe', icon: Palette },
   // Settings → Accounts (ADR 0049): the Agentboxes this device is signed in to.
   accounts: { label: 'Accounts', description: 'Zwischen deinen Agentboxen wechseln', icon: UsersRound },
   board: { label: 'Board', description: 'Welche Chats das Board zeigt', icon: LayoutGrid },
@@ -166,13 +169,14 @@ export function useSettingsSections(): SectionGroup[] {
 type Theme = 'system' | 'light' | 'dark'
 
 function ChatSizeRow() {
-  const size = useChatSize()
+  const offset = useChatSizeOffset()
   const chat = useChatText()
+  const sizes = CHAT_SIZES.map((size) => size + offset)
   return (
-    <SettingRow label={t('Schriftgröße im Chat')} description={t('Standard ist {n}. Gilt nur für dieses Gerät.', { n: DEFAULT_CHAT_SIZE })} stack="always" testID="setting-chat-size">
+    <SettingRow label={t('Schriftgröße im Chat')} description={t('Standard ist {n}. Gilt nur für dieses Gerät.', { n: DEFAULT_CHAT_SIZE + offset })} stack="always" testID="setting-chat-size">
       <View className="gap-3">
         <View className={D ? 'self-start' : undefined}>
-          <Segmented fit value={String(size)} options={CHAT_SIZES.map((n) => ({ id: String(n), label: String(n), testID: `chat-size-${n}` }))} onChange={(v) => setChatSize(Number(v))} />
+          <Segmented fit value={String(chat.fontSize)} options={sizes.map((size) => ({ id: String(size), label: String(size), testID: `chat-size-${size}` }))} onChange={(value) => setChatSize(Number(value) - offset)} />
         </View>
         <View className="max-w-full self-start rounded-2xl border border-border/60 bg-muted px-3.5 py-2">
           <Text style={chat} testID="chat-size-sample">{t('So groß sind die Nachrichten in deinen Chats.')}</Text>
@@ -183,30 +187,68 @@ function ChatSizeRow() {
 }
 
 function GeneralSection() {
+  const car = useCarMode()
+  const voice = useStore((state) => state.voice)
+  const local = useLocalLanguages().split(' ').some((language) => language === 'de' || language === 'en')
+  const host = useStore((state) => state.gateway && state.speechAvailable)
+  const voices: { id: Voice; label: string; testID?: string }[] = [{ id: 'off', label: t('Aus') }]
+  if (local) voices.push({ id: 'auto', label: host ? t('Zuerst lokal') : t('Lokal'), testID: 'local-speech' })
+  else if (host) voices.push({ id: 'auto', label: t('Nachfragen') })
+  if (host) voices.push({ id: 'host', label: 'Agentbox', testID: 'host-speech' })
+  const selected = voice === 'host' && !host ? 'auto' : voice
+  const gateway = useStore((state) => state.gateway)
+  const transcription = useStore((state) => state.transcription)
+  const hostDictation = useStore((state) => state.preferHostDictation)
+  useEffect(() => { if (gateway) { checkTranscription(); checkSpeech() } }, [gateway])
+  const canTranscribe = gateway && transcription === true
+  const unavailable = hostDictation && (!gateway || transcription === false)
+  const browser = Platform.OS === 'web' && !isDesktop
+  const save = (saved: boolean) => { if (!saved) toast(t('Diese Einstellung gilt nur bis zum Neuladen.'), 'error') }
   const { colorScheme } = useColorScheme()
   const [theme, setTheme] = useState<Theme>('system')
   useEffect(() => { AsyncStorage.getItem('hk_theme').then((v) => v && setTheme(v as Theme)) }, [])
   const detailMode = useDetailMode()
   const { width } = useWindowDimensions()
   return (
-    <SettingsGroup title={t('Darstellung')}>
-      <SettingRow label={t('Erscheinungsbild')} description={theme === 'system' ? t('Folgt dem System (gerade {mode})', { mode: colorScheme === 'dark' ? t('Dunkel') : t('Hell') }) : undefined} stack testID="setting-theme">
-        <Segmented
-          fit
-          value={theme}
-          options={[{ id: 'system', label: t('System') }, { id: 'light', label: t('Hell') }, { id: 'dark', label: t('Dunkel') }]}
-          onChange={(v) => { setTheme(v); applyTheme(v); AsyncStorage.setItem('hk_theme', v) }}
-        />
-      </SettingRow>
-      <ChatSizeRow />
-      {/* How a chat or an item opens next to the board (ADR 0045); the same choice as the detail header's menu. */}
-      {layoutFor(width) === 'desktop' && (
-        <SettingRow label={t('Details öffnen')} description={t('Chats und Einträge seitlich, als Pop-over oder im Vollbild. Gilt für dieses Gerät.')} stack testID="setting-detail-mode">
-          <Segmented fit value={detailMode} options={DETAIL_MODES.map((m) => ({ id: m, label: detailModeLabel(m) }))} onChange={(v) => setDetailMode(v)} />
+    <>
+      <SettingsGroup title={t('Darstellung')}>
+        <SettingRow label={t('Erscheinungsbild')} description={theme === 'system' ? t('Folgt dem System (gerade {mode})', { mode: colorScheme === 'dark' ? t('Dunkel') : t('Hell') }) : undefined} stack testID="setting-theme">
+          <Segmented
+            fit
+            value={theme}
+            options={[{ id: 'system', label: t('System') }, { id: 'light', label: t('Hell') }, { id: 'dark', label: t('Dunkel') }]}
+            onChange={(v) => { setTheme(v); applyTheme(v); AsyncStorage.setItem('hk_theme', v) }}
+          />
         </SettingRow>
-      )}
-      <InstallRow />
-    </SettingsGroup>
+        <ChatSizeRow />
+        {browser && (
+          <SettingRow label={t('Fahrzeugmodus')} description={t('Größere Schrift und Tasten in diesem Browser. Bitte nur im geparkten Auto bedienen.')}>
+            <Switch testID="car-mode" value={car} onValueChange={(next) => save(setCarMode(next))} />
+          </SettingRow>
+        )}
+        {/* How a chat or an item opens next to the board (ADR 0045); the same choice as the detail header's menu. */}
+        {layoutFor(width) === 'desktop' && (
+          <SettingRow label={t('Details öffnen')} description={t('Chats und Einträge seitlich, als Pop-over oder im Vollbild. Gilt für dieses Gerät.')} stack testID="setting-detail-mode">
+            <Segmented fit value={detailMode} options={DETAIL_MODES.map((m) => ({ id: m, label: detailModeLabel(m) }))} onChange={(v) => setDetailMode(v)} />
+          </SettingRow>
+        )}
+        <InstallRow />
+      </SettingsGroup>
+      {(local || host || canTranscribe || unavailable) && <SettingsGroup title={t('Sprachein- und -ausgabe')}>
+        {canTranscribe && <SettingRow label={t('Diktat')} stack description={t('Bei Ausfällen übernimmt die Agentbox. „Immer Agentbox“ nutzt sofort den dort eingerichteten Dienst. Je nach Dienst erhält ein Cloud-Anbieter die Aufnahme.')}>
+          <Segmented fit value={hostDictation ? 'host' : 'device'}
+            options={[{ id: 'device', label: browser ? t('Zuerst Browser') : t('Zuerst Gerät') }, { id: 'host', label: t('Immer Agentbox') }]}
+            onChange={(value) => setHostDictation(value === 'host')} />
+        </SettingRow>}
+        {unavailable && <SettingRow label={t('Diktat')} stack description={t('Die Agentbox kann gerade nicht transkribieren.')}>
+          <Button variant="outline" onPress={() => setHostDictation(false)}><Text>{browser ? t('Browser verwenden') : t('Gerät verwenden')}</Text></Button>
+        </SettingRow>}
+        {(local || host) && <SettingRow label={t('Vorlesen')} stack testID="setting-read-aloud"
+          description={host ? t('Je nach Einstellung der Agentbox erhält ein Cloud-Dienst den Text.') : t('Die Stimme auf diesem Gerät liest Antworten vor.')}>
+          <Segmented fit value={selected} options={voices} onChange={setVoice} />
+        </SettingRow>}
+      </SettingsGroup>}
+    </>
   )
 }
 

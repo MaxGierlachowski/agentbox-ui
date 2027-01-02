@@ -13,7 +13,7 @@ import { answerBox, writeToBox } from '@/lib/box-actions'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
 import { releaseTexts } from '@/lib/boxes'
-import { toast, useStore } from '@/lib/store'
+import { toast, useCarOffline, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { isWebDesktop as D } from '@/lib/web-input'
 import { AceWorking } from './AceWorking'
@@ -61,7 +61,8 @@ function Answer({ q, box }: { q: BoxQuestion; box: ConnectedBox | undefined }) {
   const [editing, setEditing] = useState(!suggestion)
   const [asking, setAsking] = useState(false)
   const [release, setRelease] = useState(false)
-  const [busy, setBusy] = useState(false)
+  const [sending, setBusy] = useState(false)
+  const busy = useCarOffline() || sending
   const releases = releaseTexts(useStore((st) => st.boxesSelf))
   const run = async (send: () => Promise<boolean>, done: string) => {
     haptic('success')

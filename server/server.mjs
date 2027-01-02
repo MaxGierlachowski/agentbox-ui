@@ -31,6 +31,8 @@ import { Devices, DeviceConnections, managesDevices, ownsAccess } from './src/de
 import { createImageResolver, real, sendFile } from './src/local-files.mjs';
 import { mediaKind } from './src/media-tags.mjs';
 import { attachmentHeader, createFileAccess, inlineType } from './src/file-access.mjs';
+import { speechChunks } from '../shared/speech.ts';
+import { synthesize } from './src/speech.mjs';
 import { fileRefKeys } from '../shared/file-refs.ts';
 import { ACTOR_HEADER, MISSING_RIGHT, MISSING_RIGHT_STATUS, MISSING_RIGHT_TEXT, allows, can, decodeActor, mayAssign, seesProject } from '../shared/rights.ts';
 import { loadSlashMenu, noAnswer, runSlashCommand } from './src/slash-commands.mjs';
@@ -3982,8 +3984,16 @@ const server = http.createServer(async (req, res) => {
       const sessions = page.ids.map((id) => rows.get(id)).filter((r) => r && !isEmptyShell(r)).map(toCard);
       return send(res, 200, { sessions, nextCursor: page.nextCursor, archivedCount: archives.count(board, only(who)) });
     }
-    // Live dictation where the device has no speech recognizer (or it is switched off, e.g. macOS Dictation): the
-    // composer sends the recording so far every few seconds and shows the text; nothing is stored or sent to a chat.
+    // The client records the audio. The host needs transcription, but no microphone or speakers.
+    if (p === '/api/transcribe' && req.method === 'GET') {
+      try {
+        const status = gateway.connected && await gateway.call('voice.toggle', { action: 'status' });
+        return send(res, 200, { available: status?.stt_available === true });
+      } catch {
+        return send(res, 503, { error: 'transcription status unavailable' });
+      }
+    }
+    // The composer sends the recording so far every few seconds. No chat entry is created.
     if (p === '/api/transcribe' && req.method === 'POST') {
       const body = await readJson(req);
       if (!body.data || !/^audio\//.test(String(body.type || ''))) return send(res, 400, { error: 'audio expected' });
@@ -4404,6 +4414,42 @@ const server = http.createServer(async (req, res) => {
       // A post of the system bot the user replied to: its message opens the thread.
       if (quick.get(id)?.author === BOT_ACTOR && !page.hasMore) page.messages.unshift(botThreadMessage(quick.get(id)));
       return send(res, 200, { session: card, ...page });
+    }
+
+    // Discover the Hermes route without synthesizing a sample or sending any message text.
+    if (p === '/api/speech' && req.method === 'GET') {
+      if (toolToken || foreignOrigin(req, auth)) return send(res, 403, { error: 'forbidden' });
+      try {
+        const response = await gateway.request('OPTIONS', '/api/audio/speak', undefined, AbortSignal.timeout(5000));
+        await response.body?.cancel();
+        if (response.status < 500) return send(res, 200, { available: /\bPOST\b/.test(response.headers.get('allow') ?? '') });
+      } catch {
+        if (!gateway.connected) return send(res, 200, { available: false });
+      }
+      return send(res, 503, { error: 'speech status unavailable' });
+    }
+
+    // Resolve a saved, visible reply through the same session and projection as the transcript.
+    if ((m = p.match(/^\/api\/sessions\/([^/]+)\/speech$/)) && req.method === 'POST') {
+      if (toolToken || foreignOrigin(req, auth)) return send(res, 403, { error: 'forbidden' });
+      const id = decodeURIComponent(m[1]);
+      const { message, chunk } = await readJson(req);
+      if (!Number.isSafeInteger(message) || message < 1 || !Number.isSafeInteger(chunk) || chunk < 0) return send(res, 400, { error: 'invalid excerpt' });
+      if (!cardById(id)) return send(res, 404, { error: 'not found' });
+      const reply = threadMessagesPage(id, { beforeId: message + 1, limit: 1 }).messages.find((row) => row.id === message && row.role === 'assistant');
+      const parts = reply && speechChunks(reply.text);
+      if (!parts?.[chunk]) return send(res, 404, { error: 'not found' });
+      const controller = new AbortController();
+      res.once('close', () => controller.abort());
+      try {
+        const result = await synthesize(gateway, parts[chunk], controller.signal);
+        if (!result) return send(res, 503, { error: 'speech unavailable' });
+        res.writeHead(200, { 'Content-Type': result.type, 'Cache-Control': 'private, no-store' });
+        return res.end(result.audio);
+      } catch (error) {
+        if (!res.destroyed) return send(res, error.code === 'ENOENT' ? 503 : 502, { error: 'speech failed' });
+        return;
+      }
     }
 
     // Older messages, paged backwards from `before` (a message id already on the client). The newest

@@ -1,3 +1,4 @@
+import { usePresentation } from '@/components/ui/presentation'
 import { memo, useMemo, type ReactNode } from 'react'
 import { Platform, ScrollView, Text, View, type TextStyle } from 'react-native'
 import { useColorScheme } from 'nativewind'
@@ -116,8 +117,9 @@ const NO_FILES: FileInfo[] = []
 export const Markdown = memo(function Markdown({ text, files = NO_FILES, chat }: { text: string; files?: FileInfo[]; chat?: boolean }) {
   const { colorScheme } = useColorScheme()
   const chatSize = useChatSize()
+  const documentSize = usePresentation().documentSize ?? DOC_SIZE
   const source = useMemo(() => (files.length ? linkFileRefs(text, files.map((f) => f.key)) : text), [text, files])
-  const elements = useMarkdown(source, optionsFor(colorScheme === 'dark', chat ? chatSize : DOC_SIZE))
+  const elements = useMarkdown(source, optionsFor(colorScheme === 'dark', chat ? chatSize : documentSize))
   const body = <View>{elements.map((el, i) => <View key={i}>{el}</View>)}</View>
   return files.length ? <MessageFilesContext.Provider value={files}>{body}</MessageFilesContext.Provider> : body
 })

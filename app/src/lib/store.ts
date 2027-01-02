@@ -26,9 +26,10 @@ import { disableWebPush } from './pwa'
 import { emitLibraryEvent } from './library-events'
 import { emitArtifactsEvent } from './artifacts-events'
 import { mergeWindow, oldestId, prependPage } from './thread-window'
+import { carMode, useCarMode } from './car-mode'
 import { DEFAULT_HEARTBEAT_MS, isQuiet, newerBuild, ResyncGate, type Hello } from '@shared/live-stream'
 import { handledBuild, markBuildHandled, reloadPage, runningBuild, servesThisUi } from './ui-build'
-import { unsentState } from './unsent'
+import { claimNewChatDraft, unsentState } from './unsent'
 import { perfStart } from './perf'
 import { reuse } from './reuse'
 
@@ -44,6 +45,10 @@ type State = {
   error: string | null
   sessions: Record<string, Session>
   gateway: boolean
+  voice: Voice
+  speechAvailable: boolean
+  preferHostDictation: boolean
+  transcription: boolean | null
   live: boolean
   /** Optional time window in days, 0 = none: the newest chats, older ones page in while scrolling. */
   days: number
@@ -142,6 +147,8 @@ const NO_ARCHIVE: BoardArchive = { items: {}, count: 0, loaded: false }
 const BLANK = {
   sessions: {},
   gateway: false,
+  transcription: null,
+  speechAvailable: false,
   live: false,
   boardArchive: NO_ARCHIVE,
   nextCursor: null,
@@ -185,6 +192,8 @@ const BLANK = {
 let state: State = {
   ...BLANK,
   auth: 'unknown',
+  voice: 'auto',
+  preferHostDictation: false,
   accounts: [],
   account: null,
   error: null,
@@ -217,6 +226,65 @@ export function useStore<T>(select: (s: State) => T): T {
   return useSyncExternalStore(subscribe, () => select(state))
 }
 
+export type Voice = 'auto' | 'off' | 'host'
+export const VOICE_KEY = 'hk_read_aloud'
+export function restoreVoice(value: string | null) {
+  set({ voice: value === 'host' || value === 'off' ? value : 'auto' })
+}
+const voiceReady = AsyncStorage.getItem(VOICE_KEY).then(async (value) => {
+  // Keep the explicit host opt-in from the first browser version.
+  if (!value && await AsyncStorage.getItem('hk_car_tts') === '1') return restoreVoice('host')
+  restoreVoice(value)
+}).catch(() => {})
+
+export async function setVoice(voice: Voice) {
+  set({ voice })
+  try { await AsyncStorage.setItem(VOICE_KEY, voice) }
+  catch { toast(t('Diese Einstellung gilt nur bis zum Neuladen.'), 'error') }
+}
+
+export const HOST_DICTATION_KEY = 'hk_host_dictation'
+export function restoreHostDictation(value: string | null) {
+  const preferred = value === '1'
+  if (state.preferHostDictation === preferred) return
+  set({ preferHostDictation: preferred })
+  if (preferred && state.auth === 'ok') checkTranscription()
+}
+const dictationReady = AsyncStorage.getItem(HOST_DICTATION_KEY).then(restoreHostDictation).catch(() => {})
+
+// One retry for transient failures. A later check or an account switch supersedes a pending one.
+const voiceChecks = { speechAvailable: 0, transcription: 0 }
+function checkVoice(field: keyof typeof voiceChecks, path: string) {
+  const backend = getBackend()
+  if (!backend || !state.gateway) return
+  const check = ++voiceChecks[field]
+  const current = () => check === voiceChecks[field] && backend === getBackend() && state.gateway
+  const probe = async (retry: boolean) => {
+    if (!current()) return
+    try {
+      const result = await api<{ available: boolean }>(path)
+      if (current()) set({ [field]: result?.available === true })
+    } catch (error) {
+      if (!current()) return
+      if (retry && (isNetworkError(error) || (error instanceof ApiError && error.status >= 500))) {
+        setTimeout(() => probe(false), 1000)
+      } else set({ [field]: false })
+    }
+  }
+  probe(true)
+}
+
+export const checkSpeech = () => checkVoice('speechAvailable', '/api/speech')
+// A transcription check can enumerate audio devices. Ask on opening General and once on
+// connection for clients that chose host dictation, never for each composer.
+export const checkTranscription = () => checkVoice('transcription', '/api/transcribe')
+
+export async function setHostDictation(preferHostDictation: boolean) {
+  set({ preferHostDictation })
+  try { await AsyncStorage.setItem(HOST_DICTATION_KEY, preferHostDictation ? '1' : '0') }
+  catch { toast(t('Diese Einstellung gilt nur bis zum Neuladen.'), 'error') }
+}
+
 /** A tap opens `sessionId`'s chat, else `itemId`'s inbox entry (an automation without a chat). `action`: a button (e.g. Undo). */
 export type ToastItem = { id: number; kind: 'info' | 'error' | 'success'; text: string; description?: string; sessionId?: string | null; itemId?: string; action?: ToastAction }
 export type ToastAction = { label: string; run: () => void }
@@ -230,6 +298,13 @@ export function toastAction(text: string, kind: 'info' | 'error' | 'success', ac
   set((s) => ({ toasts: [...s.toasts, { id: ++toastId, kind, text, description, action }].slice(-5) }))
 }
 export const dismissToast = (id?: number) => set((s) => ({ toasts: id == null ? [] : s.toasts.filter((x) => x.id !== id) }))
+
+const disconnected = (state: State) => state.auth !== 'ok' || !state.live
+export const carOffline = () => carMode() && disconnected(state)
+export function useCarOffline() {
+  const car = useCarMode()
+  return useStore((state) => car && disconnected(state))
+}
 
 const handle = (err: unknown, quiet = false) => {
   if (err instanceof Superseded) return
@@ -300,6 +375,7 @@ async function enter(target: Target, name?: string) {
 
 /** The account's project and label filter, and its board as it was last seen. */
 function show(id: string) {
+  claimNewChatDraft(id)
   setCacheSpace(id)
   showPeople()
   const place = readCache<Pick<State, 'project' | 'labelFilter' | 'personFilter'>>('place')
@@ -509,7 +585,7 @@ export async function exitDemo() {
 
 /** What may stay in a browser after signing out: how the app looks, and the accounts of other boxes. Everything else
  *  the app keeps is the box's, so a new key goes unless it is named here. */
-const STAYS = ['hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hk_signin_server', 'hermes-ui.target', 'hermes-ui.accounts']
+const STAYS = ['hk_car_mode', 'hk_car_tts', VOICE_KEY, HOST_DICTATION_KEY, 'hk_theme', 'hk_split', 'hk_detail_mode', 'hk_onboarded', 'hk_analytics', 'hk_app_update_later', 'hk_signin_server', 'hermes-ui.target', 'hermes-ui.accounts']
 
 /** Ends this browser's session on the box that serves the page; nothing of the box stays behind in the browser. */
 export async function signOut() {
@@ -533,8 +609,10 @@ export async function unpair() {
 async function start() {
   const t0 = Date.now()
   // The Chat tab's feed with the board: a push or link to one of its chats must know it is one (ADR 0022).
-  await Promise.all([loadSessions(true), loadQuick(true), loadPlaces(), loadMe()])
+  await Promise.all([loadSessions(true), loadQuick(true), loadPlaces(), loadMe(), dictationReady, voiceReady])
   loadPeople()
+  checkSpeech()
+  if (state.preferHostDictation) checkTranscription()
   if (state.showBoardArchived) loadBoardArchive(true)
   mark('sessions')
   console.log(`[agentbox-ui] board loaded in ${Date.now() - t0} ms (${Object.keys(state.sessions).length} sessions)`)
@@ -614,6 +692,7 @@ export async function loadMore() {
 // otherwise the first one with cards (Doing, Waiting, New, Done).
 function pickColumn(sessions: Session[]) {
   if (columnChosen) return
+  if (carMode()) { set({ column: 'waiting' }); return }
   const attention = sessions.some((s) => s.column === 'waiting' && s.pending?.length)
   const first = attention ? 'waiting' : (['doing', 'waiting', 'new', 'done'] as Column[]).find((c) => sessions.some((s) => s.column === c))
   if (first) set({ column: first })
@@ -741,9 +820,13 @@ function remove(id: string) {
     delete sessions[id]
     const items = { ...st.quick.items }
     delete items[id]
+    const cards = { ...st.quick.cards }
+    delete cards[id]
+    const elsewhere = { ...st.elsewhere }
+    delete elsewhere[id]
     const archived = { ...st.boardArchive.items }
     delete archived[id]
-    return { sessions, quick: { ...st.quick, items }, boardArchive: { ...st.boardArchive, items: archived } }
+    return { sessions, elsewhere, quick: { ...st.quick, items, cards }, boardArchive: { ...st.boardArchive, items: archived } }
   })
   persistBoard()
 }
@@ -899,10 +982,17 @@ export async function refreshThread(id: string, quiet = false, around?: number) 
     // An inbox notification may still point at the draft this chat started from.
     if (session.id !== id && id.startsWith('draft:') && state.openId === id) set({ openId: session.id, openedFromDraft: id })
     applyWindow(session.id, messages, !!hasMore)
+    return true
   } catch (err) {
     // Another thread opened meanwhile: its own request ends its spinner (openThread reset it if cached).
     if (state.openId === id) set({ loadingThread: false })
+    if (carMode() && err instanceof ApiError && err.status === 404) {
+      // A deleted thread has no permissions left to revalidate.
+      remove(id)
+      return true
+    }
     handle(err, true)
+    return false
   }
 }
 
@@ -950,6 +1040,7 @@ export async function createWorkspaceCard(provider: string, workspaceId: string,
 }
 
 export async function createChat(msg: OutgoingMessage) {
+  if (carOffline()) throw new Error(t('Offline'))
   const body = { project: state.project, ...msg }
   const { session } = await api<{ session: Session }>('/api/sessions', { method: 'POST', json: e2eTest ? { ...body, test: true } : body, timeoutMs: 120_000 })
   upsert(session)
@@ -959,6 +1050,7 @@ export async function createChat(msg: OutgoingMessage) {
 }
 
 export async function sendMessage(id: string, msg: OutgoingMessage) {
+  if (carOffline()) return null
   let res: { session: Session; messages?: ThreadMessage[]; hasMore?: boolean; voice?: { transcribed: boolean; error?: string }; command?: CommandAnswer }
   try {
     // A voice message is transcribed before it is sent: give Hermes' speech-to-text time.
@@ -1016,6 +1108,7 @@ export async function sendItemChat(plugin: string, item: string, msg: OutgoingMe
 }
 
 export async function respond(id: string, body: { promptId: string; choice?: string; answer?: string; answers?: string[] }) {
+  if (carOffline()) return false
   try {
     const res = await api<{ session: Session }>(`/api/sessions/${encodeURIComponent(id)}/respond`, { method: 'POST', json: body })
     if (res.session) upsert(res.session)
@@ -1035,10 +1128,12 @@ export async function assignCard(id: string, person: string | null) {
 }
 
 export async function interrupt(id: string) {
+  if (carOffline()) return
   try { await api(`/api/sessions/${encodeURIComponent(id)}/interrupt`, { method: 'POST' }); toast(t('Stopp gesendet')) } catch (err) { handle(err) }
 }
 
 export async function setColumn(id: string, column: Column | 'auto') {
+  if (carOffline()) return
   try {
     const res = await api<{ session: Session | null; removed?: string; replaced?: string }>(`/api/sessions/${encodeURIComponent(id)}/column`, { method: 'POST', json: { column } })
     if (res.removed || res.replaced) remove((res.removed || res.replaced)!)
@@ -1261,7 +1356,8 @@ export async function loadInbox(quiet = false) {
     set((st) => ({ inbox: reuse(st.inbox, { open: r.open, items: r.items, unread: r.unread, agentSources: r.agentSources ?? [], loaded: true }) }))
     putInbox(r.boxes)
     persistInbox()
-  } catch (err) { handle(err, true) }
+    return true
+  } catch (err) { handle(err, true); return false }
 }
 /** Hermes Kanban counts for the Heute view; silent on any failure (older backend, CLI off: stays null). */
 export async function loadKanbanStats() {
@@ -1302,6 +1398,7 @@ export async function askAgain(itemId: string) {
 }
 /** Answers an agent's permission (a plugin's agent source, from the inbox). */
 export async function respondAgentPermission(agentId: string, requestId: string, decision: 'allow' | 'deny', message?: string) {
+  if (carOffline()) return false
   try {
     await api(`/api/agents/${encodeURIComponent(agentId)}/permissions/${encodeURIComponent(requestId)}`, { method: 'POST', json: { decision, ...(message ? { message } : {}) } })
     toast(decision === 'allow' ? t('Agent-Freigabe erteilt') : t('Agent-Freigabe abgelehnt'), 'success')
@@ -1350,6 +1447,7 @@ export function connectEvents() {
   // A reopened stream catches up; a hello with a new boot id too, unless that stream's open already did.
   const gate = new ResyncGate()
   lastEventAt = Date.now()
+  let connection = 0
   stopStream = b.events('/api/events', (name, data) => {
     lastEventAt = Date.now()
     let d: any
@@ -1382,7 +1480,13 @@ export function connectEvents() {
       case 'quick': putQuick(d as QuickChat); break
       // A plugin item's own chat changed (ADR 0046): its card for the item's detail, never on the board.
       case 'item-chat': upsert(d as Session); break
-      case 'gateway': set({ gateway: d.connected }); break
+      case 'gateway': {
+        const reconnecting = !state.gateway && d.connected
+        set({ gateway: d.connected, ...(!d.connected && { transcription: null, speechAvailable: false }) })
+        if (reconnecting) checkSpeech()
+        if (reconnecting && state.preferHostDictation) checkTranscription()
+        break
+      }
       // Skills or MCP servers changed (an edit here, an agent, a hand edit): the library tab refetches.
       case 'library': emitLibraryEvent(d); break
       // Settings → Devices (ADR 0048): the list, a pairing code that was redeemed or cancelled, remote access.
@@ -1458,28 +1562,47 @@ export function connectEvents() {
         break
     }
   }, (open) => {
-    set({ live: open })
+    const attempt = ++connection
+    if (open && carMode() && !state.demo) {
+      // An open stream alone cannot establish that a cached permission is still valid.
+      const current = stopStream
+      const valid = () => current === stopStream && attempt === connection && state.auth === 'ok'
+      const recheck = async (retries: number) => {
+        if (!valid()) return
+        const fresh = await resync()
+        if (!valid()) return
+        if (fresh) set({ live: true })
+        else if (retries > 0) setTimeout(() => recheck(retries - 1), 3000)
+      }
+      recheck(2)
+    } else set({ live: open })
     if (open) lastEventAt = Date.now()
     // After a reconnect: catch up on what the stream missed.
-    if (open && gate.open()) resync()
+    if (open && gate.open() && !carMode()) resync()
   })
 }
 
 // Board, inbox, Chat tab, plugins, projects and the open thread from scratch, quietly (the header shows the
 // connection state). Coalesced: a trigger during a run queues exactly one more run.
-let resyncing: Promise<void> | null = null
+let resyncing: Promise<boolean> | null = null
 let resyncAgain = false
-export function resync(): Promise<void> {
+export function resync(): Promise<boolean> {
   // A missed `reload final` would leave a finished reply "streaming"; the thread refetch has the full text.
   set({ streaming: null })
   if (resyncing) { resyncAgain = true; return resyncing }
   resyncing = (async () => {
+    let fresh = false
     do {
       resyncAgain = false
       const id = state.openId
       for (const p of state.plugins) bumpPlugin(p.id)
-      await Promise.all([loadSessions(false, false, true), loadInbox(true), loadQuick(true), loadPlugins(), loadPlaces(), loadMe().then(loadPeople), id ? refreshThread(id, true) : null, state.showBoardArchived ? loadBoardArchive(true) : null])
+      const [board, inbox, thread] = await Promise.all([
+        loadSessions(false, false, true), loadInbox(true), id ? refreshThread(id, true) : true,
+        loadQuick(true), loadPlugins(), loadPlaces(), loadMe().then(loadPeople), state.showBoardArchived ? loadBoardArchive(true) : null,
+      ])
+      fresh = board && inbox && (thread || state.openId !== id)
     } while (resyncAgain && state.auth === 'ok')
+    return fresh
   })().finally(() => { resyncing = null })
   return resyncing
 }

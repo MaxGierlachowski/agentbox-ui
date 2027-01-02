@@ -1,3 +1,4 @@
+import { usePresentation } from '@/components/ui/presentation'
 import * as React from 'react'
 import { Pressable } from 'react-native'
 import { cva, type VariantProps } from 'class-variance-authority'
@@ -42,12 +43,13 @@ const buttonTextVariants = cva(isWebDesktop ? 'text-sm font-medium' : 'text-touc
 type Props = React.ComponentProps<typeof Pressable> & VariantProps<typeof buttonVariants> & { className?: string; haptics?: boolean }
 
 export function Button({ className, variant, size, haptics = true, onPress, disabled, ...props }: Props) {
+  const layout = usePresentation()
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant, size })}>
       <Pressable
         accessibilityRole="button"
         disabled={disabled}
-        className={cn(buttonVariants({ variant, size }), disabled && 'opacity-50 web:pointer-events-none', className)}
+        className={cn(buttonVariants({ variant, size }), disabled && 'opacity-50 web:pointer-events-none', layout.button, (size === 'icon' || size === 'icon-sm') && layout.iconButton, className)}
         onPress={(e) => { if (haptics) haptic(); onPress?.(e) }}
         {...props}
       />

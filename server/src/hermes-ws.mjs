@@ -1,7 +1,7 @@
 // Client for the running Hermes gateway, speaking the same protocol as the Hermes desktop app:
 //   1. ~/.hermes/gateway.sock (one JSON line per request): `identify` + single-use `session-ticket`s
 //   2. ws://127.0.0.1:<api_port>/api/ws, JSON-RPC 2.0, ticket in the subprotocol, no Origin header
-//   3. REST on the same origin with `X-Hermes-Gateway-Ticket` (purpose native-http) for image upload + STT
+//   3. REST on the same origin with `X-Hermes-Gateway-Ticket` (purpose native-http) for image upload and speech
 // Nothing here restarts or reconfigures the gateway.
 
 import net from 'node:net';
@@ -182,14 +182,18 @@ export class HermesGateway extends EventEmitter {
     });
   }
 
-  async rest(method, urlPath, body) {
+  async request(method, urlPath, body, signal) {
     if (!this.identity) await this.identify();
     const ticket = await this.ticket('native-http');
-    const res = await fetch(`${this.origin}${urlPath}`, {
-      method,
+    return fetch(`${this.origin}${urlPath}`, {
+      method, signal,
       headers: { 'X-Hermes-Gateway-Ticket': ticket, ...(body ? { 'Content-Type': 'application/json' } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
+  }
+
+  async rest(method, urlPath, body) {
+    const res = await this.request(method, urlPath, body);
     const text = await res.text();
     let json;
     try { json = JSON.parse(text); } catch { json = { raw: text }; }
@@ -302,6 +306,10 @@ export class HermesGateway extends EventEmitter {
   async uploadImage({ data, type, name }) {
     const res = await this.rest('POST', '/api/chat/image-upload', { data_url: `data:${type};base64,${data}`, filename: name });
     return { path: res.path, mime: res.mime_type || type };
+  }
+
+  speak(text, signal) {
+    return this.request('POST', '/api/audio/speak', { text }, signal);
   }
 
   async transcribe({ data, type }) {

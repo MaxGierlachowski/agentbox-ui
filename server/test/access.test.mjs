@@ -95,3 +95,13 @@ test('what is a command', () => {
   for (const text of ['/model', ' /reload-mcp now', '/yolo\nand more', '/Skill', '/3d-design', '/übersetzen']) assert.ok(isCommand(text), text);
   for (const text of ['/home/me/x is broken', 'use /model', '/ 2', '', null]) assert.ok(!isCommand(text), String(text));
 });
+
+test('speech follows the visibility of the reply and dictation requires a writer', () => {
+  const reader = person('viewer', { projects: ['reports'] });
+  const reply = '/api/sessions/report/speech';
+  assert.equal(ask(reader, 'GET', '/api/speech'), 'ok');
+  assert.equal(ask(reader, 'POST', reply, { project: 'reports' }), 'ok');
+  assert.equal(ask(reader, 'POST', reply, { project: 'other' }), 'hidden');
+  assert.equal(ask(reader, 'GET', '/api/transcribe'), 'missing');
+  assert.equal(ask(person('member'), 'GET', '/api/transcribe'), 'ok');
+});

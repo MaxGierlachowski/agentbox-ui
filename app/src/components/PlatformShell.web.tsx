@@ -4,11 +4,10 @@
 // in the default browser (desktop shell). Keyboard shortcuts and native menu actions are handled by
 // DesktopHome, where the state they act on lives.
 import { useEffect, type ReactNode } from 'react'
-import { badgeCount, useStore } from '@/lib/store'
+import { badgeCount, HOST_DICTATION_KEY, restoreHostDictation, restoreVoice, VOICE_KEY, setTab, useStore } from '@/lib/store'
 import { interceptExternalLinks, isDesktop, onShellEvent, setBadge } from '@/lib/desktop'
 import { startUpdateChecks } from '@/lib/desktop-update'
 import { setupNotifications } from '@/lib/notify'
-import { setTab } from '@/lib/store'
 import { openTarget } from '@/lib/nav'
 import { setupTooltips } from '@/lib/tooltip'
 import { isWebDesktop } from '@/lib/web-input'
@@ -57,6 +56,16 @@ textarea { field-sizing: content; }
 ::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
 .hk-thread, .hk-thread * { -webkit-user-select: text; user-select: text; }
 .hk-thread [role="button"], .hk-thread button { -webkit-user-select: none; user-select: none; }
+/* Car mode also covers custom rows, plugin controls and inputs outside the shared primitives. */
+html[data-car] :is(button,input,textarea,[role=button],[role=menuitem],[role=combobox],[role=checkbox],[role=radio],[role=switch],[role=tab]) {
+  min-height: 60px !important; min-width: 60px !important;
+}
+html[data-car] :is(input,textarea):not([data-hk-box] textarea) { font-size: 20px !important; line-height: 28px !important; }
+html[data-car] [role=tablist] { gap: 8px; flex-wrap: wrap; }
+html[data-car] [role=button] > svg { min-width: 22px; min-height: 22px; }
+html[data-car] [data-hk-anim] { animation: none; }
+html[data-car] .hk-thread > [data-row] { width: 100%; max-width: 680px; align-self: center; }
+html[data-car] [data-read-long] { position: sticky; top: 0; z-index: 1; background: hsl(var(--background)); }
 /* Scrollbars: thin and quiet (macOS draws them as overlays while scrolling). */
 * { scrollbar-width: thin; scrollbar-color: hsl(var(--foreground) / 0.22) transparent; }
 ${isDesktop ? 'html { cursor: default; } a, [role="button"], [role="tab"] { cursor: default; }' : '[role="button"]:not([aria-disabled="true"]), [role="tab"], a { cursor: pointer; }'}
@@ -88,6 +97,15 @@ ${isDesktop ? 'html { cursor: default; } a, [role="button"], [role="tab"] { curs
 export function PlatformShell({ children }: { children: ReactNode }) {
   const badge = useStore((s) => badgeCount(s))
   const auth = useStore((s) => s.auth)
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if (event.storageArea !== localStorage) return
+      if (event.key === HOST_DICTATION_KEY || event.key === null) restoreHostDictation(event.newValue)
+      if (event.key === VOICE_KEY || event.key === null) restoreVoice(event.newValue)
+    }
+    window.addEventListener('storage', changed)
+    return () => window.removeEventListener('storage', changed)
+  }, [])
   // Desktop app: ask for notifications once there is something to notify about (first connection);
   // macOS shows its dialog only the first time, later calls just read the decision.
   useEffect(() => { if (isDesktop && auth === 'ok') setupNotifications(true).catch(() => {}) }, [auth === 'ok'])

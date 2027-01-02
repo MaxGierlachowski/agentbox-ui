@@ -1,5 +1,7 @@
 // The one header of the wide layout: brand and connection, the tabs, search, settings and "new chat". It stands above
 // the home screen (DesktopHome) and above every page that opens over it (PageHeader).
+import { useCarMode } from '@/lib/car-mode'
+import { CarHeader } from '../CarHeader'
 import { memo } from 'react'
 import { Pressable, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
@@ -60,6 +62,7 @@ export function AppHeader({ page }: { page?: boolean }) {
   const pluginsIconOnly = narrow && tabs.filter((x) => x.plugin).length > 1
   // iPad: the status bar sits on top of the window, so the header starts below it (0 on web and desktop).
   const top = useSafeAreaInsets().top
+  if (useCarMode()) return <CarHeader page={page} />
   return (
     // 48 px like the web UI's header; 52 px in the desktop app, where the traffic lights sit in it; 56 px on touch screens.
     <View {...drag} className="flex-row items-center gap-2 border-b border-border bg-background pr-3" style={{ paddingLeft: TRAFFIC_LIGHTS || 16, paddingTop: top, height: (D ? 52 : 56) + top }}>

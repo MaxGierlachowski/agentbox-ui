@@ -8,6 +8,7 @@
 //   - PWA: manifest, service worker at {base}/sw.js, and an install of the old web UI (its sw.js at the
 //     same path) taken over in place.
 // Needs the backend's dependencies (npm ci at the repository root) and a web export (npm run web:export).
+import { fakeSpeech } from './fake-speech'
 import fs from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -221,6 +222,43 @@ test.describe('on a box, in the middle of its setup', () => {
     await page.getByTestId('setup-card-repos').click()
     await page.waitForURL(`${caddy.base}/hermes/step/repos`)
     await expect(page.getByTestId('setup-page-repos')).toBeVisible()
+  })
+})
+
+test.describe('car mode recording recovery', () => {
+  test.use({ serviceWorkers: 'block' })
+
+  test('retains failed recordings until the user chooses what to do', async ({ page }) => {
+    await page.setViewportSize({ width: 773, height: 601 })
+    await fakeSpeech(page, 'missing')
+    await page.addInitScript(() => localStorage.setItem('hk_car_mode', '1'))
+    let starts = 0
+    let transcriptions = 0
+    await page.route('**/api/transcribe', async (route) => {
+      if (++transcriptions <= 2) await route.fulfill({ status: 503, json: { error: 'unavailable' } })
+      else await route.fulfill({ json: { text: 'the report' } })
+    })
+    await page.route('**/api/sessions', async (route) => {
+      if (route.request().method() === 'POST') starts++
+      await route.continue()
+    })
+    await page.goto(plain.base)
+    await signIn(page)
+    await page.getByRole('button', { name: 'New chat' }).click()
+    const draft = page.getByRole('textbox', { name: 'Message' })
+    await draft.fill('Check')
+    const take = async () => {
+      await page.getByRole('button', { name: 'Dictate' }).click()
+      await page.getByRole('button', { name: 'Stop dictation' }).click()
+      await expect(page.getByText('Send as voice message')).toBeVisible()
+    }
+    await take()
+    await page.getByText('Discard', { exact: true }).click()
+    await expect(draft).toHaveValue('Check')
+    await take()
+    await page.getByText('Try again', { exact: true }).click()
+    await expect(draft).toHaveValue('Check the report')
+    expect(starts).toBe(0)
   })
 })
 

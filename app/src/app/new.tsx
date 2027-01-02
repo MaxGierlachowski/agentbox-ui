@@ -1,3 +1,4 @@
+import { NewChatLayout } from '@/components/chat/CarNewChat'
 import { useEffect, useState } from 'react'
 import { ScrollView, View } from 'react-native'
 import { router } from 'expo-router'
@@ -26,6 +27,10 @@ import { cn } from '@/lib/utils'
 
 /** New chat. Also the target of "Share → Agentbox" (text and/or image prefilled). */
 export default function NewChat() {
+  return <NewChatLayout close={() => router.back()} replace><NewChatScreen /></NewChatLayout>
+}
+
+function NewChatScreen() {
   const insets = useSafeAreaInsets()
   const [initial, setInitial] = useState<{ text?: string; images?: Picked[] } | undefined>()
   // The screen unmounts when it closes: a choice made without sending is gone the next time (default again).

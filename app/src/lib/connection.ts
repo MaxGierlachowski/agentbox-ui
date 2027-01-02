@@ -46,7 +46,7 @@ export type Backend = {
   readonly gateway: Gateway
   /** This device's endpoint id (iroh) or a label (HTTP). */
   readonly endpointId: string
-  fetch(path: string, init?: { method?: string; json?: unknown; timeoutMs?: number; signal?: AbortSignal }): Promise<{ status: number; ok: boolean; text(): Promise<string>; cancel(): void }>
+  fetch(path: string, init?: { method?: string; json?: unknown; timeoutMs?: number; signal?: AbortSignal }): Promise<{ status: number; ok: boolean; text(): Promise<string>; blob?(): Promise<Blob>; read?(): Promise<Uint8Array | null>; header?(name: string): string | null; cancel(): void }>
   events(path: string, onEvent: (event: string, data: string) => void, onState?: (open: boolean) => void): () => void
   /** Native: writes the body of GET `path` to a file (media cache). */
   download?(path: string, fileUri: string): Promise<{ status: number }>

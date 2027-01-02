@@ -1,3 +1,7 @@
+import { usePresentation } from '@/components/ui/presentation'
+import { stopReading } from '@/lib/read-aloud'
+import { suspendReading } from '@/lib/speech-audio'
+import { Button } from './ui/button'
 import { useEffect, useInsertionEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, View } from 'react-native'
 import { Image } from 'expo-image'
@@ -5,7 +9,7 @@ import * as ImagePicker from 'expo-image-picker'
 import { fileUpload } from '@/lib/upload'
 import { useVoiceRecorder } from '@/lib/recorder'
 import { joinWords, useDictation } from '@/lib/dictation'
-import { useHermesDictation } from '@/lib/hermes-dictation'
+import { transcribe, useHermesDictation } from '@/lib/hermes-dictation'
 import { ArrowUp, AudioLines, Camera, FileUp, ImagePlus, Mic, Paperclip, RotateCcw, Square, X } from 'lucide-react-native'
 import { useColorScheme } from 'nativewind'
 import { MAX_FILE_BYTES, MAX_FILES, type OutgoingMessage, type Upload } from '@shared/types'
@@ -21,7 +25,7 @@ import { THEME } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 import { haptic } from '@/lib/haptics'
-import { toast } from '@/lib/store'
+import { carOffline, toast, useCarOffline, useStore } from '@/lib/store'
 import { isWebDesktop, useComposerKeys, useFollowText } from '@/lib/web-input'
 import { useChatText } from '@/lib/chat-size'
 import { CameraCapture } from './CameraCapture'
@@ -64,7 +68,8 @@ let recognizerFailed = false
  * Hermes works and the field is empty. Sits above the keyboard (the screen uses KeyboardAvoider);
  * touch targets are 48 dp.
  */
-export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText, textOnly, commandsOf }: {
+export function Composer({ onSend, running, onStop, initial, placeholder, autoFocus, draftKey, onText, newChat, textOnly, commandsOf }: {
+  newChat?: { draft: boolean; setLocked: (locked: boolean) => void }
   onSend: (msg: OutgoingMessage) => Promise<unknown>
   running?: boolean
   onStop?: () => void
@@ -94,6 +99,16 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const [files, setFiles] = useState<PickedFile[]>([])
   // Phones: "attach" asks photo or file (a sheet); the desktop opens one file dialog for both.
   const [attachSheet, setAttachSheet] = useState(false)
+  const layout = usePresentation()
+  const offline = useCarOffline()
+  const input = useRef<ComponentRef<typeof TextInput>>(null)
+  const beforeTake = useRef('')
+  const retry = useRef<AbortController | null>(null)
+  const [failedTake, setFailedTake] = useState<Upload | null>(null)
+  const [starting, setStarting] = useState(false)
+  const [finishing, setFinishing] = useState(false)
+  const [overflow, setOverflow] = useState(false)
+  useEffect(() => () => retry.current?.abort(), [])
   const { afterSheet, onDismiss } = useAfterSheet()
   const [busy, setBusy] = useState(false)
   // Phones: the picker is open or its photos are still being read (seconds for large ones), shown as a tile.
@@ -103,13 +118,30 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     try { await run() } finally { setPicking(false) }
   }
   const rec = useVoiceRecorder()
-  // Live dictation: the words appear in the field while they are spoken (like the Claude apps). Where
-  // no speech recognizer works (Firefox, a refused service), the microphone records a voice message.
+  // A slow status check or a disconnected gateway must never switch a recording to the device.
+  const dictationMode = useStore((state) => !state.preferHostDictation ? 'auto'
+    : state.gateway && state.transcription !== false ? 'host' : 'unavailable')
   const dictation = useDictation()
   const [canDictate, setCanDictate] = useState(dictation.available && !recognizerFailed)
   // Otherwise Hermes' own speech to text fills the field (lib/hermes-dictation.ts).
-  const live = useHermesDictation(rec)
+  const live = useHermesDictation(rec, !!newChat)
   const listening = dictation.listening || live.phase === 'listening'
+  const processing = finishing || live.phase === 'finishing'
+  const capturing = starting || listening || processing
+  useEffect(() => {
+    if (!capturing) return
+    stopReading()
+    return suspendReading()
+  }, [capturing])
+  const locked = !!newChat && (capturing || busy || !!failedTake)
+  const lockOptions = newChat?.setLocked
+  useEffect(() => lockOptions?.(locked), [lockOptions, locked])
+  useEffect(() => {
+    if (!newChat || !input.current) return
+    const field = input.current as unknown as HTMLTextAreaElement
+    setOverflow(field.scrollHeight > field.clientHeight)
+    if (document.activeElement !== field) field.scrollTop = field.scrollHeight
+  }, [text, listening, processing, !!newChat, chat.fontSize])
   // A voice message on its way: transcribed by Hermes and sent (one request; the backend transcribes
   // before it submits). failed: kept with "send again" instead of being lost.
   const [voice, setVoice] = useState<{ phase: 'sending' | 'failed'; upload: Upload; secs: number; since: number; error?: string } | null>(null)
@@ -120,7 +152,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // What a reload would lose: a new UI build does not reload by itself while this holds anything else
   // than keyed text, and asks first (lib/unsent).
   const [unsentId] = useState(composerId)
-  useEffect(() => { reportComposer(unsentId, { text, keyed: !!draftKey, other: images.length > 0 || files.length > 0 || !!voice || listening }) }, [unsentId, text, draftKey, images.length, files.length, voice, listening])
+  useEffect(() => { reportComposer(unsentId, { text, keyed: !!draftKey, other: images.length > 0 || files.length > 0 || !!voice || listening || locked }) }, [unsentId, text, draftKey, images.length, files.length, voice, listening, locked])
   // An insertion effect: its cleanup runs on unmount only, not while the composer's tab is hidden (<Activity>,
   // components/ui/page.tsx), so a hidden Chat tab still counts as unsent.
   useInsertionEffect(() => () => dropComposer(unsentId), [unsentId])
@@ -129,25 +161,30 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // onSend resolves to false when the message was not delivered (the caller already said why), to 'attachments' when
   // only its text was used. What was written or attached meanwhile stays: a command can take a while.
   const send = async (audio: Upload | null = null, secs = 0) => {
-    if (busy || picking || (!text.trim() && !images.length && !files.length && !audio)) return
+    if (carOffline()) {
+      if (audio && !newChat) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now(), error: t('Offline') })
+      return false
+    }
+    if (busy || picking || (locked && !audio) || (!text.trim() && !images.length && !files.length && !audio)) return
     // Sending mid-sentence: what is in the field goes; the recognizer must not refill it afterwards.
     dictation.cancel()
     live.cancel()
     haptic('success')
     setBusy(true)
-    if (audio) setVoice({ phase: 'sending', upload: audio, secs, since: Date.now() })
+    if (audio && !newChat) setVoice({ phase: 'sending', upload: audio, secs, since: Date.now() })
     try {
-      const result = await onSend({ text: text.trim(), images: images.map((i) => i.upload), audio, ...(files.length ? { files: files.map((f) => f.upload) } : {}) })
-      if (result === false) { if (audio) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now() }); return }
+      const result = await onSend({ text: (newChat && audio ? beforeTake.current : text).trim(), images: images.map((i) => i.upload), audio, ...(files.length ? { files: files.map((f) => f.upload) } : {}) })
+      if (result === false) { if (audio && !newChat) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now() }); return }
       if (latestText.current === text) setText('')
       if (result !== 'attachments') {
         setImages((now) => now.filter((image) => !images.includes(image)))
         setFiles((now) => now.filter((file) => !files.includes(file)))
       }
       setVoice(null)
+      return true
     } catch (e) {
       toast(`${t('Nachricht nicht zugestellt')}: ${errText(e)}`, 'error')
-      if (audio) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now(), error: errText(e) })
+      if (audio && !newChat) setVoice({ phase: 'failed', upload: audio, secs, since: Date.now(), error: errText(e) })
     } finally { setBusy(false) }
   }
 
@@ -155,16 +192,19 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // end. A take Hermes cannot transcribe is not lost: it goes as a voice message.
   const toggleLive = async () => {
     if (live.phase === 'finishing') return
-    const before = text.trimEnd()
+    if (live.phase !== 'listening') beforeTake.current = text
+    const before = newChat ? beforeTake.current.trimEnd() : text.trimEnd()
     const onText = (spoken: string) => setText(joinWords(before, spoken))
     if (live.phase === 'listening') {
       haptic('select')
       const secs = Math.round(rec.millis / 1000)
       let failed: Awaited<ReturnType<typeof live.stop>>
       try { failed = await live.stop(onText) } catch (e) { toast(`${t('Aufnahme fehlgeschlagen')}: ${errText(e)}`, 'error'); return }
+      if (failed && newChat) { setFailedTake(failed.audio); return }
       if (failed) {
-        toast(`${t('Transkription nicht verfügbar, als Sprachnachricht gesendet')}: ${errText(failed.error)}`, 'error')
-        await send(failed.audio, secs)
+        const notice = () => toast(`${t('Transkription nicht verfügbar, als Sprachnachricht gesendet')}: ${errText(failed.error)}`, 'error')
+        if (!layout.voiceFirst) notice()
+        if (await send(failed.audio, secs) && layout.voiceFirst) notice()
       }
       return
     }
@@ -181,13 +221,14 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   // Dictation continues the text in the field; the field is read-only while it listens.
   const stoppedByUser = useRef(false)
   const toggleDictation = async () => {
-    if (dictation.listening) { haptic('select'); stoppedByUser.current = true; dictation.stop(); return }
+    if (dictation.listening) { if (newChat) setFinishing(true); haptic('select'); stoppedByUser.current = true; dictation.stop(); return }
     stoppedByUser.current = false
     const before = text.trimEnd()
     const startedAt = Date.now()
     let heard = false
     const onText = (spoken: string) => { heard ||= !!spoken; setText(joinWords(before, spoken)) }
     const onEnd = (error?: string) => {
+      if (newChat) setFinishing(false)
       if (heard) { if (error && error !== 'aborted' && error !== 'no-speech') toast(`${t('Diktat beendet')}: ${error}`, 'error'); return }
       if (stoppedByUser.current) return
       // A long silence: nothing was said.
@@ -197,7 +238,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       // WebKit may call that "aborted". From now on Hermes transcribes, starting with this take.
       recognizerFailed = true
       setCanDictate(false)
-      toggleLive()
+      setStarting(true)
+      toggleLive().finally(() => setStarting(false))
     }
     try {
       if ((await dictation.start(onText, onEnd)) === 'denied') { setBlocked('microphone'); return }
@@ -209,8 +251,37 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
     haptic('warning')
   }
 
+  const toggleMic = async () => {
+    if (starting || processing) return
+    stopReading()
+    if (!listening && dictationMode === 'unavailable') {
+      toast(t('Diktat über die Agentbox ist nicht verfügbar. Prüfe die Einstellungen unter Allgemein.'), 'error')
+      return
+    }
+    if (!listening) setStarting(true)
+    // A preference change must never redirect Stop to a different recorder.
+    const useDevice = dictation.listening || (!listening && (canDictate || dictation.onDevice) && dictationMode === 'auto')
+    try { await (useDevice ? toggleDictation() : toggleLive()) }
+    finally { setStarting(false) }
+  }
+  const retryTake = async () => {
+    if (!failedTake || processing) return
+    const controller = new AbortController()
+    retry.current = controller
+    setFinishing(true)
+    try {
+      const result = await transcribe(failedTake, controller.signal)
+      if (controller.signal.aborted) return
+      setText(joinWords(beforeTake.current.trimEnd(), result))
+      setFailedTake(null)
+    } catch {
+      if (!controller.signal.aborted) toast(t('Transkription fehlgeschlagen'), 'error')
+    } finally { setFinishing(false) }
+  }
+
   // Picked, pasted or dropped: images as thumbnails, other files as chips; too large ones are named.
   const addAttached = (a: Attached) => {
+    if (locked) return
     if (a.images.length) setImages((x) => [...x, ...a.images].slice(0, 6))
     if (a.files.length) {
       if (files.length + a.files.length > MAX_FILES) toast(t('Höchstens {n} Dateien pro Nachricht', { n: MAX_FILES }), 'error')
@@ -232,7 +303,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
 
   // Desktop: Enter sends (Shift+Enter: new line), files by paste or drop onto the composer.
   const slash = useSlashMenu(listening ? undefined : commandsOf, text, setText)
-  useComposerKeys(box, { onMenuKey: slash.onKey, onSend: () => send(), onAttach: textOnly ? () => {} : attachRead })
+  useComposerKeys(box, { onMenuKey: slash.onKey, onSend: newChat ? undefined : () => send(), onAttach: textOnly ? () => {} : attachRead })
   useFollowText(box, listening, text)
 
   const canSend = !!text.trim() || images.length > 0 || files.length > 0
@@ -241,7 +312,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const iconSize = isWebDesktop ? 16 : 20
 
   const attach = !textOnly && (
-    <Pressable accessibilityRole="button" disabled={listening} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
+    <Pressable accessibilityRole="button" disabled={listening || locked} onPress={() => (isWebDesktop ? attachFiles() : setAttachSheet(true))} className={cn(round, ghost)} accessibilityLabel={t('Anhängen')} {...(isWebDesktop ? ({ dataSet: { tip: t('Dateien oder Bilder anhängen') } } as object) : {})}>
       <Icon as={Paperclip} size={iconSize} tone="muted-foreground" />
     </Pressable>
   )
@@ -260,7 +331,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   )
   const camera_ = !textOnly && (
     <Pressable accessibilityRole="button"
-      disabled={listening}
+      disabled={listening || locked}
       // Desktop / web: the live camera preview; phones: the system camera.
       onPress={() => (Platform.OS === 'web' ? setCamera(true) : addPhotos('camera'))}
       className={cn(round, ghost)}
@@ -275,8 +346,8 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
   const actions = (
     <>
       {!textOnly && <Pressable accessibilityRole="button"
-        onPress={(canDictate || dictation.onDevice) && live.phase === 'idle' ? toggleDictation : toggleLive}
-        disabled={voice?.phase === 'sending'}
+        onPress={toggleMic}
+        disabled={starting || processing || voice?.phase === 'sending'}
         className={cn(round, listening ? fill('bg-destructive') : ghost, voice?.phase === 'sending' && 'opacity-40')}
         accessibilityLabel={listening ? t('Diktat beenden') : t('Diktieren')}
         {...(isWebDesktop ? ({ dataSet: { tip: listening ? t('Diktat beenden') : t('Diktieren') } } as object) : {})}
@@ -288,18 +359,18 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
             : <Icon as={Mic} size={iconSize} tone="muted-foreground" />}
       </Pressable>}
       {running && !canSend && !listening ? (
-        <Pressable accessibilityRole="button" onPress={() => { haptic('warning'); onStop?.() }} className={cn(round, fill('bg-foreground'))} accessibilityLabel={t('Stopp')}>
+        <Pressable accessibilityRole="button" disabled={offline} onPress={() => { haptic('warning'); onStop?.() }} className={cn(round, fill('bg-foreground'))} accessibilityLabel={t('Stopp')}>
           {filled('bg-foreground', <Icon as={Square} size={12} color={c.background} fill={c.background} />)}
         </Pressable>
       ) : (
-        <Pressable accessibilityRole="button" disabled={!canSend || busy || picking} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy || picking) && 'opacity-40')} accessibilityLabel={t('Senden')}>
+        <Pressable accessibilityRole="button" disabled={!canSend || busy || picking || offline} onPress={() => send()} className={cn(round, fill('bg-primary'), 'web:transition-opacity', (!canSend || busy || picking || offline) && 'opacity-40')} accessibilityLabel={t('Senden')}>
           {filled('bg-primary', busy ? <ActivityIndicator size="small" color="#fff" /> : <Icon as={ArrowUp} size={iconSize} tone="primary-foreground" />)}
         </Pressable>
       )}
     </>
   )
   const remove = (label: string, onPress: () => void) => (
-    <Pressable accessibilityRole="button" onPress={onPress} accessibilityLabel={label} className={cn('absolute -right-2 -top-2 items-center justify-center rounded-full bg-foreground', isWebDesktop ? 'h-5 w-5' : 'h-7 w-7')}>
+    <Pressable accessibilityRole="button" disabled={locked} onPress={onPress} accessibilityLabel={label} className={cn('absolute -right-2 -top-2 items-center justify-center rounded-full bg-foreground', isWebDesktop ? 'h-5 w-5' : 'h-7 w-7')}>
       <Icon as={X} size={isWebDesktop ? 12 : 14} color={c.background} />
     </Pressable>
   )
@@ -331,10 +402,47 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       )}
     </ScrollView>
   )
-  const voiceRow = voice && <VoiceProgress voice={voice} onRetry={() => { const v = voice; setVoice(null); send(v.upload, v.secs) }} onDiscard={() => setVoice(null)} />
+  const voiceRow = voice && <VoiceProgress voice={voice} onRetry={() => send(voice.upload, voice.secs)} onDiscard={() => setVoice(null)} />
+
+  if (newChat) {
+    const recording = listening && !processing
+    const primary = !canSend || recording
+    const status = processing ? t('Wird transkribiert …') : recording ? t('Aufnahme läuft') : overflow ? t('Nachricht · zum Lesen scrollen') : t('Nachricht')
+    return (
+      <View ref={box} className="gap-3">
+        {blocked && <PermissionNotice kind={blocked} onClose={() => setBlocked(null)} />}
+        <CameraCapture open={camera} onClose={() => setCamera(false)} onPhoto={(photo) => setImages((images) => [...images, photo].slice(0, 6))} onDenied={() => setBlocked('camera')} />
+        {attachChoice}
+        {thumbs && <View pointerEvents={locked ? 'none' : 'auto'}>{thumbs}</View>}
+        <View className="h-48 flex-row items-center gap-2 rounded-xl border border-input bg-card pl-5 pr-2" {...({ dataSet: { hkBox: '' } } as object)}>
+          <View className="min-w-0 flex-1 gap-2">
+            <Text accessibilityLiveRegion="polite" className="text-xs font-semibold text-muted-foreground">{status}</Text>
+            <TextInput ref={input} value={text} onChangeText={setText} editable={!locked} multiline accessibilityLabel={t('Nachricht')}
+              style={{ ...chat, height: chat.lineHeight * 4 }} className="bg-transparent p-0 text-foreground web:font-sans" placeholder={placeholder} placeholderTextColor={c['muted-foreground']} />
+          </View>
+          <View className="gap-2">{attach}{camera_}</View>
+        </View>
+        {failedTake ? <>
+          <Text accessibilityRole="alert">{processing ? status : t('Transkription fehlgeschlagen')}</Text>
+          <Button disabled={busy || processing || offline} onPress={retryTake}><Text>{t('Erneut versuchen')}</Text></Button>
+          <Button variant="outline" disabled={busy || processing || offline} onPress={() => send(failedTake)}><Text>{newChat.draft ? t('Als Entwurf speichern') : t('Als Sprachnachricht senden')}</Text></Button>
+          <Button variant="ghost" disabled={busy || processing} onPress={() => { setText(beforeTake.current); setFailedTake(null) }}><Text>{t('Verwerfen@@aufnahme')}</Text></Button>
+        </> : <>
+          <Button className="h-24 gap-3" variant={recording ? 'destructive' : primary ? 'default' : 'outline'} disabled={busy || starting || processing} onPress={toggleMic}>
+            <Icon as={recording ? Square : Mic} size={26} tone={recording ? 'destructive' : primary ? 'primary-foreground' : 'foreground'} />
+            <Text className="text-2xl font-semibold">{processing ? t('Wird transkribiert …') : recording ? t('Diktat beenden') : t('Diktieren')}</Text>
+          </Button>
+          <Button className="h-24 gap-3" variant={canSend && !locked ? 'default' : 'secondary'} disabled={!canSend || locked || offline} onPress={() => send()}>
+            <Icon as={ArrowUp} size={26} tone={canSend && !locked ? 'primary-foreground' : 'muted-foreground'} />
+            <Text className="text-2xl font-semibold">{newChat.draft ? t('Entwurf erstellen') : t('Senden')}</Text>
+          </Button>
+        </>}
+      </View>
+    )
+  }
 
   // Desktop: the web UI's prompt box (field and actions in one bordered box, ring on focus, hint below).
-  if (isWebDesktop) {
+  if (layout.compact) {
     return (
       <View ref={box} className="gap-1.5 px-3 pb-2 pt-2">
         {slash.menu}
@@ -376,7 +484,7 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
       {slash.menu}
       {thumbs}
       {voiceRow}
-      <View {...({ dataSet: { hkBox: '' } } as object)} className="flex-row items-end rounded-[25px] border border-input bg-card">
+      <View {...({ dataSet: { hkBox: '' } } as object)} className={cn('flex-row items-end rounded-[25px] border border-input bg-card', layout.composerGap)}>
         {attach}
         <TextInput
           value={text}
@@ -387,9 +495,9 @@ export function Composer({ onSend, running, onStop, initial, placeholder, autoFo
           multiline
           {...WEB_ROWS}
           {...slash.field}
-          autoFocus={autoFocus}
+          autoFocus={autoFocus && layout.autoFocus}
           className={cn('max-h-40 min-h-12 flex-1 py-3 text-foreground web:font-sans', textOnly && 'pl-4')}
-          style={{ fontSize: chat.fontSize }}
+          style={layout.voiceFirst ? chat : { fontSize: chat.fontSize }}
           textAlignVertical="center"
         />
         {!canSend && camera_}
@@ -407,6 +515,7 @@ const mmss = (secs: number) => `${Math.floor(secs / 60)}:${String(secs % 60).pad
  * Failed: the take is kept, with "send again" and "discard".
  */
 function VoiceProgress({ voice, onRetry, onDiscard }: { voice: { phase: 'sending' | 'failed'; secs: number; since: number; error?: string }; onRetry: () => void; onDiscard: () => void }) {
+  const offline = useCarOffline()
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
     if (voice.phase !== 'sending') return
@@ -419,7 +528,7 @@ function VoiceProgress({ voice, onRetry, onDiscard }: { voice: { phase: 'sending
       <View className={cn('flex-row items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 px-3', isWebDesktop ? 'min-h-10' : 'min-h-12 rounded-2xl')} accessibilityRole="alert">
         <Icon as={AudioLines} size={16} tone="destructive" />
         <Text className="flex-1 text-sm text-destructive" numberOfLines={2}>{t('Sprachnachricht ({len}) nicht gesendet', { len: mmss(voice.secs) })}{voice.error ? ` – ${voice.error}` : ''}</Text>
-        <Pressable accessibilityRole="button" onPress={onRetry} className="h-10 flex-row items-center gap-1 px-2" accessibilityLabel={t('Erneut senden')}><Icon as={RotateCcw} size={14} /><Text className="text-sm">{t('Erneut senden')}</Text></Pressable>
+        <Pressable accessibilityRole="button" disabled={offline} onPress={onRetry} className="h-10 flex-row items-center gap-1 px-2" accessibilityLabel={t('Erneut senden')}><Icon as={RotateCcw} size={14} /><Text className="text-sm">{t('Erneut senden')}</Text></Pressable>
         <Pressable accessibilityRole="button" onPress={onDiscard} className="h-10 justify-center px-2"><Text className="text-sm text-muted-foreground">{t('Verwerfen')}</Text></Pressable>
       </View>
     )

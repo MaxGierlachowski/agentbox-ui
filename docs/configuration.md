@@ -217,3 +217,27 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/io.github.hermes-ui.plis
 `server/examples/io.github.hermes-ui.plist` shows the shape of the plist. Checks, restart and removal:
 [self-hosting.md](self-hosting.md#macos-launchagent).
 
+## Voice
+
+Under Settings → General → Voice → **Read aloud**, choose **Agentbox** to use the provider
+and voice configured under `tts` in Hermes. No extra executable or credentials are needed.
+The backend checks for the speech route over the existing gateway connection without sending
+text. This checks route support only. Provider setup and audio compatibility are tested on playback.
+
+For each excerpt the app requests a saved assistant reply by message ID and excerpt number.
+The backend checks access, looks up the text, skips code and link destinations, and sends
+the excerpt to `POST /api/audio/speak`. It returns the decoded audio with caching disabled.
+Web and desktop may fetch one excerpt ahead. If the first one cannot play, the app tries a
+matching local browser voice. The phone app plays one temporary audio file at a time and
+deletes it on completion or stop. Without Hermes, only local browser voices are available.
+
+**Always Agentbox** uses the speech-to-text service configured in Hermes, such as Whisper.
+The backend checks `stt_available` through the gateway before offering this choice.
+Web and desktop transcribe in parts when live audio is available. Otherwise they send
+snapshots. On stop, the client sends the remaining audio or the complete recording for
+short takes and on phones. The result goes into the editable message field.
+
+Both choices stay on this client across accounts. Check each account's provider settings.
+A local provider can process text or recordings on the host. A cloud provider may receive
+the excerpts or audio and may charge for use. The browser or device recognizer can also
+use its own online service.

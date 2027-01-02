@@ -28,6 +28,8 @@ export const ROUTES = [
   ['POST', '/api/sessions', 'cards.create'],
   ['GET', '/api/sessions/:card', 'board.view', 'see'],
   ['GET', '/api/sessions/:card/messages', 'board.view', 'see'],
+  ['GET', '/api/speech', 'board.view'],
+  ['POST', '/api/sessions/:card/speech', 'board.view', 'see'],
   ['POST', '/api/sessions/:card/messages', 'cards.write', 'see'],
   ['GET', '/api/sessions/:card/history', 'board.view', 'see'],
   ['POST', '/api/sessions/:card/assign', 'board.view', 'see'], // mayAssign, in the route: it needs to know to whom
@@ -57,6 +59,7 @@ export const ROUTES = [
   ['DELETE', '/api/quick/:card/archive', 'board.view', 'change'],
   ['PUT', '/api/quick/:card/snooze', 'board.view', 'change'],
   ['DELETE', '/api/quick/:card/snooze', 'board.view', 'change'],
+  ['GET', '/api/transcribe', { any: ['cards.create', 'cards.write'] }],
   ['POST', '/api/transcribe', { any: ['cards.create', 'cards.write'] }],
   ['GET', '/api/models', { any: ['cards.create', 'ai.manage', 'ace.manage'] }],
   ['GET', '/api/agent-workspaces', { all: ['cards.create', 'cards.all'] }, 'change'],

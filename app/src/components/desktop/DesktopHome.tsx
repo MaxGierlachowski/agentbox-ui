@@ -31,6 +31,8 @@ import { ChatPlace, useChatPlace } from '@/components/chat/ChatPlace'
 import { Ideas } from '@/components/chat/Ideas'
 import { BoxThread } from '@/components/boxes/BoxThread'
 import { QuickChat } from '@/components/chat/QuickChat'
+import { useCarMode } from '@/lib/car-mode'
+import { NewChatLayout } from '../chat/CarNewChat'
 import { AppHeader } from './AppHeader'
 import { BoardBar, BoardColumns, cardMenu } from './BoardColumns'
 import { LabelPicker } from '@/components/places/Places'
@@ -42,7 +44,7 @@ import { PluginTab } from '@/components/plugins/PluginTab'
 import { PluginDetail } from '@/components/plugins/PluginDetail'
 import { groupSessions } from '@/lib/board'
 import { useBoardFilter } from '@/lib/places'
-import { closePluginItem, closeQuestion, closeSettings, closeThread, hasLayer, openAccount, setOverlay, setPane, showNewChat, showSearch, showSettings, showTab, showThread, useNav } from '@/lib/nav'
+import { closePluginItem, closeQuestion, closeSettings, closeThread, hasLayer, runSearchCommand, setOverlay, setPane, showNewChat, showSearch, showSettings, showTab, showThread, useNav } from '@/lib/nav'
 import { useSettingsAddress } from '@/lib/settings-address'
 import { SettingsShell } from '@/components/settings/SettingsShell'
 import { isWebDesktop as D, useKeydown, useSplitResize } from '@/lib/web-input'
@@ -85,7 +87,7 @@ function NewChatDialog() {
       <Composer
         autoFocus
         initial={initial}
-        draftKey="new-chat"
+        draftKey={place.draftKey}
         onText={setText}
         placeholder={t('Worum geht es?')}
         onSend={async (msg) => {
@@ -124,16 +126,11 @@ function Overlay() {
             onPick={(id, msgId) => showThread(id, { highlight: msgId })}
             onCommand={(id) => {
               setOverlay(null)
-              if (id === 'new-chat') showNewChat()
-              else if (id === 'board' || id === 'chat' || id === 'inbox' || id === 'library' || id === 'artifacts' || id.startsWith('plugin:')) showTab(id as TabId)
-              else if (id === 'settings') showSettings()
-              else if (id === 'projects') showSettings('projects')
-              else if (id.startsWith('project:')) { showTab('board'); setPrefs({ project: id.slice(8) }) }
-              else if (id.startsWith('account:')) openAccount(id.slice(8))
+              runSearchCommand(id)
             }}
           />
         </View>
-      ) : <NewChatDialog />}
+      ) : <NewChatLayout close={() => setOverlay(null)}><NewChatDialog /></NewChatLayout>}
     </KeyboardAvoider>
   )
 }
@@ -154,7 +151,8 @@ function SplitHandle({ onResize, onEnd }: { onResize: (dx: number) => void; onEn
   )
 }
 
-export function DesktopHome() {
+export function DesktopHome({ carBoard }: { carBoard?: (selection?: string) => React.ReactNode }) {
+  const car = useCarMode()
   useSettingsAddress()
   const sessions = useStore((s) => s.sessions)
   const tab = useStore((s) => s.tab)
@@ -168,6 +166,7 @@ export function DesktopHome() {
   const showArchived = useStore((s) => s.showBoardArchived)
   const filter = useBoardFilter()
   const { lists, snoozed } = useMemo(() => groupSessions(sessions, showSnoozed, showArchived ? archive.items : null, filter), [sessions, showSnoozed, showArchived, archive.items, filter])
+  const currentColumn = useStore((state) => state.column)
   const [sel, setSel] = useState<{ col: number; idx: number } | null>(null)
   // Plugin tabs mount on their first visit and stay mounted, like the inbox.
   const tabs = useTabs()
@@ -192,7 +191,7 @@ export function DesktopHome() {
   const artifactsWide = !pluginPane && !!threadId && pane.kind === 'artifacts' && !!pane.wide
   // How the detail opens (ADR 0045); a widened agents or artifacts view is full screen whatever the mode.
   const mode = useDetailMode()
-  const shape = agentsWide || artifactsWide ? 'full' : mode
+  const shape = (car && width < 1200) || agentsWide || artifactsWide ? 'full' : mode
   const paneOpen = !!(threadId || pluginPane || questionId)
   const paneWide = paneOpen && shape === 'full'
   const popover = paneOpen && shape === 'popover'
@@ -203,10 +202,11 @@ export function DesktopHome() {
   // Split view: thread width in px, remembered; the board keeps at least 520 px.
   const [split, setSplit] = useState(Math.round(width * 0.42))
   useEffect(() => { AsyncStorage.getItem(SPLIT_KEY).then((v) => v && setSplit(Number(v))) }, [])
-  const threadWidth = Math.max(380, Math.min(split, width - 520))
+  const threadWidth = Math.max(car ? 560 : 380, Math.min(split, width - 520))
 
   const selected = sel ? lists[COLUMNS[sel.col].id][sel.idx] : undefined
   const move = (col: number, idx: number) => {
+    if (car && currentColumn !== COLUMNS[col].id) setPrefs({ column: COLUMNS[col].id })
     const list = lists[COLUMNS[col].id]
     setSel({ col, idx: Math.max(0, Math.min(idx, list.length - 1)) })
   }
@@ -239,7 +239,7 @@ export function DesktopHome() {
     if (e.key === '/') { e.preventDefault(); if (tab === 'library') focusLibrarySearch(); else if (tab === 'artifacts') focusArtifactsSearch(); else showSearch(); return }
     if (e.key === 'n' && tab !== 'chat' && can('cards.create')) { e.preventDefault(); showNewChat(); return }
     if (tab !== 'board') return
-    if (!sel && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'j', 'k'].includes(e.key)) { e.preventDefault(); move(Math.max(0, COLUMNS.findIndex((c) => lists[c.id].length)), 0); return }
+    if (!sel && ['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'j', 'k'].includes(e.key)) { e.preventDefault(); move(Math.max(0, COLUMNS.findIndex((column) => car ? currentColumn === column.id : lists[column.id].length)), 0); return }
     if (!sel) return
     if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); move(sel.col, sel.idx + 1) }
     else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); move(sel.col, sel.idx - 1) }
@@ -261,7 +261,7 @@ export function DesktopHome() {
         <View className="min-w-0 flex-1 flex-row" style={paneWide ? HIDDEN : undefined}><TabArea>
           {/* The inbox stays mounted after its first visit: switching back is instant and keeps its scroll position.
               Every tab lays itself out for the width the tab area has (the chat pane takes some). */}
-          <TabPage id="board" hidden={tab !== 'board'}><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></TabPage>
+          <TabPage id="board" hidden={tab !== 'board'}>{carBoard?.(selected?.id) ?? <><BoardBar snoozed={snoozed} archived={archive.count} /><BoardColumns lists={lists} visible={4} selection={sel} openId={openId} /></>}</TabPage>
           <TabPage id="chat" hidden={tab !== 'chat'}><QuickChat /></TabPage>
           <TabPage id="inbox" hidden={tab !== 'inbox'}><Inbox /></TabPage>
           <TabPage id="library" hidden={tab !== 'library'}><Library /></TabPage>

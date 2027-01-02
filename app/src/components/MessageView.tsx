@@ -1,3 +1,4 @@
+import { ReadAloud } from './ReadAloud'
 import { memo, useState } from 'react'
 import { Pressable, View } from 'react-native'
 import { showAgents } from '@/lib/nav'
@@ -259,9 +260,12 @@ export const MessageView = memo(function MessageView({ m, sessionId, chips, onIm
     )
   }
   if (m.role === 'system') return <Text className="text-center text-xs text-muted-foreground">{m.text}</Text>
+  const body = !!m.text && <Markdown chat text={m.live ? stripMediaTags(m.text) : m.text} files={m.files} />
   return (
     <View {...HOVER_MSG}>
-      {!!m.text && <Markdown chat text={m.live ? stripMediaTags(m.text) : m.text} files={m.files} />}
+      {m.role === 'assistant' && !m.live && m.text
+        ? <ReadAloud session={sessionId} message={m.id} text={m.text}>{body}</ReadAloud>
+        : body}
       <Attachments atts={atts} onImage={onImage} />
       {!!m.ts && <Text {...HOVER_TS} className={cn('mt-1 text-muted-foreground', D ? 'text-[10.5px]' : 'text-meta')}>{clock(m.ts)}</Text>}
     </View>

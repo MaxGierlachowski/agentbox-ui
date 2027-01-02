@@ -1,6 +1,7 @@
 // Full-text search over titles and message content (backend /api/search, Hermes' FTS index), plus
 // a few commands while the field is empty. A screen on the phone (app/search.tsx), the ⌘K palette on
 // the desktop (palette): ↑ ↓ move, Enter opens, Esc closes.
+import { usePresentation } from '@/components/ui/presentation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, FlatList, Pressable, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -125,8 +126,9 @@ export function SearchPanel({ palette = false, onClose, onPick, onCommand }: { p
     return [...main.slice(0, -1), ...tabs.filter((tb) => tb.plugin).map((tb, i) => ({ id: tb.id, label: tb.label, icon: tb.icon, hint: i < 5 ? `⌘${i + 5}` : undefined })), ...projects, ...others, ...main.slice(-1)]
   }, [tabs, me, places, project, accounts, account])
   const recent = useMemo(() => (palette ? Object.values(sessions).filter((x) => !x.system).sort((x, y) => y.updatedAt - x.updatedAt).slice(0, 5) : []), [sessions, palette])
+  const layout = usePresentation()
   const groups: Item[] = []
-  if (palette && q.trim().length < 2) {
+  if ((palette || layout.searchCommands) && onCommand && q.trim().length < 2) {
     // Empty palette like the web UI: the most recently active chats, then the actions.
     if (!q.trim() && recent.length) groups.push({ kind: 'group', label: t('Zuletzt aktiv') }, ...recent.map((session) => ({ kind: 'hit' as const, hit: { session } })))
     const cmds = commands.filter((c) => !q.trim() || t(c.label).toLowerCase().includes(q.trim().toLowerCase()))
@@ -166,7 +168,7 @@ export function SearchPanel({ palette = false, onClose, onPick, onCommand }: { p
   return (
     // Palette: the web UI's command dialog (popover surface, hairline ring, search field on top, key hints below).
     <View className={cn(palette ? 'max-h-[480px] overflow-hidden rounded-xl border border-foreground/10 bg-popover' : 'flex-1 bg-background')} style={palette ? shadow('lg') : undefined}>
-      <View className={cn('flex-row items-center gap-1 border-b border-border px-1 pb-2', palette && 'm-1 mb-0 h-8 gap-2 rounded-lg border-0 bg-input/30 px-2 pb-0')} style={palette ? undefined : { paddingTop: insets.top + 4 }}>
+      <View className={cn('flex-row items-center gap-1 border-b border-border px-1 pb-2', palette && 'm-1 mb-0 h-8 gap-2 rounded-lg border-0 bg-input/30 px-2 pb-0', layout.searchField)} style={palette ? undefined : { paddingTop: insets.top + 4 }}>
         {palette ? <Icon as={SearchIcon} size={16} tone="muted-foreground" style={{ opacity: 0.7 }} /> : <Button variant="ghost" size="icon" onPress={onClose} accessibilityLabel={t('Zurück')}><Icon as={ArrowLeft} /></Button>}
         <Input
           className={cn('mr-2 flex-1', palette && 'mr-0 min-h-8 border-0 bg-transparent px-0 dark:bg-transparent')}
@@ -174,7 +176,7 @@ export function SearchPanel({ palette = false, onClose, onPick, onCommand }: { p
           value={q}
           onChangeText={setQ}
           placeholder={t('Chats, Inhalte oder Befehle suchen …')}
-          autoFocus
+          autoFocus={layout.autoFocus}
           returnKeyType="search"
           onKeyPress={palette ? (e) => onKey((e.nativeEvent as { key: string }).key, e) : undefined}
         />
