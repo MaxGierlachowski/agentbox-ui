@@ -7,6 +7,10 @@ store builds of the phone app `app-vX.Y.Z` (version and build number in `app/ver
 
 ## Unreleased
 
+- **Android: the box's browser and HTML files no longer crash the app.** Opening "Browser der Agentbox öffnen" (and
+  the preview of an HTML or SVG file) took the whole app down the moment the page's view appeared: one of its settings
+  reached Android's view layer in a form it cannot read. A smoke test opens the browser screen in the release app on
+  Android emulators, closes it every way and opens it again, so this cannot ship again unnoticed.
 - **Phone: one side margin, a roomier bottom bar, the chat title with room.** Chats, the composer, toolbars, lists,
   board cards, the people bar, the Chat tab's and a box chat's messages and the floating buttons start where the page
   title does (14 dp, also in a phone's browser); tablets keep 20 on both. The bottom bar is 64 dp high, so its icons
